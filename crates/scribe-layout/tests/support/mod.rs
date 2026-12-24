@@ -1,0 +1,132 @@
+#![allow(dead_code, clippy::unwrap_used)]
+
+use scribe_core::{Document, DocumentParts, Id, Node, Position, Text};
+use scribe_layout::{
+    Caret, DocumentLayout, FrameRequest, Looks, Overlays, Palette, Pool, Sheet, Wake,
+};
+use scribe_scene::{Color, Frame, Point};
+use scribe_text::{Typesetter, synthetic_novel};
+use std::cell::RefCell;
+use std::sync::Arc;
+
+pub const WIDTH: f32 = 600.0;
+pub const VIEW: f32 = 700.0;
+pub const TOP_MARGIN: f32 = 48.0;
+
+pub const PALETTE: Palette = Palette {
+    page: Color::WHITE,
+    text: Color::BLACK,
+    caret: Color::rgb(200, 0, 0),
+    selection: Color::rgb(180, 200, 255),
+    matches: Color::rgb(255, 230, 120),
+};
+
+thread_local! {
+    static TYPESETTER: RefCell<Typesetter> = RefCell::new(Typesetter::with_bundled_fonts());
+}
+
+#[derive(Default)]
+pub struct InOrder;
+
+impl Pool for InOrder {
+    fn run(&self, job: Box<dyn FnOnce() + Send>) {
+        job();
+    }
+}
+
+#[derive(Default)]
+pub struct Waiting(RefCell<Vec<Box<dyn FnOnce() + Send>>>);
+
+impl Pool for Waiting {
+    fn run(&self, job: Box<dyn FnOnce() + Send>) {
+        self.0.borrow_mut().push(job);
+    }
+}
+
+impl Waiting {
+    pub fn finish(&self) {
+        let jobs = self.0.take();
+        jobs.into_iter().for_each(|job| job());
+    }
+}
+
+pub fn no_wake() -> Wake {
+    Arc::new(|| {})
+}
+
+pub fn document_of(nodes: Vec<Node>) -> Document {
+    Document::from_parts(DocumentParts::in_order(Id::generate(), nodes)).unwrap()
+}
+
+pub fn plain(text: &str) -> Node {
+    Node::paragraph(Text::plain(text))
+}
+
+pub fn chapter(words: usize) -> Document {
+    document_of(
+        synthetic_novel(words, 11)
+            .iter()
+            .map(|text| plain(text))
+            .collect(),
+    )
+}
+
+pub fn typesetter() -> Typesetter {
+    TYPESETTER.with_borrow(Clone::clone)
+}
+
+pub fn lay_out(document: &Document) -> DocumentLayout {
+    DocumentLayout::new(
+        document.clone(),
+        Arc::new(Looks::fixed()),
+        Sheet::endless(WIDTH),
+        VIEW,
+        typesetter(),
+    )
+}
+
+pub fn lay_out_all(document: &Document) -> DocumentLayout {
+    let mut layout = lay_out(document);
+    finish(&mut layout);
+    layout
+}
+
+pub fn finish(layout: &mut DocumentLayout) {
+    layout.continue_in_background(&InOrder, &no_wake());
+    layout.take_finished();
+    assert!(layout.is_finished());
+}
+
+pub fn at(document: &Document, block: usize, offset: u32) -> Position {
+    Position::new(document.block_at(block).unwrap().id, offset)
+}
+
+pub fn frame_with(layout: &DocumentLayout, overlays: Overlays<'_>, scale: f32) -> Frame {
+    layout.frame(&FrameRequest {
+        origin: Point { x: 100.0, y: 20.0 },
+        scale,
+        palette: &PALETTE,
+        overlays,
+    })
+}
+
+pub fn frame(layout: &DocumentLayout) -> Frame {
+    frame_with(layout, Overlays::default(), 1.0)
+}
+
+pub fn caret_at(position: Position) -> Overlays<'static> {
+    Overlays {
+        caret: Some(Caret {
+            position,
+            shape: scribe_layout::CaretShape::Bar,
+        }),
+        ..Overlays::default()
+    }
+}
+
+pub fn assert_near(actual: f64, expected: f64, tolerance: f64) {
+    assert!(
+        (actual - expected).abs() <= tolerance,
+        "{actual} is not within {tolerance} of {expected}"
+    );
+}

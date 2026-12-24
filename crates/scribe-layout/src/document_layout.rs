@@ -1,0 +1,220 @@
+use crate::background::{Background, Order, Pool, Progress, Wake};
+use crate::blocks::{Blocks, Path, Settings, written_by};
+use crate::changes::Changes;
+use crate::looks::Looks;
+use crate::sheet::Sheet;
+use crate::view::Anchor;
+use crate::written::{Insertion, WrittenParagraph};
+use scribe_core::{Document, Id, Position};
+use scribe_text::Typesetter;
+use std::sync::Arc;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Composition {
+    pub position: Position,
+    pub text: Arc<str>,
+    pub caret: u32,
+}
+
+pub struct DocumentLayout {
+    pub(crate) document: Document,
+    pub(crate) blocks: Blocks,
+    pub(crate) sheet: Sheet,
+    pub(crate) composition: Option<Composition>,
+    pub(crate) anchor: Option<Anchor>,
+    pub(crate) top: f64,
+    pub(crate) view_height: f64,
+    settings: Settings,
+    typesetter: Typesetter,
+    background: Background,
+    laid_out: u64,
+}
+
+impl DocumentLayout {
+    pub fn new(
+        document: Document,
+        looks: Arc<Looks>,
+        sheet: Sheet,
+        view_height: f32,
+        typesetter: Typesetter,
+    ) -> Self {
+        let mut layout = Self {
+            document,
+            blocks: Blocks::default(),
+            sheet,
+            composition: None,
+            anchor: None,
+            top: 0.0,
+            view_height: f64::from(view_height),
+            settings: Settings {
+                looks,
+                width: sheet.column_width(),
+                epoch: 0,
+            },
+            background: Background::new(&typesetter),
+            typesetter,
+            laid_out: 0,
+        };
+        let Self {
+            blocks,
+            document,
+            settings,
+            ..
+        } = &mut layout;
+        blocks.update(document, &Changes::unknown(), settings);
+        layout.show();
+        layout
+    }
+
+    pub fn document(&self) -> &Document {
+        &self.document
+    }
+
+    pub fn update(&mut self, document: Document, changes: &Changes) {
+        self.document = document;
+        self.blocks.update(&self.document, changes, &self.settings);
+        debug_assert_eq!(
+            self.blocks.first_missed_change(&self.document, None),
+            None,
+            "the changes don't name everything that changed"
+        );
+        let composed_in = self.composition.as_ref().map(|shown| shown.position);
+        if composed_in.is_some_and(|position| !self.document.holds_position(position)) {
+            self.composition = None;
+        }
+        self.show();
+    }
+
+    pub fn set_sheet(&mut self, sheet: Sheet) {
+        if sheet != self.sheet {
+            self.sheet = sheet;
+            self.settings.width = sheet.column_width();
+            self.lay_out_everything_again();
+        }
+    }
+
+    pub fn set_looks(&mut self, looks: Arc<Looks>) {
+        if *looks != *self.settings.looks {
+            self.settings.looks = looks;
+            self.lay_out_everything_again();
+        }
+    }
+
+    fn lay_out_everything_again(&mut self) {
+        self.settings.epoch += 1;
+        self.background.want(self.settings.epoch);
+        self.blocks.mark_all_stale(&self.settings);
+        self.show();
+    }
+
+    pub fn set_composition(&mut self, composition: Option<Composition>) {
+        let composition = composition
+            .filter(|shown| !shown.text.is_empty() && self.document.holds_position(shown.position));
+        if composition == self.composition {
+            return;
+        }
+        let previous = std::mem::replace(&mut self.composition, composition);
+        for shown in previous.iter().chain(&self.composition) {
+            self.blocks.mark_stale(shown.position.node);
+        }
+        self.show();
+    }
+
+    pub fn composition(&self) -> Option<&Composition> {
+        self.composition.as_ref()
+    }
+
+    pub fn paragraph(&mut self, id: Id) -> Option<Arc<WrittenParagraph>> {
+        if self.blocks.is_stale(id) {
+            self.lay_out(id, usize::MAX);
+            self.show();
+        }
+        self.blocks.written(id).cloned()
+    }
+
+    pub fn paragraphs_laid_out(&self) -> u64 {
+        self.laid_out
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.blocks.stale_count() == 0
+    }
+
+    fn lay_out(&mut self, id: Id, likely_index: usize) {
+        let insertion = self
+            .composition
+            .as_ref()
+            .filter(|shown| shown.position.node == id)
+            .map(|shown| Insertion {
+                offset: shown.position.offset,
+                text: shown.text.clone(),
+            });
+        let (settings, typesetter) = (&self.settings, &mut self.typesetter);
+        self.blocks.lay_out(id, likely_index, settings, |node| {
+            written_by(typesetter, settings, node, insertion)
+        });
+        self.laid_out += 1;
+    }
+
+    pub(crate) fn lay_out_between(&mut self, top: f64, bottom: f64) -> bool {
+        let mut changed = false;
+        let mut path = self.blocks.path_at(top);
+        let mut y = path.as_ref().map_or(0.0, |path| self.blocks.top_at(path));
+        while let Some(here) = path.filter(|_| y < bottom) {
+            if let Some(id) = self.blocks.leaf(&here) {
+                changed |= self.lay_out_if_stale(id, &here);
+                y += f64::from(self.blocks.height_of(id));
+            }
+            path = self.blocks.following(here);
+        }
+        changed
+    }
+
+    fn lay_out_if_stale(&mut self, id: Id, path: &Path) -> bool {
+        let is_stale = self.blocks.is_stale(id);
+        if is_stale {
+            self.lay_out(id, path.index());
+        }
+        is_stale
+    }
+
+    pub fn continue_in_background(&mut self, pool: &dyn Pool, wake: &Wake) {
+        if self.is_finished() {
+            return;
+        }
+        let composed_in = self.composition.as_ref().map(|shown| shown.position.node);
+        let orders: Vec<Order> = self
+            .blocks
+            .stale_leaves()
+            .filter(|(_, id, _)| !self.background.is_ordered(*id) && Some(*id) != composed_in)
+            .map(|(index, id, node)| Order {
+                id,
+                index,
+                node: node.clone(),
+            })
+            .collect();
+        self.background.order(orders, &self.settings, pool, wake);
+    }
+
+    pub fn take_finished(&mut self) -> Progress {
+        let composed_in = self.composition.as_ref().map(|shown| shown.position.node);
+        let mut changed = false;
+        for paragraph in self.background.take_finished() {
+            if self.blocks.is_stale(paragraph.id) && Some(paragraph.id) != composed_in {
+                changed |= self.blocks.accept(
+                    paragraph.id,
+                    paragraph.index,
+                    paragraph.laid_out,
+                    &self.settings,
+                );
+            }
+        }
+        if changed {
+            self.show();
+        }
+        Progress {
+            changed,
+            finished: self.is_finished(),
+        }
+    }
+}

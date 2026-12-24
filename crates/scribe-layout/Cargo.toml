@@ -9,3 +9,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+scribe-core.workspace = true
+scribe-scene.workspace = true
+scribe-text.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
