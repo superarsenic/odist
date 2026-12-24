@@ -1,8 +1,7 @@
 mod current;
 mod fields;
 mod legacy;
-mod marks;
-mod names;
+mod parts;
 mod writer;
 
 use crate::asset::{Asset, Assets};

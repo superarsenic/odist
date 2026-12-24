@@ -202,20 +202,64 @@ fn what_another_export_left_behind_is_not_touched() {
 }
 
 #[cfg(windows)]
-#[test]
-fn a_file_that_another_program_holds_is_kept() {
+fn held(file: &Path, sharing: u32) -> fs::File {
     use std::os::windows::fs::OpenOptionsExt;
+    let mut options = fs::OpenOptions::new();
+    options.read(true).share_mode(sharing).open(file).unwrap()
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_that_another_program_holds_is_kept_and_told_apart() {
     let (folder, file) = Folder::with_old_file();
-    let held = fs::OpenOptions::new()
-        .read(true)
-        .share_mode(1)
-        .open(&file)
-        .unwrap();
-    let result = export_pages(&file, 1, &Cancel::default(), |_| {});
-    drop(held);
-    assert!(is_unwritable(&result));
+    let early = held(&file, 1);
+    let result = export_pages(&file, 1, &Cancel::default(), |_| panic!("a page was made"));
+    assert!(matches!(&result, Err(ExportError::InUse { file: named }) if *named == file));
+    drop(early);
+
+    let mut late = None;
+    let result = export_pages(&file, 1, &Cancel::default(), |step| {
+        if step == Progress::Saving {
+            late = Some(held(&file, 1));
+        }
+    });
+    assert!(
+        matches!(result, Err(ExportError::InUse { .. })),
+        "{result:?}"
+    );
+    drop(late);
     assert_eq!(fs::read(&file).unwrap(), OLD);
     assert_eq!(folder.names(), ["book.pdf"]);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_file_that_is_held_for_a_moment_is_replaced() {
+    let (folder, file) = Folder::with_old_file();
+    let mut release = None;
+    export_pages(&file, 1, &Cancel::default(), |step| {
+        if step == Progress::Saving {
+            let held = held(&file, 1);
+            release = Some(std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(60));
+                drop(held);
+            }));
+        }
+    })
+    .unwrap();
+    release.unwrap().join().unwrap();
+    assert!(fs::read(&file).unwrap().starts_with(b"%PDF-"));
+    assert_eq!(folder.names(), ["book.pdf"]);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_reader_that_allows_replacing_does_not_stop_the_export() {
+    let (_folder, file) = Folder::with_old_file();
+    let reader = held(&file, 7);
+    export_pages(&file, 1, &Cancel::default(), |_| {}).unwrap();
+    drop(reader);
+    assert!(fs::read(&file).unwrap().starts_with(b"%PDF-"));
 }
 
 #[cfg(unix)]

@@ -413,3 +413,26 @@ fn fields_the_cpp_version_does_not_know_are_ignored_as_it_does() {
     assert_eq!(node.text(), Some(&bold));
     assert!(node.attributes.is_empty() && node.meta.is_empty());
 }
+
+#[test]
+fn an_empty_font_is_no_font() {
+    let document = first(json!({"runs": [{"length": 2, "font": "", "marks": ["bold"]}]})).unwrap();
+    let text = document.first_block().unwrap().text().unwrap().clone();
+    assert_eq!(text.runs()[0].marks, Marks::of(Look::BOLD));
+}
+
+#[test]
+fn records_of_annotations_drop_unknown_fields_but_keep_the_limits_of_looks() {
+    let with = |look: Value| {
+        let mut old = file(&[block("hi", json!({}))], &[]);
+        old["annotations"] = json!([{
+            "id": Id::generate().to_string(), "kind": "change", "author": Id::generate().to_string(),
+            "created": 5, "glow": 1, "formerLook": look,
+        }]);
+        read(&old)
+    };
+    assert!(with(json!({"size": 40, "shine": true})).is_ok());
+    for look in [json!({"size": 401}), json!({"link": ""}), json!(7)] {
+        assert!(with(look.clone()).is_err(), "{look}");
+    }
+}
