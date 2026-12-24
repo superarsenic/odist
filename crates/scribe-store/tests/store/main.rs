@@ -1,0 +1,10 @@
+#![forbid(unsafe_code)]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod damage;
+mod folder;
+mod history;
+mod leftovers;
+mod locking;
+mod round_trip;
+mod sample;

@@ -1,3 +1,4 @@
+use crate::encoding::assert_encoded;
 use crate::formula::assert_calculated;
 use crate::numbers::assert_followed;
 use crate::sample::{at, comment, everything, paragraph};
@@ -253,6 +254,7 @@ proptest! {
             let caret = transaction.selection_after;
             let document = history.document();
             assert_settled(document);
+            assert_encoded(&transaction);
             prop_assert!(caret.is_none_or(|selection| document.holds_selection(selection)));
             prop_assert!(watched.is_none_or(|position| document.holds_position(position)));
         }
