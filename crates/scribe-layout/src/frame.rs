@@ -56,7 +56,6 @@ pub struct Overlays<'a> {
     pub caret: Option<Caret>,
     pub matches: Option<MatchesIn<'a>>,
     pub table_guides: bool,
-    pub pictures: Option<PictureOf<'a>>,
 }
 
 #[derive(Clone, Copy)]
@@ -157,6 +156,15 @@ impl PixelGrid {
 
 impl DocumentLayout {
     pub fn frame(&self, request: &FrameRequest<'_>) -> Frame {
+        self.frame_with_pictures(request, &|_| PictureState::Loading)
+    }
+
+    pub fn frame_with_pictures(
+        &self,
+        request: &FrameRequest<'_>,
+        picture_of: PictureOf<'_>,
+    ) -> Frame {
+        let pictures = (request.palette, picture_of);
         let mut frame = Frame::new(request.scale);
         let scale = f64::from(request.scale);
         let grid = PixelGrid {
@@ -200,7 +208,7 @@ impl DocumentLayout {
                 Layer::RepeatedRows,
                 shown,
             );
-            self.draw_pictures(&mut frame, &grid, request, Layer::RepeatedRows, shown);
+            self.draw_pictures(&mut frame, &grid, pictures, (Layer::RepeatedRows, shown));
         }
         let visible = self.shown(&things.own.pieces);
         for shown in &visible {
@@ -208,7 +216,7 @@ impl DocumentLayout {
             let look = (request.palette, &backdrop);
             write_text(&mut frame, &grid, look, Layer::Text, shown);
             write_marker(&mut frame, &grid, backdrop.plain().text, Layer::Text, shown);
-            self.draw_pictures(&mut frame, &grid, request, Layer::Text, shown);
+            self.draw_pictures(&mut frame, &grid, pictures, (Layer::Text, shown));
         }
         if self.composition.is_none() {
             self.mark_matches(&mut frame, &grid, request, &visible);

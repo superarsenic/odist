@@ -7,8 +7,10 @@ use scribe_core::{
     Alignment, Document, Id, Node, NodeKind, PageSetup, Position, Selection, StyleRef, attribute,
     edit,
 };
-use scribe_layout::{Changes, DocumentLayout, Movement, Overlays, PictureState, Sheet};
-use scribe_scene::{Bitmap, Fill, Layer, Point, Rectangle, Turn};
+use scribe_layout::{
+    Changes, DocumentLayout, FrameRequest, Movement, Overlays, PictureState, Sheet,
+};
+use scribe_scene::{Bitmap, Fill, Frame, Layer, Point, Rectangle, Turn};
 use std::sync::Arc;
 use support::tables::*;
 use support::*;
@@ -61,6 +63,23 @@ fn bitmap() -> Arc<Bitmap> {
         height: 1,
         rgba: vec![255; 4],
     })
+}
+
+fn frame_showing(
+    layout: &DocumentLayout,
+    picture_of: &dyn Fn(&str) -> PictureState,
+    scale: f32,
+) -> Frame {
+    let request = FrameRequest {
+        origin: Point {
+            x: VIEW_LEFT,
+            y: VIEW_TOP,
+        },
+        scale,
+        palette: &PALETTE,
+        overlays: Overlays::default(),
+    };
+    layout.frame_with_pictures(&request, picture_of)
 }
 
 fn update_width(layout: &mut DocumentLayout, node: Id, width: u32) {
@@ -232,11 +251,7 @@ fn pictures_fit_into_cells_boxes_and_turned_text() {
             assert!(area.y > cell.y && area.bottom() < cell.bottom());
             let ready = bitmap();
             let picture_of = |_: &str| PictureState::Ready(ready.clone());
-            let overlays = Overlays {
-                pictures: Some(&picture_of),
-                ..Overlays::default()
-            };
-            let frame = frame_with(&layout, overlays, 1.0);
+            let frame = frame_showing(&layout, &picture_of, 1.0);
             assert_eq!(frame.layer(Layer::Text).pictures[0].turn, turn);
         }
         let around = Node::container(NodeKind::Callout);
@@ -277,11 +292,7 @@ fn a_picture_is_drawn_with_its_bitmap_on_whole_pixels() {
         assert_eq!(asset, ASSET);
         PictureState::Ready(ready.clone())
     };
-    let overlays = Overlays {
-        pictures: Some(&picture_of),
-        ..Overlays::default()
-    };
-    let frame = frame_with(&layout, overlays, 1.5);
+    let frame = frame_showing(&layout, &picture_of, 1.5);
     let [shown] = &frame.layer(Layer::Text).pictures[..] else {
         panic!("one picture is expected");
     };
@@ -309,12 +320,8 @@ fn a_picture_that_is_not_there_yet_is_grey_and_a_missing_one_says_so() {
     assert_eq!(loading.layer(Layer::Shading).fills, grey);
     assert!(loading.layer(Layer::Text).glyphs.is_empty());
     let picture_of = |_: &str| PictureState::Missing;
-    let overlays = Overlays {
-        pictures: Some(&picture_of),
-        ..Overlays::default()
-    };
     let text_of = |layout: &DocumentLayout| {
-        let missing = frame_with(layout, overlays, 1.0);
+        let missing = frame_showing(layout, &picture_of, 1.0);
         assert_eq!(missing.layer(Layer::Shading).fills, grey);
         let glyphs = &missing.layer(Layer::Text).glyphs;
         glyphs
@@ -423,11 +430,7 @@ fn only_pictures_in_view_are_wanted_with_those_of_repeated_rows() {
     assert_eq!(layout.visible_pictures(), [ASSET.into()]);
     let ready = bitmap();
     let picture_of = |_: &str| PictureState::Ready(ready.clone());
-    let overlays = Overlays {
-        pictures: Some(&picture_of),
-        ..Overlays::default()
-    };
-    let shown = frame_with(&layout, overlays, 1.0);
+    let shown = frame_showing(&layout, &picture_of, 1.0);
     assert_eq!(shown.layer(Layer::RepeatedRows).pictures.len(), 1);
 }
 

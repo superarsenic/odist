@@ -1,5 +1,6 @@
 use crate::document_layout::DocumentLayout;
-use crate::frame::{FrameRequest, PictureState, PixelGrid, outline_of, write_label};
+use crate::frame::{FrameRequest, PictureOf, PictureState, PixelGrid, outline_of, write_label};
+use crate::palette::Palette;
 use crate::places::{Shown, Things};
 use crate::turned::TurnedText;
 use scribe_core::{Id, Selection};
@@ -87,19 +88,13 @@ impl DocumentLayout {
         &self,
         frame: &mut Frame,
         grid: &PixelGrid,
-        request: &FrameRequest<'_>,
-        layer: Layer,
-        shown: &Shown,
+        (palette, picture_of): (&Palette, PictureOf<'_>),
+        (layer, shown): (Layer, &Shown),
     ) {
         let Some(picture) = shown.written.picture() else {
             return;
         };
-        let state = request
-            .overlays
-            .pictures
-            .map_or(PictureState::Loading, |picture_of| {
-                picture_of(&picture.asset)
-            });
+        let state = picture_of(&picture.asset);
         let placed = shown.place(picture.area);
         let area = grid.area(placed, shown.text_top);
         if let PictureState::Ready(bitmap) = state {
@@ -108,7 +103,7 @@ impl DocumentLayout {
             pictures.push(Picture { bitmap, area, turn });
             return;
         }
-        let color = request.palette.line_numbers;
+        let color = palette.line_numbers;
         frame.layer_mut(Layer::Shading).fills.push(Fill {
             area,
             color: color.with_alpha(EMPTY_PICTURE_OPACITY),
