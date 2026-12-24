@@ -859,3 +859,61 @@ fn each_character_finds_the_first_font_that_has_it() {
         assert_eq!(earlier, usize::from(index == 3));
     }
 }
+
+fn line_starts(text: &str, width: f32) -> Vec<String> {
+    let characters: Vec<char> = text.chars().collect();
+    layout(text, width)
+        .lines()
+        .iter()
+        .map(|line| characters[line.start.0 as usize..].iter().collect())
+        .collect()
+}
+
+#[test]
+fn thai_breaks_between_words() {
+    let words = [
+        "ภาษา",
+        "ไทย",
+        "เป็น",
+        "ภาษา",
+        "ที่",
+        "มี",
+        "ระดับ",
+        "เสียง",
+        "ของ",
+        "คำ",
+    ];
+    let text = words.concat();
+    let mut broken_at = std::collections::BTreeSet::new();
+    for width in (90..300).step_by(7) {
+        for start in line_starts(&text, width as f32) {
+            let is_word_start = (0..words.len()).any(|first| words[first..].concat() == start);
+            assert!(is_word_start, "width {width}: {start}");
+            broken_at.insert(start);
+        }
+    }
+    assert!(broken_at.len() > 4);
+}
+
+#[test]
+fn chinese_and_japanese_break_between_characters_but_not_before_punctuation() {
+    for text in [
+        "我们在办公室里写小说，今天天气很好。明天再见！",
+        "私は事務所で「小説」を書いています。今日は、とても良い天気ですね。",
+    ] {
+        let mut broken_at = std::collections::BTreeSet::new();
+        for width in 60..300 {
+            for start in line_starts(text, width as f32) {
+                assert!(
+                    !start.starts_with(['，', '。', '！', '、', '」']),
+                    "{start}"
+                );
+                broken_at.insert(start);
+            }
+            for line in layout(text, width as f32).lines() {
+                assert_ne!(char_at(text, CharOffset(line.end.0 - 1)), '「');
+            }
+        }
+        assert!(broken_at.len() > text.chars().count() / 2);
+    }
+}
