@@ -359,6 +359,7 @@ pub(crate) enum Part {
     Start,
     End,
     Rows,
+    Turned,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

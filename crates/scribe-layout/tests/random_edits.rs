@@ -59,7 +59,7 @@ enum TablePartKind {
     Cell,
 }
 
-const TABLE_CHANGES: [(TablePartKind, &str, [&str; 3]); 13] = [
+const TABLE_CHANGES: [(TablePartKind, &str, [&str; 3]); 14] = [
     (
         TablePartKind::Table,
         attribute::COLUMN_WIDTHS,
@@ -87,6 +87,11 @@ const TABLE_CHANGES: [(TablePartKind, &str, [&str; 3]); 13] = [
     ),
     (TablePartKind::Row, attribute::HEADER, ["true", "true", ""]),
     (TablePartKind::Row, attribute::ROW_HEIGHT, ["90", "20", ""]),
+    (
+        TablePartKind::Cell,
+        attribute::TEXT_DIRECTION,
+        ["up", "down", ""],
+    ),
     (TablePartKind::Cell, attribute::COLUMN_SPAN, ["2", "3", "1"]),
     (TablePartKind::Cell, attribute::ROW_SPAN, ["2", "3", "1"]),
     (
@@ -541,6 +546,9 @@ fn table_of_rows(rows: &[RandomRow], has_header: bool, joined: Joined) -> Docume
             if count == 5 {
                 cell.attributes
                     .push((attribute::VERTICAL_ALIGNMENT, "bottom"));
+            }
+            if let Some(direction) = ["up", "down"].get(count.wrapping_sub(3)) {
+                cell.attributes.push((attribute::TEXT_DIRECTION, direction));
             }
             cells.push(cell);
         }

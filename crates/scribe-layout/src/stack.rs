@@ -7,6 +7,7 @@ pub(crate) struct Stack {
     heights: Vec<f32>,
     tops: Vec<f64>,
     settled: usize,
+    is_beside: bool,
 }
 
 pub(crate) struct Replaced {
@@ -21,6 +22,7 @@ impl Default for Stack {
             heights: Vec::new(),
             tops: vec![0.0],
             settled: 0,
+            is_beside: false,
         }
     }
 }
@@ -51,6 +53,9 @@ impl Stack {
 
     pub(crate) fn index_at(&self, y: f64) -> Option<usize> {
         let last = self.children.len().checked_sub(1)?;
+        if self.is_beside {
+            return Some(0);
+        }
         let after = self.tops[..=last].partition_point(|&top| top <= y);
         Some(after.saturating_sub(1))
     }
@@ -91,7 +96,22 @@ impl Stack {
         is_new
     }
 
+    pub(crate) fn lay_beside(&mut self, is_beside: bool) {
+        if self.is_beside != is_beside {
+            self.is_beside = is_beside;
+            self.settled = 0;
+        }
+    }
+
     pub(crate) fn settle(&mut self) {
+        if self.is_beside {
+            let highest = self.heights.iter().copied().fold(0.0, f32::max);
+            self.tops.fill(0.0);
+            if let Some(end) = self.tops.last_mut() {
+                *end = f64::from(highest);
+            }
+            return;
+        }
         for index in self.settled..self.children.len() {
             self.tops[index + 1] = self.tops[index] + f64::from(self.heights[index]);
         }

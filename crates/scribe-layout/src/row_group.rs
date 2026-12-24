@@ -70,6 +70,7 @@ pub(crate) struct PlacedCell {
     pub(crate) last_row: usize,
     pub(crate) bottom: Cursor,
     pub(crate) drop: f32,
+    pub(crate) spare: f32,
     pub(crate) keys: Vec<Key>,
     pub(crate) units: Vec<Unit>,
 }
@@ -304,11 +305,12 @@ impl Split {
         for (first_row, cell) in endings {
             let is_in_one_column = self.rows[first_row].top.is_in_same_column_as(bottom);
             let cell = &mut self.rows[first_row].cells[cell];
-            cell.drop = if is_in_one_column {
-                (bottom.y - cell.bottom.y).max(0.0) * cell.share_above
+            cell.spare = if is_in_one_column {
+                (bottom.y - cell.bottom.y).max(0.0)
             } else {
                 0.0
             };
+            cell.drop = cell.spare * cell.share_above;
         }
         let row = &mut self.rows[index];
         let has_moved = row.bottom != bottom;

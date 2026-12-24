@@ -1,8 +1,10 @@
+use crate::turned::{TurnedText, Turning};
 use crate::units::layout_units;
 use scribe_core::style::{LineSpacingRule, ParagraphLook};
 use scribe_core::{
     Alignment, CharOffset, ColorChoice, Look, Marks, Node, ResolvedStyles, StyleRef,
 };
+use scribe_scene::{Point, Rectangle};
 use scribe_text::{
     LayoutStyle, LineSpacing, LineSpacingMode, ParagraphLayout, SpanStyle, StyledSpan,
     TextAlignment, Typesetter,
@@ -43,12 +45,14 @@ impl Insertion {
 pub(crate) struct Room {
     pub(crate) width: f32,
     pub(crate) text: Arc<Marks>,
+    pub(crate) turned: Option<Turning>,
 }
 
 impl Room {
     pub(crate) fn lays_out_like(&self, other: &Self) -> bool {
         let shape = |marks: &Marks| (marks.look, marks.size_tenths);
         self.width == other.width
+            && self.turned == other.turned
             && (Arc::ptr_eq(&self.text, &other.text)
                 || (shape(&self.text) == shape(&other.text) && self.text.font == other.text.font))
     }
@@ -80,6 +84,8 @@ pub(crate) fn text_look<'a>(
 pub struct WrittenParagraph {
     layout: ParagraphLayout,
     left: f32,
+    indents: f32,
+    turned: Option<TurnedText>,
     insertion: Option<Insertion>,
     paints: Vec<PaintChoice>,
 }
@@ -110,6 +116,8 @@ impl WrittenParagraph {
         Self {
             layout,
             left,
+            indents: column.start + column.end,
+            turned: None,
             insertion,
             paints,
         }
@@ -119,8 +127,43 @@ impl WrittenParagraph {
         &self.layout
     }
 
-    pub fn left(&self) -> f32 {
+    pub(crate) fn left(&self) -> f32 {
         self.left
+    }
+
+    pub(crate) fn turned(&self) -> Option<&TurnedText> {
+        self.turned.as_ref()
+    }
+
+    pub(crate) fn turn(&mut self, turned: TurnedText) {
+        self.turned = Some(turned);
+    }
+
+    pub(crate) fn unwrapped_width(&self) -> f32 {
+        let widths = self.layout.lines().iter().map(|line| line.width);
+        widths.fold(0.0, f32::max) + self.indents
+    }
+
+    pub(crate) fn place(&self, area: Rectangle) -> Rectangle {
+        let inside = Rectangle {
+            x: area.x + self.left,
+            ..area
+        };
+        match &self.turned {
+            Some(turned) => turned.place(inside),
+            None => inside,
+        }
+    }
+
+    pub(crate) fn locate(&self, point: Point) -> Point {
+        let inside = match &self.turned {
+            Some(turned) => turned.locate(point),
+            None => point,
+        };
+        Point {
+            x: inside.x - self.left,
+            ..inside
+        }
     }
 
     pub fn shown_offset(&self, offset: CharOffset) -> CharOffset {
@@ -158,6 +201,7 @@ pub(crate) struct Shape {
     pub(crate) space_after: f32,
     pub(crate) lines: usize,
     pub(crate) line_height: f32,
+    pub(crate) turned_length: Option<f32>,
 }
 
 impl Shape {
@@ -170,6 +214,14 @@ impl Shape {
         let look = &*text_look(styles, Cow::Borrowed(look), &room.text);
         let size = layout_units(look.font_size);
         let written = node.text_length() as f32 * size * AVERAGE_ADVANCE;
+        if let Some(turning) = &room.turned {
+            return Self {
+                lines: 1,
+                line_height: line_spacing(look).line_height(size * NATURAL_LINE),
+                turned_length: Some(turning.estimated_length(written, size)),
+                ..Self::default()
+            };
+        }
         Self {
             starts_page: look.starts_page,
             keeps_with_next: look.keep_with_next,
@@ -180,6 +232,7 @@ impl Shape {
                 .ceil()
                 .max(1.0) as usize,
             line_height: line_spacing(look).line_height(size * NATURAL_LINE),
+            turned_length: None,
         }
     }
 

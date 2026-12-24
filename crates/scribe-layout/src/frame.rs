@@ -3,10 +3,11 @@ use crate::document_layout::DocumentLayout;
 use crate::palette::{Backdrop, Palette};
 use crate::places::{Shown, Things};
 use crate::tables::draw_borders;
+use crate::turned::TurnedText;
 use crate::view::CARET_WIDTH;
 use crate::written::PaintChoice;
 use scribe_core::{CharOffset, Id, Position, Selection};
-use scribe_scene::{Color, Fill, Frame, Layer, LinePattern, PatternedLine, Point, Rectangle};
+use scribe_scene::{Color, Fill, Frame, Layer, LinePattern, PatternedLine, Point, Rectangle, Turn};
 use scribe_text::{Paint, ParagraphLayout};
 use std::cmp::Ordering;
 use std::ops::Range;
@@ -71,6 +72,27 @@ impl PixelGrid {
 
     fn baseline(&self, y: f64) -> f32 {
         (self.y(y) / self.scale) as f32
+    }
+
+    fn turned_baseline(&self, x: f32) -> f32 {
+        (self.column(x) / self.scale) as f32
+    }
+
+    fn unrounded(&self, y: f64) -> f32 {
+        ((y * self.scale - self.view_top + self.top) / self.scale) as f32
+    }
+
+    fn stroke(&self, shown: &Shown, stroke: Rectangle) -> Rectangle {
+        let placed = shown.place(stroke);
+        if shown.written.turned().is_none() {
+            return self.line(placed, shown.text_top);
+        }
+        let thickness = self.whole(placed.width).max(1.0);
+        let along = self.area(placed, shown.text_top);
+        Rectangle {
+            width: (thickness / self.scale) as f32,
+            ..along
+        }
     }
 
     fn x(&self, x: f32) -> f32 {
@@ -393,13 +415,13 @@ impl DocumentLayout {
                 let range = insertion.offset..insertion.end();
                 for area in layout.selection_on_line(index, range, false) {
                     let underline = Rectangle::new(
-                        area.x + shown.left,
+                        area.x,
                         baseline + COMPOSITION_LINE_OFFSET,
                         area.width,
                         COMPOSITION_LINE_THICKNESS,
                     );
                     frame.layer_mut(Layer::Input).fills.push(Fill {
-                        area: grid.line(underline, shown.text_top),
+                        area: grid.stroke(shown, underline),
                         color: palette.text,
                     });
                 }
@@ -425,13 +447,17 @@ impl DocumentLayout {
         let (Some(shown), Some(place)) = (shown, self.caret_in_text(caret.position)) else {
             return;
         };
-        let x = shown.left + place.x;
+        let x = place.x;
         let color = request.palette.caret;
         let fill = match caret.shape {
             CaretShape::Bar => {
                 let around = Rectangle::new(x, place.top, CARET_WIDTH, place.height);
-                let mut area = grid.area(around, shown.text_top);
-                area.x -= grid.half_in_whole_pixels(area.width);
+                let mut area = grid.area(shown.place(around), shown.text_top);
+                match shown.written.turned().map(TurnedText::turn) {
+                    Some(Turn::Up) => area.y += grid.half_in_whole_pixels(area.height),
+                    Some(_) => area.y -= grid.half_in_whole_pixels(area.height),
+                    None => area.x -= grid.half_in_whole_pixels(area.width),
+                }
                 Fill { area, color }
             }
             CaretShape::Block => {
@@ -444,7 +470,7 @@ impl DocumentLayout {
                 };
                 let area = Rectangle::new(left, place.top, right - left, place.height);
                 Fill {
-                    area: grid.area(area, shown.text_top),
+                    area: grid.area(shown.place(area), shown.text_top),
                     color: color.with_alpha(BLOCK_CARET_OPACITY),
                 }
             }
@@ -467,7 +493,7 @@ fn character_end(shown: &Shown, offset: CharOffset) -> Option<f32> {
     } else {
         area.x
     };
-    Some(shown.left + end)
+    Some(end)
 }
 
 fn fill_ranges(
@@ -514,28 +540,42 @@ fn write_text(
     for index in shown.lines.clone() {
         let line = &layout.lines()[index];
         let in_paragraph = Point {
-            x: shown.left,
+            x: 0.0,
             y: line.top,
         };
         let decorations = layout.decorations(index, in_paragraph, paint_of);
         let highlights = decorations.highlights.into_iter().map(|fill| Fill {
-            area: grid.area(fill.area, shown.text_top),
+            area: grid.area(shown.place(fill.area), shown.text_top),
             ..fill
         });
         frame.layer_mut(Layer::Highlights).fills.extend(highlights);
         let strokes = decorations.strokes.into_iter().map(|fill| Fill {
-            area: grid.line(fill.area, shown.text_top),
+            area: grid.stroke(shown, fill.area),
             ..fill
         });
         frame.layer_mut(Layer::Underlines).fills.extend(strokes);
-        let on_screen = Point {
-            x: grid.x(shown.left),
-            y: 0.0,
+        let from_text_top = Point {
+            x: 0.0,
+            y: line.top,
         };
-        let baseline = grid.baseline(shown.text_top + f64::from(line.baseline));
-        let mut runs = layout.glyph_runs(index, on_screen, paint_of);
+        let mut runs = layout.glyph_runs(index, from_text_top, paint_of);
         for run in &mut runs {
-            run.origin.y = baseline;
+            let origin = Rectangle::new(run.origin.x, run.origin.y, 0.0, 0.0);
+            let origin = shown.place(origin);
+            let y = shown.text_top + f64::from(origin.y);
+            run.origin = match shown.written.turned() {
+                None => Point {
+                    x: grid.x(origin.x),
+                    y: grid.baseline(y),
+                },
+                Some(turned) => {
+                    run.turn = turned.turn();
+                    Point {
+                        x: grid.turned_baseline(origin.x),
+                        y: grid.unrounded(y),
+                    }
+                }
+            };
         }
         frame.layer_mut(layer).glyphs.extend(runs);
     }

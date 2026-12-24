@@ -29,11 +29,15 @@ pub struct PageCount {
     pub is_provisional: bool,
 }
 
-pub(crate) struct Order {
+pub(crate) struct Ordered {
     pub(crate) id: Id,
     pub(crate) index: usize,
-    pub(crate) room: Room,
     pub(crate) node: Arc<Node>,
+}
+
+pub(crate) struct Order {
+    pub(crate) paragraphs: Vec<Ordered>,
+    pub(crate) room: Room,
 }
 
 pub(crate) struct Finished {
@@ -47,8 +51,8 @@ pub(crate) struct Background {
     prototype: Arc<Mutex<Typesetter>>,
     wanted_epoch: Arc<AtomicU64>,
     ordered: HashSet<Id>,
-    sender: Sender<Vec<Finished>>,
-    receiver: Receiver<Vec<Finished>>,
+    sender: Sender<Vec<Vec<Finished>>>,
+    receiver: Receiver<Vec<Vec<Finished>>>,
 }
 
 impl fmt::Debug for Background {
@@ -89,7 +93,8 @@ impl Background {
         pool: &dyn Pool,
         wake: &Wake,
     ) {
-        self.ordered.extend(orders.iter().map(|order| order.id));
+        let ordered = orders.iter().flat_map(|order| &order.paragraphs);
+        self.ordered.extend(ordered.map(|paragraph| paragraph.id));
         let mut orders = orders.into_iter().peekable();
         while orders.peek().is_some() {
             let batch: Vec<Order> = orders.by_ref().take(PARAGRAPHS_IN_A_JOB).collect();
@@ -109,23 +114,10 @@ impl Background {
             }
             let spare = locked(&typesetters).pop();
             let mut typesetter = spare.unwrap_or_else(|| locked(&prototype).clone());
-            let finished: Vec<Finished> = batch
+            let finished: Vec<Vec<Finished>> = batch
                 .into_iter()
                 .take_while(|_| is_wanted())
-                .map(|order| {
-                    let paragraph = (&*order.node, &order.room);
-                    let written = written_by(&mut typesetter, &settings, paragraph, None);
-                    Finished {
-                        id: order.id,
-                        index: order.index,
-                        laid_out: LaidOut {
-                            node: order.node,
-                            epoch: settings.epoch,
-                            room: order.room,
-                            written: Arc::new(written),
-                        },
-                    }
-                })
+                .map(|order| finish(order, &mut typesetter, &settings))
                 .collect();
             locked(&typesetters).push(typesetter);
             if sender.send(finished).is_ok() {
@@ -134,13 +126,34 @@ impl Background {
         })
     }
 
-    pub(crate) fn take_finished(&mut self) -> Vec<Finished> {
-        let finished: Vec<Finished> = self.receiver.try_iter().flatten().collect();
-        for paragraph in &finished {
+    pub(crate) fn take_finished(&mut self) -> Vec<Vec<Finished>> {
+        let finished: Vec<Vec<Finished>> = self.receiver.try_iter().flatten().collect();
+        for paragraph in finished.iter().flatten() {
             self.ordered.remove(&paragraph.id);
         }
         finished
     }
+}
+
+fn finish(order: Order, typesetter: &mut Typesetter, settings: &Settings) -> Vec<Finished> {
+    let nodes: Vec<_> = order
+        .paragraphs
+        .iter()
+        .map(|paragraph| (&*paragraph.node, None))
+        .collect();
+    let written = written_by(typesetter, settings, &nodes, &order.room);
+    std::iter::zip(order.paragraphs, written)
+        .map(|(paragraph, written)| Finished {
+            id: paragraph.id,
+            index: paragraph.index,
+            laid_out: LaidOut {
+                node: paragraph.node,
+                epoch: settings.epoch,
+                room: order.room.clone(),
+                written: Arc::new(written),
+            },
+        })
+        .collect()
 }
 
 impl Drop for Background {

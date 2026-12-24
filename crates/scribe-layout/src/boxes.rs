@@ -39,6 +39,7 @@ impl Area {
             room: Room {
                 width,
                 text: emphasized(&boxed, self.emphasis),
+                turned: None,
             },
             boxed,
             emphasis: self.emphasis,
@@ -49,6 +50,7 @@ impl Area {
         self.left == other.left
             && self.columns == other.columns
             && self.room.width == other.room.width
+            && self.room.turned == other.room.turned
             && (Arc::ptr_eq(&self.room.text, &other.room.text) || self.room.text == other.room.text)
     }
 }

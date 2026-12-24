@@ -53,6 +53,7 @@ impl CellFrame {
             room: Room {
                 width: width.max(NARROWEST_CELL_TEXT),
                 text: emphasized(&table.boxed, self.emphasis),
+                turned: None,
             },
             boxed: table.boxed.clone(),
             emphasis: self.emphasis,
@@ -73,7 +74,7 @@ pub(crate) struct Grid {
     pub(crate) table: Option<Arc<Table>>,
     pub(crate) rows: Stack,
     edges: Vec<f64>,
-    least_heights: Vec<f32>,
+    chosen_heights: Vec<f32>,
     may_break: Vec<bool>,
     group_starts: Vec<usize>,
     header_end: usize,
@@ -90,11 +91,10 @@ impl Grid {
             edge += share;
             edges.push(edge);
         }
-        self.least_heights = (0..table.row_count())
+        self.chosen_heights = (0..table.row_count())
             .map(|row| {
                 let node = table.row_id(row).and_then(|row| document.node(row));
-                let chosen = node.map_or(0.0, |node| node.minimum_row_height());
-                layout_units(chosen).max(LOWEST_ROW)
+                node.map_or(0.0, |node| layout_units(node.minimum_row_height()))
             })
             .collect();
         self.may_break = (0..table.row_count())
@@ -145,7 +145,17 @@ impl Grid {
     }
 
     pub(crate) fn least_height(&self, row: usize) -> f32 {
-        self.least_heights.get(row).copied().unwrap_or(LOWEST_ROW)
+        let chosen = self.chosen_heights.get(row).copied();
+        chosen.unwrap_or(0.0).max(LOWEST_ROW)
+    }
+
+    pub(crate) fn chosen_height(&self, rows: Range<usize>) -> f32 {
+        let rows = rows.start..rows.end.min(self.chosen_heights.len());
+        self.chosen_heights
+            .get(rows)
+            .unwrap_or_default()
+            .iter()
+            .sum()
     }
 
     pub(crate) fn may_break(&self, row: usize) -> bool {
