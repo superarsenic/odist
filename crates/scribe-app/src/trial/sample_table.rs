@@ -1,5 +1,5 @@
+use crate::borders::{BorderEdit, BorderLine, BorderTarget, Edges, SharedLook};
 use gpui::{App, Entity};
-use scribe_app::borders::{BorderEdit, BorderLine, BorderTarget, Edges, SharedLook};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Place {

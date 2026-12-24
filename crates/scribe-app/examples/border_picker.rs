@@ -1,25 +1,18 @@
 use gpui::{
-    App, AppContext, AsyncApp, Bounds, Context, Entity, Hsla, IntoElement, ParentElement, Pixels,
-    Render, Result, Styled, Subscription, Task, TaskExt, Window, WindowBounds, WindowHandle,
-    WindowOptions, canvas, div, point, px, rgb, size,
+    App, AppContext, AsyncApp, Bounds, Context, Entity, IntoElement, ParentElement, Render, Result,
+    Styled, Subscription, Task, TaskExt, Window, WindowBounds, WindowHandle, WindowOptions, div,
+    px, size,
 };
 use gpui_component::Root;
-use sample_table::{Place, SampleTable, SampleTarget};
 use scribe_app::borders::{BorderLine, BorderPicker, LineKind};
 use scribe_app::commands::Run;
 use scribe_app::start::run;
 use scribe_app::theme::{PALETTES, Theme};
+use scribe_app::trial::{SampleTable, SampleTarget, table_drawing};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-#[path = "shared/sample_table.rs"]
-mod sample_table;
-
-const TABLE_WIDTH: f32 = 330.0;
-const TABLE_HEIGHT: f32 = 200.0;
-const POINT: f32 = 4.0 / 3.0;
-const DASHES: f32 = 3.0;
 const STEP_TIME: Duration = Duration::from_millis(100);
 const SETTLING_TIME: Duration = Duration::from_millis(700);
 
@@ -32,14 +25,7 @@ struct Page {
 impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(cx);
-        let table = self.table.clone();
-        let ink = theme.text;
-        let drawing = canvas(
-            |_, _, _| (),
-            move |bounds, (), window, cx| paint(table.read(cx), bounds, ink, window),
-        )
-        .w(px(TABLE_WIDTH))
-        .h(px(TABLE_HEIGHT));
+        let drawing = table_drawing(self.table.clone(), cx);
         div()
             .size_full()
             .flex()
@@ -62,60 +48,6 @@ impl Render for Page {
                     .border_color(theme.border)
                     .child(self.picker.clone()),
             )
-    }
-}
-
-fn paint(table: &SampleTable, bounds: Bounds<Pixels>, ink: Hsla, window: &mut Window) {
-    let cell = size(
-        TABLE_WIDTH / table.columns as f32,
-        TABLE_HEIGHT / table.rows as f32,
-    );
-    for (place, _) in table.places() {
-        let line = table.line(place);
-        let (row, column, is_horizontal) = match place {
-            Place::Above { row, column } => (row, column, true),
-            Place::Before { row, column } => (row, column, false),
-        };
-        let start = point(column as f32 * cell.width, row as f32 * cell.height);
-        let length = if is_horizontal {
-            cell.width
-        } else {
-            cell.height
-        };
-        for (along, across, extent, thickness) in pieces(line, length) {
-            let (offset, area) = if is_horizontal {
-                (point(along, across), size(extent, thickness))
-            } else {
-                (point(across, along), size(thickness, extent))
-            };
-            let corner = bounds.origin + point(px(start.x + offset.x), px(start.y + offset.y));
-            let color = line.color.map_or(ink, |color| rgb(color.0).into());
-            window.paint_quad(gpui::fill(
-                Bounds::new(corner, size(px(area.width), px(area.height))),
-                color,
-            ));
-        }
-    }
-}
-
-fn pieces(line: BorderLine, length: f32) -> Vec<(f32, f32, f32, f32)> {
-    let width = (line.width as f32 * POINT).max(1.0);
-    let half = width / 2.0;
-    let dashes = |dash: f32| {
-        let count = (length / (2.0 * dash)).floor() as usize;
-        (0..count)
-            .map(|index| (index as f32 * 2.0 * dash, -half, dash, width))
-            .collect()
-    };
-    match line.kind {
-        LineKind::NoLine => Vec::new(),
-        LineKind::Solid => vec![(-half, -half, length + width, width)],
-        LineKind::Dashed => dashes(width * DASHES),
-        LineKind::Dotted => dashes(width),
-        LineKind::Double => vec![
-            (0.0, -half, length, width / 3.0),
-            (0.0, half - width / 3.0, length, width / 3.0),
-        ],
     }
 }
 
