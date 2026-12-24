@@ -5535,6 +5535,13 @@ version = "0.1.0"
 [[package]]
 name = "scribe-layout"
 version = "0.1.0"
+dependencies = [
+ "proptest",
+ "scribe-core",
+ "scribe-scene",
+ "scribe-text",
+ "serde_json",
+]
 
 [[package]]
 name = "scribe-pdf"

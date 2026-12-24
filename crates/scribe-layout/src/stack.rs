@@ -1,0 +1,147 @@
+use scribe_core::Id;
+use std::ops::Range;
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Stack {
+    children: Vec<Id>,
+    heights: Vec<f32>,
+    tops: Vec<f64>,
+    settled: usize,
+}
+
+pub(crate) struct Replaced {
+    pub(crate) removed: Vec<Id>,
+    pub(crate) added: Range<usize>,
+}
+
+impl Default for Stack {
+    fn default() -> Self {
+        Self {
+            children: Vec::new(),
+            heights: Vec::new(),
+            tops: vec![0.0],
+            settled: 0,
+        }
+    }
+}
+
+impl Stack {
+    pub(crate) fn children(&self) -> &[Id] {
+        &self.children
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.children.len()
+    }
+
+    pub(crate) fn top(&self, index: usize) -> f64 {
+        self.tops[index]
+    }
+
+    pub(crate) fn height(&self) -> f64 {
+        self.tops[self.children.len()]
+    }
+
+    pub(crate) fn index_of(&self, id: Id, likely: usize) -> Option<usize> {
+        if self.children.get(likely) == Some(&id) {
+            return Some(likely);
+        }
+        self.children.iter().position(|child| *child == id)
+    }
+
+    pub(crate) fn index_at(&self, y: f64) -> Option<usize> {
+        let last = self.children.len().checked_sub(1)?;
+        let after = self.tops[..=last].partition_point(|&top| top <= y);
+        Some(after.saturating_sub(1))
+    }
+
+    pub(crate) fn replace(&mut self, children: &[Id]) -> Replaced {
+        let same_start = std::iter::zip(&self.children, children)
+            .take_while(|(old, new)| old == new)
+            .count();
+        let same_end = std::iter::zip(
+            self.children[same_start..].iter().rev(),
+            children[same_start..].iter().rev(),
+        )
+        .take_while(|(old, new)| old == new)
+        .count();
+        let added = same_start..children.len() - same_end;
+        let old = same_start..self.children.len() - same_end;
+        self.heights
+            .splice(old.clone(), std::iter::repeat_n(0.0, added.len()));
+        let removed = self
+            .children
+            .splice(old, children[added.clone()].iter().copied())
+            .collect();
+        self.tops.resize(children.len() + 1, 0.0);
+        self.settled = self.settled.min(same_start);
+        Replaced { removed, added }
+    }
+
+    pub(crate) fn set_height(&mut self, index: usize, height: f32) {
+        if self.heights[index] != height {
+            self.heights[index] = height;
+            self.settled = self.settled.min(index);
+        }
+    }
+
+    pub(crate) fn settle(&mut self) {
+        for index in self.settled..self.children.len() {
+            self.tops[index + 1] = self.tops[index] + f64::from(self.heights[index]);
+        }
+        self.settled = self.children.len();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Stack;
+    use scribe_core::Id;
+
+    fn ids(count: usize) -> Vec<Id> {
+        (0..count).map(|_| Id::generate()).collect()
+    }
+
+    fn filled(children: &[Id]) -> Stack {
+        let mut stack = Stack::default();
+        for index in stack.replace(children).added {
+            stack.set_height(index, 10.0);
+        }
+        stack.settle();
+        stack
+    }
+
+    #[test]
+    fn only_what_differs_is_replaced() {
+        let mut children = ids(5);
+        let mut stack = filled(&children);
+        assert_eq!(stack.height(), 50.0);
+        let removed = children.remove(2);
+        let new = Id::generate();
+        children.insert(2, new);
+        children.insert(3, Id::generate());
+        let replaced = stack.replace(&children);
+        assert_eq!(replaced.removed, [removed]);
+        assert_eq!(replaced.added, 2..4);
+        stack.set_height(2, 1.0);
+        stack.set_height(3, 2.0);
+        stack.settle();
+        assert_eq!(stack.children(), children);
+        assert_eq!((stack.top(3), stack.top(4)), (21.0, 23.0));
+        assert_eq!(stack.height(), 43.0);
+    }
+
+    #[test]
+    fn a_height_is_found_by_position() {
+        let children = ids(3);
+        let mut stack = filled(&children);
+        assert_eq!(stack.index_at(-5.0), Some(0));
+        assert_eq!(stack.index_at(9.9), Some(0));
+        assert_eq!(stack.index_at(10.0), Some(1));
+        assert_eq!(stack.index_at(500.0), Some(2));
+        assert_eq!(stack.index_of(children[1], 2), Some(1));
+        stack.replace(&[]);
+        stack.settle();
+        assert_eq!((stack.index_at(0.0), stack.height()), (None, 0.0));
+    }
+}

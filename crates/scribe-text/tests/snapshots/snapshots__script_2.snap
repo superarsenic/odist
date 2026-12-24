@@ -1,6 +1,6 @@
 ---
 source: crates/scribe-text/tests/snapshots.rs
-expression: "described(&layout(text, 260.0), text)"
+expression: "described(&layout(text, 260.0), text).unwrap()"
 ---
 0..28 top 0.0 height 28.2 baseline 21.1 "Hebrew: שלום עולם, זהו טקסט "
     0..8 x 0.0 width 78.4 size 18.0 glyphs 0.0 14.3 23.9 35.0 43.4 53.1 68.6 73.7

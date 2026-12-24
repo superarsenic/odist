@@ -1,6 +1,6 @@
 ---
 source: crates/scribe-text/tests/snapshots.rs
-expression: "described(&layout(text, 260.0), text)"
+expression: "described(&layout(text, 260.0), text).unwrap()"
 ---
 0..24 top 0.0 height 28.2 baseline 21.1 "A very long unbreakable "
     0..24 x 0.0 width 216.6 size 18.0 glyphs 0.0 12.7 17.4 27.8 37.4 45.9 56.1 60.8 66.3 76.7 88.3 98.0 102.7 114.1 125.7 136.8 145.3 154.9 165.0 175.6 185.7 196.7 202.3 212.0

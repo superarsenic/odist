@@ -348,7 +348,16 @@ impl<'a> LineComposer<'a> {
         let mut runs = Vec::new();
         let mut x = left;
         let same_run = |first: &Piece, second: &Piece| {
-            first.font == second.font && first.segment == second.segment
+            let follows = if first.right_to_left {
+                second.end == first.start
+            } else {
+                first.end == second.start
+            };
+            follows
+                && first.segment == second.segment
+                && first.right_to_left == second.right_to_left
+                && (first.font == second.font
+                    || shaped.fonts[first.font] == shaped.fonts[second.font])
         };
         for pieces in shaped.pieces.chunk_by(same_run) {
             let run = self.run(shaped, pieces, x);

@@ -3,8 +3,8 @@ use crate::fonts::{
 };
 use parley::setting::Tag;
 use parley::{
-    FontFamily, FontFamilyName, FontFeature, FontFeatures, FontStyle, FontWeight, Layout,
-    LayoutContext, Run, TextStyle, WhiteSpaceCollapse,
+    FontFamily, FontFamilyName, FontFeature, FontFeatures, FontStyle, FontWeight, GenericFamily,
+    Layout, LayoutContext, Run, TextStyle, WhiteSpaceCollapse,
 };
 use scribe_scene::FontData;
 use std::borrow::Cow;
@@ -78,16 +78,21 @@ impl FaceRequest {
 
     fn families(&self) -> Vec<FontFamilyName<'_>> {
         let emoji = self.emoji.then_some(BUNDLED_EMOJI);
+        let fallbacks = [
+            BUNDLED_SERIF,
+            BUNDLED_HEBREW,
+            BUNDLED_ARABIC,
+            BUNDLED_FIXED_WIDTH,
+        ];
+        let wanted = GenericFamily::parse(&self.family).map_or_else(
+            || FontFamilyName::named(&self.family),
+            FontFamilyName::Generic,
+        );
         emoji
             .into_iter()
-            .chain([
-                &*self.family,
-                BUNDLED_SERIF,
-                BUNDLED_HEBREW,
-                BUNDLED_ARABIC,
-                BUNDLED_FIXED_WIDTH,
-            ])
             .map(FontFamilyName::named)
+            .chain([wanted])
+            .chain(fallbacks.map(FontFamilyName::named))
             .collect()
     }
 }

@@ -1,0 +1,209 @@
+#![forbid(unsafe_code)]
+#![allow(clippy::unwrap_used)]
+
+mod support;
+
+use proptest::prelude::*;
+use scribe_core::edit::{self, is_followed_by_body};
+use scribe_core::{
+    Alignment, Document, History, Id, LogEntry, Look, Node, NodeKind, Operation, Position,
+    Selection, StyleRef, Transaction,
+};
+use scribe_layout::{Changes, DocumentLayout, Sheet};
+use std::sync::Arc;
+use support::*;
+
+#[derive(Clone, Copy, Debug)]
+enum Step {
+    Type(u32, u32, usize),
+    Backspace(u32, u32),
+    Enter(u32, u32),
+    Select(u32, u32, u32, u32, u8),
+    RemoveBlocks(u32, u32),
+    InsertBox(u32),
+    MoveIntoBox(u32),
+    Undo(u8),
+    Redo,
+    Scroll(i32),
+    Resize(u16),
+    Background,
+}
+
+const TYPED: [&str; 4] = ["x", "some more words ", "two\nlines", "שלום עולם "];
+
+fn steps() -> impl Strategy<Value = Vec<Step>> {
+    let place = || (any::<u32>(), any::<u32>());
+    let step = prop_oneof![
+        4 => (place(), 0..TYPED.len()).prop_map(|((a, b), text)| Step::Type(a, b, text)),
+        3 => place().prop_map(|(a, b)| Step::Backspace(a, b)),
+        3 => place().prop_map(|(a, b)| Step::Enter(a, b)),
+        4 => (place(), place(), 0u8..5)
+            .prop_map(|((a, b), (c, d), what)| Step::Select(a, b, c, d, what)),
+        1 => place().prop_map(|(a, b)| Step::RemoveBlocks(a, b)),
+        2 => any::<u32>().prop_map(Step::InsertBox),
+        2 => any::<u32>().prop_map(Step::MoveIntoBox),
+        3 => (1u8..4).prop_map(Step::Undo),
+        1 => Just(Step::Redo),
+        3 => (-900i32..900).prop_map(Step::Scroll),
+        1 => (150u16..700).prop_map(Step::Resize),
+        2 => Just(Step::Background),
+    ];
+    proptest::collection::vec(step, 1..40)
+}
+
+fn place(document: &Document, block: u32, offset: u32) -> Position {
+    let index = block as usize % document.block_count();
+    let node = document.block_at(index).unwrap();
+    Position::new(node.id, offset % (node.text_length() + 1))
+}
+
+fn first_box(document: &Document) -> Option<Id> {
+    document.blocks().find_map(|node| {
+        document
+            .ancestors(node.id)
+            .find(|node| node.kind == NodeKind::Callout)
+            .map(|node| node.id)
+    })
+}
+
+fn moved_into_box(document: &Document, block: u32) -> Option<Transaction> {
+    let target = first_box(document)?;
+    let node = document.node(place(document, block, 0).node)?;
+    let siblings = document.siblings(node.parent);
+    if node.parent == Some(target) || siblings.len() < 2 || document.is_within(target, node.id) {
+        return None;
+    }
+    let from = document.place_of(node.id)?;
+    Some(Transaction::new(vec![Operation::MoveNode {
+        node: node.id,
+        from_parent: from.parent,
+        from_after: from.after,
+        to_parent: Some(target),
+        to_after: None,
+    }]))
+}
+
+fn transaction_of(document: &Document, step: Step) -> Option<Transaction> {
+    let at = |block, offset| Selection::at(place(document, block, offset));
+    Some(match step {
+        Step::Type(block, offset, text) => {
+            edit::insert_text(document, at(block, offset), TYPED[text])
+        }
+        Step::Backspace(block, offset) => edit::delete_backward(document, at(block, offset), 1),
+        Step::Enter(block, offset) => {
+            edit::break_paragraph(document, at(block, offset), &is_followed_by_body)
+        }
+        Step::Select(block, offset, other, end, what) => {
+            let selection = Selection {
+                anchor: place(document, block, offset),
+                caret: place(document, other, end),
+            };
+            match what {
+                0 => edit::delete_selection(document, selection),
+                1 => edit::toggle_look(document, selection, Look::BOLD),
+                2 => edit::set_style(document, selection, StyleRef::Quote),
+                3 => edit::set_style(document, selection, StyleRef::Heading(1)),
+                _ => edit::set_alignment(document, selection, Alignment::Center),
+            }
+        }
+        Step::RemoveBlocks(block, other) => {
+            let (first, last) = (place(document, block, 0), place(document, other, 0));
+            let selection = Selection {
+                anchor: first,
+                caret: last,
+            };
+            let (first, last) = document.ordered(selection);
+            edit::remove_blocks(document, Selection::at(first), first.node, last.node)
+        }
+        Step::InsertBox(block) => {
+            let outer = Node::container(NodeKind::Callout);
+            let inner = plain("in a box, with some words to wrap").inside(outer.id);
+            let after = document.path(place(document, block, 0).node)[0];
+            Transaction::new(vec![
+                Operation::InsertNode {
+                    after: Some(after),
+                    node: Arc::new(outer),
+                },
+                Operation::InsertNode {
+                    after: None,
+                    node: Arc::new(inner),
+                },
+            ])
+        }
+        Step::MoveIntoBox(block) => return moved_into_box(document, block),
+        _ => return None,
+    })
+}
+
+fn changes_of(entries: &[LogEntry]) -> Changes {
+    entries
+        .iter()
+        .map(|entry| Changes::of(&entry.transaction))
+        .collect()
+}
+
+fn take(history: &mut History, layout: &mut DocumentLayout, step: Step) {
+    let entries: Vec<LogEntry> = match step {
+        Step::Undo(times) => (0..times)
+            .filter_map(|_| history.undo(0).unwrap())
+            .collect(),
+        Step::Redo => history.redo(0).unwrap().into_iter().collect(),
+        _ => transaction_of(history.document(), step)
+            .filter(|transaction| !transaction.is_empty())
+            .and_then(|transaction| history.commit(transaction).ok().flatten())
+            .into_iter()
+            .collect(),
+    };
+    if !entries.is_empty() {
+        layout.update(history.document().clone(), &changes_of(&entries));
+    }
+    match step {
+        Step::Scroll(distance) => layout.scroll_by(f64::from(distance)),
+        Step::Resize(width) => layout.set_sheet(Sheet::endless(f32::from(width))),
+        Step::Background => finish(layout),
+        _ => {}
+    }
+}
+
+fn places(layout: &mut DocumentLayout) -> Vec<(Id, i64)> {
+    layout.scroll_to(0.0);
+    let blocks: Vec<Id> = layout.document().blocks().map(|node| node.id).collect();
+    blocks
+        .into_iter()
+        .map(|id| {
+            let caret = layout.caret_rectangle(Position::new(id, 0)).unwrap();
+            (id, (f64::from(caret.y) * 10.0).round() as i64)
+        })
+        .collect()
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 64, failure_persistence: None, ..ProptestConfig::default() })]
+
+    #[test]
+    fn a_layout_kept_up_to_date_equals_a_new_one(steps in steps()) {
+        let document = chapter(1_200);
+        let mut history = History::new(document.clone(), Id::generate(), Id::generate());
+        let mut layout = lay_out(&document);
+        let mut width = WIDTH;
+        for step in steps {
+            take(&mut history, &mut layout, step);
+            if let Step::Resize(new) = step {
+                width = f32::from(new);
+            }
+            let known = layout.document();
+            prop_assert_eq!(known, history.document());
+        }
+        finish(&mut layout);
+        let mut fresh = lay_out(history.document());
+        fresh.set_sheet(Sheet::endless(width));
+        finish(&mut fresh);
+        prop_assert!((layout.content_height() - fresh.content_height()).abs() < 0.01);
+        prop_assert_eq!(places(&mut layout), places(&mut fresh));
+        for top in [0.0, 500.0, 1_500.0] {
+            layout.scroll_to(top);
+            fresh.scroll_to(top);
+            prop_assert_eq!(frame(&layout), frame(&fresh));
+        }
+    }
+}

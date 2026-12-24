@@ -1,6 +1,6 @@
 ---
 source: crates/scribe-text/tests/snapshots.rs
-expression: "described(&layout(text, 260.0), text)"
+expression: "described(&layout(text, 260.0), text).unwrap()"
 ---
 0..33 top 0.0 height 28.2 baseline 21.1 "Writer's Multitool: an efficient "
     0..33 x 0.0 width 263.8 size 18.0 glyphs 0.0 18.8 27.3 33.1 39.4 49.1 57.5 61.5 69.6 74.3 91.2 102.6 108.2 114.5 120.3 126.6 137.0 147.4 153.0 158.1 162.8 172.9 184.5 189.2 198.8 216.9 225.7 231.5 241.1 252.7 259.1
