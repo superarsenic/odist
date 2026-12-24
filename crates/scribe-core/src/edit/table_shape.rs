@@ -179,7 +179,7 @@ impl Builder {
             let node = self.document().node(table.row_id(row)?)?;
             node.attributes.get(name).cloned()
         };
-        let headers = self.document().header_row_count(table);
+        let headers = table.header_row_count();
         let is_header = boundary == 0 || boundary < headers;
         let header = attribute_of(0, attribute::HEADER).filter(|_| is_header);
         let breaks = attribute_of(neighbour, attribute::ROW_BREAKS);

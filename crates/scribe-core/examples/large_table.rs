@@ -4,7 +4,7 @@ use scribe_core::edit::{self, Side};
 use scribe_core::style::TableStyles;
 use scribe_core::{
     CellSide, Document, DocumentParts, History, Id, Node, NodeKind, Position, Selection,
-    TableExtent, Text, Transaction,
+    TableExtent, Text, Transaction, attribute,
 };
 use std::error::Error;
 use std::hint::black_box;
@@ -97,6 +97,53 @@ fn main() -> Result<(), Box<dyn Error>> {
             Ok(start.elapsed())
         })?;
     }
+    measure_formulas()
+}
+
+fn measure_formulas() -> Result<(), Box<dyn Error>> {
+    let last = COLUMNS - 1;
+    let one_sum = document_with(&|row, column| match (row, column) {
+        (row, 0) if row == ROWS - 1 => Content::Formula("SUM(ABOVE)"),
+        _ => Content::Number,
+    })?;
+    let totals = document_with(&|row, column| match (row, column) {
+        (row, _) if row == ROWS - 1 => Content::Formula("SUM(ABOVE)"),
+        (_, column) if column == last => Content::Formula("SUM(LEFT)"),
+        _ => Content::Number,
+    })?;
+    let running = document_with(&|_, column| match column {
+        0 => Content::Formula("SUM(ABOVE)+B1"),
+        _ => Content::Number,
+    })?;
+    let cases = [
+        ("a digit beside one sum", &one_sum, 5),
+        ("a digit under one sum", &one_sum, 0),
+        ("a digit among totals of all rows and columns", &totals, 5),
+        ("a digit under 2,000 sums of sums", &running, 1),
+    ];
+    for (name, document, column) in cases {
+        let caret = Selection::at(place(document, 0, column)?);
+        let mut history = History::new(document.clone(), Id::generate(), Id::generate());
+        history.commit(edit::insert_text(history.document(), caret, "1"))?;
+        measure(name, || {
+            let start = Instant::now();
+            history.commit(edit::insert_text(history.document(), caret, "1"))?;
+            let time = start.elapsed();
+            history.undo(0)?;
+            Ok(time)
+        })?;
+        measure("  and a new row", || {
+            let start = Instant::now();
+            history.commit(edit::insert_table_row(
+                history.document(),
+                caret,
+                Side::After,
+            ))?;
+            let time = start.elapsed();
+            history.undo(0)?;
+            Ok(time)
+        })?;
+    }
     Ok(())
 }
 
@@ -116,19 +163,38 @@ fn place(document: &Document, row: usize, column: usize) -> Result<Position, Box
     Ok(Position::new(block.ok_or("no such cell")?.id, 1))
 }
 
+enum Content {
+    Word,
+    Number,
+    Formula(&'static str),
+}
+
 fn document_with_a_table() -> Result<Document, Box<dyn Error>> {
+    document_with(&|_, _| Content::Word)
+}
+
+fn document_with(content: &dyn Fn(usize, usize) -> Content) -> Result<Document, Box<dyn Error>> {
     let table = Node::container(NodeKind::Table);
     let id = table.id;
     let mut nodes = vec![table];
-    for _ in 0..ROWS {
+    for row_index in 0..ROWS {
         let row = Node::container(NodeKind::Row).inside(Some(id));
         let row_id = row.id;
         nodes.push(row);
-        for _ in 0..COLUMNS {
-            let cell = Node::container(NodeKind::Cell).inside(Some(row_id));
+        for column in 0..COLUMNS {
+            let mut cell = Node::container(NodeKind::Cell).inside(Some(row_id));
+            let text = match content(row_index, column) {
+                Content::Word => "dragon",
+                Content::Number => "2",
+                Content::Formula(formula) => {
+                    let stored = Some(formula.into());
+                    cell.attributes = cell.attributes.with(attribute::FORMULA, stored);
+                    "0"
+                }
+            };
             let cell_id = cell.id;
             nodes.push(cell);
-            nodes.push(Node::paragraph(Text::plain("dragon")).inside(Some(cell_id)));
+            nodes.push(Node::paragraph(Text::plain(text)).inside(Some(cell_id)));
         }
     }
     nodes.push(Node::paragraph(Text::plain("after")));

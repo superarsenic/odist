@@ -1,7 +1,6 @@
 use super::builder::{Builder, empty_paragraph};
 use super::copying::Copying;
 use super::fragment::{paste_fragment, paste_notes};
-use super::settling::settled;
 use super::table_rows::{Side, caret_place, finish_at_place};
 use crate::{
     CellArea, CellPlace, Document, Id, Selection, Table, TableExtent, Transaction, UndoGrouping,
@@ -41,7 +40,7 @@ pub(super) fn paste_cells(
         builder.document().end_of_cell(last.id)
     });
     let caret = caret.unwrap_or(selection.caret);
-    settled(document, builder.finish(UndoGrouping::Separate, caret))
+    builder.finish(UndoGrouping::Separate, caret)
 }
 
 pub fn insert_table_part(
@@ -88,8 +87,7 @@ pub fn insert_table_part(
         bottom: start.row + source.row_count() - 1,
         right: start.column + source.column_count() - 1,
     });
-    let transaction = finish_at_place(pasting.finish(), selection, table.id(), landing);
-    settled(document, transaction)
+    finish_at_place(pasting.finish(), selection, table.id(), landing)
 }
 
 fn repeated_to_fill(selected: CellArea, source: &Table) -> CellArea {
