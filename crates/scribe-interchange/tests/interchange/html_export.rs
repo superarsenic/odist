@@ -4,7 +4,7 @@ use crate::export::{
     with,
 };
 use proptest::prelude::*;
-use scribe_core::style::{BoxChanges, BoxEdge, BoxStyleRef, CharacterChanges};
+use scribe_core::style::{BoxChanges, BoxEdge, BoxStyleRef, CharacterChanges, TablePart};
 use scribe_core::{
     AnnotationMark, AnnotationRole, CharacterStyleRef, ColorChoice, Document, DocumentParts, Id,
     InlineObject, LINE_BREAK, ListItem, ListKind, Look, Marks, NamedColor, Node, NodeKind,
@@ -393,6 +393,8 @@ fn tables_carry_the_look_of_their_style() {
     let row = || vec![cell("a"), cell("b"), cell("c")];
     let mut nodes = table(vec![row(), row(), row()]);
     nodes[0] = with(nodes[0].clone(), attribute::TABLE_STYLE, "orange-stripes");
+    let stripes = TablePart::StripedRows.name();
+    nodes[0] = with(nodes[0].clone(), attribute::SHOWN_PARTS, stripes);
     nodes[1] = with(nodes[1].clone(), attribute::HEADER, "true");
     holds(
         &html(nodes),
