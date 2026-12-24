@@ -5246,6 +5246,11 @@ version = "0.1.0"
 [[package]]
 name = "scribe-vim"
 version = "0.1.0"
+dependencies = [
+ "icu_segmenter",
+ "scribe-core",
+ "scribe-search",
+]
 
 [[package]]
 name = "seahash"
