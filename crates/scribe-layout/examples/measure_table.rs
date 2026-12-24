@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 
 use scribe_core::{
-    Document, DocumentParts, Id, Node, NodeKind, PageSetup, Position, Selection, StyleSheet, Text,
-    edit,
+    Document, DocumentParts, Id, MAX_TABLE_SPAN, Node, NodeKind, PageSetup, Position, Selection,
+    StyleSheet, Text, attribute, edit,
 };
 use scribe_layout::{
     Caret, CaretShape, Changes, DocumentLayout, FrameRequest, Overlays, Palette, Pool, Sheet,
@@ -15,6 +15,7 @@ use std::time::{Duration, Instant};
 
 const ROWS: usize = 2_000;
 const COLUMNS: usize = 10;
+const JOINED_COLUMN: usize = 1;
 const WIDTH: f32 = 700.0;
 const VIEW: f32 = 1_400.0;
 const ROUNDS: usize = 200;
@@ -30,13 +31,19 @@ impl Pool for AtOnce {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    println!("without pages");
-    measure(Sheet::endless(WIDTH))?;
-    println!("\nin pages");
-    measure(Sheet::pages(&PageSetup::default()))
+    for (rows, joined) in [
+        ("separate rows", 1),
+        ("rows joined by merged cells", MAX_TABLE_SPAN),
+    ] {
+        println!("\n{rows}, without pages");
+        measure(Sheet::endless(WIDTH), joined)?;
+        println!("\n{rows}, in pages");
+        measure(Sheet::pages(&PageSetup::default()), joined)?;
+    }
+    Ok(())
 }
 
-fn measure(sheet: Sheet) -> Result<(), Box<dyn Error>> {
+fn measure(sheet: Sheet, joined: usize) -> Result<(), Box<dyn Error>> {
     let table = Node::container(NodeKind::Table);
     let table_id = table.id;
     let mut nodes = vec![table];
@@ -46,7 +53,16 @@ fn measure(sheet: Sheet) -> Result<(), Box<dyn Error>> {
         let row_id = holder.id;
         nodes.push(holder);
         for column in 0..COLUMNS {
-            let cell = Node::container(NodeKind::Cell).inside(row_id);
+            let is_joined = joined > 1 && column == JOINED_COLUMN;
+            if is_joined && row % joined != 0 {
+                continue;
+            }
+            let mut cell = Node::container(NodeKind::Cell).inside(row_id);
+            if is_joined {
+                cell.attributes = cell
+                    .attributes
+                    .with(attribute::ROW_SPAN, Some(joined.into()));
+            }
             let text = Text::plain(&format!("{row} and {column}"));
             let paragraph = Node::paragraph(text).inside(cell.id);
             if column == 0 {
