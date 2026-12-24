@@ -205,6 +205,7 @@ impl EditorView {
                 selection: Some(self.page.selection()),
                 caret,
                 matches: None,
+                table_guides: false,
             },
         })
     }
