@@ -5548,7 +5548,9 @@ dependencies = [
  "gpui_platform",
  "image",
  "parley",
+ "scribe-core",
  "scribe-scene",
+ "scribe-text",
  "swash",
  "thiserror 2.0.24",
 ]
