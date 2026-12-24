@@ -1,6 +1,7 @@
-use crate::touched::touched_blocks;
+use crate::touched::Touched;
 use crate::{CharRange, Pattern, SearchError};
 use scribe_core::{Document, Id, Node, Position, Selection, Text, Transaction};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -62,14 +63,25 @@ impl DocumentSearcher {
         document: &Document,
         transaction: &Transaction,
     ) -> Result<(), SearchError> {
-        let Some(changed) = touched_blocks(transaction).and_then(|ids| self.places(&ids)) else {
+        let touched = Touched::by(transaction);
+        if touched.moves_blocks || self.document.is_none() {
             return self.update(document);
-        };
-        for (id, block) in changed {
-            if let Some(node) = document.node(id) {
-                self.ranges[block] = self.find_in(node).inspect_err(|_| self.forget())?;
+        }
+        let started = Instant::now();
+        let mut searched = HashMap::new();
+        for id in &touched.nodes {
+            let block = document.node(*id).zip(document.block_index(*id));
+            if let Some((node, block)) = block {
+                let ranges = self.find_in_time(node, started);
+                searched.insert(block, ranges.inspect_err(|_| self.forget())?);
             }
         }
+        let replaced: HashSet<usize> = touched
+            .nodes
+            .iter()
+            .filter_map(|id| self.block_index(*id))
+            .collect();
+        self.exchange(&replaced, searched);
         self.document = Some(document.clone());
         self.count_matches();
         Ok(())
@@ -184,18 +196,40 @@ impl DocumentSearcher {
             .blocks()
             .map(|block| match self.known_ranges(block) {
                 Some(known) => Ok(known),
-                None if started.elapsed() > TIME_LIMIT => Err(SearchError::TooComplex),
-                None => self.find_in(block),
+                None => self.find_in_time(block, started),
             })
             .collect()
     }
 
-    fn find_in(&mut self, block: &Node) -> Result<Ranges, SearchError> {
+    fn find_in_time(&mut self, block: &Node, started: Instant) -> Result<Ranges, SearchError> {
+        if started.elapsed() > TIME_LIMIT {
+            return Err(SearchError::TooComplex);
+        }
         let Some(pattern) = &self.pattern else {
             return Ok(Ranges::default());
         };
         self.paragraphs_searched += 1;
         pattern.find(text_of(block)).map(Ranges::from)
+    }
+
+    fn exchange(&mut self, replaced: &HashSet<usize>, mut searched: HashMap<usize, Ranges>) {
+        let others_stay = replaced.len() == searched.len()
+            && replaced.iter().all(|block| searched.contains_key(block));
+        if others_stay {
+            for (block, ranges) in searched {
+                self.ranges[block] = ranges;
+            }
+            return;
+        }
+        let blocks = self.ranges.len() + searched.len() - replaced.len();
+        let mut kept = std::mem::take(&mut self.ranges)
+            .into_iter()
+            .enumerate()
+            .filter(|(block, _)| !replaced.contains(block))
+            .map(|(_, ranges)| ranges);
+        self.ranges = (0..blocks)
+            .filter_map(|block| searched.remove(&block).or_else(|| kept.next()))
+            .collect();
     }
 
     fn known_ranges(&self, block: &Arc<Node>) -> Option<Ranges> {
@@ -229,13 +263,6 @@ impl DocumentSearcher {
             .map_or((selection.anchor, selection.caret), |document| {
                 document.ordered(*selection)
             })
-    }
-
-    fn places(&self, blocks: &[Id]) -> Option<Vec<(Id, usize)>> {
-        blocks
-            .iter()
-            .map(|id| Some((*id, self.block_index(*id)?)))
-            .collect()
     }
 
     fn block(&self, id: Id) -> Option<&Arc<Node>> {

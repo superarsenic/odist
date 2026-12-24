@@ -1,4 +1,4 @@
-use crate::touched::touched_blocks;
+use crate::touched::Touched;
 use icu_segmenter::options::WordBreakInvariantOptions;
 use icu_segmenter::{WordSegmenter, WordSegmenterBorrowed};
 use scribe_core::{Document, Id, LINE_BREAK, Node, OBJECT_CHARACTER, Selection, Text, Transaction};
@@ -44,6 +44,7 @@ struct Entry {
 pub struct TextCounter {
     segmenter: WordSegmenterBorrowed<'static>,
     cache: HashMap<Id, Entry>,
+    counted: Option<Document>,
     total: TextCounts,
     paragraphs_counted: usize,
 }
@@ -53,6 +54,7 @@ impl Default for TextCounter {
         Self {
             segmenter: WordSegmenter::new_auto(WordBreakInvariantOptions::default()),
             cache: HashMap::new(),
+            counted: None,
             total: TextCounts::default(),
             paragraphs_counted: 0,
         }
@@ -80,24 +82,30 @@ impl TextCounter {
             self.cache.retain(|id, _| document.node(*id).is_some());
         }
         self.total = self.count_blocks(document.blocks());
+        self.counted = Some(document.clone());
         self.total
     }
 
     pub fn follow(&mut self, document: &Document, transaction: &Transaction) -> TextCounts {
-        let changed: Option<Vec<&Arc<Node>>> = touched_blocks(transaction).and_then(|ids| {
-            ids.into_iter()
-                .map(|id| document.node(id).filter(|_| self.cache.contains_key(&id)))
-                .collect()
-        });
-        let Some(changed) = changed else {
+        let Some(before) = self.counted.replace(document.clone()) else {
             return self.count(document);
         };
-        for block in changed {
-            let old = self.cache.get(&block.id).map(|entry| entry.counts);
-            let new = self.cached(block);
-            self.total = self.total.exchanged(old.unwrap_or_default(), new);
+        for id in Touched::by(transaction).nodes {
+            let old = self.counts_in(&before, id);
+            let new = self.counts_in(document, id);
+            self.total = self.total.exchanged(old, new);
+            if document.node(id).is_none() {
+                self.cache.remove(&id);
+            }
         }
         self.total
+    }
+
+    fn counts_in(&mut self, document: &Document, id: Id) -> TextCounts {
+        document
+            .node(id)
+            .map(|node| self.cached(node))
+            .unwrap_or_default()
     }
 
     pub fn count_blocks<'d>(
