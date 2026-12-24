@@ -56,6 +56,12 @@ fn text_is_escaped_and_lines_are_broken() {
 }
 
 #[test]
+fn a_break_at_the_end_is_followed_by_one_that_no_program_shows() {
+    let written = html(vec![paragraph(&format!("one{LINE_BREAK}"))]);
+    holds(&written, &[">one<br><br></p>"]);
+}
+
+#[test]
 fn looks_sizes_and_colors_are_written() {
     let of = |marks| html(vec![runs(&[("ab", marks), (" c", Marks::default())])]);
     holds(&of(Marks::of(Look::STRIKETHROUGH)), &["<s>ab</s> c"]);
