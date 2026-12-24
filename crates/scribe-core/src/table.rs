@@ -6,6 +6,8 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 pub const MAX_TABLE_SPAN: usize = 1000;
 
+const SHARE_UNITS: f64 = 10_000.0;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct CellPlace {
     pub row: usize,
@@ -221,6 +223,41 @@ impl Table {
             .filter_map(|index| self.cells.get(index).copied())
             .collect()
     }
+}
+
+impl Document {
+    pub fn column_shares(&self, table: &Table) -> Vec<f64> {
+        let columns = table.column_count();
+        let stored = self
+            .node(table.id())
+            .and_then(|node| node.attributes.get(attribute::COLUMN_WIDTHS))
+            .and_then(Value::as_str)
+            .and_then(|text| shares_from(text, columns));
+        stored.unwrap_or_else(|| vec![1.0 / columns.max(1) as f64; columns])
+    }
+
+    pub(crate) fn shares_of(&self, table: &Table, area: CellArea) -> Option<String> {
+        self.node(table.id())?
+            .attributes
+            .get(attribute::COLUMN_WIDTHS)?;
+        let shares = self.column_shares(table);
+        let kept = shares.get(area.left..=area.right)?;
+        let scale = shares.iter().sum::<f64>() / kept.iter().sum::<f64>();
+        let units = kept
+            .iter()
+            .map(|share| (share * scale * SHARE_UNITS).round().max(1.0).to_string());
+        Some(units.collect::<Vec<String>>().join(","))
+    }
+}
+
+fn shares_from(text: &str, columns: usize) -> Option<Vec<f64>> {
+    let shares: Vec<f64> = text
+        .split(',')
+        .map(|part| part.parse::<u32>().ok().filter(|units| *units > 0))
+        .map(|units| Some(f64::from(units?) / SHARE_UNITS))
+        .collect::<Option<_>>()?;
+    let total = shares.iter().sum::<f64>().max(1.0);
+    (shares.len() == columns).then(|| shares.iter().map(|share| share / total).collect())
 }
 
 impl Node {

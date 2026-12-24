@@ -92,7 +92,7 @@ impl Document {
             .filter(|node| node.kind == NodeKind::Notes)
     }
 
-    fn body_roots(&self) -> &[Id] {
+    pub(crate) fn body_roots(&self) -> &[Id] {
         match (self.notes(), self.roots().split_last()) {
             (Some(_), Some((_, body))) => body,
             _ => self.roots(),

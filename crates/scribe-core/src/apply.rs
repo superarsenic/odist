@@ -389,7 +389,7 @@ impl Document {
         self
     }
 
-    fn depth_inside(&self, parent: Option<Id>) -> Result<Depth, ApplyError> {
+    pub(crate) fn depth_inside(&self, parent: Option<Id>) -> Result<Depth, ApplyError> {
         let Some(id) = parent else {
             return Ok(Depth::default());
         };

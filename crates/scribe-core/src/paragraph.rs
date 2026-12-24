@@ -127,6 +127,16 @@ impl ListItem {
             .map(|level| Self::new(self.kind, level))
     }
 
+    #[must_use]
+    pub fn moved_by(self, steps: i32) -> Self {
+        let deepest = i32::from(LIST_LEVEL_COUNT - 1);
+        let level = i32::from(self.level).saturating_add(steps);
+        Self {
+            level: u8::try_from(level.clamp(0, deepest)).unwrap_or(self.level),
+            ..self
+        }
+    }
+
     pub fn from_attribute(value: &Value) -> Option<Self> {
         let entry = value.as_object()?;
         let kind = ListKind::from_name(entry.get("kind")?.as_str()?)?;

@@ -1,10 +1,9 @@
 use super::builder::Builder;
+use super::copying::Copying;
 use super::removal::removing_with_children;
-use crate::text::merged;
 use crate::{
-    AnnotationSet, CharOffset, Content, Document, Id, InlineObject, MarkRun, Marks, Node, NodeKind,
-    OBJECT_CHARACTER, Operation, Place, Position, Selection, StyleRef, Text, Transaction,
-    UndoGrouping,
+    CharOffset, Document, Id, InlineObject, MarkRun, Marks, Node, NodeKind, OBJECT_CHARACTER,
+    Operation, Place, Position, Selection, StyleRef, Text, Transaction, UndoGrouping,
 };
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -153,7 +152,7 @@ fn remove_unmarked_notes(builder: &mut Builder, wanted: &[WantedNote]) {
 }
 
 fn place_notes(builder: &mut Builder, wanted: &[WantedNote]) {
-    let notes = notes_or_new(builder);
+    let notes = builder.notes_or_new();
     let mut present = builder.document().siblings(Some(notes)).to_vec();
     let mut known: HashSet<Id> = present.iter().copied().collect();
     let mut after = None;
@@ -175,31 +174,15 @@ fn place_notes(builder: &mut Builder, wanted: &[WantedNote]) {
     }
 }
 
-fn notes_or_new(builder: &mut Builder) -> Id {
-    if let Some(notes) = builder.document().notes() {
-        return notes.id;
-    }
-    let notes = Node::container(NodeKind::Notes);
-    let id = notes.id;
-    let last = builder.document().roots().last().copied();
-    builder.insert_nodes(last, vec![notes]);
-    id
-}
-
 fn insert_note(builder: &mut Builder, note: &WantedNote, place: Place) {
+    let source = builder.document().clone();
     let original = note
         .copied_from
-        .and_then(|id| builder.node(id))
+        .and_then(|id| source.node(id))
         .filter(|node| node.kind == NodeKind::Footnote);
-    let mut operations = Vec::new();
+    let mut copying = Copying::from(&source);
     match original {
-        Some(original) => copy_into(
-            builder.document(),
-            &original,
-            note.id,
-            place,
-            &mut operations,
-        ),
+        Some(original) => copying.copy(original, note.id, place),
         None => {
             let container = Node {
                 id: note.id,
@@ -208,61 +191,9 @@ fn insert_note(builder: &mut Builder, note: &WantedNote, place: Place) {
             let paragraph = Node::paragraph(Text::default())
                 .styled(StyleRef::Footnote)
                 .inside(note.id);
-            operations.push(inserting(place.after, container));
-            operations.push(inserting(None, paragraph));
+            copying.insert(place.after, container);
+            copying.insert(None, paragraph);
         }
     }
-    builder.push_all(operations);
-}
-
-fn inserting(after: Option<Id>, node: Node) -> Operation {
-    Operation::InsertNode {
-        after,
-        node: Arc::new(node),
-    }
-}
-
-fn copy_into(
-    document: &Document,
-    original: &Node,
-    id: Id,
-    place: Place,
-    operations: &mut Vec<Operation>,
-) {
-    let content = match &original.content {
-        Content::Text(text) => Content::Text(without_annotations(text)),
-        Content::Children(_) => Content::Children(Arc::default()),
-        Content::Leaf => Content::Leaf,
-    };
-    let copy = Node {
-        id,
-        parent: place.parent,
-        content,
-        annotations: AnnotationSet::default(),
-        ..original.clone()
-    };
-    operations.push(inserting(place.after, copy));
-    let mut after = None;
-    for child in original.children() {
-        if let Some(child) = document.node(*child) {
-            let place = Place {
-                parent: Some(id),
-                after,
-            };
-            let copy = Id::generate();
-            copy_into(document, child, copy, place, operations);
-            after = Some(copy);
-        }
-    }
-}
-
-fn without_annotations(text: &Text) -> Text {
-    let runs = merged(text.runs().iter().map(|run| MarkRun {
-        length: run.length,
-        marks: Marks {
-            annotations: AnnotationSet::default(),
-            ..run.marks.clone()
-        },
-    }));
-    Text::from_runs(text.as_str(), runs).unwrap_or_else(|| Text::plain(text.as_str()))
+    builder.push_all(copying.operations);
 }
