@@ -1,0 +1,316 @@
+use scribe_core::{Document, DocumentParts, Id, Node, Position, Selection, Text};
+use scribe_search::{CharRange, Options};
+use scribe_vim::{Direction, Engine, Host, Mode, ScreenPlace, SearchQuery, parse_keys};
+use std::collections::BTreeMap;
+
+const CURSOR: char = '|';
+const SEARCHED: char = '#';
+
+#[derive(Debug)]
+pub struct TestHost {
+    pub document: Document,
+    pub selection: Selection,
+    pub display_line_length: u32,
+    pub screen_lines: i32,
+    pub half_page_lines: i32,
+    pub is_split: bool,
+    pub searches: Vec<Direction>,
+    pub words: Vec<String>,
+    pub query: SearchQuery,
+    pub highlights_cleared: usize,
+    pub commands: Vec<String>,
+    pub messages: Vec<String>,
+    pub chapters: Vec<String>,
+    pub undone: usize,
+    pub redone: usize,
+    pub options: BTreeMap<String, bool>,
+}
+
+impl TestHost {
+    pub fn new(marked: &str) -> Self {
+        let mut caret = None;
+        let nodes = marked
+            .split('\n')
+            .map(|line| {
+                let node = Node::paragraph(Text::plain(&line.replacen(CURSOR, "", 1)));
+                if let Some(at) = line.chars().position(|character| character == CURSOR) {
+                    caret = Some(Position::new(node.id, at.try_into().unwrap()));
+                }
+                node
+            })
+            .collect();
+        let mut host = Self::of(nodes);
+        host.selection = Selection::at(caret.unwrap_or(host.at(0, 0)));
+        host
+    }
+
+    pub fn of(nodes: Vec<Node>) -> Self {
+        let document =
+            Document::from_parts(DocumentParts::in_order(Id::generate(), nodes)).unwrap();
+        let first = Position::new(document.block_at(0).unwrap().id, 0);
+        Self {
+            document,
+            selection: Selection::at(first),
+            display_line_length: 1000,
+            screen_lines: 5,
+            half_page_lines: 3,
+            is_split: false,
+            searches: Vec::new(),
+            words: Vec::new(),
+            query: SearchQuery::default(),
+            highlights_cleared: 0,
+            commands: Vec::new(),
+            messages: Vec::new(),
+            chapters: Vec::new(),
+            undone: 0,
+            redone: 0,
+            options: [
+                ("number", true),
+                ("ignorecase", false),
+                ("displaylines", true),
+            ]
+            .map(|(name, is_on)| (name.to_owned(), is_on))
+            .into(),
+        }
+    }
+
+    pub fn wrapped(marked: &str, display_line_length: u32) -> Self {
+        Self {
+            display_line_length,
+            ..Self::new(marked)
+        }
+    }
+
+    pub fn at(&self, block: usize, offset: u32) -> Position {
+        Position::new(self.document.block_at(block).unwrap().id, offset)
+    }
+
+    pub fn go_to(&mut self, block: usize, offset: u32) {
+        self.selection = Selection::at(self.at(block, offset));
+    }
+
+    pub fn block(&self) -> usize {
+        self.index_of(self.selection.caret)
+    }
+
+    pub fn selected(&self) -> ((usize, u32), (usize, u32)) {
+        let place = |position: Position| (self.index_of(position), position.offset.0);
+        (place(self.selection.anchor), place(self.selection.caret))
+    }
+
+    pub fn marked(&self) -> String {
+        let caret = self.selection.caret;
+        let lines: Vec<String> = self
+            .document
+            .blocks()
+            .map(|node| {
+                let mut line: Vec<char> = node.text().unwrap().as_str().chars().collect();
+                if node.id == caret.node {
+                    line.insert(caret.offset.0 as usize, CURSOR);
+                }
+                line.into_iter().collect()
+            })
+            .collect();
+        lines.join("\n")
+    }
+
+    fn index_of(&self, position: Position) -> usize {
+        self.document.block_index(position.node).unwrap()
+    }
+
+    fn length(&self, block: usize) -> u32 {
+        self.document.block_at(block).unwrap().text_length()
+    }
+
+    fn beside(
+        &self,
+        position: Position,
+        line: CharRange,
+        direction: Direction,
+    ) -> Option<Position> {
+        let block = self.index_of(position);
+        match direction {
+            Direction::Forward if line.end.0 < self.length(block) => {
+                Some(self.at(block, line.end.0))
+            }
+            Direction::Forward => {
+                (block + 1 < self.document.block_count()).then(|| self.at(block + 1, 0))
+            }
+            Direction::Backward if line.start.0 > 0 => Some(self.at(block, line.start.0 - 1)),
+            Direction::Backward => {
+                let previous = block.checked_sub(1)?;
+                Some(self.at(previous, self.length(previous)))
+            }
+        }
+    }
+}
+
+impl Host for TestHost {
+    fn document(&self) -> Document {
+        self.document.clone()
+    }
+
+    fn selection(&self) -> Selection {
+        self.selection
+    }
+
+    fn set_selection(&mut self, selection: Selection) {
+        self.selection = selection;
+    }
+
+    fn display_line_at(&mut self, position: Position) -> CharRange {
+        let length = self.length(self.index_of(position));
+        let inside = position.offset.0.min(length.saturating_sub(1));
+        let start = inside / self.display_line_length * self.display_line_length;
+        CharRange::new(start, (start + self.display_line_length).min(length))
+    }
+
+    fn display_line_move(&mut self, from: Position, lines: i32) -> Position {
+        let direction = if lines > 0 {
+            Direction::Forward
+        } else {
+            Direction::Backward
+        };
+        let column = from.offset.0 - self.display_line_at(from).start.0;
+        let mut position = from;
+        for _ in 0..lines.unsigned_abs() {
+            let line = self.display_line_at(position);
+            let Some(edge) = self.beside(position, line, direction) else {
+                break;
+            };
+            let target = self.display_line_at(edge);
+            let offset = (target.start.0 + column).min(target.end.0);
+            position = Position::new(edge.node, offset);
+        }
+        position
+    }
+
+    fn column_move(&mut self, from: Position, columns: i32) -> Position {
+        let last = i32::try_from(self.document.block_count()).unwrap() - 1;
+        let block = i32::try_from(self.index_of(from)).unwrap() + columns;
+        self.at(block.clamp(0, last).try_into().unwrap(), 0)
+    }
+
+    fn scroll_half_page(
+        &mut self,
+        from: Position,
+        direction: Direction,
+        lines: Option<u32>,
+    ) -> Position {
+        let lines = lines.map_or(self.half_page_lines, |lines| lines.try_into().unwrap());
+        let sign = if direction == Direction::Forward {
+            1
+        } else {
+            -1
+        };
+        self.display_line_move(from, sign * lines)
+    }
+
+    fn screen_line(&mut self, place: ScreenPlace, lines: u32) -> Position {
+        let last = self.screen_lines - 1;
+        let lines = i32::try_from(lines).unwrap();
+        let line = match place {
+            ScreenPlace::Top => lines.min(last),
+            ScreenPlace::Middle => last / 2,
+            ScreenPlace::Bottom => (last - lines).max(0),
+        };
+        self.display_line_move(self.at(0, 0), line)
+    }
+
+    fn undo(&mut self) {
+        self.undone += 1;
+    }
+
+    fn redo(&mut self) {
+        self.redone += 1;
+    }
+
+    fn open_search(&mut self, direction: Direction) {
+        self.searches.push(direction);
+    }
+
+    fn repeat_search(&mut self, from: Position, reversed: bool, count: u32) -> Option<Position> {
+        let first = self.document.block_at(0)?;
+        let matches = first.text()?.as_str().chars().zip(0..);
+        let places = matches
+            .filter(|(character, _)| *character == SEARCHED)
+            .map(|(_, at)| at);
+        let nth = count as usize - 1;
+        let found = if reversed {
+            let before: Vec<u32> = places.filter(|at| *at < from.offset.0).collect();
+            before.into_iter().rev().nth(nth)
+        } else {
+            places.filter(|at| *at > from.offset.0).nth(nth)
+        };
+        Some(Position::new(first.id, found?))
+    }
+
+    fn last_search(&self) -> SearchQuery {
+        self.query.clone()
+    }
+
+    fn search_options(&self) -> Options {
+        Options::default()
+    }
+
+    fn set_last_search(&mut self, query: SearchQuery, direction: Direction) {
+        self.words.push(query.pattern.clone());
+        self.query = query;
+        self.searches.push(direction);
+    }
+
+    fn clear_search_highlight(&mut self) {
+        self.highlights_cleared += 1;
+    }
+
+    fn run_command(&mut self, id: &str) -> bool {
+        self.commands.push(id.to_owned());
+        id != "missing.command"
+    }
+
+    fn show_message(&mut self, message: &str) {
+        self.messages.push(message.to_owned());
+    }
+
+    fn is_split(&self) -> bool {
+        self.is_split
+    }
+
+    fn open_chapter(&mut self, name: &str) -> bool {
+        self.chapters.push(name.to_owned());
+        name != "missing"
+    }
+
+    fn option(&self, name: &str) -> Option<bool> {
+        self.options.get(name).copied()
+    }
+
+    fn set_option(&mut self, name: &str, enabled: bool) {
+        self.options.insert(name.to_owned(), enabled);
+    }
+}
+
+pub fn run(host: &mut TestHost, engine: &mut Engine, keys: &str) -> String {
+    engine.feed_all(host, &parse_keys(keys));
+    host.marked()
+}
+
+pub type Case<'c> = (&'c str, &'c str, &'c str);
+
+pub fn check(cases: &[Case<'_>]) {
+    check_wrapped(1000, cases);
+}
+
+pub fn check_wrapped(display_line_length: u32, cases: &[Case<'_>]) {
+    check_ending_in(Mode::Normal, display_line_length, cases);
+}
+
+pub fn check_ending_in(mode: Mode, display_line_length: u32, cases: &[Case<'_>]) {
+    for (initial, keys, expected) in cases {
+        let mut host = TestHost::wrapped(initial, display_line_length);
+        let mut engine = Engine::default();
+        let result = run(&mut host, &mut engine, keys);
+        assert_eq!(result, *expected, "{initial:?} after {keys}");
+        assert_eq!(engine.mode(), mode, "{initial:?} after {keys}");
+    }
+}
