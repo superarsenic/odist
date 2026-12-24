@@ -172,7 +172,7 @@ impl Engine {
 
     fn open_command_line(&mut self, view: &View<'_>, visual: Selection) {
         let (anchor, caret) = view.page.in_order(visual.anchor, visual.caret);
-        self.command_selection = Some(Selection { anchor, caret });
+        self.places().select(Selection { anchor, caret });
         self.enter(Mode::CommandLine);
         self.command_line = SELECTION_RANGE.to_owned();
     }

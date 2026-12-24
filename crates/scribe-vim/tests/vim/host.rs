@@ -1,14 +1,17 @@
-use scribe_core::{Document, DocumentParts, Id, Node, Position, Selection, Text};
+use scribe_core::{
+    Document, DocumentParts, History, Id, LogEntry, Node, Position, Selection, Text, Transaction,
+};
 use scribe_search::{CharRange, Options};
 use scribe_vim::{Direction, Engine, Host, Mode, ScreenPlace, SearchQuery, parse_keys};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 const CURSOR: char = '|';
 const SEARCHED: char = '#';
 
 #[derive(Debug)]
 pub struct TestHost {
-    pub document: Document,
+    history: History,
     pub selection: Selection,
     pub display_line_length: u32,
     pub screen_lines: i32,
@@ -21,8 +24,6 @@ pub struct TestHost {
     pub commands: Vec<String>,
     pub messages: Vec<String>,
     pub chapters: Vec<String>,
-    pub undone: usize,
-    pub redone: usize,
     pub options: BTreeMap<String, bool>,
 }
 
@@ -47,9 +48,14 @@ impl TestHost {
     pub fn of(nodes: Vec<Node>) -> Self {
         let document =
             Document::from_parts(DocumentParts::in_order(Id::generate(), nodes)).unwrap();
-        let first = Position::new(document.block_at(0).unwrap().id, 0);
+        Self::showing(document)
+    }
+
+    pub fn showing(document: Document) -> Self {
+        let first = document.first_block().map_or(Id::NIL, |node| node.id);
+        let first = Position::new(first, 0);
         Self {
-            document,
+            history: History::new(document, Id::generate(), Id::generate()),
             selection: Selection::at(first),
             display_line_length: 1000,
             screen_lines: 5,
@@ -62,8 +68,6 @@ impl TestHost {
             commands: Vec::new(),
             messages: Vec::new(),
             chapters: Vec::new(),
-            undone: 0,
-            redone: 0,
             options: [
                 ("number", true),
                 ("ignorecase", false),
@@ -82,7 +86,7 @@ impl TestHost {
     }
 
     pub fn at(&self, block: usize, offset: u32) -> Position {
-        Position::new(self.document.block_at(block).unwrap().id, offset)
+        Position::new(self.document().block_at(block).unwrap().id, offset)
     }
 
     pub fn go_to(&mut self, block: usize, offset: u32) {
@@ -101,7 +105,7 @@ impl TestHost {
     pub fn marked(&self) -> String {
         let caret = self.selection.caret;
         let lines: Vec<String> = self
-            .document
+            .document()
             .blocks()
             .map(|node| {
                 let mut line: Vec<char> = node.text().unwrap().as_str().chars().collect();
@@ -114,12 +118,31 @@ impl TestHost {
         lines.join("\n")
     }
 
+    pub fn document(&self) -> &Document {
+        self.history.document()
+    }
+
+    pub fn edit(&mut self, engine: &mut Engine, change: impl Fn(&Document) -> Transaction) {
+        let selection = self.selection;
+        let transaction = self.commit(change(self.document())).unwrap();
+        engine.follow_edit(&transaction);
+        self.selection = selection;
+    }
+
+    fn applied(&mut self, entry: Option<LogEntry>) -> Option<Arc<Transaction>> {
+        let transaction = entry?.transaction;
+        if let Some(selection) = transaction.selection_after {
+            self.selection = selection;
+        }
+        Some(transaction)
+    }
+
     fn index_of(&self, position: Position) -> usize {
-        self.document.block_index(position.node).unwrap()
+        self.document().block_index(position.node).unwrap()
     }
 
     fn length(&self, block: usize) -> u32 {
-        self.document.block_at(block).unwrap().text_length()
+        self.document().block_at(block).unwrap().text_length()
     }
 
     fn beside(
@@ -134,7 +157,7 @@ impl TestHost {
                 Some(self.at(block, line.end.0))
             }
             Direction::Forward => {
-                (block + 1 < self.document.block_count()).then(|| self.at(block + 1, 0))
+                (block + 1 < self.document().block_count()).then(|| self.at(block + 1, 0))
             }
             Direction::Backward if line.start.0 > 0 => Some(self.at(block, line.start.0 - 1)),
             Direction::Backward => {
@@ -147,7 +170,7 @@ impl TestHost {
 
 impl Host for TestHost {
     fn document(&self) -> Document {
-        self.document.clone()
+        self.history.document().clone()
     }
 
     fn selection(&self) -> Selection {
@@ -186,7 +209,7 @@ impl Host for TestHost {
     }
 
     fn column_move(&mut self, from: Position, columns: i32) -> Position {
-        let last = i32::try_from(self.document.block_count()).unwrap() - 1;
+        let last = i32::try_from(self.document().block_count()).unwrap() - 1;
         let block = i32::try_from(self.index_of(from)).unwrap() + columns;
         self.at(block.clamp(0, last).try_into().unwrap(), 0)
     }
@@ -217,12 +240,19 @@ impl Host for TestHost {
         self.display_line_move(self.at(0, 0), line)
     }
 
-    fn undo(&mut self) {
-        self.undone += 1;
+    fn commit(&mut self, transaction: Transaction) -> Option<Arc<Transaction>> {
+        let entry = self.history.commit(transaction).unwrap();
+        self.applied(entry)
     }
 
-    fn redo(&mut self) {
-        self.redone += 1;
+    fn undo(&mut self) -> Option<Arc<Transaction>> {
+        let entry = self.history.undo(0).unwrap();
+        self.applied(entry)
+    }
+
+    fn redo(&mut self) -> Option<Arc<Transaction>> {
+        let entry = self.history.redo(0).unwrap();
+        self.applied(entry)
     }
 
     fn open_search(&mut self, direction: Direction) {
@@ -230,7 +260,7 @@ impl Host for TestHost {
     }
 
     fn repeat_search(&mut self, from: Position, reversed: bool, count: u32) -> Option<Position> {
-        let first = self.document.block_at(0)?;
+        let first = self.document().block_at(0)?;
         let matches = first.text()?.as_str().chars().zip(0..);
         let places = matches
             .filter(|(character, _)| *character == SEARCHED)

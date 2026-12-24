@@ -39,7 +39,7 @@ rusqlite = { version = "0.44.0", features = ["bundled"] }
 fancy-regex = "0.22.0"
 html5ever = "0.40.1"
 pulldown-cmark = "0.13.6"
-serde_json = { version = "1.0.157", features = ["preserve_order"] }
+serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order"] }
 rpds = "1.2.1"
 arboard = "3.7.0"
 image = "0.25.10"

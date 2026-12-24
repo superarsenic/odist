@@ -78,6 +78,27 @@ impl Document {
         self.blocks_beside(id, Direction::Backward)
     }
 
+    pub fn body_blocks(&self) -> Blocks<'_> {
+        self.blocks_in(self.body_roots(), Direction::Forward)
+    }
+
+    pub fn last_body_block(&self) -> Option<&Arc<Node>> {
+        self.blocks_in(self.body_roots(), Direction::Backward)
+            .next()
+    }
+
+    pub fn notes(&self) -> Option<&Arc<Node>> {
+        self.node(*self.roots().last()?)
+            .filter(|node| node.kind == NodeKind::Notes)
+    }
+
+    pub(crate) fn body_roots(&self) -> &[Id] {
+        match (self.notes(), self.roots().split_last()) {
+            (Some(_), Some((_, body))) => body,
+            _ => self.roots(),
+        }
+    }
+
     pub fn paragraphs(&self) -> impl Iterator<Item = &Arc<Node>> {
         self.blocks().filter(|node| node.text().is_some())
     }
@@ -217,6 +238,18 @@ impl Document {
     pub fn selected_spans(&self, selection: Selection) -> Vec<Span> {
         if !self.holds_selection(selection) {
             return Vec::new();
+        }
+        let cells = self.selected_cells(selection);
+        if !cells.is_empty() {
+            return cells
+                .iter()
+                .flat_map(|cell| self.blocks_within(cell.id))
+                .map(|node| Span {
+                    node: node.id,
+                    from: CharOffset(0),
+                    to: CharOffset(node.text_length()),
+                })
+                .collect();
         }
         let (start, end) = self.ordered(selection);
         self.blocks_between(start.node, end.node)

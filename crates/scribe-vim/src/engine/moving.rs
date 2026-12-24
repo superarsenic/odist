@@ -95,7 +95,7 @@ impl Engine {
         Some(Target::new(view.first_text_of(line), Reach::Lines))
     }
 
-    fn places(&mut self) -> &mut Places {
+    pub(super) fn places(&mut self) -> &mut Places {
         self.places.entry(self.document).or_default()
     }
 }

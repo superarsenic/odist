@@ -1,7 +1,10 @@
 use crate::{AnnotationSet, Id};
 use serde_json::Value;
+use std::borrow::Cow;
 use std::ops::{BitOr, BitOrAssign};
 use std::sync::Arc;
+
+const CUSTOM_STYLE_PREFIX: &str = "custom:";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Look(u16);
@@ -37,6 +40,22 @@ impl Look {
     #[must_use]
     pub const fn shared_with(self, other: Self) -> Self {
         Self(self.0 & other.0)
+    }
+
+    pub(crate) const fn united_with(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    pub(crate) const fn differences_from(self, other: Self) -> Self {
+        Self(self.0 ^ other.0)
+    }
+
+    pub(crate) const fn without_contradiction(self) -> Self {
+        if self.contains(Self::SUPERSCRIPT) {
+            self.without(Self::SUBSCRIPT)
+        } else {
+            self
+        }
     }
 
     const fn excluded(self) -> Self {
@@ -82,10 +101,72 @@ pub enum NamedColor {
     Purple,
 }
 
+impl NamedColor {
+    pub const ALL: [Self; 7] = [
+        Self::Grey,
+        Self::Red,
+        Self::Orange,
+        Self::Yellow,
+        Self::Green,
+        Self::Blue,
+        Self::Purple,
+    ];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Grey => "grey",
+            Self::Red => "red",
+            Self::Orange => "orange",
+            Self::Yellow => "yellow",
+            Self::Green => "green",
+            Self::Blue => "blue",
+            Self::Purple => "purple",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|color| color.name() == name)
+    }
+}
+
+impl Rgb {
+    pub fn text(self) -> String {
+        let Self { red, green, blue } = self;
+        format!("#{red:02x}{green:02x}{blue:02x}")
+    }
+
+    pub fn from_text(text: &str) -> Option<Self> {
+        let digits = text.strip_prefix('#')?;
+        if digits.len() != 6 || !digits.bytes().all(|digit| digit.is_ascii_hexdigit()) {
+            return None;
+        }
+        let channel = |at: usize| u8::from_str_radix(digits.get(at..at + 2)?, 16).ok();
+        Some(Self {
+            red: channel(0)?,
+            green: channel(2)?,
+            blue: channel(4)?,
+        })
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ColorChoice {
     Named(NamedColor),
     Exact(Rgb),
+}
+
+impl ColorChoice {
+    pub fn text(self) -> Cow<'static, str> {
+        match self {
+            Self::Named(color) => Cow::Borrowed(color.name()),
+            Self::Exact(color) => Cow::Owned(color.text()),
+        }
+    }
+
+    pub fn from_text(text: &str) -> Option<Self> {
+        let named = NamedColor::from_name(text).map(Self::Named);
+        named.or_else(|| Rgb::from_text(text).map(Self::Exact))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -94,6 +175,26 @@ pub enum CharacterStyleRef {
     Strong,
     Code,
     Custom(Id),
+}
+
+impl CharacterStyleRef {
+    pub fn name(self) -> Cow<'static, str> {
+        Cow::Borrowed(match self {
+            Self::Emphasis => "Emphasis",
+            Self::Strong => "Strong",
+            Self::Code => "Code",
+            Self::Custom(id) => return Cow::Owned(format!("{CUSTOM_STYLE_PREFIX}{id}")),
+        })
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name.strip_prefix(CUSTOM_STYLE_PREFIX) {
+            Some(id) => Id::parse(id).map(Self::Custom),
+            None => [Self::Emphasis, Self::Strong, Self::Code]
+                .into_iter()
+                .find(|style| style.name() == name),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

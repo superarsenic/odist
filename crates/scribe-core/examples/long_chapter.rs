@@ -2,14 +2,15 @@
 
 use scribe_core::edit::{self, TextReplacement, is_followed_by_body};
 use scribe_core::{
-    ApplyError, CharOffset, Document, DocumentParts, History, Id, Look, Node, Position, Selection,
-    Text, Transaction,
+    Annotation, AnnotationRole, ApplyError, CharOffset, Document, DocumentParts, History, Id, Look,
+    Marks, Node, Position, Selection, Text, Transaction,
 };
 use std::error::Error;
 use std::time::{Duration, Instant};
 
 const PARAGRAPHS: usize = 10_000;
 const SELECTED: usize = 5_000;
+const NOTES: usize = 1_000;
 const QUICK: usize = 200;
 const SLOW: usize = 15;
 const SENTENCE: &str = "The lighthouse keeper counted the ships, as she did every evening. ";
@@ -55,6 +56,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     report("deleting 5,000 paragraphs", SLOW, &document, |document| {
         edit::delete_selection(document, half)
     })?;
+    let fragment = edit::copy_fragment(&document, half);
+    report("pasting 5,000 paragraphs", SLOW, &document, |document| {
+        edit::paste_fragment(document, caret, &fragment)
+    })?;
+    let mut copies = Vec::with_capacity(SLOW);
+    for _ in 0..SLOW {
+        let start = Instant::now();
+        let copy = edit::copy_fragment(&document, half);
+        copies.push(start.elapsed());
+        copy.block_at(SELECTED).ok_or("the copy is too short")?;
+    }
+    println!("copying 5,000 paragraphs: {}", summary(copies));
     report("deleting the chapter", SLOW, &document, |document| {
         edit::delete_selection(document, everything)
     })?;
@@ -64,7 +77,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     report("replacing 10,000 words", SLOW, &document, |document| {
         edit::replace_text(document, caret, &replacements)
     })?;
-    report_index(&document, caret)
+    report_index(&document, caret)?;
+    report_notes(&document, caret)
 }
 
 fn report(
@@ -85,6 +99,62 @@ fn report(
     }
     println!("{name}: {}; undo: {}", summary(edits), summary(undos));
     Ok(())
+}
+
+fn report_notes(document: &Document, caret: Selection) -> Result<(), Box<dyn Error>> {
+    let mut history = new_history(document);
+    let annotated: Vec<Id> = document
+        .blocks()
+        .step_by(PARAGRAPHS / NOTES)
+        .map(|node| node.id)
+        .collect();
+    for node in &annotated {
+        let range = Selection {
+            anchor: Position::new(*node, 10),
+            caret: Position::new(*node, 20),
+        };
+        let comment = Annotation {
+            id: Id::generate(),
+            kind: "comment".into(),
+            author: Id::generate(),
+            created_ms: 0,
+            parent: None,
+            text: "why?".into(),
+            former_look: None,
+            data: serde_json::Value::Null,
+        };
+        let role = AnnotationRole::Range;
+        history.commit(edit::annotate(history.document(), range, &comment, role))?;
+        let place = Selection::at(Position::new(*node, 5));
+        let footnote = edit::insert_footnote(history.document(), place, &Marks::default());
+        history.commit(footnote)?;
+    }
+    let document = history.document();
+    let middle = *annotated.get(NOTES / 2).ok_or("too few notes")?;
+    let at = |offset| Selection::at(Position::new(middle, offset));
+    println!("with {NOTES} notes and comments:");
+    report("typing a letter", QUICK, document, |document| {
+        edit::insert_text(document, caret, "x")
+    })?;
+    report("Enter", QUICK, document, |document| {
+        edit::break_paragraph(document, caret, &is_followed_by_body)
+    })?;
+    report("Backspace in a comment", QUICK, document, |document| {
+        edit::delete_backward(document, at(15), 1)
+    })?;
+    report("inserting a note", QUICK, document, |document| {
+        edit::insert_footnote(document, at(1), &Marks::default())
+    })?;
+    report("deleting a note", QUICK, document, |document| {
+        edit::delete_backward(document, at(6), 1)
+    })?;
+    report("deleting a comment", QUICK, document, |document| {
+        let range = Selection {
+            anchor: Position::new(middle, 11),
+            caret: Position::new(middle, 21),
+        };
+        edit::delete_selection(document, range)
+    })
 }
 
 fn report_index(document: &Document, caret: Selection) -> Result<(), Box<dyn Error>> {

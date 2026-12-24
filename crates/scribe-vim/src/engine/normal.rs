@@ -76,11 +76,15 @@ impl Engine {
             }
             Action::Undo | Action::Redo => {
                 for _ in 0..count {
-                    if action == Action::Undo {
-                        view.host.undo();
+                    let step = if action == Action::Undo {
+                        view.host.undo()
                     } else {
-                        view.host.redo();
-                    }
+                        view.host.redo()
+                    };
+                    let Some(transaction) = step else {
+                        break;
+                    };
+                    self.follow_edit(&transaction);
                 }
                 view.reload();
                 self.clamp(view);

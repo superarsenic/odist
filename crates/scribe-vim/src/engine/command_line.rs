@@ -79,7 +79,7 @@ impl Engine {
         }
     }
 
-    fn line_of(&self, view: &mut View<'_>, address: Address) -> Option<Line> {
+    fn line_of(&mut self, view: &mut View<'_>, address: Address) -> Option<Line> {
         let last = view.page.last();
         let selected = |place: Position| {
             let place = Some(place).filter(|place| view.page.holds(place.node))?;
@@ -93,8 +93,8 @@ impl Engine {
             }
             Address::CurrentLine => view.cursor(),
             Address::LastLine => view.page.at(last, view.page.length(last)),
-            Address::SelectionStart => selected(self.command_selection?.anchor)?,
-            Address::SelectionEnd => selected(self.command_selection?.caret)?,
+            Address::SelectionStart => selected(self.places().last_selection()?.anchor)?,
+            Address::SelectionEnd => selected(self.places().last_selection()?.caret)?,
         };
         Some(view.line_at(position))
     }

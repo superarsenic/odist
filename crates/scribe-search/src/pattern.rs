@@ -1,14 +1,9 @@
 use crate::SearchError;
 use crate::expression::{PARAGRAPH_LINE_BREAK, literal, translated};
+use crate::matcher::Matcher;
 use crate::template::Template;
-use fancy_regex::{CompileError, Error, Regex, RegexBuilder};
 use scribe_core::{CharOffset, LINE_BREAK};
 use std::borrow::Cow;
-use std::time::{Duration, Instant};
-
-const TIME_LIMIT_PER_PARAGRAPH: Duration = Duration::from_millis(500);
-const BACKTRACK_LIMIT: usize = 1_000_000;
-const LARGEST_PROGRAM: usize = 50_000;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Options {
@@ -40,7 +35,7 @@ pub struct Replacement {
 
 #[derive(Clone, Debug)]
 pub struct Pattern {
-    regex: Regex,
+    matcher: Matcher,
     options: Options,
 }
 
@@ -54,11 +49,12 @@ impl Pattern {
         } else {
             literal(source)
         };
-        let mut regex = build(&expression, options)?;
+        let mut matcher = Matcher::compile(expression.clone(), options.match_case)?;
         if options.whole_word {
-            regex = build(&format!(r"(?<!\w)(?:{expression})(?!\w)"), options)?;
+            let word = format!(r"(?<!\w)(?:{expression})(?!\w)");
+            matcher = Matcher::compile(word, options.match_case)?;
         }
-        Ok(Self { regex, options })
+        Ok(Self { matcher, options })
     }
 
     pub fn options(&self) -> Options {
@@ -67,60 +63,41 @@ impl Pattern {
 
     pub fn find(&self, text: &str) -> Result<Vec<CharRange>, SearchError> {
         let searched = searchable(text);
-        let watch = Stopwatch::start();
+        let ranges = self.matcher.all(&searched, |regex, input| {
+            let found = regex.find_input(input)?;
+            Ok(found.map(|found| (found.range(), found.range())))
+        })?;
         let mut offsets = CharCounter::new(&searched);
-        self.regex
-            .find_iter(searched.as_ref())
-            .map(|found| {
-                let found = found.map_err(|_| SearchError::TooComplex)?;
-                watch.check()?;
-                Ok(offsets.range(found.start(), found.end()))
-            })
-            .collect()
+        Ok(ranges
+            .into_iter()
+            .map(|range| offsets.range(range.start, range.end))
+            .collect())
     }
 
     pub fn replace(&self, text: &str, replacement: &str) -> Result<Vec<Replacement>, SearchError> {
         let searched = searchable(text);
-        let watch = Stopwatch::start();
-        let mut offsets = CharCounter::new(&searched);
         let template = if self.options.regular_expression {
-            Template::parse(replacement, &self.regex)
+            Template::parse(replacement, self.matcher.regex())
         } else {
             Ok(Template::literal(replacement))
         };
-        self.regex
-            .captures_iter(searched.as_ref())
-            .map(|captures| {
-                let captures = captures.map_err(|_| SearchError::TooComplex)?;
-                watch.check()?;
-                let whole = captures.get(0).ok_or(SearchError::InvalidPattern)?;
+        let found = self.matcher.all(&searched, |regex, input| {
+            let captures = regex.captures_input(input)?;
+            Ok(captures.and_then(|captures| {
+                let range = captures.get(0)?.range();
+                Some(((captures, range.clone()), range))
+            }))
+        })?;
+        let mut offsets = CharCounter::new(&searched);
+        found
+            .into_iter()
+            .map(|(captures, range)| {
                 Ok(Replacement {
-                    range: offsets.range(whole.start(), whole.end()),
+                    range: offsets.range(range.start, range.end),
                     text: template.as_ref().map_err(|error| *error)?.expand(&captures),
                 })
             })
             .collect()
-    }
-}
-
-fn build(expression: &str, options: Options) -> Result<Regex, SearchError> {
-    RegexBuilder::new(expression)
-        .case_insensitive(!options.match_case)
-        .multi_line(true)
-        .backtrack_limit(BACKTRACK_LIMIT)
-        .max_prog_size(LARGEST_PROGRAM)
-        .build()
-        .map_err(|error| compile_error(&error))
-}
-
-fn compile_error(error: &Error) -> SearchError {
-    let Error::CompileError(error) = error else {
-        return SearchError::InvalidPattern;
-    };
-    match error.as_ref() {
-        CompileError::PatternTooComplex => SearchError::TooComplex,
-        CompileError::InnerError(inner) if inner.size_limit().is_some() => SearchError::TooComplex,
-        _ => SearchError::InvalidPattern,
     }
 }
 
@@ -129,22 +106,6 @@ fn searchable(text: &str) -> Cow<'_, str> {
         Cow::Owned(text.replace(LINE_BREAK, PARAGRAPH_LINE_BREAK.encode_utf8(&mut [0; 4])))
     } else {
         Cow::Borrowed(text)
-    }
-}
-
-struct Stopwatch(Instant);
-
-impl Stopwatch {
-    fn start() -> Self {
-        Self(Instant::now())
-    }
-
-    fn check(&self) -> Result<(), SearchError> {
-        if self.0.elapsed() > TIME_LIMIT_PER_PARAGRAPH {
-            Err(SearchError::TooComplex)
-        } else {
-            Ok(())
-        }
     }
 }
 
@@ -183,6 +144,8 @@ impl<'t> CharCounter<'t> {
 mod tests {
     use super::{CharRange, Options, Pattern};
     use crate::SearchError;
+    use fancy_regex::Regex;
+    use proptest::prelude::*;
     use std::time::{Duration, Instant};
 
     const PLAIN: Options = Options {
@@ -328,6 +291,53 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(5));
     }
 
+    #[test]
+    fn a_single_slow_match_in_a_long_paragraph_is_given_up() {
+        let text = "The keeper counted ships as she did. ".repeat(3_000);
+        for source in [r"(?=.*z)(.)\1", r"(.*)(.*)\1\2z", r"(?=.*z)(?=.*y)(.)\1"] {
+            let started = Instant::now();
+            let slow = Pattern::compile(source, REGEX).unwrap();
+            assert_eq!(slow.find(&text), Err(SearchError::TooComplex), "{source}");
+            assert!(started.elapsed() < Duration::from_secs(10), "{source}");
+        }
+    }
+
+    #[test]
+    fn long_paragraphs_are_searched_whole() {
+        let text = "aab ".repeat(5_000);
+        assert_eq!(found(r"(a)\1", &text, REGEX).len(), 5_000);
+        assert_eq!(found("aab", &text, WORD).len(), 5_000);
+        assert_eq!(found("z", &text, WORD).len(), 0);
+        assert_eq!(found(".*z", &text, REGEX).len(), 0);
+        assert_eq!(replaced(r"(a)\1b ", &text, "$1", REGEX), "a".repeat(5_000));
+    }
+
+    fn by_the_library(source: &str, text: &str) -> Vec<(u32, u32)> {
+        let searched = text.replace('\u{2028}', "\n");
+        let count = |end: usize| u32::try_from(searched[..end].chars().count()).unwrap();
+        Regex::new(&format!("(?im){source}"))
+            .unwrap()
+            .find_iter(searched.as_str())
+            .map(|found| found.unwrap())
+            .map(|found| (count(found.start()), count(found.end())))
+            .collect()
+    }
+
+    proptest! {
+        #[test]
+        fn short_and_long_paragraphs_have_the_matches_the_library_finds(
+            text in "[ab \u{e9}\u{2028}]{0,30}",
+            source in prop::sample::select(vec![
+                r"a*", r"(a)\1", r"\Ga", r"\Ga*", r"(?=b)", r"b|(?<=a)",
+                r"(?<!\w)a*(?!\w)", r"a\Kb", r"^", r"$", r"(b?)\1", r"\b", r"(?=a)a?",
+            ]),
+        ) {
+            prop_assert_eq!(found(source, &text, REGEX), by_the_library(source, &text));
+            let long = "\u{2028}\u{e9} c".repeat(500) + &text;
+            prop_assert_eq!(found(source, &long, REGEX), by_the_library(source, &long));
+        }
+    }
+
     fn doubling_calls(levels: usize) -> String {
         let calls: String = (0..levels)
             .map(|level| format!(r"(?<g{level}>\g<g{0}>x\g<g{0}>)?", level + 1))
@@ -365,6 +375,17 @@ mod tests {
             (r"(?>a+)b|c++", "aabcc", &["aab", "cc"]),
             (r"(?<=a{1,3})b", "aab", &["b"]),
             (r"\bdon\b", "don't", &["don"]),
+            (r"\U00000041", "A", &["A"]),
+            (r"\p{L}+", "да1", &["да"]),
+            (r"\w+", "да!", &["да"]),
+            (r"\d+", "a٣", &["٣"]),
+            (r"\V+", "a\u{2028}b", &["a", "b"]),
+            (r"(?x) a b # note", "ab", &["ab"]),
+            (r"a(?#note)b", "ab", &["ab"]),
+            (r"(?s)a.b", "a\u{2028}b", &["a\u{2028}b"]),
+            (r"\Aa|a\z", "aaa", &["a", "a"]),
+            (r"a\Z", "aa", &["a"]),
+            (r"a\Bb", "ab", &["ab"]),
         ];
         for (source, text, expected) in cases {
             assert_eq!(&matched(source, text), expected, "{source}");
@@ -379,7 +400,14 @@ mod tests {
         assert_eq!(matched("[[a-z]-[aeiou]]+", "abc"), ["abc"]);
         assert_eq!(matched(r"\N{DIGIT ONE}", "1"), [""; 0]);
         assert_eq!(matched("a{,2}b{", "aab{"), ["aab{"]);
+        assert_eq!(matched("[[:punct:]]+", "«!»"), ["!"]);
+        assert_eq!(matched("[[a-c]&[b]]+", "a&b"), ["a&b"]);
+        assert_eq!(matched("(?<=a+)b", "aab"), ["b"]);
+        assert_eq!(matched("(a)?(?(1)b|c)", "abc"), ["ab", "c"]);
         for source in [
+            r"(?=a)*",
+            r"\y",
+            r"(a)\10",
             r"\X",
             r"\cA",
             r"\0101",

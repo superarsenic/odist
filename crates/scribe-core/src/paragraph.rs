@@ -18,6 +18,14 @@ pub mod attribute {
     pub const LINE_SPACING_MODE: &str = "lineSpacingMode";
     pub const KEEP_WITH_NEXT: &str = "keepWithNext";
 
+    pub const CALLOUT_KIND: &str = "kind";
+    pub const CALLOUT_TITLE: &str = "title";
+    pub const CALLOUT_COLOR: &str = "color";
+
+    pub const COLUMN_SPAN: &str = "colspan";
+    pub const ROW_SPAN: &str = "rowspan";
+    pub const COLUMN_WIDTHS: &str = "widths";
+
     pub const PARAGRAPH_FORMAT: [&str; 8] = [
         SPACE_BEFORE,
         SPACE_AFTER,
@@ -61,6 +69,14 @@ impl Alignment {
 
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|choice| choice.name() == name)
+    }
+
+    #[must_use]
+    pub const fn shown(self) -> Self {
+        match self {
+            Self::ExplicitStart => Self::Start,
+            shown => shown,
+        }
     }
 
     pub fn to_attribute(self) -> Option<Value> {
@@ -121,6 +137,16 @@ impl ListItem {
         self.level
             .checked_sub(1)
             .map(|level| Self::new(self.kind, level))
+    }
+
+    #[must_use]
+    pub fn moved_by(self, steps: i32) -> Self {
+        let deepest = i32::from(LIST_LEVEL_COUNT - 1);
+        let level = i32::from(self.level).saturating_add(steps);
+        Self {
+            level: u8::try_from(level.clamp(0, deepest)).unwrap_or(self.level),
+            ..self
+        }
     }
 
     pub fn from_attribute(value: &Value) -> Option<Self> {

@@ -1,5 +1,5 @@
 use crate::page::Page;
-use crate::sample::{build, container, custom, everything, image, paragraph};
+use crate::sample::{build, container, custom, everything, image, marked, paragraph};
 use scribe_core::edit::{self, TextReplacement, is_followed_by_body};
 use scribe_core::{
     Alignment, AnnotationMark, AnnotationRole, AnnotationSet, CharOffset, Document, Id, LINE_BREAK,
@@ -92,10 +92,6 @@ fn boxes(page: &Page) -> Vec<bool> {
 
 fn container_count(page: &Page) -> usize {
     page.document.node_count() - page.document.block_count()
-}
-
-fn marked(text: &str, marks: Marks) -> Node {
-    Node::paragraph(Text::marked(text, marks))
 }
 
 fn linked() -> Page {
@@ -330,6 +326,44 @@ fn an_alignment_applies_to_every_selected_paragraph() {
     page.assert_unchanged_by(aligned(selection, Alignment::End));
     page.change(aligned(selection, Alignment::Start));
     assert!(page.block(0).attributes.is_empty());
+}
+
+#[test]
+fn indenting_moves_list_items_by_level_and_other_paragraphs_by_steps() {
+    let page = page_of(vec![
+        item("item", ListItem::new(ListKind::Bullet, 0)),
+        paragraph("text"),
+        paragraph("quote").styled(StyleRef::Quote),
+    ]);
+    let indented = |style| if style == StyleRef::Quote { 24.0 } else { 0.0 };
+    let moved = |page: &Page, steps: i32| {
+        let all = page.whole(0, 2);
+        page.after(|document| edit::change_indent(document, all, steps, &indented))
+    };
+    let own = |page: &Page, index: usize| {
+        let attributes = &page.block(index).attributes;
+        attributes.get(attribute::INDENT_START).cloned()
+    };
+    let level = |page: &Page| page.block(0).list().map(|item| item.level);
+    let once = moved(&page, 1);
+    assert_eq!(level(&once), Some(1));
+    let step = Some(json!(36));
+    assert_eq!(
+        [0, 1, 2].map(|index| own(&once, index)),
+        [None, step.clone(), step]
+    );
+    let back = moved(&once, -1);
+    assert_eq!(level(&back), Some(0));
+    assert_eq!(
+        [1, 2].map(|index| own(&back, index)),
+        [None, Some(json!(0))]
+    );
+    back.assert_unchanged_by(|document| {
+        edit::change_indent(document, back.caret(1, 0), -1, &indented)
+    });
+    let far = moved(&page, 100);
+    assert_eq!(level(&far), Some(8));
+    assert_eq!(own(&far, 1), Some(json!(288)));
 }
 
 #[test]

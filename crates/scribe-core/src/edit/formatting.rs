@@ -2,10 +2,12 @@ use super::breaks::frame_around;
 use super::builder::Builder;
 use super::typing::typing_marks;
 use crate::{
-    Alignment, AnnotationSet, Document, Id, Look, MAX_TEXT_COLUMNS, Marks, Node, Selection,
-    StyleRef, Transaction, attribute,
+    Alignment, AnnotationSet, Document, Id, Look, MAX_INDENT, MAX_TEXT_COLUMNS, Marks, Node,
+    Selection, StyleRef, Transaction, attribute,
 };
 use serde_json::Value;
+
+pub const INDENT_STEP: f64 = 36.0;
 
 pub fn common_marks(document: &Document, selection: Selection) -> Marks {
     if selection.is_empty() {
@@ -81,6 +83,40 @@ pub fn set_alignment(
 ) -> Transaction {
     let value = alignment.to_attribute();
     set_attribute(document, selection, attribute::ALIGNMENT, value.as_ref())
+}
+
+pub fn change_indent(
+    document: &Document,
+    selection: Selection,
+    steps: i32,
+    styled_indent: &dyn Fn(StyleRef) -> f64,
+) -> Transaction {
+    change_blocks(document, selection, |builder, id| {
+        let Some(node) = document.node(id) else {
+            return;
+        };
+        if let Some(item) = node.list() {
+            let moved = item.moved_by(steps);
+            if moved != item {
+                builder.set_attribute(id, attribute::LIST, Some(moved.to_attribute()));
+            }
+            return;
+        }
+        let usual = styled_indent(node.style);
+        let own = node.attributes.get(attribute::INDENT_START);
+        let own = own.and_then(Value::as_f64);
+        let passed = own.unwrap_or(usual) / INDENT_STEP;
+        let whole = if steps > 0 {
+            passed.floor()
+        } else {
+            passed.ceil()
+        };
+        let indent = ((whole + f64::from(steps)) * INDENT_STEP).clamp(0.0, MAX_INDENT);
+        if own != Some(indent) {
+            let value = (indent != usual).then(|| (indent as i64).into());
+            builder.set_attribute(id, attribute::INDENT_START, value);
+        }
+    })
 }
 
 pub fn text_columns_of(document: &Document, block: Id) -> Option<u8> {
