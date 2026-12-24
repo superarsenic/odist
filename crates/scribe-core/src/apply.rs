@@ -10,6 +10,13 @@ use std::sync::Arc;
 const MAX_DETAIL_NAME: usize = 200;
 const MAX_DETAIL_VALUE: usize = 10_000;
 
+const TABLE_SHAPING: [&str; 4] = [
+    attribute::COLUMN_SPAN,
+    attribute::ROW_SPAN,
+    attribute::HEADER,
+    attribute::FORMULA,
+];
+
 impl Document {
     pub fn apply(&self, transaction: &Transaction) -> Result<Self, ApplyError> {
         let changed = self.performing_all(&transaction.operations)?;
@@ -84,7 +91,7 @@ impl Document {
                 from,
                 to,
             } => {
-                if matches!(&**name, attribute::COLUMN_SPAN | attribute::ROW_SPAN) {
+                if TABLE_SHAPING.contains(&&**name) {
                     self.tables = Arc::default();
                 }
                 self.editing(*node, |node| {

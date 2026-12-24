@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod edit;
+mod formula;
 mod fragment;
 mod history;
 mod numbers;

@@ -1,5 +1,6 @@
 use super::annotating::{released_annotations, remove_lost_records};
 use super::builder::Builder;
+use super::calculating::{may_change_formulas, settle_formulas};
 use super::captions::{changes_caption_numbers, may_change_captions, number_captions};
 use super::footnotes::{changes_footnotes, settle_footnotes};
 use crate::{Bias, Document, Operation, Position, Selection, Transaction};
@@ -14,7 +15,11 @@ pub fn settled(document: &Document, mut transaction: Transaction) -> Transaction
         .operations
         .iter()
         .any(|operation| may_change_captions(document, operation));
-    if !touches_footnotes && !may_lose_records && !may_renumber {
+    let may_recalculate = transaction
+        .operations
+        .iter()
+        .any(|operation| may_change_formulas(document, operation));
+    if !touches_footnotes && !may_lose_records && !may_renumber && !may_recalculate {
         return transaction;
     }
     let Ok(changed) = document.performing_all(&transaction.operations) else {
@@ -29,6 +34,17 @@ pub fn settled(document: &Document, mut transaction: Transaction) -> Transaction
     let mut builder = Builder::continuing(changed, transaction.operations.clone());
     if touches_footnotes {
         settle_footnotes(&mut builder);
+    }
+    if may_recalculate {
+        let settled = builder.operations().len();
+        settle_formulas(document, &mut builder);
+        let calculated = builder.operations().get(settled..).unwrap_or_default();
+        let removes_marks = calculated
+            .iter()
+            .any(|operation| changes_footnotes(document, operation));
+        if removes_marks {
+            settle_footnotes(&mut builder);
+        }
     }
     let added = builder.operations().get(already_done..).unwrap_or_default();
     let notes_hold_captions = added

@@ -1,7 +1,6 @@
 use super::builder::{Builder, attributes_of_the_next_paragraph, known_attributes};
 use super::copying::{Copying, without_annotations};
 use super::removal::is_block_group;
-use super::settling::settled;
 use super::table_cells::paste_cells;
 use crate::{
     AnnotationSet, CellArea, CharOffset, Content, Document, DocumentParts, Id, Node, NodeKind,
@@ -309,7 +308,7 @@ fn paste_blocks_of(
         paste_blocks(&mut builder, &mut copying, caret, fragment, roots)
     };
     paste_notes(&mut builder, copying, fragment);
-    settled(document, builder.finish(UndoGrouping::Separate, end))
+    builder.finish(UndoGrouping::Separate, end)
 }
 
 fn kind_of(fragment: &Document, id: Option<&Id>) -> Option<NodeKind> {

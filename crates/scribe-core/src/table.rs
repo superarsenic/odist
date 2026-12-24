@@ -1,8 +1,9 @@
+use crate::calculation::Calculation;
 use crate::id_map::IdMap;
 use crate::{Document, Id, Node, NodeKind, Position, Selection, attribute};
 use serde_json::Value;
 use std::ops::Range;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
 pub const MAX_TABLE_SPAN: usize = 1000;
 
@@ -41,7 +42,35 @@ pub struct CellArea {
 }
 
 impl CellArea {
-    fn around(self, cell: &TableCell) -> Self {
+    pub(crate) fn spanning(one: CellPlace, other: CellPlace) -> Self {
+        Self {
+            top: one.row.min(other.row),
+            left: one.column.min(other.column),
+            bottom: one.row.max(other.row),
+            right: one.column.max(other.column),
+        }
+    }
+
+    pub(crate) fn corners(self) -> (CellPlace, CellPlace) {
+        let first = CellPlace {
+            row: self.top,
+            column: self.left,
+        };
+        let last = CellPlace {
+            row: self.bottom,
+            column: self.right,
+        };
+        (first, last)
+    }
+
+    pub(crate) fn touches(self, cell: &TableCell) -> bool {
+        cell.place.row <= self.bottom
+            && cell.end_row() > self.top
+            && cell.place.column <= self.right
+            && cell.end_column() > self.left
+    }
+
+    pub(crate) fn around(self, cell: &TableCell) -> Self {
         Self {
             top: self.top.min(cell.place.row),
             left: self.left.min(cell.place.column),
@@ -73,6 +102,15 @@ pub struct Table {
     grid: Vec<Vec<Option<usize>>>,
     indexes: IdMap<usize>,
     column_count: usize,
+    header_row_count: usize,
+    formulas: Vec<StoredFormula>,
+    calculation: OnceLock<Arc<Calculation>>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct StoredFormula {
+    pub(crate) cell: TableCell,
+    pub(crate) text: Arc<str>,
 }
 
 impl Table {
@@ -85,6 +123,9 @@ impl Table {
             grid: vec![Vec::new(); row_count],
             indexes: IdMap::default(),
             column_count: 0,
+            header_row_count: 0,
+            formulas: Vec::new(),
+            calculation: OnceLock::new(),
         };
         for (row, id) in table.children().iter().enumerate() {
             let first = read.cells.len();
@@ -99,6 +140,11 @@ impl Table {
                 cells: first..read.cells.len(),
             });
         }
+        let is_header = |row: &&TableRow| {
+            let node = document.node(row.id);
+            node.is_some_and(|node| node.attributes.get(attribute::HEADER).is_some())
+        };
+        read.header_row_count = read.rows.iter().take_while(is_header).count();
         read
     }
 
@@ -127,6 +173,12 @@ impl Table {
                 *slot = Some(index);
             }
         }
+        if let Some(text) = cell.formula() {
+            self.formulas.push(StoredFormula {
+                cell: read,
+                text: text.into(),
+            });
+        }
         self.indexes.insert(read.id, index);
         self.cells.push(read);
         self.column_count = self.column_count.max(read.end_column());
@@ -151,6 +203,23 @@ impl Table {
 
     pub fn column_count(&self) -> usize {
         self.column_count
+    }
+
+    pub fn header_row_count(&self) -> usize {
+        self.header_row_count
+    }
+
+    pub(crate) fn holds(&self, area: CellArea) -> bool {
+        area.bottom < self.row_count() && area.right < self.column_count()
+    }
+
+    pub(crate) fn formulas(&self) -> &[StoredFormula] {
+        &self.formulas
+    }
+
+    pub(crate) fn calculation(&self) -> &Calculation {
+        self.calculation
+            .get_or_init(|| Arc::new(Calculation::of(self)))
     }
 
     pub fn row_id(&self, row: usize) -> Option<Id> {
@@ -193,12 +262,7 @@ impl Table {
     }
 
     pub fn area_between(&self, one: CellPlace, other: CellPlace) -> CellArea {
-        let mut area = CellArea {
-            top: one.row.min(other.row),
-            left: one.column.min(other.column),
-            bottom: one.row.max(other.row),
-            right: one.column.max(other.column),
-        };
+        let mut area = CellArea::spanning(one, other);
         loop {
             let cells = self.cells_in(area);
             let wider = cells.iter().fold(area, CellArea::around);
@@ -236,14 +300,6 @@ impl Document {
         stored.unwrap_or_else(|| vec![1.0 / columns.max(1) as f64; columns])
     }
 
-    pub fn header_row_count(&self, table: &Table) -> usize {
-        let is_header = |row: &&TableRow| {
-            self.node(row.id)
-                .is_some_and(|node| node.attributes.get(attribute::HEADER).is_some())
-        };
-        table.rows.iter().take_while(is_header).count()
-    }
-
     pub(crate) fn shares_of(&self, table: &Table, area: CellArea) -> Option<String> {
         let shares = self.column_shares(table);
         self.stretched_shares(table, shares.get(area.left..=area.right)?)
@@ -273,6 +329,12 @@ fn shares_from(text: &str, columns: usize) -> Option<Vec<f64>> {
 }
 
 impl Node {
+    pub fn formula(&self) -> Option<&str> {
+        self.attributes
+            .get(attribute::FORMULA)
+            .and_then(Value::as_str)
+    }
+
     fn stored_span(&self, name: &str) -> usize {
         let span = match self.attributes.get(name) {
             Some(Value::Number(number)) => number.as_u64(),
