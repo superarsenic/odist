@@ -49,6 +49,7 @@ impl Unsaved {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[must_use = "it says whether text is only in memory"]
 pub struct SaveStatus {
     pub unsaved_since: Option<Instant>,
     pub save_problem: Option<StoreError>,
@@ -57,7 +58,7 @@ pub struct SaveStatus {
     pub publish_problem: Option<StoreError>,
 }
 
-#[must_use]
+#[must_use = "it may hold text that could not be saved"]
 pub struct Closed {
     pub unsaved: Option<Unsaved>,
     pub still_open: Option<DocumentStore>,
@@ -120,6 +121,7 @@ impl Meeting {
     }
 }
 
+#[must_use = "dropping the writer loses text that could not be saved; call close"]
 pub struct DocumentWriter {
     meeting: Arc<Meeting>,
     thread: Option<JoinHandle<Ending>>,
@@ -257,8 +259,13 @@ impl DocumentWriter {
 
 impl Drop for DocumentWriter {
     fn drop(&mut self) {
-        if self.thread.is_some() {
-            drop(self.end());
+        if self.thread.is_none() {
+            return;
+        }
+        let closed = self.end();
+        if closed.unsaved.is_some() {
+            let problem = closed.outcome.err().map(|error| error.to_string());
+            tracing::error!(problem, "a writer was dropped with text that is not saved");
         }
     }
 }

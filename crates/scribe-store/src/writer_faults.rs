@@ -7,6 +7,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
+use tracing::span::{self, Attributes, Record};
+use tracing::{Event, Level, Metadata, Subscriber};
 
 const COMMITS_OF_A_FIRST_SAVE: usize = 2;
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -155,4 +157,46 @@ fn saving_goes_on_while_the_cloud_folder_does_not_answer() {
 fn has_text(path: &Path, entries: usize) -> bool {
     let opened = DocumentStore::open(path);
     opened.is_ok_and(|store| store.log().unwrap().len() >= entries)
+}
+
+struct Errors(Arc<AtomicUsize>);
+
+impl Subscriber for Errors {
+    fn enabled(&self, metadata: &Metadata<'_>) -> bool {
+        *metadata.level() == Level::ERROR
+    }
+
+    fn new_span(&self, _: &Attributes<'_>) -> span::Id {
+        span::Id::from_u64(1)
+    }
+
+    fn record(&self, _: &span::Id, _: &Record<'_>) {}
+
+    fn record_follows_from(&self, _: &span::Id, _: &span::Id) {}
+
+    fn event(&self, _: &Event<'_>) {
+        self.0.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn enter(&self, _: &span::Id) {}
+
+    fn exit(&self, _: &span::Id) {}
+}
+
+#[test]
+fn dropping_a_writer_with_unsaved_text_leaves_an_error_in_the_log() {
+    for is_broken in [false, true] {
+        let folder = Folder::new();
+        let (mut store, mut history) = start(&folder.file("a.scribe"));
+        let connection = store.connection_mut();
+        connection
+            .progress_handler(1, Some(move || is_broken))
+            .unwrap();
+        let writer = DocumentWriter::new(store, impatient(), || {}).unwrap();
+        let entries = type_text(&mut history, "text");
+        writer.save(history.document().clone(), entries, Vec::new());
+        let errors = Arc::new(AtomicUsize::new(0));
+        tracing::subscriber::with_default(Errors(errors.clone()), || drop(writer));
+        assert_eq!(errors.load(Ordering::Relaxed), usize::from(is_broken));
+    }
 }

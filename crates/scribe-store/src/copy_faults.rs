@@ -2,8 +2,12 @@ use crate::faults::{
     CHILD_STEP, ENDED_ON_PURPOSE, Folder, child, child_file, replayed, start, type_text,
 };
 use crate::files::interruption::{Effect, plan, was_reached};
-use crate::{DocumentStore, Publication, StoreError, recover_working_copies};
+use crate::{
+    DocumentStore, ProjectFile, Publication, SettingChanges, Settings, StoreError,
+    recover_working_copies,
+};
 use scribe_core::{Document, History, Id};
+use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -183,6 +187,32 @@ fn a_recovery_that_fails_at_any_step_can_be_repeated() {
         assert_eq!(texts_in(&places.cloud), ["\nhere\n"]);
         if is_done {
             assert!(step > 8);
+            break;
+        }
+    }
+}
+
+#[test]
+fn a_project_file_that_fails_at_any_step_holds_the_old_or_the_new_settings() {
+    for step in 0.. {
+        let folder = Folder::new();
+        let (path, work) = (folder.file("p.scribe-project"), folder.file("work"));
+        let old = Settings::from([("a".to_owned(), json!(1))]);
+        let mut file = ProjectFile::create(&path, &work, &old).unwrap();
+        plan(step, Effect::Failure);
+        let changes = SettingChanges::from([("a".to_owned(), Some(json!(2)))]);
+        let changed = file.exchange(&changes);
+        let is_done = !was_reached();
+        let held = serde_json::from_slice::<Value>(&fs::read(&path).unwrap()).unwrap();
+        let held = held["settings"]["a"].as_i64().unwrap();
+        assert!(held == 2 || (held == 1 && changed.is_err()));
+        file.exchange(&changes).unwrap();
+        let again = ProjectFile::open(&path, &work).unwrap();
+        assert_eq!(again.settings()["a"], json!(2));
+        assert_eq!(fs::read_dir(&folder.0).unwrap().count(), 2);
+        if is_done {
+            changed.unwrap();
+            assert!(step >= 5);
             break;
         }
     }
