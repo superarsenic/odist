@@ -53,6 +53,8 @@ pub struct Theme {
     pub accent_text: Hsla,
     pub accent_soft: Hsla,
     pub selection: Hsla,
+    pub paper: Hsla,
+    pub editor_text: Hsla,
 }
 
 impl Global for Theme {}
@@ -77,6 +79,8 @@ impl Theme {
             accent_text: color(shades.accent_text),
             accent_soft: accent.opacity(if is_dark { 0.16 } else { 0.12 }),
             selection: accent.opacity(if is_dark { 0.30 } else { 0.24 }),
+            paper: color(shades.paper),
+            editor_text: color(shades.editor_text),
         }
     }
 

@@ -1,0 +1,390 @@
+use super::commands::EditorCommand;
+use super::input_text::InputText;
+use scribe_core::edit::{self, is_followed_by_body};
+use scribe_core::{
+    ApplyError, CharOffset, Document, History, Id, LogEntry, Position, Selection, StyleSheet,
+    Transaction,
+};
+use scribe_layout::{Changes, Composition, DocumentLayout, Movement, Sheet};
+use scribe_scene::{Point, Rectangle};
+use scribe_text::Typesetter;
+use std::ops::Range;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+const FIRST_WIDTH: f32 = 700.0;
+const FIRST_HEIGHT: f32 = 600.0;
+const ROOM_AROUND_CARET: f32 = 24.0;
+
+pub struct Page {
+    history: History,
+    layout: DocumentLayout,
+    selection: Selection,
+    wished_x: Option<f32>,
+}
+
+impl Page {
+    pub fn new(document: Document, typesetter: Typesetter) -> Self {
+        let start = document
+            .first_block()
+            .map_or(Position::new(Id::NIL, 0), |block| {
+                Position::new(block.id, 0)
+            });
+        Self {
+            layout: DocumentLayout::new(
+                document.clone(),
+                StyleSheet::default().resolved().clone(),
+                Sheet::endless(FIRST_WIDTH),
+                FIRST_HEIGHT,
+                typesetter,
+            ),
+            history: History::new(document, Id::generate(), Id::generate()),
+            selection: Selection::at(start),
+            wished_x: None,
+        }
+    }
+
+    pub fn document(&self) -> &Document {
+        self.history.document()
+    }
+
+    pub fn layout(&self) -> &DocumentLayout {
+        &self.layout
+    }
+
+    pub fn layout_mut(&mut self) -> &mut DocumentLayout {
+        &mut self.layout
+    }
+
+    pub fn selection(&self) -> Selection {
+        self.selection
+    }
+
+    pub fn composed_text(&self) -> Option<&str> {
+        self.layout.composition().map(|shown| &*shown.text)
+    }
+
+    pub fn fit(&mut self, width: f32, height: f32) {
+        self.layout.set_sheet(Sheet::endless(width));
+        if self.layout.view_height() != f64::from(height) {
+            self.layout.set_view_height(height);
+        }
+    }
+
+    pub fn select(&mut self, selection: Selection) {
+        if self.document().holds_selection(selection) {
+            self.selection = selection;
+            self.wished_x = None;
+            self.show_caret();
+        }
+    }
+
+    pub fn put_caret(&mut self, position: Position, extend: bool) {
+        let anchor = if extend {
+            self.selection.anchor
+        } else {
+            position
+        };
+        self.select(Selection {
+            anchor,
+            caret: position,
+        });
+    }
+
+    pub fn run(&mut self, command: EditorCommand) -> Result<(), ApplyError> {
+        if self.composed_text().is_some() {
+            return Ok(());
+        }
+        let (document, selection) = (self.document(), self.selection);
+        match command {
+            EditorCommand::Move(movement) => {
+                self.travel(movement, false);
+                Ok(())
+            }
+            EditorCommand::Select(movement) => {
+                self.travel(movement, true);
+                Ok(())
+            }
+            EditorCommand::SelectAll => {
+                self.select_all();
+                Ok(())
+            }
+            EditorCommand::BreakParagraph => {
+                let edit = edit::break_paragraph(document, selection, &is_followed_by_body);
+                self.commit(edit)
+            }
+            EditorCommand::BreakLine => {
+                let marks = edit::typing_marks(document, selection);
+                let edit = edit::insert_line_break(document, selection, &marks);
+                self.commit(edit)
+            }
+            EditorCommand::DeleteBackward => self.delete_character(false),
+            EditorCommand::DeleteForward => self.delete_character(true),
+            EditorCommand::DeleteWordBackward => self.delete_word(Movement::WordLeft),
+            EditorCommand::DeleteWordForward => self.delete_word(Movement::WordRight),
+            EditorCommand::Undo => {
+                let entry = self.history.undo(now())?;
+                self.follow(entry);
+                Ok(())
+            }
+            EditorCommand::Redo => {
+                let entry = self.history.redo(now())?;
+                self.follow(entry);
+                Ok(())
+            }
+        }
+    }
+
+    fn travel(&mut self, movement: Movement, extend: bool) {
+        let sideways = matches!(movement, Movement::Left | Movement::Right);
+        if sideways && !extend && !self.selection.is_empty() {
+            self.collapse(movement == Movement::Right);
+            return;
+        }
+        let keeps_x = matches!(
+            movement,
+            Movement::Up | Movement::Down | Movement::PageUp | Movement::PageDown
+        );
+        let caret = self.selection.caret;
+        let x = keeps_x
+            .then(|| self.wished_x.or_else(|| self.layout.caret_x(caret)))
+            .flatten();
+        let reached = self.layout.moved(caret, movement, x);
+        self.put_caret(reached, extend);
+        self.wished_x = x;
+    }
+
+    fn collapse(&mut self, right: bool) {
+        let is_right_to_left = self
+            .layout
+            .paragraph(self.selection.caret.node)
+            .is_some_and(|paragraph| paragraph.layout().is_right_to_left());
+        let (start, end) = self.document().ordered(self.selection);
+        let position = if right == is_right_to_left {
+            start
+        } else {
+            end
+        };
+        self.put_caret(position, false);
+    }
+
+    fn select_all(&mut self) {
+        let document = self.document();
+        let ends = document.first_block().zip(document.last_body_block());
+        if let Some((first, last)) = ends {
+            self.selection = Selection {
+                anchor: Position::new(first.id, 0),
+                caret: Position::new(last.id, last.text_length()),
+            };
+            self.wished_x = None;
+        }
+    }
+
+    fn delete_character(&mut self, forward: bool) -> Result<(), ApplyError> {
+        let caret = self.selection.caret;
+        let length = self.layout.paragraph(caret.node).map_or(1, |paragraph| {
+            let layout = paragraph.layout();
+            if forward {
+                layout.next_grapheme(caret.offset).0 - caret.offset.0
+            } else {
+                caret.offset.0 - layout.previous_grapheme(caret.offset).0
+            }
+        });
+        let delete = if forward {
+            edit::delete_forward
+        } else {
+            edit::delete_backward
+        };
+        self.commit(delete(self.document(), self.selection, length.max(1)))
+    }
+
+    fn delete_word(&mut self, movement: Movement) -> Result<(), ApplyError> {
+        let selection = if self.selection.is_empty() {
+            Selection {
+                caret: self.layout.moved(self.selection.caret, movement, None),
+                ..self.selection
+            }
+        } else {
+            self.selection
+        };
+        self.commit(Transaction {
+            selection_before: Some(self.selection),
+            ..edit::delete_selection(self.document(), selection)
+        })
+    }
+
+    fn commit(&mut self, edit: Transaction) -> Result<(), ApplyError> {
+        let entry = self.history.commit(Transaction {
+            timestamp_ms: now(),
+            ..edit
+        })?;
+        self.follow(entry);
+        Ok(())
+    }
+
+    fn follow(&mut self, entry: Option<LogEntry>) {
+        let Some(LogEntry { transaction, .. }) = entry else {
+            return;
+        };
+        let document = self.history.document().clone();
+        self.layout.update(document, &Changes::of(&transaction));
+        if let Some(selection) = transaction.selection_after {
+            self.select(selection);
+        }
+    }
+
+    fn show_caret(&mut self) {
+        let caret = self.selection.caret;
+        self.layout
+            .reveal(caret, ROOM_AROUND_CARET, ROOM_AROUND_CARET);
+    }
+
+    pub fn input_text(&self) -> InputText {
+        let caret = self.selection.caret;
+        let node = self.document().node(caret.node);
+        let written = node
+            .and_then(|node| node.text())
+            .map_or("", |text| text.as_str());
+        let Some(shown) = self.layout.composition() else {
+            let anchor = if self.selection.anchor.node == caret.node {
+                self.selection.anchor.offset
+            } else {
+                caret.offset
+            };
+            return InputText {
+                text: written.to_owned(),
+                composed: None,
+                selected: anchor.min(caret.offset)..anchor.max(caret.offset),
+                is_reversed: caret.offset < anchor,
+            };
+        };
+        let start = caret.offset.0;
+        let characters = || written.chars();
+        let before = characters().take(start as usize);
+        let after = characters().skip(start as usize);
+        let end = start + shown.text.chars().count() as u32;
+        let cursor = CharOffset(start + shown.caret);
+        InputText {
+            text: before.chain(shown.text.chars()).chain(after).collect(),
+            composed: Some(CharOffset(start)..CharOffset(end)),
+            selected: cursor..cursor,
+            is_reversed: false,
+        }
+    }
+
+    pub fn rectangle_in_input(&mut self, offset: CharOffset) -> Option<Rectangle> {
+        let cursor = self.input_text().selected;
+        let caret = self.selection.caret;
+        let here = if self.composed_text().is_some() {
+            cursor.start
+        } else {
+            caret.offset
+        };
+        let at_caret = self.layout.caret_rectangle(caret)?;
+        let paragraph = self.layout.paragraph(caret.node)?;
+        let layout = paragraph.layout();
+        let from = layout.caret(here.min(layout.len()));
+        let to = layout.caret(offset.min(layout.len()));
+        Some(Rectangle {
+            x: at_caret.x + to.x - from.x,
+            y: at_caret.y + to.top - from.top,
+            height: to.height,
+            ..at_caret
+        })
+    }
+
+    pub fn input_offset_at(&mut self, point: Point) -> Option<CharOffset> {
+        let hit = self.layout.hit_test(point)?;
+        let paragraph = self.layout.paragraph(hit.node)?;
+        (hit.node == self.selection.caret.node).then(|| paragraph.shown_offset(hit.offset))
+    }
+
+    pub fn select_input(&mut self, units: Range<usize>) {
+        let input = self.input_text();
+        if input.composed.is_none() {
+            let range = input.to_characters(&units);
+            let node = self.selection.caret.node;
+            let at = |offset| Position { node, offset };
+            self.select(Selection {
+                anchor: at(range.start),
+                caret: at(range.end),
+            });
+        }
+    }
+
+    pub fn write(
+        &mut self,
+        replaced: Option<Range<CharOffset>>,
+        text: &str,
+    ) -> Result<(), ApplyError> {
+        let was_composing = self.composed_text().is_some();
+        self.take_input_place(replaced.as_ref());
+        if text.is_empty() {
+            return if replaced.is_some() && !was_composing {
+                self.erase_selection()
+            } else {
+                Ok(())
+            };
+        }
+        let text = text.replace("\r\n", "\n").replace('\r', "\n");
+        self.commit(edit::insert_text(self.document(), self.selection, &text))
+    }
+
+    pub fn compose(
+        &mut self,
+        replaced: Option<Range<CharOffset>>,
+        text: &str,
+        caret: CharOffset,
+    ) -> Result<(), ApplyError> {
+        self.take_input_place(replaced.as_ref());
+        if text.is_empty() {
+            return Ok(());
+        }
+        self.erase_selection()?;
+        self.layout.set_composition(Some(Composition {
+            position: self.selection.caret,
+            text: text.into(),
+            caret: caret.0.min(text.chars().count() as u32),
+        }));
+        self.show_caret();
+        Ok(())
+    }
+
+    pub fn accept_composition(&mut self) -> Result<Option<String>, ApplyError> {
+        let Some(text) = self.composed_text().map(str::to_owned) else {
+            return Ok(None);
+        };
+        self.write(None, &text)?;
+        Ok(Some(text))
+    }
+
+    fn erase_selection(&mut self) -> Result<(), ApplyError> {
+        if self.selection.is_empty() {
+            return Ok(());
+        }
+        self.commit(edit::delete_selection(self.document(), self.selection))
+    }
+
+    fn take_input_place(&mut self, replaced: Option<&Range<CharOffset>>) {
+        let composed = self.input_text().composed;
+        self.layout.set_composition(None);
+        let Some(range) = replaced.filter(|range| Some(*range) != composed.as_ref()) else {
+            return;
+        };
+        let without_composition = |offset: CharOffset| match &composed {
+            Some(shown) if offset >= shown.end => offset.0 - (shown.end.0 - shown.start.0),
+            Some(shown) => offset.min(shown.start).0,
+            None => offset.0,
+        };
+        let node = self.selection.caret.node;
+        self.select(Selection {
+            anchor: Position::new(node, without_composition(range.start)),
+            caret: Position::new(node, without_composition(range.end)),
+        });
+    }
+}
+
+fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis() as i64)
+}
