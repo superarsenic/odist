@@ -1,23 +1,46 @@
 use scribe_core::Id;
+use sha2::{Digest, Sha256};
 use std::ffi::OsString;
 use std::fs::{self, File};
-use std::io::{self, ErrorKind};
+use std::io::{self, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const ATTEMPTS: u32 = 5;
 const PAUSE: Duration = Duration::from_millis(40);
+const READ_SIZE: usize = 256 * 1024;
+const DRAFT_SUFFIX: &str = ".draft";
 const SECONDS_OF_A_DAY: u64 = 86_400;
+
+pub(crate) type Fingerprint = String;
 
 #[cfg(test)]
 pub(crate) mod interruption {
     use std::cell::Cell;
     use std::io;
+    use std::path::{Path, PathBuf};
+    use std::sync::Mutex;
 
     #[derive(Clone, Copy)]
     pub(crate) enum Effect {
         Failure,
         ProcessEnd(i32),
+    }
+
+    static CLOSED_GATE: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+    pub(crate) fn close_gate(folder: Option<&Path>) {
+        *CLOSED_GATE.lock().unwrap() = folder.map(Path::to_owned);
+    }
+
+    pub(super) fn wait_at_gate(target: &Path) {
+        let is_closed = || {
+            let gate = CLOSED_GATE.lock().unwrap();
+            gate.as_ref().is_some_and(|gate| target.starts_with(gate))
+        };
+        while is_closed() {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
     }
 
     thread_local! {
@@ -67,16 +90,33 @@ pub(crate) fn draft_beside(path: &Path) -> PathBuf {
 }
 
 pub(crate) fn free_name(path: &Path, reason: &str) -> PathBuf {
+    free_name_among(reason, |note| with_suffix(path, note))
+}
+
+pub(crate) fn free_name_of_kind(path: &Path, reason: &str) -> PathBuf {
+    let extension = path.extension().map(|extension| {
+        let mut suffix = OsString::from(".");
+        suffix.push(extension);
+        suffix
+    });
+    free_name_among(reason, |note| {
+        let mut name = with_suffix(&path.with_extension(""), note).into_os_string();
+        name.push(extension.as_deref().unwrap_or_default());
+        name.into()
+    })
+}
+
+fn free_name_among(reason: &str, name_with: impl Fn(&str) -> PathBuf) -> PathBuf {
     let date = date_of(SystemTime::now());
     let mut number = 1;
     loop {
-        let count = if number == 1 {
-            String::new()
-        } else {
-            format!(" {number}")
+        let count = match number {
+            1 => String::new(),
+            number => format!(" {number}"),
         };
-        let name = with_suffix(path, &format!(" ({reason} {date}{count})"));
-        if name.symlink_metadata().is_err() {
+        let name = name_with(&format!(" ({reason} {date}{count})"));
+        let is_free = |name: &Path| name.symlink_metadata().is_err();
+        if is_free(&name) && is_free(&crate::sidecars::journal_of(&name)) {
             return name;
         }
         number += 1;
@@ -134,6 +174,48 @@ fn flush_folder_of(path: &Path) -> io::Result<()> {
 #[cfg(not(unix))]
 fn flush_folder_of(_: &Path) -> io::Result<()> {
     Ok(())
+}
+
+fn hash_all(path: &Path, mut pass_on: impl FnMut(&[u8]) -> io::Result<()>) -> io::Result<String> {
+    let mut file = File::open(path)?;
+    let mut buffer = vec![0; READ_SIZE];
+    let mut hash = Sha256::new();
+    loop {
+        let count = file.read(&mut buffer)?;
+        let Some(read) = buffer.get(..count).filter(|read| !read.is_empty()) else {
+            break;
+        };
+        hash.update(read);
+        pass_on(read)?;
+    }
+    let digest = hash.finalize();
+    Ok(digest.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+pub(crate) fn fingerprint(path: &Path) -> io::Result<Fingerprint> {
+    step()?;
+    hash_all(path, |_| Ok(()))
+}
+
+pub(crate) fn copy(from: &Path, to: &Path) -> io::Result<Fingerprint> {
+    step()?;
+    #[cfg(test)]
+    interruption::wait_at_gate(to);
+    let mut target = File::create(to)?;
+    let copied = hash_all(from, |bytes| target.write_all(bytes))?;
+    step()?;
+    target.sync_all()?;
+    Ok(copied)
+}
+
+pub(crate) fn write_durably(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    step()?;
+    let draft = with_suffix(path, DRAFT_SUFFIX);
+    let mut file = File::create(&draft)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    rename(&draft, path)
 }
 
 pub(crate) enum Reserved {

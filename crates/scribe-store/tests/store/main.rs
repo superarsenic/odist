@@ -8,3 +8,5 @@ mod leftovers;
 mod locking;
 mod round_trip;
 mod sample;
+mod working_copy;
+mod writer;
