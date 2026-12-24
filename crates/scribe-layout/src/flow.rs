@@ -33,6 +33,13 @@ pub(crate) struct Cursor {
 }
 
 impl Cursor {
+    pub(crate) const NOWHERE: Self = Self::at_start_of(Row {
+        page: 0,
+        top: 0.0,
+        height: 0.0,
+        columns: 0,
+    });
+
     const fn at_start_of(row: Row) -> Self {
         Self {
             row,
@@ -83,7 +90,7 @@ impl Cursor {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Frames {
     page_height: f32,
     limited: Option<Row>,
@@ -417,6 +424,12 @@ impl Unit {
         self.at
     }
 
+    fn forget_split(&mut self) {
+        if let Content::Rows(group) = &mut self.content {
+            group.forget_split();
+        }
+    }
+
     fn starts_page(&self) -> bool {
         self.break_before.is_some_and(ParagraphBreak::starts_page)
     }
@@ -528,12 +541,23 @@ impl Flow {
     }
 
     pub(crate) fn touch(&mut self, index: usize) {
-        if index < self.units.len() {
+        if let Some(unit) = self.units.get_mut(index) {
+            unit.forget_split();
+            self.touched.insert(index);
+        }
+    }
+
+    pub(crate) fn touch_row(&mut self, index: usize, row: usize) {
+        if let Some(unit) = self.units.get_mut(index) {
+            if let Content::Rows(group) = &mut unit.content {
+                group.change_row(row);
+            }
             self.touched.insert(index);
         }
     }
 
     pub(crate) fn touch_everything(&mut self) {
+        self.units.iter_mut().for_each(Unit::forget_split);
         self.touched = (0..self.units.len()).collect();
     }
 
@@ -614,8 +638,11 @@ impl Flow {
         self.touch(after.min(self.units.len().saturating_sub(1)));
     }
 
-    pub(crate) fn describe(&mut self, index: usize, unit: Unit) {
+    pub(crate) fn describe(&mut self, index: usize, mut unit: Unit) {
         let old = &mut self.units[index];
+        if let (Content::Rows(new), Content::Rows(old)) = (&mut unit.content, &mut old.content) {
+            new.continue_from(old);
+        }
         *old = Unit {
             entry: old.entry,
             at: old.at,
@@ -972,6 +999,8 @@ mod tests {
         fn rows_of(&self, _: Id, _: std::ops::Range<usize>) -> Vec<RowContent> {
             Vec::new()
         }
+
+        fn count_placed(&self, _: usize) {}
     }
 
     fn row(page: u32, top: f32, height: f32, columns: u8) -> Row {

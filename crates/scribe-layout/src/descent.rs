@@ -17,6 +17,7 @@ pub(crate) struct LeafPlace {
 pub(crate) struct SeenTable {
     pub(crate) id: Id,
     pub(crate) rows_top: f64,
+    pub(crate) rows: Range<usize>,
     pub(crate) cells: Vec<TableCell>,
 }
 
@@ -104,7 +105,8 @@ impl Blocks {
         window: &Window,
         seen: &mut Seen,
     ) {
-        let cells = grid.cells_in(rows);
+        let cells = grid.cells_in(rows.clone());
+        self.count_seen_cells(cells.len());
         for cell in &cells {
             let top = base + grid.row_edge(cell.place.row) + self.drop_of(cell.id);
             if let Some(stack) = self.stack(Some(cell.id)) {
@@ -115,6 +117,7 @@ impl Blocks {
         seen.tables.push(SeenTable {
             id,
             rows_top: base,
+            rows,
             cells,
         });
     }

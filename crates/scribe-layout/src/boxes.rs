@@ -258,7 +258,7 @@ impl DocumentLayout {
         Some(hit.id)
     }
 
-    pub(crate) fn visible_boxes(&self, things: &Things) -> Vec<ShownBox<'_>> {
+    pub(crate) fn visible_boxes(&self, things: &Things<'_>) -> Vec<ShownBox<'_>> {
         let bottom = self.top + self.view_height;
         let is_visible =
             |area: &PlacedArea| area.top < bottom && area.top + f64::from(area.height) > self.top;
@@ -273,7 +273,7 @@ impl DocumentLayout {
         boxes
     }
 
-    pub(crate) fn boxes_in(&self, things: &Things) -> Vec<ShownBox<'_>> {
+    pub(crate) fn boxes_in(&self, things: &Things<'_>) -> Vec<ShownBox<'_>> {
         let boxes = things.boxes.iter().filter_map(|placed| {
             Some(ShownBox {
                 id: placed.id,
