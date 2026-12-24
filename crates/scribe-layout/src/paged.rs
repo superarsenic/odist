@@ -6,7 +6,7 @@ use crate::row_group::{PlacedCell, PlacedRow, RowGroup, Split};
 use crate::sheet::Paper;
 use crate::tables::{PlacedRows, RowsPlace};
 use scribe_core::{Id, Position};
-use std::ops::RangeInclusive;
+use std::ops::{Range, RangeInclusive};
 
 #[derive(Clone, Copy)]
 pub(crate) struct Level<'a> {
@@ -22,7 +22,7 @@ impl<'a> Level<'a> {
         page.wrapping_add(self.pages)
     }
 
-    fn placed(&self, cursor: Cursor) -> Cursor {
+    pub(crate) fn placed(&self, cursor: Cursor) -> Cursor {
         let mut placed = cursor.below(self.drop);
         placed.row.page = self.page(cursor.row.page);
         placed
@@ -32,9 +32,20 @@ impl<'a> Level<'a> {
         let moved = unit.entry_page().wrapping_sub(group.placed_page);
         Self {
             pages: self.pages.wrapping_add(moved),
-            inset: group.split.as_ref().map_or(self.inset, |split| split.inset),
+            inset: group
+                .split
+                .as_ref()
+                .map_or(self.inset, |split| split.inset()),
             ..*self
         }
+    }
+
+    fn rows_on(&self, pages: &RangeInclusive<u32>, split: &Split) -> Range<usize> {
+        let page_of = |cursor: Cursor| self.page(cursor.row.page);
+        let rows = &split.rows;
+        let first = rows.partition_point(|row| page_of(row.bottom) < *pages.start());
+        let count = rows[first..].partition_point(|row| page_of(row.top) <= *pages.end());
+        first..first + count
     }
 
     fn inside(&self, cell: &'a PlacedCell) -> Self {
@@ -97,20 +108,20 @@ struct Stretch {
     columns: u8,
 }
 
-pub(crate) struct PageThings {
-    pub(crate) own: Things,
-    pub(crate) repeated: Things,
+pub(crate) struct PageThings<'a> {
+    pub(crate) own: Things<'a>,
+    pub(crate) repeated: Things<'a>,
 }
 
 struct Walk<'a> {
     layout: &'a DocumentLayout,
     paper: &'a Paper,
     pages: RangeInclusive<u32>,
-    found: PageThings,
+    found: PageThings<'a>,
 }
 
-impl Walk<'_> {
-    fn unit(&mut self, level: Level<'_>, index: usize, is_nested: bool) {
+impl<'a> Walk<'a> {
+    fn unit(&mut self, level: Level<'a>, index: usize, is_nested: bool) {
         let unit = &level.units[index];
         match &unit.content {
             Content::Text(leaf) => self.text(&level, index, leaf),
@@ -146,7 +157,7 @@ impl Walk<'_> {
         }
     }
 
-    fn rows(&mut self, level: &Level<'_>, unit: &Unit, group: &RowGroup) {
+    fn rows(&mut self, level: &Level<'a>, unit: &'a Unit, group: &'a RowGroup) {
         let outer = *level;
         let level = level.of_group(unit, group);
         let (paper, table) = (self.paper, group.table);
@@ -171,29 +182,38 @@ impl Walk<'_> {
             }
             return;
         };
-        self.found.own.tables.push(PlacedRows {
-            table,
-            cells: split.cells.iter().map(|cell| cell.cell).collect(),
-            place: split_place(&level, group, split),
-        });
-        for cell in &split.cells {
+        let visible = level.rows_on(&self.pages, split);
+        let Some(grid) = self
+            .layout
+            .blocks
+            .grid(table)
+            .filter(|_| !visible.is_empty())
+        else {
+            return;
+        };
+        let first = group.rows.start;
+        let rows = first + visible.start..first + visible.end;
+        let cells = grid.cells_in(rows.clone());
+        self.layout.blocks.count_seen_cells(cells.len());
+        let placed = cells
+            .iter()
+            .filter_map(|cell| split.cell(cell.place.row.checked_sub(first)?, cell.id));
+        for cell in placed {
             let inside = level.inside(cell);
             for index in 0..inside.units.len() {
                 self.unit(inside, index, true);
             }
         }
-    }
-}
-
-fn split_place(level: &Level<'_>, group: &RowGroup, split: &Split) -> RowsPlace {
-    let placed = |row: &PlacedRow| PlacedRow {
-        top: level.placed(row.top),
-        bottom: level.placed(row.bottom),
-    };
-    RowsPlace::Split {
-        first: group.rows.start,
-        rows: split.rows.iter().map(placed).collect(),
-        inset: split.inset,
+        self.found.own.tables.push(PlacedRows {
+            table,
+            cells,
+            rows,
+            place: RowsPlace::Split {
+                level,
+                first,
+                split,
+            },
+        });
     }
 }
 
@@ -234,7 +254,7 @@ impl DocumentLayout {
         })
     }
 
-    pub(crate) fn things_on_pages(&self, pages: RangeInclusive<u32>) -> PageThings {
+    pub(crate) fn things_on_pages(&self, pages: RangeInclusive<u32>) -> PageThings<'_> {
         let found = PageThings {
             own: Things::default(),
             repeated: Things::default(),
@@ -300,7 +320,8 @@ impl DocumentLayout {
             if cell == id {
                 return Some(Found::Unit(level, index));
             }
-            let cell = split.cells.iter().find(|placed| placed.cell.id == cell)?;
+            let row = self.blocks.cell_frame(cell)?.cell.place.row;
+            let cell = split.cell(row.checked_sub(group.rows.start)?, cell)?;
             level = in_group.inside(cell);
             index = self.index_in(&level, id, &around)?;
         }
@@ -334,7 +355,7 @@ impl DocumentLayout {
         })
     }
 
-    pub(crate) fn rows_holding(&self, cell: Id) -> Option<PlacedRows> {
+    pub(crate) fn rows_holding(&self, cell: Id) -> Option<PlacedRows<'_>> {
         let place = self.blocks.cell_frame(cell)?.cell;
         let own_table = self.blocks.parent_of(self.blocks.parent_of(cell)?)?;
         let place_of_rows = match self.find(cell)? {
@@ -344,7 +365,11 @@ impl DocumentLayout {
                     return None;
                 };
                 let split = group.split.as_ref()?;
-                split_place(&level.of_group(unit, group), group, split)
+                RowsPlace::Split {
+                    level: level.of_group(unit, group),
+                    first: group.rows.start,
+                    split,
+                }
             }
             Found::Whole {
                 table, rows_top, x, ..
@@ -363,6 +388,7 @@ impl DocumentLayout {
         };
         Some(PlacedRows {
             table: own_table,
+            rows: place.place.row..place.end_row(),
             cells: vec![place],
             place: place_of_rows,
         })
@@ -426,7 +452,7 @@ impl DocumentLayout {
         self.hit_among(&level, &stretches, wanted, x)
     }
 
-    fn stretches(&self, level: &Level<'_>, units: std::ops::Range<usize>) -> Vec<Stretch> {
+    fn stretches(&self, level: &Level<'_>, units: Range<usize>) -> Vec<Stretch> {
         let mut stretches = Vec::new();
         for index in units {
             let unit = &level.units[index];
@@ -533,10 +559,11 @@ impl DocumentLayout {
             return self.hit_line_of(leaf.id, line, x);
         };
         let starts = |row: &PlacedRow| Spot::of(level.placed(row.top)) <= spot;
-        let row = split.rows.iter().rposition(starts).unwrap_or(0);
+        let row = split.rows.partition_point(starts).saturating_sub(1);
         let area = self.blocks.area_of(group.table)?;
-        let cell = grid.cell_at(group.rows.start + row, x, area)?.id;
-        let cell = split.cells.iter().find(|placed| placed.cell.id == cell)?;
+        let first = group.rows.start;
+        let cell = grid.cell_at(first + row, x, area)?;
+        let cell = split.cell(cell.place.row.checked_sub(first)?, cell.id)?;
         let inside = level.inside(cell);
         let stretches = self.stretches(&inside, 0..inside.units.len());
         let offset = offset_of(

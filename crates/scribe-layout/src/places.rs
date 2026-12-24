@@ -38,10 +38,10 @@ pub(crate) struct PlacedBox {
 }
 
 #[derive(Default)]
-pub(crate) struct Things {
+pub(crate) struct Things<'a> {
     pub(crate) pieces: Vec<Piece>,
     pub(crate) boxes: Vec<PlacedBox>,
-    pub(crate) tables: Vec<PlacedRows>,
+    pub(crate) tables: Vec<PlacedRows<'a>>,
 }
 
 pub(crate) struct Shown {
@@ -154,7 +154,7 @@ impl DocumentLayout {
         paper.page_at(self.top, count)..=paper.page_at(self.top + self.view_height, count)
     }
 
-    pub(crate) fn things_in_view(&self) -> PageThings {
+    pub(crate) fn things_in_view(&self) -> PageThings<'_> {
         if self.sheet.paper().is_some() {
             return self.things_on_pages(self.visible_pages());
         }
@@ -178,7 +178,7 @@ impl DocumentLayout {
         }
     }
 
-    pub(crate) fn add_seen(&self, seen: Seen, x: f32, things: &mut Things) {
+    pub(crate) fn add_seen(&self, seen: Seen, x: f32, things: &mut Things<'_>) {
         things.pieces.extend(seen.leaves.iter().map(|leaf| Piece {
             id: leaf.id,
             index: leaf.index,
@@ -198,6 +198,7 @@ impl DocumentLayout {
             .extend(seen.tables.into_iter().map(|table| PlacedRows {
                 table: table.id,
                 cells: table.cells,
+                rows: table.rows,
                 place: RowsPlace::Whole {
                     rows_top: table.rows_top,
                     x,

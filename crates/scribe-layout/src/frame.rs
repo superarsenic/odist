@@ -56,9 +56,15 @@ pub(crate) struct PixelGrid {
     left: f64,
     top: f64,
     view_top: f64,
+    view_height: f64,
 }
 
 impl PixelGrid {
+    pub(crate) fn shows(&self, area: Rectangle) -> bool {
+        let [top, bottom] = [area.y, area.bottom()].map(|y| f64::from(y) * self.scale);
+        bottom >= self.top && top <= self.top + self.view_height
+    }
+
     pub(crate) fn y(&self, y: f64) -> f64 {
         (y * self.scale).round() - self.view_top + self.top
     }
@@ -117,6 +123,7 @@ impl DocumentLayout {
             left: (f64::from(request.origin.x) * scale).round(),
             top: (f64::from(request.origin.y) * scale).round(),
             view_top: (self.top * scale).round(),
+            view_height: self.view_height * scale,
         };
         self.draw_pages(&mut frame, &grid, request.palette);
         self.draw_breaks(&mut frame, &grid, request.palette);
@@ -319,7 +326,7 @@ impl DocumentLayout {
         frame: &mut Frame,
         grid: &PixelGrid,
         request: &FrameRequest<'_>,
-        (things, visible): (&Things, &[Shown]),
+        (things, visible): (&Things<'_>, &[Shown]),
     ) {
         let Some(selection) = request.overlays.selection else {
             return;
@@ -329,7 +336,8 @@ impl DocumentLayout {
                 area: grid.area(area.seen_from(self.top), self.top),
                 color: request.palette.selection,
             });
-            frame.layer_mut(Layer::Selection).fills.extend(fills);
+            let shown = fills.filter(|fill| grid.shows(fill.area));
+            frame.layer_mut(Layer::Selection).fills.extend(shown);
             return;
         }
         for (shown, range, continues) in self.selected_in(visible, selection) {

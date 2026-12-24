@@ -1,13 +1,13 @@
 use crate::blocks::Blocks;
-use crate::flow::{Content, Key, Part, Unit, on_grid};
+use crate::flow::{Content, Cursor, Key, Part, Unit, on_grid};
 use crate::grid::{Grid, share_above};
-use crate::row_group::{CellContent, RowContent, RowGroup, RowSource};
+use crate::row_group::{PlacedCell, RowContent, RowGroup, RowSizes, RowSource};
 use scribe_core::{Id, TableCell};
 use std::ops::Range;
 
-struct RowPlace {
+pub(crate) struct RowPlace {
     table: Id,
-    row: usize,
+    pub(crate) row: usize,
 }
 
 #[derive(Default)]
@@ -38,6 +38,10 @@ impl RowSource for Blocks {
         })
         .collect()
     }
+
+    fn count_placed(&self, cells: usize) {
+        self.count_placed_cells(cells);
+    }
 }
 
 impl Blocks {
@@ -51,7 +55,7 @@ impl Blocks {
         }
     }
 
-    fn outermost_row(&self, id: Id) -> Option<RowPlace> {
+    pub(crate) fn outermost_row(&self, id: Id) -> Option<RowPlace> {
         let around = std::iter::once(id).chain(self.ancestors(id));
         let cell = around.filter(|around| self.cell_frame(*around).is_some());
         let cell = cell.last()?;
@@ -125,18 +129,16 @@ impl Blocks {
         let first_row = self.needed_by_row(grid, first, header_rows);
         let header = if is_header { 0..0 } else { 0..header_rows };
         let may_break = |row: usize| !is_header && grid.may_break(row);
-        let group = RowGroup {
-            table,
-            breaks: rows.clone().any(may_break),
-            start: if may_break(first) { first_row } else { height },
-            rows,
+        let sizes = RowSizes {
             height,
             first_row,
-            is_header,
+            start: if may_break(first) { first_row } else { height },
             header: on_grid(grid.height_of(header) as f32),
-            placed_page: 0,
-            repeats: Vec::new(),
-            split: None,
+        };
+        let group = RowGroup {
+            breaks: rows.clone().any(may_break),
+            is_header,
+            ..RowGroup::new(table, rows, &sizes)
         };
         let columns = self.area_of(table).map_or(1, |area| area.columns);
         Unit::new(Content::Rows(group), columns, None)
@@ -165,7 +167,7 @@ impl Blocks {
         padding + line
     }
 
-    fn cells_starting_in(&self, grid: &Grid, row: usize) -> Vec<CellContent> {
+    fn cells_starting_in(&self, grid: &Grid, row: usize) -> Vec<PlacedCell> {
         let content_of = |cell: &TableCell| {
             let padding = self.cell_frame(cell.id)?.padding;
             let alignment = self.node(cell.id)?.vertical_alignment();
@@ -173,11 +175,14 @@ impl Blocks {
             for child in self.stack(Some(cell.id))?.children() {
                 self.collect_units(*child, &mut inside);
             }
-            Some(CellContent {
+            Some(PlacedCell {
                 cell: *cell,
                 above: on_grid(padding.top),
                 below: on_grid(padding.bottom),
                 share_above: share_above(alignment),
+                last_row: cell.end_row() - 1,
+                bottom: Cursor::NOWHERE,
+                drop: 0.0,
                 keys: inside.keys,
                 units: inside.units,
             })

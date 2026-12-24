@@ -272,8 +272,8 @@ fn borders_and_shading_are_closed_where_a_page_ends() {
         ..tall.as_str().into()
     }]];
     let mut layout = on_pages(&between(table_nodes(None, rows)));
-    layout.scroll_to(500.0);
-    layout.set_view_height(1_400.0);
+    layout.scroll_to(0.0);
+    layout.set_view_height(2_400.0);
     let parts = areas(&layout, &tall);
     assert_eq!(parts.len(), 2);
     let shown = frame(&layout);
@@ -404,22 +404,19 @@ fn selected_cells_are_marked_on_every_page() {
         anchor: at(&document, block_of(&document, "0a"), 0),
         caret: at(&document, block_of(&document, "59a"), 0),
     };
-    layout.scroll_to(400.0);
-    layout.set_view_height(1_400.0);
-    let expected = (0..60).filter(|row| {
-        let area = areas(&layout, &format!("{row}a"))[0];
-        page_holding(&layout, area).is_some_and(|page| page < 2)
-    });
-    assert_eq!(
-        layout.selection_rectangles(selection).len(),
-        expected.count()
-    );
+    layout.scroll_to(0.0);
+    layout.set_view_height(3_600.0);
+    assert_eq!(layout.page_count().unwrap().pages, 3);
+    assert_eq!(layout.selection_rectangles(selection).len(), 60);
     let overlays = Overlays {
         selection: Some(selection),
         ..Overlays::default()
     };
     let marked = frame_with(&layout, overlays, 1.0);
-    assert!(marked.layer(Layer::Selection).fills.len() >= 40);
+    assert_eq!(marked.layer(Layer::Selection).fills.len(), 60);
+    layout.set_view_height(500.0);
+    let marked = frame_with(&layout, overlays, 1.0);
+    assert!((5..20).contains(&marked.layer(Layer::Selection).fills.len()));
 }
 
 #[test]
@@ -555,4 +552,106 @@ fn opening_a_table_reads_every_cell_a_few_times_at_most() {
     let layout = on_pages(&between(table_nodes(None, named_rows(ROWS))));
     let read = layout.cells_read();
     assert!(read <= 10 * ROWS as u64, "{read} cells");
+}
+
+const JOINED_ROWS: usize = 400;
+const JOINED_COLUMNS: usize = 6;
+
+fn joined_rows() -> Document {
+    let name = |row: usize, column: usize| format!("{row}-{column}");
+    let cells = |row: usize| {
+        let first = usize::from(row > 0);
+        let names = (first..JOINED_COLUMNS).map(|column| name(row, column));
+        names.map(|name| NewCell::from(name.as_str())).collect()
+    };
+    let mut rows: Vec<Vec<NewCell>> = (0..JOINED_ROWS).map(cells).collect();
+    rows[0][0].attributes = vec![(attribute::ROW_SPAN, "400")];
+    between(table_nodes(None, rows))
+}
+
+#[test]
+fn a_frame_visits_only_the_visible_cells_of_joined_rows() {
+    for sheet in [Sheet::endless(600.0), Sheet::pages(&PageSetup::default())] {
+        let mut layout = lay_out_on(&joined_rows(), sheet);
+        finish(&mut layout);
+        layout.set_view_height(500.0);
+        for text in ["1-1", "200-1", "399-1"] {
+            let document = layout.document().clone();
+            layout.centre(at(&document, block_of(&document, text), 0));
+            let seen = layout.cells_seen();
+            let shown = frame(&layout);
+            let seen = layout.cells_seen() - seen;
+            let in_two_pages = 2 * 40 * JOINED_COLUMNS as u64;
+            assert!((50..=in_two_pages).contains(&seen), "{text}: {seen} cells");
+            let borders = &shown.layer(Layer::Borders).fills;
+            assert!(borders.len() <= 4 * seen as usize);
+            let is_in_view =
+                |fill: &scribe_scene::Fill| fill.area.bottom() >= 20.0 && fill.area.y <= 520.0;
+            assert!(borders.iter().all(is_in_view));
+        }
+    }
+}
+
+#[test]
+fn a_letter_in_joined_rows_places_only_its_own_row() {
+    let mut layout = on_pages(&joined_rows());
+    for (row, text) in [(0, "0-3"), (200, "200-1"), (399, "399-5")] {
+        let document = layout.document().clone();
+        let place = at(&document, block_of(&document, text), 0);
+        layout.centre(place);
+        let rows_below = (JOINED_ROWS - row) as u64;
+        for (typed, rows) in [("i", 1), (LINE, rows_below), ("i", 1)] {
+            let document = layout.document().clone();
+            let (read, placed) = (layout.cells_read(), layout.cells_placed());
+            let change = edit::insert_text(&document, Selection::at(place), typed);
+            apply(&mut layout, &change);
+            let read = layout.cells_read() - read;
+            assert!(read <= 6 * JOINED_COLUMNS as u64, "{text}: {read} read");
+            let placed = layout.cells_placed() - placed;
+            let most = rows * JOINED_COLUMNS as u64;
+            assert!((1..=most).contains(&placed), "{text}: {placed} placed");
+        }
+    }
+    let mut fresh = on_pages(layout.document());
+    fresh.scroll_to(0.0);
+    layout.scroll_to(0.0);
+    for row in 0..JOINED_ROWS {
+        let text = format!("{row}-2");
+        assert_eq!(areas(&layout, &text), areas(&fresh, &text));
+    }
+}
+
+#[test]
+fn a_boxed_table_follows_the_columns_of_the_page() {
+    let callout = Node::container(NodeKind::Callout);
+    let outer = callout.id;
+    let mut nodes = vec![callout];
+    nodes.extend(
+        headed(named_rows(45))
+            .into_iter()
+            .map(|node| match node.parent {
+                None => node.inside(outer),
+                Some(_) => node,
+            }),
+    );
+    let mut layout = in_columns(&between(nodes), 2);
+    let around = layout.box_areas(outer);
+    assert_eq!(around.len(), 2);
+    assert!(around[1].x > around[0].right());
+    let height = areas(&layout, "0a")[0].height;
+    let mut rows_in = [0; 2];
+    for row in 0..45 {
+        let area = areas(&layout, &format!("{row}a"))[0];
+        let is_inside = |part: &Rectangle| {
+            holds(*part, area) && area.x >= part.x && area.right() <= part.right()
+        };
+        let column = around.iter().position(is_inside).unwrap();
+        rows_in[column] += 1;
+        let is_first_below = column == 1 && rows_in[1] == 1;
+        if is_first_below {
+            assert_near(area.y.into(), f64::from(around[1].y + height), 0.02);
+        }
+        assert_found(&mut layout, &format!("{row}b"), 0);
+    }
+    assert!(rows_in.iter().all(|&rows| rows > 5));
 }
