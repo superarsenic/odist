@@ -28,7 +28,7 @@ const MAX_SPACE: f64 = 144.0;
 const MAX_INDENT: f64 = 288.0;
 const STEPS_PER_POINT: f64 = 100.0;
 
-const RUN_FIELDS: [&str; 11] = [
+const RUN_FIELDS: [&str; 10] = [
     "length",
     "marks",
     "font",
@@ -39,7 +39,6 @@ const RUN_FIELDS: [&str; 11] = [
     "link",
     "style",
     "annotations",
-    "language",
 ];
 
 pub fn read(file: Fields) -> Result<Document, ImportError> {
@@ -361,11 +360,7 @@ fn known_marks(fields: &mut Fields) -> Read<Marks> {
     }
     let marks = read_marks(&mut Fields::of(entries.into()).ok_or(FORMATTING)?)?;
     let font = marks.font.clone().filter(|font| !font.is_empty());
-    Ok(Marks {
-        font,
-        language: None,
-        ..marks
-    })
+    Ok(Marks { font, ..marks })
 }
 
 fn read_annotation(value: Value) -> Read<Annotation> {
