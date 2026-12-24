@@ -1,6 +1,7 @@
 mod boxes;
 mod character;
 mod family;
+mod json;
 mod paragraph;
 mod resolved;
 mod table;
@@ -8,6 +9,7 @@ mod table;
 pub use boxes::{BoxChanges, BoxEdge, BoxLook, BoxStyleRef, BoxStyles};
 pub use character::{CharacterChanges, CharacterLook, CharacterStyles, FIXED_WIDTH_FONT};
 pub use family::{StyleFamily, StyleKind};
+pub use json::{LOOK_NAMES, MAX_STYLES_READ};
 pub use paragraph::{
     LineSpacing, LineSpacingRule, MAX_INDENT, MAX_PARAGRAPH_SPACE, ParagraphChanges, ParagraphLook,
     ParagraphStyles,

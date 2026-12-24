@@ -1,6 +1,6 @@
 use scribe_core::{
-    Alignment, AnnotationRole, ColorChoice, Content, Document, Id, ListKind, Look, NamedColor,
-    NodeKind, ParagraphBreak, StyleRef, attribute,
+    Alignment, AnnotationRole, ColorChoice, Content, Document, Id, ListKind, Look, Marks,
+    NamedColor, NodeKind, ParagraphBreak, StyleRef, Text, attribute,
 };
 use scribe_interchange::{Assets, ImportError, from_json, to_json};
 use serde_json::{Value, json};
@@ -402,4 +402,14 @@ fn an_imported_document_is_kept_by_the_new_format() {
     assert_eq!(from_json(json.as_bytes()).unwrap().document, document);
     let node = document.first_block().unwrap();
     assert!(node.attributes.get(attribute::LIST).is_some());
+}
+
+#[test]
+fn fields_the_cpp_version_does_not_know_are_ignored_as_it_does() {
+    let runs = json!([{"length": 2, "marks": ["bold"], "language": "fr", "glow": true}]);
+    let document = first(json!({"runs": runs, "glow": 1})).unwrap();
+    let node = document.first_block().unwrap();
+    let bold = Text::marked("ab", Marks::of(Look::BOLD));
+    assert_eq!(node.text(), Some(&bold));
+    assert!(node.attributes.is_empty() && node.meta.is_empty());
 }

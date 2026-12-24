@@ -1,7 +1,8 @@
-use super::names::{LOOKS, role_name};
+use super::names::role_name;
 use super::{FORMAT, JSON_VERSION};
 use crate::asset::{Assets, assets_used_by};
 use crate::base64;
+use scribe_core::style::LOOK_NAMES;
 use scribe_core::{
     Annotation, AnnotationSet, Attributes, Document, Id, MarkRun, Marks, Node, StyleRef,
 };
@@ -177,7 +178,9 @@ fn add_marks(entry: &mut Members, marks: &Marks) {
     add_text("style", marks.style.map(|style| style.name().into_owned()));
     add_text("link", marks.link.as_deref().map(str::to_owned));
     add_text("language", marks.language.as_deref().map(str::to_owned));
-    let looks = LOOKS.iter().filter(|(look, _)| marks.look.contains(*look));
+    let looks = LOOK_NAMES
+        .iter()
+        .filter(|(look, _)| marks.look.contains(*look));
     if !marks.look.is_empty() {
         entry.add("marks", looks.map(|(_, name)| *name).collect());
     }
