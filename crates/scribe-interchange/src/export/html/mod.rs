@@ -11,8 +11,8 @@ use inline::{escaped, look_style, run_html, runs_of};
 use lists::Lists;
 use scribe_core::style::{BoxEdge, BoxLook, LineSpacingRule};
 use scribe_core::{
-    Alignment, ColorChoice, Document, InlineObject, ListKind, Marks, Node, NodeKind, Rgb,
-    StyleSheet, attribute,
+    Alignment, ColorChoice, Document, InlineObject, LINE_BREAK, ListKind, Marks, Node, NodeKind,
+    Rgb, StyleSheet, Text, attribute,
 };
 use serde_json::Value;
 use std::fmt::Write as _;
@@ -108,12 +108,14 @@ impl Source<'_> {
             0 => "p".to_owned(),
             level => format!("h{level}"),
         };
-        let content: String = runs_of(node)
+        let mut content: String = runs_of(node)
             .iter()
             .map(|(text, marks)| run_html(self, text, marks))
             .collect();
-        let is_empty = node.text_length() == 0;
-        let content = if is_empty { "<br>" } else { &content };
+        let text = node.text().map_or("", Text::as_str);
+        if text.is_empty() || text.ends_with(LINE_BREAK) {
+            content += "<br>";
+        }
         let page_break = self.break_style(node);
         let style = paragraph_style(node);
         format!(
