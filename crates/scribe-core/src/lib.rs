@@ -12,8 +12,10 @@ mod node;
 mod offset;
 mod operation;
 mod order;
+mod page_setup;
 mod paragraph;
 mod structure;
+pub mod style;
 mod table;
 mod text;
 mod transaction;
@@ -29,10 +31,14 @@ pub use marks::{CharacterStyleRef, ColorChoice, InlineObject, Look, Marks, Named
 pub use node::{Content, MAX_HEADING_LEVEL, Node, NodeKind, StyleRef};
 pub use offset::{ByteOffset, CharOffset, Position};
 pub use operation::{ApplyError, Bias, Operation};
+pub use page_setup::{
+    Margins, PageGeometry, PageNumberFormat, PageNumberPosition, PageSetup, Paper, roman_numeral,
+};
 pub use paragraph::{
     Alignment, LIST_LEVEL_COUNT, ListItem, ListKind, MAX_TEXT_COLUMNS, ParagraphBreak, attribute,
 };
 pub use structure::{MAX_CONTAINER_DEPTH, MAX_TABLE_DEPTH, StructureError};
+pub use style::{MAX_INDENT, ResolvedStyles, StyleSheet};
 pub use table::{CellArea, CellPlace, MAX_TABLE_SPAN, Table, TableCell, TableExtent};
 pub use text::{LINE_BREAK, MarkRun, OBJECT_CHARACTER, Text};
 pub use transaction::{EventRef, Origin, Selection, Transaction, UndoGrouping};

@@ -18,6 +18,10 @@ pub mod attribute {
     pub const LINE_SPACING_MODE: &str = "lineSpacingMode";
     pub const KEEP_WITH_NEXT: &str = "keepWithNext";
 
+    pub const CALLOUT_KIND: &str = "kind";
+    pub const CALLOUT_TITLE: &str = "title";
+    pub const CALLOUT_COLOR: &str = "color";
+
     pub const COLUMN_SPAN: &str = "colspan";
     pub const ROW_SPAN: &str = "rowspan";
     pub const COLUMN_WIDTHS: &str = "widths";
@@ -65,6 +69,14 @@ impl Alignment {
 
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|choice| choice.name() == name)
+    }
+
+    #[must_use]
+    pub const fn shown(self) -> Self {
+        match self {
+            Self::ExplicitStart => Self::Start,
+            shown => shown,
+        }
     }
 
     pub fn to_attribute(self) -> Option<Value> {
