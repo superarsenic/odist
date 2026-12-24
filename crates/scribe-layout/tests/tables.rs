@@ -5,8 +5,8 @@ mod support;
 
 use scribe_core::edit::{self, Side};
 use scribe_core::style::{BoxChanges, BoxStyleRef, Shading, TablePart, TableStyle};
-use scribe_core::{CellSide, Id, Node, NodeKind, Selection, StyleSheet, attribute};
-use scribe_layout::{DocumentLayout, Movement, Overlays, TableBorder};
+use scribe_core::{CellSide, Id, Node, NodeKind, PageSetup, Selection, StyleSheet, attribute};
+use scribe_layout::{DocumentLayout, Movement, Overlays, Sheet, TableBorder};
 use scribe_scene::{Color, Layer, LinePattern, Point, Rectangle};
 use support::tables::*;
 use support::*;
@@ -603,4 +603,49 @@ fn text_in_a_table_looks_like_the_box_around_it() {
     };
     assert_near(width(1).into(), width(0).into(), 0.01);
     assert!(width(1) > width(2) + 1.0);
+}
+
+#[test]
+fn the_marked_cells_are_the_selected_ones() {
+    let mut rows = cells(&LETTERS);
+    rows[0][1].attributes = vec![(attribute::ROW_SPAN, "2")];
+    rows[1].remove(1);
+    let mut nodes = table_nodes(None, rows);
+    let holder = nodes
+        .iter()
+        .find(|node| node.text().is_some_and(|text| text.as_str() == "hhh"));
+    let holder = holder.unwrap().parent;
+    nodes.extend(table_nodes(
+        holder,
+        cells(&[&["one", "two"], &["six", "ten"]]),
+    ));
+    let document = between(nodes);
+    let texts = [
+        "aaa", "bbb", "ccc", "ddd", "fff", "ggg", "hhh", "one", "two", "six", "ten",
+    ];
+    for sheet in [Sheet::endless(600.0), Sheet::pages(&PageSetup::default())] {
+        let mut layout = lay_out_on(&document, sheet);
+        finish(&mut layout);
+        for (from, to) in texts
+            .iter()
+            .flat_map(|from| texts.iter().map(move |to| (from, to)))
+        {
+            let selection = Selection {
+                anchor: at(&document, block_of(&document, from), 0),
+                caret: at(&document, block_of(&document, to), 0),
+            };
+            let selected = document.selected_cells(selection);
+            if selected.is_empty() {
+                continue;
+            }
+            let areas = selected.iter().flat_map(|cell| layout.cell_areas(cell.id));
+            let mut expected: Vec<Rectangle> = areas.collect();
+            let mut marked = layout.selection_rectangles(selection);
+            for areas in [&mut expected, &mut marked] {
+                areas
+                    .sort_by(|one, other| (one.y, one.x).partial_cmp(&(other.y, other.x)).unwrap());
+            }
+            assert_eq!(marked, expected, "{from} to {to}");
+        }
+    }
 }

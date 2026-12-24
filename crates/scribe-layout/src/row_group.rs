@@ -56,6 +56,7 @@ pub(crate) struct PlacedRow {
     pub(crate) bottom: Cursor,
     needed: f32,
     least: f32,
+    last_page: u32,
     cells: Vec<PlacedCell>,
     endings: Vec<(usize, usize)>,
 }
@@ -257,9 +258,12 @@ impl Split {
 
     fn place(&mut self, top: Cursor, frames: &Frames, source: &dyn RowSource) {
         if self.frames != *frames {
+            let changed_from = self.frames.first_page_unlike(frames);
             self.frames = *frames;
             for row in &mut self.rows {
-                row.top = Cursor::NOWHERE;
+                if row.last_page.max(row.bottom.row.page) >= changed_from {
+                    row.top = Cursor::NOWHERE;
+                }
             }
         }
         let is_unplaced = |(_, row): &(usize, &PlacedRow)| row.top == Cursor::NOWHERE;
@@ -329,6 +333,7 @@ impl PlacedRow {
             bottom: Cursor::NOWHERE,
             needed: content.needed,
             least: content.least,
+            last_page: 0,
             cells: content.cells,
             endings: Vec::new(),
         }
@@ -336,12 +341,14 @@ impl PlacedRow {
 
     fn place_cells(&mut self, top: Cursor, frames: &Frames, source: &dyn RowSource) {
         self.top = top;
+        self.last_page = top.row.page;
         for cell in &mut self.cells {
             let exit = place_all(&mut cell.units, frames, top.below(cell.above), source);
             cell.bottom = Cursor {
                 y: (exit.y + cell.below).min(exit.row.height),
                 ..exit
             };
+            self.last_page = self.last_page.max(exit.row.page);
         }
     }
 }

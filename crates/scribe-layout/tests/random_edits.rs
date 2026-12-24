@@ -12,7 +12,7 @@ use scribe_core::{
 use scribe_layout::{Changes, DocumentLayout, Sheet};
 use scribe_scene::{Point, Rectangle};
 use std::sync::Arc;
-use support::tables::{LETTERS, NewCell, apply, between, cells, table_nodes};
+use support::tables::{LETTERS, NewCell, apply, cells, table_nodes};
 use support::*;
 
 #[derive(Clone, Copy, Debug)]
@@ -556,7 +556,9 @@ fn table_of_rows(rows: &[RandomRow], has_header: bool, joined: Joined) -> Docume
             *node = with(node.clone(), attribute::HEADER, "true");
         }
     }
-    between(nodes)
+    nodes.insert(0, plain("before"));
+    nodes.push(with(plain("after"), attribute::COLUMNS, 1));
+    document_of(nodes)
 }
 
 proptest! {

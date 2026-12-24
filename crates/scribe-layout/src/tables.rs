@@ -9,9 +9,10 @@ use crate::row_group::Split;
 use crate::sheet::Paper;
 use crate::units::layout_units;
 use scribe_core::style::{BorderLine, LineStyle};
-use scribe_core::{CellPlace, CellSide, ColorChoice, Id, Selection, TableCell, TableLook};
+use scribe_core::{
+    CellArea, CellPlace, CellSide, ColorChoice, Id, Position, Selection, TableCell, TableLook,
+};
 use scribe_scene::{Fill, Frame, Layer, LinePattern, PatternedLine, Point, Rectangle};
-use std::collections::HashSet;
 use std::ops::Range;
 
 const GUIDE_OPACITY: f32 = 0.5;
@@ -262,6 +263,21 @@ impl DocumentLayout {
         after.or(below)
     }
 
+    fn selected_table_area(&self, selection: Selection) -> Option<(Id, CellArea)> {
+        if selection.anchor.node == selection.caret.node {
+            return None;
+        }
+        let table = self.document.table_around(selection)?;
+        let cell_of = |position: Position| {
+            let cell = self.document.cell_holding(&table, position.node);
+            cell.map(|cell| cell.id)
+        };
+        if cell_of(selection.anchor)? == cell_of(selection.caret)? {
+            return None;
+        }
+        Some((table.id(), self.document.selected_area(&table, selection)))
+    }
+
     pub(crate) fn selected_cell_areas(
         &self,
         things: &Things<'_>,
@@ -270,19 +286,19 @@ impl DocumentLayout {
         if !self.document.holds_selection(selection) {
             return None;
         }
-        let selected = self.document.selected_cells(selection);
-        if selected.is_empty() {
-            return None;
-        }
-        let ids: HashSet<Id> = selected.iter().map(|cell| cell.id).collect();
+        let (table, area) = self.selected_table_area(selection)?;
+        let is_selected = |cell: &&TableCell| {
+            (area.top..=area.bottom).contains(&cell.place.row)
+                && (area.left..=area.right).contains(&cell.place.column)
+        };
         let mut areas = Vec::new();
         for shown in things
             .tables
             .iter()
+            .filter(|rows| rows.table == table)
             .filter_map(|rows| self.shown_table(rows))
         {
-            let cells = shown.rows.cells.iter();
-            let chosen = cells.filter(|cell| ids.contains(&cell.id));
+            let chosen = shown.rows.cells.iter().filter(is_selected);
             areas.extend(chosen.flat_map(|cell| shown.areas_of(cell)));
         }
         Some(areas)
