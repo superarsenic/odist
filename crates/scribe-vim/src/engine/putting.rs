@@ -1,13 +1,11 @@
 use super::Engine;
 use crate::Direction;
 use crate::mode::Mode;
-use crate::registers::{Register, Shape};
+use crate::registers::{Register, Shape, emptied, with_new_id};
 use crate::steps::Steps;
 use crate::view::{View, is_line_space};
 use scribe_core::edit::{self, Side};
-use scribe_core::{
-    AnnotationSet, Content, Document, Id, Node, NodeKind, Position, Selection, TableExtent, Text,
-};
+use scribe_core::{Document, Node, Position, Selection, TableExtent};
 
 impl Engine {
     pub fn held_fragments(&self) -> impl Iterator<Item = &Document> {
@@ -241,27 +239,6 @@ impl Engine {
             let position = view.first_text_of_block(index);
             self.land(view, position);
         }
-    }
-}
-
-fn with_new_id(node: &Node) -> Node {
-    Node {
-        id: Id::generate(),
-        ..node.clone()
-    }
-}
-
-fn emptied(fragment: &Document) -> Node {
-    let first = fragment
-        .first_block()
-        .filter(|node| node.parent.is_none() && node.kind == NodeKind::Paragraph);
-    match first {
-        Some(first) => Node {
-            content: Content::Text(Text::default()),
-            annotations: AnnotationSet::default(),
-            ..with_new_id(first)
-        },
-        None => Node::paragraph(Text::default()),
     }
 }
 
