@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
-use scribe_core::edit::{self, Side};
-use scribe_core::style::TableStyles;
+use scribe_core::edit::{self, BorderEdges, Side, SortOrder};
+use scribe_core::style::{BorderLine, TableStyles};
 use scribe_core::{
     CellSide, Document, DocumentParts, History, Id, Node, NodeKind, Position, Selection,
     TableExtent, Text, Transaction, attribute,
@@ -60,7 +60,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let column = edit::copy_table_part(&document, caret, TableExtent::Column);
     let hundred = edit::copy_fragment(&document, rows(0, 99)?);
     let most = rows(1, ROWS - 1)?;
-    let edits: [(&str, Edit); 9] = [
+    let edits: [(&str, Edit); 17] = [
         ("a letter", &|document| {
             edit::insert_text(document, caret, "x")
         }),
@@ -87,6 +87,30 @@ fn main() -> Result<(), Box<dyn Error>> {
         }),
         ("pasting 100 rows over others", &|document| {
             edit::paste_fragment(document, caret, &hundred)
+        }),
+        ("borders around every cell", &|document| {
+            edit::set_borders(document, most, BorderEdges::ALL, Some(BorderLine::NONE))
+        }),
+        ("a table style", &|document| {
+            edit::apply_table_style(document, caret, "blue-stripes", &styles)
+        }),
+        ("moving a row", &|document| {
+            edit::move_table_rows(document, caret, Side::After)
+        }),
+        ("moving a column", &|document| {
+            edit::move_table_columns(document, caret, Side::After)
+        }),
+        ("sorting the rows", &|document| {
+            edit::sort_table_rows(document, caret, SortOrder::Descending, &str::cmp)
+        }),
+        ("dividing a cell", &|document| {
+            edit::divide_cell(document, caret, 2, 2)
+        }),
+        ("splitting the table", &|document| {
+            edit::split_table(document, caret)
+        }),
+        ("the table as text", &|document| {
+            edit::table_to_text(document, caret)
         }),
     ];
     for (name, edit) in edits {

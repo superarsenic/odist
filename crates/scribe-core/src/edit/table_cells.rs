@@ -1,6 +1,6 @@
 use super::builder::{Builder, empty_paragraph};
 use super::copying::Copying;
-use super::fragment::{paste_fragment, paste_notes};
+use super::fragment::{copy_table_part, paste_fragment, paste_notes};
 use super::table_rows::{Side, caret_place, finish_at_place};
 use crate::{
     CellArea, CellPlace, Document, Id, Selection, Table, TableExtent, Transaction, UndoGrouping,
@@ -88,6 +88,15 @@ pub fn insert_table_part(
         right: start.column + source.column_count() - 1,
     });
     finish_at_place(pasting.finish(), selection, table.id(), landing)
+}
+
+pub fn duplicate_table_part(
+    document: &Document,
+    selection: Selection,
+    extent: TableExtent,
+) -> Transaction {
+    let part = copy_table_part(document, selection, extent);
+    insert_table_part(document, selection, &part, extent, Side::After)
 }
 
 fn repeated_to_fill(selected: CellArea, source: &Table) -> CellArea {

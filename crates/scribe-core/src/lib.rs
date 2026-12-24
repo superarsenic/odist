@@ -21,6 +21,7 @@ mod structure;
 pub mod style;
 mod table;
 mod table_look;
+mod table_style_reading;
 mod text;
 mod transaction;
 mod walk;
