@@ -4,7 +4,7 @@ use crate::mode::Mode;
 use crate::registers::{Register, Shape};
 use crate::steps::Steps;
 use crate::view::{View, is_line_space};
-use scribe_core::edit;
+use scribe_core::edit::{self, Side};
 use scribe_core::{
     AnnotationSet, Content, Document, Id, Node, NodeKind, Position, Selection, TableExtent, Text,
 };
@@ -31,19 +31,41 @@ impl Engine {
             .store(view.host, self.register, value, is_deleted);
     }
 
+    pub(super) fn keep_cells(
+        &mut self,
+        view: &mut View<'_>,
+        chosen: Selection,
+        extent: TableExtent,
+        is_deleted: bool,
+    ) {
+        let value = Register {
+            fragment: edit::copy_table_part(view.page.document(), chosen, extent),
+            shape: Shape::Paragraphs,
+            extent: Some(extent),
+        };
+        self.registers
+            .store(view.host, self.register, value, is_deleted);
+    }
+
     pub(super) fn put(&mut self, view: &mut View<'_>, direction: Direction, count: u32) {
         let Some(register) = self.registers.to_put(view.host, self.register) else {
             return;
         };
         let from = view.cursor();
         let is_in_table = view.page.document().table_at(from.node).is_some();
-        let is_part = matches!(
-            register.extent,
-            Some(TableExtent::Row | TableExtent::Column)
-        );
-        if is_part && is_in_table {
-            self.explain_missing_edit(view);
-            return;
+        if is_in_table {
+            if let Some(extent @ (TableExtent::Row | TableExtent::Column)) = register.extent {
+                self.put_table_part(view, &register, extent, direction, count);
+                return;
+            }
+            if register.holds_one_cell() {
+                self.put_characters(view, &register, direction, count);
+                return;
+            }
+            if register.holds_only_a_table() {
+                self.put_cells(view, &register);
+                return;
+            }
         }
         match register.shape {
             Shape::Lines => self.put_lines(view, &register, direction, count),
@@ -58,13 +80,53 @@ impl Engine {
             return;
         };
         let over = view.host.selection();
-        let extent = (self.mode == Mode::VisualCells).then_some(TableExtent::Cell);
+        let replaces_cells = self.mode == Mode::VisualCells;
         self.enter(Mode::Normal);
-        self.keep(view, over, Shape::Characters, extent, true);
+        if replaces_cells {
+            self.keep_cells(view, over, TableExtent::Cell, true);
+        } else {
+            self.keep(view, over, Shape::Characters, None, true);
+        }
         let putting = edit::paste_fragment(view.page.document(), over, &register.fragment);
         self.commit(view, putting);
         let end = view.before(view.cursor());
         self.land(view, end);
+    }
+
+    fn put_table_part(
+        &mut self,
+        view: &mut View<'_>,
+        register: &Register,
+        extent: TableExtent,
+        direction: Direction,
+        count: u32,
+    ) {
+        let from = view.cursor();
+        let mut steps = Steps::from(view.page.document());
+        let mut end = from;
+        for index in 0..count {
+            let side = if direction.is_forward() || index > 0 {
+                Side::After
+            } else {
+                Side::Before
+            };
+            steps.take(|document| {
+                let at = Selection::at(end);
+                edit::insert_table_part(document, at, &register.fragment, extent, side)
+            });
+            end = steps.caret().unwrap_or(end);
+        }
+        if let Some(putting) = steps.selecting(Selection::at(from), Selection::at(end)) {
+            self.commit(view, putting);
+            self.clamp(view);
+        }
+    }
+
+    fn put_cells(&mut self, view: &mut View<'_>, register: &Register) {
+        let at = Selection::at(view.cursor());
+        let putting = edit::paste_fragment(view.page.document(), at, &register.fragment);
+        self.commit(view, putting);
+        self.clamp(view);
     }
 
     fn put_characters(

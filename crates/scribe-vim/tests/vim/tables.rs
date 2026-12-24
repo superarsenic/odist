@@ -255,14 +255,19 @@ fn a_copied_table_can_be_copied_again_with_its_chapter() {
 }
 
 #[test]
-fn the_text_of_a_single_cell_is_put_as_text() {
+fn a_single_cell_is_put_as_a_table_outside_tables_and_as_text_inside() {
     let mut host = one_table();
     let mut engine = Engine::default();
     host.go_to(3, 0);
     run(&mut host, &mut engine, "<C-v>y");
     host.go_to(0, 0);
     run(&mut host, &mut engine, "p");
-    assert_eq!(texts(&host), "occcne|aaa|bbb|ccc|ddd|two");
+    assert_eq!(tables_in(host.document()), 2);
+    assert_eq!(texts(&host), "one|ccc||aaa|bbb|ccc|ddd|two");
+    assert_eq!(host.document().validate(), Ok(()));
+    host.go_to(3, 0);
+    run(&mut host, &mut engine, "p");
+    assert_eq!(texts(&host), "one|ccc||acccaa|bbb|ccc|ddd|two");
 }
 
 #[test]
@@ -290,15 +295,148 @@ fn the_visual_selection_extends_over_whole_columns_and_rows() {
     assert_eq!(chosen(&host), 4);
 }
 
-#[test]
-fn removing_rows_and_columns_is_not_available_yet() {
-    for keys in ["dar", "daC", "vaCd", "yaCp"] {
-        let mut host = one_table();
-        host.go_to(1, 0);
-        run(&mut host, &mut Engine::default(), keys);
-        assert_eq!(texts(&host), "one|aaa|bbb|ccc|ddd|two", "{keys}");
-        assert_eq!(host.messages.len(), 1, "{keys}");
+fn size(host: &TestHost) -> (usize, usize) {
+    let document = host.document();
+    let table = document
+        .blocks()
+        .find_map(|node| document.table_at(node.id))
+        .unwrap();
+    (table.row_count(), table.column_count())
+}
+
+fn check_steps(from: usize, steps: &[(&str, &str, usize)]) -> TestHost {
+    let mut host = one_table();
+    let mut engine = Engine::default();
+    host.go_to(from, 0);
+    for (keys, expected, block) in steps {
+        run(&mut host, &mut engine, keys);
+        assert_eq!(texts(&host), *expected, "{keys}");
+        assert_eq!(place(&host).0, *block, "{keys}");
+        assert_eq!(engine.mode(), Mode::Normal, "{keys}");
+        assert_eq!(host.document().validate(), Ok(()), "{keys}");
     }
+    host
+}
+
+#[test]
+fn columns_are_copied_deleted_and_put_beside_the_cursor() {
+    let host = check_steps(
+        3,
+        &[
+            ("yaC", "one|aaa|bbb|ccc|ddd|two", 3),
+            ("lllp", "one|aaa|bbb|aaa|ccc|ddd|ccc|two", 6),
+            ("u", "one|aaa|bbb|ccc|ddd|two", 4),
+            ("hhh", "one|aaa|bbb|ccc|ddd|two", 3),
+            ("2P", "one|aaa|aaa|aaa|bbb|ccc|ccc|ccc|ddd|two", 6),
+            ("u", "one|aaa|bbb|ccc|ddd|two", 3),
+            ("daC", "one|bbb|ddd|two", 2),
+            ("p", "one|bbb|aaa|ddd|ccc|two", 4),
+            ("diC", "one|bbb||ddd||two", 2),
+        ],
+    );
+    assert_eq!(size(&host), (2, 2));
+}
+
+#[test]
+fn rows_are_copied_deleted_and_put() {
+    check_steps(
+        2,
+        &[
+            ("yarp", "one|aaa|bbb|aaa|bbb|ccc|ddd|two", 4),
+            ("dar", "one|aaa|bbb|ccc|ddd|two", 4),
+            ("u", "one|aaa|bbb|aaa|bbb|ccc|ddd|two", 4),
+            ("2dar", "one|aaa|bbb|two", 2),
+        ],
+    );
+    let host = check_steps(
+        1,
+        &[
+            ("Vjd", "one|ccc|ddd|two", 1),
+            ("P", "one|aaa|bbb|ccc|ddd|two", 1),
+            ("dar.", "one|two", 1),
+        ],
+    );
+    assert_eq!(tables_in(host.document()), 0);
+}
+
+#[test]
+fn whole_columns_are_deleted_in_visual_mode() {
+    let host = check_steps(1, &[("vaCd", "one|bbb|ddd|two", 1)]);
+    assert_eq!(size(&host), (2, 1));
+    check_steps(
+        1,
+        &[
+            ("vaCllld", "one|two", 1),
+            ("u", "one|aaa|bbb|ccc|ddd|two", 1),
+        ],
+    );
+}
+
+#[test]
+fn a_selection_that_leaves_its_table_is_an_ordinary_one() {
+    for keys in ["vatggd", "vatggod"] {
+        let mut host = one_table();
+        let mut engine = Engine::default();
+        host.go_to(1, 0);
+        run(&mut host, &mut engine, keys);
+        assert_eq!(engine.mode(), Mode::Normal, "{keys}");
+        assert!(host.selection.is_empty(), "{keys}");
+        assert_ne!(texts(&host), "one|aaa|bbb|ccc|ddd|two", "{keys}");
+        assert_eq!(host.document().validate(), Ok(()), "{keys}");
+    }
+}
+
+#[test]
+fn cells_replaced_by_a_put_are_kept_as_cells() {
+    let mut host = one_table();
+    let mut engine = Engine::default();
+    host.go_to(1, 0);
+    run(&mut host, &mut engine, "<C-v>y");
+    host.go_to(4, 0);
+    run(&mut host, &mut engine, "<C-v>p");
+    assert_eq!(texts(&host), "one|aaa|bbb|ccc|aaa|two");
+    host.go_to(0, 0);
+    run(&mut host, &mut engine, "\"1p");
+    assert_eq!(tables_in(host.document()), 2);
+}
+
+#[test]
+fn a_single_cell_with_a_footnote_is_still_put_as_text() {
+    let mut host = one_table();
+    let mut engine = Engine::default();
+    host.go_to(1, 3);
+    let selection = host.selection;
+    host.edit(&mut engine, |document| {
+        scribe_core::edit::insert_footnote(document, selection, &Marks::default())
+    });
+    host.go_to(1, 0);
+    run(&mut host, &mut engine, "<C-v>y");
+    host.go_to(3, 0);
+    run(&mut host, &mut engine, "p");
+    assert!(texts(&host).starts_with("one|aaa\u{FFFC}|bbb|caaa\u{FFFC}cc|ddd|two"));
+    assert_eq!(host.document().footnote_marks().len(), 2);
+    assert_eq!(host.document().validate(), Ok(()));
+}
+
+#[test]
+fn copied_cells_fill_the_cells_from_the_cursor_on() {
+    let host = check_steps(1, &[("<C-v>jylllp", "one|aaa|aaa|ccc|ccc|two", 4)]);
+    assert_eq!(size(&host), (2, 2));
+}
+
+#[test]
+fn a_column_added_to_a_register_stands_after_the_first() {
+    let mut host = one_table();
+    let mut engine = Engine::default();
+    host.go_to(1, 0);
+    run(&mut host, &mut engine, "\"ayaCl]|\"AyaCgg\"aP");
+    assert_eq!(tables_in(host.document()), 3);
+    assert!(
+        texts(&host).starts_with("|aaa|ccc||bbb|ddd|"),
+        "{}",
+        texts(&host)
+    );
+    assert_eq!(host.document().validate(), Ok(()));
 }
 
 #[test]

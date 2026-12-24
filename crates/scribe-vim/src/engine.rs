@@ -26,7 +26,6 @@ use typing::{Change, ReplaceStep};
 
 const ONE_COMMAND: char = control('o');
 const DELETE_WORD: char = control('w');
-const EDITS_ARE_MISSING: &str = "Rows and columns of a table can't be removed or put yet";
 
 #[derive(Clone, Debug, Default)]
 pub struct Engine {
@@ -288,10 +287,6 @@ impl Engine {
 
     fn is_choosing(&self) -> bool {
         self.mode.is_visual() || self.mode == Mode::CommandLine
-    }
-
-    fn explain_missing_edit(&self, view: &mut View<'_>) {
-        view.host.show_message(EDITS_ARE_MISSING);
     }
 }
 
