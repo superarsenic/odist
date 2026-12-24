@@ -19,7 +19,7 @@ fn with_a_merged_cell() -> Page {
     with_span(&page, 1, attribute::COLUMN_SPAN, json!(2))
 }
 
-fn with_attribute(page: &Page, node: Id, name: &str, value: Value) -> Page {
+pub fn with_attribute(page: &Page, node: Id, name: &str, value: Value) -> Page {
     let operation = Operation::SetAttribute {
         node,
         name: name.into(),
@@ -30,11 +30,11 @@ fn with_attribute(page: &Page, node: Id, name: &str, value: Value) -> Page {
     changed.unwrap().into()
 }
 
-fn cell_of(page: &Page, block: usize) -> Id {
+pub fn cell_of(page: &Page, block: usize) -> Id {
     page.block(block).parent.unwrap()
 }
 
-fn row_of(page: &Page, row: usize) -> Id {
+pub fn row_of(page: &Page, row: usize) -> Id {
     first_table(&page.document).row_id(row).unwrap()
 }
 
@@ -436,6 +436,25 @@ fn cells_pasted_into_a_table_replace_cells_and_make_it_grow() {
     ];
     assert_eq!(grown.texts(), expected);
     assert_eq!(size(&grown), (4, 4));
+}
+
+#[test]
+fn a_pasted_cell_replaces_the_formula_of_the_cell_under_it() {
+    let page = three_by_three();
+    let page = with_attribute(&page, cell_of(&page, 5), attribute::FORMULA, json!("=A1"));
+    let formulas = |page: &Page| {
+        let table = first_table(&page.document);
+        let cells = table.cells().iter();
+        cells
+            .map(|cell| page.document.node(cell.id).unwrap())
+            .filter(|cell| cell.attributes.get(attribute::FORMULA).is_some())
+            .count()
+    };
+    let same_text = build(table_of(&[&["e", "e"]])).unwrap();
+    assert_eq!(formulas(&pasted(&page, page.caret(5, 0), &same_text)), 0);
+    let calculated = copied_part(&page, 5, TableExtent::Cell);
+    let filled = pasted(&page, page.whole(1, 2), &calculated);
+    assert_eq!(formulas(&filled), 3);
 }
 
 #[test]

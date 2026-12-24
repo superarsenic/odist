@@ -9,7 +9,7 @@ use scribe_core::edit::{
 };
 use scribe_core::{
     AnnotationRole, CellPlace, Document, Id, Look, MAX_CONTAINER_DEPTH, MAX_TABLE_DEPTH, Marks,
-    Node, NodeKind, ParagraphBreak, Selection, StyleRef, TableExtent, attribute,
+    Node, NodeKind, ParagraphBreak, Selection, StyleRef, TableExtent, Transaction, attribute,
 };
 use serde_json::json;
 use std::collections::HashSet;
@@ -307,40 +307,66 @@ fn nested(kind: &NodeKind, levels: usize) -> Document {
 }
 
 #[test]
-fn what_would_be_nested_too_deeply_is_not_pasted() {
+fn what_would_be_nested_too_deeply_arrives_without_its_containers() {
     let table = build(table_of(&[&["a", "b"]])).unwrap();
+    let box_with_text = nested(&NodeKind::Callout, 1);
     let limits = [
-        (
-            NodeKind::Callout,
-            MAX_CONTAINER_DEPTH,
-            nested(&NodeKind::Callout, 1),
-        ),
-        (NodeKind::Table, MAX_TABLE_DEPTH, table),
+        (NodeKind::Callout, MAX_CONTAINER_DEPTH, box_with_text, 1),
+        (NodeKind::Table, MAX_TABLE_DEPTH, table, 2),
     ];
-    for (kind, deepest, small) in limits {
+    for (kind, deepest, small, blocks) in limits {
+        let containers = |page: &Page| page.document.node_count() - page.document.block_count();
         let page = Page::from(nested(&kind, deepest));
         let caret = page.caret(page.document.block_count() - 1, 2);
-        page.assert_unchanged_by(|document| paste_nested(document, caret, &small));
+        let flat = page.after(|document| paste_nested(document, caret, &small));
+        assert_eq!(containers(&flat), containers(&page));
+        assert!(flat.document.block_count() >= page.document.block_count() + blocks);
         let above = Page::from(nested(&kind, deepest - 1));
         let caret = above.caret(above.document.block_count() - 1, 2);
         let fits = above.after(|document| paste_nested(document, caret, &small));
-        assert!(fits.document.block_count() > above.document.block_count());
+        assert!(containers(&fits) > containers(&above));
     }
 }
 
 #[test]
-fn cells_that_hold_too_many_tables_are_not_pasted_into_a_table() {
-    let page = Page::from(nested(&NodeKind::Table, MAX_TABLE_DEPTH));
-    let caret = page.caret(page.document.block_count() - 1, 2);
-    let part = nested(&NodeKind::Table, 2);
-    page.assert_unchanged_by(|document| {
-        insert_table_part(document, caret, &part, TableExtent::Row, Side::After)
-    });
-    let above = page.caret(0, 0);
-    let row = |document: &Document| {
-        insert_table_part(document, above, &part, TableExtent::Row, Side::After)
+fn only_the_cells_that_hold_too_many_tables_lose_them() {
+    let page = Page::from(nested(&NodeKind::Table, MAX_TABLE_DEPTH - 1));
+    let caret = page.caret(page.document.block_count() - 1, 0);
+    let mut row = table_of(&[&["one", "two"]]);
+    let cells: Vec<Id> = row
+        .iter()
+        .filter(|node| node.kind == NodeKind::Cell)
+        .map(|node| node.id)
+        .collect();
+    let mut inner = table_of(&[&["x", "y"]]);
+    inner[0].parent = Some(cells[0]);
+    let mut deep = table_of(&[&["deep"]]);
+    deep[0].parent = Some(cells[1]);
+    let deepest = deep.iter().find(|node| node.kind == NodeKind::Cell);
+    let mut deeper = table_of(&[&["deeper", "deepest"]]);
+    deeper[0].parent = deepest.map(|cell| cell.id);
+    row.extend([inner, deep, deeper].concat());
+    let part = build(row).unwrap();
+    let kinds_of = |page: &Page, text: &str| {
+        let mut blocks = page.document.blocks();
+        let block = blocks.find(|node| node.text().unwrap().as_str() == text);
+        let around = page.document.ancestors(block.unwrap().id);
+        around.filter(|node| node.kind == NodeKind::Table).count()
     };
-    assert!(page.after(row).document.block_count() > page.document.block_count());
+    let pasted_part = |document: &Document| paste_fragment(document, caret, &part);
+    let inserted_part = |document: &Document| {
+        insert_table_part(document, caret, &part, TableExtent::Row, Side::After)
+    };
+    for edit in [
+        &pasted_part as &dyn Fn(&Document) -> Transaction,
+        &inserted_part,
+    ] {
+        let changed = page.after(edit);
+        let texts = ["one", "x", "y", "two", "deep", "deeper", "deepest"];
+        let depths = texts.map(|text| kinds_of(&changed, text));
+        let own = MAX_TABLE_DEPTH - 1;
+        assert_eq!(depths, [own, own + 1, own + 1, own, own, own + 1, own + 1]);
+    }
 }
 
 fn noted() -> Page {

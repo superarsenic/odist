@@ -1,4 +1,4 @@
-use super::builder::{Builder, attributes_of_the_next_paragraph, known_attributes, may_hold_tree};
+use super::builder::{Builder, attributes_of_the_next_paragraph, known_attributes};
 use super::copying::{Copying, without_annotations};
 use super::removal::is_block_group;
 use super::settling::settled;
@@ -288,15 +288,10 @@ fn paste_blocks_of(
     roots: &[Id],
 ) -> Transaction {
     let mut builder = Builder::new(document, selection);
-    let place = document.ordered(selection).0.node;
-    let parent = document.node(place).and_then(|node| node.parent);
-    let fits = roots
-        .iter()
-        .all(|id| may_hold_tree(document, parent, fragment, *id));
     let (Some(first), Some(last)) = (kind_of(fragment, roots.first()), roots.last()) else {
         return builder.finish_keeping_selection();
     };
-    if !fits || !document.holds_selection(selection) {
+    if !document.holds_selection(selection) {
         return builder.finish_keeping_selection();
     }
     let caret = builder.delete_selected();
@@ -348,7 +343,7 @@ fn paste_blocks(
         }
         rest = roots.get(1..).unwrap_or_default();
     }
-    let last = copying.copy_all(rest, target.parent, Some(target.id));
+    let last = copying.copy_fitting(builder.document(), rest, target.parent, Some(target.id));
     builder.push_all(std::mem::take(&mut copying.operations));
     let last = last.and_then(|id| builder.node(id));
     let Some(last) = last.filter(|node| node.id != target.id) else {

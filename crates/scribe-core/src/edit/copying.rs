@@ -1,6 +1,8 @@
+use super::builder::may_hold_tree;
 use crate::text::merged;
 use crate::{
-    AnnotationSet, Content, Document, Id, MarkRun, Marks, Node, Operation, Place, Text, attribute,
+    AnnotationSet, Content, Document, Id, MarkRun, Marks, Node, NodeKind, Operation, Place, Text,
+    attribute,
 };
 use std::sync::Arc;
 
@@ -58,6 +60,27 @@ impl<'a> Copying<'a> {
             let id = Id::generate();
             self.copy(original, id, Place { parent, after });
             after = Some(id);
+        }
+        after
+    }
+
+    pub(super) fn copy_fitting(
+        &mut self,
+        document: &Document,
+        originals: &[Id],
+        parent: Option<Id>,
+        mut after: Option<Id>,
+    ) -> Option<Id> {
+        let source = self.source;
+        for original in originals.iter().filter_map(|id| source.node(*id)) {
+            let is_part_of_a_table = matches!(original.kind, NodeKind::Row | NodeKind::Cell);
+            if is_part_of_a_table || !may_hold_tree(document, parent, source, original.id) {
+                after = self.copy_fitting(document, original.children(), parent, after);
+            } else {
+                let id = Id::generate();
+                self.copy(original, id, Place { parent, after });
+                after = Some(id);
+            }
         }
         after
     }

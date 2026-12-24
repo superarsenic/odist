@@ -1,7 +1,10 @@
 use super::family::numbered_until_free;
 use crate::{ColorChoice, Id, NamedColor, Rgb};
 use std::array::from_fn;
+use std::borrow::Cow;
 use std::sync::{Arc, LazyLock};
+
+pub const MAX_BORDER_WIDTH: f64 = 20.0;
 
 const THIN: f64 = 0.5;
 const MEDIUM: f64 = 1.0;
@@ -16,6 +19,37 @@ pub enum LineStyle {
     Double,
 }
 
+impl LineStyle {
+    pub const ALL: [Self; 5] = [
+        Self::None,
+        Self::Solid,
+        Self::Dashed,
+        Self::Dotted,
+        Self::Double,
+    ];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Solid => "solid",
+            Self::Dashed => "dashed",
+            Self::Dotted => "dotted",
+            Self::Double => "double",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|style| style.name() == name)
+    }
+}
+
+pub(crate) fn number_up_to(text: &str, most: f64) -> Option<f64> {
+    let number = text.parse::<f64>().ok();
+    number
+        .filter(|number| number.is_finite() && *number >= 0.0)
+        .map(|number| number.min(most))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BorderLine {
     pub style: LineStyle,
@@ -25,6 +59,40 @@ pub struct BorderLine {
 
 impl BorderLine {
     pub const HAIRLINE: Self = Self::solid(0.0, None);
+    pub const NONE: Self = Self {
+        style: LineStyle::None,
+        ..Self::HAIRLINE
+    };
+
+    pub fn is_drawn(self) -> bool {
+        self.style != LineStyle::None
+    }
+
+    pub fn from_text(text: &str) -> Option<Self> {
+        let mut words = text.split(' ');
+        let style = words.next().and_then(LineStyle::from_name)?;
+        if style == LineStyle::None {
+            return Some(Self::NONE);
+        }
+        let width = words
+            .next()
+            .and_then(|word| number_up_to(word, MAX_BORDER_WIDTH));
+        Some(Self {
+            style,
+            width: width.unwrap_or_default(),
+            color: words.next().and_then(Rgb::from_text),
+        })
+    }
+
+    pub fn text(self) -> String {
+        let name = self.style.name();
+        if !self.is_drawn() {
+            return name.to_owned();
+        }
+        let width = self.width.clamp(0.0, MAX_BORDER_WIDTH);
+        let color = self.color.map(|color| format!(" {}", color.text()));
+        format!("{name} {width:.2}{}", color.unwrap_or_default())
+    }
 
     const fn solid(width: f64, color: Option<Rgb>) -> Self {
         Self {
@@ -39,6 +107,29 @@ impl BorderLine {
 pub enum Shading {
     None,
     Color(ColorChoice),
+}
+
+impl Shading {
+    const NONE_NAME: &str = "none";
+
+    pub fn color(self) -> Option<ColorChoice> {
+        match self {
+            Self::None => None,
+            Self::Color(color) => Some(color),
+        }
+    }
+
+    pub fn from_text(text: &str) -> Option<Self> {
+        if text == Self::NONE_NAME {
+            return Some(Self::None);
+        }
+        ColorChoice::from_text(text).map(Self::Color)
+    }
+
+    pub fn text(self) -> Cow<'static, str> {
+        self.color()
+            .map_or(Cow::Borrowed(Self::NONE_NAME), ColorChoice::text)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
