@@ -1,4 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod assets;
 pub mod borders;
 pub mod commands;
+pub mod theme;
