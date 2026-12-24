@@ -8,7 +8,7 @@ use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
 pub const MAX_TABLE_SPAN: usize = 1000;
 
-const SLOTS_OF_ANY_TABLE: usize = 100_000;
+pub(crate) const MAX_PLACES_AT_ONCE: usize = 100_000;
 const SLOTS_PER_CELL: usize = 20;
 
 const SHARE_UNITS: f64 = 10_000.0;
@@ -53,6 +53,10 @@ impl CellArea {
             bottom: one.row.max(other.row),
             right: one.column.max(other.column),
         }
+    }
+
+    pub(crate) fn size(self) -> (usize, usize) {
+        (self.bottom - self.top + 1, self.right - self.left + 1)
     }
 
     pub(crate) fn corners(self) -> (CellPlace, CellPlace) {
@@ -169,7 +173,7 @@ impl Table {
             rows: Vec::with_capacity(row_count),
             cells: Vec::new(),
             grid: vec![Vec::new(); row_count],
-            free_slots: SLOTS_OF_ANY_TABLE + SLOTS_PER_CELL * cell_count,
+            free_slots: MAX_PLACES_AT_ONCE + SLOTS_PER_CELL * cell_count,
             indexes: IdMap::default(),
             column_count: 0,
             header_row_count: 0,

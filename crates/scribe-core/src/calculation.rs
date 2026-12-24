@@ -386,6 +386,12 @@ impl CellReader for Reader<'_, '_> {
 }
 
 impl Document {
+    pub(crate) fn text_of_cell(&self, cell: Id) -> String {
+        let texts = self.blocks_within(cell).filter_map(|node| node.text());
+        let texts: Vec<&str> = texts.map(|text| text.as_str()).collect();
+        texts.join(" ")
+    }
+
     pub(crate) fn content_of_cell(&self, cell: Id) -> CellContent {
         let texts = self.blocks_within(cell).filter_map(|node| node.text());
         let mut filled = texts.filter(|text| !is_blank_text(text.as_str()));

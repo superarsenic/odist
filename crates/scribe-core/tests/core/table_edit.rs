@@ -45,7 +45,7 @@ fn is_rectangular(table: &Table) -> bool {
     })
 }
 
-fn assert_rectangular(document: &Document) {
+pub fn assert_rectangular(document: &Document) {
     let mut open: Vec<Id> = document.roots().to_vec();
     while let Some(id) = open.pop() {
         let node = document.node(id).unwrap();
@@ -56,7 +56,7 @@ fn assert_rectangular(document: &Document) {
     }
 }
 
-fn size(page: &Page) -> (usize, usize) {
+pub fn size(page: &Page) -> (usize, usize) {
     assert_rectangular(&page.document);
     let table = first_table(&page.document);
     (table.row_count(), table.column_count())

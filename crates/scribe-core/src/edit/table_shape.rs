@@ -5,19 +5,27 @@ use crate::{
 };
 use std::sync::Arc;
 
-struct RowPlaces<'a> {
+pub(super) struct RowPlaces<'a> {
     row: Id,
     cells: &'a [TableCell],
     last_added: Option<(usize, Id)>,
 }
 
 impl<'a> RowPlaces<'a> {
-    fn of(table: &'a Table, row: usize) -> Option<Self> {
+    pub(super) fn of(table: &'a Table, row: usize) -> Option<Self> {
         Some(Self {
             row: table.row_id(row)?,
             cells: table.cells_of_row(row),
             last_added: None,
         })
+    }
+
+    pub(super) fn of_new_row(row: Id) -> Self {
+        Self {
+            row,
+            cells: &[],
+            last_added: None,
+        }
     }
 
     fn add(&mut self, column: usize, cell: Id) -> Place {
@@ -92,7 +100,7 @@ impl Builder {
         self.drop_empty_rows(table.id());
     }
 
-    fn keep_shares(&mut self, table: &Table, shares: &[f64]) {
+    pub(super) fn keep_shares(&mut self, table: &Table, shares: &[f64]) {
         if let Some(widths) = self.document().stretched_shares(table, shares) {
             self.set_attribute(table.id(), attribute::COLUMN_WIDTHS, Some(widths.into()));
         }
@@ -261,7 +269,20 @@ impl Builder {
         self.push_all(operations);
     }
 
-    fn look_of(&self, cell: Option<&TableCell>) -> Attributes {
+    pub(super) fn add_cell(
+        &mut self,
+        places: &mut RowPlaces,
+        column: usize,
+        look: Attributes,
+    ) -> Id {
+        let cell = new_cell(places.row, look);
+        let id = cell.id;
+        let place = places.add(column, id);
+        self.push_all(inserting_cell(place.after, cell).into());
+        id
+    }
+
+    pub(super) fn look_of(&self, cell: Option<&TableCell>) -> Attributes {
         let node = cell.and_then(|cell| self.document().node(cell.id));
         let look = node.map(|node| node.attributes.clone()).unwrap_or_default();
         let own = [

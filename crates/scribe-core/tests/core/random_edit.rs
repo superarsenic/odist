@@ -3,10 +3,11 @@ use crate::numbers::assert_followed;
 use crate::sample::{at, comment, everything, paragraph};
 use crate::settling::assert_settled;
 use proptest::prelude::*;
-use scribe_core::edit::{self, Side, TextReplacement, is_followed_by_body};
+use scribe_core::edit::{self, BorderEdges, Side, SortOrder, TextReplacement, is_followed_by_body};
+use scribe_core::style::TableStyles;
 use scribe_core::{
-    Alignment, Annotation, AnnotationRole, Bias, CharOffset, Document, History, Id, ListItem,
-    ListKind, Look, Marks, NodeKind, Numbers, Operation, Position, Selection, StyleRef,
+    Alignment, Annotation, AnnotationRole, Bias, BorderPreset, CharOffset, Document, History, Id,
+    ListItem, ListKind, Look, Marks, NodeKind, Numbers, Operation, Position, Selection, StyleRef,
     TableExtent, Transaction, attribute,
 };
 use std::sync::Arc;
@@ -38,7 +39,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 42 {
+    match kind % 62 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -77,6 +78,29 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         39 => edit::insert_text(document, caret, "7"),
         40 => edit::insert_text(document, caret, "1,5"),
         41 => edit::insert_footnote(document, caret, &Marks::default()),
+        42 | 43 => {
+            let (rows, columns) = (detail as usize % 3 + 1, detail as usize / 3 % 3 + 1);
+            edit::insert_table(document, caret, rows, columns)
+        }
+        44 | 45 => edit::merge_cells(document, range),
+        46 => edit::split_cell(document, range),
+        47 | 48 => {
+            let (rows, columns) = (detail as usize % 3 + 1, detail as usize / 3 % 3 + 1);
+            edit::divide_cell(document, caret, rows, columns)
+        }
+        49 => edit::move_table_rows(document, range, side_of(detail)),
+        50 => edit::move_table_columns(document, range, side_of(detail)),
+        51 => edit::split_table(document, caret),
+        52 => edit::join_tables(document, caret),
+        53 => edit::text_to_table(document, range),
+        54 => edit::table_to_text(document, caret),
+        55 => edit::sort_table_rows(document, range, SortOrder::Descending, &str::cmp),
+        56 => edit::set_borders(document, range, BorderEdges::ALL, None),
+        57 => edit::apply_table_style(document, range, "blue-stripes", &TableStyles::default()),
+        58 => edit::toggle_header_rows(document, range),
+        59 => edit::set_column_width(document, range, f64::from(detail % 120) / 100.0),
+        60 => edit::toggle_row_breaks(document, range),
+        61 => edit::apply_border_preset(document, range, Some(BorderPreset::Outer)),
         35 | 36 => stretch_cell(document, caret, detail),
         30 => edit::insert_table_row(document, caret, side_of(detail)),
         31 => edit::insert_table_column(document, caret, side_of(detail)),

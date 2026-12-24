@@ -148,16 +148,16 @@ pub(super) fn settle_formulas(before: &Document, builder: &mut Builder) {
                 || (old.cells() == table.cells()
                     && old.header_row_count() == table.header_row_count())
         });
-        if let Some(old) = old {
-            let following = Following {
-                before,
-                after: &after,
-                old: &old,
-                table: &table,
-                keeps_its_shape,
-            };
-            let formulas = table.formulas().iter().map(|formula| formula.cell.id);
-            for cell in formulas.filter(|cell| !touched.given_formulas.contains(cell)) {
+        let formulas = table.formulas().iter().map(|formula| formula.cell.id);
+        for cell in formulas.filter(|cell| !touched.given_formulas.contains(cell)) {
+            if let Some(old) = before.table_at(cell) {
+                let following = Following {
+                    before,
+                    after: &after,
+                    old: &old,
+                    table: &table,
+                    keeps_its_shape,
+                };
                 following.follow(builder, cell, touched.changed_contents.contains(&cell));
             }
         }

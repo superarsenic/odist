@@ -14,7 +14,10 @@ mod paragraphs;
 mod removal;
 mod settling;
 mod table_cells;
+mod table_converting;
 mod table_look;
+mod table_merging;
+mod table_moving;
 mod table_rows;
 mod table_shape;
 mod table_sizes;
@@ -34,11 +37,19 @@ pub use formatting::{
 pub use fragment::{copy_fragment, copy_table_part, paste_fragment, paste_nested};
 pub use paragraphs::{break_paragraph, is_followed_by_body, split_paragraph};
 pub use settling::settled;
-pub use table_cells::insert_table_part;
+pub use table_cells::{duplicate_table_part, insert_table_part};
+pub use table_converting::{
+    can_convert_to_table, can_convert_to_text, can_join_tables, can_split_table, insert_table,
+    join_tables, split_table, table_from_tabs, table_to_text, text_to_table,
+};
 pub use table_look::{
     BorderEdges, apply_border_preset, apply_table_style, borders_of, change_borders,
     edges_drawn_with, has_header_row, set_borders, set_cell_attribute, set_cell_shading,
     set_table_attribute, show_table_part, toggle_header_rows,
+};
+pub use table_merging::{can_merge_cells, can_split_cell, divide_cell, merge_cells, split_cell};
+pub use table_moving::{
+    SortOrder, can_sort_rows, move_table_columns, move_table_rows, sort_table_rows,
 };
 pub use table_rows::{
     Side, delete_table, delete_table_columns, delete_table_rows, insert_table_column,
