@@ -2,11 +2,10 @@ use super::Engine;
 use crate::Direction;
 use crate::command::{Motion, Operator};
 use crate::mode::Mode;
-use crate::registers::Shape;
 use crate::tables::cell_away;
 use crate::view::View;
 use scribe_core::edit;
-use scribe_core::{Position, Selection, TableExtent};
+use scribe_core::{Position, Selection, TableExtent, Transaction};
 
 const TO_THE_EDGE: u32 = u32::MAX;
 
@@ -25,9 +24,12 @@ impl Engine {
         view: &View<'_>,
         visual: Selection,
     ) -> Option<TableExtent> {
-        let selects_rows = || {
-            self.mode == Mode::VisualLine && !view.page.document().selected_cells(visual).is_empty()
-        };
+        if !Self::may_select_cells(view, visual) {
+            return None;
+        }
+        let document = view.page.document();
+        let selects_rows =
+            || self.mode == Mode::VisualLine && !document.selected_cells(visual).is_empty();
         self.visual_extent
             .or_else(|| selects_rows().then_some(TableExtent::Row))
     }
@@ -86,29 +88,19 @@ impl Engine {
         whole: bool,
     ) {
         let document = view.page.document();
-        let (first, _) = view.page.in_order(chosen.anchor, chosen.caret);
+        let (first, last) = view.page.in_order(chosen.anchor, chosen.caret);
         if document.table_at(first.node).is_none() {
             return;
         }
         let cells = document.extend_in_table(chosen, extent);
         let removes = whole && operator == Operator::Delete;
-        if removes && extent != TableExtent::Table {
-            self.explain_missing_edit(view);
-            self.land(view, first);
-            return;
-        }
-        let shape = if document.selected_cells(cells).is_empty() {
-            Shape::Characters
-        } else {
-            Shape::Paragraphs
-        };
         match operator {
             Operator::ClearFormatting => {
                 self.clear_formatting(view, cells.anchor, cells.caret, true);
                 self.land(view, first);
             }
             Operator::Yank => {
-                self.keep(view, cells, shape, Some(extent), false);
+                self.keep_cells(view, chosen, extent, false);
                 let landing = if extent == TableExtent::Cell {
                     cells.anchor
                 } else {
@@ -117,9 +109,16 @@ impl Engine {
                 self.land(view, landing);
             }
             Operator::Delete | Operator::Change => {
-                self.keep(view, cells, shape, Some(extent), true);
+                self.keep_cells(view, chosen, extent, true);
                 if removes {
-                    self.remove_table(view, first);
+                    self.remove_cells(
+                        view,
+                        Selection {
+                            anchor: last,
+                            caret: first,
+                        },
+                        extent,
+                    );
                 } else {
                     self.edit_range(view, operator, cells.anchor, cells.caret);
                 }
@@ -172,17 +171,18 @@ impl Engine {
         }
     }
 
-    fn remove_table(&mut self, view: &mut View<'_>, inside: Position) {
-        let document = view.page.document();
-        let ends = document.table_at(inside.node).and_then(|table| {
-            let first = document.first_block_within(table.id())?;
-            Some((first.id, document.last_block_within(table.id())?.id))
-        });
-        if let Some((first, last)) = ends {
-            let removal = edit::remove_blocks(document, Selection::at(inside), first, last);
-            self.commit(view, removal);
-            self.clamp(view);
-        }
+    fn remove_cells(&mut self, view: &mut View<'_>, chosen: Selection, extent: TableExtent) {
+        let remove = match extent {
+            TableExtent::Row => edit::delete_table_rows,
+            TableExtent::Column => edit::delete_table_columns,
+            TableExtent::Cell | TableExtent::Table => edit::delete_table,
+        };
+        let removal = Transaction {
+            selection_before: Some(Selection::at(chosen.caret)),
+            ..remove(view.page.document(), chosen)
+        };
+        self.commit(view, removal);
+        self.clamp(view);
     }
 }
 

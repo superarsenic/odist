@@ -3,8 +3,9 @@ use crate::host::Host;
 use crate::steps::Steps;
 use crate::view::is_line_space;
 use scribe_core::edit;
-use scribe_core::{Document, Node, Position, Selection, TableExtent, Text};
+use scribe_core::{Document, Node, NodeKind, Position, Selection, Table, TableExtent, Text};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 const BLACK_HOLE: char = '_';
 const CLIPBOARDS: [char; 2] = ['+', '*'];
@@ -47,6 +48,22 @@ impl Register {
 
     pub fn ends_with_space(&self) -> bool {
         ends_with_space(&self.fragment)
+    }
+
+    pub fn holds_only_a_table(&self) -> bool {
+        self.only_table().is_some()
+    }
+
+    pub fn holds_one_cell(&self) -> bool {
+        self.only_table()
+            .is_some_and(|table| table.row_count() == 1 && table.column_count() == 1)
+    }
+
+    fn only_table(&self) -> Option<Arc<Table>> {
+        let mut roots = body_roots(&self.fragment);
+        let first = roots.next()?;
+        let table = self.fragment.table(first.id)?;
+        roots.next().is_none().then_some(table)
     }
 
     fn is_large(&self) -> bool {
@@ -137,6 +154,13 @@ impl Registers {
     }
 }
 
+fn body_roots(document: &Document) -> impl Iterator<Item = &Arc<Node>> {
+    let roots = document.roots().iter();
+    roots
+        .filter_map(|id| document.node(*id))
+        .filter(|node| node.kind != NodeKind::Notes)
+}
+
 fn ends_with_space(document: &Document) -> bool {
     let last = document.last_block().and_then(|node| node.text());
     last.and_then(|text| text.as_str().chars().next_back())
@@ -158,7 +182,9 @@ fn joined(first: &Register, second: Register) -> Register {
         let opened = Node::paragraph(Text::default());
         let start = Position::new(opened.id, 0);
         steps.take(|document| {
-            edit::insert_blocks(document, Selection::at(end), Some(end.node), vec![opened])
+            let beside = body_roots(document).last().map_or(end.node, |node| node.id);
+            let at = Selection::at(Position::new(beside, 0));
+            edit::insert_blocks(document, at, Some(end.node), vec![opened])
         });
         end = start;
     } else if shape == Shape::Lines && !first.ends_with_space() {
