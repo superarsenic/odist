@@ -143,8 +143,8 @@ pub fn black(_: u32) -> Paint {
 }
 
 fn table_of<'a>(font: &'a [u8], tag: &[u8; 4]) -> &'a [u8] {
-    let records = font[12..].chunks_exact(16);
-    let record = records.into_iter().find(|record| &record[..4] == tag);
+    let (records, _) = font[12..].as_chunks::<16>();
+    let record = records.iter().find(|record| &record[..4] == tag);
     let start = long_at(record.unwrap(), 8);
     &font[start..]
 }
