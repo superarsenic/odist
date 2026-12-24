@@ -135,6 +135,9 @@ impl Builder {
         neighbour: usize,
         count: usize,
     ) -> Vec<Id> {
+        if !self.may_fill(table, count, table.column_count()) {
+            return Vec::new();
+        }
         let mut looks = Vec::new();
         let mut column = 0;
         while column < table.column_count() {
@@ -203,6 +206,9 @@ impl Builder {
         neighbour: usize,
         count: usize,
     ) -> Vec<(usize, Id)> {
+        if !self.may_fill(table, table.row_count(), count) {
+            return Vec::new();
+        }
         let mut shares = self.document().column_shares(table);
         let average = shares.iter().sum::<f64>() / shares.len().max(1) as f64;
         shares.splice(boundary..boundary, std::iter::repeat_n(average, count));
@@ -238,6 +244,10 @@ impl Builder {
     }
 
     pub(super) fn split_merged(&mut self, table: &Table, area: CellArea) {
+        let gaps = table.missing_places(area.top..area.bottom + 1, area.right + 1);
+        if !self.may_fill(table, gaps, 1) {
+            return;
+        }
         let mut missing: Vec<(CellPlace, Option<TableCell>)> = Vec::new();
         for cell in table.cells_in(area) {
             self.set_span(cell.id, attribute::ROW_SPAN, 1);

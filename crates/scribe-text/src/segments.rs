@@ -141,7 +141,7 @@ impl StyledText {
             )
             .collect();
         let style_of = style_of_each_character(spans, source_chars.len());
-        let emoji = emoji_characters(source, &graphemes);
+        let emoji = emoji_characters(source, &graphemes, faces);
 
         let mut text = String::with_capacity(source.len());
         let mut is_reduced = Vec::with_capacity(source_chars.len() as usize);
@@ -243,7 +243,7 @@ fn style_of_each_character(spans: &[StyledSpan], length: u32) -> Vec<usize> {
     style_of
 }
 
-fn emoji_characters(source: &str, graphemes: &Graphemes) -> Vec<bool> {
+fn emoji_characters(source: &str, graphemes: &Graphemes, faces: &mut Faces) -> Vec<bool> {
     if source
         .chars()
         .all(|character| character < FIRST_POSSIBLE_EMOJI)
@@ -257,7 +257,8 @@ fn emoji_characters(source: &str, graphemes: &Graphemes) -> Vec<bool> {
     while start < characters.len() {
         let end = graphemes.next(as_u32(start)) as usize;
         let grapheme = &characters[start..end];
-        let in_colour = presentation.contains(grapheme[0]) || grapheme.contains(&EMOJI_VARIATION);
+        let is_wanted = presentation.contains(grapheme[0]) || grapheme.contains(&EMOJI_VARIATION);
+        let in_colour = is_wanted && faces.fallbacks.has_emoji(&mut faces.fonts, grapheme[0]);
         emoji[start..end].fill(in_colour);
         start = end;
     }

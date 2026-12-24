@@ -37,6 +37,12 @@ impl PrintColors {
             ColorChoice::Named(name) => rgb(self.0[name as usize]),
         }
     }
+
+    pub fn choice_of(&self, color: Rgb) -> ColorChoice {
+        let mut named = NamedColor::ALL.into_iter().map(ColorChoice::Named);
+        let same = named.find(|name| self.printed(*name) == color);
+        same.unwrap_or(ColorChoice::Exact(color))
+    }
 }
 
 const fn rgb(value: u32) -> Rgb {
@@ -56,6 +62,9 @@ mod tests {
             let printed = NamedColor::ALL.map(|name| colors.printed(ColorChoice::Named(name)));
             let different: HashSet<Rgb> = printed.into_iter().collect();
             assert_eq!(different.len(), printed.len());
+            for name in NamedColor::ALL.map(ColorChoice::Named) {
+                assert_eq!(colors.choice_of(colors.printed(name)), name);
+            }
         }
         let red = TEXT_COLORS.printed(ColorChoice::Named(NamedColor::Red));
         assert_eq!(red.text(), "#c62828");

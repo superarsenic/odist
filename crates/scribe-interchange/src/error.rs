@@ -5,6 +5,10 @@ use thiserror::Error;
 pub enum ImportError {
     #[error("the file is too large")]
     TooLarge,
+    #[error("the content is too complex to read")]
+    TooComplex,
+    #[error("the content holds no text")]
+    NoContent,
     #[error("the file is not valid UTF-8")]
     NotText,
     #[error("the file is not valid JSON")]

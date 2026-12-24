@@ -5,6 +5,7 @@ use super::html::{HtmlPart, Tag, code_marks, parts_of};
 use super::notes::{DefinedNote, placed};
 use super::paragraph::{OpenParagraph, is_blank, pictures_alone, trimmed};
 use crate::link::external;
+use crate::scene_break::SCENE_BREAK;
 use crate::{ImagePath, ImportError, Picture};
 use pulldown_cmark::{
     Alignment as ColumnAlignment, BlockQuoteKind, CodeBlockKind, Event, LinkType, Options, Parser,
@@ -17,7 +18,6 @@ use scribe_core::{
 use std::collections::HashMap;
 use std::sync::Arc;
 
-const SCENE_BREAK: &str = "* * *";
 const MOST_OPEN_CONTAINERS: usize = MAX_CONTAINER_DEPTH / 2;
 const MOST_ACTIVE_MARKS: usize = 100;
 const DEEPEST_INDENTED_TEXT: usize = 8;
