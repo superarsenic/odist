@@ -12,7 +12,7 @@ use scribe_interchange::{
 use serde_json::{Value, json};
 use std::sync::Arc;
 
-const PICTURE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+pub const PICTURE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
 pub fn with(node: Node, name: &str, value: impl Into<Value>) -> Node {
     let attributes = node.attributes.with(name, Some(value.into()));
@@ -34,12 +34,12 @@ pub fn holding(holder: Node, children: Vec<Node>) -> Vec<Node> {
     nodes
 }
 
-fn callout(kind: &str, children: Vec<Node>) -> Vec<Node> {
+pub fn callout(kind: &str, children: Vec<Node>) -> Vec<Node> {
     let callout = Node::container(NodeKind::Callout);
     holding(with(callout, attribute::CALLOUT_KIND, kind), children)
 }
 
-fn table(rows: Vec<Vec<Vec<Node>>>) -> Vec<Node> {
+pub fn table(rows: Vec<Vec<Vec<Node>>>) -> Vec<Node> {
     let rows = rows.into_iter().flat_map(|cells| {
         let cells = cells
             .into_iter()
@@ -49,7 +49,7 @@ fn table(rows: Vec<Vec<Vec<Node>>>) -> Vec<Node> {
     holding(Node::container(NodeKind::Table), rows.collect())
 }
 
-fn notes(notes: Vec<(Id, Vec<Node>)>) -> Vec<Node> {
+pub fn notes(notes: Vec<(Id, Vec<Node>)>) -> Vec<Node> {
     let notes = notes.into_iter().flat_map(|(id, blocks)| {
         let note = Node {
             id,
@@ -60,7 +60,7 @@ fn notes(notes: Vec<(Id, Vec<Node>)>) -> Vec<Node> {
     holding(Node::container(NodeKind::Notes), notes.collect())
 }
 
-fn object(object: InlineObject, look: Look) -> Text {
+pub fn object(object: InlineObject, look: Look) -> Text {
     let marks = Marks {
         object: Some(Arc::new(object)),
         ..Marks::of(look)
@@ -76,21 +76,21 @@ fn markdown(nodes: Vec<Node>) -> String {
     exported(&build(nodes), &StyleSheet::default())
 }
 
-fn styled(style: CharacterStyleRef) -> Marks {
+pub fn styled(style: CharacterStyleRef) -> Marks {
     Marks {
         style: Some(style),
         ..Marks::default()
     }
 }
 
-fn linked(address: &str, look: Look) -> Marks {
+pub fn linked(address: &str, look: Look) -> Marks {
     Marks {
         link: Some(address.into()),
         ..Marks::of(look)
     }
 }
 
-fn picture(description: &str) -> Picture {
+pub fn picture(description: &str) -> Picture {
     Picture {
         asset: PICTURE.to_owned(),
         pixel_width: 40,
@@ -99,7 +99,7 @@ fn picture(description: &str) -> Picture {
     }
 }
 
-fn pictures() -> Assets {
+pub fn pictures() -> Assets {
     let asset = Asset::image("image/png", b"foobar").unwrap();
     Assets::from([(PICTURE.to_owned(), asset)])
 }

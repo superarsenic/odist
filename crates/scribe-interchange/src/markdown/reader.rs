@@ -5,7 +5,7 @@ use super::html::{HtmlPart, Tag, code_marks, parts_of};
 use super::notes::{DefinedNote, placed};
 use super::paragraph::{OpenParagraph, is_blank, pictures_alone, trimmed};
 use crate::link::external;
-use crate::{ImportError, Picture};
+use crate::{ImagePath, ImportError, Picture};
 use pulldown_cmark::{
     Alignment as ColumnAlignment, BlockQuoteKind, CodeBlockKind, Event, LinkType, Options, Parser,
     Tag as MarkdownTag, TagEnd,
@@ -23,7 +23,7 @@ const MOST_ACTIVE_MARKS: usize = 100;
 const DEEPEST_INDENTED_TEXT: usize = 8;
 const HEADER: &str = "header";
 
-type ImageFinder<'a> = &'a mut dyn FnMut(&str) -> Option<Picture>;
+type ImageFinder<'a> = &'a mut dyn FnMut(&ImagePath) -> Option<Picture>;
 
 #[derive(Clone, Copy)]
 struct OpenList {
@@ -529,7 +529,9 @@ impl<'a> Reader<'a> {
         let web = linked(&image.address);
         let found = match web.link {
             Some(_) => None,
-            None => (self.find_image)(&image.address),
+            None => {
+                ImagePath::from_address(&image.address).and_then(|path| (self.find_image)(&path))
+            }
         };
         if let Some(picture) = found.filter(Picture::is_valid) {
             let description = image.description;

@@ -1,8 +1,11 @@
+mod content;
+mod html;
 mod inline;
 mod lists;
 mod markdown;
 mod plain;
 
+pub use html::to_html;
 pub use markdown::{DEFAULT_IMAGE_FOLDER, to_markdown};
 pub use plain::to_plain_text;
 

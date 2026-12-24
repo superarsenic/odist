@@ -1,3 +1,4 @@
+use super::content::ContentOf;
 use super::inline::{Letters, LineEnd, render};
 use super::joined_blocks;
 use super::lists::Lists;
@@ -5,8 +6,7 @@ use crate::asset::Assets;
 use crate::picture::Picture;
 use scribe_core::style::BoxStyleRef;
 use scribe_core::{
-    Document, Id, InlineObject, ListKind, Look, Node, NodeKind, Numbers, ParagraphBreak, StyleRef,
-    StyleSheet, Table, attribute,
+    Document, Id, InlineObject, ListKind, Look, Node, NodeKind, StyleSheet, Table, attribute,
 };
 use serde_json::Value;
 use std::collections::HashMap;
@@ -28,23 +28,16 @@ pub fn to_markdown(
         (id.clone(), format!("{image_folder}/{file}"))
     };
     let source = Source {
-        document,
-        sheet,
-        numbers: Numbers::of(document),
+        content: ContentOf::new(document, sheet),
         images: images.iter().map(path).collect(),
     };
-    let notes = document.notes();
-    let body = document.roots().iter().copied();
-    let body = body.filter(|id| notes.is_none_or(|notes| notes.id != *id));
-    let mut out = source.markdown_of(&source.items(body), true);
+    let mut out = source.markdown_of(&source.content.body(), true);
     out += &source.footnotes();
     out
 }
 
 struct Source<'a> {
-    document: &'a Document,
-    sheet: &'a StyleSheet,
-    numbers: Numbers,
+    content: ContentOf<'a>,
     images: HashMap<String, String>,
 }
 
@@ -73,24 +66,11 @@ impl Parts {
 }
 
 impl<'a> Source<'a> {
-    fn items(&self, nodes: impl Iterator<Item = Id>) -> Vec<&'a Arc<Node>> {
-        let mut items = Vec::new();
-        for node in nodes.filter_map(|id| self.document.node(id)) {
-            let is_frame = matches!(node.kind, NodeKind::Callout | NodeKind::Table);
-            if node.is_container() && !is_frame {
-                items.extend(self.items(node.children().iter().copied()));
-            } else {
-                items.push(node);
-            }
-        }
-        items
-    }
-
     fn markdown_of(&self, items: &[&Arc<Node>], groups_quotes: bool) -> String {
         let mut parts = Parts::default();
         let mut index = 0;
         while let Some(node) = items.get(index) {
-            if index > 0 && self.break_before(node).is_some() {
+            if index > 0 && self.content.break_before(node).is_some() {
                 parts.add(RULE);
             }
             let quotes = items
@@ -98,7 +78,8 @@ impl<'a> Source<'a> {
                 .skip(index)
                 .enumerate()
                 .take_while(|(at, node)| {
-                    self.is_quote(node) && (*at == 0 || self.break_before(node).is_none())
+                    self.content.is_quote(node)
+                        && (*at == 0 || self.content.break_before(node).is_none())
                 });
             let quotes = if groups_quotes { quotes.count() } else { 0 };
             if quotes > 0 {
@@ -107,7 +88,7 @@ impl<'a> Source<'a> {
                 index += quotes;
                 continue;
             }
-            if let Some(table) = self.document.table(node.id) {
+            if let Some(table) = self.content.document.table(node.id) {
                 parts.add(&self.table(&table));
             } else if node.kind == NodeKind::Callout {
                 parts.add(&self.callout(node));
@@ -124,7 +105,7 @@ impl<'a> Source<'a> {
     }
 
     fn add_block(&self, parts: &mut Parts, node: &Node) {
-        let level = self.heading_level(node.style);
+        let level = self.content.heading_level(node.style);
         let line_end = if level > 0 {
             LineEnd::Space
         } else {
@@ -145,7 +126,7 @@ impl<'a> Source<'a> {
         parts.is_after_an_item = is_item;
         match list {
             Some(item) => {
-                let number = self.numbers.list_number(node.id);
+                let number = self.content.numbers.list_number(node.id);
                 parts.out += &parts.lists.prefix(item, number);
             }
             None => parts.lists.end(),
@@ -158,31 +139,8 @@ impl<'a> Source<'a> {
         parts.out.push('\n');
     }
 
-    fn break_before(&self, node: &Node) -> Option<ParagraphBreak> {
-        let is_frame = matches!(node.kind, NodeKind::Callout | NodeKind::Table);
-        let mut around = self.document.ancestors(node.id);
-        let is_in_the_flow = around.all(|holder| holder.is_unknown());
-        let may_break = is_in_the_flow && (is_frame || node.parent.is_none());
-        node.own_break().filter(|_| may_break)
-    }
-
-    fn base_of(&self, style: StyleRef) -> StyleRef {
-        self.sheet.resolved().built_in_base(style)
-    }
-
-    fn is_quote(&self, node: &Node) -> bool {
-        !node.is_container() && self.base_of(node.style) == StyleRef::Quote
-    }
-
-    fn heading_level(&self, style: StyleRef) -> u8 {
-        match self.base_of(style) {
-            StyleRef::Title => 1,
-            base => base.heading_level(),
-        }
-    }
-
     fn inline(&self, node: &Node, line_end: LineEnd) -> String {
-        self.letters(&Letters::of(node, self.sheet), line_end)
+        self.letters(&Letters::of(node, self.content.sheet), line_end)
     }
 
     fn letters(&self, letters: &Letters, line_end: LineEnd) -> String {
@@ -190,7 +148,9 @@ impl<'a> Source<'a> {
     }
 
     fn object(&self, object: &InlineObject) -> String {
-        let number = object.footnote().and_then(|id| self.numbers.footnote(id));
+        let number = object
+            .footnote()
+            .and_then(|id| self.content.numbers.footnote(id));
         match number {
             Some(number) => format!("[^{number}]"),
             None => Picture::of_object(object).map_or_else(String::new, |held| self.picture(&held)),
@@ -209,7 +169,7 @@ impl<'a> Source<'a> {
     fn callout(&self, callout: &Node) -> String {
         let named = |name| callout.attributes.get(name).and_then(Value::as_str);
         let kind = named(attribute::CALLOUT_KIND).unwrap_or_default();
-        let is_known = |kind: &BoxStyleRef| self.sheet.styles().boxes.contains(*kind);
+        let is_known = |kind: &BoxStyleRef| self.content.sheet.styles().boxes.contains(*kind);
         let kind = match BoxStyleRef::from_name(kind) {
             None if !kind.is_empty() => None,
             kind => Some(kind.filter(is_known).unwrap_or_default()),
@@ -220,12 +180,12 @@ impl<'a> Source<'a> {
             Some(BoxStyleRef::Warning) => ("[!WARNING]\n", "Warning"),
             _ => ("", ""),
         };
-        let label = self.sheet.resolved().callout(callout).label;
+        let label = self.content.sheet.resolved().callout(callout).label;
         let title = label.filter(|title| mark.is_empty() || **title != *usual_title);
         let title = title.map_or_else(String::new, |title| {
             self.letters(&Letters::plain(&title, Look::BOLD), LineEnd::Space) + "\n\n"
         });
-        let items = self.items(callout.children().iter().copied());
+        let items = self.content.items(callout.children().iter().copied());
         let content = self.markdown_of(&items, true);
         quote(&[mark, &title, &content].concat())
     }
@@ -254,8 +214,8 @@ impl<'a> Source<'a> {
 
     fn cell(&self, cell: Id) -> String {
         joined_blocks(
-            self.document,
-            &self.numbers,
+            self.content.document,
+            &self.content.numbers,
             cell,
             "<br>",
             |node| match Picture::of_block(node) {
@@ -267,13 +227,13 @@ impl<'a> Source<'a> {
 
     fn footnotes(&self) -> String {
         let mut out = String::new();
-        let notes = self.document.notes();
+        let notes = self.content.document.notes();
         for note in notes.map_or(&[][..], |notes| notes.children()) {
-            let Some(number) = self.numbers.footnote(*note) else {
+            let Some(number) = self.content.numbers.footnote(*note) else {
                 continue;
             };
-            let children = self.document.siblings(Some(*note));
-            let content = self.markdown_of(&self.items(children.iter().copied()), true);
+            let children = self.content.document.siblings(Some(*note));
+            let content = self.markdown_of(&self.content.items(children.iter().copied()), true);
             out += &format!("\n[^{number}]:");
             out += if content.is_empty() { "\n" } else { " " };
             for (index, line) in content.split_inclusive('\n').enumerate() {
@@ -300,10 +260,11 @@ fn quote(text: &str) -> String {
 fn escaped_path(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     for letter in path.chars() {
-        if matches!(letter, '<' | '>' | '\\') {
-            out.push('\\');
+        match letter {
+            '<' | '>' | '\\' => out.extend(['\\', letter]),
+            '%' => out += "%25",
+            _ => out.push(letter),
         }
-        out.push(letter);
     }
     out
 }
