@@ -328,6 +328,18 @@ fn images_are_found_by_their_address_and_others_leave_their_description() {
 }
 
 #[test]
+fn marks_beyond_the_hundredth_open_one_are_left_out() {
+    for (open, is_italic) in [(99, true), (100, false)] {
+        let document = read(&format!("{}<i>x", "<b>".repeat(open)));
+        let text = document.first_block().unwrap().text().unwrap();
+        let look = text.runs()[0].marks.look;
+        assert_eq!(text.as_str(), "x");
+        assert!(look.contains(Look::BOLD));
+        assert_eq!(look.contains(Look::ITALIC), is_italic, "{open}");
+    }
+}
+
+#[test]
 fn a_damaged_picture_counts_as_missing() {
     let mut damaged = |address: &str| {
         let found = picture(address)?;
