@@ -16,6 +16,8 @@ mod structure;
 mod style;
 mod style_json;
 mod table;
+mod table_design;
 mod table_edit;
 mod table_look;
+mod table_sizes;
 mod walk;

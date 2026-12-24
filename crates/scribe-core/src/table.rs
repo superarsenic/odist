@@ -375,11 +375,17 @@ impl Document {
             .get(attribute::COLUMN_WIDTHS)?;
         let width = self.column_shares(table).iter().sum::<f64>();
         let scale = width / wanted.iter().sum::<f64>();
-        let units = wanted
-            .iter()
-            .map(|share| (share * scale * SHARE_UNITS).round().max(1.0).to_string());
-        Some(units.collect::<Vec<String>>().join(","))
+        let shares: Vec<f64> = wanted.iter().map(|share| share * scale).collect();
+        Some(shares_text(&shares))
     }
+}
+
+pub(crate) fn shares_text(shares: &[f64]) -> String {
+    let units = shares.iter().map(|share| share * SHARE_UNITS);
+    let units: Vec<String> = units
+        .map(|units| units.round().max(1.0).to_string())
+        .collect();
+    units.join(",")
 }
 
 fn shares_from(text: &str, columns: usize) -> Option<Vec<f64>> {

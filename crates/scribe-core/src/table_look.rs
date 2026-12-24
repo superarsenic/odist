@@ -122,6 +122,16 @@ pub enum TableAlignment {
     End,
 }
 
+impl TableAlignment {
+    pub(crate) const fn name(self) -> Option<&'static str> {
+        match self {
+            Self::Start => None,
+            Self::Center => Some("center"),
+            Self::End => Some("end"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BorderPreset {
     All,
@@ -264,11 +274,12 @@ impl Node {
     }
 
     pub fn table_alignment(&self) -> TableAlignment {
-        match self.text_attribute(attribute::TABLE_ALIGNMENT) {
-            Some("center") => TableAlignment::Center,
-            Some("end") => TableAlignment::End,
-            _ => TableAlignment::Start,
-        }
+        let known = [TableAlignment::Center, TableAlignment::End];
+        let stored = self.text_attribute(attribute::TABLE_ALIGNMENT);
+        known
+            .into_iter()
+            .find(|alignment| alignment.name() == stored)
+            .unwrap_or_default()
     }
 
     pub fn table_indent(&self) -> f64 {
@@ -362,6 +373,20 @@ impl Document {
 }
 
 impl TableLook<'_> {
+    pub(crate) fn table(&self) -> &Table {
+        self.table
+    }
+
+    pub(crate) fn look_of_all_text(&self, cell: Id) -> Look {
+        let texts = self.document.blocks_within(cell);
+        let texts = texts.filter_map(|node| node.text());
+        texts
+            .flat_map(|text| text.runs())
+            .map(|run| run.marks.look)
+            .reduce(Look::shared_with)
+            .unwrap_or_default()
+    }
+
     pub fn style(&self) -> &TableStyle {
         &self.style
     }
