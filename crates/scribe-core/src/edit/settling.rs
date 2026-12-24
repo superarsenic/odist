@@ -1,5 +1,6 @@
 use super::annotating::{released_annotations, remove_lost_records};
 use super::builder::Builder;
+use super::captions::{changes_caption_numbers, may_change_captions, number_captions};
 use super::footnotes::{changes_footnotes, settle_footnotes};
 use crate::{Bias, Document, Operation, Position, Selection, Transaction};
 
@@ -9,16 +10,32 @@ pub fn settled(document: &Document, mut transaction: Transaction) -> Transaction
         .iter()
         .any(|operation| changes_footnotes(document, operation));
     let may_lose_records = !released_annotations(&transaction.operations).is_empty();
-    if !touches_footnotes && !may_lose_records {
+    let may_renumber = transaction
+        .operations
+        .iter()
+        .any(|operation| may_change_captions(document, operation));
+    if !touches_footnotes && !may_lose_records && !may_renumber {
         return transaction;
     }
     let Ok(changed) = document.performing_all(&transaction.operations) else {
         return transaction;
     };
+    let renumbers = may_renumber
+        && transaction
+            .operations
+            .iter()
+            .any(|operation| changes_caption_numbers(document, &changed, operation));
     let already_done = transaction.operations.len();
     let mut builder = Builder::continuing(changed, transaction.operations.clone());
     if touches_footnotes {
         settle_footnotes(&mut builder);
+    }
+    let added = builder.operations().get(already_done..).unwrap_or_default();
+    let notes_hold_captions = added
+        .iter()
+        .any(|operation| may_change_captions(builder.document(), operation));
+    if renumbers || notes_hold_captions {
+        number_captions(&mut builder);
     }
     let released = released_annotations(builder.operations());
     remove_lost_records(&mut builder, released);

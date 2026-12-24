@@ -3,6 +3,7 @@ mod blocks;
 mod breaks;
 mod builder;
 mod callout;
+mod captions;
 mod copying;
 mod deleting;
 mod footnotes;
@@ -15,7 +16,9 @@ mod typing;
 
 pub use annotating::annotate;
 pub use blocks::{TextReplacement, insert_blocks, remove_blocks, replace_text};
+pub use captions::add_table_caption;
 pub use deleting::{delete_backward, delete_forward, delete_selection};
+pub(crate) use footnotes::changes_footnotes;
 pub use footnotes::insert_footnote;
 pub use formatting::{
     INDENT_STEP, change_formatting, change_indent, common_marks, set_alignment, set_attribute,

@@ -35,7 +35,7 @@ pub fn insert_footnote(document: &Document, selection: Selection, marks: &Marks)
     }
 }
 
-pub(super) fn changes_footnotes(document: &Document, operation: &Operation) -> bool {
+pub(crate) fn changes_footnotes(document: &Document, operation: &Operation) -> bool {
     match operation {
         Operation::InsertText { text, .. } | Operation::DeleteText { text, .. } => {
             has_mark(text.runs())
