@@ -2,6 +2,7 @@ mod commands;
 mod input_text;
 mod layout_pool;
 mod page;
+mod reading;
 mod text_input;
 mod view;
 

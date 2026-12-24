@@ -1,0 +1,92 @@
+#![allow(clippy::unwrap_used)]
+
+use gpui::{Focusable, TestAppContext, VisualTestContext, px, size};
+use scribe_app::editor::{EditorView, Page};
+use scribe_app::start::prepare;
+use scribe_core::{Document, DocumentParts, Id, Node, StyleRef, Text};
+use scribe_text::Typesetter;
+use serde_json::Value;
+
+struct Desk(VisualTestContext);
+
+impl Desk {
+    fn new(cx: &mut TestAppContext) -> Self {
+        cx.update(prepare).unwrap();
+        let nodes = vec![
+            Node::paragraph(Text::plain("Salt")).styled(StyleRef::Title),
+            Node::paragraph(Text::plain("The river ran.")),
+            Node::paragraph(Text::plain("Ice")).styled(StyleRef::Heading(2)),
+        ];
+        let parts = DocumentParts::in_order(Id::generate(), nodes);
+        let document = Document::from_parts(parts).unwrap();
+        let page = Page::new(document, Typesetter::with_bundled_fonts());
+        let window = cx.open_window(size(px(800.0), px(600.0)), |window, cx| {
+            EditorView::new(page, window, cx)
+        });
+        let view = window.root(cx).unwrap();
+        let mut cx = VisualTestContext::from_window(window.into(), cx);
+        cx.update(|window, cx| {
+            window.activate_window();
+            let focus = view.focus_handle(cx);
+            window.focus(&focus, cx);
+        });
+        cx.simulate_accessibility_activation();
+        Self(cx)
+    }
+
+    fn tree(&mut self) -> Value {
+        self.0.run_until_parked();
+        let json = self.0.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            window.debug_a11y_tree_json()
+        });
+        serde_json::from_str(&json.unwrap()).unwrap()
+    }
+}
+
+fn child(tree: &Value, parent: &Value, index: usize) -> Value {
+    let id = parent["children"][index].as_str().unwrap();
+    tree["nodes"][id].clone()
+}
+
+#[gpui::test]
+fn the_document_is_published_with_headings_and_text(cx: &mut TestAppContext) {
+    let tree = Desk::new(cx).tree();
+    let focus = tree["gpui_focus"].as_str().unwrap();
+    let document = tree["nodes"][focus].clone();
+    assert_eq!(document["aria"]["role"], "MultilineTextInput");
+    assert_eq!(document["aria"]["label"], "Document");
+    let actions = document["aria"]["on_action"].as_array().unwrap();
+    for action in ["SetTextSelection", "ReplaceSelectedText"] {
+        assert!(actions.iter().any(|known| known == action), "{actions:?}");
+    }
+    let expected = [
+        ("Heading", "label", "Salt", Some(1)),
+        ("TextRun", "value", "Salt\n", None),
+        ("TextRun", "value", "The river ran.\n", None),
+        ("Heading", "label", "Ice", Some(2)),
+        ("TextRun", "value", "Ice", None),
+    ];
+    assert_eq!(
+        document["children"].as_array().unwrap().len(),
+        expected.len()
+    );
+    for (index, (role, property, text, level)) in expected.into_iter().enumerate() {
+        let node = child(&tree, &document, index)["aria"].clone();
+        assert_eq!(
+            (&node["role"], &node[property]),
+            (&role.into(), &text.into())
+        );
+        assert_eq!(node["level"].as_u64(), level);
+    }
+}
+
+#[gpui::test]
+fn typed_text_is_published(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(cx);
+    desk.0.simulate_keystrokes("end s");
+    let tree = desk.tree();
+    let focus = tree["gpui_focus"].as_str().unwrap();
+    let title = child(&tree, &tree["nodes"][focus], 1);
+    assert_eq!(title["aria"]["value"], "Salts\n");
+}
