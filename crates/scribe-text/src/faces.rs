@@ -1,4 +1,6 @@
-use crate::fonts::{BUNDLED_ARABIC, BUNDLED_EMOJI, BUNDLED_FIXED_WIDTH, BUNDLED_SERIF, Fonts};
+use crate::fonts::{
+    BUNDLED_ARABIC, BUNDLED_EMOJI, BUNDLED_FIXED_WIDTH, BUNDLED_HEBREW, BUNDLED_SERIF, Fonts,
+};
 use parley::setting::Tag;
 use parley::{
     FontFamily, FontFamilyName, FontFeature, FontFeatures, FontStyle, FontWeight, Layout,
@@ -81,6 +83,7 @@ impl FaceRequest {
             .chain([
                 &*self.family,
                 BUNDLED_SERIF,
+                BUNDLED_HEBREW,
                 BUNDLED_ARABIC,
                 BUNDLED_FIXED_WIDTH,
             ])

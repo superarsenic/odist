@@ -49,33 +49,38 @@ fn caret_and_hit_test_round_trip_on_wrapped_prose() {
 #[test]
 fn caret_and_hit_test_round_trip_on_left_to_right_samples() {
     let samples = mixed_script_sample();
-    for index in [0, 3, 4, 5] {
+    for index in [0, 4, 5, 6] {
         require_round_trip(&layout(samples[index], 260.0));
     }
 }
 
 #[test]
 fn a_right_to_left_paragraph_is_right_aligned_and_runs_right_to_left() {
-    let text = mixed_script_sample()[1];
-    let paragraph = layout(text, 400.0);
-    assert!(paragraph.is_right_to_left());
-    let start = paragraph.caret(CharOffset(0)).x;
-    assert_near(start, 400.0, TOLERANCE);
-    assert!(paragraph.caret(paragraph.len()).x < start);
-    require_round_trip(&paragraph);
+    for text in [mixed_script_sample()[1], "שלום עולם, זהו טקסט לדוגמה."] {
+        let paragraph = layout(text, 400.0);
+        assert!(paragraph.is_right_to_left());
+        let start = paragraph.caret(CharOffset(0)).x;
+        assert_near(start, 400.0, TOLERANCE);
+        assert!(paragraph.caret(paragraph.len()).x < start);
+        require_round_trip(&paragraph);
+    }
 }
 
 #[test]
 fn a_mixed_direction_line_places_runs_in_visual_order() {
-    let text = "the word سلام means peace";
-    let paragraph = layout(text, 1000.0);
-    assert_eq!(paragraph.lines().len(), 1);
-    let runs = &paragraph.lines()[0].runs;
-    let arabic = runs.iter().position(|run| run.right_to_left).unwrap();
-    assert!(arabic > 0 && arabic + 1 < runs.len());
-    let first = position_of(text, "س");
-    let second = CharOffset(first.0 + 1);
-    assert!(paragraph.caret(second).x < paragraph.caret(first).x);
+    for (text, start) in [
+        ("the word سلام means peace", "س"),
+        ("the word שלום means peace", "ש"),
+    ] {
+        let paragraph = layout(text, 1000.0);
+        assert_eq!(paragraph.lines().len(), 1);
+        let runs = &paragraph.lines()[0].runs;
+        let turned = runs.iter().position(|run| run.right_to_left).unwrap();
+        assert!(turned > 0 && turned + 1 < runs.len());
+        let first = position_of(text, start);
+        let second = CharOffset(first.0 + 1);
+        assert!(paragraph.caret(second).x < paragraph.caret(first).x);
+    }
 }
 
 #[test]
@@ -209,7 +214,8 @@ fn justified_lines_fill_the_column_except_where_text_ends() {
 fn justified_glyphs_carets_and_clicks_agree() {
     let latin = "The storm had been building since noon and the sea was grey and loud";
     let arabic = "مرحبا بالعالم هذا نص تجريبي طويل يمتد على عدة أسطر حتى يلتف النص مرتين";
-    for text in [latin, arabic] {
+    let hebrew = "הסערה התחזקה מאז הצהריים והים היה אפור ורועש";
+    for text in [latin, arabic, hebrew] {
         let justified = aligned(text, TextAlignment::Justify, 200.0);
         assert!(justified.lines().len() > 1);
         require_round_trip(&justified);
@@ -504,6 +510,69 @@ fn typing_spaces_at_the_end_of_a_line_visibly_moves_something_after_two() {
 }
 
 #[test]
+fn centred_text_moves_by_half_a_space_for_each_trailing_space_after_two() {
+    let start = |spaces: usize| {
+        let text = format!("word{}", " ".repeat(spaces));
+        let paragraph = aligned(&text, TextAlignment::Center, 200.0);
+        assert_eq!(paragraph.lines().len(), 1);
+        paragraph.caret(CharOffset(0)).x
+    };
+    let half_a_space = (layout("a b", 200.0).caret(CharOffset(2)).x
+        - layout("a b", 200.0).caret(CharOffset(1)).x)
+        / 2.0;
+    assert_near(start(2), start(0), 0.01);
+    for spaces in 3..20 {
+        assert_near(start(spaces - 1) - start(spaces), half_a_space, 0.01);
+    }
+}
+
+#[test]
+fn the_last_two_spaces_of_a_line_hang_and_no_line_ends_earlier() {
+    let space = layout("  ", 200.0).lines()[0].width / 2.0;
+    let mut wrapped_inside_a_gap = 0;
+    for spaces in 1..90 {
+        for ending in ["", "end", "\u{2028}", "\u{2028}end"] {
+            for (alignment, first_line_indent) in [
+                (TextAlignment::Start, 0.0),
+                (TextAlignment::Center, 20.0),
+                (TextAlignment::Justify, 0.0),
+            ] {
+                let style = LayoutStyle {
+                    alignment,
+                    first_line_indent,
+                    ..LayoutStyle::default()
+                };
+                let text = format!("some words{}{ending}", " ".repeat(spaces));
+                let gap = 10..10 + u32::try_from(spaces).unwrap();
+                let natural = layout("some words", 1000.0).lines()[0].width;
+                let paragraph = build(&text, &style, &[], Some(130.0));
+                let lines = paragraph.lines();
+                assert!(lines.windows(2).all(|pair| pair[0].end == pair[1].start));
+                for line in lines.iter().filter(|line| gap.contains(&line.end.0)) {
+                    let (words, room) = if line.start.0 == 0 {
+                        (natural, 130.0 - first_line_indent)
+                    } else {
+                        (0.0, 130.0)
+                    };
+                    let gap_start = line.start.0.max(gap.start);
+                    let visible = words + (line.end.0 - gap_start) as f32 * space - 2.0 * space;
+                    assert!(visible <= room + 0.01, "{text:?}");
+                    assert!(visible + space > room - 0.01, "{text:?}");
+                    wrapped_inside_a_gap += 1;
+                }
+                let last = lines[lines.len() - 1].end;
+                assert_eq!(last, paragraph.len());
+                if ending == "\u{2028}" {
+                    assert_eq!(lines[lines.len() - 1].start, last);
+                    assert_ne!(lines[lines.len() - 2].start.0 + 1, last.0);
+                }
+            }
+        }
+    }
+    assert!(wrapped_inside_a_gap > 100);
+}
+
+#[test]
 fn one_or_two_spaces_at_a_wrap_never_indent_the_next_line() {
     for gap in [" ", "  "] {
         let mut text = String::new();
@@ -664,12 +733,13 @@ fn objects_wrap_like_words_and_are_placed_from_the_right_in_right_to_left_text()
     assert_eq!(wrapped.lines().len(), 3);
     assert_eq!(wrapped.lines()[1].objects.len(), 1);
     assert_near(wrapped.lines()[1].objects[0].area.x, 0.0, 0.01);
-    let text = "سلام \u{FFFC} سلام";
-    let arabic = with_objects(text, object(40.0, 12.0, 0.0), 400.0, &style);
-    assert!(arabic.is_right_to_left());
-    let area = arabic.lines()[0].objects[0].area;
-    assert_near(area.right(), arabic.caret(CharOffset(5)).x, 0.01);
-    assert_near(area.x, arabic.caret(CharOffset(6)).x, 0.01);
+    for text in ["سلام \u{FFFC} سلام", "שלום \u{FFFC} שלום"] {
+        let paragraph = with_objects(text, object(40.0, 12.0, 0.0), 400.0, &style);
+        assert!(paragraph.is_right_to_left());
+        let area = paragraph.lines()[0].objects[0].area;
+        assert_near(area.right(), paragraph.caret(CharOffset(5)).x, 0.01);
+        assert_near(area.x, paragraph.caret(CharOffset(6)).x, 0.01);
+    }
 }
 
 #[test]
@@ -715,9 +785,11 @@ fn only_the_first_line_of_a_paragraph_takes_its_indent() {
     let empty = |alignment| indented("", 40.0, alignment).caret(CharOffset(0)).x;
     assert_near(empty(TextAlignment::Start), 40.0, 0.01);
     assert_near(empty(TextAlignment::End), width, 0.01);
-    let arabic = indented("سلام", 40.0, TextAlignment::Start);
-    let right = runs_of(&arabic).last().unwrap().right();
-    assert_near(right, width - 40.0, 0.01);
+    for text in ["سلام", "שלום"] {
+        let paragraph = indented(text, 40.0, TextAlignment::Start);
+        let right = runs_of(&paragraph).last().unwrap().right();
+        assert_near(right, width - 40.0, 0.01);
+    }
 }
 
 #[test]
@@ -729,6 +801,10 @@ fn caret_stops_in_screen_order_cover_a_line_once_from_left_to_right() {
         "سل abc ام",
         "سل 123 ام",
         "שלום abc",
+        "שלום",
+        "abc שלום def",
+        "של abc ום",
+        "של 123 ום",
     ] {
         let paragraph = layout(text, 800.0);
         assert_eq!(paragraph.lines().len(), 1);
@@ -745,6 +821,18 @@ fn caret_stops_in_screen_order_cover_a_line_once_from_left_to_right() {
         let all: Vec<CharOffset> = (0..=char_len(text)).map(CharOffset).collect();
         assert_eq!(visited, all, "{text}");
     }
+}
+
+#[test]
+fn hebrew_uses_the_bundled_hebrew_font_in_regular_and_bold() {
+    let regular = styled("aשלוֹם", &[]);
+    let bold = styled("aשלוֹם", &[span(0, 6, looking(Look::BOLD))]);
+    for paragraph in [&regular, &bold] {
+        assert!(!glyphs_of(paragraph).contains(&0));
+        assert_ne!(font_at(paragraph, 0).key, font_at(paragraph, 1).key);
+        assert!(!font_at(paragraph, 1).embolden);
+    }
+    assert_ne!(font_at(&regular, 1).key, font_at(&bold, 1).key);
 }
 
 #[test]
