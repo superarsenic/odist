@@ -3,7 +3,7 @@ use crate::document::Document;
 use crate::error::PdfError;
 use crate::fonts::DrawnFont;
 use crate::saving::{check_target, replace};
-use std::io;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -48,6 +48,8 @@ pub enum ExportError {
     Cancelled,
     #[error(transparent)]
     Pdf(#[from] PdfError),
+    #[error("{} is open in another program", file.display())]
+    InUse { file: PathBuf },
     #[error("{} cannot be written: {error}", file.display())]
     File { file: PathBuf, error: io::Error },
 }
@@ -59,9 +61,12 @@ pub fn export<E: From<ExportError>>(
     mut progress: impl FnMut(Progress),
     mut fill: impl FnMut(&mut Document) -> Result<Filled, E>,
 ) -> Result<Exported, E> {
-    let unwritable = |error| ExportError::File {
-        file: file.to_owned(),
-        error,
+    let unwritable = |error: io::Error| {
+        let file = file.to_owned();
+        match error.kind() {
+            ErrorKind::ResourceBusy => ExportError::InUse { file },
+            _ => ExportError::File { file, error },
+        }
     };
     let go_on = || match cancel.is_cancelled() {
         true => Err(ExportError::Cancelled),
