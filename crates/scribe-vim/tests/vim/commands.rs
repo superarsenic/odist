@@ -1,6 +1,7 @@
 use crate::host::{TestHost, check, check_ending_in, check_wrapped, run};
+use scribe_commands::{Hint, Key, KeyPress, Leader, Modifiers, Named, Typed};
 use scribe_core::{Selection, edit};
-use scribe_vim::{Direction, ESCAPE, Engine, Hint, Mode, control};
+use scribe_vim::{Direction, ESCAPE, Engine, Mode, control};
 
 fn after(keys: &str) -> TestHost {
     let mut host = TestHost::new("|one two");
@@ -196,10 +197,12 @@ fn the_leader_key_runs_bound_commands_and_can_be_cancelled() {
     let mut host = TestHost::new("|hello");
     let mut engine = Engine::default();
     assert_eq!(run(&mut host, &mut engine, " "), "h|ello");
-    engine.set_leader(Some(' '));
-    engine.bind_leader("pn", "workspace.newPage");
-    engine.bind_leader("f", "palette.files");
-    engine.name_leader_group("p", "pages");
+    let mut leader = Leader::default();
+    leader.key = Some(' ');
+    leader.bind("pn", "workspace.newPage");
+    leader.bind("f", "palette.files");
+    leader.name_group("p", "pages");
+    engine.set_leader(leader.clone());
 
     run(&mut host, &mut engine, " ");
     assert!(engine.is_in_leader_sequence());
@@ -222,8 +225,10 @@ fn the_leader_key_runs_bound_commands_and_can_be_cancelled() {
     run(&mut host, &mut engine, "v f");
     assert_eq!(engine.mode(), Mode::Visual);
     assert_eq!(host.commands[1], "palette.files");
-    engine.bind_leader("f", "");
-    assert!(!engine.leader_bindings().contains_key("f"));
+    leader.bind("f", "");
+    engine.set_leader(leader);
+    run(&mut host, &mut engine, " f<Esc>");
+    assert_eq!(host.commands.len(), 2);
 }
 
 #[test]
@@ -312,4 +317,132 @@ fn a_substitution_reuses_the_last_search_and_explains_failures() {
         assert_eq!(engine.mode(), Mode::Normal);
     }
     assert_eq!(host.words.first().unwrap(), "zebra");
+}
+
+const RUSSIAN: [(char, char); 6] = [
+    ('d', 'в'),
+    ('w', 'ц'),
+    ('f', 'а'),
+    ('i', 'ш'),
+    ('r', 'к'),
+    ('x', 'ч'),
+];
+
+fn russian(us_key: char) -> KeyPress {
+    let (_, typed) = RUSSIAN.into_iter().find(|(us, _)| *us == us_key).unwrap();
+    KeyPress::new(Modifiers::NONE, Key::Char(us_key))
+        .typing(typed)
+        .at_us_key(us_key)
+}
+
+fn named(key: Named) -> KeyPress {
+    KeyPress::new(Modifiers::NONE, Key::Named(key))
+}
+
+fn press_all(host: &mut TestHost, engine: &mut Engine, presses: &[KeyPress]) {
+    for press in presses {
+        assert!(engine.press(host, press), "{press:?}");
+    }
+}
+
+#[test]
+fn normal_mode_understands_a_russian_keyboard_and_typing_stays_russian() {
+    let mut host = TestHost::new("|один два");
+    let mut engine = Engine::default();
+    press_all(&mut host, &mut engine, &[russian('d'), russian('w')]);
+    assert_eq!(host.marked(), "|два");
+    press_all(&mut host, &mut engine, &[russian('d'), russian('f')]);
+    assert!(engine.expects_text());
+    press_all(&mut host, &mut engine, &[russian('f')]);
+    assert_eq!(host.marked(), "|");
+    press_all(&mut host, &mut engine, &[russian('i')]);
+    assert_eq!(engine.mode(), Mode::Insert);
+    assert!(!engine.press(&mut host, &russian('x')));
+    press_all(&mut host, &mut engine, &[named(Named::Escape)]);
+
+    let mut host = TestHost::new("|один");
+    press_all(&mut host, &mut engine, &[russian('r'), russian('w')]);
+    assert_eq!(host.marked(), "|цдин");
+}
+
+#[test]
+fn leader_sequences_work_on_a_russian_keyboard() {
+    let mut host = TestHost::new("|один");
+    let mut engine = Engine::default();
+    let mut leader = Leader::default();
+    leader.key = Some(' ');
+    leader.bind("fw", "editor.find");
+    engine.set_leader(leader);
+    let space = named(Named::Space).typing(' ');
+    press_all(&mut host, &mut engine, &[space, russian('f'), russian('w')]);
+    assert_eq!(host.commands, ["editor.find"]);
+}
+
+#[test]
+fn a_register_named_like_a_command_does_not_wait_for_text() {
+    let mut host = TestHost::new("|раз два");
+    let mut engine = Engine::default();
+    let quote = KeyPress::new(Modifiers::SHIFT, Key::Char('"')).typing('"');
+    let keys = [quote, russian('r'), russian('d'), russian('w')];
+    press_all(&mut host, &mut engine, &keys);
+    assert_eq!(host.marked(), "|два");
+}
+
+#[test]
+fn dead_keys_are_commands_but_start_a_letter_while_typing() {
+    let circumflex = KeyPress {
+        typed: Typed::Dead('^'),
+        ..KeyPress::new(Modifiers::SHIFT, Key::Char('^'))
+    };
+    let mut host = TestHost::new("one t|wo");
+    let mut engine = Engine::default();
+    assert!(engine.press(&mut host, &circumflex));
+    assert_eq!(host.marked(), "|one two");
+    engine.feed(&mut host, ':');
+    assert!(!engine.press(&mut host, &circumflex));
+    assert_eq!(engine.command_line(), "");
+}
+
+#[test]
+fn keys_with_alt_graph_type_and_those_with_ctrl_and_alt_do_not() {
+    let both = Modifiers {
+        alt: true,
+        ..Modifiers::CONTROL
+    };
+    let plain = KeyPress::new(both, Key::Char('4')).typing('$');
+    let mut host = TestHost::new("|one two");
+    let mut engine = Engine::default();
+    assert!(!engine.press(&mut host, &plain));
+    let alt_graph = KeyPress {
+        is_alt_graph: true,
+        ..plain
+    };
+    assert!(engine.press(&mut host, &alt_graph));
+    assert_eq!(host.marked(), "one tw|o");
+}
+
+#[test]
+fn control_keys_escape_enter_and_backspace_reach_vim_as_in_the_cpp_version() {
+    let mut host = TestHost::new("|one");
+    let mut engine = Engine::default();
+    engine.feed(&mut host, 'i');
+    let bracket = KeyPress::new(Modifiers::CONTROL, Key::Char('['));
+    assert!(engine.press(&mut host, &bracket));
+    assert_eq!(engine.mode(), Mode::Normal);
+    engine.feed_all(&mut host, &['v', 'l']);
+    let shifted_escape = KeyPress::new(Modifiers::SHIFT, Key::Named(Named::Escape));
+    assert!(engine.press(&mut host, &shifted_escape));
+    assert_eq!(engine.mode(), Mode::Normal);
+    engine.feed(&mut host, ':');
+    for key in ['w', 'x'] {
+        let press = KeyPress::new(Modifiers::NONE, Key::Char(key)).typing(key);
+        assert!(engine.press(&mut host, &press));
+    }
+    assert!(engine.press(&mut host, &named(Named::Backspace)));
+    let shifted_enter = KeyPress::new(Modifiers::SHIFT, Key::Named(Named::Enter));
+    assert!(!engine.press(&mut host, &shifted_enter));
+    assert!(engine.press(&mut host, &named(Named::Enter)));
+    assert_eq!(host.commands, ["document.checkpoint"]);
+    let save = KeyPress::new(Modifiers::CONTROL, Key::Char('1'));
+    assert!(!engine.press(&mut host, &save));
 }
