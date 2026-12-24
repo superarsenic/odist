@@ -2,13 +2,14 @@ use super::commands::EditorCommand;
 use super::input_text::InputText;
 use scribe_core::edit::{self, is_followed_by_body};
 use scribe_core::{
-    ApplyError, CharOffset, Document, History, Id, LogEntry, Position, Selection, StyleSheet,
-    Transaction,
+    ApplyError, CharOffset, Document, History, Id, LogEntry, Position, ResolvedStyles, Selection,
+    StyleSheet, Transaction,
 };
 use scribe_layout::{Changes, Composition, DocumentLayout, Movement, Sheet};
 use scribe_scene::{Point, Rectangle};
 use scribe_text::Typesetter;
 use std::ops::Range;
+use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const FIRST_WIDTH: f32 = 700.0;
@@ -17,6 +18,7 @@ const ROOM_AROUND_CARET: f32 = 24.0;
 
 pub struct Page {
     history: History,
+    styles: Arc<ResolvedStyles>,
     layout: DocumentLayout,
     selection: Selection,
     wished_x: Option<f32>,
@@ -29,15 +31,17 @@ impl Page {
             .map_or(Position::new(Id::NIL, 0), |block| {
                 Position::new(block.id, 0)
             });
+        let styles = Arc::clone(StyleSheet::default().resolved());
         Self {
             layout: DocumentLayout::new(
                 document.clone(),
-                StyleSheet::default().resolved().clone(),
+                Arc::clone(&styles),
                 Sheet::endless(FIRST_WIDTH),
                 FIRST_HEIGHT,
                 typesetter,
             ),
             history: History::new(document, Id::generate(), Id::generate()),
+            styles,
             selection: Selection::at(start),
             wished_x: None,
         }
@@ -45,6 +49,10 @@ impl Page {
 
     pub fn document(&self) -> &Document {
         self.history.document()
+    }
+
+    pub fn styles(&self) -> &ResolvedStyles {
+        &self.styles
     }
 
     pub fn layout(&self) -> &DocumentLayout {

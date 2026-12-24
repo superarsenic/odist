@@ -1,23 +1,42 @@
+mod area;
 mod pieces;
 
 use super::page::Page;
+use area::{Area, centre_of};
 use gpui::A11ySubtreeBuilder;
 use gpui::accesskit::{Node, NodeId, Rect, Role, TextDirection, TextPosition, TextSelection};
 use pieces::{Piece, pieces_of};
-use scribe_core::{CharOffset, Id, Position, Selection, StyleRef};
+use scribe_core::{CharOffset, Id, Position, ResolvedStyles, Selection, StyleRef};
 use scribe_layout::WrittenParagraph;
 use scribe_scene::{Point, Rectangle};
 use std::cmp::Ordering;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 use std::sync::Arc;
 
-const PARAGRAPHS_AROUND_CARET: usize = 150;
-const PARAGRAPHS_AROUND_VIEW: usize = 50;
+const PARAGRAPHS_AHEAD: usize = 150;
+const CHARACTERS_AHEAD_PER_FRAME: u32 = 3000;
 
-#[derive(Default)]
-pub struct ReadingCache(HashMap<Id, Arc<ReadParagraph>>);
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Move {
+    Directly,
+    ThroughEmptyFrame,
+}
+
+impl Move {
+    pub const OF_THIS_SYSTEM: Self = if cfg!(target_os = "linux") {
+        Self::ThroughEmptyFrame
+    } else {
+        Self::Directly
+    };
+}
+
+pub struct Reader {
+    moves: Move,
+    area: Option<Area>,
+    known: HashMap<Id, Arc<ReadParagraph>>,
+}
 
 struct ReadParagraph {
     written: Arc<WrittenParagraph>,
@@ -32,9 +51,11 @@ struct Shown {
     areas: Vec<Rectangle>,
 }
 
+#[derive(Default)]
 pub struct Reading {
     paragraphs: Vec<Shown>,
     selection: Option<TextSelection>,
+    is_unfinished: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,22 +64,33 @@ pub struct OnScreen {
     pub scale: f32,
 }
 
-impl Reading {
-    pub fn of(page: &mut Page, cache: &mut ReadingCache) -> Self {
-        let blocks = blocks_near(page);
-        let ids: Vec<Id> = blocks
-            .iter()
-            .filter_map(|index| page.document().block_at(*index))
-            .map(|block| block.id)
-            .collect();
-        let last = page.document().last_block().map(|block| block.id);
-        let mut kept = HashMap::with_capacity(ids.len());
-        let paragraphs: Vec<Shown> = ids
-            .into_iter()
-            .filter_map(|id| {
-                let is_followed = Some(id) != last;
-                let read = read_paragraph(page, cache.0.remove(&id), id, is_followed)?;
-                kept.insert(id, Arc::clone(&read));
+impl Reader {
+    pub fn new(moves: Move) -> Self {
+        Self {
+            moves,
+            area: None,
+            known: HashMap::new(),
+        }
+    }
+
+    pub fn read(&mut self, page: &mut Page) -> Reading {
+        let centre = centre_of(page);
+        let served = self
+            .area
+            .filter(|area| area.serves(page.document(), centre));
+        let area = served.unwrap_or_else(|| Area::around(page.document(), centre));
+        let left = self.area.replace(area).filter(|left| *left != area);
+        if left.is_some() && self.moves == Move::ThroughEmptyFrame {
+            return Reading {
+                is_unfinished: true,
+                ..Reading::default()
+            };
+        }
+        let range = area.range(page.document()).unwrap_or_default();
+        let paragraphs = range
+            .clone()
+            .filter_map(|index| {
+                let (id, read) = self.paragraph(page, index)?;
                 Some(Shown {
                     id,
                     heading: heading_level(page, id),
@@ -67,17 +99,61 @@ impl Reading {
                 })
             })
             .collect();
-        cache.0 = kept;
-        let mut reading = Self {
+        let mut reading = Reading {
             paragraphs,
             selection: None,
+            is_unfinished: self.prepare_ahead(page, &range),
         };
         reading.selection = reading.selection_of(page);
         reading
     }
 
+    fn prepare_ahead(&mut self, page: &mut Page, area: &Range<usize>) -> bool {
+        let count = page.document().block_count();
+        let near =
+            area.start.saturating_sub(PARAGRAPHS_AHEAD)..(area.end + PARAGRAPHS_AHEAD).min(count);
+        self.known.retain(|id, _| {
+            let index = page.document().block_index(*id);
+            index.is_some_and(|index| near.contains(&index))
+        });
+        let mut characters = 0;
+        for index in (area.end..near.end).chain((near.start..area.start).rev()) {
+            let is_known = page
+                .document()
+                .block_at(index)
+                .is_some_and(|block| self.known.contains_key(&block.id));
+            if is_known {
+                continue;
+            }
+            if characters >= CHARACTERS_AHEAD_PER_FRAME {
+                return true;
+            }
+            if let Some((_, read)) = self.paragraph(page, index) {
+                characters += read.written.layout().len().0;
+            }
+        }
+        false
+    }
+
+    fn paragraph(&mut self, page: &mut Page, index: usize) -> Option<(Id, Arc<ReadParagraph>)> {
+        let id = page.document().block_at(index)?.id;
+        let is_followed = index + 1 < page.document().block_count();
+        let read = read_paragraph(page, self.known.remove(&id), id, is_followed)?;
+        self.known.insert(id, Arc::clone(&read));
+        Some((id, read))
+    }
+}
+
+impl Reading {
+    pub fn is_unfinished(&self) -> bool {
+        self.is_unfinished
+    }
+
     fn selection_of(&self, page: &Page) -> Option<TextSelection> {
         let Selection { anchor, caret } = page.selection();
+        if !self.paragraphs.iter().any(|shown| shown.id == caret.node) {
+            return None;
+        }
         if page.composed_text().is_some() {
             let cursor = page.input_text().selected.start;
             let place = self.place(page, caret.node, |_| cursor)?;
@@ -274,24 +350,14 @@ fn line_areas(page: &mut Page, id: Id, read: &ReadParagraph) -> Vec<Rectangle> {
 }
 
 fn heading_level(page: &Page, id: Id) -> Option<usize> {
-    match page.document().node(id)?.style {
-        StyleRef::Title => Some(1),
-        style => Some(usize::from(style.heading_level())).filter(|level| *level > 0),
-    }
+    level_of(page.styles(), page.document().node(id)?.style)
 }
 
-fn blocks_near(page: &mut Page) -> BTreeSet<usize> {
-    let count = page.document().block_count();
-    let caret = page.selection().caret.node;
-    let shown = page.layout_mut().hit_test(Point { x: 0.0, y: 0.0 });
-    let around = |node: Id, distance: usize| -> Range<usize> {
-        let index = page.document().block_index(node).unwrap_or_default();
-        index.saturating_sub(distance)..(index + distance).min(count)
-    };
-    let near_view = shown.map_or(0..0, |place| around(place.node, PARAGRAPHS_AROUND_VIEW));
-    around(caret, PARAGRAPHS_AROUND_CARET)
-        .chain(near_view)
-        .collect()
+fn level_of(styles: &ResolvedStyles, style: StyleRef) -> Option<usize> {
+    match styles.built_in_base(style) {
+        StyleRef::Title => Some(1),
+        base => Some(usize::from(base.heading_level())).filter(|level| *level > 0),
+    }
 }
 
 fn around(one: Rectangle, other: Rectangle) -> Rectangle {
@@ -320,11 +386,15 @@ fn numbered(key: impl Hash) -> NodeId {
 
 #[cfg(test)]
 mod tests {
-    use super::{PARAGRAPHS_AROUND_CARET, Reading, ReadingCache, piece_id};
-    use crate::editor::{EditorView, Page};
+    use super::area::PARAGRAPHS_IN_AREA;
+    use super::{Move, Reader, Reading, level_of, piece_id};
+    use crate::editor::{EditorCommand, EditorView, Page};
     use gpui::accesskit::{ActionData, TextPosition, TextSelection};
     use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
-    use scribe_core::{CharOffset, Document, DocumentParts, Id, Node, Position, Selection, Text};
+    use scribe_core::{
+        CharOffset, Document, DocumentParts, Id, Node, Position, Selection, StyleRef, StyleSheet,
+        Text,
+    };
     use scribe_text::Typesetter;
     use std::sync::Arc;
 
@@ -342,7 +412,7 @@ mod tests {
     }
 
     fn read(page: &mut Page) -> Reading {
-        Reading::of(page, &mut ReadingCache::default())
+        Reader::new(Move::Directly).read(page)
     }
 
     #[test]
@@ -378,30 +448,149 @@ mod tests {
         assert_eq!(reading.position(&unknown), None);
     }
 
+    fn shown(reading: &Reading) -> Vec<Id> {
+        reading.paragraphs.iter().map(|shown| shown.id).collect()
+    }
+
+    fn finish(reader: &mut Reader, page: &mut Page) -> Reading {
+        loop {
+            let reading = reader.read(page);
+            if !reading.is_unfinished() {
+                return reading;
+            }
+        }
+    }
+
+    #[test]
+    fn a_short_chapter_is_read_as_a_whole() {
+        let (mut page, ids) = page(&vec!["river"; PARAGRAPHS_IN_AREA]);
+        for caret in [0, PARAGRAPHS_IN_AREA - 1] {
+            page.select(Selection::at(Position::new(ids[caret], 0)));
+            assert_eq!(shown(&read(&mut page)), ids);
+        }
+    }
+
     #[test]
     fn a_long_chapter_is_read_around_the_caret() {
+        let (mut page, ids) = page(&vec!["river"; 1000]);
+        let mut reader = Reader::new(Move::Directly);
+        for (caret, area) in [
+            (0, 0..300),
+            (199, 0..300),
+            (200, 50..350),
+            (150, 50..350),
+            (149, 0..300),
+            (999, 700..1000),
+        ] {
+            page.select(Selection::at(Position::new(ids[caret], 3)));
+            let reading = reader.read(&mut page);
+            assert_eq!(shown(&reading), ids[area]);
+            let focus = reading.selection.unwrap().focus;
+            assert_eq!(reading.position(&focus), Some(page.selection().caret));
+        }
+    }
+
+    #[test]
+    fn the_area_stays_one_piece_and_follows_the_view() {
+        let (mut page, ids) = page(&vec!["river"; 1000]);
+        let mut reader = Reader::new(Move::Directly);
+        reader.read(&mut page);
+        let end = page.layout().content_height();
+        page.layout_mut().scroll_to(end);
+        let reading = reader.read(&mut page);
+        assert_eq!(shown(&reading), ids[700..]);
+        assert_eq!(reading.selection, None);
+        page.layout_mut().scroll_to(0.0);
+        let reading = reader.read(&mut page);
+        assert_eq!(shown(&reading), ids[..300]);
+        assert!(reading.selection.is_some());
+    }
+
+    #[test]
+    fn reading_line_by_line_reaches_the_end() {
+        let (mut page, ids) = page(&vec!["The river ran straight through the city."; 1000]);
+        let mut reader = Reader::new(Move::Directly);
+        for pair in ids.windows(2) {
+            page.layout_mut()
+                .reveal(Position::new(pair[0], 0), 0.0, 0.0);
+            let area = shown(&reader.read(&mut page));
+            assert!(area.contains(&pair[1]));
+        }
+        assert_eq!(page.selection().caret, Position::new(ids[0], 0));
+    }
+
+    #[test]
+    fn a_new_paragraph_leaves_the_ends_of_the_area_alone() {
+        let (mut page, ids) = page(&vec!["river"; 1000]);
+        let mut reader = Reader::new(Move::Directly);
+        page.select(Selection::at(Position::new(ids[500], 2)));
+        let before = shown(&reader.read(&mut page));
+        page.run(EditorCommand::BreakParagraph).unwrap();
+        let after = shown(&reader.read(&mut page));
+        assert_eq!(after.len(), before.len() + 1);
+        assert_eq!((after[0], after.last()), (before[0], before.last()));
+    }
+
+    #[test]
+    fn a_selection_that_starts_outside_the_area_is_shortened() {
         let (mut page, ids) = page(&vec!["river"; 1000]);
         page.select(Selection {
             anchor: Position::new(ids[0], 2),
             caret: Position::new(ids[600], 3),
         });
-        let reading = read(&mut page);
-        let shown: Vec<Id> = reading.paragraphs.iter().map(|shown| shown.id).collect();
-        assert!(shown.contains(&ids[600 - PARAGRAPHS_AROUND_CARET]));
-        assert!(shown.len() < 450);
-        let selection = reading.selection.unwrap();
+        let selection = read(&mut page).selection.unwrap();
+        assert_eq!(selection.anchor.node, piece_id(ids[450], 0));
+        assert_eq!(selection.anchor.character_index, 0);
         assert_eq!(selection.focus.node, piece_id(ids[600], 0));
         assert_eq!(selection.focus.character_index, 3);
     }
 
     #[test]
+    fn one_empty_frame_stands_between_two_areas_where_texts_are_compared() {
+        let (mut page, ids) = page(&vec!["river"; 1000]);
+        let mut reader = Reader::new(Move::ThroughEmptyFrame);
+        assert_eq!(shown(&reader.read(&mut page)), ids[..300]);
+        page.select(Selection::at(Position::new(ids[600], 0)));
+        let between = reader.read(&mut page);
+        assert!(between.paragraphs.is_empty() && between.is_unfinished());
+        assert_eq!(shown(&reader.read(&mut page)), ids[450..750]);
+    }
+
+    #[test]
+    fn the_next_paragraphs_are_prepared_over_several_frames() {
+        let long = "The river ran straight through the city. ".repeat(10);
+        let (mut page, ids) = page(&vec![long.as_str(); 1000]);
+        let mut reader = Reader::new(Move::Directly);
+        assert!(reader.read(&mut page).is_unfinished());
+        assert!(reader.known.len() < 320);
+        finish(&mut reader, &mut page);
+        assert_eq!(reader.known.len(), 450);
+        assert!(reader.known.contains_key(&ids[449]));
+    }
+
+    #[test]
+    fn own_styles_count_as_the_heading_they_are_based_on() {
+        let mut sheet = StyleSheet::default();
+        let [verse, label] = [StyleRef::Heading(2), StyleRef::Caption].map(|base| {
+            let own = StyleRef::Custom(Id::generate());
+            assert!(sheet.change(|styles| styles.paragraphs.add(own, "Own", Some(base))));
+            own
+        });
+        let styles = sheet.resolved();
+        assert_eq!(level_of(styles, verse), Some(2));
+        assert_eq!(level_of(styles, label), None);
+        assert_eq!(level_of(styles, StyleRef::Title), Some(1));
+        assert_eq!(level_of(styles, StyleRef::Body), None);
+    }
+
+    #[test]
     fn unchanged_paragraphs_are_not_read_again() {
         let (mut page, ids) = page(&["one", "two"]);
-        let mut cache = ReadingCache::default();
-        let first = Reading::of(&mut page, &mut cache);
+        let mut reader = Reader::new(Move::Directly);
+        let first = reader.read(&mut page);
         page.select(Selection::at(Position::new(ids[1], 3)));
         page.write(None, "!").unwrap();
-        let second = Reading::of(&mut page, &mut cache);
+        let second = reader.read(&mut page);
         let same = |index: usize| {
             Arc::ptr_eq(
                 &first.paragraphs[index].read,
