@@ -1,5 +1,5 @@
 use crate::document_layout::DocumentLayout;
-use crate::palette::Palette;
+use crate::palette::{Backdrop, Palette};
 use crate::places::Shown;
 use crate::view::CARET_WIDTH;
 use crate::written::PaintChoice;
@@ -110,9 +110,11 @@ impl DocumentLayout {
         };
         self.draw_pages(&mut frame, &grid, request.palette);
         self.draw_breaks(&mut frame, &grid, request.palette);
+        self.draw_boxes(&mut frame, &grid, request.palette);
         let visible = self.visible();
         for shown in &visible {
-            write_text(&mut frame, &grid, request.palette, shown);
+            let backdrop = self.backdrop_of(shown.node, request.palette);
+            write_text(&mut frame, &grid, request.palette, &backdrop, shown);
         }
         if self.composition.is_none() {
             self.mark_matches(&mut frame, &grid, request, &visible);
@@ -183,6 +185,51 @@ impl DocumentLayout {
                     pattern: LinePattern::Dashed,
                 };
                 frame.layer_mut(Layer::HiddenBorders).lines.push(line);
+            }
+        }
+    }
+
+    fn backdrop_of(&self, node: Id, palette: &Palette) -> Backdrop {
+        let own = self.blocks.area_of(node);
+        let own = own.and_then(|area| area.room.text.color);
+        let framings = self.blocks.ancestors(node);
+        let filled = framings
+            .filter_map(|id| self.blocks.framing(id))
+            .find(|framing| framing.style.look.background.is_some());
+        palette.backdrop(filled, own)
+    }
+
+    fn draw_boxes(&self, frame: &mut Frame, grid: &PixelGrid, palette: &Palette) {
+        for shown in self.visible_boxes() {
+            let framing = shown.framing;
+            if let Some(color) = palette.box_fill(framing) {
+                let fills = shown.areas.iter().map(|area| Fill {
+                    area: grid.area(area.seen_from(self.top), self.top),
+                    color,
+                });
+                frame.layer_mut(Layer::Shading).fills.extend(fills);
+            }
+            let first = self.blocks.first_leaf(shown.id);
+            let written = first.and_then(|id| self.blocks.written(id));
+            let right_to_left = written.is_some_and(|text| text.layout().is_right_to_left());
+            let color = palette.box_line(framing);
+            let lines = shown.lines(right_to_left, 1.0 / grid.scale as f32);
+            let lines = lines.into_iter().map(|line| Fill {
+                area: grid.area(line.seen_from(self.top), self.top),
+                color,
+            });
+            frame.layer_mut(Layer::Borders).fills.extend(lines);
+            if let Some((label, area)) = shown.label() {
+                let width = label.lines().first().map_or(0.0, |line| line.width);
+                let is_moved_right =
+                    right_to_left && !label.is_right_to_left() && label.lines().len() == 1;
+                let left = if is_moved_right {
+                    area.x + area.width - width
+                } else {
+                    area.x
+                };
+                let ink = palette.backdrop(Some(framing), framing.style.look.label_color);
+                write_label(frame, grid, Layer::Text, label, (left, area.top), ink.text);
             }
         }
     }
@@ -376,21 +423,27 @@ fn fill_ranges(
     frame.layer_mut(Layer::Selection).fills.extend(fills);
 }
 
-fn write_text(frame: &mut Frame, grid: &PixelGrid, palette: &Palette, shown: &Shown) {
-    let paints: Vec<_> = std::iter::once(palette.plain())
+fn write_text(
+    frame: &mut Frame,
+    grid: &PixelGrid,
+    palette: &Palette,
+    backdrop: &Backdrop,
+    shown: &Shown,
+) {
+    let paints: Vec<_> = std::iter::once(backdrop.plain())
         .chain(
             shown
                 .written
                 .paints()
                 .iter()
-                .map(|choice: &PaintChoice| palette.paint(choice)),
+                .map(|choice: &PaintChoice| palette.paint(choice, backdrop)),
         )
         .collect();
     let paint_of = |paint: u32| {
         paints
             .get(paint as usize)
             .copied()
-            .unwrap_or_else(|| palette.plain())
+            .unwrap_or_else(|| backdrop.plain())
     };
     let layout = shown.written.layout();
     for index in shown.lines.clone() {

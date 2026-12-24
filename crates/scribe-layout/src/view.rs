@@ -125,7 +125,7 @@ impl DocumentLayout {
         }
         let path = self.blocks.path_at(top - self.sheet.top_margin())?;
         let node = self.blocks.leaf(&path)?;
-        let above = f64::from(self.blocks.above(node));
+        let above = f64::from(self.blocks.above_text(node));
         let block = self.sheet.top_margin() + self.blocks.top_at(&path) + above;
         let Some(written) = self.blocks.written(node) else {
             return Some(Anchor {
@@ -134,14 +134,14 @@ impl DocumentLayout {
                 distance: top - block,
             });
         };
-        let inside = (top - block) as f32 - written.space_before();
+        let inside = (top - block) as f32;
         let lines = written.layout().lines();
         let reached = lines.partition_point(|line| line.bottom() <= inside);
         let line = &lines[reached.min(lines.len() - 1)];
         Some(Anchor {
             node,
             offset: line.start,
-            distance: top - block - f64::from(written.space_before() + line.top),
+            distance: top - block - f64::from(line.top),
         })
     }
 
@@ -193,7 +193,8 @@ impl DocumentLayout {
     }
 
     pub fn caret_rectangle(&mut self, position: Position) -> Option<Rectangle> {
-        let left = self.paragraph(position.node)?.left();
+        self.paragraph(position.node)?;
+        let left = self.text_left(position.node);
         let caret = self.caret_in_text(position)?;
         let place = self.line_place(position.node, self.line_of_caret(position)?)?;
         let top = place.text_top - self.top;
@@ -220,7 +221,7 @@ impl DocumentLayout {
         };
         let written = self.blocks.written(node)?;
         let inside = Point {
-            x: point.x - written.left(),
+            x: point.x - self.text_left(node),
             y: (y - self.line_place(node, 0)?.text_top) as f32,
         };
         let shown = written.layout().hit_test(inside);

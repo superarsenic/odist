@@ -22,7 +22,8 @@ pub enum Movement {
 
 impl DocumentLayout {
     pub fn caret_x(&mut self, position: Position) -> Option<f32> {
-        let left = self.paragraph(position.node)?.left();
+        self.paragraph(position.node)?;
+        let left = self.text_left(position.node);
         Some(left + self.caret_in_text(position)?.x)
     }
 
@@ -148,7 +149,7 @@ impl DocumentLayout {
             line.checked_sub(1)
         };
         if let Some(next) = next {
-            return Some(hit(&written, from.node, next, x));
+            return Some(self.hit_line(&written, from.node, next, x));
         }
         let Some(node) = self.neighbour(from.node, down) else {
             let end = if down { layout.len() } else { CharOffset(0) };
@@ -160,7 +161,14 @@ impl DocumentLayout {
         } else {
             written.layout().lines().len() - 1
         };
-        Some(hit(&written, node, line, x))
+        Some(self.hit_line(&written, node, line, x))
+    }
+
+    fn hit_line(&self, written: &Arc<WrittenParagraph>, node: Id, line: usize, x: f32) -> Position {
+        let shown = written
+            .layout()
+            .hit_test_line(line, x - self.text_left(node));
+        at(written, node, shown)
     }
 
     fn page_beside(&mut self, from: Position, down: bool, x: Option<f32>) -> Option<Position> {
@@ -182,11 +190,6 @@ fn at(written: &Arc<WrittenParagraph>, node: Id, shown: CharOffset) -> Position 
         node,
         offset: written.document_offset(shown),
     }
-}
-
-fn hit(written: &Arc<WrittenParagraph>, node: Id, line: usize, x: f32) -> Position {
-    let shown = written.layout().hit_test_line(line, x - written.left());
-    at(written, node, shown)
 }
 
 fn entered(written: &Arc<WrittenParagraph>, node: Id, line: usize, forward: bool) -> Position {

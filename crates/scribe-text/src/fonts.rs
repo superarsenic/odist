@@ -1,5 +1,8 @@
 use parley::FontContext;
-use parley::fontique::{Blob, Collection, CollectionOptions, GenericFamily, SourceCache};
+use parley::fontique::{
+    Blob, Collection, CollectionOptions, FallbackKey, FamilyId, GenericFamily, Language, Script,
+    SourceCache,
+};
 use std::sync::Arc;
 
 pub const BUNDLED_SERIF: &str = "Noto Serif";
@@ -55,11 +58,41 @@ impl Fonts {
 
     #[must_use]
     pub fn with_emoji_font(mut self, file: Vec<u8>) -> Self {
+        let families = self.register(file);
+        let collection = &mut self.context.collection;
+        collection.set_generic_families(GenericFamily::Emoji, families.into_iter());
+        self
+    }
+
+    #[must_use]
+    pub fn with_font(mut self, file: Vec<u8>) -> Self {
+        self.register(file);
+        self
+    }
+
+    #[must_use]
+    pub fn with_fallback_font(mut self, file: Vec<u8>, script: [u8; 4], language: &str) -> Self {
+        let families = self.register(file);
+        let language = Language::parse(language).ok();
+        let key = FallbackKey::new(Script::from_bytes(script), language.as_ref());
+        let collection = &mut self.context.collection;
+        collection.append_fallbacks(key, families.into_iter());
+        self
+    }
+
+    pub fn read_every_family(mut self) -> usize {
+        let collection = &mut self.context.collection;
+        let families: Vec<FamilyId> = collection.family_ids().collect();
+        families
+            .into_iter()
+            .filter(|&family| collection.family(family).is_some())
+            .count()
+    }
+
+    fn register(&mut self, file: Vec<u8>) -> Vec<FamilyId> {
         let collection = &mut self.context.collection;
         let registered = collection.register_fonts(Blob::new(Arc::new(file)), None);
-        let families = registered.into_iter().map(|(family, _)| family);
-        collection.set_generic_families(GenericFamily::Emoji, families);
-        self
+        registered.into_iter().map(|(family, _)| family).collect()
     }
 
     pub fn families(&mut self) -> Vec<String> {

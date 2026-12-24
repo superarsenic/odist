@@ -12,6 +12,12 @@ fn an_emoji_font_joins_the_bundled_ones() {
 }
 
 #[test]
+fn every_family_can_be_read_ahead() {
+    assert_eq!(Fonts::new(FontSources::Bundled).read_every_family(), 4);
+    assert_eq!(fonts_with_emoji().read_every_family(), 5);
+}
+
+#[test]
 fn only_bundled_fonts_are_listed_unless_system_fonts_are_wanted() {
     let mut fonts = Fonts::new(FontSources::Bundled);
     assert_eq!(
