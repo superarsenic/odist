@@ -18,6 +18,10 @@ pub mod attribute {
     pub const LINE_SPACING_MODE: &str = "lineSpacingMode";
     pub const KEEP_WITH_NEXT: &str = "keepWithNext";
 
+    pub const COLUMN_SPAN: &str = "colspan";
+    pub const ROW_SPAN: &str = "rowspan";
+    pub const COLUMN_WIDTHS: &str = "widths";
+
     pub const PARAGRAPH_FORMAT: [&str; 8] = [
         SPACE_BEFORE,
         SPACE_AFTER,

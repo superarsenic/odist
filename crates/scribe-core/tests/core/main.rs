@@ -9,4 +9,5 @@ mod random_edit;
 mod sample;
 mod settling;
 mod structure;
+mod table;
 mod walk;

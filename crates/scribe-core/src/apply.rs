@@ -2,7 +2,7 @@ use crate::structure::{Depth, may_hold};
 use crate::text::merged;
 use crate::{
     Annotation, ApplyError, CharOffset, Content, Document, Id, MarkRun, Node, NodeKind, Operation,
-    Place, Text, Transaction,
+    Place, Text, Transaction, attribute,
 };
 use serde_json::Value;
 use std::sync::Arc;
@@ -38,7 +38,7 @@ impl Document {
             })
     }
 
-    fn performing(self, operation: &Operation) -> Result<Self, ApplyError> {
+    fn performing(mut self, operation: &Operation) -> Result<Self, ApplyError> {
         match operation {
             Operation::InsertText { node, offset, text } => {
                 self.inserting_text(*node, *offset, text)
@@ -83,12 +83,17 @@ impl Document {
                 name,
                 from,
                 to,
-            } => self.editing(*node, |node| {
-                check_name(name)?;
-                check_change(node.attributes.get(name), from.as_ref(), to.as_ref())?;
-                node.attributes = node.attributes.with(name, to.clone());
-                Ok(())
-            }),
+            } => {
+                if matches!(&**name, attribute::COLUMN_SPAN | attribute::ROW_SPAN) {
+                    self.tables = Arc::default();
+                }
+                self.editing(*node, |node| {
+                    check_name(name)?;
+                    check_change(node.attributes.get(name), from.as_ref(), to.as_ref())?;
+                    node.attributes = node.attributes.with(name, to.clone());
+                    Ok(())
+                })
+            }
             Operation::SetDetail { name, from, to } => {
                 self.setting_detail(name, from.as_ref(), to.as_ref())
             }
@@ -371,10 +376,13 @@ impl Document {
             self.roots = children;
             return self;
         };
-        if let Some(node) = self.node(id) {
+        if let Some(node) = self.node(id).cloned() {
+            if matches!(node.kind, NodeKind::Table | NodeKind::Row) {
+                self.tables = Arc::default();
+            }
             let changed = Node {
                 content: Content::Children(children),
-                ..Node::clone(node)
+                ..Node::clone(&node)
             };
             self.nodes.insert_mut(id, Arc::new(changed));
         }

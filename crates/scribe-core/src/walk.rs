@@ -239,6 +239,18 @@ impl Document {
         if !self.holds_selection(selection) {
             return Vec::new();
         }
+        let cells = self.selected_cells(selection);
+        if !cells.is_empty() {
+            return cells
+                .iter()
+                .flat_map(|cell| self.blocks_within(cell.id))
+                .map(|node| Span {
+                    node: node.id,
+                    from: CharOffset(0),
+                    to: CharOffset(node.text_length()),
+                })
+                .collect();
+        }
         let (start, end) = self.ordered(selection);
         self.blocks_between(start.node, end.node)
             .map(|node| Span {

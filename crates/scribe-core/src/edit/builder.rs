@@ -250,8 +250,19 @@ impl Builder {
     }
 
     pub(super) fn delete_selected(&mut self) -> Position {
-        let (start, end) = self.document.ordered(self.selection);
-        self.delete_range(start, end)
+        let cells = self.document.selected_cells(self.selection);
+        let Some(front) = cells.first().map(|cell| cell.id) else {
+            let (start, end) = self.document.ordered(self.selection);
+            return self.delete_range(start, end);
+        };
+        for cell in &cells {
+            let held = self.document.blocks_within(cell.id);
+            let blocks: Vec<Id> = held.map(|node| node.id).collect();
+            self.remove_whole(&blocks);
+        }
+        self.document
+            .first_block_within(front)
+            .map_or(self.selection.caret, |node| Position::new(node.id, 0))
     }
 
     pub(super) fn delete_range(&mut self, start: Position, end: Position) -> Position {
