@@ -2,7 +2,7 @@ use crate::assets::Assets;
 use crate::borders;
 use crate::editor;
 use crate::theme::{PALETTES, Theme};
-use gpui::{App, Application, Result};
+use gpui::{App, Application, Result, Window};
 use std::borrow::Cow;
 
 pub const FALLBACK_FONT: &str = "Noto Sans";
@@ -30,4 +30,8 @@ pub fn prepare(cx: &mut App) -> Result<()> {
     borders::bind_keys(cx);
     editor::bind_keys(cx);
     Ok(())
+}
+
+pub fn after_first_frame(window: &Window, act: impl FnOnce(&mut App) + 'static) {
+    window.on_next_frame(|window, _| window.on_next_frame(|_, cx| act(cx)));
 }

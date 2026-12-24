@@ -1,7 +1,7 @@
 use super::commands::{EDITOR_CONTEXT, command_called};
 use super::layout_pool::LayoutPool;
 use super::page::Page;
-use super::reading::{OnScreen, Reading, ReadingCache};
+use super::reading::{OnScreen, Places, Reader, Reading};
 use crate::commands::Run;
 use crate::theme::Theme;
 use gpui::accesskit::{ActionData, TextSelection};
@@ -40,7 +40,7 @@ pub struct EditorView {
     accepted: Option<Accepted>,
     is_caret_shown: bool,
     blinking: Option<Task<()>>,
-    reading_cache: ReadingCache,
+    reader: Reader,
     reading: Rc<RefCell<Option<(Reading, OnScreen)>>>,
     _focus_changes: [Subscription; 2],
 }
@@ -65,7 +65,7 @@ impl EditorView {
             accepted: None,
             is_caret_shown: true,
             blinking: None,
-            reading_cache: ReadingCache::default(),
+            reader: Reader::new(Places::OF_THIS_SYSTEM),
             reading: Rc::default(),
             _focus_changes: focus_changes,
         }
@@ -144,7 +144,11 @@ impl EditorView {
     }
 
     fn origin(&self) -> Point {
-        let margin = (f32::from(self.bounds.size.width) - self.column_width()) / 2.0;
+        let width = f32::from(self.bounds.size.width);
+        let margin = match self.page.paper() {
+            Some(paper) => (width - paper.width) / 2.0 + paper.margin_left,
+            None => (width - self.column_width()) / 2.0,
+        };
         Point { x: margin, y: 0.0 }
     }
 
@@ -213,12 +217,15 @@ impl EditorView {
     fn read_aloud(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let reading = window
             .is_a11y_active()
-            .then(|| Reading::of(&mut self.page, &mut self.reading_cache));
+            .then(|| self.reader.read(&mut self.page));
         for (node, position) in reading.iter().flat_map(Reading::starts) {
             let view = cx.weak_entity();
             window.on_a11y_action(node, AccessibleAction::ScrollIntoView, move |_, _, cx| {
                 let _ = view.update(cx, |view, cx| view.scroll_to(position, cx));
             });
+        }
+        if reading.as_ref().is_some_and(Reading::is_unfinished) {
+            cx.on_next_frame(window, |_, _, cx| cx.notify());
         }
         let on_screen = self.on_screen(window);
         self.reading
