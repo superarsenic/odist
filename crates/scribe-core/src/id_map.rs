@@ -4,6 +4,8 @@ use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::sync::{Arc, OnceLock};
 
+const MIXER: u64 = 0x9E37_79B9_7F4A_7C15;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Seed {
     first: u64,
@@ -61,15 +63,17 @@ impl Hasher for IdHasher {
 
     fn write_u128(&mut self, word: u128) {
         let [low, high] = halves(word);
-        let product =
-            u128::from(low ^ self.seed.first) * u128::from(high ^ self.seed.second ^ self.hash);
-        let [low, high] = halves(product);
-        self.hash = low ^ high;
+        self.hash = folded_product(low ^ self.seed.first, high ^ self.seed.second ^ self.hash);
     }
 
     fn finish(&self) -> u64 {
-        self.hash
+        folded_product(self.hash ^ self.seed.first, MIXER)
     }
+}
+
+fn folded_product(one: u64, other: u64) -> u64 {
+    let [low, high] = halves(u128::from(one) * u128::from(other));
+    low ^ high
 }
 
 fn halves(word: u128) -> [u64; 2] {
@@ -85,7 +89,7 @@ mod tests {
     use super::{IdBuildHasher, Seed, SharedIdMap};
     use crate::{Annotation, Document, Id, Node, StructureError, Text};
     use std::collections::HashSet;
-    use std::hash::BuildHasher;
+    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
     use std::sync::Arc;
 
     const COUNT: u64 = 4096;
@@ -120,6 +124,20 @@ mod tests {
         assert_eq!(distinct(ids.iter().map(|id| unseeded.hash_one(id))), 1);
         assert_spread(&seeded(0x243F_6A88_85A3_08D3, 0x1319_8A2E_0370_7344), &ids);
         assert_spread(&IdBuildHasher::default(), &ids);
+    }
+
+    #[test]
+    fn ids_spread_out_under_every_seed() {
+        const SEEDS: u64 = 200;
+        let ids: Vec<Id> = (0..COUNT)
+            .map(|number| Id::from_bytes((u128::from(number) << u64::BITS).to_le_bytes()))
+            .collect();
+        let number = |index: u64| BuildHasherDefault::<DefaultHasher>::default().hash_one(index);
+        for seed in 0..SEEDS {
+            assert_spread(&seeded(number(2 * seed), number(2 * seed + 1)), &ids);
+        }
+        assert_spread(&seeded(1 << 63, 0), &ids);
+        assert_spread(&seeded(1, 0), &ids);
     }
 
     #[test]
