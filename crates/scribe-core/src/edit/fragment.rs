@@ -1,7 +1,6 @@
 use super::builder::{Builder, attributes_of_the_next_paragraph, known_attributes};
 use super::copying::{Copying, without_annotations};
 use super::removal::is_block_group;
-use super::settling::settled;
 use super::table_cells::paste_cells;
 use crate::{
     AnnotationSet, CellArea, CharOffset, Content, Document, DocumentParts, Id, Node, NodeKind,
@@ -118,14 +117,14 @@ impl<'a> CopiedNodes<'a> {
             attributes: node.attributes.with(attribute::COLUMN_WIDTHS, widths),
             ..without_children(node, None)
         });
-        for row in area.top..=area.bottom {
-            let row_id = table.row_id(row).filter(|_| filled.contains(&row));
-            let Some(row_node) = row_id.and_then(|id| document.node(id)) else {
+        for cells in cells.chunk_by(|one, next| one.place.row == next.place.row) {
+            let row = cells.first().and_then(|cell| table.row_id(cell.place.row));
+            let Some(row_node) = row.and_then(|id| document.node(id)) else {
                 continue;
             };
             self.nodes
                 .push(without_children(row_node, Some(table.id())));
-            for cell in cells.iter().filter(|cell| cell.place.row == row) {
+            for cell in cells {
                 let Some(node) = document.node(cell.id) else {
                     continue;
                 };
@@ -133,9 +132,18 @@ impl<'a> CopiedNodes<'a> {
                 let span = covered.filter(|row| filled.contains(row)).count();
                 let first = self.nodes.len();
                 self.add_tree(node, Some(row_node.id));
-                if let Some(copy) = self.nodes.get_mut(first).filter(|_| span < cell.row_span) {
-                    let value = (span > 1).then(|| span.into());
-                    copy.attributes = copy.attributes.with(attribute::ROW_SPAN, value);
+                let Some(copy) = self.nodes.get_mut(first) else {
+                    continue;
+                };
+                let spans = [
+                    (attribute::ROW_SPAN, span),
+                    (attribute::COLUMN_SPAN, cell.column_span),
+                ];
+                for (name, span) in spans {
+                    if copy.stored_span(name) != span {
+                        let value = (span > 1).then(|| span.into());
+                        copy.attributes = copy.attributes.with(name, value);
+                    }
                 }
             }
         }
@@ -309,7 +317,7 @@ fn paste_blocks_of(
         paste_blocks(&mut builder, &mut copying, caret, fragment, roots)
     };
     paste_notes(&mut builder, copying, fragment);
-    settled(document, builder.finish(UndoGrouping::Separate, end))
+    builder.finish(UndoGrouping::Separate, end)
 }
 
 fn kind_of(fragment: &Document, id: Option<&Id>) -> Option<NodeKind> {

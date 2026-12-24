@@ -34,7 +34,7 @@ const TYPED_PARAGRAPH: usize = 1;
 const WORDS: &str = "the river ran straight through a city of salt and “bridge” keepers, \
     efficient office staff ought to fly quietly at night — 1,234 lanterns went out one after \
     another. Nobody remembers why; only that it came? Съешь же ещё этих мягких французских \
-    булок, выпей чаю! Příliš žluťoučký kůň úpěl; Zażółć gęślą jaźń. 😀 🐉 🎲 Quartz jumps vexed \
+    булок, выпей чаю! Příliš žluťoučký kůň úpěl; Zażółć gęślą jaźń. Quartz jumps vexed \
     by Dwarves (page 56) & Kings: 78% of 90 GOLD";
 
 const TEXT_SIZE: f32 = 15.0;

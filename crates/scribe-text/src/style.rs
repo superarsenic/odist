@@ -34,6 +34,7 @@ pub struct SpanStyle {
     pub size: Option<f32>,
     pub letter_spacing: Option<f32>,
     pub object: Option<ObjectBox>,
+    pub language: Option<Arc<str>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

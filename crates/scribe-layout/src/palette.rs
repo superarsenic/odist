@@ -1,3 +1,4 @@
+use crate::boxes::Framing;
 use crate::written::PaintChoice;
 use scribe_core::{ColorChoice, NamedColor, Rgb};
 use scribe_scene::Color;
@@ -6,6 +7,7 @@ use scribe_text::Paint;
 const READABLE_CONTRAST: f32 = 4.5;
 const DARK_PAGE_LUMINANCE: f32 = 0.2;
 const HIGHLIGHT_ON_DARK_PAGES: f32 = 0.32;
+const BOX_FILL_STRENGTH: f32 = 0.13;
 const LIGHTENING_STEPS: u8 = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -18,14 +20,58 @@ pub struct Palette {
     pub line_numbers: Color,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Backdrop {
+    pub(crate) color: Color,
+    pub(crate) text: Color,
+}
+
+impl Backdrop {
+    pub(crate) fn plain(&self) -> Paint {
+        Paint {
+            text: self.text,
+            highlight: None,
+        }
+    }
+}
+
 impl Palette {
-    pub(crate) fn paint(&self, choice: &PaintChoice) -> Paint {
+    pub(crate) fn backdrop(&self, framing: Option<&Framing>, own: Option<ColorChoice>) -> Backdrop {
+        let fill = framing.and_then(|framing| self.box_fill(framing));
+        let color = fill.unwrap_or(self.page);
+        let is_exact = framing.is_some_and(|framing| {
+            let background = framing.style.look.background;
+            matches!(background, Some(ColorChoice::Exact(_))) && !framing.has_own_color
+        });
+        let usual = if is_exact {
+            readable_on(color, self.text, self.page)
+        } else {
+            self.text
+        };
+        Backdrop {
+            color,
+            text: own.map_or(usual, |own| ink(own, color)),
+        }
+    }
+
+    pub(crate) fn box_fill(&self, framing: &Framing) -> Option<Color> {
+        match framing.style.look.background? {
+            ColorChoice::Exact(exact) if !framing.has_own_color => Some(color_of(exact)),
+            choice => Some(blended(self.page, hue(choice), BOX_FILL_STRENGTH)),
+        }
+    }
+
+    pub(crate) fn box_line(&self, framing: &Framing) -> Color {
+        framing.style.look.edge_color.map_or(self.text, hue)
+    }
+
+    pub(crate) fn paint(&self, choice: &PaintChoice, backdrop: &Backdrop) -> Paint {
         let highlight = choice.highlight.map(|choice| self.highlight(choice));
-        let background = highlight.unwrap_or(self.page);
+        let background = highlight.unwrap_or(backdrop.color);
         let link = choice.link.then_some(ColorChoice::Named(NamedColor::Blue));
         let plain = match highlight {
             Some(highlight) => readable_on(highlight, self.text, self.page),
-            None => self.text,
+            None => backdrop.text,
         };
         Paint {
             text: choice
@@ -33,13 +79,6 @@ impl Palette {
                 .or(link)
                 .map_or(plain, |choice| ink(choice, background)),
             highlight,
-        }
-    }
-
-    pub(crate) fn plain(&self) -> Paint {
-        Paint {
-            text: self.text,
-            highlight: None,
         }
     }
 
@@ -55,6 +94,22 @@ impl Palette {
             printed
         }
     }
+}
+
+fn hue(choice: ColorChoice) -> Color {
+    let name = match choice {
+        ColorChoice::Exact(exact) => return color_of(exact),
+        ColorChoice::Named(name) => name,
+    };
+    from_code(match name {
+        NamedColor::Grey => 0x888888,
+        NamedColor::Red => 0xE03E3E,
+        NamedColor::Orange => 0xE8863A,
+        NamedColor::Yellow => 0xE0C030,
+        NamedColor::Green => 0x3FA650,
+        NamedColor::Blue => 0x3B82E0,
+        NamedColor::Purple => 0x9A5FD0,
+    })
 }
 
 fn ink(choice: ColorChoice, background: Color) -> Color {
@@ -184,7 +239,7 @@ mod tests {
                 ..PaintChoice::default()
             };
             for palette in [light, dark] {
-                let shown = palette.paint(&choice).text;
+                let shown = palette.paint(&choice, &palette.backdrop(None, None)).text;
                 assert!(contrast(shown, palette.page) >= READABLE_CONTRAST);
             }
         }
@@ -201,11 +256,17 @@ mod tests {
             ..PaintChoice::default()
         };
         let dark = palette(Color::BLACK, Color::WHITE);
-        assert_eq!(dark.paint(&highlighted).text, Color::BLACK);
+        assert_eq!(
+            dark.paint(&highlighted, &dark.backdrop(None, None)).text,
+            Color::BLACK
+        );
         let link = PaintChoice {
             link: true,
             ..PaintChoice::default()
         };
-        assert_ne!(dark.paint(&link).text, Color::WHITE);
+        assert_ne!(
+            dark.paint(&link, &dark.backdrop(None, None)).text,
+            Color::WHITE
+        );
     }
 }

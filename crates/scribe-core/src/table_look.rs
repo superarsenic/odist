@@ -356,7 +356,7 @@ impl Document {
             shown: node.map(|node| node.shown_parts()).unwrap_or_default(),
             preset: node.and_then(|node| node.border_preset()),
             padding: node.and_then(|node| node.own_padding()).unwrap_or_default(),
-            header_rows: self.header_row_count(table),
+            header_rows: table.header_row_count(),
         }
     }
 }

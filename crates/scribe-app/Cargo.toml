@@ -12,7 +12,11 @@ workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 gpui-component.workspace = true
+scribe-core.workspace = true
+scribe-layout.workspace = true
 scribe-render.workspace = true
+scribe-scene.workspace = true
+scribe-text.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

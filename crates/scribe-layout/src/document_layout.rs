@@ -45,7 +45,7 @@ impl DocumentLayout {
     ) -> Self {
         let mut layout = Self {
             document,
-            blocks: Blocks::default(),
+            blocks: Blocks::new(typesetter.clone()),
             sheet,
             composition: None,
             anchor: None,
@@ -206,8 +206,8 @@ impl DocumentLayout {
             });
         let (settings, typesetter) = (&self.settings, &mut self.typesetter);
         self.blocks
-            .lay_out(id, likely_index, settings, |node, width| {
-                written_by(typesetter, settings, (node, width), insertion)
+            .lay_out(id, likely_index, settings, |node, room| {
+                written_by(typesetter, settings, (node, room), insertion)
             });
         self.laid_out += 1;
     }
@@ -267,11 +267,13 @@ impl DocumentLayout {
             .blocks
             .stale_leaves()
             .filter(|(_, id, _)| !self.background.is_ordered(*id) && Some(*id) != composed_in)
-            .map(|(index, id, node)| Order {
-                id,
-                index,
-                width: self.blocks.width_of(id),
-                node: node.clone(),
+            .filter_map(|(index, id, node)| {
+                Some(Order {
+                    id,
+                    index,
+                    room: self.blocks.area_of(id)?.room.clone(),
+                    node: node.clone(),
+                })
             })
             .collect();
         self.background.order(orders, &self.settings, pool, wake);

@@ -1,5 +1,6 @@
 use crate::assets::Assets;
 use crate::borders;
+use crate::editor;
 use crate::theme::{PALETTES, Theme};
 use gpui::{App, Application, Result};
 use std::borrow::Cow;
@@ -27,5 +28,6 @@ pub fn prepare(cx: &mut App) -> Result<()> {
     gpui_component::init(cx);
     Theme::new(&PALETTES[0], true).apply(cx);
     borders::bind_keys(cx);
+    editor::bind_keys(cx);
     Ok(())
 }

@@ -18,29 +18,40 @@ const CHARACTERS: [char; 12] = [
 const LIGATURES: [&str; 5] = ["1️⃣", "❤️", "🇫🇮", "👍🏽", "👩‍👩‍👧‍👦"];
 const GLYPH_COUNT: usize = 1 + CHARACTERS.len() + LIGATURES.len();
 const UNITS_PER_EM: u16 = 1000;
-const FAR_TALLER_THAN_TEXT: u16 = 3000;
-const FAR_DEEPER_THAN_TEXT: i16 = -2000;
+const TALL: [i16; 2] = [3000, -2000];
 
 type Table = (&'static [u8; 4], Vec<u8>);
 
 pub fn emoji_font() -> Vec<u8> {
+    let mut tables = tables(FAMILY_NAME, &CHARACTERS, GLYPH_COUNT, TALL);
+    tables.insert(0, (b"GSUB", ligature_substitution()));
+    assemble(&tables)
+}
+
+pub fn text_font(name: &str, characters: &str) -> Vec<u8> {
+    let mut characters: Vec<char> = characters.chars().collect();
+    characters.sort_unstable();
+    characters.dedup();
+    assemble(&tables(name, &characters, 1 + characters.len(), TALL))
+}
+
+fn tables(name: &str, characters: &[char], glyphs: usize, height: [i16; 2]) -> Vec<Table> {
     let outline = square();
-    let offsets: Vec<u32> = (0..=GLYPH_COUNT)
+    let offsets: Vec<u32> = (0..=glyphs)
         .map(|glyph| long(glyph * outline.len()))
         .collect();
-    assemble(&[
-        (b"GSUB", ligature_substitution()),
+    vec![
         (b"OS/2", weight_and_width()),
-        (b"cmap", character_map()),
-        (b"glyf", outline.repeat(GLYPH_COUNT)),
+        (b"cmap", character_map(characters)),
+        (b"glyf", outline.repeat(glyphs)),
         (b"head", head()),
-        (b"hhea", hhea()),
-        (b"hmtx", words(&[ADVANCE, 0]).repeat(GLYPH_COUNT)),
+        (b"hhea", hhea(glyphs, height)),
+        (b"hmtx", words(&[ADVANCE, 0]).repeat(glyphs)),
         (b"loca", longs(&offsets)),
-        (b"maxp", maxp()),
-        (b"name", names()),
+        (b"maxp", maxp(glyphs)),
+        (b"name", names(name)),
         (b"post", [longs(&[0x0003_0000]), vec![0; 28]].concat()),
-    ])
+    ]
 }
 
 fn word(value: usize) -> u16 {
@@ -85,20 +96,20 @@ fn square() -> Vec<u8> {
     glyph
 }
 
-fn character_map() -> Vec<u8> {
+fn character_map(characters: &[char]) -> Vec<u8> {
     const SUBTABLE_AT: u32 = 12;
-    let groups: Vec<u32> = CHARACTERS
-        .iter()
-        .flat_map(|&character| {
+    let groups: Vec<u32> = (1..)
+        .zip(characters)
+        .flat_map(|(glyph, &character)| {
             let code = u32::from(character);
-            [code, code, u32::from(glyph_of(character))]
+            [code, code, glyph]
         })
         .collect();
     [
         words(&[0, 1, 3, 10]),
         longs(&[SUBTABLE_AT]),
         words(&[12, 0]),
-        longs(&[long(16 + 4 * groups.len()), 0, long(CHARACTERS.len())]),
+        longs(&[long(16 + 4 * groups.len()), 0, long(characters.len())]),
         longs(&groups),
     ]
     .concat()
@@ -156,19 +167,19 @@ fn head() -> Vec<u8> {
     .concat()
 }
 
-fn hhea() -> Vec<u8> {
+fn hhea(glyphs: usize, height: [i16; 2]) -> Vec<u8> {
     [
-        words(&[1, 0, FAR_TALLER_THAN_TEXT]),
-        signed(&[FAR_DEEPER_THAN_TEXT]),
+        words(&[1, 0]),
+        signed(&height),
         words(&[0, ADVANCE]),
         vec![0; 22],
-        words(&[word(GLYPH_COUNT)]),
+        words(&[word(glyphs)]),
     ]
     .concat()
 }
 
-fn maxp() -> Vec<u8> {
-    let mut table = words(&[1, 0, word(GLYPH_COUNT), 4, 1, 0, 0, 1]);
+fn maxp(glyphs: usize) -> Vec<u8> {
+    let mut table = words(&[1, 0, word(glyphs), 4, 1, 0, 0, 1]);
     table.resize(32, 0);
     table
 }
@@ -179,11 +190,11 @@ fn weight_and_width() -> Vec<u8> {
     table
 }
 
-fn names() -> Vec<u8> {
+fn names(name: &str) -> Vec<u8> {
     const FAMILY: u16 = 1;
     const STRINGS_AT: u16 = 18;
     const ENGLISH: u16 = 0x0409;
-    let family: Vec<u16> = FAMILY_NAME.encode_utf16().collect();
+    let family: Vec<u16> = name.encode_utf16().collect();
     [
         words(&[0, 1, STRINGS_AT, 3, 1, ENGLISH, FAMILY]),
         words(&[word(2 * family.len()), 0]),

@@ -1,3 +1,4 @@
+use crate::formula::assert_calculated;
 use crate::numbers::assert_followed;
 use crate::sample::{at, comment, everything, paragraph};
 use crate::settling::assert_settled;
@@ -11,6 +12,15 @@ use scribe_core::{
 use std::sync::Arc;
 
 const LARGE_DOCUMENT: usize = 300;
+
+const FORMULAS: [&str; 6] = [
+    "SUM(A1:B2)*2",
+    "A1+1/3",
+    "SUM(ABOVE)",
+    "SUM(RIGHT)",
+    "B1+A2",
+    "",
+];
 
 type Choice = [u32; 6];
 
@@ -28,7 +38,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 37 {
+    match kind % 42 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -62,6 +72,11 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
             edit::set_attribute(document, range, attribute::LIST, Some(&number))
         }
         23 | 24 => paste_copy(document, range, caret, choice),
+        37 => edit::sum_cells(document, caret),
+        38 => edit::set_formula(document, caret, FORMULAS[detail as usize % FORMULAS.len()]),
+        39 => edit::insert_text(document, caret, "7"),
+        40 => edit::insert_text(document, caret, "1,5"),
+        41 => edit::insert_footnote(document, caret, &Marks::default()),
         35 | 36 => stretch_cell(document, caret, detail),
         30 => edit::insert_table_row(document, caret, side_of(detail)),
         31 => edit::insert_table_column(document, caret, side_of(detail)),
@@ -203,6 +218,7 @@ proptest! {
             let transaction = entry.transaction;
             assert_followed(&before, history.document(), &mut numbers, &transaction);
             assert_captions_in_order(history.document());
+            assert_calculated(history.document());
             watched = watched.and_then(|position| transaction.map_position(position, Bias::After));
             let caret = transaction.selection_after;
             let document = history.document();

@@ -2,6 +2,7 @@
 
 mod background;
 mod blocks;
+mod boxes;
 mod changes;
 mod document_layout;
 mod flow;
