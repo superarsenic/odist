@@ -1,0 +1,10 @@
+/target/
+/dist/
+/build/
+/.cache/
+compile_commands.json
+*.user
+.DS_Store
+*.scribe-wal
+*.scribe-shm
+*.pending-snap
