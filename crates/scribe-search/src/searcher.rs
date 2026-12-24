@@ -1,5 +1,6 @@
 use crate::touched::Touched;
 use crate::{CharRange, Pattern, SearchError};
+use scribe_core::edit::TextReplacement;
 use scribe_core::{Document, Id, Node, Position, Selection, Text, Transaction};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -25,13 +26,6 @@ impl Match {
             caret: at(self.range.end),
         }
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TextReplacement {
-    pub node: Id,
-    pub range: CharRange,
-    pub text: String,
 }
 
 type Ranges = Arc<[CharRange]>;
@@ -184,7 +178,8 @@ impl DocumentSearcher {
             .into_iter()
             .map(|change| TextReplacement {
                 node,
-                range: change.range,
+                from: change.range.start,
+                to: change.range.end,
                 text: change.text,
             })
             .collect())
@@ -286,12 +281,13 @@ fn text_of(block: &Node) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::{DocumentSearcher, TextReplacement};
+    use super::DocumentSearcher;
     use crate::sample::{
         at, document_from, document_of, paragraph, rewritten, started_with, with_text,
     };
     use crate::{Options, Pattern, SearchError};
     use proptest::prelude::*;
+    use scribe_core::edit::{self, TextReplacement};
     use scribe_core::{Content, Document, Node, NodeKind, Selection};
 
     const REGEX: Options = Options {
@@ -308,16 +304,12 @@ mod tests {
     }
 
     fn texts_after(document: &Document, replacements: &[TextReplacement]) -> Vec<String> {
-        document
+        let caret = Selection::at(at(document, 0, 0));
+        let transaction = edit::replace_text(document, caret, replacements);
+        let after = document.apply(&transaction).unwrap();
+        after
             .blocks()
-            .map(|block| {
-                let mut text: Vec<char> = block.text().unwrap().as_str().chars().collect();
-                for change in replacements.iter().rev().filter(|c| c.node == block.id) {
-                    let range = change.range.start.0 as usize..change.range.end.0 as usize;
-                    text.splice(range, change.text.chars());
-                }
-                text.into_iter().collect()
-            })
+            .map(|block| block.text().unwrap().as_str().to_owned())
             .collect()
     }
 

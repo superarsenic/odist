@@ -12,4 +12,4 @@ mod touched;
 pub use counter::{TextCounter, TextCounts};
 pub use error::SearchError;
 pub use pattern::{CharRange, Options, Pattern, Replacement};
-pub use searcher::{DocumentSearcher, Match, TextReplacement};
+pub use searcher::{DocumentSearcher, Match};
