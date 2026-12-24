@@ -300,10 +300,11 @@ fn quote(text: &str) -> String {
 fn escaped_path(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     for letter in path.chars() {
-        if matches!(letter, '<' | '>' | '\\') {
-            out.push('\\');
+        match letter {
+            '<' | '>' | '\\' => out.extend(['\\', letter]),
+            '%' => out += "%25",
+            _ => out.push(letter),
         }
-        out.push(letter);
     }
     out
 }

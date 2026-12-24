@@ -6,7 +6,7 @@ mod notes;
 mod paragraph;
 mod reader;
 
-use crate::{ImportError, Picture};
+use crate::{ImagePath, ImportError, Picture};
 use reader::Reader;
 use scribe_core::Document;
 
@@ -22,7 +22,7 @@ pub struct MarkdownImport {
 
 pub fn from_markdown(
     markdown: &[u8],
-    find_image: &mut dyn FnMut(&str) -> Option<Picture>,
+    find_image: &mut dyn FnMut(&ImagePath) -> Option<Picture>,
 ) -> Result<MarkdownImport, ImportError> {
     if markdown.len() > MAX_MARKDOWN_BYTES {
         return Err(ImportError::TooLarge);

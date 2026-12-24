@@ -7,8 +7,8 @@ use scribe_core::{
     Node, NodeKind, Numbers, OBJECT_CHARACTER, StyleRef, StyleSheet, attribute,
 };
 use scribe_interchange::{
-    Assets, DEFAULT_IMAGE_FOLDER, ImportError, MarkdownImport, Picture, from_json, from_markdown,
-    to_json, to_markdown,
+    Asset, Assets, DEFAULT_IMAGE_FOLDER, ImagePath, ImportError, MarkdownImport, Picture,
+    from_json, from_markdown, to_json, to_markdown,
 };
 
 fn import(markdown: &str) -> MarkdownImport {
@@ -19,8 +19,8 @@ fn read(markdown: &str) -> Document {
     import(markdown).document
 }
 
-fn picture(address: &str) -> Option<Picture> {
-    address.starts_with("images/").then(|| Picture {
+fn picture(path: &ImagePath) -> Option<Picture> {
+    path.as_str().starts_with("images/").then(|| Picture {
         asset: "a".repeat(64),
         pixel_width: 40,
         pixel_height: 20,
@@ -328,6 +328,46 @@ fn images_are_found_by_their_address_and_others_leave_their_description() {
 }
 
 #[test]
+fn only_paths_below_the_file_are_looked_up() {
+    let mut asked = Vec::new();
+    let markdown = "![](a%20b.png) ![](../up.png) ![](C:/c.png) ![](%5C%5Cserver/d.png)";
+    let import = from_markdown(markdown.as_bytes(), &mut |path| {
+        asked.push(path.to_string());
+        None
+    });
+    assert_eq!(asked, ["a b.png"]);
+    assert_eq!(
+        import.unwrap().missing_images,
+        ["a%20b.png", "../up.png", "C:/c.png", "%5C%5Cserver/d.png"]
+    );
+}
+
+#[test]
+fn a_folder_with_a_percent_sign_is_found_again() {
+    let asset = Asset::image("image/png", b"foobar").unwrap();
+    let id = asset.id();
+    let picture = Picture {
+        asset: id.clone(),
+        pixel_width: 1,
+        pixel_height: 1,
+        description: String::new(),
+    };
+    let written = to_markdown(
+        &build(vec![picture.to_block()]),
+        &StyleSheet::default(),
+        &Assets::from([(id, asset)]),
+        "50%20off",
+    );
+    let mut asked = Vec::new();
+    from_markdown(written.as_bytes(), &mut |path| {
+        asked.push(path.to_string());
+        None
+    })
+    .unwrap();
+    assert!(asked[0].starts_with("50%20off/"), "{asked:?}");
+}
+
+#[test]
 fn marks_beyond_the_hundredth_open_one_are_left_out() {
     for (open, is_italic) in [(99, true), (100, false)] {
         let document = read(&format!("{}<i>x", "<b>".repeat(open)));
@@ -341,8 +381,8 @@ fn marks_beyond_the_hundredth_open_one_are_left_out() {
 
 #[test]
 fn a_damaged_picture_counts_as_missing() {
-    let mut damaged = |address: &str| {
-        let found = picture(address)?;
+    let mut damaged = |path: &ImagePath| {
+        let found = picture(path)?;
         Some(Picture {
             pixel_width: 0,
             ..found
