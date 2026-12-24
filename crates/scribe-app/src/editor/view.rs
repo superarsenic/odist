@@ -1,13 +1,15 @@
 use super::commands::{EDITOR_CONTEXT, command_called};
 use super::layout_pool::LayoutPool;
 use super::page::Page;
+use super::reading::{OnScreen, Reading, ReadingCache};
 use crate::commands::Run;
 use crate::theme::Theme;
+use gpui::accesskit::{ActionData, TextSelection};
 use gpui::{
-    App, Bounds, Context, CursorStyle, ElementInputHandler, FocusHandle, Focusable, Hsla,
-    InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, Pixels, Render, Rgba, ScrollEvent, Styled, Subscription, Task, Window, canvas,
-    div, point, px, size,
+    AccessibleAction, App, Bounds, Context, CursorStyle, ElementInputHandler, Entity, FocusHandle,
+    Focusable, Hsla, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Pixels, Render, Rgba, Role, ScrollEvent,
+    StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, point, px, size,
 };
 use scribe_core::{ApplyError, Position, Selection};
 use scribe_layout::{Caret, CaretShape, FrameRequest, Overlays, Palette};
@@ -38,6 +40,8 @@ pub struct EditorView {
     accepted: Option<Accepted>,
     is_caret_shown: bool,
     blinking: Option<Task<()>>,
+    reading_cache: ReadingCache,
+    reading: Rc<RefCell<Option<(Reading, OnScreen)>>>,
     _focus_changes: [Subscription; 2],
 }
 
@@ -61,6 +65,8 @@ impl EditorView {
             accepted: None,
             is_caret_shown: true,
             blinking: None,
+            reading_cache: ReadingCache::default(),
+            reading: Rc::default(),
             _focus_changes: focus_changes,
         }
     }
@@ -183,6 +189,7 @@ impl EditorView {
             app: cx.to_async(),
             view: cx.weak_entity(),
         };
+        self.read_aloud(window, cx);
         let layout = self.page.layout_mut();
         layout.continue_in_background(&pool, &(Arc::new(|| ()) as _));
         let is_focused = self.focus.is_focused(window);
@@ -200,6 +207,72 @@ impl EditorView {
                 matches: None,
             },
         })
+    }
+
+    fn read_aloud(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let reading = window
+            .is_a11y_active()
+            .then(|| Reading::of(&mut self.page, &mut self.reading_cache));
+        for (node, position) in reading.iter().flat_map(Reading::starts) {
+            let view = cx.weak_entity();
+            window.on_a11y_action(node, AccessibleAction::ScrollIntoView, move |_, _, cx| {
+                let _ = view.update(cx, |view, cx| view.scroll_to(position, cx));
+            });
+        }
+        let on_screen = self.on_screen(window);
+        self.reading
+            .replace(reading.map(|reading| (reading, on_screen)));
+    }
+
+    fn on_screen(&self, window: &Window) -> OnScreen {
+        let corner = self.in_window(Rectangle::new(0.0, 0.0, 0.0, 0.0)).origin;
+        OnScreen {
+            origin: Point {
+                x: corner.x.into(),
+                y: corner.y.into(),
+            },
+            scale: window.scale_factor(),
+        }
+    }
+
+    fn scroll_to(&mut self, position: Position, cx: &mut Context<Self>) {
+        self.page.layout_mut().reveal(position, 0.0, 0.0);
+        cx.notify();
+    }
+
+    fn select_as_asked(
+        &mut self,
+        asked: &TextSelection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let selection = self.reading.borrow().as_ref().and_then(|(reading, _)| {
+            Some(Selection {
+                anchor: reading.position(&asked.anchor)?,
+                caret: reading.position(&asked.focus)?,
+            })
+        });
+        if let Some(selection) = selection.filter(|_| self.page.composed_text().is_none()) {
+            self.change(window, cx, |page| {
+                page.select(selection);
+                Ok(())
+            });
+        }
+    }
+
+    pub(super) fn follow_screen_reader(
+        &mut self,
+        asked: &ActionData,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match asked {
+            ActionData::SetTextSelection(selection) => self.select_as_asked(selection, window, cx),
+            ActionData::Value(text) if self.page.composed_text().is_none() => {
+                self.change(window, cx, |page| page.write(None, text));
+            }
+            _ => {}
+        }
     }
 
     fn run(&mut self, action: &Run, window: &mut Window, cx: &mut Context<Self>) {
@@ -309,8 +382,27 @@ impl Render for EditorView {
         let painted = view.clone();
         let painter = self.painter.clone();
         let focus = self.focus.clone();
+        let reading = self.reading.clone();
+        let described = view.clone();
+        let follow = |view: &Entity<Self>| {
+            let view = view.clone();
+            move |asked: Option<&ActionData>, window: &mut Window, cx: &mut App| {
+                if let Some(asked) = asked {
+                    view.update(cx, |view, cx| view.follow_screen_reader(asked, window, cx));
+                }
+            }
+        };
         div()
             .id("text")
+            .role(Role::MultilineTextInput)
+            .aria_label("Document")
+            .on_a11y_action(AccessibleAction::SetTextSelection, follow(&described))
+            .on_a11y_action(AccessibleAction::ReplaceSelectedText, follow(&described))
+            .a11y_synthetic_children(move |tree| {
+                if let Some((reading, on_screen)) = reading.borrow().as_ref() {
+                    reading.describe(*on_screen, tree);
+                }
+            })
             .key_context(EDITOR_CONTEXT)
             .track_focus(&self.focus)
             .size_full()
