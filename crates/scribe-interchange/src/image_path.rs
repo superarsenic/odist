@@ -11,12 +11,13 @@ pub struct ImagePath(String);
 impl ImagePath {
     pub fn from_address(address: &str) -> Option<Self> {
         let decoded = without_percent_signs(address)?.replace('\\', "/");
-        if decoded.starts_with(['/', '~']) {
+        if decoded.starts_with('/') {
             return None;
         }
         let parts = decoded.split('/');
         let parts: Vec<&str> = parts.filter(|part| !matches!(*part, "" | ".")).collect();
-        let is_usable = !parts.is_empty() && parts.iter().all(|part| is_plain_name(part));
+        let is_at_home = parts.first().is_none_or(|first| first.starts_with('~'));
+        let is_usable = !is_at_home && parts.iter().all(|part| is_plain_name(part));
         is_usable.then(|| Self(parts.join("/")))
     }
 
@@ -108,6 +109,7 @@ mod tests {
             "%2Fetc/passwd",
             "~/a.png",
             "~root/a.png",
+            "./~/a.png",
             "../a.png",
             "images/../../a.png",
             "images/..",
