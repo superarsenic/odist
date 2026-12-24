@@ -123,10 +123,11 @@ impl DocumentLayout {
         if self.sheet.paper().is_some() {
             return self.anchor_on_page(top);
         }
-        let path = self.blocks.path_at(top - self.sheet.top_margin())?;
-        let node = self.blocks.leaf(&path)?;
+        let margin = self.sheet.top_margin();
+        let leaf = self.blocks.leaf_at(f32::NEG_INFINITY, top - margin)?;
+        let node = leaf.id;
         let above = f64::from(self.blocks.above_text(node));
-        let block = self.sheet.top_margin() + self.blocks.top_at(&path) + above;
+        let block = margin + leaf.top + above;
         let Some(written) = self.blocks.written(node) else {
             return Some(Anchor {
                 node,
@@ -212,8 +213,8 @@ impl DocumentLayout {
         }
         let (node, y) = loop {
             let y = self.top + f64::from(point.y);
-            let path = self.blocks.path_at(y - self.sheet.top_margin())?;
-            let node = self.blocks.leaf(&path)?;
+            let leaf = self.blocks.leaf_at(point.x, y - self.sheet.top_margin())?;
+            let node = leaf.id;
             if !self.blocks.is_stale(node) {
                 break (node, y);
             }
@@ -232,6 +233,9 @@ impl DocumentLayout {
     }
 
     pub fn selection_rectangles(&self, selection: Selection) -> Vec<Rectangle> {
+        if let Some(cells) = self.selected_cell_areas(selection) {
+            return cells.iter().map(|area| area.seen_from(self.top)).collect();
+        }
         let shown = self.visible();
         self.selected_in(&shown, selection)
             .into_iter()

@@ -8,6 +8,7 @@ const READABLE_CONTRAST: f32 = 4.5;
 const DARK_PAGE_LUMINANCE: f32 = 0.2;
 const HIGHLIGHT_ON_DARK_PAGES: f32 = 0.32;
 const BOX_FILL_STRENGTH: f32 = 0.13;
+const CELL_SHADING_STRENGTH: f32 = 0.25;
 const LIGHTENING_STEPS: u8 = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -52,6 +53,29 @@ impl Palette {
             color,
             text: own.map_or(usual, |own| ink(own, color)),
         }
+    }
+
+    pub(crate) fn cell_backdrop(&self, shading: ColorChoice, own: Option<ColorChoice>) -> Backdrop {
+        let color = self.shading(shading);
+        let usual = match shading {
+            ColorChoice::Exact(_) => readable_on(color, self.text, self.page),
+            ColorChoice::Named(_) => self.text,
+        };
+        Backdrop {
+            color,
+            text: own.map_or(usual, |own| ink(own, color)),
+        }
+    }
+
+    pub(crate) fn shading(&self, choice: ColorChoice) -> Color {
+        match choice {
+            ColorChoice::Exact(exact) => color_of(exact),
+            ColorChoice::Named(_) => blended(self.page, hue(choice), CELL_SHADING_STRENGTH),
+        }
+    }
+
+    pub(crate) fn border(&self, own: Option<Rgb>) -> Color {
+        own.map_or(self.line_numbers, color_of)
     }
 
     pub(crate) fn box_fill(&self, framing: &Framing) -> Option<Color> {

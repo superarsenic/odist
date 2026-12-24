@@ -1,0 +1,147 @@
+#![forbid(unsafe_code)]
+
+use scribe_core::{
+    Document, DocumentParts, Id, Node, NodeKind, Position, Selection, StyleSheet, Text, edit,
+};
+use scribe_layout::{
+    Caret, CaretShape, Changes, DocumentLayout, FrameRequest, Overlays, Palette, Pool, Sheet,
+};
+use scribe_scene::{Color, Layer, Point};
+use scribe_text::Typesetter;
+use std::error::Error;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+const ROWS: usize = 2_000;
+const COLUMNS: usize = 10;
+const WIDTH: f32 = 700.0;
+const VIEW: f32 = 1_400.0;
+const ROUNDS: usize = 200;
+
+type Job = Box<dyn FnOnce() + Send>;
+
+struct AtOnce;
+
+impl Pool for AtOnce {
+    fn run(&self, job: Job) {
+        job();
+    }
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let table = Node::container(NodeKind::Table);
+    let table_id = table.id;
+    let mut nodes = vec![table];
+    let mut firsts = Vec::with_capacity(ROWS);
+    for row in 0..ROWS {
+        let holder = Node::container(NodeKind::Row).inside(table_id);
+        let row_id = holder.id;
+        nodes.push(holder);
+        for column in 0..COLUMNS {
+            let cell = Node::container(NodeKind::Cell).inside(row_id);
+            let text = Text::plain(&format!("{row} and {column}"));
+            let paragraph = Node::paragraph(text).inside(cell.id);
+            if column == 0 {
+                firsts.push(paragraph.id);
+            }
+            nodes.extend([cell, paragraph]);
+        }
+    }
+    let document = Document::from_parts(DocumentParts::in_order(Id::generate(), nodes))?;
+    let started = Instant::now();
+    let mut layout = DocumentLayout::new(
+        document,
+        StyleSheet::default().resolved().clone(),
+        Sheet::endless(WIDTH),
+        VIEW,
+        Typesetter::with_bundled_fonts(),
+    );
+    draw(&layout, None)?;
+    println!("opening until the first frame: {:?}", started.elapsed());
+    let started = Instant::now();
+    layout.continue_in_background(&AtOnce, &(Arc::new(|| {}) as _));
+    println!("laid out on one thread: {:?}", started.elapsed());
+    let started = Instant::now();
+    layout.take_finished();
+    println!("taken over: {:?}", started.elapsed());
+    for (name, row) in [("first", 0), ("middle", ROWS / 2), ("last", ROWS - 1)] {
+        let position = Position::new(firsts[row], 0);
+        type_letters(&mut layout, name, position)?;
+    }
+    Ok(())
+}
+
+fn type_letters(
+    layout: &mut DocumentLayout,
+    name: &str,
+    position: Position,
+) -> Result<(), Box<dyn Error>> {
+    layout.centre(position);
+    for (what, typed) in [("a letter", "x"), ("a line", "\u{2028}")] {
+        let mut updating = Vec::with_capacity(ROUNDS);
+        let mut framing = Vec::with_capacity(ROUNDS);
+        let mut most = (0, 0);
+        for _ in 0..ROUNDS {
+            let before = layout.document().clone();
+            let transaction = edit::insert_text(&before, Selection::at(position), typed);
+            let after = before.apply(&transaction)?;
+            let done = (layout.paragraphs_laid_out(), layout.rows_measured());
+            let changes = Changes::of(&transaction);
+            let started = Instant::now();
+            layout.update(after, &changes);
+            layout.reveal(position, 0.0, 0.0);
+            updating.push(started.elapsed());
+            let started = Instant::now();
+            draw(layout, Some(position))?;
+            framing.push(started.elapsed());
+            most.0 = most.0.max(layout.paragraphs_laid_out() - done.0);
+            most.1 = most.1.max(layout.rows_measured() - done.1);
+            layout.update(before, &changes);
+        }
+        println!(
+            "{what} in the {name} row: layout {}, frame {}, at most {} paragraphs and {} rows",
+            summary(updating),
+            summary(framing),
+            most.0,
+            most.1
+        );
+    }
+    Ok(())
+}
+
+fn draw(layout: &DocumentLayout, position: Option<Position>) -> Result<(), String> {
+    let palette = Palette {
+        page: Color::WHITE,
+        text: Color::BLACK,
+        caret: Color::BLACK,
+        selection: Color::rgb(180, 200, 255),
+        matches: Color::rgb(255, 230, 120),
+        line_numbers: Color::rgb(120, 120, 120),
+    };
+    let caret = position.map(|position| Caret {
+        position,
+        shape: CaretShape::Bar,
+    });
+    let frame = layout.frame(&FrameRequest {
+        origin: Point { x: 100.0, y: 0.0 },
+        scale: 1.5,
+        palette: &palette,
+        overlays: Overlays {
+            caret,
+            ..Overlays::default()
+        },
+    });
+    if frame.layer(Layer::Text).glyphs.len() < COLUMNS {
+        return Err("the frame has too little text".to_owned());
+    }
+    Ok(())
+}
+
+fn summary(mut times: Vec<Duration>) -> String {
+    times.sort();
+    format!(
+        "{:?} (slowest {:?})",
+        times[times.len() / 2],
+        times[times.len() - 1]
+    )
+}

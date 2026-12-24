@@ -24,18 +24,23 @@ pub(crate) struct Area {
     pub(crate) left: f32,
     pub(crate) columns: u8,
     pub(crate) room: Room,
+    pub(crate) boxed: Arc<Marks>,
+    pub(crate) emphasis: Look,
 }
 
 impl Area {
-    fn inside_box(&self, text: Marks) -> Self {
+    fn inside_box(&self, boxed: Marks) -> Self {
+        let boxed = Arc::new(boxed);
         let width = (self.room.width - 2.0 * SIDE_PADDING).max(NARROWEST_BOX_TEXT);
         Self {
             left: self.left + SIDE_PADDING,
             columns: self.columns,
             room: Room {
                 width,
-                text: Arc::new(text),
+                text: emphasized(&boxed, self.emphasis),
             },
+            boxed,
+            emphasis: self.emphasis,
         }
     }
 
@@ -45,6 +50,15 @@ impl Area {
             && self.room.width == other.room.width
             && (Arc::ptr_eq(&self.room.text, &other.room.text) || self.room.text == other.room.text)
     }
+}
+
+pub(crate) fn emphasized(boxed: &Arc<Marks>, emphasis: Look) -> Arc<Marks> {
+    if emphasis == Look::default() {
+        return boxed.clone();
+    }
+    let mut marks = (**boxed).clone();
+    marks.look |= emphasis;
+    Arc::new(marks)
 }
 
 #[derive(Clone, Debug)]
@@ -64,7 +78,7 @@ impl Framing {
         labels: &mut Labels,
     ) -> (Self, Area) {
         let style = styles.callout(callout);
-        let inside = outer.inside_box(style.look.text_within((*outer.room.text).clone()));
+        let inside = outer.inside_box(style.look.text_within((*outer.boxed).clone()));
         let label = style.label.as_ref();
         let own = callout.attributes.get(attribute::CALLOUT_COLOR);
         let framing = Self {
@@ -251,13 +265,13 @@ impl DocumentLayout {
     }
 
     fn boxes_near_the_view(&self) -> Vec<Id> {
-        let mut found: Vec<Id> = Vec::new();
-        let mut add = |id: Id| {
-            if self.blocks.framing(id).is_some() && !found.contains(&id) {
-                found.push(id);
-            }
-        };
         if let Some(flow) = self.blocks.flow() {
+            let mut found: Vec<Id> = Vec::new();
+            let mut add = |id: Id| {
+                if self.blocks.framing(id).is_some() && !found.contains(&id) {
+                    found.push(id);
+                }
+            };
             let units = self.visible_pages().flat_map(|page| flow.units_on(page));
             for (order, key) in units.filter_map(|index| flow.key(index)).enumerate() {
                 if order == 0 {
@@ -271,17 +285,7 @@ impl DocumentLayout {
         }
         let margin = self.sheet.top_margin();
         let bottom = self.top + self.view_height - margin;
-        let mut path = self.blocks.path_at(self.top - margin);
-        while let Some(here) = path {
-            if let Some(id) = self.blocks.leaf(&here) {
-                self.blocks.ancestors(id).for_each(&mut add);
-            }
-            if self.blocks.top_at(&here) >= bottom {
-                break;
-            }
-            path = self.blocks.following(here);
-        }
-        found
+        self.blocks.seen_between(self.top - margin, bottom).boxes
     }
 
     fn shown_box(&self, id: Id) -> Option<ShownBox<'_>> {

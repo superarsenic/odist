@@ -78,11 +78,17 @@ impl Stack {
         Replaced { removed, added }
     }
 
-    pub(crate) fn set_height(&mut self, index: usize, height: f32) {
-        if self.heights[index] != height {
+    pub(crate) fn sum_of(&self, range: Range<usize>) -> f32 {
+        self.heights[range].iter().sum()
+    }
+
+    pub(crate) fn set_height(&mut self, index: usize, height: f32) -> bool {
+        let is_new = self.heights[index] != height;
+        if is_new {
             self.heights[index] = height;
             self.settled = self.settled.min(index);
         }
+        is_new
     }
 
     pub(crate) fn settle(&mut self) {

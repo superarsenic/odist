@@ -1,5 +1,5 @@
 use crate::background::{Background, Order, PageCount, Pool, Progress, Wake};
-use crate::blocks::{Blocks, Path, Settings, written_by};
+use crate::blocks::{Blocks, Settings, written_by};
 use crate::changes::{Changes, Extent};
 use crate::marginalia::{BreakLabels, Marginalia};
 use crate::sheet::Sheet;
@@ -147,9 +147,14 @@ impl DocumentLayout {
         self.blocks.flow().map_or(0, crate::flow::Flow::placed)
     }
 
+    pub fn rows_measured(&self) -> u64 {
+        self.blocks.rows_measured()
+    }
+
     pub fn set_styles(&mut self, styles: Arc<ResolvedStyles>) {
         if styles.generation() != self.settings.styles.generation() {
             self.settings.styles = styles;
+            self.blocks.read_tables(&self.document, &self.settings);
             self.lay_out_everything_again();
         }
     }
@@ -238,24 +243,21 @@ impl DocumentLayout {
 
     fn lay_out_between(&mut self, top: f64, bottom: f64) -> bool {
         let mut changed = false;
-        let mut path = self.blocks.path_at(top);
-        let mut y = path.as_ref().map_or(0.0, |path| self.blocks.top_at(path));
-        while let Some(here) = path.filter(|_| y < bottom) {
-            if let Some(id) = self.blocks.leaf(&here) {
-                changed |= self.lay_out_if_stale(id, &here);
-                y += f64::from(self.blocks.height_of(id));
+        let mut grown = 0.0;
+        for leaf in self.blocks.seen_between(top, bottom).leaves {
+            if leaf.top + grown >= bottom && changed {
+                break;
             }
-            path = self.blocks.following(here);
+            if self.blocks.is_stale(leaf.id) {
+                let before = self.blocks.height_of(leaf.id);
+                self.lay_out(leaf.id, leaf.index);
+                if !leaf.is_in_table {
+                    grown += f64::from(self.blocks.height_of(leaf.id) - before);
+                }
+                changed = true;
+            }
         }
         changed
-    }
-
-    fn lay_out_if_stale(&mut self, id: Id, path: &Path) -> bool {
-        let is_stale = self.blocks.is_stale(id);
-        if is_stale {
-            self.lay_out(id, path.index());
-        }
-        is_stale
     }
 
     pub fn continue_in_background(&mut self, pool: &dyn Pool, wake: &Wake) {
@@ -266,6 +268,7 @@ impl DocumentLayout {
         let orders: Vec<Order> = self
             .blocks
             .stale_leaves()
+            .into_iter()
             .filter(|(_, id, _)| !self.background.is_ordered(*id) && Some(*id) != composed_in)
             .filter_map(|(index, id, node)| {
                 Some(Order {
