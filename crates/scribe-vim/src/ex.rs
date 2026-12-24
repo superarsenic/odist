@@ -210,9 +210,8 @@ fn replacement_template(replacement: &str) -> Result<String, String> {
         match escaped {
             None => push_literal(&mut template, character),
             Some(digit) if digit.is_ascii_digit() => {
-                template.push_str("${");
+                template.push('$');
                 template.push(digit);
-                template.push('}');
             }
             Some('n' | 'r') => template.push(LINE_BREAK),
             Some('t') => template.push('\t'),
@@ -328,8 +327,8 @@ mod tests {
         let template =
             |replacement: &str| substitution(&format!("s/x/{replacement}/")).1.replacement;
         assert_eq!(template(r"[&] \& $1"), r"\[$0\] \& \$\1");
-        assert_eq!(template(r"\2\n\t"), "${2}\u{2028}\t");
-        assert_eq!(template(r"\10"), r"${1}\0");
+        assert_eq!(template(r"\2\n\t"), "$2\u{2028}\t");
+        assert_eq!(template(r"\10"), r"$1\0");
     }
 
     #[test]

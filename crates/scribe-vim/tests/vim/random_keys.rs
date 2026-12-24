@@ -1,9 +1,9 @@
 use crate::containers::{with_callout, with_tables};
-use crate::host::TestHost;
+use crate::host::{TestHost, press};
 use crate::motions::chapter;
 use proptest::prelude::*;
-use scribe_core::{Content, Node, NodeKind};
-use scribe_vim::{BACKSPACE, ENTER, ESCAPE, Engine, Mode, control};
+use scribe_core::{Content, Document, Node, NodeKind};
+use scribe_vim::{BACKSPACE, ENTER, ESCAPE, Engine, Host, Mode, control};
 
 const KEYS: &str = "hjklwbeWBE0^${}G;,%nN*#HML()gftFT[]'`mdcyiaAIoOvV:/?u~r.x\"123rphsCtB<>$'<,|!";
 
@@ -48,13 +48,21 @@ proptest! {
     ) {
         host.display_line_length = display_line_length;
         let mut engine = Engine::default();
+        let original = host.document().clone();
         for key in &keys {
-            engine.feed(&mut host, *key);
+            press(&mut host, &mut engine, *key);
             prop_assert!(host.document().holds_selection(host.selection));
+            prop_assert_eq!(host.document().validate(), Ok(()));
             engine.hints(&host);
             if engine.mode() == Mode::Normal {
                 prop_assert!(host.selection.is_empty());
             }
         }
+        while host.undo().is_some() {}
+        prop_assert_eq!(contents(host.document()), contents(&original));
     }
+}
+
+fn contents(document: &Document) -> Vec<Node> {
+    document.blocks().map(|node| Node::clone(node)).collect()
 }

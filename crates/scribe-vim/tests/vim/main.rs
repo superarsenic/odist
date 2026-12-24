@@ -3,6 +3,8 @@
 
 mod commands;
 mod containers;
+mod edits;
+mod formatting;
 mod host;
 mod motions;
 mod objects;

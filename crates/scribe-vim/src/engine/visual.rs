@@ -1,7 +1,7 @@
 use super::Engine;
 use crate::command::{
-    Action, Motion, Object, REGISTER_PREFIX, SELECT_CELLS, Unfinished, Verb, is_control_motion,
-    is_register_name, parse_visual,
+    Action, Motion, Object, Operator, REGISTER_PREFIX, SELECT_CELLS, Unfinished, Verb,
+    is_control_motion, is_register_name, parse_visual,
 };
 use crate::keys::ESCAPE;
 use crate::mode::Mode;
@@ -9,7 +9,6 @@ use crate::objects::object_range;
 use crate::view::View;
 use scribe_core::{Position, Selection, StyleRef};
 
-const EDITING_KEYS: &str = "pPdxcs><=uU~y";
 const SELECTION_RANGE: &str = "'<,'>";
 
 impl Engine {
@@ -81,9 +80,12 @@ impl Engine {
                         caret: visual.anchor,
                     },
                 ),
-                _ if EDITING_KEYS.contains(key) => self.explain_missing_edit(view),
+                'p' | 'P' => self.explain_missing_edit(view),
                 _ if key < ' ' && !is_control_motion(key) => return false,
-                _ => self.continue_visual_command(view, key, visual),
+                _ => match operator_on_selection(key) {
+                    Some(operator) => self.operate_on_selection(view, operator, visual),
+                    None => self.continue_visual_command(view, key, visual),
+                },
             }
         } else {
             self.continue_visual_command(view, key, visual);
@@ -107,9 +109,10 @@ impl Engine {
             }
             Verb::Act(Action::SetMark(name)) => self.set_mark(name, visual.caret),
             Verb::Move(motion) => self.move_visual(view, motion, command.count, visual),
-            Verb::Act(_) | Verb::Operate(..) | Verb::OperateOnSelection(_) => {
-                self.explain_missing_edit(view);
+            Verb::OperateOnSelection(operator) => {
+                self.operate_on_selection(view, operator, visual);
             }
+            Verb::Act(_) | Verb::Operate(..) => {}
         }
     }
 
@@ -179,5 +182,13 @@ impl Engine {
 
     fn visual_selection(&self, view: &View<'_>) -> Selection {
         self.visual.unwrap_or_else(|| view.host.selection())
+    }
+}
+
+fn operator_on_selection(key: char) -> Option<Operator> {
+    match key {
+        'x' => Some(Operator::Delete),
+        's' => Some(Operator::Change),
+        _ => Operator::from_key(key).or_else(|| Operator::from_key_after_g(key)),
     }
 }

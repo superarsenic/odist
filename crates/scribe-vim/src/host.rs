@@ -1,5 +1,5 @@
 use crate::Direction;
-use scribe_core::{Document, Position, Selection, StyleRef, Transaction};
+use scribe_core::{Document, Position, Selection, StyleRef, Transaction, edit};
 use scribe_search::{CharRange, Options};
 use std::sync::Arc;
 
@@ -48,6 +48,10 @@ pub trait Host {
 
     fn heading_level(&self, style: StyleRef) -> u8 {
         style.heading_level()
+    }
+
+    fn is_followed_by_body(&self, style: StyleRef) -> bool {
+        edit::is_followed_by_body(style)
     }
 
     fn is_split(&self) -> bool {

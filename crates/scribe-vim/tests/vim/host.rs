@@ -1,8 +1,11 @@
 use scribe_core::{
     Document, DocumentParts, History, Id, LogEntry, Node, Position, Selection, Text, Transaction,
+    edit,
 };
 use scribe_search::{CharRange, Options};
-use scribe_vim::{Direction, Engine, Host, Mode, ScreenPlace, SearchQuery, parse_keys};
+use scribe_vim::{
+    BACKSPACE, Direction, ENTER, Engine, Host, Mode, ScreenPlace, SearchQuery, parse_keys,
+};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -127,6 +130,17 @@ impl TestHost {
         let transaction = self.commit(change(self.document())).unwrap();
         engine.follow_edit(&transaction);
         self.selection = selection;
+    }
+
+    fn type_key(&mut self, key: char) -> Option<Arc<Transaction>> {
+        let (document, selection) = (self.document(), self.selection);
+        let typing = match key {
+            ENTER => edit::break_paragraph(document, selection, &edit::is_followed_by_body),
+            BACKSPACE => edit::delete_backward(document, selection, 1),
+            _ if key < ' ' => return None,
+            _ => edit::insert_text(document, selection, &key.to_string()),
+        };
+        self.commit(typing)
     }
 
     fn applied(&mut self, entry: Option<LogEntry>) -> Option<Arc<Transaction>> {
@@ -321,8 +335,23 @@ impl Host for TestHost {
 }
 
 pub fn run(host: &mut TestHost, engine: &mut Engine, keys: &str) -> String {
-    engine.feed_all(host, &parse_keys(keys));
+    for key in parse_keys(keys) {
+        press(host, engine, key);
+    }
     host.marked()
+}
+
+pub fn press(host: &mut TestHost, engine: &mut Engine, key: char) {
+    if engine.feed(host, key) {
+        return;
+    }
+    if engine.mode() == Mode::Insert {
+        if let Some(transaction) = host.type_key(key) {
+            engine.follow_edit(&transaction);
+        }
+    } else {
+        engine.type_over(host, &key.to_string());
+    }
 }
 
 pub type Case<'c> = (&'c str, &'c str, &'c str);
@@ -340,7 +369,11 @@ pub fn check_ending_in(mode: Mode, display_line_length: u32, cases: &[Case<'_>])
         let mut host = TestHost::wrapped(initial, display_line_length);
         let mut engine = Engine::default();
         let result = run(&mut host, &mut engine, keys);
-        assert_eq!(result, *expected, "{initial:?} after {keys}");
+        assert_eq!(
+            result, *expected,
+            "{initial:?} after {keys}: {:?}",
+            host.messages
+        );
         assert_eq!(engine.mode(), mode, "{initial:?} after {keys}");
     }
 }

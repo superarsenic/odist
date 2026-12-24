@@ -264,21 +264,6 @@ fn hints_list_what_can_follow_the_pending_keys() {
 }
 
 #[test]
-fn commands_that_would_change_the_text_say_that_they_are_missing() {
-    for keys in [
-        "x",
-        "dw",
-        "p",
-        "R",
-        ":s/a/b/<CR>",
-        "vd<Esc>0",
-        "i<C-w><Esc>",
-    ] {
-        assert_eq!(after(keys).messages.len(), 1, "{keys}");
-    }
-}
-
-#[test]
 fn reset_goes_back_to_normal_mode() {
     let mut host = TestHost::new("|one two");
     let mut engine = Engine::default();
@@ -290,4 +275,41 @@ fn reset_goes_back_to_normal_mode() {
 
 fn keys_of(hints: &[Hint]) -> Vec<&str> {
     hints.iter().map(|hint| hint.keys.as_str()).collect()
+}
+
+#[test]
+fn a_substitution_treats_a_displayed_line_as_the_line() {
+    check_wrapped(
+        6,
+        &[
+            ("aa aa aa |aa aa aa ", ":s/aa/b/g<CR>", "aa aa |b b aa aa "),
+            ("|aa aa aa aa aa aa ", ":%s/aa/b/<CR>", "b aa b |aa b aa "),
+            ("|aa aa aa aa aa aa ", "Vj:s/aa/b/g<CR>", "b b b |b aa aa "),
+        ],
+    );
+}
+
+#[test]
+fn a_substitution_reuses_the_last_search_and_explains_failures() {
+    let mut host = TestHost::new("|a.b axb");
+    let mut engine = Engine::default();
+    run(&mut host, &mut engine, ":s//x/<CR>");
+    assert_eq!(host.messages, ["No previous search"]);
+    host.query.pattern = "a.b".to_owned();
+    assert_eq!(run(&mut host, &mut engine, ":s//x/g<CR>"), "|x axb");
+    assert_eq!(host.messages.last().unwrap(), "1 replaced");
+    assert!(host.words.is_empty());
+    for (keys, message) in [
+        (":s/zebra/y/<CR>", "Not found: zebra"),
+        (":s/(/y/<CR>", "Invalid expression"),
+        (":s/x/\\3/<CR>", "Unknown group in replacement"),
+        (":s/x/\\u&/<CR>", "Not supported in a replacement: \\u"),
+        (":s/x/y/c<CR>", "Flag not supported: c"),
+        (":'<,'>s/x/y/<CR>", "No selected lines"),
+    ] {
+        assert_eq!(run(&mut host, &mut engine, keys), "|x axb", "{keys}");
+        assert_eq!(host.messages.last().unwrap(), message, "{keys}");
+        assert_eq!(engine.mode(), Mode::Normal);
+    }
+    assert_eq!(host.words.first().unwrap(), "zebra");
 }

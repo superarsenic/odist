@@ -40,6 +40,10 @@ pub struct Pattern {
 }
 
 impl Pattern {
+    pub fn escaped(text: &str) -> String {
+        literal(text)
+    }
+
     pub fn compile(source: &str, options: Options) -> Result<Self, SearchError> {
         if source.is_empty() {
             return Err(SearchError::InvalidPattern);

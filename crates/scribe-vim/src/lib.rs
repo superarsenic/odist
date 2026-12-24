@@ -1,4 +1,5 @@
 mod brackets;
+mod case;
 mod command;
 mod engine;
 mod ex;
@@ -16,6 +17,7 @@ mod page;
 mod place;
 mod places;
 mod sentences;
+mod steps;
 mod view;
 mod windows;
 mod words;

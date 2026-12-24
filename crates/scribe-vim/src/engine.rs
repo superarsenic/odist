@@ -1,6 +1,10 @@
 mod command_line;
+mod editing;
 mod moving;
 mod normal;
+mod operating;
+mod substituting;
+mod typing;
 mod visual;
 
 use crate::command::Find;
@@ -15,6 +19,7 @@ use crate::view::View;
 use crate::windows::{WINDOW_PREFIX, window_command};
 use scribe_core::{Id, Position, Selection, Transaction};
 use std::collections::{BTreeMap, HashMap};
+use typing::{Change, ReplaceStep};
 
 const ONE_COMMAND: char = control('o');
 const DELETE_WORD: char = control('w');
@@ -34,6 +39,10 @@ pub struct Engine {
     is_in_leader: bool,
     document: Option<Id>,
     places: HashMap<Option<Id>, Places>,
+    recording: Option<Change>,
+    last_change: Option<Change>,
+    is_repeating: bool,
+    replaced: Vec<ReplaceStep>,
 }
 
 impl Engine {
@@ -60,6 +69,8 @@ impl Engine {
         self.enter(Mode::Normal);
         self.is_in_leader = false;
         self.resumed = None;
+        self.recording = None;
+        self.replaced.clear();
         self.register = None;
         self.command_line.clear();
         if let Some(mut view) = View::of(host) {
@@ -74,6 +85,7 @@ impl Engine {
     }
 
     pub fn follow_edit(&mut self, transaction: &Transaction) {
+        self.replaced.clear();
         self.places().follow(transaction);
     }
 
@@ -156,36 +168,6 @@ impl Engine {
             Mode::Insert | Mode::Replace => self.feed_typing(view, key),
             Mode::Visual | Mode::VisualLine | Mode::VisualCells => self.feed_visual(view, key),
             Mode::CommandLine => self.feed_command_line(view, key),
-        }
-    }
-
-    fn feed_typing(&mut self, view: &mut View<'_>, key: char) -> bool {
-        match key {
-            ONE_COMMAND => {
-                self.resumed = Some(self.mode);
-                self.enter(Mode::Normal);
-                true
-            }
-            DELETE_WORD => {
-                self.explain_missing_edit(view);
-                true
-            }
-            ESCAPE => {
-                let position = view.before(view.cursor());
-                self.enter(Mode::Normal);
-                view.place_cursor(position);
-                true
-            }
-            _ => false,
-        }
-    }
-
-    fn resume_typing(&mut self, view: &mut View<'_>) {
-        let resumed = self.resumed.take();
-        if let Some(mode) = resumed.filter(|_| !self.mode.is_typing()) {
-            let position = view.cursor();
-            self.enter(mode);
-            view.place_cursor(position);
         }
     }
 
