@@ -917,3 +917,16 @@ fn chinese_and_japanese_break_between_characters_but_not_before_punctuation() {
         assert!(broken_at.len() > text.chars().count() / 2);
     }
 }
+
+#[test]
+fn the_name_monospace_means_the_bundled_fixed_width_font() {
+    let font_of = |family: &str| {
+        let style = LayoutStyle {
+            family: family.into(),
+            ..LayoutStyle::default()
+        };
+        font_at(&build("code", &style, &[], None), 0).key
+    };
+    assert_eq!(font_of("monospace"), font_of(BUNDLED_FIXED_WIDTH));
+    assert_ne!(font_of("monospace"), font_of(BUNDLED_SERIF));
+}
