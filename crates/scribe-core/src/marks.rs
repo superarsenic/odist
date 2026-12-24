@@ -58,7 +58,7 @@ impl Look {
         }
     }
 
-    const fn excluded(self) -> Self {
+    pub(crate) const fn excluded(self) -> Self {
         if self.contains(Self::SUPERSCRIPT) {
             Self::SUBSCRIPT
         } else if self.contains(Self::SUBSCRIPT) {
