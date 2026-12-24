@@ -3,6 +3,7 @@
 
 mod commands;
 mod file;
+mod fuzzy;
 mod input;
 mod leader;
 mod shortcuts;

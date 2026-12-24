@@ -1,6 +1,7 @@
 mod command;
 mod entry_lines;
 mod file;
+mod fuzzy;
 mod groups;
 mod hints;
 mod input;
@@ -13,6 +14,7 @@ mod shortcut;
 
 pub use command::{Category, Command, Condition, belongs_to_project};
 pub use file::{KeymapError, KeymapFile, Mistake, Problem, defaults_as_file};
+pub use fuzzy::{FuzzyMatch, best_matches};
 pub use groups::{Group, LEADER_GROUPS};
 pub use hints::{Hint, HintSection, in_sections};
 pub use input::{Focus, KeyInput, Outcome, VimKeys};
