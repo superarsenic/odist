@@ -5,12 +5,13 @@ use crate::finding::find_in;
 use crate::headings::heading_away;
 use crate::host::SearchQuery;
 use crate::sentences::sentence_away;
+use crate::tables::cell_away;
 use crate::view::View;
 use crate::words::{
     CharacterClass, WordKind, class_of, next_word_end, next_word_start, previous_word_end,
     previous_word_start,
 };
-use scribe_core::{Id, NodeKind, Position, StyleRef};
+use scribe_core::{Id, NodeKind, Position, StyleRef, TableExtent};
 use scribe_search::Options;
 
 pub const DISPLAY_LINES_OPTION: &str = "displaylines";
@@ -123,11 +124,11 @@ impl Mover<'_, '_> {
             Motion::SearchMatch { reversed } => {
                 exclusive(self.view.host.repeat_search(self.from, reversed, times)?)
             }
-            Motion::Footnote(_)
-            | Motion::Row(_)
-            | Motion::Cell(_)
-            | Motion::RepeatFind { .. }
-            | Motion::Mark { .. } => None,
+            Motion::Footnote(direction) => exclusive(self.footnote_away(direction)?),
+            Motion::Row(_) | Motion::Cell(_) if self.purpose.for_operator => None,
+            Motion::Row(direction) => exclusive(self.cell_away(TableExtent::Row, direction)?),
+            Motion::Cell(direction) => exclusive(self.cell_away(TableExtent::Cell, direction)?),
+            Motion::RepeatFind { .. } | Motion::Mark { .. } => None,
         }
     }
 
@@ -156,20 +157,58 @@ impl Mover<'_, '_> {
     }
 
     fn characters_away(&self, direction: Direction) -> Position {
-        let last = self.last_place_in(self.block());
         let mut position = self.from;
         for _ in 0..self.times() {
-            let next = match direction {
-                Direction::Forward if position.offset.0 < last => self.view.after(position),
-                Direction::Forward => break,
-                Direction::Backward => self.view.before(position),
+            let last = self.last_place_in(self.view.page.index_of(position.node));
+            let is_at_edge = match direction {
+                Direction::Forward => position.offset.0 >= last,
+                Direction::Backward => position.offset.0 == 0,
             };
-            if next == position {
+            let next = match direction {
+                _ if is_at_edge => self.cell_beside(position, direction),
+                Direction::Forward => Some(self.view.after(position)),
+                Direction::Backward => Some(self.view.before(position)),
+            };
+            let Some(next) = next else {
                 break;
-            }
+            };
             position = next;
         }
         position
+    }
+
+    fn cell_beside(&self, from: Position, direction: Direction) -> Option<Position> {
+        if self.purpose.for_operator {
+            return None;
+        }
+        let page = &self.view.page;
+        let beside = cell_away(page, from, TableExtent::Column, direction, 1)?;
+        if direction.is_forward() {
+            return Some(beside);
+        }
+        let last = self.view.last_character_of(page.index_of(beside.node));
+        Some(Position::new(beside.node, last))
+    }
+
+    fn cell_away(&self, step: TableExtent, direction: Direction) -> Option<Position> {
+        cell_away(&self.view.page, self.from, step, direction, self.times())
+    }
+
+    fn footnote_away(&self, direction: Direction) -> Option<Position> {
+        let page = &self.view.page;
+        let marks = page.document().footnote_marks().into_iter();
+        let mut beyond: Vec<Position> = marks
+            .map(|(_, place)| place)
+            .filter(|place| match direction {
+                Direction::Forward => page.is_before(self.from, *place),
+                Direction::Backward => page.is_before(*place, self.from),
+            })
+            .collect();
+        if !direction.is_forward() {
+            beyond.reverse();
+        }
+        let nearest = (self.times() as usize).min(beyond.len());
+        beyond.get(nearest.checked_sub(1)?).copied()
     }
 
     fn vertical(&mut self, direction: Direction, step: VerticalStep) -> Option<Target> {

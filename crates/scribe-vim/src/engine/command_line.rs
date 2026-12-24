@@ -49,7 +49,9 @@ impl Engine {
         match command {
             ExCommand::Nothing => {}
             ExCommand::GoTo(address) => self.go_to_address(view, address),
-            ExCommand::Substitute(..) => self.explain_missing_edit(view),
+            ExCommand::Substitute(range, substitution) => {
+                self.substitute(view, range, &substitution);
+            }
             ExCommand::ClearHighlight => view.host.clear_search_highlight(),
             ExCommand::Save => run(view, SAVE),
             ExCommand::Close => close(view),
@@ -72,14 +74,19 @@ impl Engine {
 
     fn go_to_address(&mut self, view: &mut View<'_>, address: Address) {
         let from = view.cursor();
-        if let Some(line) = self.line_of(view, address) {
+        if let Some(line) = self.line_of(view, address, false) {
             self.leave_for_jump(view, from);
             let position = view.first_text_of(line);
             view.place_cursor(position);
         }
     }
 
-    fn line_of(&mut self, view: &mut View<'_>, address: Address) -> Option<Line> {
+    pub(super) fn line_of(
+        &mut self,
+        view: &mut View<'_>,
+        address: Address,
+        at_the_end: bool,
+    ) -> Option<Line> {
         let last = view.page.last();
         let selected = |place: Position| {
             let place = Some(place).filter(|place| view.page.holds(place.node))?;
@@ -89,7 +96,12 @@ impl Engine {
         let position = match address {
             Address::Paragraph(number) => {
                 let block = number.saturating_sub(1).min(last);
-                view.page.at(block, 0)
+                let offset = if at_the_end {
+                    view.page.length(block)
+                } else {
+                    0
+                };
+                view.page.at(block, offset)
             }
             Address::CurrentLine => view.cursor(),
             Address::LastLine => view.page.at(last, view.page.length(last)),

@@ -16,11 +16,32 @@ impl Engine {
         motion: Motion,
         count: Option<u32>,
     ) -> Option<Target> {
+        self.target_for(view, from, motion, count, false)
+    }
+
+    pub(super) fn operator_target(
+        &mut self,
+        view: &mut View<'_>,
+        from: Position,
+        motion: Motion,
+        count: Option<u32>,
+    ) -> Option<Target> {
+        self.target_for(view, from, motion, count, true)
+    }
+
+    fn target_for(
+        &mut self,
+        view: &mut View<'_>,
+        from: Position,
+        motion: Motion,
+        count: Option<u32>,
+        for_operator: bool,
+    ) -> Option<Target> {
         if let Motion::Mark { name, whole_line } = motion {
             return self.marked(view, name, whole_line);
         }
         let purpose = Purpose {
-            for_operator: false,
+            for_operator,
             may_stand_after_text: self.may_stand_after_text(),
         };
         if let Motion::Find(find) = motion {

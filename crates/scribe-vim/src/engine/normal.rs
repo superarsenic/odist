@@ -1,11 +1,14 @@
 use super::Engine;
+use crate::Direction;
 use crate::command::{
-    Action, Command, Motion, Unfinished, Verb, is_control_action, is_control_motion, parse_normal,
+    Action, Command, Extent, Motion, Operator, Unfinished, Verb, is_control_action,
+    is_control_motion, parse_normal,
 };
 use crate::keys::ESCAPE;
 use crate::mode::Mode;
+use crate::motions::{Reach, Target};
 use crate::view::View;
-use scribe_core::Selection;
+use scribe_core::{Position, Selection};
 
 impl Engine {
     pub(super) fn feed_normal(&mut self, view: &mut View<'_>, key: char) -> bool {
@@ -30,17 +33,28 @@ impl Engine {
             self.register = command.register;
             self.execute(view, command);
             self.register = None;
+            self.remember_change(command);
         }
         true
     }
 
-    fn execute(&mut self, view: &mut View<'_>, command: Command) {
+    pub(super) fn execute(&mut self, view: &mut View<'_>, command: Command) {
         match command.verb {
             Verb::Move(motion) => self.move_cursor(view, motion, command.count),
-            Verb::Act(action) => self.act(view, action, command.count.unwrap_or(1)),
-            Verb::Operate(..) | Verb::OperateOnSelection(_) | Verb::Select(_) => {
-                self.explain_missing_edit(view);
+            Verb::Act(Action::Repeat) => self.repeat_last_change(view, command.count),
+            Verb::Act(Action::DeleteToLineEnd) => {
+                let end = Extent::Motion(Motion::LineEnd);
+                self.operate(view, Operator::Delete, end, command.count);
             }
+            Verb::Act(Action::ChangeToLineEnd) => {
+                let end = Extent::Motion(Motion::LineEnd);
+                self.operate(view, Operator::Change, end, command.count);
+            }
+            Verb::Act(action) => self.act(view, action, command.count.unwrap_or(1)),
+            Verb::Operate(operator, extent) => {
+                self.operate(view, operator, extent, command.count);
+            }
+            Verb::OperateOnSelection(_) | Verb::Select(_) => {}
         }
     }
 
@@ -89,7 +103,11 @@ impl Engine {
                 view.reload();
                 self.clamp(view);
             }
-            Action::Visual | Action::VisualCells => self.start_visual(view, Mode::Visual),
+            Action::Visual => self.start_visual(view, Mode::Visual),
+            Action::VisualCells if Self::may_select_cells(view, Selection::at(from)) => {
+                self.start_visual(view, Mode::VisualCells);
+            }
+            Action::VisualCells => self.start_visual(view, Mode::Visual),
             Action::VisualLine => self.start_visual(view, Mode::VisualLine),
             Action::CommandLine => {
                 self.command_line.clear();
@@ -101,21 +119,41 @@ impl Engine {
             }
             Action::SetMark(name) => self.set_mark(name, from),
             Action::Jump(direction) => self.step_through_jumps(view, direction, count),
-            Action::OpenBelow
-            | Action::OpenAbove
-            | Action::DeleteCharacters(_)
-            | Action::DeleteToLineEnd
-            | Action::ChangeToLineEnd
-            | Action::ChangeCharacters
-            | Action::ChangeLines
-            | Action::YankLines
-            | Action::Join
-            | Action::Put(_)
-            | Action::SwitchCase
-            | Action::Repeat
-            | Action::ReplaceCharacters(_)
-            | Action::Replace => self.explain_missing_edit(view),
+            Action::OpenBelow => self.open_below(view),
+            Action::OpenAbove => self.open_above(view),
+            Action::DeleteCharacters(direction) => {
+                let to = self.characters_away(view, from, direction, count);
+                if to != from {
+                    let target = Target::new(to, Reach::Exclusive);
+                    self.apply_to_target(view, Operator::Delete, from, target);
+                }
+            }
+            Action::ChangeCharacters => {
+                let to = self.characters_away(view, from, Direction::Forward, count);
+                self.apply_to_characters(view, Operator::Change, from, to);
+            }
+            Action::ChangeLines => self.operate_on_lines(view, Operator::Change, count),
+            Action::YankLines => self.operate_on_lines(view, Operator::Yank, count),
+            Action::Join => self.join(view, count),
+            Action::SwitchCase => self.switch_case(view, count),
+            Action::ReplaceCharacters(replacement) => {
+                self.replace_characters(view, replacement, count);
+            }
+            Action::Replace => self.enter(Mode::Replace),
+            Action::Put(direction) => self.put(view, direction, count),
+            Action::DeleteToLineEnd | Action::ChangeToLineEnd | Action::Repeat => {}
         }
+    }
+
+    fn characters_away(
+        &mut self,
+        view: &mut View<'_>,
+        from: Position,
+        direction: Direction,
+        count: u32,
+    ) -> Position {
+        self.operator_target(view, from, Motion::Character(direction), Some(count))
+            .map_or(from, |target| target.position)
     }
 
     fn start_visual(&mut self, view: &mut View<'_>, mode: Mode) {

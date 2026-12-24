@@ -2,11 +2,11 @@ use crate::host::{TestHost, run};
 use scribe_core::{Node, NodeKind, StyleRef, Text};
 use scribe_vim::{Engine, Mode};
 
-fn paragraph(text: &str) -> Node {
+pub fn paragraph(text: &str) -> Node {
     Node::paragraph(Text::plain(text))
 }
 
-fn table(cells: [&str; 4]) -> Vec<Node> {
+pub fn table(cells: [&str; 4]) -> Vec<Node> {
     let table = Node::container(NodeKind::Table);
     let mut nodes = Vec::new();
     for texts in cells.chunks(2) {
@@ -131,4 +131,57 @@ fn a_section_ends_before_the_notes() {
         notes,
     ]);
     assert_eq!(selected_after(&mut host, "vah").0, "Title\ntext");
+}
+
+#[test]
+fn callout_objects_work_with_operators() {
+    let mut host = with_callout();
+    let mut engine = Engine::default();
+    let texts = |host: &TestHost| host.document().plain_text();
+    host.go_to(1, 5);
+    run(&mut host, &mut engine, "dib");
+    assert_eq!(texts(&host), "one\ntwo ()\nthree\nfour");
+    host.go_to(2, 0);
+    run(&mut host, &mut engine, "dib");
+    assert_eq!(texts(&host), "one\n\nfour");
+    let holds_callout = |host: &TestHost| {
+        let roots = host.document().roots().iter();
+        roots
+            .filter_map(|id| host.document().node(*id))
+            .any(|node| node.kind == NodeKind::Callout)
+    };
+    assert!(holds_callout(&host));
+    run(&mut host, &mut engine, "dab");
+    assert_eq!(texts(&host), "one\nfour");
+    assert!(!holds_callout(&host));
+    run(&mut host, &mut engine, "dib");
+    assert_eq!(texts(&host), "one\nfour");
+}
+
+#[test]
+fn line_commands_inside_a_cell_stay_inside_the_table() {
+    let mut nodes = vec![paragraph("one")];
+    nodes.extend(table(["aaa", "bbb", "ccc", "ddd"]));
+    nodes.push(paragraph("two"));
+    let mut host = TestHost::of(nodes);
+    let mut engine = Engine::default();
+    host.go_to(2, 0);
+    let before = host.document().block_count();
+    run(&mut host, &mut engine, "J");
+    assert_eq!(
+        host.document()
+            .block_at(2)
+            .unwrap()
+            .text()
+            .unwrap()
+            .as_str(),
+        "bbb"
+    );
+    run(&mut host, &mut engine, "dd");
+    assert_eq!(host.document().block_count(), before);
+    run(&mut host, &mut engine, "onew<Esc>Oup<Esc>");
+    assert_eq!(host.document().block_count(), before + 2);
+    let parent = |block: usize| host.document().block_at(block).unwrap().parent;
+    assert_eq!((parent(3), parent(4)), (parent(2), parent(2)));
+    assert_eq!(host.document().validate(), Ok(()));
 }

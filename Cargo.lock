@@ -5601,6 +5601,7 @@ dependencies = [
  "proptest",
  "scribe-core",
  "scribe-search",
+ "serde_json",
 ]
 
 [[package]]

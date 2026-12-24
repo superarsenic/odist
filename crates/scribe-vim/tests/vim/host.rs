@@ -1,8 +1,11 @@
 use scribe_core::{
     Document, DocumentParts, History, Id, LogEntry, Node, Position, Selection, Text, Transaction,
+    edit,
 };
 use scribe_search::{CharRange, Options};
-use scribe_vim::{Direction, Engine, Host, Mode, ScreenPlace, SearchQuery, parse_keys};
+use scribe_vim::{
+    BACKSPACE, Direction, ENTER, Engine, Host, Mode, ScreenPlace, SearchQuery, parse_keys,
+};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -14,6 +17,7 @@ pub struct TestHost {
     history: History,
     pub selection: Selection,
     pub display_line_length: u32,
+    pub clipboard: Option<Document>,
     pub screen_lines: i32,
     pub half_page_lines: i32,
     pub is_split: bool,
@@ -58,6 +62,7 @@ impl TestHost {
             history: History::new(document, Id::generate(), Id::generate()),
             selection: Selection::at(first),
             display_line_length: 1000,
+            clipboard: None,
             screen_lines: 5,
             half_page_lines: 3,
             is_split: false,
@@ -127,6 +132,17 @@ impl TestHost {
         let transaction = self.commit(change(self.document())).unwrap();
         engine.follow_edit(&transaction);
         self.selection = selection;
+    }
+
+    fn type_key(&mut self, key: char) -> Option<Arc<Transaction>> {
+        let (document, selection) = (self.document(), self.selection);
+        let typing = match key {
+            ENTER => edit::break_paragraph(document, selection, &edit::is_followed_by_body),
+            BACKSPACE => edit::delete_backward(document, selection, 1),
+            _ if key < ' ' => return None,
+            _ => edit::insert_text(document, selection, &key.to_string()),
+        };
+        self.commit(typing)
     }
 
     fn applied(&mut self, entry: Option<LogEntry>) -> Option<Arc<Transaction>> {
@@ -255,6 +271,14 @@ impl Host for TestHost {
         self.applied(entry)
     }
 
+    fn write_clipboard(&mut self, fragment: &Document) {
+        self.clipboard = Some(fragment.clone());
+    }
+
+    fn read_clipboard(&mut self) -> Option<Document> {
+        self.clipboard.clone()
+    }
+
     fn open_search(&mut self, direction: Direction) {
         self.searches.push(direction);
     }
@@ -321,8 +345,23 @@ impl Host for TestHost {
 }
 
 pub fn run(host: &mut TestHost, engine: &mut Engine, keys: &str) -> String {
-    engine.feed_all(host, &parse_keys(keys));
+    for key in parse_keys(keys) {
+        press(host, engine, key);
+    }
     host.marked()
+}
+
+pub fn press(host: &mut TestHost, engine: &mut Engine, key: char) {
+    if engine.feed(host, key) {
+        return;
+    }
+    if engine.mode() == Mode::Insert {
+        if let Some(transaction) = host.type_key(key) {
+            engine.follow_edit(&transaction);
+        }
+    } else {
+        engine.type_over(host, &key.to_string());
+    }
 }
 
 pub type Case<'c> = (&'c str, &'c str, &'c str);
@@ -340,7 +379,11 @@ pub fn check_ending_in(mode: Mode, display_line_length: u32, cases: &[Case<'_>])
         let mut host = TestHost::wrapped(initial, display_line_length);
         let mut engine = Engine::default();
         let result = run(&mut host, &mut engine, keys);
-        assert_eq!(result, *expected, "{initial:?} after {keys}");
+        assert_eq!(
+            result, *expected,
+            "{initial:?} after {keys}: {:?}",
+            host.messages
+        );
         assert_eq!(engine.mode(), mode, "{initial:?} after {keys}");
     }
 }

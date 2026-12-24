@@ -3,9 +3,13 @@
 
 mod commands;
 mod containers;
+mod edits;
+mod formatting;
 mod host;
 mod motions;
 mod objects;
 mod places;
 mod random_keys;
+mod registers;
+mod tables;
 mod visual;

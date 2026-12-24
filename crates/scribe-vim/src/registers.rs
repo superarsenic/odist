@@ -1,0 +1,170 @@
+use crate::command::REGISTER_PREFIX;
+use crate::host::Host;
+use crate::steps::Steps;
+use crate::view::is_line_space;
+use scribe_core::edit;
+use scribe_core::{Document, Node, Position, Selection, TableExtent, Text};
+use std::collections::HashMap;
+
+const BLACK_HOLE: char = '_';
+const CLIPBOARDS: [char; 2] = ['+', '*'];
+const LAST_YANK: char = '0';
+const SMALL_DELETION: char = '-';
+const NEWEST_DELETION: char = '1';
+const OLDER_DELETIONS: [(char, char); 8] = [
+    ('9', '8'),
+    ('8', '7'),
+    ('7', '6'),
+    ('6', '5'),
+    ('5', '4'),
+    ('4', '3'),
+    ('3', '2'),
+    ('2', '1'),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shape {
+    Characters,
+    Lines,
+    Paragraphs,
+}
+
+#[derive(Clone, Debug)]
+pub struct Register {
+    pub fragment: Document,
+    pub shape: Shape,
+    pub extent: Option<TableExtent>,
+}
+
+impl Register {
+    pub fn of(fragment: Document, shape: Shape) -> Self {
+        Self {
+            fragment,
+            shape,
+            extent: None,
+        }
+    }
+
+    pub fn ends_with_space(&self) -> bool {
+        ends_with_space(&self.fragment)
+    }
+
+    fn is_large(&self) -> bool {
+        self.shape != Shape::Characters || self.fragment.block_count() > 1
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Registers {
+    unnamed: Option<Register>,
+    clipboard: Option<Register>,
+    named: HashMap<char, Register>,
+}
+
+impl Registers {
+    pub fn store(
+        &mut self,
+        host: &mut dyn Host,
+        name: Option<char>,
+        value: Register,
+        is_deleted: bool,
+    ) {
+        match name {
+            Some(BLACK_HOLE) => return,
+            Some(name) if name.is_ascii_uppercase() => {
+                let name = name.to_ascii_lowercase();
+                let kept = match self.named.remove(&name) {
+                    Some(kept) => joined(&kept, value),
+                    None => value,
+                };
+                self.unnamed = Some(kept.clone());
+                self.named.insert(name, kept);
+                return;
+            }
+            Some(name) if CLIPBOARDS.contains(&name) => {
+                host.write_clipboard(&value.fragment);
+                self.clipboard = Some(value.clone());
+            }
+            Some(name) if name != REGISTER_PREFIX => {
+                self.named.insert(name, value.clone());
+            }
+            _ if !is_deleted => {
+                self.named.insert(LAST_YANK, value.clone());
+            }
+            _ if value.is_large() => {
+                for (older, newer) in OLDER_DELETIONS {
+                    if let Some(moved) = self.named.get(&newer).cloned() {
+                        self.named.insert(older, moved);
+                    }
+                }
+                self.named.insert(NEWEST_DELETION, value.clone());
+            }
+            _ => {
+                self.named.insert(SMALL_DELETION, value.clone());
+            }
+        }
+        self.unnamed = Some(value);
+    }
+
+    pub fn to_put(&self, host: &mut dyn Host, name: Option<char>) -> Option<Register> {
+        match name {
+            None | Some(REGISTER_PREFIX) => self.unnamed.clone(),
+            Some(name) if CLIPBOARDS.contains(&name) => {
+                let Some(copied) = host.read_clipboard() else {
+                    host.show_message("The clipboard holds no text");
+                    return None;
+                };
+                let is_own = |own: &&Register| own.fragment.plain_text() == copied.plain_text();
+                let own = self.clipboard.as_ref().filter(is_own).cloned();
+                Some(own.unwrap_or_else(|| Register::of(copied, Shape::Characters)))
+            }
+            Some(name) => {
+                let held = self.named.get(&name.to_ascii_lowercase()).cloned();
+                if held.is_none() {
+                    host.show_message(&format!("Nothing in register {name}"));
+                }
+                held
+            }
+        }
+    }
+
+    pub fn fragments(&self) -> impl Iterator<Item = &Document> {
+        let registers = self.named.values();
+        registers
+            .chain(&self.unnamed)
+            .chain(&self.clipboard)
+            .map(|register| &register.fragment)
+    }
+}
+
+fn ends_with_space(document: &Document) -> bool {
+    let last = document.last_block().and_then(|node| node.text());
+    last.and_then(|text| text.as_str().chars().next_back())
+        .is_none_or(is_line_space)
+}
+
+fn joined(first: &Register, second: Register) -> Register {
+    let Some(last) = first.fragment.last_block() else {
+        return second;
+    };
+    let mut end = Position::new(last.id, last.text_length());
+    let mut steps = Steps::from(&first.fragment);
+    let shape = match (first.shape, second.shape) {
+        (Shape::Characters, Shape::Characters) => Shape::Characters,
+        (Shape::Lines, Shape::Lines) => Shape::Lines,
+        _ => Shape::Paragraphs,
+    };
+    if shape == Shape::Paragraphs {
+        let opened = Node::paragraph(Text::default());
+        let start = Position::new(opened.id, 0);
+        steps.take(|document| {
+            edit::insert_blocks(document, Selection::at(end), Some(end.node), vec![opened])
+        });
+        end = start;
+    } else if shape == Shape::Lines && !first.ends_with_space() {
+        steps.take(|document| edit::insert_text(document, Selection::at(end), " "));
+        end = steps.caret().unwrap_or(end);
+    }
+    steps.take(|document| edit::paste_fragment(document, Selection::at(end), &second.fragment));
+    Register::of(steps.document().clone(), shape)
+}

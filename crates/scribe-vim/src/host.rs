@@ -1,5 +1,5 @@
 use crate::Direction;
-use scribe_core::{Document, Position, Selection, StyleRef, Transaction};
+use scribe_core::{Document, Position, Selection, StyleRef, Transaction, edit};
 use scribe_search::{CharRange, Options};
 use std::sync::Arc;
 
@@ -36,6 +36,9 @@ pub trait Host {
     fn undo(&mut self) -> Option<Arc<Transaction>>;
     fn redo(&mut self) -> Option<Arc<Transaction>>;
 
+    fn write_clipboard(&mut self, fragment: &Document);
+    fn read_clipboard(&mut self) -> Option<Document>;
+
     fn open_search(&mut self, direction: Direction);
     fn repeat_search(&mut self, from: Position, reversed: bool, count: u32) -> Option<Position>;
     fn last_search(&self) -> SearchQuery;
@@ -48,6 +51,14 @@ pub trait Host {
 
     fn heading_level(&self, style: StyleRef) -> u8 {
         style.heading_level()
+    }
+
+    fn styled_indent(&self, _style: StyleRef) -> f64 {
+        0.0
+    }
+
+    fn is_followed_by_body(&self, style: StyleRef) -> bool {
+        edit::is_followed_by_body(style)
     }
 
     fn is_split(&self) -> bool {

@@ -1,6 +1,12 @@
+mod cells;
 mod command_line;
+mod editing;
 mod moving;
 mod normal;
+mod operating;
+mod putting;
+mod substituting;
+mod typing;
 mod visual;
 
 use crate::command::Find;
@@ -11,14 +17,16 @@ use crate::leader::{Leader, LeaderStep};
 use crate::mode::Mode;
 use crate::motions::DISPLAY_LINES_OPTION;
 use crate::places::Places;
+use crate::registers::Registers;
 use crate::view::View;
 use crate::windows::{WINDOW_PREFIX, window_command};
-use scribe_core::{Id, Position, Selection, Transaction};
+use scribe_core::{Id, Position, Selection, TableExtent, Transaction};
 use std::collections::{BTreeMap, HashMap};
+use typing::{Change, ReplaceStep};
 
 const ONE_COMMAND: char = control('o');
 const DELETE_WORD: char = control('w');
-const EDITS_ARE_MISSING: &str = "Vim commands that change the text are not available yet";
+const EDITS_ARE_MISSING: &str = "Rows and columns of a table can't be removed or put yet";
 
 #[derive(Clone, Debug, Default)]
 pub struct Engine {
@@ -30,10 +38,16 @@ pub struct Engine {
     last_find: Option<Find>,
     visual: Option<Selection>,
     shown_selection: Option<Selection>,
+    visual_extent: Option<TableExtent>,
+    registers: Registers,
     leader: Leader,
     is_in_leader: bool,
     document: Option<Id>,
     places: HashMap<Option<Id>, Places>,
+    recording: Option<Change>,
+    last_change: Option<Change>,
+    is_repeating: bool,
+    replaced: Vec<ReplaceStep>,
 }
 
 impl Engine {
@@ -60,6 +74,8 @@ impl Engine {
         self.enter(Mode::Normal);
         self.is_in_leader = false;
         self.resumed = None;
+        self.recording = None;
+        self.replaced.clear();
         self.register = None;
         self.command_line.clear();
         if let Some(mut view) = View::of(host) {
@@ -74,6 +90,7 @@ impl Engine {
     }
 
     pub fn follow_edit(&mut self, transaction: &Transaction) {
+        self.replaced.clear();
         self.places().follow(transaction);
     }
 
@@ -159,36 +176,6 @@ impl Engine {
         }
     }
 
-    fn feed_typing(&mut self, view: &mut View<'_>, key: char) -> bool {
-        match key {
-            ONE_COMMAND => {
-                self.resumed = Some(self.mode);
-                self.enter(Mode::Normal);
-                true
-            }
-            DELETE_WORD => {
-                self.explain_missing_edit(view);
-                true
-            }
-            ESCAPE => {
-                let position = view.before(view.cursor());
-                self.enter(Mode::Normal);
-                view.place_cursor(position);
-                true
-            }
-            _ => false,
-        }
-    }
-
-    fn resume_typing(&mut self, view: &mut View<'_>) {
-        let resumed = self.resumed.take();
-        if let Some(mode) = resumed.filter(|_| !self.mode.is_typing()) {
-            let position = view.cursor();
-            self.enter(mode);
-            view.place_cursor(position);
-        }
-    }
-
     fn feed_shared(&mut self, view: &mut View<'_>, key: char) -> bool {
         if self.is_in_leader || (self.pending.is_empty() && self.leader.key == Some(key)) {
             self.feed_leader(view, key);
@@ -266,6 +253,7 @@ impl Engine {
 
     fn enter(&mut self, mode: Mode) {
         self.mode = mode;
+        self.visual_extent = None;
         self.pending.clear();
     }
 
