@@ -5595,6 +5595,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "scribe-commands"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "scribe-core"
 version = "0.1.0"
 dependencies = [
