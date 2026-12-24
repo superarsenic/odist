@@ -1,14 +1,19 @@
-use super::names::role_name;
 use super::{FORMAT, JSON_VERSION};
 use crate::asset::{Assets, assets_used_by};
 use crate::base64;
-use scribe_core::style::LOOK_NAMES;
-use scribe_core::{
-    Annotation, AnnotationSet, Attributes, Document, Id, MarkRun, Marks, Node, StyleRef,
-};
-use serde_json::{Map, Value, json};
+use scribe_core::encoding::{annotation_value, node_value};
+use scribe_core::{Annotation, Document, Id, Node};
+use serde_json::Value;
 
-const TENTHS: f64 = 10.0;
+const FIRST_MARKS: [&str; 7] = [
+    "length",
+    "font",
+    "color",
+    "highlight",
+    "style",
+    "link",
+    "language",
+];
 const LINE_SEPARATORS: [(char, &str); 2] = [('\u{2028}', "\\u2028"), ('\u{2029}', "\\u2029")];
 
 pub fn to_json(document: &Document, assets: &Assets) -> String {
@@ -117,113 +122,48 @@ fn assets_of(document: &Document, assets: &Assets) -> Vec<String> {
 
 fn node_json(node: &Node) -> Members {
     let mut entry = Members::default();
-    entry.add("id", node.id.to_string().into());
-    entry.add("kind", node.kind.name().into());
-    if let Some(parent) = node.parent {
-        entry.add("parent", parent.to_string().into());
-    }
-    if node.style != StyleRef::default() {
-        entry.add("style", node.style.name().into());
-    }
-    add_attributes(&mut entry, "attributes", &node.attributes);
-    add_attributes(&mut entry, "meta", &node.meta);
-    add_annotations(&mut entry, &node.annotations);
-    if let Some(text) = node.text() {
-        entry.add("text", text.as_str().into());
-        if text.runs().iter().any(|run| run.marks != Marks::default()) {
-            let runs = text.runs().iter().map(|run| run_json(run).in_one_line());
-            entry.add_lines_at(3, "runs", '[', runs.collect(), ']');
+    for (name, value) in fields_of(node_value(node)) {
+        match value {
+            _ if name == "children" => {}
+            Value::Array(runs) if name == "runs" => {
+                let runs = runs.into_iter().map(marks_json);
+                entry.add_lines_at(3, &name, '[', runs.collect(), ']');
+            }
+            value => entry.add(&name, value),
         }
     }
     entry
-}
-
-fn add_attributes(entry: &mut Members, name: &str, attributes: &Attributes) {
-    if !attributes.is_empty() {
-        let values = attributes.iter();
-        let object: Map<String, Value> = values
-            .map(|(name, value)| (name.to_owned(), value.clone()))
-            .collect();
-        entry.add(name, object.into());
-    }
-}
-
-fn add_annotations(entry: &mut Members, annotations: &AnnotationSet) {
-    if !annotations.is_empty() {
-        let marks = annotations.iter();
-        let names = marks.map(|mark| format!("{}:{}", role_name(mark.role), mark.annotation));
-        entry.add("annotations", names.collect());
-    }
-}
-
-fn run_json(run: &MarkRun) -> Members {
-    let mut entry = Members::default();
-    entry.add("length", run.length.into());
-    add_marks(&mut entry, &run.marks);
-    entry
-}
-
-fn add_marks(entry: &mut Members, marks: &Marks) {
-    let mut add_text = |name: &str, value: Option<String>| {
-        if let Some(value) = value {
-            entry.add(name, value.into());
-        }
-    };
-    add_text("font", marks.font.as_deref().map(str::to_owned));
-    add_text("color", marks.color.map(|color| color.text().into_owned()));
-    add_text(
-        "highlight",
-        marks.highlight.map(|color| color.text().into_owned()),
-    );
-    add_text("style", marks.style.map(|style| style.name().into_owned()));
-    add_text("link", marks.link.as_deref().map(str::to_owned));
-    add_text("language", marks.language.as_deref().map(str::to_owned));
-    let looks = LOOK_NAMES
-        .iter()
-        .filter(|(look, _)| marks.look.contains(*look));
-    if !marks.look.is_empty() {
-        entry.add("marks", looks.map(|(_, name)| *name).collect());
-    }
-    if let Some(tenths) = marks.size_tenths {
-        entry.add("size", size_json(tenths));
-    }
-    if let Some(object) = &marks.object {
-        let mut written = json!({ "type": &*object.kind });
-        if !object.data.is_null() {
-            written["data"] = object.data.clone();
-        }
-        entry.add("object", written);
-    }
-    add_annotations(entry, &marks.annotations);
-}
-
-fn size_json(tenths: u16) -> Value {
-    if tenths.is_multiple_of(10) {
-        (tenths / 10).into()
-    } else {
-        (f64::from(tenths) / TENTHS).into()
-    }
 }
 
 fn annotation_json(annotation: &Annotation) -> Members {
     let mut entry = Members::default();
-    entry.add("id", annotation.id.to_string().into());
-    entry.add("kind", (*annotation.kind).into());
-    entry.add("author", annotation.author.to_string().into());
-    entry.add("created", annotation.created_ms.into());
-    if let Some(parent) = annotation.parent {
-        entry.add("parent", parent.to_string().into());
-    }
-    if !annotation.text.is_empty() {
-        entry.add("text", (*annotation.text).into());
-    }
-    if let Some(look) = &annotation.former_look {
-        let mut marks = Members::default();
-        add_marks(&mut marks, look);
-        entry.add_written("formerLook", &marks.in_one_line());
-    }
-    if !annotation.data.is_null() {
-        entry.add("data", annotation.data.clone());
+    for (name, value) in fields_of(annotation_value(annotation)) {
+        if name == "formerLook" {
+            entry.add_written(&name, &marks_json(value));
+        } else {
+            entry.add(&name, value);
+        }
     }
     entry
+}
+
+fn marks_json(marks: Value) -> String {
+    let mut fields: Vec<(String, Value)> = fields_of(marks).collect();
+    fields.sort_by_key(|(name, _)| {
+        let place = FIRST_MARKS.iter().position(|first| first == name);
+        place.unwrap_or(FIRST_MARKS.len())
+    });
+    let mut entry = Members::default();
+    for (name, value) in fields {
+        entry.add(&name, value);
+    }
+    entry.in_one_line()
+}
+
+fn fields_of(value: Value) -> impl Iterator<Item = (String, Value)> {
+    let fields = match value {
+        Value::Object(fields) => Some(fields),
+        _ => None,
+    };
+    fields.into_iter().flatten()
 }

@@ -1,0 +1,751 @@
+{
+  "format": "scribe-document",
+  "version": 100,
+  "id": "00000000-0000-0000-0000-000000000000",
+  "nodes": [
+    {
+      "id": "b921fa73-58a8-5051-9035-ae6e1a5a2a33",
+      "kind": "paragraph",
+      "style": "Title",
+      "text": "Tables"
+    },
+    {
+      "id": "f1c5d559-2bfd-5421-958b-f397d5015d6f",
+      "kind": "paragraph",
+      "text": "Ctrl+Alt+T inserts a table; Insert → Table… lets you choose its size. Tab goes to the next cell and, in the last one, adds a row.",
+      "runs": [
+        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 18},
+        {"length": 15, "style": "Strong"},
+        {"length": 27},
+        {"length": 3, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 56}
+      ]
+    },
+    {
+      "id": "8908d225-8474-5c6c-9dcf-75e7709e88e6",
+      "kind": "paragraph",
+      "style": "Caption",
+      "text": "Table 1: Supplies for the lighthouse"
+    },
+    {
+      "id": "79b6ff7f-6d58-54ab-8b77-173dbd81ee3d",
+      "kind": "table",
+      "attributes": {"parts":"rows total","style":"blue-header","widths":"4000,2000,2000,2000"}
+    },
+    {
+      "id": "85136812-b6c6-5e14-bf6d-138dbf63a1df",
+      "kind": "row",
+      "parent": "79b6ff7f-6d58-54ab-8b77-173dbd81ee3d",
+      "attributes": {"header":"true"}
+    },
+    {
+      "id": "7e1efb2f-01da-5945-8aa0-5efe83167db7",
+      "kind": "cell",
+      "parent": "85136812-b6c6-5e14-bf6d-138dbf63a1df"
+    },
+    {
+      "id": "c4300a63-8e78-5442-94b8-369632abaf68",
+      "kind": "paragraph",
+      "parent": "7e1efb2f-01da-5945-8aa0-5efe83167db7",
+      "text": "Item"
+    },
+    {
+      "id": "a7541cda-01d9-5852-b99a-d7c21ab7c7bc",
+      "kind": "cell",
+      "parent": "85136812-b6c6-5e14-bf6d-138dbf63a1df"
+    },
+    {
+      "id": "3c5f1982-edd2-589a-bea6-92657187de2c",
+      "kind": "paragraph",
+      "parent": "a7541cda-01d9-5852-b99a-d7c21ab7c7bc",
+      "attributes": {"alignment":"end"},
+      "text": "Amount"
+    },
+    {
+      "id": "93156077-7811-549e-8ee1-a699694f7228",
+      "kind": "cell",
+      "parent": "85136812-b6c6-5e14-bf6d-138dbf63a1df"
+    },
+    {
+      "id": "07d50aac-ad7a-569a-b3fb-075945bec747",
+      "kind": "paragraph",
+      "parent": "93156077-7811-549e-8ee1-a699694f7228",
+      "attributes": {"alignment":"end"},
+      "text": "Price"
+    },
+    {
+      "id": "90c32dc8-edaa-5a1a-ae76-e2d7cfb37371",
+      "kind": "cell",
+      "parent": "85136812-b6c6-5e14-bf6d-138dbf63a1df"
+    },
+    {
+      "id": "6e049ccc-1e80-53c0-ab77-af054a439048",
+      "kind": "paragraph",
+      "parent": "90c32dc8-edaa-5a1a-ae76-e2d7cfb37371",
+      "attributes": {"alignment":"end"},
+      "text": "Total"
+    },
+    {
+      "id": "26be14f6-a470-5d4e-b27a-2599f8a3b108",
+      "kind": "row",
+      "parent": "79b6ff7f-6d58-54ab-8b77-173dbd81ee3d"
+    },
+    {
+      "id": "4a16d368-a12a-54a5-94f7-28819ea2fe16",
+      "kind": "cell",
+      "parent": "26be14f6-a470-5d4e-b27a-2599f8a3b108"
+    },
+    {
+      "id": "6783882c-c4ef-5e61-9c5f-e2034a313e4d",
+      "kind": "paragraph",
+      "parent": "4a16d368-a12a-54a5-94f7-28819ea2fe16",
+      "text": "Lamp oil, litres"
+    },
+    {
+      "id": "38f6a580-ddaf-5c03-b5c9-229851a80748",
+      "kind": "cell",
+      "parent": "26be14f6-a470-5d4e-b27a-2599f8a3b108"
+    },
+    {
+      "id": "cc8d2489-d90c-5d97-b61c-5c1ca29167e0",
+      "kind": "paragraph",
+      "parent": "38f6a580-ddaf-5c03-b5c9-229851a80748",
+      "attributes": {"alignment":"end"},
+      "text": "40"
+    },
+    {
+      "id": "9299059d-5b72-5195-b607-0ba523f8b015",
+      "kind": "cell",
+      "parent": "26be14f6-a470-5d4e-b27a-2599f8a3b108"
+    },
+    {
+      "id": "1a4424e3-83d7-5670-9b2c-c03229fc1dd6",
+      "kind": "paragraph",
+      "parent": "9299059d-5b72-5195-b607-0ba523f8b015",
+      "attributes": {"alignment":"end"},
+      "text": "2.50"
+    },
+    {
+      "id": "f6129b45-9495-5264-b00c-ba7effd92d1e",
+      "kind": "cell",
+      "parent": "26be14f6-a470-5d4e-b27a-2599f8a3b108",
+      "attributes": {"formula":"ROUND(B2*C2; 2)"}
+    },
+    {
+      "id": "b3d68331-1900-531c-8436-1a692d90eef2",
+      "kind": "paragraph",
+      "parent": "f6129b45-9495-5264-b00c-ba7effd92d1e",
+      "attributes": {"alignment":"end"},
+      "text": "100.00"
+    },
+    {
+      "id": "41c10235-6d09-5b3b-8ebf-2d8cff89ff73",
+      "kind": "row",
+      "parent": "79b6ff7f-6d58-54ab-8b77-173dbd81ee3d"
+    },
+    {
+      "id": "6b25cdac-211d-5b07-88c5-6503e37db9e6",
+      "kind": "cell",
+      "parent": "41c10235-6d09-5b3b-8ebf-2d8cff89ff73"
+    },
+    {
+      "id": "4cf7e55e-94dd-5f4d-a410-5c7d408683ec",
+      "kind": "paragraph",
+      "parent": "6b25cdac-211d-5b07-88c5-6503e37db9e6",
+      "text": "Rope, metres"
+    },
+    {
+      "id": "7efa7272-eb6d-5fc4-aa00-60797715bf39",
+      "kind": "cell",
+      "parent": "41c10235-6d09-5b3b-8ebf-2d8cff89ff73"
+    },
+    {
+      "id": "5be31869-d32e-5e86-acd3-32865e106b7d",
+      "kind": "paragraph",
+      "parent": "7efa7272-eb6d-5fc4-aa00-60797715bf39",
+      "attributes": {"alignment":"end"},
+      "text": "25"
+    },
+    {
+      "id": "a0410ddd-06f4-5082-8235-6058a72dcb54",
+      "kind": "cell",
+      "parent": "41c10235-6d09-5b3b-8ebf-2d8cff89ff73"
+    },
+    {
+      "id": "105b8716-8c64-5ee3-bf82-9c7fef437ede",
+      "kind": "paragraph",
+      "parent": "a0410ddd-06f4-5082-8235-6058a72dcb54",
+      "attributes": {"alignment":"end"},
+      "text": "1.20"
+    },
+    {
+      "id": "980daadd-bf7b-59ce-abd1-a01b775b49f3",
+      "kind": "cell",
+      "parent": "41c10235-6d09-5b3b-8ebf-2d8cff89ff73",
+      "attributes": {"formula":"ROUND(B3*C3; 2)"}
+    },
+    {
+      "id": "a84ffdf8-6552-5977-9481-7080eaadfc3c",
+      "kind": "paragraph",
+      "parent": "980daadd-bf7b-59ce-abd1-a01b775b49f3",
+      "attributes": {"alignment":"end"},
+      "text": "30.00"
+    },
+    {
+      "id": "43ab5797-4232-50e4-875f-5dacab073b93",
+      "kind": "row",
+      "parent": "79b6ff7f-6d58-54ab-8b77-173dbd81ee3d"
+    },
+    {
+      "id": "b8a0fa68-1eae-5915-a129-818bfa009580",
+      "kind": "cell",
+      "parent": "43ab5797-4232-50e4-875f-5dacab073b93"
+    },
+    {
+      "id": "64d2e893-8313-5515-9e92-c1189aa2f631",
+      "kind": "paragraph",
+      "parent": "b8a0fa68-1eae-5915-a129-818bfa009580",
+      "text": "Red paint, tins"
+    },
+    {
+      "id": "16d08912-58d6-55a3-9019-d004334a4a3c",
+      "kind": "cell",
+      "parent": "43ab5797-4232-50e4-875f-5dacab073b93"
+    },
+    {
+      "id": "9a651ce3-c3ec-58a3-bcf4-1278d24cc832",
+      "kind": "paragraph",
+      "parent": "16d08912-58d6-55a3-9019-d004334a4a3c",
+      "attributes": {"alignment":"end"},
+      "text": "6"
+    },
+    {
+      "id": "e5176ba8-13e6-523b-a3f0-42294b83ee25",
+      "kind": "cell",
+      "parent": "43ab5797-4232-50e4-875f-5dacab073b93"
+    },
+    {
+      "id": "f9098a49-e6c8-5d7d-9fd5-1ab9c16f0617",
+      "kind": "paragraph",
+      "parent": "e5176ba8-13e6-523b-a3f0-42294b83ee25",
+      "attributes": {"alignment":"end"},
+      "text": "14.00"
+    },
+    {
+      "id": "d49a5079-1463-55b0-8f96-e85d1824c65d",
+      "kind": "cell",
+      "parent": "43ab5797-4232-50e4-875f-5dacab073b93",
+      "attributes": {"formula":"ROUND(B4*C4; 2)"}
+    },
+    {
+      "id": "f38b27c2-bb79-51cd-8107-c9ead6449682",
+      "kind": "paragraph",
+      "parent": "d49a5079-1463-55b0-8f96-e85d1824c65d",
+      "attributes": {"alignment":"end"},
+      "text": "84.00"
+    },
+    {
+      "id": "dd3712ef-12d1-5083-aa1e-e11d337847e0",
+      "kind": "row",
+      "parent": "79b6ff7f-6d58-54ab-8b77-173dbd81ee3d"
+    },
+    {
+      "id": "e87954fc-aba1-5d9b-88cf-f67c8b152523",
+      "kind": "cell",
+      "parent": "dd3712ef-12d1-5083-aa1e-e11d337847e0"
+    },
+    {
+      "id": "60e221e2-7203-5ec8-8f34-205506d232c0",
+      "kind": "paragraph",
+      "parent": "e87954fc-aba1-5d9b-88cf-f67c8b152523",
+      "text": "Biscuits, boxes"
+    },
+    {
+      "id": "11db6a3b-324b-58c0-9ba8-c9b5e9672ab4",
+      "kind": "cell",
+      "parent": "dd3712ef-12d1-5083-aa1e-e11d337847e0"
+    },
+    {
+      "id": "332c5ef7-0051-56cb-8e80-af872f58bfea",
+      "kind": "paragraph",
+      "parent": "11db6a3b-324b-58c0-9ba8-c9b5e9672ab4",
+      "attributes": {"alignment":"end"},
+      "text": "12"
+    },
+    {
+      "id": "c50181e1-c9be-5a94-b17a-265f35ca6744",
+      "kind": "cell",
+      "parent": "dd3712ef-12d1-5083-aa1e-e11d337847e0"
+    },
+    {
+      "id": "828bc823-2dbb-59ed-849f-8244515b5268",
+      "kind": "paragraph",
+      "parent": "c50181e1-c9be-5a94-b17a-265f35ca6744",
+      "attributes": {"alignment":"end"},
+      "text": "3.75"
+    },
+    {
+      "id": "0ad965df-6437-58b7-b15f-381fc5b0e50c",
+      "kind": "cell",
+      "parent": "dd3712ef-12d1-5083-aa1e-e11d337847e0",
+      "attributes": {"formula":"ROUND(B5*C5; 2)"}
+    },
+    {
+      "id": "59ed892d-ee12-56ec-be83-931038865daf",
+      "kind": "paragraph",
+      "parent": "0ad965df-6437-58b7-b15f-381fc5b0e50c",
+      "attributes": {"alignment":"end"},
+      "text": "45.00"
+    },
+    {
+      "id": "4d870ff7-3088-5279-a9f4-2a740e253a9b",
+      "kind": "row",
+      "parent": "79b6ff7f-6d58-54ab-8b77-173dbd81ee3d"
+    },
+    {
+      "id": "fad4fb36-9a57-5f22-b34d-3cc864192d8c",
+      "kind": "cell",
+      "parent": "4d870ff7-3088-5279-a9f4-2a740e253a9b"
+    },
+    {
+      "id": "f0299cfb-48c6-5767-9aaa-70868a36d40c",
+      "kind": "paragraph",
+      "parent": "fad4fb36-9a57-5f22-b34d-3cc864192d8c",
+      "text": "Together"
+    },
+    {
+      "id": "1c77bf1e-1dd2-5acb-b5c6-bd8a8a7d1034",
+      "kind": "cell",
+      "parent": "4d870ff7-3088-5279-a9f4-2a740e253a9b"
+    },
+    {
+      "id": "11e35abd-d12d-536e-ae59-fafe85b3f999",
+      "kind": "paragraph",
+      "parent": "1c77bf1e-1dd2-5acb-b5c6-bd8a8a7d1034",
+      "attributes": {"alignment":"end"},
+      "text": ""
+    },
+    {
+      "id": "feb9de0c-5102-56da-8ed6-1d5e82864268",
+      "kind": "cell",
+      "parent": "4d870ff7-3088-5279-a9f4-2a740e253a9b"
+    },
+    {
+      "id": "a9a0b860-2f3c-5dc4-a936-1062186508a2",
+      "kind": "paragraph",
+      "parent": "feb9de0c-5102-56da-8ed6-1d5e82864268",
+      "attributes": {"alignment":"end"},
+      "text": ""
+    },
+    {
+      "id": "8a98f9fc-0e15-5fa9-b02b-d35ea2e81a83",
+      "kind": "cell",
+      "parent": "4d870ff7-3088-5279-a9f4-2a740e253a9b",
+      "attributes": {"formula":"ROUND(SUM(ABOVE); 2)"}
+    },
+    {
+      "id": "2b425f2d-ef0b-55c3-940b-8fe87cf00e77",
+      "kind": "paragraph",
+      "parent": "8a98f9fc-0e15-5fa9-b02b-d35ea2e81a83",
+      "attributes": {"alignment":"end"},
+      "text": "259.00"
+    },
+    {
+      "id": "5702af32-222d-50d6-9812-cca244bca824",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Formulas"
+    },
+    {
+      "id": "85b0029b-c454-5f93-8f3b-66b46c33f959",
+      "kind": "paragraph",
+      "text": "The last column above is worked out. A formula refers to cells by column and row, such as =B2*C2, or by direction, such as =SUM(ABOVE). The functions are SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT and ROUND. Format → Table tools → Formula… edits the formula of a cell.",
+      "runs": [
+        {"length": 90},
+        {"length": 6, "style": "Code"},
+        {"length": 27},
+        {"length": 11, "style": "Code"},
+        {"length": 70},
+        {"length": 31, "style": "Strong"},
+        {"length": 29}
+      ]
+    },
+    {
+      "id": "6d7bf4b3-b1a8-54ad-867b-5828b38b4df2",
+      "kind": "callout",
+      "attributes": {"kind":"custom:d4f1cf95-54c9-57a3-82e4-afb27aaf869a"}
+    },
+    {
+      "id": "cf7b765d-00b6-5111-909f-2e1af46ad652",
+      "kind": "paragraph",
+      "parent": "6d7bf4b3-b1a8-54ad-867b-5828b38b4df2",
+      "text": "Change the amount of rope in the table. Its total and the sum follow at once."
+    },
+    {
+      "id": "5107bb64-b8ae-58ff-94e1-05bc25aff182",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Rows, columns and cells"
+    },
+    {
+      "id": "e7613a01-871b-54f0-971b-e40c187ab582",
+      "kind": "paragraph",
+      "attributes": {"list":{"kind":"bullet"}},
+      "text": "Alt+Shift+Up and Alt+Shift+Down move a row, Alt+Shift+Left and Alt+Shift+Right a column.",
+      "runs": [
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 5},
+        {"length": 14, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 13},
+        {"length": 14, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 5},
+        {"length": 15, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 10}
+      ]
+    },
+    {
+      "id": "d871be89-5d01-57cc-901a-aa8b0bf22be2",
+      "kind": "paragraph",
+      "attributes": {"list":{"kind":"bullet"}},
+      "text": "Drag the line between two columns or rows to resize them."
+    },
+    {
+      "id": "6000e35f-7604-5dd0-baaa-9dd4179c91b4",
+      "kind": "paragraph",
+      "attributes": {"list":{"kind":"bullet"}},
+      "text": "Format → Table selects, duplicates, merges, splits and deletes.",
+      "runs": [
+        {"length": 14, "style": "Strong"},
+        {"length": 49}
+      ]
+    },
+    {
+      "id": "f31d83b5-5848-5179-ada3-4024fcf84329",
+      "kind": "paragraph",
+      "attributes": {"list":{"kind":"bullet"}},
+      "text": "Format → Table tools sorts rows, adds a numbered caption, splits and joins tables and turns a table into text. Insert → Table from paragraphs goes the other way.",
+      "runs": [
+        {"length": 20, "style": "Strong"},
+        {"length": 91},
+        {"length": 30, "style": "Strong"},
+        {"length": 20}
+      ]
+    },
+    {
+      "id": "2b066515-ed21-5fd4-a6d8-63392c5fc30b",
+      "kind": "paragraph",
+      "attributes": {"list":{"kind":"bullet"}},
+      "text": "A header row is repeated on every page the table reaches."
+    },
+    {
+      "id": "b942593c-87c4-5567-8a0e-d527241e0fe5",
+      "kind": "paragraph",
+      "text": "Cells can be merged, their text can be turned, and they can hold lists, boxes, pictures and other tables:"
+    },
+    {
+      "id": "2bf846df-c325-5984-acdf-0d3210f41c8a",
+      "kind": "table",
+      "attributes": {"widths":"1000,4500,4500"}
+    },
+    {
+      "id": "a05142d0-507b-5883-8f30-8d42eabb1e90",
+      "kind": "row",
+      "parent": "2bf846df-c325-5984-acdf-0d3210f41c8a"
+    },
+    {
+      "id": "7a8fbe70-3845-5496-b907-7182c196b373",
+      "kind": "cell",
+      "parent": "a05142d0-507b-5883-8f30-8d42eabb1e90",
+      "attributes": {"direction":"up","rowspan":"2","shading":"blue","valign":"middle"}
+    },
+    {
+      "id": "96fd4bfa-620d-55ae-9351-ed927f7f282d",
+      "kind": "paragraph",
+      "parent": "7a8fbe70-3845-5496-b907-7182c196b373",
+      "text": "Watch"
+    },
+    {
+      "id": "17c0a790-1a15-5550-a9e6-c989bf203c21",
+      "kind": "cell",
+      "parent": "a05142d0-507b-5883-8f30-8d42eabb1e90",
+      "attributes": {"colspan":"2","shading":"grey"}
+    },
+    {
+      "id": "bf2fc9af-e57e-506f-9c44-51609350dbdc",
+      "kind": "paragraph",
+      "parent": "17c0a790-1a15-5550-a9e6-c989bf203c21",
+      "text": "Merged across two columns"
+    },
+    {
+      "id": "c5b547da-2b59-5719-a0ee-b59557ec0beb",
+      "kind": "row",
+      "parent": "2bf846df-c325-5984-acdf-0d3210f41c8a"
+    },
+    {
+      "id": "d007c76e-1598-5619-b6b4-3cd7e1e85003",
+      "kind": "cell",
+      "parent": "c5b547da-2b59-5719-a0ee-b59557ec0beb"
+    },
+    {
+      "id": "05d4be5d-3079-5c48-8332-47b261c428f6",
+      "kind": "paragraph",
+      "parent": "d007c76e-1598-5619-b6b4-3cd7e1e85003",
+      "attributes": {"list":{"kind":"bullet"}},
+      "text": "Light the lamp"
+    },
+    {
+      "id": "d399f009-c1aa-5d50-a562-539fed18f385",
+      "kind": "paragraph",
+      "parent": "d007c76e-1598-5619-b6b4-3cd7e1e85003",
+      "attributes": {"list":{"kind":"bullet"}},
+      "text": "Log the weather"
+    },
+    {
+      "id": "daf82037-1186-51ef-8e06-1c8936a60859",
+      "kind": "cell",
+      "parent": "c5b547da-2b59-5719-a0ee-b59557ec0beb"
+    },
+    {
+      "id": "096884fe-48e9-54d4-a344-9e27644a0a9b",
+      "kind": "callout",
+      "parent": "daf82037-1186-51ef-8e06-1c8936a60859",
+      "attributes": {"kind":"tip"}
+    },
+    {
+      "id": "93ce95ba-58d0-5a51-9871-0ddbf8db9692",
+      "kind": "paragraph",
+      "parent": "096884fe-48e9-54d4-a344-9e27644a0a9b",
+      "text": "A box in a cell."
+    },
+    {
+      "id": "db02329e-7008-5add-9d2e-d7277aca13a5",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Looks"
+    },
+    {
+      "id": "8849429e-299e-548a-9d2c-b13d6b32c832",
+      "kind": "paragraph",
+      "text": "Format → Table appearance → Table styles… shows a gallery of ready-made looks. A look has parts that can be switched on and off, such as striped rows or a total row. You can save the look of any table as a style of your own.",
+      "runs": [
+        {"length": 41, "style": "Strong"},
+        {"length": 183}
+      ]
+    },
+    {
+      "id": "35e8fa99-f0c0-5037-a85f-ff55127a3b68",
+      "kind": "table",
+      "attributes": {"align":"center","parts":"rows","style":"green-stripes","widths":"2500,2500,2500"}
+    },
+    {
+      "id": "ba294559-08ca-546b-8b81-e808a07f5b52",
+      "kind": "row",
+      "parent": "35e8fa99-f0c0-5037-a85f-ff55127a3b68",
+      "attributes": {"header":"true"}
+    },
+    {
+      "id": "6001b7c3-5eb5-5ad9-8073-56bc3df255e1",
+      "kind": "cell",
+      "parent": "ba294559-08ca-546b-8b81-e808a07f5b52"
+    },
+    {
+      "id": "0d7191a0-5317-5f92-b559-00cd74ac939f",
+      "kind": "paragraph",
+      "parent": "6001b7c3-5eb5-5ad9-8073-56bc3df255e1",
+      "text": "Tide"
+    },
+    {
+      "id": "0066d7cb-46e2-5471-bf5e-aabfeb1b61a7",
+      "kind": "cell",
+      "parent": "ba294559-08ca-546b-8b81-e808a07f5b52"
+    },
+    {
+      "id": "8788f8df-995b-5fbc-9b11-b90d678feb50",
+      "kind": "paragraph",
+      "parent": "0066d7cb-46e2-5471-bf5e-aabfeb1b61a7",
+      "text": "Time"
+    },
+    {
+      "id": "116418e6-3f88-5281-b7b1-807e394bb954",
+      "kind": "cell",
+      "parent": "ba294559-08ca-546b-8b81-e808a07f5b52"
+    },
+    {
+      "id": "919a3c3b-b450-5fbc-b942-e0dd4b6a4bcf",
+      "kind": "paragraph",
+      "parent": "116418e6-3f88-5281-b7b1-807e394bb954",
+      "text": "Height"
+    },
+    {
+      "id": "390689f5-8101-5948-aa47-82230e042f5a",
+      "kind": "row",
+      "parent": "35e8fa99-f0c0-5037-a85f-ff55127a3b68"
+    },
+    {
+      "id": "07981f4e-51d9-5f2f-b56d-9ece6765e793",
+      "kind": "cell",
+      "parent": "390689f5-8101-5948-aa47-82230e042f5a"
+    },
+    {
+      "id": "92398d44-e308-5d0c-a691-29083f9ff4fd",
+      "kind": "paragraph",
+      "parent": "07981f4e-51d9-5f2f-b56d-9ece6765e793",
+      "text": "High"
+    },
+    {
+      "id": "e3042aee-ac70-5cfe-81ef-a4626a115b83",
+      "kind": "cell",
+      "parent": "390689f5-8101-5948-aa47-82230e042f5a"
+    },
+    {
+      "id": "412d7da6-f520-5ec4-be07-28381a11b137",
+      "kind": "paragraph",
+      "parent": "e3042aee-ac70-5cfe-81ef-a4626a115b83",
+      "text": "04:12"
+    },
+    {
+      "id": "81eca95a-4538-528f-8222-f5f31e8552df",
+      "kind": "cell",
+      "parent": "390689f5-8101-5948-aa47-82230e042f5a"
+    },
+    {
+      "id": "beb0be8e-f738-59f5-ab3a-b8f24f1db2bb",
+      "kind": "paragraph",
+      "parent": "81eca95a-4538-528f-8222-f5f31e8552df",
+      "text": "3.1 m"
+    },
+    {
+      "id": "4d65eae8-0486-5eb2-87d2-fa887ea6b3b0",
+      "kind": "row",
+      "parent": "35e8fa99-f0c0-5037-a85f-ff55127a3b68"
+    },
+    {
+      "id": "2c8a3bab-0632-5b71-bc06-221c8142b4c2",
+      "kind": "cell",
+      "parent": "4d65eae8-0486-5eb2-87d2-fa887ea6b3b0"
+    },
+    {
+      "id": "e6e7715b-f391-503a-8a27-2e9b5993b6e2",
+      "kind": "paragraph",
+      "parent": "2c8a3bab-0632-5b71-bc06-221c8142b4c2",
+      "text": "Low"
+    },
+    {
+      "id": "104e04e0-16b7-5c28-acb7-1dfbc2d53c7d",
+      "kind": "cell",
+      "parent": "4d65eae8-0486-5eb2-87d2-fa887ea6b3b0"
+    },
+    {
+      "id": "5ef4624a-9360-5906-a7bb-28feae772344",
+      "kind": "paragraph",
+      "parent": "104e04e0-16b7-5c28-acb7-1dfbc2d53c7d",
+      "text": "10:25"
+    },
+    {
+      "id": "5707fb75-3f6d-5afe-9203-9b5aea0b2b33",
+      "kind": "cell",
+      "parent": "4d65eae8-0486-5eb2-87d2-fa887ea6b3b0"
+    },
+    {
+      "id": "5b3fc78e-a6c7-5ad1-a8ca-169ff6eaa77f",
+      "kind": "paragraph",
+      "parent": "5707fb75-3f6d-5afe-9203-9b5aea0b2b33",
+      "text": "0.6 m"
+    },
+    {
+      "id": "0af152aa-2b2d-54d0-b204-f961d88eff43",
+      "kind": "row",
+      "parent": "35e8fa99-f0c0-5037-a85f-ff55127a3b68"
+    },
+    {
+      "id": "dee97eff-eac0-509e-bd96-09b661c215d6",
+      "kind": "cell",
+      "parent": "0af152aa-2b2d-54d0-b204-f961d88eff43"
+    },
+    {
+      "id": "fb6ed9ef-8b02-5889-adbe-0bc9f0e34f1f",
+      "kind": "paragraph",
+      "parent": "dee97eff-eac0-509e-bd96-09b661c215d6",
+      "text": "High"
+    },
+    {
+      "id": "90433331-8f9c-55da-9259-bb2c5259714e",
+      "kind": "cell",
+      "parent": "0af152aa-2b2d-54d0-b204-f961d88eff43"
+    },
+    {
+      "id": "aae0ae0c-7af0-5f64-ab71-ed8fc4503ea9",
+      "kind": "paragraph",
+      "parent": "90433331-8f9c-55da-9259-bb2c5259714e",
+      "text": "16:40"
+    },
+    {
+      "id": "edbde787-d7b9-5d9a-9c5c-56b62698a2a3",
+      "kind": "cell",
+      "parent": "0af152aa-2b2d-54d0-b204-f961d88eff43"
+    },
+    {
+      "id": "5f37e1f8-bb55-5318-b586-3c48f8d90b6a",
+      "kind": "paragraph",
+      "parent": "edbde787-d7b9-5d9a-9c5c-56b62698a2a3",
+      "text": "3.3 m"
+    },
+    {
+      "id": "6bd5d5d7-5fdf-5dd6-9032-fa2da5878d59",
+      "kind": "paragraph",
+      "text": "The Table tab of the settings panel has everything in one place: borders, shading, sizes and the space around the text. Ctrl+Alt+Shift+L opens the panel. Single cells can differ from the style:",
+      "runs": [
+        {"length": 120},
+        {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 57}
+      ]
+    },
+    {
+      "id": "3ed9c24c-2a6b-5ecc-9510-97d53be0121a",
+      "kind": "table",
+      "attributes": {"widths":"3000,3000,4000"}
+    },
+    {
+      "id": "a5fe7e88-85df-5124-9bec-a9b26c96e30e",
+      "kind": "row",
+      "parent": "3ed9c24c-2a6b-5ecc-9510-97d53be0121a"
+    },
+    {
+      "id": "b5750c88-33de-51c6-8e42-a7bf47071dd0",
+      "kind": "cell",
+      "parent": "a5fe7e88-85df-5124-9bec-a9b26c96e30e",
+      "attributes": {"border-bottom":"dashed 1.50 #1f5fbf","border-left":"dashed 1.50 #1f5fbf","border-right":"dashed 1.50 #1f5fbf","border-top":"dashed 1.50 #1f5fbf"}
+    },
+    {
+      "id": "cfc558c9-c5ba-5885-afad-aa1975b8f580",
+      "kind": "paragraph",
+      "parent": "b5750c88-33de-51c6-8e42-a7bf47071dd0",
+      "text": "Dashed line"
+    },
+    {
+      "id": "89b4cb9c-7b2f-5bef-9a2f-d7cc57e38aee",
+      "kind": "cell",
+      "parent": "a5fe7e88-85df-5124-9bec-a9b26c96e30e",
+      "attributes": {"border-bottom":"double 2.25 #c00000","border-left":"double 2.25 #c00000","border-right":"double 2.25 #c00000","border-top":"double 2.25 #c00000"}
+    },
+    {
+      "id": "d36fcc21-077f-5c64-9ada-cd757267d572",
+      "kind": "paragraph",
+      "parent": "89b4cb9c-7b2f-5bef-9a2f-d7cc57e38aee",
+      "text": "Double line"
+    },
+    {
+      "id": "6b246767-3801-5399-8823-f8de11f4a2cd",
+      "kind": "cell",
+      "parent": "a5fe7e88-85df-5124-9bec-a9b26c96e30e",
+      "attributes": {"padding":"12.00 12.00 12.00 12.00","shading":"yellow"}
+    },
+    {
+      "id": "bb3a52e8-8e8f-5249-9f72-83633a5c2d69",
+      "kind": "paragraph",
+      "parent": "6b246767-3801-5399-8823-f8de11f4a2cd",
+      "text": "Yellow and spacious"
+    }
+  ]
+}

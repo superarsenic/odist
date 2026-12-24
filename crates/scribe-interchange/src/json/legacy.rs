@@ -1,10 +1,11 @@
-use super::current::{annotation_from, numbered};
+use super::current::numbered;
 use super::fields::{Fields, Problem, Read};
-use super::marks::{read_marks, read_text};
+use super::parts;
 use crate::{IMAGE_OBJECT, ImportError};
+use scribe_core::encoding::text_from;
 use scribe_core::{
     Alignment, Annotation, Attributes, Content, Document, DocumentParts, Id, ListItem,
-    MAX_TEXT_COLUMNS, Marks, Node, NodeKind, ParagraphBreak, StyleRef, attribute,
+    MAX_TEXT_COLUMNS, Marks, Node, NodeKind, ParagraphBreak, StyleRef, Text, attribute,
 };
 use serde_json::{Map, Value};
 use std::collections::HashMap;
@@ -39,6 +40,17 @@ const RUN_FIELDS: [&str; 10] = [
     "link",
     "style",
     "annotations",
+];
+
+const ANNOTATION_FIELDS: [&str; 8] = [
+    "id",
+    "kind",
+    "author",
+    "created",
+    "parent",
+    "text",
+    "formerLook",
+    "data",
 ];
 
 pub fn read(file: Fields) -> Result<Document, ImportError> {
@@ -126,7 +138,7 @@ fn read_block(value: Value) -> Read<Node> {
     let runs = fields
         .list("runs", FORMATTING)?
         .filter(|runs| !runs.is_empty());
-    let text = read_text(&content, runs, read_legacy_marks)?;
+    let text = read_text(&content, runs)?;
     let custom = fields.text("type", "its type cannot be read")?;
     let kept = read_kept(&mut fields, known_attributes)?;
     let (kind, content) = match custom {
@@ -332,8 +344,28 @@ fn is_a_whole_step(number: f64) -> bool {
     (number * STEPS_PER_POINT).round() / STEPS_PER_POINT == number
 }
 
-fn read_legacy_marks(fields: &mut Fields) -> Read<Marks> {
-    let marks = known_marks(fields)?;
+fn read_text(content: &str, runs: Option<Vec<Value>>) -> Read<Text> {
+    let runs = runs.map(|runs| runs.into_iter().map(known_marks).collect::<Read<Value>>());
+    let text = text_from(content, runs.transpose()?).map_err(|_| FORMATTING)?;
+    let fit = text.runs().iter().all(|run| are_allowed(&run.marks));
+    fit.then_some(text).ok_or(FORMATTING)
+}
+
+fn known_marks(run: Value) -> Read<Value> {
+    let fields = Fields::without_nulls(run).ok_or(FORMATTING)?;
+    let mut entries = fields.into_entries();
+    entries.retain(|name, _| RUN_FIELDS.contains(&name.as_str()));
+    if entries.get("font").is_some_and(|font| font == "") {
+        entries.swap_remove("font");
+    }
+    if let Some(size) = entries.get_mut("size") {
+        let points = size.as_f64().ok_or(FORMATTING)?;
+        *size = ((points * 10.0).round() / 10.0).into();
+    }
+    Ok(entries.into())
+}
+
+fn are_allowed(marks: &Marks) -> bool {
     let size_fits = marks
         .size_tenths
         .is_none_or(|size| TEXT_SIZE_TENTHS.contains(&size));
@@ -343,31 +375,23 @@ fn read_legacy_marks(fields: &mut Fields) -> Read<Marks> {
     let object_fits = marks.object.as_ref().is_none_or(|object| {
         custom_kind(&object.kind).is_ok() && (object.data.is_null() || object.data.is_object())
     });
-    if size_fits && link_fits && object_fits {
-        Ok(marks)
-    } else {
-        Err(FORMATTING)
-    }
-}
-
-fn known_marks(fields: &mut Fields) -> Read<Marks> {
-    let entries = std::mem::replace(fields, Fields::of(Map::new().into()).ok_or(FORMATTING)?);
-    let mut entries = entries.into_entries();
-    entries.retain(|name, value| RUN_FIELDS.contains(&name.as_str()) && !value.is_null());
-    if let Some(size) = entries.get_mut("size") {
-        let points = size.as_f64().ok_or(FORMATTING)?;
-        *size = ((points * 10.0).round() / 10.0).into();
-    }
-    let marks = read_marks(&mut Fields::of(entries.into()).ok_or(FORMATTING)?)?;
-    let font = marks.font.clone().filter(|font| !font.is_empty());
-    Ok(Marks { font, ..marks })
+    size_fits && link_fits && object_fits
 }
 
 fn read_annotation(value: Value) -> Read<Annotation> {
-    let mut fields = Fields::without_nulls(value).ok_or("it is not an object")?;
-    annotation_from(&mut fields, |look| {
-        read_legacy_marks(&mut Fields::of(look).ok_or(FORMATTING)?)
-    })
+    let fields = Fields::without_nulls(value).ok_or("it is not an object")?;
+    let mut entries = fields.into_entries();
+    entries.retain(|name, _| ANNOTATION_FIELDS.contains(&name.as_str()));
+    if let Some(look) = entries.get_mut("formerLook") {
+        let mut marks = Fields::of(known_marks(look.take())?).ok_or(FORMATTING)?;
+        marks.take("length");
+        *look = marks.into_entries().into();
+    }
+    let annotation = parts::read_annotation(entries.into())?;
+    let look = annotation.former_look.as_deref();
+    look.is_none_or(are_allowed)
+        .then_some(annotation)
+        .ok_or(FORMATTING)
 }
 
 fn read_details(details: Option<Value>) -> Result<Attributes, ImportError> {

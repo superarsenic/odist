@@ -1,5 +1,5 @@
-use super::names::role_from_name;
-use scribe_core::{AnnotationMark, AnnotationSet, Attributes, Id};
+use scribe_core::encoding::annotations_from;
+use scribe_core::{AnnotationSet, Attributes, Id};
 use serde_json::{Map, Value};
 
 pub type Problem = &'static str;
@@ -64,17 +64,8 @@ impl Fields {
     }
 
     pub fn annotations(&mut self) -> Read<AnnotationSet> {
-        const PROBLEM: Problem = "its annotations cannot be read";
-        let names = self.list("annotations", PROBLEM)?.unwrap_or_default();
-        let marks: Option<Vec<AnnotationMark>> = names.iter().map(annotation_mark).collect();
-        let marks = marks.ok_or(PROBLEM)?;
-        let count = marks.len();
-        let set: AnnotationSet = marks.into_iter().collect();
-        if set.len() == count {
-            Ok(set)
-        } else {
-            Err(PROBLEM)
-        }
+        let annotations = annotations_from(self.take("annotations"));
+        annotations.map_err(|_| "its annotations cannot be read")
     }
 
     pub fn end(self) -> Read<()> {
@@ -88,12 +79,4 @@ impl Fields {
     pub fn into_entries(self) -> Map<String, Value> {
         self.0
     }
-}
-
-fn annotation_mark(name: &Value) -> Option<AnnotationMark> {
-    let (role, annotation) = name.as_str()?.split_once(':')?;
-    Some(AnnotationMark {
-        annotation: Id::parse(annotation)?,
-        role: role_from_name(role)?,
-    })
 }
