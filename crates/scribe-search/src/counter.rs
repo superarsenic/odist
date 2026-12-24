@@ -165,7 +165,7 @@ impl TextCounter {
 #[cfg(test)]
 mod tests {
     use super::{TextCounter, TextCounts};
-    use crate::sample::{at, change_of, document_from, document_of, paragraph, with_text};
+    use crate::sample::{at, document_from, document_of, paragraph, rewritten, with_text};
     use scribe_core::Selection;
 
     fn counts(words: usize, characters: usize, paragraphs: usize) -> TextCounts {
@@ -213,15 +213,15 @@ mod tests {
     #[test]
     fn following_an_edit_gives_the_same_counts_as_counting_afresh() {
         let mut counter = TextCounter::default();
-        let mut nodes = vec![paragraph("one"), paragraph("two words"), paragraph("three")];
-        counter.count(&document_from(nodes.clone()));
+        let mut document = document_of(&["one", "two words", "three"]);
+        counter.count(&document);
         for text in ["two more words", "", "x"] {
-            nodes[1] = with_text(&nodes[1], text);
-            let document = document_from(nodes.clone());
+            let (after, change) = rewritten(&document, 1, text);
             assert_eq!(
-                counter.follow(&document, &change_of(&nodes[1])),
-                TextCounter::default().count(&document)
+                counter.follow(&after, &change),
+                TextCounter::default().count(&after)
             );
+            document = after;
         }
         assert_eq!(counter.paragraphs_counted(), 5);
     }

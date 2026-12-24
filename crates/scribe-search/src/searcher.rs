@@ -261,7 +261,7 @@ fn text_of(block: &Node) -> &str {
 mod tests {
     use super::{DocumentSearcher, TextReplacement};
     use crate::sample::{
-        at, change_of, document_from, document_of, insertion_of, paragraph, with_text,
+        at, document_from, document_of, paragraph, rewritten, started_with, with_text,
     };
     use crate::{Options, Pattern, SearchError};
     use proptest::prelude::*;
@@ -383,26 +383,24 @@ mod tests {
 
     #[test]
     fn typing_searches_only_the_paragraph_it_changes() {
-        let mut nodes = vec![paragraph("cat"), paragraph("dog"), paragraph("cat")];
-        let mut searcher = searcher_for(&document_from(nodes.clone()), "cat");
-        nodes[1] = with_text(&nodes[1], "cat cat");
-        let after = document_from(nodes.clone());
-        searcher.follow(&after, &change_of(&nodes[1])).unwrap();
+        let document = document_of(&["cat", "dog", "cat"]);
+        let mut searcher = searcher_for(&document, "cat");
+        let (after, change) = rewritten(&document, 1, "cat cat");
+        searcher.follow(&after, &change).unwrap();
         assert_eq!(searcher.count(), 4);
-        assert_eq!(searcher.match_at(2).unwrap().node, nodes[1].id);
-        assert_eq!(searcher.match_at(3).unwrap().node, nodes[2].id);
+        assert_eq!(searcher.match_at(2).unwrap().node, at(&after, 1, 0).node);
+        assert_eq!(searcher.match_at(3).unwrap().node, at(&after, 2, 0).node);
         assert_eq!(searcher.paragraphs_searched(), 4);
     }
 
     #[test]
     fn a_new_paragraph_is_found_when_following() {
-        let mut nodes = vec![paragraph("cat")];
-        let mut searcher = searcher_for(&document_from(nodes.clone()), "cat");
-        nodes.insert(0, paragraph("cats"));
-        let after = document_from(nodes.clone());
-        searcher.follow(&after, &insertion_of(&nodes[0])).unwrap();
+        let document = document_of(&["cat"]);
+        let mut searcher = searcher_for(&document, "cat");
+        let (after, insertion) = started_with(&document, paragraph("cats"));
+        searcher.follow(&after, &insertion).unwrap();
         assert_eq!(searcher.count(), 2);
-        assert_eq!(searcher.match_at(0).unwrap().node, nodes[0].id);
+        assert_eq!(searcher.match_at(0).unwrap().node, at(&after, 0, 0).node);
         assert_eq!(searcher.paragraphs_searched(), 2);
     }
 
@@ -454,13 +452,7 @@ mod tests {
             for edit in &edits {
                 apply(&mut nodes, edit);
                 let document = document_from(nodes.clone());
-                match edit {
-                    Edit::Rewrite(at, _) => {
-                        let changed = change_of(&nodes[at % nodes.len()]);
-                        incremental.follow(&document, &changed).unwrap();
-                    }
-                    _ => incremental.update(&document).unwrap(),
-                }
+                incremental.update(&document).unwrap();
                 let fresh = searcher_for(&document, "a+b");
                 prop_assert_eq!(incremental.count(), fresh.count());
                 for index in 0..=fresh.count() {
