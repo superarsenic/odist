@@ -8,10 +8,13 @@ use crate::turned::TurnedText;
 use crate::view::CARET_WIDTH;
 use crate::written::PaintChoice;
 use scribe_core::{CharOffset, Id, Position, Selection};
-use scribe_scene::{Color, Fill, Frame, Layer, LinePattern, PatternedLine, Point, Rectangle, Turn};
+use scribe_scene::{
+    Bitmap, Color, Fill, Frame, Layer, LinePattern, PatternedLine, Point, Rectangle, Turn,
+};
 use scribe_text::{Paint, ParagraphLayout};
 use std::cmp::Ordering;
 use std::ops::Range;
+use std::sync::Arc;
 
 const BLOCK_CARET_OPACITY: f32 = 0.45;
 const EMPTY_BLOCK_CARET: f32 = 0.5;
@@ -35,6 +38,16 @@ pub struct Caret {
     pub shape: CaretShape,
 }
 
+#[derive(Clone, Debug, Default)]
+pub enum PictureState {
+    #[default]
+    Loading,
+    Missing,
+    Ready(Arc<Bitmap>),
+}
+
+pub type PictureOf<'a> = &'a dyn Fn(&str) -> PictureState;
+
 pub type MatchesIn<'a> = &'a dyn Fn(Id) -> Vec<Range<CharOffset>>;
 
 #[derive(Clone, Copy, Default)]
@@ -43,6 +56,7 @@ pub struct Overlays<'a> {
     pub caret: Option<Caret>,
     pub matches: Option<MatchesIn<'a>>,
     pub table_guides: bool,
+    pub pictures: Option<PictureOf<'a>>,
 }
 
 #[derive(Clone, Copy)]
@@ -106,6 +120,10 @@ impl PixelGrid {
 
     pub(crate) fn whole(&self, length: f32) -> f64 {
         (f64::from(length) * self.scale).round()
+    }
+
+    pub(crate) fn thickness(&self, length: f32) -> f32 {
+        (self.whole(length).max(1.0) / self.scale) as f32
     }
 
     pub(crate) fn area(&self, area: Rectangle, text_top: f64) -> Rectangle {
@@ -182,6 +200,7 @@ impl DocumentLayout {
                 Layer::RepeatedRows,
                 shown,
             );
+            self.draw_pictures(&mut frame, &grid, request, Layer::RepeatedRows, shown);
         }
         let visible = self.shown(&things.own.pieces);
         for shown in &visible {
@@ -189,11 +208,13 @@ impl DocumentLayout {
             let look = (request.palette, &backdrop);
             write_text(&mut frame, &grid, look, Layer::Text, shown);
             write_marker(&mut frame, &grid, backdrop.plain().text, Layer::Text, shown);
+            self.draw_pictures(&mut frame, &grid, request, Layer::Text, shown);
         }
         if self.composition.is_none() {
             self.mark_matches(&mut frame, &grid, request, &visible);
             self.mark_selection(&mut frame, &grid, request, (&things.own, &visible));
         }
+        self.mark_pictures(&mut frame, &grid, request, (&things.own, &visible));
         self.mark_composition(&mut frame, &grid, request.palette, &visible);
         self.draw_caret(&mut frame, &grid, request, &visible);
         frame
@@ -456,6 +477,9 @@ impl DocumentLayout {
         let (Some(shown), Some(place)) = (shown, self.caret_in_text(caret.position)) else {
             return;
         };
+        if shown.written.picture().is_some() {
+            return;
+        }
         let x = place.x;
         let color = request.palette.caret;
         let fill = match caret.shape {
@@ -602,7 +626,7 @@ fn write_marker(frame: &mut Frame, grid: &PixelGrid, color: Color, layer: Layer,
         Sign::Label(label) => write(frame, label, area.x, area.y),
         Sign::TaskBox { line, tick } => {
             let outline = grid.area(area, shown.text_top);
-            let line = (grid.whole(*line).max(1.0) / grid.scale) as f32;
+            let line = grid.thickness(*line);
             let edges = outline_of(outline, line);
             let fills = edges.map(|area| Fill { area, color });
             frame.layer_mut(Layer::Borders).fills.extend(fills);
@@ -614,7 +638,7 @@ fn write_marker(frame: &mut Frame, grid: &PixelGrid, color: Color, layer: Layer,
     }
 }
 
-fn outline_of(area: Rectangle, line: f32) -> [Rectangle; 4] {
+pub(crate) fn outline_of(area: Rectangle, line: f32) -> [Rectangle; 4] {
     let between = area.height - 2.0 * line;
     [
         Rectangle::new(area.x, area.y, area.width, line),
@@ -624,7 +648,7 @@ fn outline_of(area: Rectangle, line: f32) -> [Rectangle; 4] {
     ]
 }
 
-fn write_label(
+pub(crate) fn write_label(
     frame: &mut Frame,
     grid: &PixelGrid,
     layer: Layer,

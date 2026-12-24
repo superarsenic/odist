@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 const PAGE_NUMBER_SIZE: f32 = 0.85;
 const BREAK_LABEL_SIZE: f32 = 0.7;
+const MISSING_PICTURE: &str = "This image is missing or damaged";
 const PAGE_MARK_DISTANCE: f32 = 6.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,12 +33,15 @@ impl Default for BreakLabels {
 #[derive(Debug, Default)]
 pub(crate) struct Marginalia {
     pub(crate) labels: BreakLabels,
+    pub(crate) missing_picture_text: Option<Arc<str>>,
+    pub(crate) missing_picture: Option<Arc<ParagraphLayout>>,
     numbers: HashMap<u32, Arc<ParagraphLayout>>,
     written_labels: HashMap<Arc<str>, Arc<ParagraphLayout>>,
 }
 
 impl Marginalia {
     pub(crate) fn forget(&mut self) {
+        self.missing_picture = None;
         self.numbers.clear();
         self.written_labels.clear();
     }
@@ -84,6 +88,12 @@ pub(crate) struct BreakMark {
 
 impl DocumentLayout {
     pub(crate) fn prepare_marginalia(&mut self) {
+        if self.marginalia.missing_picture.is_none() && self.blocks.holds_pictures() {
+            let text = self.marginalia.missing_picture_text.as_deref();
+            let text = text.unwrap_or(MISSING_PICTURE);
+            let label = small_text(&mut self.typesetter, &self.settings.styles, text, 1.0);
+            self.marginalia.missing_picture = Some(label);
+        }
         let pages = self.visible_pages();
         let marginalia = &mut self.marginalia;
         marginalia.numbers.retain(|page, _| pages.contains(page));

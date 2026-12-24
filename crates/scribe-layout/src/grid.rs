@@ -54,6 +54,7 @@ impl CellFrame {
                 width: width.max(NARROWEST_CELL_TEXT),
                 text: emphasized(&table.boxed, self.emphasis),
                 turned: None,
+                tallest_picture: None,
             },
             boxed: table.boxed.clone(),
             emphasis: self.emphasis,

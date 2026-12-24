@@ -2,7 +2,9 @@
 
 pub mod tables;
 
-use scribe_core::{Document, DocumentParts, Id, Node, Position, StyleSheet, Text};
+use scribe_core::{
+    Content, Document, DocumentParts, Id, Node, NodeKind, Position, StyleSheet, Text,
+};
 use scribe_layout::{Caret, DocumentLayout, FrameRequest, Overlays, Palette, Pool, Sheet, Wake};
 use scribe_scene::{Color, Frame, Point};
 use scribe_text::{Typesetter, synthetic_novel};
@@ -11,6 +13,7 @@ use std::sync::Arc;
 
 pub const WIDTH: f32 = 600.0;
 pub const VIEW: f32 = 700.0;
+pub const ASSET: &str = "a picture";
 pub const TOP_MARGIN: f32 = 48.0;
 
 pub const PALETTE: Palette = Palette {
@@ -68,6 +71,12 @@ pub fn with(node: Node, name: &str, value: impl Into<serde_json::Value>) -> Node
         attributes: node.attributes.with(name, Some(value.into())),
         ..node
     }
+}
+
+pub fn picture((width, height): (u32, u32)) -> Node {
+    let node = Node::new(NodeKind::Image, Content::Leaf);
+    let node = with(node, "asset", ASSET);
+    with(with(node, "pixelWidth", width), "pixelHeight", height)
 }
 
 pub fn chapter(words: usize) -> Document {

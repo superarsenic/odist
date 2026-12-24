@@ -1,4 +1,5 @@
 use crate::markers::Marker;
+use crate::picture::{Picture, Size};
 use crate::turned::{TurnedText, Turning};
 use crate::units::layout_units;
 use scribe_core::style::{LineSpacingRule, ParagraphLook};
@@ -48,6 +49,7 @@ pub(crate) struct Room {
     pub(crate) width: f32,
     pub(crate) text: Arc<Marks>,
     pub(crate) turned: Option<Turning>,
+    pub(crate) tallest_picture: Option<f32>,
 }
 
 impl Room {
@@ -55,6 +57,7 @@ impl Room {
         let shape = |marks: &Marks| (marks.look, marks.size_tenths);
         self.width == other.width
             && self.turned == other.turned
+            && self.tallest_picture == other.tallest_picture
             && (Arc::ptr_eq(&self.text, &other.text)
                 || (shape(&self.text) == shape(&other.text) && self.text.font == other.text.font))
     }
@@ -90,6 +93,28 @@ pub(crate) struct Source<'a> {
     pub(crate) with_other_number: Option<Arc<WrittenParagraph>>,
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct PlacedPicture {
+    pub(crate) asset: Arc<str>,
+    pub(crate) area: Rectangle,
+}
+
+impl PlacedPicture {
+    fn new(picture: Picture, size: Size, look: &ParagraphLook, layout: &ParagraphLayout) -> Self {
+        let spare = (layout.max_width().unwrap_or(size.width) - size.width).max(0.0);
+        let is_at_the_right = (look.alignment == Alignment::End) != layout.is_right_to_left();
+        let left = match look.alignment {
+            Alignment::Center => spare / 2.0,
+            _ if is_at_the_right => spare,
+            _ => 0.0,
+        };
+        Self {
+            asset: picture.asset,
+            area: Rectangle::new(left, 0.0, size.width, size.height),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct WrittenParagraph {
     layout: Arc<ParagraphLayout>,
@@ -98,6 +123,7 @@ pub struct WrittenParagraph {
     turned: Option<TurnedText>,
     insertion: Option<Insertion>,
     paints: Vec<PaintChoice>,
+    picture: Option<PlacedPicture>,
 }
 
 impl WrittenParagraph {
@@ -116,6 +142,9 @@ impl WrittenParagraph {
         let look = &*text_look(styles, styles.paragraph_of(node), &room.text);
         let column = Column::of(styles, look, node, room);
         let style = layout_style(look, &column);
+        if let Some(picture) = Picture::of(node) {
+            return Self::of_picture(typesetter, picture, (look, style), (&column, room));
+        }
         let item = node.list().filter(|_| room.turned.is_none());
         let marker_beside = |layout: &ParagraphLayout, typesetter: &mut Typesetter| {
             item.and_then(|item| Marker::beside(layout, typesetter, &style, (item, number)))
@@ -128,6 +157,7 @@ impl WrittenParagraph {
                 turned: None,
                 insertion: None,
                 paints: written.paints.clone(),
+                picture: None,
             };
         }
         let mut paints = Vec::new();
@@ -151,7 +181,39 @@ impl WrittenParagraph {
             turned: None,
             insertion,
             paints,
+            picture: None,
         }
+    }
+
+    fn of_picture(
+        typesetter: &mut Typesetter,
+        picture: Picture,
+        (look, style): (&ParagraphLook, LayoutStyle),
+        (column, room): (&Column, &Room),
+    ) -> Self {
+        let size = picture.size(column.width, room.tallest_picture);
+        let style = LayoutStyle {
+            line_spacing: LineSpacing {
+                mode: LineSpacingMode::Exactly,
+                value: size.height,
+            },
+            first_line_indent: 0.0,
+            ..style
+        };
+        let layout = typesetter.lay_out("", &style, &[], Some(column.width));
+        Self {
+            picture: Some(PlacedPicture::new(picture, size, look, &layout)),
+            left: column.start,
+            layout: Arc::new(layout),
+            marker: None,
+            turned: None,
+            insertion: None,
+            paints: Vec::new(),
+        }
+    }
+
+    pub(crate) fn picture(&self) -> Option<&PlacedPicture> {
+        self.picture.as_ref()
     }
 
     pub fn layout(&self) -> &ParagraphLayout {
@@ -237,6 +299,8 @@ pub(crate) struct Shape {
     pub(crate) lines: usize,
     pub(crate) line_height: f32,
     pub(crate) turned_length: Option<f32>,
+    pub(crate) has_caption: bool,
+    pub(crate) is_below_picture: bool,
 }
 
 impl Shape {
@@ -248,26 +312,37 @@ impl Shape {
     ) -> Self {
         let look = &*text_look(styles, Cow::Borrowed(look), &room.text);
         let size = layout_units(look.font_size);
-        let written = node.text_length() as f32 * size * AVERAGE_ADVANCE;
+        let picture = Picture::of(node);
+        let written = picture.as_ref().map_or_else(
+            || node.text_length() as f32 * size * AVERAGE_ADVANCE,
+            |picture| picture.pixels.width,
+        );
         if let Some(turning) = &room.turned {
             return Self {
                 lines: 1,
-                line_height: line_spacing(look).line_height(size * NATURAL_LINE),
+                line_height: estimated_line_height(look, size),
                 turned_length: Some(turning.estimated_length(written, size)),
                 ..Self::default()
             };
         }
+        let width = Column::of(styles, look, node, room).width;
+        let (lines, line_height) = match picture {
+            Some(picture) => (1, picture.size(width, room.tallest_picture).height),
+            None => (
+                (written / width).ceil().max(1.0) as usize,
+                estimated_line_height(look, size),
+            ),
+        };
         Self {
             starts_page: look.starts_page,
             keeps_with_next: look.keep_with_next,
-            is_caption: styles.built_in_base(styles.displayed(node.style)) == StyleRef::Caption,
+            is_caption: is_caption(styles, node),
             space_before: layout_units(look.space_before),
             space_after: layout_units(look.space_after),
-            lines: (written / Column::of(styles, look, node, room).width)
-                .ceil()
-                .max(1.0) as usize,
-            line_height: line_spacing(look).line_height(size * NATURAL_LINE),
+            lines,
+            line_height,
             turned_length: None,
+            ..Self::default()
         }
     }
 
@@ -278,6 +353,14 @@ impl Shape {
     pub(crate) fn height_with(&self, text: f32) -> f32 {
         self.space_before + text + self.space_after
     }
+}
+
+pub(crate) fn is_caption(styles: &ResolvedStyles, node: &Node) -> bool {
+    styles.built_in_base(styles.displayed(node.style)) == StyleRef::Caption
+}
+
+pub(crate) fn estimated_line_height(look: &ParagraphLook, size: f32) -> f32 {
+    line_spacing(look).line_height(size * NATURAL_LINE)
 }
 
 struct Column {
