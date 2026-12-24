@@ -1,5 +1,5 @@
 use crate::page::Page;
-use crate::sample::{build, marked};
+use crate::sample::{build, marked, paragraph};
 use crate::table::{between_paragraphs, first_table, table_of};
 use crate::table_edit::{row_of, with_attribute};
 use proptest::prelude::*;
@@ -417,7 +417,7 @@ fn a_table_inside_a_cell_is_worked_out_before_the_table_around_it() {
     let page = page.after(|document| edit::set_formula(document, at(1), "A1*2"));
     let page = page.after(|document| edit::insert_text(document, at(0), "1"));
     assert_calculated(&page.document);
-    assert_eq!(page.texts(), ["before", "", "12", "24", "1224", "after"]);
+    assert_eq!(page.texts(), ["before", "", "12", "24", "#VALUE!", "after"]);
 }
 
 #[test]
@@ -473,12 +473,84 @@ fn a_result_inside_a_cell_can_change_the_decimal_mark_around_it() {
     let mut nodes = table_of(&[&["", ""]]);
     let holder = nodes.iter().find(|node| node.kind == NodeKind::Cell);
     let holder = holder.unwrap().id;
-    let mut inner = table_of(&[&["1,5", "5"]]);
+    let mut inner = table_of(&[&["1,5"]]);
     inner[0].parent = Some(holder);
     nodes.extend(inner);
     let page = with_formula(&between_paragraphs(nodes), "B1", "1/2");
-    assert_eq!(page.texts()[2..5], ["1,5", "5", "0,5"]);
-    let caret = page.caret(3, 0);
+    assert_eq!(page.texts()[2..4], ["1,5", "0,5"]);
+    let caret = page.caret(2, 0);
     let page = page.after(|document| edit::set_formula(document, caret, "1/2"));
-    assert_eq!(page.texts()[2..5], ["1,5", "0,5", "0.5"]);
+    assert_eq!(page.texts()[2..4], ["0.5", "0.5"]);
+}
+
+#[test]
+fn results_are_rounded_to_the_digits_a_number_can_hold() {
+    let expected = [
+        ("19.99*100000", "1999000"),
+        ("0.1+0.2-0.3", "0"),
+        ("1.1*1.1*100", "121"),
+        ("4.35*100", "435"),
+        ("123456789012345*1", "123456789012345"),
+        ("999999999999999+0.9", "1e+15"),
+        ("ROUND(19.99*100000; 2)", "1999000.00"),
+        ("ROUND(1.005; 2)", "1.01"),
+        ("ROUND(2.675; 2)", "2.68"),
+        ("ROUND(1234567890123.456; 2)", "1234567890123.46"),
+    ];
+    for (typed, result) in expected {
+        assert_eq!(calculated(&NUMBERS, "C3", typed), result, "{typed}");
+    }
+}
+
+#[test]
+fn other_cells_decide_how_a_group_of_three_digits_is_read() {
+    let doubled = |first: &str, other: &str| {
+        let page = page_of(&[&[first, other, ""]]);
+        text(&with_formula(&page, "C1", "A1*2"), "C1").to_owned()
+    };
+    let expected = [
+        ("1,234", "", "2468"),
+        ("1,234", "7", "2468"),
+        ("1,234", "1.5", "2468"),
+        ("1,234", "0,5", "2,468"),
+        ("1,234", "1.234.567", "2,468"),
+        ("1.234", "", "2.468"),
+        ("1.234", "1,234,567", "2.468"),
+        ("1.234", "0,5", "2468"),
+        ("1.234", "1,234", "2.468"),
+        ("0,125", "", "0,25"),
+    ];
+    for (first, other, result) in expected {
+        assert_eq!(doubled(first, other), result, "{first} beside {other}");
+    }
+    let page = with_formula(&page_of(&[&["1,234", "", ""]]), "C1", "A1*2");
+    let page = typed(&page, "B1", 0, "0,5");
+    assert_eq!(text(&page, "C1"), "2,468");
+}
+
+#[test]
+fn several_paragraphs_in_a_cell_are_words() {
+    let mut nodes = table_of(&[&["12", "5", ""]]);
+    let holder = nodes.iter().find(|node| node.kind == NodeKind::Cell);
+    let holder = holder.unwrap().id;
+    nodes.push(paragraph("24").inside(holder));
+    let page = between_paragraphs(nodes);
+    let sum = with_formula(&page, "C1", "SUM(LEFT)");
+    assert_eq!(text(&sum, "C1"), "5");
+    let direct = with_formula(&page, "C1", "A1+1");
+    assert_eq!(text(&direct, "C1"), "#VALUE!");
+    let cleared = direct.after(|document| {
+        let second = Selection {
+            anchor: direct.at(2, 0),
+            caret: direct.at(2, 2),
+        };
+        edit::insert_text(document, second, " ")
+    });
+    assert_eq!(text(&cleared, "C1"), "13");
+}
+
+#[test]
+fn negative_numbers_in_brackets_are_added() {
+    let rows: [&[&str]; 4] = [&["$(12.50)"], &["20"], &["12 24"], &[""]];
+    assert_eq!(calculated(&rows, "A4", "SUM(ABOVE)"), "7.5");
 }

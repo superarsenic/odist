@@ -1,6 +1,6 @@
 use super::builder::{Builder, empty_paragraph};
-use crate::calculation::Changed;
-use crate::formula::{is_formula, moved_with_cells, number_in, stored_formula};
+use crate::calculation::{CellContent, Changed};
+use crate::formula::{is_formula, moved_with_cells, stored_formula};
 use crate::id_map::IdMap;
 use crate::{
     CellPlace, CharOffset, Document, Id, Marks, Node, NodeKind, Operation, Position, Selection,
@@ -287,7 +287,9 @@ pub fn sum_cells(document: &Document, selection: Selection) -> Transaction {
         above.any(|row| {
             let column = cell.place.column;
             let owner = table.owner(CellPlace { row, column });
-            owner.is_some_and(|cell| number_in(&document.text_of_cell(cell.id)).is_some())
+            owner.is_some_and(|cell| {
+                matches!(document.content_of_cell(cell.id), CellContent::Number(_))
+            })
         })
     });
     let formula = if has_a_number_above {
