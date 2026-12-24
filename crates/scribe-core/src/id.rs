@@ -5,6 +5,8 @@ use uuid::Uuid;
 pub struct Id(Uuid);
 
 impl Id {
+    pub const NIL: Self = Self(Uuid::nil());
+
     pub fn generate() -> Self {
         Self(Uuid::now_v7())
     }

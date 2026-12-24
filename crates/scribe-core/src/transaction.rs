@@ -44,7 +44,7 @@ pub struct EventRef {
     pub sequence: u64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Transaction {
     pub id: Id,
     pub author: Id,

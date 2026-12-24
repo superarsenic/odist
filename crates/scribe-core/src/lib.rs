@@ -6,16 +6,25 @@ mod marks;
 mod node;
 mod offset;
 mod operation;
+mod order;
+mod paragraph;
+mod structure;
 mod text;
 mod transaction;
+mod walk;
 
-pub use annotation::{Annotation, AnnotationMark, AnnotationRole};
+pub use annotation::{Annotation, AnnotationMark, AnnotationRole, AnnotationSet};
 pub use attributes::Attributes;
-pub use document::Document;
+pub use document::{Document, DocumentParts};
 pub use id::Id;
 pub use marks::{CharacterStyleRef, ColorChoice, InlineObject, Look, Marks, NamedColor, Rgb};
-pub use node::{Content, Node, NodeKind, StyleRef};
+pub use node::{Content, MAX_HEADING_LEVEL, Node, NodeKind, StyleRef};
 pub use offset::{ByteOffset, CharOffset, Position};
 pub use operation::{ApplyError, Bias, Operation};
+pub use paragraph::{
+    Alignment, LIST_LEVEL_COUNT, ListItem, ListKind, MAX_TEXT_COLUMNS, ParagraphBreak, attribute,
+};
+pub use structure::{MAX_CONTAINER_DEPTH, MAX_TABLE_DEPTH, StructureError};
 pub use text::{LINE_BREAK, MarkRun, OBJECT_CHARACTER, Text};
 pub use transaction::{EventRef, Origin, Selection, Transaction, UndoGrouping};
+pub use walk::{Blocks, Place, Span};

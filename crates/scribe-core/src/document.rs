@@ -1,14 +1,46 @@
-use crate::{Annotation, Attributes, Id, Node};
+use crate::order::BlockOrder;
+use crate::{Annotation, Attributes, Content, Id, Node, StructureError, Text};
 use rpds::HashTrieMapSync;
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, OnceLock};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Document {
     pub(crate) id: Id,
     pub(crate) roots: Arc<[Id]>,
     pub(crate) nodes: HashTrieMapSync<Id, Arc<Node>>,
     pub(crate) annotations: HashTrieMapSync<Id, Arc<Annotation>>,
     pub(crate) details: Attributes,
+    pub(crate) order: Arc<OnceLock<BlockOrder>>,
+}
+
+#[derive(Clone, Debug)]
+pub struct DocumentParts {
+    pub id: Id,
+    pub roots: Vec<Id>,
+    pub nodes: Vec<Node>,
+    pub annotations: Vec<Annotation>,
+    pub details: Attributes,
+}
+
+impl DocumentParts {
+    pub fn in_order(id: Id, mut nodes: Vec<Node>) -> Self {
+        let mut children: HashMap<Option<Id>, Vec<Id>> = HashMap::new();
+        for node in &nodes {
+            children.entry(node.parent).or_default().push(node.id);
+        }
+        for node in nodes.iter_mut().filter(|node| node.is_container()) {
+            let held = children.remove(&Some(node.id)).unwrap_or_default();
+            node.content = Content::Children(held.into());
+        }
+        Self {
+            id,
+            roots: children.remove(&None).unwrap_or_default(),
+            nodes,
+            annotations: Vec::new(),
+            details: Attributes::default(),
+        }
+    }
 }
 
 impl Document {
@@ -19,7 +51,48 @@ impl Document {
             nodes: HashTrieMapSync::new_sync(),
             annotations: HashTrieMapSync::new_sync(),
             details: Attributes::default(),
+            order: Arc::default(),
         }
+    }
+
+    pub fn with_one_paragraph(id: Id) -> Self {
+        let paragraph = Node::paragraph(Text::default());
+        let mut document = Self::empty(id);
+        document.roots = [paragraph.id].into();
+        document.nodes.insert_mut(paragraph.id, Arc::new(paragraph));
+        document
+    }
+
+    pub fn from_nodes(id: Id, roots: Vec<Id>, nodes: Vec<Node>) -> Result<Self, StructureError> {
+        Self::from_parts(DocumentParts {
+            id,
+            roots,
+            nodes,
+            annotations: Vec::new(),
+            details: Attributes::default(),
+        })
+    }
+
+    pub fn from_parts(parts: DocumentParts) -> Result<Self, StructureError> {
+        let mut document = Self::empty(parts.id);
+        document.roots = parts.roots.into();
+        document.details = parts.details;
+        for node in parts.nodes {
+            if document.node(node.id).is_some() {
+                return Err(StructureError::DuplicateNode(node.id));
+            }
+            document.nodes.insert_mut(node.id, Arc::new(node));
+        }
+        for annotation in parts.annotations {
+            if document.annotation(annotation.id).is_some() {
+                return Err(StructureError::InvalidAnnotation(annotation.id));
+            }
+            document
+                .annotations
+                .insert_mut(annotation.id, Arc::new(annotation));
+        }
+        document.validate()?;
+        Ok(document)
     }
 
     pub fn id(&self) -> Id {
@@ -34,8 +107,16 @@ impl Document {
         self.nodes.get(&id)
     }
 
+    pub fn node_count(&self) -> usize {
+        self.nodes.size()
+    }
+
     pub fn annotation(&self, id: Id) -> Option<&Arc<Annotation>> {
         self.annotations.get(&id)
+    }
+
+    pub fn annotations(&self) -> impl Iterator<Item = &Arc<Annotation>> {
+        self.annotations.values()
     }
 
     pub fn details(&self) -> &Attributes {
@@ -47,5 +128,25 @@ impl Document {
             Some(parent) => self.node(parent).map_or(&[], |node| node.children()),
             None => self.roots(),
         }
+    }
+
+    pub fn plain_text(&self) -> String {
+        let texts: Vec<&str> = self
+            .blocks()
+            .map(|node| node.text().map_or("", Text::as_str))
+            .collect();
+        texts.join("\n")
+    }
+}
+
+impl Eq for Document {}
+
+impl PartialEq for Document {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+            && self.roots == other.roots
+            && self.nodes == other.nodes
+            && self.annotations == other.annotations
+            && self.details == other.details
     }
 }
