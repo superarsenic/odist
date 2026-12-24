@@ -9,3 +9,15 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+image.workspace = true
+krilla.workspace = true
+scribe-scene.workspace = true
+swash.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+scribe-core.workspace = true
+scribe-layout.workspace = true
+scribe-text.workspace = true
+serde_json.workspace = true
