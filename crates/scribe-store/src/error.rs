@@ -20,6 +20,8 @@ pub enum StoreError {
     NewerFormat(u32),
     #[error("the file is damaged or holds something this version cannot read: {0}")]
     Unreadable(String),
+    #[error("a journal of changes lies beside the file, but it belongs to another state of it")]
+    ForeignJournal,
     #[error("the file is write-protected")]
     ReadOnly,
     #[error("the disk is full")]

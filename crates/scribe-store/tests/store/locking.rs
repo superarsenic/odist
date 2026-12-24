@@ -80,7 +80,10 @@ fn another_program_can_copy_an_open_file() {
     save(&mut store, &mut history, &[]).unwrap();
     std::fs::remove_file(&copy).unwrap();
     assert!(copy_with_another_program(&path, &copy));
-    assert_eq!(DocumentStore::open(&copy).unwrap().document(), &original);
+    let without_journal = DocumentStore::open(&copy).unwrap();
+    assert_eq!(without_journal.document(), &original);
+    assert!(without_journal.is_journal_missing());
+    drop(without_journal);
     std::fs::remove_file(&copy).unwrap();
     assert!(copy_with_another_program(&path, &copy));
     let journals = [&path, &copy].map(|path| path.with_extension("scribe-wal"));

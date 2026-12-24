@@ -1,19 +1,21 @@
 use crate::database::Database;
 use crate::loading::load;
-use crate::position_key::PositionKey;
-use crate::saving::{Changes, Written, write_assets};
+use crate::saved_rows::ChangedRows;
+use crate::saved_rows::SavedRows;
+use crate::saving::{Changes, write_assets};
 use crate::{StoreError, log};
 use rusqlite::{Connection, OptionalExtension, params};
-use scribe_core::{Document, EventRef, Id, IdMap, LogEntry};
+use scribe_core::{Document, EventRef, Id, LogEntry};
 use scribe_interchange::{Asset, assets_used_by};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct DocumentStore {
     database: Option<Database>,
     saved: Document,
-    positions: IdMap<PositionKey>,
+    rows: SavedRows,
     head: Option<EventRef>,
+    set_aside: Vec<PathBuf>,
 }
 
 type Setting = (Vec<u8>, String, String);
@@ -42,19 +44,19 @@ impl DocumentStore {
         settings: &[Setting],
     ) -> Result<Self, StoreError> {
         document.validate()?;
-        let mut positions = IdMap::default();
-        let database = Database::create(path, |transaction| {
+        let mut rows = SavedRows::default();
+        let (database, set_aside) = Database::create(path, |transaction| {
             transaction.execute(
-                "INSERT INTO documents (doc_id, created_ms) VALUES (?, ?)",
+                "INSERT INTO documents (doc_id, created_ms, check_value) VALUES (?, ?, zeroblob(16))",
                 params![document.id().to_bytes(), now_ms()],
             )?;
             write_assets(transaction, assets)?;
             let changes = Changes {
                 saved: &Document::empty(document.id()),
-                positions: &IdMap::default(),
+                rows: &SavedRows::default(),
                 wanted: document,
             };
-            changes.write(transaction)?.update(&mut positions);
+            rows.apply(changes.write(transaction)?);
             let query = "INSERT INTO settings (scope, key, value) VALUES (?, ?, ?)";
             let mut write = transaction.prepare(query)?;
             for (scope, key, value) in settings {
@@ -65,8 +67,9 @@ impl DocumentStore {
         Ok(Self {
             database: Some(database),
             saved: document.clone(),
-            positions,
+            rows,
             head: None,
+            set_aside,
         })
     }
 
@@ -77,7 +80,8 @@ impl DocumentStore {
         Ok(Self {
             head: log::head(connection, loaded.document.id())?,
             saved: loaded.document,
-            positions: loaded.positions,
+            rows: loaded.rows,
+            set_aside: Vec::new(),
             database: Some(database),
         })
     }
@@ -92,6 +96,16 @@ impl DocumentStore {
 
     pub fn was_left_open(&self) -> bool {
         self.database.as_ref().is_some_and(Database::was_left_open)
+    }
+
+    pub fn is_journal_missing(&self) -> bool {
+        self.database
+            .as_ref()
+            .is_some_and(Database::is_journal_missing)
+    }
+
+    pub fn journals_set_aside(&self) -> &[PathBuf] {
+        &self.set_aside
     }
 
     pub fn is_read_only(&self) -> bool {
@@ -112,6 +126,11 @@ impl DocumentStore {
         self.database.as_mut().unwrap().connection_mut()
     }
 
+    #[cfg(test)]
+    pub(crate) fn settle(&mut self) -> Result<(), StoreError> {
+        self.database.as_mut().unwrap().settle()
+    }
+
     pub fn next_sequence(&self, agent: Id) -> Result<u64, StoreError> {
         log::next_sequence(self.connection()?, agent)
     }
@@ -129,18 +148,17 @@ impl DocumentStore {
         if document.id() != self.saved.id() {
             return Err(StoreError::OtherDocument);
         }
-        self.database()?.keep_a_journal()?;
         let changes = Changes {
             saved: &self.saved,
-            positions: &self.positions,
+            rows: &self.rows,
             wanted: document,
         };
         let database = self.database.as_mut().ok_or(StoreError::Missing)?;
-        let mut written = Written::default();
+        let mut changed = ChangedRows::default();
         let committed = database.write(|transaction| {
             write_assets(transaction, assets)?;
-            written = changes.write(transaction)?;
-            if entries.is_empty() && !written.is_empty() {
+            changed = changes.write(transaction)?;
+            if entries.is_empty() && !changed.is_empty() {
                 return Err(StoreError::ChangeWithoutLog);
             }
             log::append(transaction, document.id(), entries)
@@ -148,7 +166,7 @@ impl DocumentStore {
         if committed.is_err() && !self.holds(entries) {
             return committed;
         }
-        written.update(&mut self.positions);
+        self.rows.apply(changed);
         self.saved = document.clone();
         self.head = entries.last().map(|newest| newest.event).or(self.head);
         Ok(())
@@ -161,7 +179,7 @@ impl DocumentStore {
             head.transpose().map(Option::flatten)
         });
         let newest = entries.last().map(|entry| entry.event);
-        newest.is_some() && head == Ok(newest)
+        newest.is_some() && newest != self.head && head == Ok(newest)
     }
 
     pub fn asset(&self, id: &str) -> Result<Option<Asset>, StoreError> {

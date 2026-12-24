@@ -1,4 +1,6 @@
 use crate::database::Database;
+use crate::files::interruption::{Effect, plan, was_reached};
+use crate::sidecars::journal_of;
 use crate::{DocumentStore, StoreError};
 use rusqlite::hooks::Action;
 use scribe_core::edit;
@@ -35,10 +37,6 @@ impl Drop for Folder {
     fn drop(&mut self) {
         fs::remove_dir_all(&self.0).ok();
     }
-}
-
-fn journal_of(path: &Path) -> PathBuf {
-    path.with_extension("scribe-wal")
 }
 
 fn start(path: &Path) -> (DocumentStore, History) {
@@ -368,6 +366,193 @@ fn a_program_that_ends_while_it_creates_a_file_leaves_no_half_document() {
     assert_eq!(opened, Some(StoreError::NotAScribeFile));
     let (store, history) = start(&path);
     assert_eq!(store.document(), history.document());
+}
+
+#[test]
+fn every_file_opens_only_with_a_journal_that_belongs_to_it() {
+    let folder = Folder::new();
+    let path = folder.file("a.scribe");
+    let (mut store, mut history) = start(&path);
+    let document = history.document().clone();
+    let twin_path = folder.file("twin.scribe");
+    let mut twin = DocumentStore::create(&twin_path, &document, &[]).unwrap();
+    let mut seen = Vec::new();
+    let mut merges = 0;
+    for number in 0..14 {
+        let entries = type_text(&mut history, &large_text(number));
+        for (store, path) in [(&mut store, &path), (&mut twin, &twin_path)] {
+            store.save(history.document(), &entries, &[]).unwrap();
+            let journal = fs::read(journal_of(path)).unwrap();
+            merges += usize::from(journal.is_empty());
+            let file = fs::read(path).unwrap();
+            seen.push((file, journal, history.document().clone()));
+        }
+    }
+    assert!((4..20).contains(&merges), "{merges} merges");
+    let copy = folder.file("copy.scribe");
+    let (mut refused, mut opened) = (0, 0);
+    for (index, (file, _, state)) in seen.iter().enumerate() {
+        for (other, (_, journal, newest)) in seen.iter().enumerate() {
+            fs::write(&copy, file).unwrap();
+            fs::write(journal_of(&copy), journal).unwrap();
+            let expected = if journal.is_empty() {
+                None
+            } else {
+                Some(newest)
+            };
+            match DocumentStore::open(&copy) {
+                Ok(store) => {
+                    opened += 1;
+                    if let Some(newest) = expected {
+                        assert_eq!(index % 2, other % 2);
+                        assert_eq!(store.document(), newest);
+                    }
+                    assert_eq!(
+                        replayed(&document, &store.log().unwrap()),
+                        *store.document()
+                    );
+                }
+                Err(error) => {
+                    refused += 1;
+                    assert_eq!(error, StoreError::ForeignJournal);
+                    assert!(fs::read(&copy).unwrap() == *file);
+                    assert!(fs::read(journal_of(&copy)).unwrap() == *journal);
+                    assert_ne!(index, other);
+                }
+            }
+            assert!(index != other || expected.is_none() || state == newest);
+        }
+    }
+    println!("{refused} pairs refused, {opened} opened");
+    assert!(refused > opened && opened >= seen.len());
+}
+
+#[test]
+fn a_merge_that_fails_at_any_step_loses_nothing() {
+    let folder = Folder::new();
+    let path = folder.file("a.scribe");
+    let copy = folder.file("copy.scribe");
+    let (mut store, mut history) = start(&path);
+    let original = history.document().clone();
+    let entries = type_text(&mut history, "first\nsecond");
+    store.save(history.document(), &entries, &[]).unwrap();
+    let mut failures = 0;
+    for step in 1.. {
+        let mut passed = 0;
+        let fail_at_step = move || {
+            passed += 1;
+            passed == step
+        };
+        let connection = store.connection_mut();
+        connection.progress_handler(1, Some(fail_at_step)).unwrap();
+        let settled = store.settle();
+        let connection = store.connection_mut();
+        connection
+            .progress_handler(1, None::<fn() -> bool>)
+            .unwrap();
+        fs::copy(&path, &copy).unwrap();
+        fs::copy(journal_of(&path), journal_of(&copy)).unwrap();
+        assert_holds(&copy, &original, &[history.document()]);
+        if settled.is_ok() {
+            break;
+        }
+        failures += 1;
+        let entries = type_text(&mut history, "x");
+        store.save(history.document(), &entries, &[]).unwrap();
+    }
+    println!("{failures} steps of a merge failed in turn");
+    assert!(failures > 5);
+    store.close().unwrap();
+    assert_holds(&path, &original, &[history.document()]);
+}
+
+fn left_behind(folder: &Folder, path: &Path) -> Vec<u8> {
+    let (mut store, mut history) = start(path);
+    let entries = type_text(&mut history, "old\nold");
+    store.save(history.document(), &entries, &[]).unwrap();
+    let journal = fs::read(journal_of(path)).unwrap();
+    store.close().unwrap();
+    fs::remove_file(path).unwrap();
+    fs::write(journal_of(path), &journal).unwrap();
+    assert_eq!(fs::read_dir(&folder.0).unwrap().count(), 1);
+    journal
+}
+
+fn assert_never_paired(folder: &Folder, path: &Path, journal: &[u8], new: &Document) -> bool {
+    let files = fs::read_dir(&folder.0).unwrap();
+    let files: Vec<Vec<u8>> = files
+        .map(|entry| fs::read(entry.unwrap().path()).unwrap())
+        .collect();
+    assert!(files.iter().any(|bytes| bytes == journal));
+    match DocumentStore::open(path) {
+        Ok(store) => {
+            assert_eq!(store.document(), new);
+            true
+        }
+        Err(error) => {
+            let expected = [StoreError::Missing, StoreError::NotAScribeFile];
+            assert!(expected.contains(&error), "{error:?}");
+            false
+        }
+    }
+}
+
+#[test]
+fn creating_beside_an_old_journal_can_fail_anywhere_without_harm() {
+    let new = Document::with_one_paragraph(Id::generate());
+    let mut steps = 0;
+    loop {
+        let folder = Folder::new();
+        let path = folder.file("a.scribe");
+        let journal = left_behind(&folder, &path);
+        plan(steps, Effect::Failure);
+        let created = DocumentStore::create(&path, &new, &[]);
+        let is_done = !was_reached();
+        assert_eq!(created.is_ok(), is_done);
+        drop(created);
+        assert_eq!(assert_never_paired(&folder, &path, &journal, &new), is_done);
+        if is_done {
+            break;
+        }
+        steps += 1;
+    }
+    println!("creating failed at {steps} steps");
+    assert!(steps >= 4);
+}
+
+#[test]
+fn a_program_that_ends_while_creating_beside_an_old_journal_does_no_harm() {
+    if let Some(path) = child_file() {
+        let step = std::env::var(CHILD_STEP).unwrap().parse().unwrap();
+        plan(step, Effect::ProcessEnd(ENDED_ON_PURPOSE));
+        let id = Id::from_bytes([7; 16]);
+        let node = scribe_core::Node {
+            id,
+            ..scribe_core::Node::paragraph(Text::plain("new"))
+        };
+        let new = Document::from_nodes(id, vec![id], vec![node]).unwrap();
+        DocumentStore::create(&path, &new, &[]).unwrap();
+        return;
+    }
+    let test = "faults::a_program_that_ends_while_creating_beside_an_old_journal_does_no_harm";
+    let id = Id::from_bytes([7; 16]);
+    let node = scribe_core::Node {
+        id,
+        ..scribe_core::Node::paragraph(Text::plain("new"))
+    };
+    let new = Document::from_nodes(id, vec![id], vec![node]).unwrap();
+    for step in 0.. {
+        let folder = Folder::new();
+        let path = folder.file("a.scribe");
+        let journal = left_behind(&folder, &path);
+        let ended = child(test, &path, step).status().unwrap();
+        let is_there = assert_never_paired(&folder, &path, &journal, &new);
+        if ended.success() {
+            assert!(is_there && step >= 4);
+            break;
+        }
+        assert_eq!(ended.code(), Some(ENDED_ON_PURPOSE));
+    }
 }
 
 #[test]

@@ -4,6 +4,7 @@
 mod damage;
 mod folder;
 mod history;
+mod leftovers;
 mod locking;
 mod round_trip;
 mod sample;

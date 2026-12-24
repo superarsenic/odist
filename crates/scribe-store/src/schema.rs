@@ -6,7 +6,8 @@ use std::path::Path;
 pub const APPLICATION_ID: u32 = 0x5343_5242;
 pub const SCHEMA_VERSION: u32 = 100;
 
-pub(crate) const CHECKED_TABLES: [&str; 6] = [
+pub(crate) const CHECKED_TABLES: [&str; 7] = [
+    "state",
     "documents",
     "nodes",
     "annotations",
@@ -16,9 +17,15 @@ pub(crate) const CHECKED_TABLES: [&str; 6] = [
 ];
 
 pub(crate) const SCHEMA: &str = "
+CREATE TABLE state (
+    only_row INTEGER PRIMARY KEY CHECK (only_row = 1),
+    base BLOB NOT NULL,
+    current BLOB NOT NULL
+) STRICT;
 CREATE TABLE documents (
     doc_id BLOB PRIMARY KEY,
     created_ms INTEGER NOT NULL,
+    check_value BLOB NOT NULL,
     log_length INTEGER NOT NULL DEFAULT 0,
     log_agent BLOB,
     log_seq INTEGER
@@ -36,7 +43,6 @@ CREATE TABLE nodes (
     text TEXT,
     runs TEXT
 ) STRICT, WITHOUT ROWID;
-CREATE INDEX nodes_in_order ON nodes(doc_id, parent_id, position);
 CREATE TABLE annotations (
     annotation_id BLOB PRIMARY KEY,
     doc_id BLOB NOT NULL REFERENCES documents(doc_id),

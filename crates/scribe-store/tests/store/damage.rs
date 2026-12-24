@@ -105,10 +105,9 @@ fn whatever_cannot_be_read_is_refused_and_left_alone() {
         let (path, _) = saved(&folder);
         change(&path, &format!("PRAGMA foreign_keys = OFF; {damage}"));
         let error = refused(&folder, &path);
-        assert!(
-            matches!(error, StoreError::Unreadable(_)),
-            "{damage}: {error:?}"
-        );
+        let is_noticed = matches!(&error, StoreError::Unreadable(problem)
+            if !problem.contains("check value"));
+        assert!(is_noticed, "{damage}: {error:?}");
     }
 }
 
@@ -126,13 +125,35 @@ fn a_damaged_page_is_refused_or_does_no_harm() {
             match DocumentStore::open(&path) {
                 Err(_) => refusals += 1,
                 Ok(store) if store.document() == &document => harmless += 1,
-                Ok(_) => println!("page {page}, {length} bytes at {start}: changed text"),
+                Ok(_) => panic!("page {page}, {length} bytes at {start}: changed text"),
             }
             assert!(std::fs::read(&path).unwrap() == damaged);
         }
     }
     println!("{refusals} refused, {harmless} without effect");
     assert!(refusals > harmless);
+}
+
+#[test]
+fn a_change_that_still_looks_sound_is_noticed() {
+    for change_of_a_row in [
+        "UPDATE nodes SET text = 'Armour 95' WHERE text = 'Armour 15'",
+        "UPDATE nodes SET position = CAST(position || x'05' AS BLOB) WHERE kind = 'image'",
+        "UPDATE nodes SET style = 'Title' WHERE style = 'Heading 1'",
+        "UPDATE annotations SET text = 'who?'",
+        "UPDATE annotations SET created_ms = created_ms + 1",
+        "UPDATE details SET value = '\"B\"' WHERE name = 'title'",
+        "DELETE FROM details WHERE name = 'title'",
+        "UPDATE documents SET check_value = zeroblob(16)",
+    ] {
+        let folder = Folder::new();
+        let (path, _) = saved(&folder);
+        change(&path, change_of_a_row);
+        let error = refused(&folder, &path);
+        let is_noticed = matches!(&error, StoreError::Unreadable(problem)
+            if problem.contains("check value"));
+        assert!(is_noticed, "{change_of_a_row}: {error:?}");
+    }
 }
 
 #[test]

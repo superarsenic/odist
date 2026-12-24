@@ -104,7 +104,7 @@ pub(crate) fn head(connection: &Connection, document: Id) -> Result<Option<Event
     let id = document.to_bytes();
     let query = "SELECT log_length, log_agent, log_seq FROM documents WHERE doc_id = ?";
     let expected = connection.query_row(query, [id], length_and_newest)?;
-    let query = "SELECT (SELECT count(*) FROM log WHERE doc_id = ?1), agent, seq \
+    let query = "SELECT (SELECT count(*) FROM log NOT INDEXED WHERE doc_id = ?1), agent, seq \
         FROM log WHERE doc_id = ?1 ORDER BY ord DESC LIMIT 1";
     let found = connection.query_row(query, [id], length_and_newest);
     if found.optional()?.unwrap_or_default() != expected {

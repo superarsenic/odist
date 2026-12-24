@@ -1,17 +1,19 @@
 use crate::StoreError;
-use crate::position_key::PositionKey;
+use crate::check::CheckValue;
+use crate::saved_rows::{ANNOTATIONS, DETAILS, NODES, SavedRows, StoredNode};
 use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
 use rusqlite::{Connection, Row};
 use scribe_core::encoding::{annotations_from, marks_from, text_from};
 use scribe_core::{
-    Annotation, Attributes, Content, Document, DocumentParts, Id, IdMap, Node, NodeKind, StyleRef,
+    Annotation, Attributes, Content, Document, DocumentParts, Id, Node, NodeKind, StyleRef,
 };
 use serde_json::Value;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 pub(crate) struct Loaded {
     pub(crate) document: Document,
-    pub(crate) positions: IdMap<PositionKey>,
+    pub(crate) rows: SavedRows,
 }
 
 pub(crate) struct StoredId(pub(crate) Id);
@@ -53,39 +55,53 @@ fn attributes(row: &Row, column: usize) -> Result<Attributes, StoreError> {
 }
 
 pub(crate) fn load(connection: &Connection) -> Result<Loaded, StoreError> {
-    let query = "SELECT doc_id FROM documents ORDER BY created_ms, doc_id LIMIT 1";
-    let document = connection.query_row(query, [], |row| row.get::<_, StoredId>(0))?;
-    let (nodes, positions) = load_nodes(connection, document.0)?;
+    let query = "SELECT doc_id, check_value FROM documents ORDER BY created_ms, doc_id LIMIT 1";
+    let (document, expected) = connection.query_row(query, [], |row| {
+        Ok((row.get::<_, StoredId>(0)?.0, row.get(1)?))
+    })?;
+    let mut rows = SavedRows::default();
+    let nodes = load_nodes(connection, document, &mut rows)?;
     let parts = DocumentParts {
-        annotations: load_annotations(connection, document.0)?,
-        details: load_details(connection, document.0)?,
-        ..DocumentParts::in_order(document.0, nodes)
+        annotations: load_annotations(connection, document, &mut rows)?,
+        details: load_details(connection, document, &mut rows)?,
+        ..DocumentParts::in_order(document, nodes)
     };
-    Ok(Loaded {
-        document: Document::from_parts(parts)?,
-        positions,
-    })
+    let document = Document::from_parts(parts)?;
+    if rows.sum != CheckValue::from_bytes(expected) {
+        return Err(unreadable("its rows do not match their check value"));
+    }
+    Ok(Loaded { document, rows })
 }
 
 fn load_nodes(
     connection: &Connection,
     document: Id,
-) -> Result<(Vec<Node>, IdMap<PositionKey>), StoreError> {
+    rows: &mut SavedRows,
+) -> Result<Vec<Node>, StoreError> {
+    const COLUMNS: usize = 10;
     let mut query = connection.prepare(
         "SELECT node_id, parent_id, position, kind, style, attributes, meta, annotations, text, \
-         runs, EXISTS (SELECT 1 FROM nodes AS child WHERE child.doc_id = nodes.doc_id \
-         AND child.parent_id = nodes.node_id) \
-         FROM nodes WHERE doc_id = ? ORDER BY position, node_id",
+         runs FROM nodes WHERE doc_id = ? ORDER BY position, node_id",
     )?;
-    let mut rows = query.query([document.to_bytes()])?;
+    let mut found = query.query([document.to_bytes()])?;
     let mut nodes = Vec::new();
-    let mut positions = IdMap::default();
-    while let Some(row) = rows.next()? {
+    while let Some(row) = found.next()? {
         let node = node_from(row)?;
-        positions.insert(node.id, row.get::<_, Vec<u8>>(2)?.into());
+        let stored = StoredNode {
+            position: row.get::<_, Vec<u8>>(2)?.into(),
+            check: CheckValue::of_row(NODES, row, COLUMNS)?,
+        };
+        rows.set_node(node.id, Some(stored));
         nodes.push(node);
     }
-    Ok((nodes, positions))
+    let parents: HashSet<Id> = nodes.iter().filter_map(|node| node.parent).collect();
+    for node in nodes.iter_mut().filter(|node| parents.contains(&node.id)) {
+        if node.content != Content::Leaf {
+            return Err(unreadable("the content of a node"));
+        }
+        node.content = Content::Children(Arc::default());
+    }
+    Ok(nodes)
 }
 
 fn node_from(row: &Row) -> Result<Node, StoreError> {
@@ -96,11 +112,10 @@ fn node_from(row: &Row) -> Result<Node, StoreError> {
         known.ok_or_else(|| unreadable(format!("the style {name}")))
     });
     let text: Option<String> = row.get(8)?;
-    let content = match (text, optional_json(row, 9)?, row.get(10)?) {
-        (Some(text), runs, false) => Content::Text(text_from(&text, runs)?),
-        (None, None, true) => Content::Children(Arc::default()),
-        (None, None, false) => Content::Leaf,
-        _ => return Err(unreadable("the content of a node")),
+    let content = match (text, optional_json(row, 9)?) {
+        (Some(text), runs) => Content::Text(text_from(&text, runs)?),
+        (None, None) => Content::Leaf,
+        (None, Some(_)) => return Err(unreadable("the content of a node")),
     };
     Ok(Node {
         id: id(row, 0)?,
@@ -114,7 +129,12 @@ fn node_from(row: &Row) -> Result<Node, StoreError> {
     })
 }
 
-fn load_annotations(connection: &Connection, document: Id) -> Result<Vec<Annotation>, StoreError> {
+fn load_annotations(
+    connection: &Connection,
+    document: Id,
+    saved: &mut SavedRows,
+) -> Result<Vec<Annotation>, StoreError> {
+    const COLUMNS: usize = 8;
     let mut query = connection.prepare(
         "SELECT annotation_id, kind, author, created_ms, parent_id, text, former_look, data \
          FROM annotations WHERE doc_id = ?",
@@ -133,16 +153,25 @@ fn load_annotations(connection: &Connection, document: Id) -> Result<Vec<Annotat
             former_look: look.map(Arc::new),
             data: optional_json(row, 7)?.unwrap_or_default(),
         });
+        let check = CheckValue::of_row(ANNOTATIONS, row, COLUMNS)?;
+        saved.set_annotation(id(row, 0)?, Some(check));
     }
     Ok(annotations)
 }
 
-fn load_details(connection: &Connection, document: Id) -> Result<Attributes, StoreError> {
+fn load_details(
+    connection: &Connection,
+    document: Id,
+    saved: &mut SavedRows,
+) -> Result<Attributes, StoreError> {
+    const COLUMNS: usize = 2;
     let mut query = connection.prepare("SELECT name, value FROM details WHERE doc_id = ?")?;
     let mut rows = query.query([document.to_bytes()])?;
     let mut details = Vec::new();
     while let Some(row) = rows.next()? {
-        details.push((row.get(0)?, json(row, 1)?));
+        let name: String = row.get(0)?;
+        saved.set_detail(&name, Some(CheckValue::of_row(DETAILS, row, COLUMNS)?));
+        details.push((name, json(row, 1)?));
     }
     Ok(details.into_iter().collect())
 }

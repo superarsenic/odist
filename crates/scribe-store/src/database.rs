@@ -1,30 +1,42 @@
 use crate::StoreError;
 use crate::claim::Claim;
-use crate::files::{replace, with_suffix};
+use crate::files::{Reserved, draft_beside, reserve};
+use crate::journal_state::{STATE_PAGE, State, random_mark, state_in_file};
 use crate::schema::{
     APPLICATION_ID, CHECKED_TABLES, SCHEMA, SCHEMA_VERSION, check_format, check_header,
 };
+use crate::sidecars::{
+    EmptyJournal, expects_a_journal, has_journal, journal_length, place, rollback_is_harmless,
+    set_aside,
+};
 use rusqlite::config::DbConfig;
 use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
-use scribe_core::Id;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const MAIN: &str = "main";
-const JOURNAL_SUFFIX: &str = "-wal";
-const DRAFT_SUFFIX: &str = ".tmp";
 const SOUND: &str = "ok";
 const LOCK_TIMEOUT: Duration = Duration::from_millis(250);
 const LONGEST_PLAIN_PATH: usize = 200;
 const VERBATIM: &str = r"\\?\";
 const VERBATIM_SHARE: &str = r"\\?\UNC\";
 const SHARE: &str = r"\\";
+const LONGEST_JOURNAL: u64 = if cfg!(test) { 200_000 } else { 4_000_000 };
 
 pub(crate) struct Database {
+    #[cfg(unix)]
+    empty_journal: EmptyJournal,
     connection: Connection,
+    #[cfg(not(unix))]
+    empty_journal: EmptyJournal,
+    path: PathBuf,
+    mark_in_file: [u8; 16],
+    is_sealed: bool,
+    must_settle: bool,
     is_read_only: bool,
     was_left_open: bool,
+    is_journal_missing: bool,
     _claim: Claim,
 }
 
@@ -36,7 +48,18 @@ impl Database {
         }
         let claim = Claim::on(path)?.ok_or(StoreError::InUse)?;
         check_header(path)?;
-        let database = Self::connect(path, claim)?;
+        if !rollback_is_harmless(path)? {
+            return Err(StoreError::ForeignJournal);
+        }
+        let in_file = state_in_file(path)?;
+        let mut database = Self::connect(path, claim)?;
+        database.lock().map_err(|error| match error {
+            StoreError::Unreadable(_) | StoreError::NotAScribeFile if has_journal(path) => {
+                StoreError::ForeignJournal
+            }
+            error => error,
+        })?;
+        database.check_state(in_file)?;
         check_format(
             database.number("PRAGMA application_id")?,
             database.number("PRAGMA user_version")?,
@@ -48,29 +71,19 @@ impl Database {
     pub(crate) fn create(
         path: &Path,
         fill: impl FnOnce(&Transaction) -> Result<(), StoreError>,
-    ) -> Result<Self, StoreError> {
+    ) -> Result<(Self, Vec<PathBuf>), StoreError> {
         let path = &reachable(path);
-        let is_new = match File::create_new(path) {
-            Ok(_) => true,
-            Err(_)
-                if path
-                    .metadata()
-                    .is_ok_and(|file| file.is_file() && file.len() == 0) =>
-            {
-                false
-            }
-            Err(error) => return Err(error.into()),
-        };
-        let draft = with_suffix(path, &format!(".{}{DRAFT_SUFFIX}", Id::generate()));
-        let created = Self::fill(&draft, fill).and_then(|()| Ok(replace(&draft, path)?));
-        if let Err(error) = created {
+        let reserved = reserve(path)?;
+        let draft = draft_beside(path);
+        let placed = Self::fill(&draft, fill).and_then(|()| Ok(place(&draft, path)?));
+        if placed.is_err() {
             std::fs::remove_file(&draft).ok();
-            if is_new {
+            if matches!(reserved, Reserved::New) {
                 std::fs::remove_file(path).ok();
             }
-            return Err(error);
         }
-        Self::open(path)
+        let set_aside = placed?;
+        Ok((Self::open(path)?, set_aside))
     }
 
     fn fill(
@@ -80,18 +93,26 @@ impl Database {
         File::create_new(path)?;
         let claim = Claim::on(path)?.ok_or(StoreError::InUse)?;
         let mut database = Self::connect(path, claim)?;
-        database.write(|transaction| {
-            transaction.execute_batch(SCHEMA)?;
-            transaction.pragma_update(None, "application_id", APPLICATION_ID)?;
-            transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
-            fill(transaction)
-        })?;
-        database.close()
+        let behavior = TransactionBehavior::Immediate;
+        let transaction = database.connection.transaction_with_behavior(behavior)?;
+        transaction.execute_batch(SCHEMA)?;
+        transaction.pragma_update(None, "application_id", APPLICATION_ID)?;
+        transaction.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        let state = State {
+            base: random_mark(),
+            current: random_mark(),
+        };
+        state.write(&transaction)?;
+        fill(&transaction)?;
+        Ok(transaction.commit()?)
     }
 
     fn connect(path: &Path, claim: Claim) -> Result<Self, StoreError> {
+        let empty_journal = EmptyJournal::expected_beside(path);
+        let was_left_open = !empty_journal.is_expected();
+        let is_journal_missing =
+            empty_journal.is_expected() && path.metadata()?.len() > 0 && expects_a_journal(path)?;
         let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        let was_left_open = has_journal(path);
         let connection = Connection::open_with_flags(path, flags)?;
         for (option, is_on) in [
             (DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true),
@@ -106,23 +127,48 @@ impl Database {
         connection.busy_timeout(LOCK_TIMEOUT)?;
         let database = Self {
             is_read_only: connection.is_readonly(MAIN)?,
+            empty_journal,
             connection,
+            path: path.to_owned(),
+            mark_in_file: [0; 16],
+            is_sealed: false,
+            must_settle: has_journal(path),
             was_left_open,
+            is_journal_missing,
             _claim: claim,
         };
-        database.lock()?;
+        database.set("locking_mode", "EXCLUSIVE")?;
+        database.set("synchronous", "FULL")?;
+        database.set("wal_autocheckpoint", "0")?;
         Ok(database)
     }
 
     fn lock(&self) -> Result<(), StoreError> {
-        self.set("locking_mode", "EXCLUSIVE")?;
-        self.set("synchronous", "FULL")?;
         if self.is_read_only {
             self.number("SELECT count(*) FROM sqlite_schema")?;
             return Ok(());
         }
         let locked = self.connection.execute_batch("BEGIN EXCLUSIVE; COMMIT");
         locked.map_err(StoreError::from)
+    }
+
+    fn check_state(&mut self, in_file: Option<State>) -> Result<(), StoreError> {
+        let state = State::read(&self.connection);
+        if !has_journal(&self.path) {
+            self.mark_in_file = state?.current;
+            return Ok(());
+        }
+        let query = "SELECT rootpage FROM sqlite_schema WHERE name = 'state'";
+        let is_in_place = self.number(query) == Ok(STATE_PAGE);
+        let (Some(in_file), Ok(state), true) = (in_file, state, is_in_place) else {
+            return Err(StoreError::ForeignJournal);
+        };
+        if !in_file.journal_fits(state) {
+            return Err(StoreError::ForeignJournal);
+        }
+        self.mark_in_file = state.base;
+        self.is_sealed = in_file == state;
+        Ok(())
     }
 
     fn set(&self, name: &str, value: &str) -> Result<(), StoreError> {
@@ -167,6 +213,10 @@ impl Database {
         self.was_left_open
     }
 
+    pub(crate) fn is_journal_missing(&self) -> bool {
+        self.is_journal_missing
+    }
+
     fn keeps_a_journal(&self) -> Result<bool, StoreError> {
         let mode: String = self
             .connection
@@ -174,24 +224,26 @@ impl Database {
         Ok(mode == "wal")
     }
 
-    pub(crate) fn keep_a_journal(&self) -> Result<(), StoreError> {
-        if self.is_read_only {
-            return Err(StoreError::ReadOnly);
-        }
-        if self.keeps_a_journal()? {
-            return Ok(());
-        }
-        self.set("journal_mode", "WAL")
-    }
-
     pub(crate) fn write<T>(
         &mut self,
         change: impl FnOnce(&Transaction) -> Result<T, StoreError>,
     ) -> Result<T, StoreError> {
+        if self.is_read_only {
+            return Err(StoreError::ReadOnly);
+        }
+        self.empty_journal.keep();
         self.leave_transaction()?;
+        if self.must_settle {
+            self.settle()?;
+        }
+        if !self.keeps_a_journal()? {
+            self.set("journal_mode", "WAL")?;
+        }
         let written = self.write_once(change);
         if written.is_err() {
             self.leave_transaction()?;
+        } else if journal_length(&self.path) > LONGEST_JOURNAL {
+            self.settle().ok();
         }
         written
     }
@@ -202,6 +254,14 @@ impl Database {
     ) -> Result<T, StoreError> {
         let behavior = TransactionBehavior::Immediate;
         let transaction = self.connection.transaction_with_behavior(behavior)?;
+        let state = State::read(&transaction)?;
+        if state.current == self.mark_in_file {
+            let started = State {
+                base: state.current,
+                current: random_mark(),
+            };
+            started.write(&transaction)?;
+        }
         let changed = change(&transaction)?;
         transaction.commit()?;
         Ok(changed)
@@ -214,18 +274,60 @@ impl Database {
         Ok(())
     }
 
-    pub(crate) fn close(self) -> Result<(), StoreError> {
-        if !self.is_read_only && self.keeps_a_journal()? {
-            self.set("wal_checkpoint", "TRUNCATE")?;
-            self.set("journal_mode", "DELETE")?;
+    pub(crate) fn settle(&mut self) -> Result<(), StoreError> {
+        self.must_settle = true;
+        self.leave_transaction()?;
+        if !self.is_sealed {
+            let state = State::read(&self.connection)?;
+            let sealed = State {
+                base: self.mark_in_file,
+                current: random_mark(),
+            };
+            if state.current != self.mark_in_file {
+                sealed.write(&self.connection)?;
+            }
+            self.is_sealed = true;
         }
-        self.connection.close().map_err(|(_, error)| error.into())
+        let is_busy = self.number("PRAGMA wal_checkpoint(TRUNCATE)")? != 0;
+        if is_busy || has_journal(&self.path) {
+            let problem = "its journal could not be merged";
+            return Err(StoreError::Unreachable(problem.to_owned()));
+        }
+        self.mark_in_file = State::read(&self.connection)?.current;
+        self.is_sealed = false;
+        self.must_settle = false;
+        Ok(())
+    }
+
+    pub(crate) fn close(mut self) -> Result<(), StoreError> {
+        let is_untouched = self.empty_journal.is_expected();
+        if self.is_read_only || is_untouched || !self.keeps_a_journal()? {
+            return Ok(());
+        }
+        self.settle()?;
+        self.set("journal_mode", "DELETE")
     }
 }
 
-fn has_journal(path: &Path) -> bool {
-    let journal = with_suffix(path, JOURNAL_SUFFIX).metadata();
-    journal.is_ok_and(|journal| journal.len() > 0)
+pub fn set_journals_aside(path: &Path) -> Result<Vec<PathBuf>, StoreError> {
+    let path = &reachable(path);
+    match Database::open(path) {
+        Err(StoreError::ForeignJournal) => {}
+        opened => return opened.map(|_| Vec::new()),
+    }
+    let claim = Claim::on(path)?.ok_or(StoreError::InUse)?;
+    if !rollback_is_harmless(path)? {
+        return Ok(set_aside(path)?);
+    }
+    let database = Database::connect(path, claim)?;
+    if database.lock() == Err(StoreError::InUse) {
+        return Err(StoreError::InUse);
+    }
+    if cfg!(unix) {
+        return Ok(set_aside(path)?);
+    }
+    drop(database);
+    Ok(set_aside(path)?)
 }
 
 fn reachable(path: &Path) -> PathBuf {
