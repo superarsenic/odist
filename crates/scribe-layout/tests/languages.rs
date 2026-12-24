@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
-#[path = "../../scribe-text/tests/support/emoji_font.rs"]
+#[path = "../../scribe-text/tests/support/tiny_font.rs"]
 #[allow(dead_code)]
 mod fonts;
 mod support;

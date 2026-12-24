@@ -1,5 +1,5 @@
 use crate::fallback::{BUNDLED_FAMILIES, Fallbacks};
-use crate::fonts::Fonts;
+use crate::fonts::{BUNDLED_EMOJI, Fonts};
 use parley::setting::Tag;
 use parley::{
     FontFamily, FontFamilyName, FontFeature, FontFeatures, FontStyle, FontWeight, GenericFamily,
@@ -77,9 +77,10 @@ impl FaceRequest {
     }
 
     fn families(&self) -> Vec<FontFamilyName<'_>> {
-        let emoji = self
-            .emoji
-            .then_some(FontFamilyName::Generic(GenericFamily::Emoji));
+        let emoji = [
+            FontFamilyName::named(BUNDLED_EMOJI),
+            FontFamilyName::Generic(GenericFamily::Emoji),
+        ];
         let fallback = self.fallback.as_deref().map(FontFamilyName::named);
         let wanted = GenericFamily::parse(&self.family).map_or_else(
             || FontFamilyName::named(&self.family),
@@ -87,6 +88,7 @@ impl FaceRequest {
         );
         emoji
             .into_iter()
+            .filter(|_| self.emoji)
             .chain([wanted])
             .chain(BUNDLED_FAMILIES.map(FontFamilyName::named))
             .chain(fallback)

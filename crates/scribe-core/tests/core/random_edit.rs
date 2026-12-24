@@ -39,7 +39,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 62 {
+    match kind % 68 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -101,6 +101,12 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         59 => edit::set_column_width(document, range, f64::from(detail % 120) / 100.0),
         60 => edit::toggle_row_breaks(document, range),
         61 => edit::apply_border_preset(document, range, Some(BorderPreset::Outer)),
+        62 => edit::toggle_list(document, range, ListKind::Task),
+        63 => edit::change_list_level(document, range, if detail % 2 == 0 { 1 } else { -1 }),
+        64 => edit::toggle_checked(document, range),
+        65 => edit::set_list_start(document, range, Some((detail % 9) as u16)),
+        66 => edit::insert_text(document, caret, "1. "),
+        67 => edit::start_typed_format(document, caret, &is_followed_by_body),
         35 | 36 => stretch_cell(document, caret, detail),
         30 => edit::insert_table_row(document, caret, side_of(detail)),
         31 => edit::insert_table_column(document, caret, side_of(detail)),

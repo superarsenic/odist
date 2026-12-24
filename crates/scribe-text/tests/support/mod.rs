@@ -1,24 +1,19 @@
 #![allow(dead_code, clippy::unwrap_used)]
 
-pub mod emoji_font;
+pub mod tiny_font;
 
-use emoji_font::emoji_font;
 use scribe_core::{CharOffset, Look};
 use scribe_scene::{Color, FontData, Point};
 use scribe_text::{
-    FontSources, Fonts, LayoutLine, LayoutStyle, Paint, ParagraphLayout, SpanStyle, StyledSpan,
-    TextAlignment, TextRun, Typesetter, synthetic_novel,
+    LayoutLine, LayoutStyle, Paint, ParagraphLayout, SpanStyle, StyledSpan, TextAlignment, TextRun,
+    Typesetter, synthetic_novel,
 };
 use std::cell::RefCell;
 
 pub const TOLERANCE: f32 = 0.05;
 
 thread_local! {
-    static TYPESETTER: RefCell<Typesetter> = RefCell::new(Typesetter::new(fonts_with_emoji()));
-}
-
-pub fn fonts_with_emoji() -> Fonts {
-    Fonts::new(FontSources::Bundled).with_emoji_font(emoji_font())
+    static TYPESETTER: RefCell<Typesetter> = RefCell::new(Typesetter::with_bundled_fonts());
 }
 
 pub fn build(

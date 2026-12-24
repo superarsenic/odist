@@ -218,7 +218,7 @@ impl<'a> Pasting<'a> {
     }
 
     fn fill(&mut self, target: Id, source: Option<Id>) {
-        self.builder.remove_children(target);
+        self.builder.remove_children(Some(target));
         self.builder.set_attribute(target, attribute::FORMULA, None);
         let Some(source) = source.and_then(|id| self.fragment.node(id)) else {
             let paragraph = empty_paragraph(Some(target));

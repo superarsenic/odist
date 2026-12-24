@@ -1,32 +1,8 @@
-pub const FAMILY_NAME: &str = "Emoji for Tests";
 const ADVANCE: u16 = 1245;
-
-const CHARACTERS: [char; 12] = [
-    '1',
-    '\u{200D}',
-    '\u{20E3}',
-    '❤',
-    '\u{FE0F}',
-    '🇫',
-    '🇮',
-    '\u{1F3FD}',
-    '👍',
-    '👦',
-    '👧',
-    '👩',
-];
-const LIGATURES: [&str; 5] = ["1️⃣", "❤️", "🇫🇮", "👍🏽", "👩‍👩‍👧‍👦"];
-const GLYPH_COUNT: usize = 1 + CHARACTERS.len() + LIGATURES.len();
 const UNITS_PER_EM: u16 = 1000;
 const TALL: [i16; 2] = [3000, -2000];
 
 type Table = (&'static [u8; 4], Vec<u8>);
-
-pub fn emoji_font() -> Vec<u8> {
-    let mut tables = tables(FAMILY_NAME, &CHARACTERS, GLYPH_COUNT, TALL);
-    tables.insert(0, (b"GSUB", ligature_substitution()));
-    assemble(&tables)
-}
 
 pub fn text_font(name: &str, characters: &str) -> Vec<u8> {
     let mut characters: Vec<char> = characters.chars().collect();
@@ -83,11 +59,6 @@ fn longs(values: &[u32]) -> Vec<u8> {
         .collect()
 }
 
-fn glyph_of(character: char) -> u16 {
-    let index = CHARACTERS.iter().position(|&known| known == character);
-    word(index.unwrap() + 1)
-}
-
 fn square() -> Vec<u8> {
     const ON_CURVE: u8 = 1;
     let mut glyph = signed(&[1, 0, 0, 1000, 1000, 3, 0]);
@@ -111,48 +82,6 @@ fn character_map(characters: &[char]) -> Vec<u8> {
         words(&[12, 0]),
         longs(&[long(16 + 4 * groups.len()), 0, long(characters.len())]),
         longs(&groups),
-    ]
-    .concat()
-}
-
-fn ligature_substitution() -> Vec<u8> {
-    let scripts = [
-        words(&[1]),
-        b"DFLT".to_vec(),
-        words(&[8, 4, 0, 0, 0xFFFF, 1, 0]),
-    ]
-    .concat();
-    let features = [words(&[1]), b"ccmp".to_vec(), words(&[8, 0, 1, 0])].concat();
-    let lookups = [words(&[1, 4, 4, 0, 1, 8]), ligatures()].concat();
-    let features_at = 10 + scripts.len();
-    let lookups_at = features_at + features.len();
-    [
-        words(&[1, 0, 10, word(features_at), word(lookups_at)]),
-        scripts,
-        features,
-        lookups,
-    ]
-    .concat()
-}
-
-fn ligatures() -> Vec<u8> {
-    let mut sets = Vec::new();
-    let mut offsets = Vec::new();
-    let mut coverage = vec![1, word(LIGATURES.len())];
-    let sets_at = 6 + 2 * LIGATURES.len();
-    for (index, sequence) in LIGATURES.iter().enumerate() {
-        let parts: Vec<u16> = sequence.chars().map(glyph_of).collect();
-        let result = word(1 + CHARACTERS.len() + index);
-        offsets.push(word(sets_at + sets.len()));
-        coverage.push(parts[0]);
-        sets.extend(words(&[1, 4, result, word(parts.len())]));
-        sets.extend(words(&parts[1..]));
-    }
-    [
-        words(&[1, word(sets_at + sets.len()), word(LIGATURES.len())]),
-        words(&offsets),
-        sets,
-        words(&coverage),
     ]
     .concat()
 }
