@@ -49,10 +49,14 @@ pub(crate) struct WorkFolderLock {
 
 impl WorkFolderLock {
     pub(crate) fn take(folder: &Path) -> Result<Self, StoreError> {
+        Self::named(folder, LOCK_NAME)
+    }
+
+    pub(crate) fn named(folder: &Path, name: &str) -> Result<Self, StoreError> {
         fs::create_dir_all(folder)?;
         let mut options = File::options();
         options.create(true).truncate(false).write(true);
-        let file = options.open(folder.join(LOCK_NAME))?;
+        let file = options.open(folder.join(name))?;
         let start = Instant::now();
         loop {
             match file.try_lock() {
@@ -153,6 +157,11 @@ fn journal_part(fingerprint: Option<&str>) -> Option<&str> {
     Some(fingerprint?.split_once('+')?.1)
 }
 
+pub(crate) fn key_of(name: &str) -> String {
+    let digest = Sha256::digest(name.as_bytes());
+    digest.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 fn size_and_time(path: &Path) -> io::Result<Option<(u64, SystemTime)>> {
     let file = if_present(path.metadata())?;
     file.map(|file| Ok((file.len(), file.modified()?)))
@@ -164,8 +173,7 @@ impl WorkingCopy {
         let original = resolved_path(original)?;
         let name = original.to_str();
         let name = name.ok_or_else(|| StoreError::Unreachable("its name".to_owned()))?;
-        let digest = Sha256::digest(name.as_bytes());
-        let key: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+        let key = key_of(name);
         let folder = std::path::absolute(folder)?;
         Ok(Self {
             file: folder.join(format!("{key}.{COPY_SUFFIX}")),

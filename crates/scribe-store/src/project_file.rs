@@ -1,0 +1,243 @@
+use crate::StoreError;
+use crate::files::{self, draft_beside, free_name, if_present, with_suffix};
+use crate::project_text::{ProjectText, SettingChanges, Settings};
+use crate::sidecars::place;
+use crate::working_copy::{WorkFolderLock, key_of, resolved_path};
+use scribe_core::Id;
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+const PENDING_SUFFIX: &str = ".settings";
+const LAST_GOOD_SUFFIX: &str = ".last-good";
+const PREVIOUS_SUFFIX: &str = ".previous";
+const LOCK_SUFFIX: &str = ".lock";
+const DAMAGED: &str = "damaged";
+const ATTEMPTS: u32 = 3;
+
+pub struct ProjectFile {
+    path: PathBuf,
+    work_folder: PathBuf,
+    key: String,
+    instance: Id,
+    text: ProjectText,
+}
+
+fn pending_text(changes: &SettingChanges) -> String {
+    let entries = changes.iter().map(|(key, change)| {
+        let change: Vec<&Value> = change.iter().collect();
+        (key.clone(), json!(change))
+    });
+    Value::Object(entries.collect()).to_string()
+}
+
+fn read_pending(path: &Path) -> Option<SettingChanges> {
+    let entries: BTreeMap<String, Vec<Value>> =
+        serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+    let changes = entries.into_iter();
+    Some(
+        changes
+            .map(|(key, change)| (key, change.into_iter().next()))
+            .collect(),
+    )
+}
+
+pub fn last_good_settings(path: &Path, work_folder: &Path) -> Result<Option<Settings>, StoreError> {
+    let file = ProjectFile::at(path, work_folder)?;
+    let kept = if_present(fs::read(file.last_good()))?;
+    let kept = kept.map(|bytes| ProjectText::parse(&bytes)).transpose()?;
+    Ok(kept.map(|text| text.settings()))
+}
+
+pub fn restore_last_good(
+    path: &Path,
+    work_folder: &Path,
+) -> Result<(ProjectFile, Option<PathBuf>), StoreError> {
+    let mut file = ProjectFile::at(path, work_folder)?;
+    let _lock = file.lock()?;
+    file.text = ProjectText::parse(&fs::read(file.last_good())?)?;
+    let present = if_present(fs::read(&file.path))?;
+    let mut set_aside = None;
+    if let Some(bytes) = present {
+        match ProjectText::parse(&bytes) {
+            Ok(_) => return Err(StoreError::AlreadyExists),
+            Err(StoreError::Unreadable(_) | StoreError::NotAScribeFile) => {}
+            Err(error) => return Err(error),
+        }
+        let aside = free_name(&file.path, DAMAGED);
+        files::rename(&file.path, &aside)?;
+        set_aside = Some(aside);
+    }
+    if !file.write(&file.text.to_bytes()?, None)? {
+        return Err(StoreError::AlreadyExists);
+    }
+    Ok((file, set_aside))
+}
+
+impl ProjectFile {
+    fn at(path: &Path, work_folder: &Path) -> Result<Self, StoreError> {
+        let path = resolved_path(path)?;
+        let name = path.to_str();
+        let name = name.ok_or_else(|| StoreError::Unreachable("its name".to_owned()))?;
+        Ok(Self {
+            key: key_of(name),
+            work_folder: std::path::absolute(work_folder)?,
+            instance: Id::generate(),
+            text: ProjectText::default(),
+            path,
+        })
+    }
+
+    pub fn create(
+        path: &Path,
+        work_folder: &Path,
+        settings: &Settings,
+    ) -> Result<Self, StoreError> {
+        let mut file = Self::at(path, work_folder)?;
+        file.text = ProjectText::with(settings)?;
+        let _lock = file.lock()?;
+        let bytes = file.text.to_bytes()?;
+        if file.path.symlink_metadata().is_ok() || !file.write(&bytes, None)? {
+            return Err(StoreError::AlreadyExists);
+        }
+        file.forget(&file.pending_files()?);
+        let kept = file.last_good();
+        if kept.exists() {
+            files::rename(&kept, &with_suffix(&kept, PREVIOUS_SUFFIX)).ok();
+        }
+        file.keep_as_last_good(&bytes);
+        Ok(file)
+    }
+
+    pub fn open(path: &Path, work_folder: &Path) -> Result<Self, StoreError> {
+        let mut file = Self::at(path, work_folder)?;
+        let bytes = fs::read(&file.path)?;
+        file.text = ProjectText::parse(&bytes)?;
+        if file.exchange(&SettingChanges::new()).is_err() {
+            file.keep_as_last_good(&bytes);
+        }
+        Ok(file)
+    }
+
+    pub fn settings(&self) -> Settings {
+        self.text.settings()
+    }
+
+    pub fn unreadable_settings(&self) -> Vec<String> {
+        self.text.unreadable_settings()
+    }
+
+    pub fn exchange(&mut self, changes: &SettingChanges) -> Result<Settings, StoreError> {
+        let _lock = self.lock()?;
+        let own = self.pending_file();
+        if !changes.is_empty() {
+            files::write_durably(&own, pending_text(changes).as_bytes())?;
+        }
+        let pending = self.pending_files()?;
+        let others = pending.iter().filter(|file| **file != own);
+        let left: Vec<(PathBuf, SettingChanges)> = others
+            .filter_map(|file| Some((file.clone(), read_pending(file)?)))
+            .collect();
+        let mut all = SettingChanges::new();
+        for (_, changes) in &left {
+            all.extend(changes.clone());
+        }
+        all.extend(changes.clone());
+        self.text = self.merge(&all)?;
+        let mut done: Vec<PathBuf> = left.into_iter().map(|(file, _)| file).collect();
+        done.push(own);
+        self.forget(&done);
+        Ok(self.settings())
+    }
+
+    fn merge(&self, changes: &SettingChanges) -> Result<ProjectText, StoreError> {
+        for _ in 0..ATTEMPTS {
+            let present = if_present(fs::read(&self.path))?;
+            let text = match &present {
+                Some(bytes) => ProjectText::parse(bytes)?,
+                None => self.text.clone(),
+            };
+            let mut merged = text.clone();
+            merged.change(changes)?;
+            if let Some(bytes) = present.as_ref().filter(|_| merged == text) {
+                self.keep_as_last_good(bytes);
+                return Ok(merged);
+            }
+            let bytes = merged.to_bytes()?;
+            if self.write(&bytes, present.as_deref())? {
+                self.keep_as_last_good(&bytes);
+                return Ok(merged);
+            }
+        }
+        Err(StoreError::InUse)
+    }
+
+    fn write(&self, bytes: &[u8], expected: Option<&[u8]>) -> Result<bool, StoreError> {
+        let metadata = if_present(self.path.metadata())?;
+        if metadata.is_some_and(|file| file.permissions().readonly()) {
+            return Err(StoreError::ReadOnly);
+        }
+        let draft = draft_beside(&self.path);
+        let written = files::write_and_sync(&draft, bytes).and_then(|()| {
+            let is_expected = if_present(fs::read(&self.path))?.as_deref() == expected;
+            if is_expected && fs::read(&draft)? == bytes {
+                place(&draft, &self.path)?;
+                return Ok(true);
+            }
+            Ok(false)
+        });
+        if !matches!(written, Ok(true)) {
+            fs::remove_file(&draft).ok();
+        }
+        Ok(written?)
+    }
+
+    fn keep_as_last_good(&self, bytes: &[u8]) {
+        let is_sound =
+            ProjectText::parse(bytes).is_ok_and(|text| text.unreadable_settings().is_empty());
+        let file = self.last_good();
+        if is_sound && fs::read(&file).ok().as_deref() != Some(bytes) {
+            let kept = fs::create_dir_all(&self.work_folder)
+                .and_then(|()| files::write_durably(&file, bytes));
+            if let Err(error) = kept {
+                tracing::warn!(%error, "the project settings could not be kept as a copy");
+            }
+        }
+    }
+
+    fn lock(&self) -> Result<WorkFolderLock, StoreError> {
+        WorkFolderLock::named(&self.work_folder, &format!("{}{LOCK_SUFFIX}", self.key))
+    }
+
+    fn last_good(&self) -> PathBuf {
+        self.work_folder
+            .join(format!("{}{LAST_GOOD_SUFFIX}", self.key))
+    }
+
+    fn pending_file(&self) -> PathBuf {
+        let name = format!("{}.{}{PENDING_SUFFIX}", self.key, self.instance);
+        self.work_folder.join(name)
+    }
+
+    fn pending_files(&self) -> io::Result<Vec<PathBuf>> {
+        let mut found = Vec::new();
+        for entry in fs::read_dir(&self.work_folder)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name.starts_with(&self.key) && name.ends_with(PENDING_SUFFIX) {
+                found.push(entry.path());
+            }
+        }
+        found.sort();
+        Ok(found)
+    }
+
+    fn forget(&self, pending: &[PathBuf]) {
+        for file in pending {
+            files::remove(file).ok();
+        }
+    }
+}

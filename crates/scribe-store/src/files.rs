@@ -209,13 +209,17 @@ pub(crate) fn copy(from: &Path, to: &Path) -> io::Result<Fingerprint> {
 }
 
 pub(crate) fn write_durably(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    step()?;
     let draft = with_suffix(path, DRAFT_SUFFIX);
-    let mut file = File::create(&draft)?;
-    file.write_all(bytes)?;
-    file.sync_all()?;
-    drop(file);
+    write_and_sync(&draft, bytes)?;
     rename(&draft, path)
+}
+
+pub(crate) fn write_and_sync(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    step()?;
+    let mut file = File::create(path)?;
+    file.write_all(bytes)?;
+    step()?;
+    file.sync_all()
 }
 
 pub(crate) enum Reserved {

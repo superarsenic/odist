@@ -13,6 +13,10 @@ mod journal_state;
 mod loading;
 mod log;
 mod position_key;
+mod project_file;
+mod project_folder;
+mod project_store;
+mod project_text;
 mod saved_rows;
 mod saving;
 mod schema;
@@ -29,6 +33,10 @@ pub use document_writer::{
     AssetResult, Closed, CopyResult, DocumentWriter, Pace, SaveStatus, Unsaved,
 };
 pub use error::StoreError;
+pub use project_file::{ProjectFile, last_good_settings, restore_last_good};
+pub use project_folder::{EntryKind, FolderEntry, entries_of, move_document};
+pub use project_store::{ProjectPace, ProjectStatus, ProjectStore};
+pub use project_text::{PROJECT_VERSION, SettingChanges, Settings};
 pub use schema::{APPLICATION_ID, SCHEMA_VERSION};
 pub use scribe_interchange::Asset;
 pub use shared_folders::{
