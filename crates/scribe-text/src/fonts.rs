@@ -6,9 +6,8 @@ pub const BUNDLED_SERIF: &str = "Noto Serif";
 pub const BUNDLED_FIXED_WIDTH: &str = "JetBrains Mono";
 pub(crate) const BUNDLED_HEBREW: &str = "Noto Serif Hebrew";
 pub(crate) const BUNDLED_ARABIC: &str = "Noto Naskh Arabic";
-pub(crate) const BUNDLED_EMOJI: &str = "Noto Color Emoji";
 
-const FONT_FILES: [&[u8]; 10] = [
+const FONT_FILES: [&[u8]; 9] = [
     include_bytes!("../fonts/NotoSerif-Regular.ttf"),
     include_bytes!("../fonts/NotoSerif-Bold.ttf"),
     include_bytes!("../fonts/NotoSerif-Italic.ttf"),
@@ -18,7 +17,6 @@ const FONT_FILES: [&[u8]; 10] = [
     include_bytes!("../fonts/NotoSerifHebrew-Regular.ttf"),
     include_bytes!("../fonts/NotoSerifHebrew-Bold.ttf"),
     include_bytes!("../fonts/NotoNaskhArabic.ttf"),
-    include_bytes!("../fonts/NotoColorEmoji.ttf"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +39,6 @@ impl Fonts {
         for file in FONT_FILES {
             collection.register_fonts(Blob::new(Arc::new(file)), None);
         }
-        prefer(&mut collection, GenericFamily::Emoji, BUNDLED_EMOJI);
         prefer(&mut collection, GenericFamily::Serif, BUNDLED_SERIF);
         prefer(
             &mut collection,
@@ -54,6 +51,15 @@ impl Fonts {
                 source_cache: SourceCache::new_shared(),
             },
         }
+    }
+
+    #[must_use]
+    pub fn with_emoji_font(mut self, file: Vec<u8>) -> Self {
+        let collection = &mut self.context.collection;
+        let registered = collection.register_fonts(Blob::new(Arc::new(file)), None);
+        let families = registered.into_iter().map(|(family, _)| family);
+        collection.set_generic_families(GenericFamily::Emoji, families);
+        self
     }
 
     pub fn families(&mut self) -> Vec<String> {
