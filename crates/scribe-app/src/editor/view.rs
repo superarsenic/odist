@@ -144,7 +144,11 @@ impl EditorView {
     }
 
     fn origin(&self) -> Point {
-        let margin = (f32::from(self.bounds.size.width) - self.column_width()) / 2.0;
+        let width = f32::from(self.bounds.size.width);
+        let margin = match self.page.paper() {
+            Some(paper) => (width - paper.width) / 2.0 + paper.margin_left,
+            None => (width - self.column_width()) / 2.0,
+        };
         Point { x: margin, y: 0.0 }
     }
 

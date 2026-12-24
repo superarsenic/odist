@@ -2,10 +2,10 @@ use super::commands::EditorCommand;
 use super::input_text::InputText;
 use scribe_core::edit::{self, is_followed_by_body};
 use scribe_core::{
-    ApplyError, CharOffset, Document, History, Id, LogEntry, Position, ResolvedStyles, Selection,
-    StyleSheet, Transaction,
+    ApplyError, CharOffset, Document, History, Id, LogEntry, PageSetup, Position, ResolvedStyles,
+    Selection, StyleSheet, Transaction,
 };
-use scribe_layout::{Changes, Composition, DocumentLayout, Movement, Sheet};
+use scribe_layout::{Changes, Composition, DocumentLayout, Movement, Paper, Sheet};
 use scribe_scene::{Point, Rectangle};
 use scribe_text::Typesetter;
 use std::ops::Range;
@@ -20,6 +20,7 @@ pub struct Page {
     history: History,
     styles: Arc<ResolvedStyles>,
     layout: DocumentLayout,
+    paper: Option<Paper>,
     selection: Selection,
     wished_x: Option<f32>,
 }
@@ -42,6 +43,7 @@ impl Page {
             ),
             history: History::new(document, Id::generate(), Id::generate()),
             styles,
+            paper: None,
             selection: Selection::at(start),
             wished_x: None,
         }
@@ -75,8 +77,21 @@ impl Page {
         self.layout.composition().map(|shown| &*shown.text)
     }
 
+    #[must_use]
+    pub fn on_paper(mut self, setup: &PageSetup) -> Self {
+        self.paper = Some(Paper::new(setup));
+        self
+    }
+
+    pub fn paper(&self) -> Option<&Paper> {
+        self.paper.as_ref()
+    }
+
     pub fn fit(&mut self, width: f32, height: f32) {
-        self.layout.set_sheet(Sheet::endless(width));
+        let sheet = self
+            .paper
+            .map_or_else(|| Sheet::endless(width), Sheet::Pages);
+        self.layout.set_sheet(sheet);
         if self.layout.view_height() != f64::from(height) {
             self.layout.set_view_height(height);
         }

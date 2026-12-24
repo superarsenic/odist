@@ -4,6 +4,7 @@ mod words;
 
 use crate::borders::{BorderLine, BorderPicker, LineKind};
 use crate::editor::{EditorView, Page};
+use crate::start::after_first_frame;
 use crate::theme::Theme;
 use gpui::{
     App, AppContext, Bounds, Context, Entity, Focusable, IntoElement, ParentElement, Render,
@@ -11,13 +12,13 @@ use gpui::{
     size,
 };
 use gpui_component::Root;
-use scribe_core::Document;
+use scribe_core::{Document, PageSetup};
 use scribe_text::{FontSources, Fonts, Typesetter};
 use std::rc::Rc;
 
 pub use sample_table::{Place, SampleTable, SampleTarget};
 pub use table_drawing::table_drawing;
-pub use words::sample_chapter;
+pub use words::{LAST_SENTENCE, sample_chapter};
 
 const TITLE: &str = "scribe trial – nothing is saved";
 const WINDOW_WIDTH: f32 = 1120.0;
@@ -47,7 +48,8 @@ impl Trial {
         };
         let table = cx.new(|_| SampleTable::new(ROWS, COLUMNS, line));
         let target = Rc::new(SampleTarget(table.clone()));
-        let editor = cx.new(|cx| EditorView::new(Page::new(chapter, typesetter), window, cx));
+        let page = Page::new(chapter, typesetter).on_paper(&PageSetup::default());
+        let editor = cx.new(|cx| EditorView::new(page, window, cx));
         let focus = editor.focus_handle(cx);
         window.focus(&focus, cx);
         Self {
@@ -101,7 +103,15 @@ pub fn open(chapter: Document, cx: &mut App) -> Task<Result<WindowHandle<Root>>>
     };
     cx.open_window(options, |window, cx| {
         window.set_window_title(TITLE);
-        let typesetter = Typesetter::new(Fonts::new(FontSources::BundledAndSystem));
+        let fonts = Fonts::new(FontSources::BundledAndSystem);
+        after_first_frame(window, {
+            let fonts = fonts.clone();
+            move |cx| {
+                let reading = cx.background_spawn(async { fonts.read_every_family() });
+                reading.detach();
+            }
+        });
+        let typesetter = Typesetter::new(fonts);
         let trial = cx.new(|cx| Trial::new(chapter, typesetter, window, cx));
         cx.new(|cx| Root::new(trial, window, cx))
     })
