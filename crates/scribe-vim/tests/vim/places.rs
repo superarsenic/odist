@@ -1,5 +1,5 @@
 use crate::host::{TestHost, check, run};
-use scribe_core::{Id, Selection, edit};
+use scribe_core::{Id, Operation, Position, Selection, Transaction, edit};
 use scribe_vim::Engine;
 
 #[test]
@@ -82,4 +82,43 @@ fn the_last_visual_selection_follows_edits() {
         run(&mut host, &mut engine, ":'<<CR>"),
         "a\nb\none\ntwo\n|three\nfour"
     );
+}
+
+#[test]
+fn marks_go_along_when_paragraphs_with_the_same_text_move() {
+    let mut host = TestHost::new("same\nsa|me\nend");
+    let mut engine = Engine::default();
+    run(&mut host, &mut engine, "magg");
+    let first = host.document().block_at(0).unwrap().clone();
+    let second = host.document().block_at(1).unwrap().clone();
+    let marked = second.id;
+    let selection = host.selection;
+    host.edit(&mut engine, |_| {
+        let moving = Transaction::new(vec![
+            Operation::RemoveNode {
+                after: Some(first.id),
+                node: second.clone(),
+            },
+            Operation::RemoveNode {
+                after: None,
+                node: first.clone(),
+            },
+            Operation::InsertNode {
+                after: None,
+                node: second.clone(),
+            },
+            Operation::InsertNode {
+                after: Some(second.id),
+                node: first.clone(),
+            },
+        ]);
+        Transaction {
+            selection_before: Some(selection),
+            selection_after: Some(selection),
+            ..moving
+        }
+    });
+    assert_eq!(host.document().block_at(0).unwrap().id, marked);
+    run(&mut host, &mut engine, "G`a");
+    assert_eq!(host.selection.caret, Position::new(marked, 2));
 }
