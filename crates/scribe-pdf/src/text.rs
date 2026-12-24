@@ -3,7 +3,8 @@ use crate::fonts::{Typeface, Typefaces};
 use crate::page::Sheet;
 use crate::readings::Readings;
 use krilla::geom::{Point, Transform};
-use krilla::paint::{LineJoin, Stroke};
+use krilla::num::NormalizedF32;
+use krilla::paint::{Fill, LineJoin, Stroke};
 use krilla::surface::Surface;
 use krilla::text::{GlyphId, KrillaGlyph};
 use scribe_scene::{GlyphRun, Turn};
@@ -13,6 +14,8 @@ const BOLD_GROWTH: f32 = 1.0 / 24.0;
 const SIZES: RangeInclusive<f32> = 0.001..=10_000.0;
 const FURTHEST_GLYPH: f32 = 100_000.0;
 const STEEPEST_SLANT: f32 = 60.0;
+const NOTHING_SEEN: &str = "\u{200B}";
+const NON_JOINERS: [char; 2] = ['\u{200C}', '\u{200D}'];
 
 pub(crate) fn write_run(
     surface: &mut Surface<'_>,
@@ -29,43 +32,64 @@ pub(crate) fn write_run(
     };
     let readings = Readings::of(run);
     let shown = shown_glyphs(run, typeface, &readings);
-    let Some(first) = shown.first() else {
+    if shown.is_empty() {
         return;
-    };
-    let glyphs = placed_after_each_other(&shown, run.size);
+    }
+    let pieces = shown.chunk_by(|left, right| left.is_hidden == right.is_hidden);
     let size = sheet.length(run.size);
     let origin = sheet.place(run.origin);
-    let first_x = sheet.length(first.x);
     let is_drawn = typeface.why_drawn.is_some();
     if !is_drawn {
-        name_characters(surface, typeface, &readings.text, &glyphs);
+        for piece in pieces.clone() {
+            let glyphs = placed_after_each_other(piece, run.size);
+            name_characters(surface, typeface, &readings.text, &glyphs);
+        }
     }
 
     let fill = fill_of(run.color);
     let is_thickened = run.font.embolden && !typeface.is_colored;
-    surface.set_stroke(is_thickened.then(|| Stroke {
+    let outline = is_thickened.then(|| Stroke {
         paint: fill.paint.clone(),
         opacity: fill.opacity,
         width: size * BOLD_GROWTH,
         line_join: LineJoin::Round,
         ..Stroke::default()
-    }));
-    surface.set_fill(Some(fill));
+    });
 
-    let font = typeface.font.clone();
     let slant = if typeface.is_colored {
         0.0
     } else {
         run.font.slant_degrees.to_radians().tan()
     };
-    if slant == 0.0 && run.turn == Turn::None {
-        let start = Point::from_xy(origin.x + first_x, origin.y);
-        surface.draw_glyphs(start, &glyphs, font, &readings.text, size, is_drawn);
+    let is_straight = slant == 0.0 && run.turn == Turn::None;
+    let start = if is_straight {
+        origin
     } else {
-        let start = Point::from_xy(first_x, 0.0);
         surface.push_transform(&placement(origin, run.turn, slant));
+        Point::default()
+    };
+    for piece in pieces {
+        let is_hidden = piece[0].is_hidden;
+        surface.set_fill(Some(if is_hidden {
+            unseen(&fill)
+        } else {
+            fill.clone()
+        }));
+        surface.set_stroke(outline.clone().filter(|_| !is_hidden));
+        let start = Point::from_xy(start.x + sheet.length(piece[0].x), start.y);
+        let glyphs = placed_after_each_other(piece, run.size);
+        let font = typeface.font.clone();
         surface.draw_glyphs(start, &glyphs, font, &readings.text, size, is_drawn);
+    }
+    if !is_straight {
         surface.pop();
+    }
+}
+
+fn unseen(fill: &Fill) -> Fill {
+    Fill {
+        opacity: NormalizedF32::ZERO,
+        ..fill.clone()
     }
 }
 
@@ -91,6 +115,7 @@ struct ShownGlyph {
     x: f32,
     y: f32,
     reading: Range<usize>,
+    is_hidden: bool,
 }
 
 fn shown_glyphs(run: &GlyphRun, typeface: &mut Typeface, readings: &Readings) -> Vec<ShownGlyph> {
@@ -106,43 +131,34 @@ fn shown_glyphs(run: &GlyphRun, typeface: &mut Typeface, readings: &Readings) ->
             x: glyph.x,
             y: glyph.y,
             reading: reading.clone(),
+            is_hidden: false,
         })
         .collect();
-    join_blank_glyphs(&mut shown, typeface, &readings.text);
+    replace_blank_glyphs(&mut shown, typeface, &readings.text);
     let clusters = shown.chunk_by(|left, right| left.reading == right.reading);
     if clusters.clone().all(|cluster| cluster.len() == 1) {
         return shown;
     }
-    let space = typeface.glyph_of(' ');
+    let filler = typeface.filler();
     clusters
-        .flat_map(|cluster| in_reading_order(cluster, run.size, typeface, space))
+        .flat_map(|cluster| in_reading_order(cluster, run.size, typeface, filler))
         .collect()
 }
 
-fn is_visible_character(character: char) -> bool {
-    !character.is_whitespace() && !matches!(character, '\u{200C}' | '\u{200D}')
-}
-
-fn join_blank_glyphs(shown: &mut [ShownGlyph], typeface: &mut Typeface, text: &str) {
-    for index in (1..shown.len()).rev() {
-        let (before, after) = shown.split_at_mut(index);
-        let (Some(blank), Some(next)) = (before.last_mut(), after.first()) else {
+fn replace_blank_glyphs(shown: &mut [ShownGlyph], typeface: &mut Typeface, text: &str) {
+    for glyph in shown {
+        let mut characters = text[glyph.reading.clone()].chars();
+        let (Some(character), None) = (characters.next(), characters.next()) else {
             continue;
         };
-        let is_visible = |range: &Range<usize>| text[range.clone()].contains(is_visible_character);
-        let is_joined = blank.reading != next.reading
-            && is_visible(&blank.reading)
-            && is_visible(&next.reading)
-            && typeface.is_blank(blank.glyph);
-        if !is_joined {
+        let is_visible = !character.is_whitespace() && !NON_JOINERS.contains(&character);
+        if !is_visible || !typeface.is_blank(glyph.glyph) {
             continue;
         }
-        let joined =
-            blank.reading.start.min(next.reading.start)..blank.reading.end.max(next.reading.end);
-        let former = next.reading.clone();
-        blank.reading = joined.clone();
-        for glyph in after.iter_mut().take_while(|glyph| glyph.reading == former) {
-            glyph.reading = joined.clone();
+        let usual = typeface.glyph_of(character);
+        if let Some(usual) = usual.filter(|&usual| usual != glyph.glyph) {
+            glyph.glyph = usual;
+            glyph.is_hidden = true;
         }
     }
 }
@@ -151,7 +167,7 @@ fn in_reading_order(
     cluster: &[ShownGlyph],
     size: f32,
     typeface: &Typeface,
-    space: Option<u32>,
+    filler: Option<u32>,
 ) -> Vec<ShownGlyph> {
     let mut glyphs = cluster.to_vec();
     if cluster.len() == 1 {
@@ -163,13 +179,14 @@ fn in_reading_order(
         .max_by(|&one, &other| width(&cluster[one]).total_cmp(&width(&cluster[other])))
         .unwrap_or(0);
     glyphs[..=widest].rotate_right(1);
-    if let Some(space) = space {
+    if let Some(filler) = filler {
         let end = cluster[widest].x + width(&cluster[widest]);
         glyphs.push(ShownGlyph {
-            glyph: space,
-            x: end - typeface.width_of(space) * size,
+            glyph: filler,
+            x: end - typeface.width_of(filler) * size,
             y: 0.0,
             reading: cluster[widest].reading.clone(),
+            is_hidden: false,
         });
     }
     glyphs
@@ -208,6 +225,13 @@ fn name_characters(
         let is_clear = cluster.len() == 1 && typeface.reads(cluster[0].glyph_id.to_u32(), reading);
         if is_clear {
             continue;
+        }
+        if cluster.len() > 1
+            && let Some(filler) = typeface.filler()
+            && typeface.reads(filler, NOTHING_SEEN)
+        {
+            let named = 0..NOTHING_SEEN.len();
+            name(surface, typeface, (filler, named), NOTHING_SEEN);
         }
         for (start, character) in reading.char_indices() {
             if let Some(glyph) = typeface.unnamed_glyph_of(character) {

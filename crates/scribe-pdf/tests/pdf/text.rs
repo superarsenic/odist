@@ -5,14 +5,6 @@ use scribe_scene::Turn;
 use scribe_text::{LayoutStyle, synthetic_novel};
 use std::sync::Arc;
 
-fn fixed_width(text: &str) -> Vec<Shown> {
-    let style = LayoutStyle {
-        family: Arc::from("JetBrains Mono"),
-        ..style()
-    };
-    read_runs(runs_of(&lay_out(text, &style, &[], None))).shown(0)
-}
-
 fn logical(shown: &[Shown]) -> String {
     shown.iter().rev().map(|part| part.text.as_str()).collect()
 }
@@ -124,11 +116,22 @@ fn a_cluster_begins_with_its_letter_and_ends_where_the_letter_ends() {
 
 #[test]
 fn joined_signs_of_programs_are_read_as_they_were_typed() {
-    let text = "a != b -> c => d == e !== f";
-    let shown = fixed_width(text);
-    let texts: String = shown.iter().map(|part| part.text.as_str()).collect();
-    assert_eq!(texts, text);
-    assert_eq!(named(&shown), ["!=", "->", "=>", "==", "!=="]);
+    let text = "a!=b->c => d == e !== f";
+    let style = LayoutStyle {
+        family: Arc::from("JetBrains Mono"),
+        ..style()
+    };
+    let pdf = read_runs(runs_of(&lay_out(text, &style, &[], None)));
+    let shown = pdf.shown(0);
+    let texts: Vec<String> = shown.iter().map(|part| part.text.clone()).collect();
+    let typed: Vec<String> = text.chars().map(String::from).collect();
+    assert_eq!(texts, typed);
+    assert_eq!(named(&shown), ["="; 0]);
+    let places: Vec<f32> = shown.iter().map(|part| part.matrix[4]).collect();
+    assert!(places.is_sorted());
+    let states = pdf.with("/ExtGState");
+    let hidden = states.iter().filter(|state| state.contains("/ca 0"));
+    assert_eq!(hidden.count(), 1);
 }
 
 #[test]

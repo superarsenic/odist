@@ -15,6 +15,8 @@ const COLOR_TABLES: [&[u8; 4]; 4] = [b"CBDT", b"sbix", b"COLR", b"SVG "];
 const HALVINGS: u32 = 40;
 const TRIAL_SIZE: f32 = 10.0;
 
+const FILLERS: [char; 5] = ['\u{200B}', '\u{2009}', '\u{200A}', '\u{2002}', '\u{2003}'];
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WhyDrawn {
     EmbeddingForbidden,
@@ -80,7 +82,7 @@ impl Typeface {
     }
 
     fn try_out(&mut self, glyphs: &[u32]) {
-        self.glyph_of(' ');
+        self.filler();
         for &glyph in glyphs {
             self.width_of(glyph);
             self.is_blank(glyph);
@@ -95,6 +97,13 @@ impl Typeface {
     pub(crate) fn glyph_of(&self, character: char) -> Option<u32> {
         let glyph = self.read()?.charmap().map(character);
         (glyph != 0 && glyph < self.glyph_count).then_some(u32::from(glyph))
+    }
+
+    pub(crate) fn filler(&mut self) -> Option<u32> {
+        let space = self.glyph_of(' ');
+        let others = FILLERS.iter().filter_map(|&filler| self.glyph_of(filler));
+        let others: Vec<u32> = others.filter(|&other| Some(other) != space).collect();
+        others.into_iter().find(|&other| self.is_blank(other))
     }
 
     pub(crate) fn width_of(&self, glyph: u32) -> f32 {
