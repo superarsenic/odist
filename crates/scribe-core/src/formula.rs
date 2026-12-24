@@ -6,6 +6,7 @@ const LONGEST_ROW_NUMBER: usize = 5;
 const MOST_DECIMALS: f64 = 10.0;
 const SIGNIFICANT_DIGITS: usize = 15;
 const THOUSANDS_DIGITS: usize = 3;
+const LAKH_DIGITS: usize = 2;
 const BROKEN_REFERENCE: &str = "#REF!";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -133,22 +134,42 @@ fn value_read_with(text: &str, mark: DecimalMark) -> Option<f64> {
     let whole = if whole.is_empty() && !fraction.is_empty() {
         String::from("0")
     } else if whole.contains(mark.other().letter()) {
-        joined_groups(whole.split(mark.other().letter()))?
+        let groups: Vec<&str> = whole.split(mark.other().letter()).collect();
+        let may_be_indian = mark == DecimalMark::Point;
+        let is_grouped = are_thousands(&groups) || (may_be_indian && are_lakhs(&groups));
+        joined_digits(&groups).filter(|_| is_grouped)?
     } else {
-        joined_groups(whole.split(is_blank_between_groups))?
+        let groups: Vec<&str> = whole.split(is_blank_between_groups).collect();
+        joined_digits(&groups).filter(|_| groups.len() == 1 || are_thousands(&groups))?
     };
     format!("{whole}.{fraction}").parse().ok()
 }
 
-fn joined_groups<'a>(groups: impl Iterator<Item = &'a str>) -> Option<String> {
-    let groups: Vec<&str> = groups.collect();
+fn joined_digits(groups: &[&str]) -> Option<String> {
     let are_digits =
         |group: &&str| !group.is_empty() && group.bytes().all(|byte| byte.is_ascii_digit());
-    let (first, later) = groups.split_first()?;
-    let starts_groups = first.len() <= THOUSANDS_DIGITS && !first.starts_with('0');
-    let are_groups = later.is_empty()
-        || (starts_groups && later.iter().all(|group| group.len() == THOUSANDS_DIGITS));
-    (groups.iter().all(are_digits) && are_groups).then(|| groups.concat())
+    groups.iter().all(are_digits).then(|| groups.concat())
+}
+
+fn starts_groups(first: &str, most_digits: usize) -> bool {
+    first.len() <= most_digits && !first.starts_with('0')
+}
+
+fn are_thousands(groups: &[&str]) -> bool {
+    groups.split_first().is_some_and(|(first, later)| {
+        let mut later = later.iter();
+        starts_groups(first, THOUSANDS_DIGITS) && later.all(|group| group.len() == THOUSANDS_DIGITS)
+    })
+}
+
+fn are_lakhs(groups: &[&str]) -> bool {
+    let [first, between @ .., last] = groups else {
+        return false;
+    };
+    let mut between = between.iter();
+    starts_groups(first, LAKH_DIGITS)
+        && between.all(|group| group.len() == LAKH_DIGITS)
+        && last.len() == THOUSANDS_DIGITS
 }
 
 impl CellPlace {
@@ -725,6 +746,9 @@ mod tests {
             (".125", point(0.125)),
             ("1,200,000", point(1_200_000.0)),
             ("1.234.567", comma(1_234_567.0)),
+            ("1,23,456", point(123_456.0)),
+            ("12,34,567", point(1_234_567.0)),
+            ("1,23,45,678.50", point(12_345_678.5)),
             ("15%", plain(15.0)),
             ("5.", plain(5.0)),
         ];
@@ -787,7 +811,12 @@ mod tests {
             "1234 567",
             "0 123",
             "1 234.567,8",
-            "1,23,456",
+            "1,23,45",
+            "1,2,345",
+            "123,45,678",
+            "0,12,345",
+            "1.23.456",
+            "1 23 456",
             "1.5.2",
             "1,,234",
             "1  234",

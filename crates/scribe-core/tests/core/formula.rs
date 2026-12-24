@@ -550,6 +550,12 @@ fn several_paragraphs_in_a_cell_are_words() {
 }
 
 #[test]
+fn numbers_with_indian_groups_are_added() {
+    let rows: [&[&str]; 3] = [&["1,23,456"], &["1,23,45,678.50"], &[""]];
+    assert_eq!(calculated(&rows, "A3", "SUM(ABOVE)"), "12469134.5");
+}
+
+#[test]
 fn negative_numbers_in_brackets_are_added() {
     let rows: [&[&str]; 4] = [&["$(12.50)"], &["20"], &["12 24"], &[""]];
     assert_eq!(calculated(&rows, "A4", "SUM(ABOVE)"), "7.5");
