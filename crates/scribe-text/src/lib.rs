@@ -1,1 +1,19 @@
+mod builder;
+mod faces;
+mod fonts;
+mod graphemes;
+mod layout;
+mod lines;
+mod sample;
+mod scene;
+mod segments;
+mod style;
 
+pub use builder::Typesetter;
+pub use fonts::{BUNDLED_FIXED_WIDTH, BUNDLED_SERIF, FontSources, Fonts};
+pub use layout::{CaretRect, LayoutLine, ParagraphLayout, PlacedObject, Stroke, TextRun};
+pub use sample::{mixed_script_sample, synthetic_novel};
+pub use scene::{LineDecorations, Paint};
+pub use style::{
+    LayoutStyle, LineSpacing, LineSpacingMode, ObjectBox, SpanStyle, StyledSpan, TextAlignment,
+};

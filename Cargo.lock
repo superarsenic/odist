@@ -5546,6 +5546,13 @@ version = "0.1.0"
 [[package]]
 name = "scribe-text"
 version = "0.1.0"
+dependencies = [
+ "icu_properties",
+ "icu_segmenter",
+ "parley",
+ "scribe-core",
+ "scribe-scene",
+]
 
 [[package]]
 name = "scribe-vim"
