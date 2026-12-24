@@ -218,3 +218,41 @@ fn the_same_input_makes_the_same_file() {
     assert!(readable == file(Compression::Readable));
     assert!(packed.len() < readable.len());
 }
+
+#[test]
+fn a_reader_shows_the_outline_and_the_title_when_there_are_any() {
+    let catalog = |title: &str, language: &str, has_outline: bool| {
+        let details = Details {
+            title: title.to_owned(),
+            language: Some(language.to_owned()),
+            ..Details::default()
+        };
+        let mut document = Document::new(&Details::default());
+        document.set_details(&details);
+        with_pages(&mut document, 1);
+        if has_outline {
+            document.add_bookmark(bookmark("A", 1, place(0, 0.0)));
+        }
+        let pdf = Reader::new(&document.finish().unwrap().bytes);
+        assert_eq!(pdf.pages().len(), 1);
+        assert_eq!(pdf.with("/Title(A)").len(), usize::from(has_outline));
+        assert!(pdf.trailer().contains("/Info ") && pdf.trailer().contains("/ID["));
+        pdf.object(reference_after(pdf.trailer(), "/Root ").unwrap())
+    };
+    const OUTLINE: &str = "/PageMode/UseOutlines";
+    const TITLE: &str = "/ViewerPreferences<</DisplayDocTitle true>>";
+    for language in ["fi", "x>>\nendobj\n\n", "/PageMode (", "\\)>>"] {
+        let both = catalog("T", language, true);
+        assert!(
+            both.contains("/Outlines ") && both.contains("/Lang"),
+            "{both}"
+        );
+        let is_added = both.contains(OUTLINE) && both.contains(TITLE);
+        assert_eq!(is_added, !language.contains("/PageMode"), "{both}");
+    }
+    let titled = catalog("T", "", false);
+    assert!(titled.contains(TITLE) && !titled.contains(OUTLINE));
+    let untitled = catalog(" ", "", true);
+    assert!(untitled.contains(OUTLINE) && !untitled.contains(TITLE));
+    assert!(!catalog("", "", false).contains("Mode"));
+}

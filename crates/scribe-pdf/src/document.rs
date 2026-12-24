@@ -2,6 +2,7 @@ use crate::details::Details;
 use crate::drawing::{Store, draw};
 use crate::error::PdfError;
 use crate::fonts::DrawnFont;
+use crate::opening::{Opening, open_with};
 use crate::outline::{Bookmark, outline_of};
 use crate::page::{LinkTarget, Page};
 use crate::panics::unless_it_panics;
@@ -30,6 +31,7 @@ pub struct Document {
     pages: usize,
     furthest_link: Option<usize>,
     is_damaged: bool,
+    has_title: bool,
 }
 
 impl Document {
@@ -51,6 +53,7 @@ impl Document {
             pages: 0,
             furthest_link: None,
             is_damaged: false,
+            has_title: details.has_title(),
         }
     }
 
@@ -60,6 +63,7 @@ impl Document {
 
     pub fn set_details(&mut self, details: &Details) {
         self.pdf.set_metadata(details.metadata());
+        self.has_title = details.has_title();
     }
 
     pub fn add_bookmark(&mut self, bookmark: Bookmark) {
@@ -114,17 +118,22 @@ impl Document {
         }
         self.pdf
             .set_outline(outline_of(&self.bookmarks, self.pages));
+        let opening = Opening {
+            shows_outline: !self.bookmarks.is_empty(),
+            shows_title: self.has_title,
+        };
         let typefaces = &self.store.typefaces;
         let drawn_fonts = typefaces.drawn();
         let pdf = self.pdf;
         let written = unless_it_panics(|| pdf.finish()).ok_or(PdfError::Damaged)?;
-        let bytes = written.map_err(|error| match error {
+        let mut bytes = written.map_err(|error| match error {
             KrillaError::Font(font, reason) => PdfError::Font {
                 name: typefaces.name_of(&font),
                 reason,
             },
             other => PdfError::Other(other.to_string()),
         })?;
+        open_with(opening, &mut bytes);
         Ok(Finished { bytes, drawn_fonts })
     }
 }

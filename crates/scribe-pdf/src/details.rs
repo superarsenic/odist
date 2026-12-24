@@ -38,6 +38,10 @@ impl Date {
 }
 
 impl Details {
+    pub(crate) fn has_title(&self) -> bool {
+        !self.title.trim().is_empty()
+    }
+
     pub(crate) fn metadata(&self) -> Metadata {
         let authors = self.authors.iter().filter(|name| !name.is_empty());
         let mut metadata = Metadata::new()

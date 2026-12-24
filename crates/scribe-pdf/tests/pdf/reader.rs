@@ -33,35 +33,26 @@ impl Reader {
             .trim()
             .parse()
             .unwrap();
-        let listing = lossy(&file[table..]);
-        let mut lines = listing.lines();
-        assert_eq!(lines.next(), Some("xref"));
-        let count: usize = lines
-            .next()
-            .unwrap()
-            .split(' ')
-            .nth(1)
-            .unwrap()
-            .trim()
-            .parse()
-            .unwrap();
-        let mut offsets: Vec<(usize, usize)> = lines
-            .by_ref()
-            .take(count)
-            .enumerate()
-            .filter(|(_, line)| line.contains(" n"))
-            .map(|(id, line)| (line[..10].parse().unwrap(), id))
-            .collect();
-        offsets.sort_unstable();
-        let trailer = after(&listing, "trailer").to_owned();
-        let ends = offsets.iter().skip(1).map(|(at, _)| *at).chain([table]);
-        let objects = offsets
+        let mut tables = vec![table];
+        let (mut places, trailer) = section(file, table);
+        let mut earlier = trailer.clone();
+        while earlier.contains("/Prev ") {
+            let table = number_after(&earlier, "/Prev ") as usize;
+            let (older, older_trailer) = section(file, table);
+            for (id, place) in older {
+                places.entry(id).or_insert(place);
+            }
+            tables.push(table);
+            earlier = older_trailer;
+        }
+        let objects = places
             .iter()
-            .zip(ends)
-            .map(|(&(at, id), end)| {
+            .map(|(&id, &place)| {
                 let start = format!("{id} 0 obj");
-                assert!(file[at..].starts_with(start.as_bytes()), "object {id}");
-                (id, file[at + start.len()..end].to_vec())
+                assert!(file[place..].starts_with(start.as_bytes()), "object {id}");
+                let nexts = places.values().chain(&tables);
+                let end = nexts.copied().filter(|&next| next > place).min().unwrap();
+                (id, file[place + start.len()..end].to_vec())
             })
             .collect();
         Self { objects, trailer }
@@ -225,6 +216,22 @@ impl Reader {
     pub fn text(&self, page: usize) -> String {
         self.shown(page).into_iter().map(|part| part.text).collect()
     }
+}
+
+fn section(file: &[u8], table: usize) -> (BTreeMap<usize, usize>, String) {
+    let listing = lossy(&file[table..]);
+    let mut lines = listing.lines();
+    assert_eq!(lines.next(), Some("xref"));
+    let (first, count) = lines.next().unwrap().split_once(' ').unwrap();
+    let first: usize = first.parse().unwrap();
+    let places = lines
+        .take(count.trim().parse().unwrap())
+        .enumerate()
+        .filter(|(_, line)| line.contains(" n"))
+        .map(|(index, line)| (first + index, line[..10].parse().unwrap()))
+        .collect();
+    let trailer = between(&listing, "trailer", "startxref").to_owned();
+    (places, trailer)
 }
 
 struct ReadFont {

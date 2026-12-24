@@ -6,6 +6,7 @@ mod drawing;
 mod error;
 mod export;
 mod fonts;
+mod opening;
 mod outline;
 mod page;
 mod panics;
