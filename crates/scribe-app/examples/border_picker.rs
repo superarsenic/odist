@@ -5,9 +5,9 @@ use gpui::{
 };
 use gpui_component::Root;
 use sample_table::{Place, SampleTable, SampleTarget};
-use scribe_app::assets::Assets;
-use scribe_app::borders::{BorderLine, BorderPicker, LineKind, bind_keys};
+use scribe_app::borders::{BorderLine, BorderPicker, LineKind};
 use scribe_app::commands::Run;
+use scribe_app::start::run;
 use scribe_app::theme::{PALETTES, Theme};
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -120,9 +120,7 @@ fn pieces(line: BorderLine, length: f32) -> Vec<(f32, f32, f32, f32)> {
 }
 
 fn start(is_dark: bool, picture: Option<PathBuf>, commands: Vec<String>, cx: &mut App) {
-    gpui_component::init(cx);
     Theme::new(&PALETTES[0], is_dark).apply(cx);
-    bind_keys(cx);
     let extent = size(px(760.0), px(360.0));
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, extent, cx))),
@@ -189,7 +187,7 @@ fn main() {
     let is_dark = arguments.next().is_none_or(|mode| mode != "light");
     let picture = arguments.next().map(PathBuf::from);
     let commands = arguments.collect();
-    gpui_platform::application()
-        .with_assets(Assets)
-        .run(move |cx| start(is_dark, picture, commands, cx));
+    run(gpui_platform::application(), move |cx| {
+        start(is_dark, picture, commands, cx);
+    });
 }

@@ -3,4 +3,5 @@
 pub mod assets;
 pub mod borders;
 pub mod commands;
+pub mod start;
 pub mod theme;

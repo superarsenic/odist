@@ -6,10 +6,10 @@ use gpui::{
 use gpui_component::Root;
 use sample_table::{SampleTable, SampleTarget};
 use scribe_app::borders::{
-    BorderLine, BorderPicker, COLOR_COMMANDS, EDGE_COMMANDS, Edges, LineKind, Rgb, bind_keys,
+    BorderLine, BorderPicker, COLOR_COMMANDS, EDGE_COMMANDS, Edges, LineKind, Rgb,
 };
 use scribe_app::commands::Run;
-use scribe_app::theme::{PALETTES, Theme};
+use scribe_app::start::prepare;
 use serde_json::Value;
 use std::rc::Rc;
 
@@ -31,11 +31,7 @@ struct Desk {
 
 impl Desk {
     fn new(line: BorderLine, cx: &mut TestAppContext) -> Self {
-        cx.update(|cx| {
-            gpui_component::init(cx);
-            Theme::new(&PALETTES[0], true).apply(cx);
-            bind_keys(cx);
-        });
+        cx.update(|cx| prepare(cx)).unwrap();
         let table = cx.new(|_| SampleTable::new(2, 2, line));
         let target = Rc::new(SampleTarget(table.clone()));
         let mut shown = None;
