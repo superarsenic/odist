@@ -17,7 +17,7 @@ fn tenths(value: f32) -> String {
     format!("{:.1}", rounded + 0.0)
 }
 
-fn described(paragraph: &ParagraphLayout, text: &str) -> String {
+fn described(paragraph: &ParagraphLayout, text: &str) -> Result<String, std::fmt::Error> {
     let characters: Vec<char> = text.chars().collect();
     let mut description = String::new();
     for line in paragraph.lines() {
@@ -32,8 +32,7 @@ fn described(paragraph: &ParagraphLayout, text: &str) -> String {
             tenths(line.top),
             tenths(line.height),
             tenths(line.baseline),
-        )
-        .unwrap();
+        )?;
         for run in &line.runs {
             let glyphs: Vec<String> = run.glyphs.iter().map(|glyph| tenths(glyph.x)).collect();
             writeln!(
@@ -45,8 +44,7 @@ fn described(paragraph: &ParagraphLayout, text: &str) -> String {
                 tenths(run.width),
                 tenths(run.size),
                 glyphs.join(" "),
-            )
-            .unwrap();
+            )?;
         }
         for object in &line.objects {
             let area = object.area;
@@ -58,11 +56,10 @@ fn described(paragraph: &ParagraphLayout, text: &str) -> String {
                 tenths(area.y),
                 tenths(area.width),
                 tenths(area.height),
-            )
-            .unwrap();
+            )?;
         }
     }
-    description
+    Ok(description)
 }
 
 #[test]
@@ -80,7 +77,7 @@ fn prose_in_every_alignment() {
         };
         let paragraph = build(PROSE, &style, &[], Some(320.0));
         let name = format!("prose_{alignment:?}").to_lowercase();
-        insta::assert_snapshot!(name, described(&paragraph, PROSE));
+        insta::assert_snapshot!(name, described(&paragraph, PROSE).unwrap());
     }
 }
 
@@ -88,14 +85,14 @@ fn prose_in_every_alignment() {
 fn every_script() {
     for (index, text) in mixed_script_sample().into_iter().enumerate() {
         let name = format!("script_{index}");
-        insta::assert_snapshot!(name, described(&layout(text, 260.0), text));
+        insta::assert_snapshot!(name, described(&layout(text, 260.0), text).unwrap());
     }
 }
 
 #[test]
 fn long_gaps() {
     let text = format!("one two{}three{}", " ".repeat(40), " ".repeat(30));
-    insta::assert_snapshot!(described(&layout(&text, 130.0), &text));
+    insta::assert_snapshot!(described(&layout(&text, 130.0), &text).unwrap());
 }
 
 #[test]
@@ -130,5 +127,5 @@ fn many_looks_and_an_object_with_wide_line_spacing() {
         ..LayoutStyle::default()
     };
     let paragraph = build(text, &style, &spans, Some(240.0));
-    insta::assert_snapshot!(described(&paragraph, text));
+    insta::assert_snapshot!(described(&paragraph, text).unwrap());
 }
