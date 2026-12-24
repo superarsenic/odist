@@ -5514,7 +5514,11 @@ dependencies = [
  "gpui",
  "gpui-component",
  "gpui_platform",
+ "scribe-core",
+ "scribe-layout",
  "scribe-render",
+ "scribe-scene",
+ "scribe-text",
  "serde_json",
 ]
 

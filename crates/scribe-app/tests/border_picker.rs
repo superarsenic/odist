@@ -4,17 +4,14 @@ use gpui::{
     AppContext, Entity, Modifiers, TestAppContext, VisualTestContext, WindowHandle, px, size,
 };
 use gpui_component::Root;
-use sample_table::{SampleTable, SampleTarget};
 use scribe_app::borders::{
     BorderLine, BorderPicker, COLOR_COMMANDS, EDGE_COMMANDS, Edges, LineKind, Rgb,
 };
 use scribe_app::commands::Run;
 use scribe_app::start::prepare;
+use scribe_app::trial::{SampleTable, SampleTarget};
 use serde_json::Value;
 use std::rc::Rc;
-
-#[path = "../examples/shared/sample_table.rs"]
-mod sample_table;
 
 const THIN: BorderLine = BorderLine {
     kind: LineKind::Solid,
