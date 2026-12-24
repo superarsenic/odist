@@ -1,5 +1,6 @@
 use crate::page::Page;
 use crate::sample::{build, container, paragraph};
+use proptest::prelude::*;
 use scribe_core::edit;
 use scribe_core::{
     Alignment, CellArea, CellPlace, Document, Id, Look, MAX_TABLE_SPAN, Node, NodeKind, Selection,
@@ -238,4 +239,107 @@ fn a_known_grid_is_kept_until_the_table_changes() {
         .unwrap();
     assert_eq!(first_table(&longer).row_count(), 4);
     assert_eq!(first_table(&page.document).row_count(), 3);
+}
+
+fn table_with_spans(rows: &[Vec<(usize, usize)>]) -> Document {
+    let table = container(NodeKind::Table);
+    let id = table.id;
+    let mut nodes = vec![table];
+    for cells in rows {
+        let row = container(NodeKind::Row).inside(id);
+        let row_id = row.id;
+        nodes.push(row);
+        for (row_span, column_span) in cells {
+            let cell = container(NodeKind::Cell).inside(row_id);
+            let attributes = cell
+                .attributes
+                .with(attribute::ROW_SPAN, Some(json!(row_span)))
+                .with(attribute::COLUMN_SPAN, Some(json!(column_span)));
+            nodes.push(paragraph("").inside(cell.id));
+            nodes.push(Node { attributes, ..cell });
+        }
+    }
+    nodes.push(paragraph("after"));
+    build(nodes).unwrap()
+}
+
+fn covered_places(table: &Table) -> usize {
+    let cells = table.cells().iter();
+    cells.map(|cell| cell.row_span * cell.column_span).sum()
+}
+
+#[test]
+fn spans_in_a_file_cannot_make_a_table_grow_without_limit() {
+    let mut rows = vec![vec![(1000, 1); 2000]];
+    rows.extend(vec![vec![(1, 1)]; 999]);
+    let table = first_table(&table_with_spans(&rows));
+    assert_eq!(table.cells().len(), 2999);
+    assert!(covered_places(&table) <= 100_000 + 20 * 2999 + 2999);
+    for cell in table.cells() {
+        assert_eq!(table.owner(cell.place), Some(cell));
+    }
+    let wide = first_table(&table_with_spans(&vec![vec![(1, 1000)]; 5000]));
+    assert_eq!(wide.column_count(), 1000);
+    assert!(covered_places(&wide) <= 100_000 + 21 * 5000);
+}
+
+#[test]
+fn a_copy_holds_only_the_spans_the_table_shows() {
+    let mut rows = vec![vec![(1000, 1000)]];
+    rows.extend(vec![vec![(1, 1)]; 999]);
+    let document = table_with_spans(&rows);
+    let first = first_table(&document).cells()[0].id;
+    let caret = Selection::at(document.start_of_cell(first).unwrap());
+    let copied = edit::copy_table_part(&document, caret, TableExtent::Row);
+    let copied = first_table(&copied);
+    assert_eq!((copied.row_count(), copied.column_count()), (1, 1));
+}
+
+#[test]
+fn merging_a_whole_table_stays_within_the_limit() {
+    let mut rows = vec![vec![(1000, 100)]];
+    rows.extend(vec![vec![(1, 1)]; 999]);
+    let table = first_table(&table_with_spans(&rows));
+    let last = CellPlace {
+        row: 999,
+        column: 99,
+    };
+    assert_eq!(table.owner(last), table.cells().first());
+}
+
+proptest! {
+    #[test]
+    fn an_area_ends_where_no_merged_cell_reaches_out(
+        rows in proptest::collection::vec(
+            proptest::collection::vec((1_usize..4, 1_usize..4), 1..6), 1..8,
+        ),
+        ends in any::<[u8; 4]>(),
+    ) {
+        let table = first_table(&table_with_spans(&rows));
+        let [top, left, bottom, right] = ends.map(usize::from);
+        let place = |row: usize, column: usize| CellPlace {
+            row: row % table.row_count(),
+            column: column % table.column_count().max(1),
+        };
+        let (one, other) = (place(top, left), place(bottom, right));
+        let mut expected = CellArea {
+            top: one.row.min(other.row),
+            left: one.column.min(other.column),
+            bottom: one.row.max(other.row),
+            right: one.column.max(other.column),
+        };
+        loop {
+            let before = expected;
+            for cell in table.cells_in(expected) {
+                expected.top = expected.top.min(cell.place.row);
+                expected.left = expected.left.min(cell.place.column);
+                expected.bottom = expected.bottom.max(cell.end_row() - 1);
+                expected.right = expected.right.max(cell.end_column() - 1);
+            }
+            if expected == before {
+                break;
+            }
+        }
+        prop_assert_eq!(table.area_between(one, other), expected);
+    }
 }

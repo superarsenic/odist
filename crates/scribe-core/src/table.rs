@@ -2,10 +2,14 @@ use crate::calculation::Calculation;
 use crate::id_map::IdMap;
 use crate::{Document, Id, Node, NodeKind, Position, Selection, attribute};
 use serde_json::Value;
+use std::num::NonZeroU32;
 use std::ops::Range;
 use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
 pub const MAX_TABLE_SPAN: usize = 1000;
+
+const SLOTS_OF_ANY_TABLE: usize = 100_000;
+const SLOTS_PER_CELL: usize = 20;
 
 const SHARE_UNITS: f64 = 10_000.0;
 
@@ -70,6 +74,31 @@ impl CellArea {
             && cell.end_column() > self.left
     }
 
+    fn parts_around(self, inner: Self) -> impl Iterator<Item = Self> {
+        let above = (self.top < inner.top).then(|| Self {
+            bottom: inner.top - 1,
+            ..self
+        });
+        let below = (self.bottom > inner.bottom).then(|| Self {
+            top: inner.bottom + 1,
+            ..self
+        });
+        let beside = Self {
+            top: inner.top,
+            bottom: inner.bottom,
+            ..self
+        };
+        let left = (self.left < inner.left).then(|| Self {
+            right: inner.left - 1,
+            ..beside
+        });
+        let right = (self.right > inner.right).then(|| Self {
+            left: inner.right + 1,
+            ..beside
+        });
+        [above, below, left, right].into_iter().flatten()
+    }
+
     pub(crate) fn around(self, cell: &TableCell) -> Self {
         Self {
             top: self.top.min(cell.place.row),
@@ -99,12 +128,27 @@ pub struct Table {
     id: Id,
     rows: Vec<TableRow>,
     cells: Vec<TableCell>,
-    grid: Vec<Vec<Option<usize>>>,
+    grid: Vec<Vec<Slot>>,
+    free_slots: usize,
     indexes: IdMap<usize>,
     column_count: usize,
     header_row_count: usize,
     formulas: Vec<StoredFormula>,
     calculation: OnceLock<Arc<Calculation>>,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Slot(Option<NonZeroU32>);
+
+impl Slot {
+    fn of(index: usize) -> Self {
+        let number = u32::try_from(index + 1).ok();
+        Self(number.and_then(NonZeroU32::new))
+    }
+
+    fn index(self) -> Option<usize> {
+        usize::try_from(self.0?.get() - 1).ok()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -116,11 +160,16 @@ pub(crate) struct StoredFormula {
 impl Table {
     fn of(document: &Document, table: &Node) -> Self {
         let row_count = table.children().len();
+        let cells_in_rows = table.children().iter();
+        let cell_count: usize = cells_in_rows
+            .map(|row| document.siblings(Some(*row)).len())
+            .sum();
         let mut read = Self {
             id: table.id,
             rows: Vec::with_capacity(row_count),
             cells: Vec::new(),
             grid: vec![Vec::new(); row_count],
+            free_slots: SLOTS_OF_ANY_TABLE + SLOTS_PER_CELL * cell_count,
             indexes: IdMap::default(),
             column_count: 0,
             header_row_count: 0,
@@ -158,19 +207,26 @@ impl Table {
         };
         let column_span = 1 + (1..wanted).take_while(is_wider).count();
         let rows_below = self.grid.len() - row;
-        let read = TableCell {
+        let mut read = TableCell {
             id: cell.id,
             place: CellPlace { row, column },
             row_span: cell.stored_span(attribute::ROW_SPAN).min(rows_below),
             column_span,
         };
+        if self.slots_missing_for(&read) > self.free_slots {
+            read.row_span = 1;
+            read.column_span = 1;
+        }
+        self.free_slots = self
+            .free_slots
+            .saturating_sub(self.slots_missing_for(&read));
         let index = self.cells.len();
         for slots in self.grid.iter_mut().skip(row).take(read.row_span) {
             if slots.len() < read.end_column() {
-                slots.resize(read.end_column(), None);
+                slots.resize(read.end_column(), Slot::default());
             }
-            for slot in slots.iter_mut().skip(column).take(column_span) {
-                *slot = Some(index);
+            for slot in slots.iter_mut().skip(column).take(read.column_span) {
+                *slot = Slot::of(index);
             }
         }
         if let Some(text) = cell.formula() {
@@ -185,12 +241,18 @@ impl Table {
         read.end_column()
     }
 
+    fn slots_missing_for(&self, cell: &TableCell) -> usize {
+        let rows = self.grid.iter().skip(cell.place.row).take(cell.row_span);
+        rows.map(|slots| cell.end_column().saturating_sub(slots.len()))
+            .sum()
+    }
+
     fn is_free(&self, row: usize, column: usize) -> bool {
         self.index_at(CellPlace { row, column }).is_none()
     }
 
     fn index_at(&self, place: CellPlace) -> Option<usize> {
-        *self.grid.get(place.row)?.get(place.column)?
+        self.grid.get(place.row)?.get(place.column)?.index()
     }
 
     pub fn id(&self) -> Id {
@@ -263,23 +325,25 @@ impl Table {
 
     pub fn area_between(&self, one: CellPlace, other: CellPlace) -> CellArea {
         let mut area = CellArea::spanning(one, other);
-        loop {
-            let cells = self.cells_in(area);
-            let wider = cells.iter().fold(area, CellArea::around);
-            if wider == area {
-                return area;
-            }
+        let mut unread = vec![area];
+        while let Some(part) = unread.pop() {
+            let cells = self.indexes_in(part);
+            let cells = cells.filter_map(|index| self.cells.get(index));
+            let wider = cells.fold(area, CellArea::around);
+            unread.extend(wider.parts_around(area));
             area = wider;
         }
+        area
+    }
+
+    fn indexes_in(&self, area: CellArea) -> impl Iterator<Item = usize> {
+        let rows = self.grid.iter().take(area.bottom + 1).skip(area.top);
+        rows.flat_map(move |slots| slots.iter().take(area.right + 1).skip(area.left))
+            .filter_map(|slot| slot.index())
     }
 
     pub fn cells_in(&self, area: CellArea) -> Vec<TableCell> {
-        let rows = self.grid.iter().take(area.bottom + 1).skip(area.top);
-        let mut found: Vec<usize> = rows
-            .flat_map(|slots| slots.iter().take(area.right + 1).skip(area.left))
-            .copied()
-            .flatten()
-            .collect();
+        let mut found: Vec<usize> = self.indexes_in(area).collect();
         found.sort_unstable();
         found.dedup();
         found
@@ -335,7 +399,7 @@ impl Node {
             .and_then(Value::as_str)
     }
 
-    fn stored_span(&self, name: &str) -> usize {
+    pub(crate) fn stored_span(&self, name: &str) -> usize {
         let span = match self.attributes.get(name) {
             Some(Value::Number(number)) => number.as_u64(),
             Some(Value::String(text)) => text.parse().ok(),
