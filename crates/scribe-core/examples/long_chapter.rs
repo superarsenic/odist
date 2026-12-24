@@ -2,8 +2,9 @@
 
 use scribe_core::edit::{self, TextReplacement, is_followed_by_body};
 use scribe_core::{
-    Annotation, AnnotationRole, ApplyError, CharOffset, Document, DocumentParts, History, Id, Look,
-    Marks, Node, Position, Selection, Text, Transaction,
+    Annotation, AnnotationRole, ApplyError, CharOffset, Content, Document, DocumentParts, History,
+    Id, ListItem, ListKind, Look, Marks, Node, Numbers, Position, Selection, StyleRef, Text,
+    Transaction, attribute,
 };
 use std::error::Error;
 use std::time::{Duration, Instant};
@@ -78,6 +79,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         edit::replace_text(document, caret, &replacements)
     })?;
     report_index(&document, caret)?;
+    report_numbers()?;
     report_notes(&document, caret)
 }
 
@@ -155,6 +157,80 @@ fn report_notes(document: &Document, caret: Selection) -> Result<(), Box<dyn Err
         };
         edit::delete_selection(document, range)
     })
+}
+
+fn report_numbers() -> Result<(), Box<dyn Error>> {
+    for kind in [ListKind::Number, ListKind::Bullet] {
+        let nodes = (0..PARAGRAPHS).map(|index| {
+            let node = Node::paragraph(Text::plain(SENTENCE));
+            if !(PARAGRAPHS / 4..PARAGRAPHS / 4 * 3).contains(&index) {
+                return node;
+            }
+            let item = ListItem::new(kind, 0).to_attribute();
+            let attributes = node.attributes.with(attribute::LIST, Some(item));
+            Node { attributes, ..node }
+        });
+        let mut nodes: Vec<Node> = nodes.collect();
+        if let Some(node) = nodes.first_mut() {
+            node.style = StyleRef::Caption;
+            node.content = Content::Text(Text::plain("Table 1: ships"));
+        }
+        let document = Document::from_parts(DocumentParts::in_order(Id::generate(), nodes))?;
+        println!("half of the chapter is one list of kind {kind:?}:");
+        report_following("a letter", &document, PARAGRAPHS / 2, "x")?;
+        report_following("Enter in the list", &document, PARAGRAPHS / 2, "\n")?;
+        report_following(
+            "Enter near its end",
+            &document,
+            PARAGRAPHS / 4 * 3 - 5,
+            "\n",
+        )?;
+        report_following("Enter after the list", &document, PARAGRAPHS - 9, "\n")?;
+        report_following("a letter in a caption", &document, 0, "x")?;
+    }
+    Ok(())
+}
+
+fn report_following(
+    name: &str,
+    document: &Document,
+    index: usize,
+    text: &str,
+) -> Result<(), Box<dyn Error>> {
+    let mut history = new_history(document);
+    let mut numbers = Numbers::of(document);
+    let node = document.block_at(index).ok_or("the chapter is too short")?;
+    let caret = Selection::at(Position::new(node.id, 10));
+    let mut commits = Vec::with_capacity(QUICK);
+    let mut times = Vec::with_capacity(QUICK);
+    let mut changed = 0;
+    for _ in 0..QUICK {
+        let start = Instant::now();
+        let entry = history.commit(edit::insert_text(history.document(), caret, text))?;
+        commits.push(start.elapsed());
+        let entry = entry.ok_or("nothing was changed")?;
+        let start = Instant::now();
+        changed = numbers.follow(history.document(), &entry.transaction).len();
+        times.push(start.elapsed());
+        history.undo(0)?;
+        numbers = numbers_after_undo(numbers, &history, &entry.transaction);
+    }
+    println!(
+        "  {name}: {}; numbers: {}; {changed} changed",
+        summary(commits),
+        summary(times)
+    );
+    Ok(())
+}
+
+fn numbers_after_undo(
+    mut numbers: Numbers,
+    history: &History,
+    transaction: &Transaction,
+) -> Numbers {
+    let back = Transaction::new(transaction.inverted_operations().collect());
+    numbers.follow(history.document(), &back);
+    numbers
 }
 
 fn report_index(document: &Document, caret: Selection) -> Result<(), Box<dyn Error>> {

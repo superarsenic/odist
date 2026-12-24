@@ -449,6 +449,24 @@ fn a_character_style_follows_the_one_it_is_based_on_except_where_it_differs() {
 }
 
 #[test]
+fn deleting_a_raised_style_does_not_bring_back_the_lowered_text_under_it() {
+    let mut styles = CharacterStyles::default();
+    let with_look = |look| CharacterLook {
+        look,
+        ..CharacterLook::default()
+    };
+    let lowered = own_character(&mut styles, "Lowered", None);
+    assert!(styles.set_look(lowered, &with_look(Look::SUBSCRIPT)));
+    let raised = own_character(&mut styles, "Raised", Some(lowered));
+    assert!(styles.set_look(raised, &with_look(Look::SUPERSCRIPT)));
+    let level = own_character(&mut styles, "Level", Some(raised));
+    assert!(styles.set_look(level, &with_look(Look::default())));
+    assert!(styles.remove(raised));
+    assert_eq!(styles.based_on(level), Some(lowered));
+    assert_eq!(styles.look(level), Some(CharacterLook::default()));
+}
+
+#[test]
 fn text_of_a_deleted_character_style_looks_like_its_paragraph_until_the_style_returns() {
     let mut sheet = StyleSheet::default();
     let strong = CharacterStyleRef::Strong;

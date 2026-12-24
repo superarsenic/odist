@@ -100,12 +100,15 @@ impl StyleKind for CharacterStyleKind {
     }
 
     fn layered(above: CharacterChanges, below: &CharacterChanges) -> CharacterChanges {
+        let added = below.added.without(above.removed).with(above.added);
+        let removed = below
+            .removed
+            .united_with(below.added.excluded())
+            .united_with(above.removed)
+            .united_with(above.added.excluded());
         CharacterChanges {
-            added: below.added.without(above.removed).with(above.added),
-            removed: below
-                .removed
-                .without(above.added)
-                .united_with(above.removed),
+            added,
+            removed: removed.without(added),
             font: above.font.or_else(|| below.font.clone()),
             size_tenths: above.size_tenths.or(below.size_tenths),
             color: above.color.or(below.color),

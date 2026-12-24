@@ -1,10 +1,12 @@
+use crate::numbers::assert_followed;
 use crate::sample::{at, comment, everything, paragraph};
 use crate::settling::assert_settled;
 use proptest::prelude::*;
 use scribe_core::edit::{self, TextReplacement, is_followed_by_body};
 use scribe_core::{
     Alignment, Annotation, AnnotationRole, Bias, CharOffset, Document, History, Id, ListItem,
-    ListKind, Look, Marks, Operation, Position, Selection, StyleRef, Transaction, attribute,
+    ListKind, Look, Marks, Numbers, Operation, Position, Selection, StyleRef, Transaction,
+    attribute,
 };
 use std::sync::Arc;
 
@@ -26,7 +28,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 26 {
+    match kind % 30 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -52,6 +54,13 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         18..=20 => edit::insert_footnote(document, range, &Marks::default()),
         21 => edit::annotate(document, range, &comment(), AnnotationRole::Range),
         22 => reply_to_any(document, detail),
+        25 => edit::set_style(document, caret, StyleRef::Caption),
+        26 => edit::insert_text(document, caret, "Table 3"),
+        27 => edit::add_table_caption(document, caret),
+        28 => {
+            let number = ListItem::new(ListKind::Number, (detail % 3) as u8).to_attribute();
+            edit::set_attribute(document, range, attribute::LIST, Some(&number))
+        }
         23 | 24 => paste_copy(document, range, caret, choice),
         _ => {
             let end = document.node(caret.caret.node).unwrap().text_length();
@@ -102,6 +111,20 @@ fn reply_to_any(document: &Document, detail: u32) -> Transaction {
     Transaction::new(replies.into_iter().collect())
 }
 
+fn assert_captions_in_order(document: &Document) {
+    let captions = document
+        .blocks()
+        .filter(|node| node.style == StyleRef::Caption);
+    let numbers = captions.filter_map(|node| {
+        let rest = node.text()?.as_str().strip_prefix("Table ")?;
+        let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+        (!digits.is_empty()).then_some(digits)
+    });
+    for (index, number) in numbers.enumerate() {
+        assert_eq!(number, (index + 1).to_string());
+    }
+}
+
 fn with_notes_and_comments() -> Document {
     let mut history = History::new(everything(), Id::generate(), Id::generate());
     for index in [5, 0, 3] {
@@ -130,14 +153,18 @@ proptest! {
         let original = with_notes_and_comments();
         let mut watched = Some(position(&original, place[0], place[1]));
         let mut history = History::new(original.clone(), Id::generate(), Id::generate());
+        let mut numbers = Numbers::of(&original);
         for choice in choices {
             let document = history.document();
+            let before = document.clone();
             let transaction = arbitrary_edit(document, choice);
             let Some(entry) = history.commit(transaction).unwrap() else {
                 continue;
             };
             history.break_undo_group();
             let transaction = entry.transaction;
+            assert_followed(&before, history.document(), &mut numbers, &transaction);
+            assert_captions_in_order(history.document());
             watched = watched.and_then(|position| transaction.map_position(position, Bias::After));
             let caret = transaction.selection_after;
             let document = history.document();
@@ -146,7 +173,14 @@ proptest! {
             prop_assert!(watched.is_none_or(|position| document.holds_position(position)));
         }
         let last = history.document().clone();
-        while history.undo(0).unwrap().is_some() {}
+        loop {
+            let before = history.document().clone();
+            let Some(entry) = history.undo(0).unwrap() else {
+                break;
+            };
+            let document = history.document();
+            assert_followed(&before, document, &mut numbers, &entry.transaction);
+        }
         prop_assert_eq!(history.document(), &original);
         while history.redo(0).unwrap().is_some() {}
         prop_assert_eq!(history.document(), &last);

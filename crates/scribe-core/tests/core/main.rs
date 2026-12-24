@@ -4,6 +4,7 @@
 mod edit;
 mod fragment;
 mod history;
+mod numbers;
 mod operation;
 mod page;
 mod page_setup;

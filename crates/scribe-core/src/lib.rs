@@ -9,6 +9,7 @@ mod id;
 mod id_map;
 mod marks;
 mod node;
+mod numbers;
 mod offset;
 mod operation;
 mod order;
@@ -29,6 +30,7 @@ pub use history::{GROUPING_WINDOW_MS, History, LogEntry};
 pub use id::Id;
 pub use marks::{CharacterStyleRef, ColorChoice, InlineObject, Look, Marks, NamedColor, Rgb};
 pub use node::{Content, MAX_HEADING_LEVEL, Node, NodeKind, StyleRef};
+pub use numbers::Numbers;
 pub use offset::{ByteOffset, CharOffset, Position};
 pub use operation::{ApplyError, Bias, Operation};
 pub use page_setup::{
