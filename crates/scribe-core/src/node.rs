@@ -1,5 +1,11 @@
-use crate::{AnnotationMark, Attributes, Id, Text};
+use crate::{AnnotationSet, Attributes, Id, Text};
+use std::borrow::Cow;
 use std::sync::Arc;
+
+pub const MAX_HEADING_LEVEL: u8 = 6;
+
+const CUSTOM_STYLE_PREFIX: &str = "custom:";
+const HEADING_PREFIX: &str = "Heading ";
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum NodeKind {
@@ -12,6 +18,48 @@ pub enum NodeKind {
     Notes,
     Footnote,
     Unknown(Arc<str>),
+}
+
+impl NodeKind {
+    const KNOWN: [Self; 8] = [
+        Self::Paragraph,
+        Self::Callout,
+        Self::Table,
+        Self::Row,
+        Self::Cell,
+        Self::Image,
+        Self::Notes,
+        Self::Footnote,
+    ];
+
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Paragraph => "paragraph",
+            Self::Callout => "callout",
+            Self::Table => "table",
+            Self::Row => "row",
+            Self::Cell => "cell",
+            Self::Image => "image",
+            Self::Notes => "notes",
+            Self::Footnote => "footnote",
+            Self::Unknown(name) => name,
+        }
+    }
+
+    pub fn from_name(name: &str) -> Self {
+        Self::known(name).unwrap_or_else(|| Self::Unknown(name.into()))
+    }
+
+    pub(crate) fn has_valid_name(&self) -> bool {
+        match self {
+            Self::Unknown(name) => !name.is_empty() && Self::known(name).is_none(),
+            _ => true,
+        }
+    }
+
+    fn known(name: &str) -> Option<Self> {
+        Self::KNOWN.into_iter().find(|kind| kind.name() == name)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -27,14 +75,67 @@ pub enum StyleRef {
     Custom(Id),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+impl StyleRef {
+    pub fn heading(level: u8) -> Self {
+        match level.min(MAX_HEADING_LEVEL) {
+            0 => Self::Body,
+            level => Self::Heading(level),
+        }
+    }
+
+    pub fn heading_level(self) -> u8 {
+        match self {
+            Self::Heading(level) => level,
+            _ => 0,
+        }
+    }
+
+    pub fn name(self) -> Cow<'static, str> {
+        Cow::Borrowed(match self {
+            Self::Body => "Body",
+            Self::Title => "Title",
+            Self::Subtitle => "Subtitle",
+            Self::Caption => "Caption",
+            Self::Quote => "Quote",
+            Self::Footnote => "Footnote",
+            Self::Heading(level) => return Cow::Owned(format!("{HEADING_PREFIX}{level}")),
+            Self::Custom(id) => return Cow::Owned(format!("{CUSTOM_STYLE_PREFIX}{id}")),
+        })
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        if let Some(id) = name.strip_prefix(CUSTOM_STYLE_PREFIX) {
+            return Id::parse(id).map(Self::Custom);
+        }
+        [
+            Self::Body,
+            Self::Title,
+            Self::Subtitle,
+            Self::Caption,
+            Self::Quote,
+            Self::Footnote,
+        ]
+        .into_iter()
+        .chain((1..=MAX_HEADING_LEVEL).map(Self::Heading))
+        .find(|style| style.name() == name)
+    }
+
+    pub(crate) fn is_valid(self) -> bool {
+        match self {
+            Self::Heading(level) => (1..=MAX_HEADING_LEVEL).contains(&level),
+            _ => true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Content {
     Text(Text),
     Children(Arc<[Id]>),
     Leaf,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Node {
     pub id: Id,
     pub parent: Option<Id>,
@@ -42,7 +143,7 @@ pub struct Node {
     pub style: StyleRef,
     pub attributes: Attributes,
     pub meta: Attributes,
-    pub annotations: Arc<[AnnotationMark]>,
+    pub annotations: AnnotationSet,
     pub content: Content,
 }
 
@@ -55,13 +156,30 @@ impl Node {
             style: StyleRef::default(),
             attributes: Attributes::default(),
             meta: Attributes::default(),
-            annotations: Arc::default(),
+            annotations: AnnotationSet::default(),
             content,
         }
     }
 
     pub fn paragraph(text: Text) -> Self {
         Self::new(NodeKind::Paragraph, Content::Text(text))
+    }
+
+    pub fn container(kind: NodeKind) -> Self {
+        Self::new(kind, Content::Children(Arc::default()))
+    }
+
+    #[must_use]
+    pub fn inside(self, parent: impl Into<Option<Id>>) -> Self {
+        Self {
+            parent: parent.into(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn styled(self, style: StyleRef) -> Self {
+        Self { style, ..self }
     }
 
     pub fn text(&self) -> Option<&Text> {
@@ -71,10 +189,63 @@ impl Node {
         }
     }
 
+    pub fn text_length(&self) -> u32 {
+        self.text().map_or(0, |text| text.len().0)
+    }
+
     pub fn children(&self) -> &[Id] {
         match &self.content {
             Content::Children(children) => children,
             Content::Text(_) | Content::Leaf => &[],
         }
+    }
+
+    pub fn is_container(&self) -> bool {
+        matches!(self.content, Content::Children(_))
+    }
+
+    pub fn is_unknown(&self) -> bool {
+        matches!(self.kind, NodeKind::Unknown(_))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_HEADING_LEVEL, NodeKind, StyleRef};
+    use crate::Id;
+
+    #[test]
+    fn style_names_give_back_the_same_style() {
+        for level in 0..=MAX_HEADING_LEVEL {
+            let style = StyleRef::heading(level);
+            assert_eq!(style.heading_level(), level);
+            assert_eq!(StyleRef::from_name(&style.name()), Some(style));
+        }
+        for style in [
+            StyleRef::Title,
+            StyleRef::Subtitle,
+            StyleRef::Caption,
+            StyleRef::Quote,
+            StyleRef::Footnote,
+            StyleRef::Custom(Id::generate()),
+        ] {
+            assert_eq!(style.heading_level(), 0);
+            assert_eq!(StyleRef::from_name(&style.name()), Some(style));
+        }
+        assert_eq!(StyleRef::Heading(1).name(), "Heading 1");
+        assert_eq!(StyleRef::from_name("Heading 7"), None);
+        assert_eq!(StyleRef::from_name("Unknown"), None);
+    }
+
+    #[test]
+    fn kind_names_give_back_the_same_kind() {
+        for kind in NodeKind::KNOWN {
+            assert_eq!(NodeKind::from_name(kind.name()), kind);
+        }
+        let statblock = NodeKind::from_name("acme.ttrpg/statblock");
+        assert_eq!(statblock, NodeKind::Unknown("acme.ttrpg/statblock".into()));
+        assert!(statblock.has_valid_name());
+        assert!(!NodeKind::Unknown("table".into()).has_valid_name());
+        assert!(!NodeKind::Unknown("".into()).has_valid_name());
     }
 }

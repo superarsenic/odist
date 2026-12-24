@@ -1,4 +1,4 @@
-use crate::{AnnotationMark, Id};
+use crate::{AnnotationSet, Id};
 use serde_json::Value;
 use std::ops::{BitOr, BitOrAssign};
 use std::sync::Arc;
@@ -32,6 +32,11 @@ impl Look {
     #[must_use]
     pub const fn without(self, removed: Self) -> Self {
         Self(self.0 & !removed.0)
+    }
+
+    #[must_use]
+    pub const fn shared_with(self, other: Self) -> Self {
+        Self(self.0 & other.0)
     }
 
     const fn excluded(self) -> Self {
@@ -91,13 +96,13 @@ pub enum CharacterStyleRef {
     Custom(Id),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InlineObject {
     pub kind: Arc<str>,
     pub data: Value,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Marks {
     pub look: Look,
     pub font: Option<Arc<str>>,
@@ -108,7 +113,7 @@ pub struct Marks {
     pub link: Option<Arc<str>>,
     pub language: Option<Arc<str>>,
     pub object: Option<Arc<InlineObject>>,
-    pub annotations: Arc<[AnnotationMark]>,
+    pub annotations: AnnotationSet,
 }
 
 impl Marks {
@@ -118,11 +123,67 @@ impl Marks {
             ..Self::default()
         }
     }
+
+    #[must_use]
+    pub fn look_only(&self) -> Self {
+        Self {
+            link: None,
+            object: None,
+            annotations: AnnotationSet::default(),
+            ..self.clone()
+        }
+    }
+
+    #[must_use]
+    pub fn without_object(&self) -> Self {
+        Self {
+            object: None,
+            ..self.clone()
+        }
+    }
+
+    #[must_use]
+    pub fn with_content_of(&self, other: &Self) -> Self {
+        Self {
+            link: other.link.clone(),
+            language: other.language.clone(),
+            object: other.object.clone(),
+            annotations: other.annotations.clone(),
+            ..self.clone()
+        }
+    }
+
+    #[must_use]
+    pub fn shared_with(&self, other: &Self) -> Self {
+        Self {
+            look: self.look.shared_with(other.look),
+            font: shared(&self.font, &other.font),
+            size_tenths: shared(&self.size_tenths, &other.size_tenths),
+            color: shared(&self.color, &other.color),
+            highlight: shared(&self.highlight, &other.highlight),
+            style: shared(&self.style, &other.style),
+            link: shared(&self.link, &other.link),
+            language: shared(&self.language, &other.language),
+            object: shared(&self.object, &other.object),
+            annotations: if self.annotations == other.annotations {
+                self.annotations.clone()
+            } else {
+                AnnotationSet::default()
+            },
+        }
+    }
+}
+
+fn shared<T: Clone + PartialEq>(one: &Option<T>, other: &Option<T>) -> Option<T> {
+    one.as_ref()
+        .filter(|value| other.as_ref() == Some(value))
+        .cloned()
 }
 
 #[cfg(test)]
 mod tests {
-    use super::Look;
+    use super::{Look, Marks};
+    use std::sync::Arc;
 
     #[test]
     fn superscript_and_subscript_exclude_each_other() {
@@ -130,5 +191,39 @@ mod tests {
         let lowered = raised | Look::SUBSCRIPT;
         assert!(lowered.contains(Look::BOLD | Look::SUBSCRIPT));
         assert!(!lowered.contains(Look::SUPERSCRIPT));
+    }
+
+    #[test]
+    fn shared_marks_are_those_that_both_have() {
+        let large = Marks {
+            size_tenths: Some(200),
+            font: Some(Arc::from("Inter")),
+            ..Marks::of(Look::BOLD | Look::ITALIC)
+        };
+        let small = Marks {
+            size_tenths: Some(80),
+            ..large.clone()
+        };
+        let shared = large.shared_with(&Marks {
+            look: Look::ITALIC,
+            ..small
+        });
+        assert_eq!(shared.look, Look::ITALIC);
+        assert_eq!(shared.font.as_deref(), Some("Inter"));
+        assert_eq!(shared.size_tenths, None);
+    }
+
+    #[test]
+    fn a_new_look_keeps_link_and_language() {
+        let linked = Marks {
+            link: Some(Arc::from("https://example.org")),
+            language: Some(Arc::from("fr")),
+            ..Marks::of(Look::BOLD)
+        };
+        let changed = Marks::of(Look::ITALIC).with_content_of(&linked);
+        assert_eq!(changed.look, Look::ITALIC);
+        assert_eq!(changed.link, linked.link);
+        assert_eq!(changed.language, linked.language);
+        assert_eq!(linked.look_only().link, None);
     }
 }

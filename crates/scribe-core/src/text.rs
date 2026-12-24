@@ -4,7 +4,7 @@ use std::sync::Arc;
 pub const OBJECT_CHARACTER: char = '\u{FFFC}';
 pub const LINE_BREAK: char = '\u{2028}';
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MarkRun {
     pub length: u32,
     pub marks: Marks,
@@ -76,9 +76,16 @@ impl Text {
         let content = self
             .content
             .get(self.byte_offset(from)?.0..self.byte_offset(to)?.0)?;
+        Some(Self::assemble(
+            content,
+            self.runs_between(from, to),
+            to.0 - from.0,
+        ))
+    }
+
+    pub fn runs_between(&self, from: CharOffset, to: CharOffset) -> Vec<MarkRun> {
         let mut start = 0;
-        let runs = self
-            .runs
+        self.runs
             .iter()
             .filter_map(|run| {
                 let end = start + run.length;
@@ -89,8 +96,45 @@ impl Text {
                     marks: run.marks.clone(),
                 })
             })
-            .collect();
-        Some(Self::assemble(content, runs, to.0 - from.0))
+            .collect()
+    }
+
+    pub fn marks_at(&self, offset: CharOffset) -> Option<&Marks> {
+        let mut end = 0;
+        self.runs.iter().find_map(|run| {
+            end += run.length;
+            (offset.0 < end).then_some(&run.marks)
+        })
+    }
+
+    pub fn replaced(&self, from: CharOffset, to: CharOffset, new: &Self) -> Option<Self> {
+        if from > to {
+            return None;
+        }
+        let before = self.content.get(..self.byte_offset(from)?.0)?;
+        let after = self.content.get(self.byte_offset(to)?.0..)?;
+        let mut runs = self.runs_between(CharOffset(0), from);
+        runs.extend(new.runs.iter().cloned());
+        runs.extend(self.runs_between(to, self.len()));
+        let length = self.length - (to.0 - from.0) + new.length;
+        Some(Self::assemble(
+            &[before, new.as_str(), after].concat(),
+            runs,
+            length,
+        ))
+    }
+
+    pub fn objects_sit_on_their_character(&self) -> bool {
+        let mut rest = self.content.chars();
+        self.runs.iter().all(|run| {
+            let mut covered = rest.by_ref().take(run.length as usize);
+            if run.marks.object.is_some() {
+                covered.all(|character| character == OBJECT_CHARACTER)
+            } else {
+                covered.for_each(drop);
+                true
+            }
+        })
     }
 
     #[must_use]
@@ -120,6 +164,8 @@ impl Default for Text {
     }
 }
 
+impl Eq for Text {}
+
 impl PartialEq for Text {
     fn eq(&self, other: &Self) -> bool {
         self.content == other.content && self.runs == other.runs
@@ -130,8 +176,8 @@ fn char_count(text: &str) -> u32 {
     u32::try_from(text.chars().count()).unwrap_or(u32::MAX)
 }
 
-fn merged(runs: Vec<MarkRun>) -> Vec<MarkRun> {
-    let mut result: Vec<MarkRun> = Vec::with_capacity(runs.len());
+pub(crate) fn merged(runs: impl IntoIterator<Item = MarkRun>) -> Vec<MarkRun> {
+    let mut result: Vec<MarkRun> = Vec::new();
     for run in runs.into_iter().filter(|run| run.length > 0) {
         match result.last_mut() {
             Some(last) if last.marks == run.marks => last.length += run.length,
@@ -144,8 +190,9 @@ fn merged(runs: Vec<MarkRun>) -> Vec<MarkRun> {
 #[cfg(test)]
 mod tests {
     use super::{MarkRun, Text};
-    use crate::{ByteOffset, CharOffset, Look, Marks};
+    use crate::{ByteOffset, CharOffset, InlineObject, Look, Marks};
     use proptest::prelude::*;
+    use std::sync::Arc;
 
     fn bold(text: &str) -> Text {
         Text::marked(text, Marks::of(Look::BOLD))
@@ -177,7 +224,49 @@ mod tests {
         assert!(Text::from_runs("abc", vec![run]).is_none());
     }
 
+    #[test]
+    fn marks_belong_to_the_character_after_the_offset() {
+        let text = Text::plain("ab").joined(&bold("cd"));
+        assert_eq!(text.marks_at(CharOffset(1)), Some(&Marks::default()));
+        assert_eq!(text.marks_at(CharOffset(2)), Some(&Marks::of(Look::BOLD)));
+        assert_eq!(text.marks_at(CharOffset(4)), None);
+    }
+
+    #[test]
+    fn an_inline_object_needs_its_character() {
+        let marks = Marks {
+            object: Some(Arc::new(InlineObject {
+                kind: "acme.maps/pin".into(),
+                data: serde_json::Value::Null,
+            })),
+            ..Marks::default()
+        };
+        let pin = Text::marked("\u{FFFC}", marks.clone());
+        assert!(
+            Text::plain("é\u{FFFC}")
+                .joined(&pin)
+                .objects_sit_on_their_character()
+        );
+        assert!(
+            !pin.joined(&Text::marked("a", marks))
+                .objects_sit_on_their_character()
+        );
+    }
+
     proptest! {
+        #[test]
+        fn replacing_equals_cutting_and_joining(text in "\\PC{0,12}", new in "\\PC{0,5}", from in 0u32..13, length in 0u32..13) {
+            let text = Text::plain(&text).joined(&bold("é!"));
+            let from = CharOffset(from.min(text.len().0));
+            let to = CharOffset((from.0 + length).min(text.len().0));
+            let expected = text
+                .slice(CharOffset(0), from)
+                .unwrap()
+                .joined(&bold(&new))
+                .joined(&text.slice(to, text.len()).unwrap());
+            prop_assert_eq!(text.replaced(from, to, &bold(&new)), Some(expected));
+        }
+
         #[test]
         fn cutting_and_joining_gives_the_text_back(before in "\\PC{0,12}", after in "\\PC{0,12}", cut in 0u32..30) {
             let text = Text::plain(&before).joined(&bold(&after));

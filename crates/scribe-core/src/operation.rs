@@ -1,9 +1,9 @@
-use crate::{Annotation, CharOffset, Id, MarkRun, Node, StyleRef, Text};
+use crate::{Annotation, AnnotationSet, CharOffset, Id, MarkRun, Node, StyleRef, Text};
 use serde_json::Value;
 use std::sync::Arc;
 use thiserror::Error;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Operation {
     InsertText {
         node: Id,
@@ -54,8 +54,8 @@ pub enum Operation {
     },
     SetNodeAnnotations {
         node: Id,
-        from: Arc<[crate::AnnotationMark]>,
-        to: Arc<[crate::AnnotationMark]>,
+        from: AnnotationSet,
+        to: AnnotationSet,
     },
     InsertAnnotation(Arc<Annotation>),
     RemoveAnnotation(Arc<Annotation>),
