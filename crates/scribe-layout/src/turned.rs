@@ -1,7 +1,7 @@
 use crate::blocks::Blocks;
 use crate::grid::share_above;
 use crate::units::layout_units;
-use crate::written::{Insertion, Room, WrittenParagraph, text_look};
+use crate::written::{Room, Source, WrittenParagraph, text_look};
 use scribe_core::{
     Alignment, Id, Node, NodeKind, ResolvedStyles, TextDirection, VerticalAlignment,
 };
@@ -87,25 +87,24 @@ impl TurnedText {
 pub(crate) fn write_turned(
     typesetter: &mut Typesetter,
     styles: &ResolvedStyles,
-    paragraphs: &[(&Node, Option<Insertion>)],
+    sources: &[Source<'_>],
     (room, turning): (&Room, &Turning),
 ) -> Vec<WrittenParagraph> {
     let mut write_all = |length: f32| -> Vec<WrittenParagraph> {
         let room = Room {
             width: length,
-            turned: None,
             ..room.clone()
         };
-        let written = paragraphs.iter().map(|(node, insertion)| {
-            WrittenParagraph::new(typesetter, styles, node, &room, insertion.clone())
-        });
+        let written = sources
+            .iter()
+            .map(|source| WrittenParagraph::new(typesetter, styles, source.clone(), &room));
         written.collect()
     };
     let unwrapped = write_all(UNWRAPPED);
     let needed = unwrapped.iter().map(WrittenParagraph::unwrapped_width);
     let needed = needed.fold(SHORTEST_LINE, f32::max) + LINE_SLACK;
     let longest = needed.min(turning.longest);
-    let spaces: Vec<(f32, f32)> = spaces_around(styles, paragraphs, room);
+    let spaces: Vec<(f32, f32)> = spaces_around(styles, sources, room);
     let mut length = turning
         .chosen_length
         .map_or(longest, |chosen| chosen.min(longest));
@@ -125,7 +124,7 @@ pub(crate) fn write_turned(
         for (index, text) in written.iter_mut().enumerate() {
             let height = text.layout().height();
             let before = used + spaces[index].0;
-            let look = styles.paragraph_of(paragraphs[index].0);
+            let look = styles.paragraph_of(sources[index].node);
             text.turn(TurnedText {
                 boxed: TurnedBox {
                     turn: turning.turn,
@@ -150,20 +149,27 @@ pub(crate) fn write_turned(
     }
 }
 
-fn spaces_around(
-    styles: &ResolvedStyles,
-    paragraphs: &[(&Node, Option<Insertion>)],
-    room: &Room,
-) -> Vec<(f32, f32)> {
-    let last = paragraphs.len().saturating_sub(1);
-    let spaces = paragraphs.iter().enumerate().map(|(index, (node, _))| {
-        let look = text_look(styles, styles.paragraph_of(node), &room.text);
+fn spaces_around(styles: &ResolvedStyles, sources: &[Source<'_>], room: &Room) -> Vec<(f32, f32)> {
+    let is_in_list = |index: Option<usize>| {
+        let source = index.and_then(|index| sources.get(index));
+        source.is_some_and(|source| source.node.list().is_some())
+    };
+    let last = sources.len().saturating_sub(1);
+    let spaces = sources.iter().enumerate().map(|(index, source)| {
+        let look = text_look(styles, styles.paragraph_of(source.node), &room.text);
+        let continues = |beside: Option<usize>| is_in_list(Some(index)) && is_in_list(beside);
         let space = |length: f64, is_hidden: bool| {
             if is_hidden { 0.0 } else { layout_units(length) }
         };
         (
-            space(look.space_before, index == 0),
-            space(look.space_after, index == last),
+            space(
+                look.space_before,
+                index == 0 || continues(index.checked_sub(1)),
+            ),
+            space(
+                look.space_after,
+                index == last || continues(Some(index + 1)),
+            ),
         )
     });
     spaces.collect()

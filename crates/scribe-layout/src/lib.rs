@@ -11,6 +11,7 @@ mod flow;
 mod frame;
 mod grid;
 mod marginalia;
+mod markers;
 mod movement;
 mod paged;
 mod palette;

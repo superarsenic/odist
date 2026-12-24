@@ -1,5 +1,6 @@
 use crate::blocks::{LaidOut, Settings, written_by};
 use crate::written::Room;
+use crate::written::{Source, WrittenParagraph};
 use scribe_core::{Id, Node};
 use scribe_text::Typesetter;
 use std::collections::HashSet;
@@ -33,6 +34,8 @@ pub(crate) struct Ordered {
     pub(crate) id: Id,
     pub(crate) index: usize,
     pub(crate) node: Arc<Node>,
+    pub(crate) number: Option<u32>,
+    pub(crate) with_other_number: Option<Arc<WrittenParagraph>>,
 }
 
 pub(crate) struct Order {
@@ -139,7 +142,12 @@ fn finish(order: Order, typesetter: &mut Typesetter, settings: &Settings) -> Vec
     let nodes: Vec<_> = order
         .paragraphs
         .iter()
-        .map(|paragraph| (&*paragraph.node, None))
+        .map(|paragraph| Source {
+            node: &paragraph.node,
+            number: paragraph.number,
+            insertion: None,
+            with_other_number: paragraph.with_other_number.clone(),
+        })
         .collect();
     let written = written_by(typesetter, settings, &nodes, &order.room);
     std::iter::zip(order.paragraphs, written)
@@ -148,6 +156,7 @@ fn finish(order: Order, typesetter: &mut Typesetter, settings: &Settings) -> Vec
             index: paragraph.index,
             laid_out: LaidOut {
                 node: paragraph.node,
+                number: paragraph.number,
                 epoch: settings.epoch,
                 room: order.room.clone(),
                 written: Arc::new(written),

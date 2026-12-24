@@ -6,8 +6,8 @@ mod support;
 use proptest::prelude::*;
 use scribe_core::edit::{self, Side, is_followed_by_body};
 use scribe_core::{
-    Alignment, Document, History, Id, LogEntry, Look, Node, NodeKind, Operation, PageSetup,
-    Position, Selection, StyleRef, Transaction, attribute,
+    Alignment, Document, History, Id, ListKind, LogEntry, Look, Node, NodeKind, Operation,
+    PageSetup, Position, Selection, StyleRef, Transaction, attribute,
 };
 use scribe_layout::{Changes, DocumentLayout, Sheet};
 use scribe_scene::{Point, Rectangle};
@@ -36,6 +36,7 @@ enum Step {
     Columns(u32, u32, u8),
     Break(u32, usize),
     KeepWithNext(u32, bool),
+    List(u32, u32, u8),
     Background,
 }
 
@@ -142,6 +143,8 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         3 => (place(), 0u8..4).prop_map(|((a, b), columns)| Step::Columns(a, b, columns)),
         2 => (any::<u32>(), 0..BREAKS.len()).prop_map(|(a, kind)| Step::Break(a, kind)),
         2 => (any::<u32>(), any::<bool>()).prop_map(|(a, keeps)| Step::KeepWithNext(a, keeps)),
+        8 => (any::<u32>(), any::<u32>(), 0u8..8)
+            .prop_map(|(a, count, what)| Step::List(a, count, what)),
         2 => Just(Step::Background),
     ];
     proptest::collection::vec(step, 1..40)
@@ -376,9 +379,25 @@ fn transaction_of(document: &Document, step: Step) -> Option<Transaction> {
             attribute::KEEP_WITH_NEXT,
             Some(&keeps.into()),
         ),
+        Step::List(block, count, what) => list_edit(document, block, count % 4, what),
         Step::MoveIntoBox(block) => return moved_into_box(document, block),
         _ => return None,
     })
+}
+
+fn list_edit(document: &Document, block: u32, count: u32, what: u8) -> Transaction {
+    let anchor = place(document, block, 0);
+    let caret = place(document, block.saturating_add(count), 0);
+    let entries = Selection { anchor, caret };
+    match what {
+        0 | 1 => edit::toggle_list(document, entries, ListKind::Number),
+        2 => edit::toggle_list(document, entries, ListKind::Bullet),
+        3 => edit::toggle_list(document, entries, ListKind::Task),
+        4 => edit::toggle_checked(document, entries),
+        5 => edit::change_list_level(document, entries, 1),
+        6 => edit::change_list_level(document, entries, -1),
+        _ => edit::remove_list(document, entries),
+    }
 }
 
 fn changes_of(entries: &[LogEntry]) -> Changes {

@@ -5,8 +5,8 @@ use crate::marginalia::{BreakLabels, Marginalia};
 use crate::sheet::Sheet;
 use crate::turned::LONGEST_LINE_WITHOUT_PAGES;
 use crate::view::Anchor;
-use crate::written::{Insertion, WrittenParagraph};
-use scribe_core::{Document, Id, Position, ResolvedStyles};
+use crate::written::{Insertion, Source, WrittenParagraph};
+use scribe_core::{Document, Id, Numbers, Position, ResolvedStyles, Transaction};
 use scribe_text::Typesetter;
 use std::collections::HashSet;
 use std::ops::RangeInclusive;
@@ -25,6 +25,7 @@ pub struct Composition {
 pub struct DocumentLayout {
     pub(crate) document: Document,
     pub(crate) blocks: Blocks,
+    numbers: Numbers,
     pub(crate) sheet: Sheet,
     pub(crate) composition: Option<Composition>,
     pub(crate) anchor: Option<Anchor>,
@@ -46,6 +47,7 @@ impl DocumentLayout {
         typesetter: Typesetter,
     ) -> Self {
         let mut layout = Self {
+            numbers: Numbers::of(&document),
             document,
             blocks: Blocks::new(typesetter.clone()),
             sheet,
@@ -69,10 +71,12 @@ impl DocumentLayout {
             blocks,
             document,
             settings,
+            numbers,
             ..
         } = &mut layout;
         blocks.flow_in_pages(sheet.paper().is_some());
         blocks.update(document, &Changes::unknown(), settings);
+        blocks.renumber_everything(numbers);
         layout.show();
         layout
     }
@@ -84,6 +88,7 @@ impl DocumentLayout {
     pub fn update(&mut self, document: Document, changes: &Changes) {
         self.document = document;
         self.blocks.update(&self.document, changes, &self.settings);
+        self.follow_numbers(changes);
         debug_assert_eq!(
             self.blocks.first_missed_change(&self.document, None),
             None,
@@ -95,6 +100,21 @@ impl DocumentLayout {
         }
         self.lay_out_few_changed(changes);
         self.show();
+    }
+
+    fn follow_numbers(&mut self, changes: &Changes) {
+        if let Extent::Known { operations, .. } = &changes.0 {
+            let transaction = Transaction::new(operations.clone());
+            let changed = self.numbers.follow(&self.document, &transaction);
+            self.blocks.renumber(changed, &self.numbers);
+        } else {
+            self.numbers = Numbers::of(&self.document);
+            self.blocks.renumber_everything(&self.numbers);
+        }
+    }
+
+    pub fn numbers(&self) -> &Numbers {
+        &self.numbers
     }
 
     fn lay_out_few_changed(&mut self, changes: &Changes) {
@@ -235,14 +255,25 @@ impl DocumentLayout {
                 text: shown.text.clone(),
             })
         };
-        let paragraphs: Vec<_> = std::iter::zip(&nodes, &together)
-            .map(|(node, (id, _))| (&**node, insertion_in(*id)))
+        let sources: Vec<_> = std::iter::zip(&nodes, &together)
+            .map(|(node, (id, _))| {
+                let insertion = insertion_in(*id);
+                let former = self.blocks.with_other_number(*id, &self.settings);
+                Source {
+                    node,
+                    number: self.blocks.number_of(*id),
+                    with_other_number: former.filter(|_| insertion.is_none()),
+                    insertion,
+                }
+            })
             .collect();
-        let written = written_by(&mut self.typesetter, &self.settings, &paragraphs, &room);
-        self.laid_out += written.len() as u64;
+        let written = written_by(&mut self.typesetter, &self.settings, &sources, &room);
+        let is_new = |source: &&Source<'_>| source.with_other_number.is_none();
+        self.laid_out += sources.iter().filter(is_new).count() as u64;
         for (((id, index), node), written) in together.iter().zip(&nodes).zip(written) {
             let laid_out = LaidOut {
                 node: node.clone(),
+                number: self.blocks.number_of(*id),
                 epoch: self.settings.epoch,
                 room: room.clone(),
                 written: Arc::new(written),
@@ -314,7 +345,14 @@ impl DocumentLayout {
                 let together = self.blocks.written_with(id, index).into_iter();
                 let paragraphs = together.map(|(id, index)| {
                     let node = self.blocks.node(id)?.clone();
-                    Some(Ordered { id, index, node })
+                    let number = self.blocks.number_of(id);
+                    Some(Ordered {
+                        id,
+                        index,
+                        node,
+                        number,
+                        with_other_number: self.blocks.with_other_number(id, &self.settings),
+                    })
                 });
                 let paragraphs: Vec<Ordered> = paragraphs.collect::<Option<_>>()?;
                 paragraphs.iter().all(is_free).then_some(Order {

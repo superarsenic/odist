@@ -1,5 +1,6 @@
 use crate::boxes::ShownBox;
 use crate::document_layout::DocumentLayout;
+use crate::markers::Sign;
 use crate::palette::{Backdrop, Palette};
 use crate::places::{Shown, Things};
 use crate::tables::draw_borders;
@@ -174,12 +175,20 @@ impl DocumentLayout {
             let backdrop = self.backdrop_of(shown.node, request.palette);
             let look = (request.palette, &backdrop);
             write_text(&mut frame, &grid, look, Layer::RepeatedRows, shown);
+            write_marker(
+                &mut frame,
+                &grid,
+                backdrop.plain().text,
+                Layer::RepeatedRows,
+                shown,
+            );
         }
         let visible = self.shown(&things.own.pieces);
         for shown in &visible {
             let backdrop = self.backdrop_of(shown.node, request.palette);
             let look = (request.palette, &backdrop);
             write_text(&mut frame, &grid, look, Layer::Text, shown);
+            write_marker(&mut frame, &grid, backdrop.plain().text, Layer::Text, shown);
         }
         if self.composition.is_none() {
             self.mark_matches(&mut frame, &grid, request, &visible);
@@ -579,6 +588,40 @@ fn write_text(
         }
         frame.layer_mut(layer).glyphs.extend(runs);
     }
+}
+
+fn write_marker(frame: &mut Frame, grid: &PixelGrid, color: Color, layer: Layer, shown: &Shown) {
+    let Some((marker, area)) = shown.marker() else {
+        return;
+    };
+    let write = |frame: &mut Frame, layout: &ParagraphLayout, x: f32, y: f32| {
+        let top = shown.text_top + f64::from(y);
+        write_label(frame, grid, layer, layout, (x, top), color);
+    };
+    match &marker.sign {
+        Sign::Label(label) => write(frame, label, area.x, area.y),
+        Sign::TaskBox { line, tick } => {
+            let outline = grid.area(area, shown.text_top);
+            let line = (grid.whole(*line).max(1.0) / grid.scale) as f32;
+            let edges = outline_of(outline, line);
+            let fills = edges.map(|area| Fill { area, color });
+            frame.layer_mut(Layer::Borders).fills.extend(fills);
+            if let Some(tick) = tick {
+                let inside = shown.place(Rectangle::new(tick.place.x, tick.place.y, 0.0, 0.0));
+                write(frame, &tick.layout, inside.x, inside.y);
+            }
+        }
+    }
+}
+
+fn outline_of(area: Rectangle, line: f32) -> [Rectangle; 4] {
+    let between = area.height - 2.0 * line;
+    [
+        Rectangle::new(area.x, area.y, area.width, line),
+        Rectangle::new(area.x, area.bottom() - line, area.width, line),
+        Rectangle::new(area.x, area.y + line, line, between),
+        Rectangle::new(area.right() - line, area.y + line, line, between),
+    ]
 }
 
 fn write_label(

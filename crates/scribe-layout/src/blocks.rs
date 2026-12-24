@@ -6,9 +6,10 @@ use crate::grid::{CellFrame, Grid, share_above};
 use crate::sheet::Columns;
 use crate::stack::Stack;
 use crate::turned::{TurnedText, Turning, write_turned};
-use crate::written::{Insertion, Room, Shape, WrittenParagraph};
+use crate::written::{Room, Shape, Source, WrittenParagraph};
 use scribe_core::{
-    Document, Id, IdMap, Look, Marks, Node, NodeKind, ParagraphBreak, ResolvedStyles, TextDirection,
+    Document, Id, IdMap, Look, Marks, Node, NodeKind, Numbers, ParagraphBreak, ResolvedStyles,
+    TextDirection,
 };
 use scribe_text::Typesetter;
 use std::cell::Cell;
@@ -28,6 +29,7 @@ pub(crate) struct Settings {
 #[derive(Clone, Debug)]
 pub(crate) struct LaidOut {
     pub(crate) node: Arc<Node>,
+    pub(crate) number: Option<u32>,
     pub(crate) epoch: u64,
     pub(crate) room: Room,
     pub(crate) written: Arc<WrittenParagraph>,
@@ -71,6 +73,7 @@ impl Body {
 #[derive(Debug)]
 struct Block {
     node: Arc<Node>,
+    number: Option<u32>,
     parent: Option<Id>,
     depth: u32,
     shape: Shape,
@@ -89,6 +92,7 @@ impl Block {
         laid_out.epoch == settings.epoch
             && laid_out.room.lays_out_like(&self.area.room)
             && Arc::ptr_eq(&laid_out.node, &self.node)
+            && laid_out.number == self.number
             && matches!(self.body, Body::Text(_))
     }
 }
@@ -139,7 +143,7 @@ impl Blocks {
 
     pub(crate) fn update(&mut self, document: &Document, changes: &Changes, settings: &Settings) {
         match &changes.0 {
-            Extent::Known { nodes, parents } => {
+            Extent::Known { nodes, parents, .. } => {
                 for parent in parents {
                     self.read_children(document, *parent, settings);
                 }
@@ -328,9 +332,11 @@ impl Blocks {
                 after - first,
             );
         }
+        for child in &children[replaced.added.clone()] {
+            self.introduce(document, *child, (parent, depth), settings);
+        }
         for index in replaced.added {
-            let place = (parent, depth, index);
-            let height = self.adopt(document, children[index], place, settings);
+            let height = self.read_added(document, children[index], (depth, index), settings);
             if let Some(stack) = self.stack_mut(parent) {
                 stack.set_height(index, height);
             }
@@ -357,15 +363,15 @@ impl Blocks {
         self.unsettled.insert((Reverse(depth), parent));
     }
 
-    fn adopt(
+    fn introduce(
         &mut self,
         document: &Document,
         id: Id,
-        (parent, depth, index): (Option<Id>, u32, usize),
+        (parent, depth): (Option<Id>, u32),
         settings: &Settings,
-    ) -> f32 {
+    ) {
         let Some(node) = document.node(id) else {
-            return 0.0;
+            return;
         };
         if let Some(block) = self.blocks.get_mut(&id) {
             block.parent = parent;
@@ -374,6 +380,7 @@ impl Blocks {
             let body = Body::empty(&node.kind, node.is_container());
             let block = Block {
                 node: node.clone(),
+                number: None,
                 parent,
                 depth,
                 shape: Shape::default(),
@@ -388,6 +395,18 @@ impl Blocks {
             };
             self.blocks.insert(id, block);
         }
+    }
+
+    fn read_added(
+        &mut self,
+        document: &Document,
+        id: Id,
+        (depth, index): (u32, usize),
+        settings: &Settings,
+    ) -> f32 {
+        let Some(node) = document.node(id) else {
+            return 0.0;
+        };
         let frame = (node.kind == NodeKind::Cell)
             .then(|| self.frame_of(document, id, settings))
             .flatten();
@@ -440,8 +459,75 @@ impl Blocks {
         if Arc::ptr_eq(&block.node, node) {
             return;
         }
+        let was_in_list = block.node.list().is_some();
+        let parent = block.parent;
         block.node = node.clone();
         self.measure(id, usize::MAX, settings);
+        if was_in_list != node.list().is_some() {
+            for (index, beside) in self.beside(id, parent, usize::MAX) {
+                self.measure(beside, index, settings);
+            }
+        }
+    }
+
+    fn beside(&self, id: Id, parent: Option<Id>, likely_index: usize) -> Vec<(usize, Id)> {
+        let Some(stack) = self.stack(parent) else {
+            return Vec::new();
+        };
+        let index = stack.index_of(id, likely_index);
+        let indexes = index.map(|index| [index.checked_sub(1), Some(index + 1)]);
+        let indexes = indexes.into_iter().flatten().flatten();
+        indexes
+            .filter_map(|index| Some((index, *stack.children().get(index)?)))
+            .collect()
+    }
+
+    fn is_in_list(&self, id: Id) -> bool {
+        self.is_text(id) && self.node(id).is_some_and(|node| node.list().is_some())
+    }
+
+    pub(crate) fn number_of(&self, id: Id) -> Option<u32> {
+        self.blocks.get(&id)?.number
+    }
+
+    pub(crate) fn with_other_number(
+        &self,
+        id: Id,
+        settings: &Settings,
+    ) -> Option<Arc<WrittenParagraph>> {
+        let block = self.blocks.get(&id)?;
+        let Body::Text(Some(laid_out)) = &block.body else {
+            return None;
+        };
+        let numbered = LaidOut {
+            number: block.number,
+            ..laid_out.clone()
+        };
+        let is_usable = laid_out.number != block.number
+            && block.area.room.turned.is_none()
+            && laid_out.written.insertion().is_none()
+            && block.fits(&numbered, settings);
+        is_usable.then_some(numbered.written)
+    }
+
+    pub(crate) fn renumber(&mut self, changed: Vec<Id>, numbers: &Numbers) {
+        for id in changed {
+            let number = numbers.list_number(id);
+            let Some(block) = self.blocks.get_mut(&id) else {
+                continue;
+            };
+            if block.number != number {
+                block.number = number;
+                self.mark_stale(id);
+            }
+        }
+    }
+
+    pub(crate) fn renumber_everything(&mut self, numbers: &Numbers) {
+        let is_other =
+            |(id, block): (&Id, &Block)| (block.number != numbers.list_number(*id)).then_some(*id);
+        let changed = self.blocks.iter().filter_map(is_other).collect();
+        self.renumber(changed, numbers);
     }
 
     fn replace_items(
@@ -493,9 +579,9 @@ impl Blocks {
         }
     }
 
-    fn neighbours(&self, id: Id, parent: Option<&Block>) -> Neighbours {
+    fn neighbours(&self, id: Id, likely_index: usize, parent: Option<&Block>) -> Neighbours {
         let is_first = |stack: &Stack| stack.children().first() == Some(&id);
-        match parent.map(|parent| (parent, &parent.body)) {
+        let mut neighbours = match parent.map(|parent| (parent, &parent.body)) {
             None => Neighbours {
                 is_first_item: is_first(&self.root),
                 ..Neighbours::default()
@@ -510,7 +596,24 @@ impl Blocks {
                 }
             }
             Some(_) => Neighbours::default(),
+        };
+        if self.is_in_list(id) {
+            let holder = self.parent_of(id);
+            let index = self
+                .stack(holder)
+                .and_then(|stack| stack.index_of(id, likely_index));
+            for (beside_index, beside) in self.beside(id, holder, index.unwrap_or(usize::MAX)) {
+                if !self.is_in_list(beside) {
+                    continue;
+                }
+                if Some(beside_index) < index {
+                    neighbours.hides_space_before = true;
+                } else {
+                    neighbours.hides_space_after = true;
+                }
+            }
         }
+        neighbours
     }
 
     fn measure(&mut self, id: Id, likely_index: usize, settings: &Settings) {
@@ -522,7 +625,7 @@ impl Blocks {
             return;
         };
         let parent = block.parent.and_then(|parent| self.blocks.get(&parent));
-        let neighbours = self.neighbours(id, parent);
+        let neighbours = self.neighbours(id, likely_index, parent);
         let styles = &settings.styles;
         let node = block.node.clone();
         let look = (!node.is_container()).then(|| styles.paragraph_of(&node));
@@ -586,6 +689,7 @@ impl Blocks {
             Body::Text(laid_out) => {
                 let is_current = laid_out.as_ref().is_some_and(|laid_out| {
                     Arc::ptr_eq(&laid_out.node, &block.node)
+                        && laid_out.number == block.number
                         && laid_out.room.lays_out_like(&block.area.room)
                 });
                 if everything || !is_current {
@@ -1153,16 +1257,16 @@ impl Blocks {
 pub(crate) fn written_by(
     typesetter: &mut Typesetter,
     settings: &Settings,
-    paragraphs: &[(&Node, Option<Insertion>)],
+    sources: &[Source<'_>],
     room: &Room,
 ) -> Vec<WrittenParagraph> {
     let styles = &settings.styles;
     if let Some(turning) = &room.turned {
-        return write_turned(typesetter, styles, paragraphs, (room, turning));
+        return write_turned(typesetter, styles, sources, (room, turning));
     }
-    let written = paragraphs.iter().map(|(node, insertion)| {
-        WrittenParagraph::new(typesetter, styles, node, room, insertion.clone())
-    });
+    let written = sources
+        .iter()
+        .map(|source| WrittenParagraph::new(typesetter, styles, source.clone(), room));
     written.collect()
 }
 
