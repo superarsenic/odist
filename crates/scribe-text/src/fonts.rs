@@ -4,16 +4,19 @@ use std::sync::Arc;
 
 pub const BUNDLED_SERIF: &str = "Noto Serif";
 pub const BUNDLED_FIXED_WIDTH: &str = "JetBrains Mono";
+pub(crate) const BUNDLED_HEBREW: &str = "Noto Serif Hebrew";
 pub(crate) const BUNDLED_ARABIC: &str = "Noto Naskh Arabic";
 pub(crate) const BUNDLED_EMOJI: &str = "Noto Color Emoji";
 
-const FONT_FILES: [&[u8]; 8] = [
+const FONT_FILES: [&[u8]; 10] = [
     include_bytes!("../fonts/NotoSerif-Regular.ttf"),
     include_bytes!("../fonts/NotoSerif-Bold.ttf"),
     include_bytes!("../fonts/NotoSerif-Italic.ttf"),
     include_bytes!("../fonts/NotoSerif-BoldItalic.ttf"),
     include_bytes!("../fonts/JetBrainsMono.ttf"),
     include_bytes!("../fonts/JetBrainsMono-Italic.ttf"),
+    include_bytes!("../fonts/NotoSerifHebrew-Regular.ttf"),
+    include_bytes!("../fonts/NotoSerifHebrew-Bold.ttf"),
     include_bytes!("../fonts/NotoNaskhArabic.ttf"),
     include_bytes!("../fonts/NotoColorEmoji.ttf"),
 ];

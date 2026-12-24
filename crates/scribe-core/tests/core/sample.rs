@@ -1,10 +1,28 @@
 use scribe_core::{
-    Content, Document, DocumentParts, Id, Node, NodeKind, Position, Selection, StructureError,
-    StyleRef, Text,
+    Annotation, Content, Document, DocumentParts, Id, Marks, Node, NodeKind, Position, Selection,
+    StructureError, StyleRef, Text,
 };
+use serde_json::Value;
 
 pub fn paragraph(text: &str) -> Node {
     Node::paragraph(Text::plain(text))
+}
+
+pub fn marked(text: &str, marks: Marks) -> Node {
+    Node::paragraph(Text::marked(text, marks))
+}
+
+pub fn comment() -> Annotation {
+    Annotation {
+        id: Id::generate(),
+        kind: "comment".into(),
+        author: Id::generate(),
+        created_ms: 1_766_448_000_000,
+        parent: None,
+        text: "why?".into(),
+        former_look: None,
+        data: Value::Null,
+    }
 }
 
 pub fn container(kind: NodeKind) -> Node {

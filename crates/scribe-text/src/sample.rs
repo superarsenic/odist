@@ -141,11 +141,12 @@ fn push_sentence(paragraph: &mut String, words: usize, random: &mut SplitMix) {
     paragraph.push(if random.below(7) == 0 { '?' } else { '.' });
 }
 
-pub fn mixed_script_sample() -> [&'static str; 6] {
+pub fn mixed_script_sample() -> [&'static str; 7] {
     [
         "Writer's Multitool: an efficient office for fifty affluent ffiddlers.",
         "مرحبا بالعالم، هذا نص تجريبي.",
-        "Mixed direction: the word سلام means peace and مرحبا means hello.",
+        "Hebrew: שלום עולם, זהו טקסט לדוגמה.",
+        "Mixed direction: the word שלום means peace and مرحبا means hello.",
         "Emoji: family 👩‍👩‍👧‍👦 thumbs 👍🏽 flag 🇫🇮 keycap 1️⃣ heart ❤️",
         "Combining: e\u{301} a\u{308} Z\u{335}\u{326} — Ǆ ﬁ ligature.",
         "A very long unbreakable word: Supercalifragilisticexpialidociousandthensomemoretoforceanemergencybreakinsidethewordbecauseitdoesnotfit.",

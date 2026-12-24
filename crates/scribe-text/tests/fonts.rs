@@ -10,6 +10,7 @@ fn only_bundled_fonts_are_listed_unless_system_fonts_are_wanted() {
             "Noto Color Emoji",
             "Noto Naskh Arabic",
             BUNDLED_SERIF,
+            "Noto Serif Hebrew",
         ]
     );
     assert!(fonts.has_family("noto serif"));

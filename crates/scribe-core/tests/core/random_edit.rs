@@ -1,10 +1,12 @@
-use crate::sample::{at, everything, paragraph};
+use crate::sample::{at, comment, everything, paragraph};
+use crate::settling::assert_settled;
 use proptest::prelude::*;
 use scribe_core::edit::{self, TextReplacement, is_followed_by_body};
 use scribe_core::{
-    Alignment, Bias, CharOffset, Document, History, Id, ListItem, ListKind, Look, Marks, Position,
-    Selection, StyleRef, Transaction, attribute,
+    Alignment, Annotation, AnnotationRole, Bias, CharOffset, Document, History, Id, ListItem,
+    ListKind, Look, Marks, Operation, Position, Selection, StyleRef, Transaction, attribute,
 };
+use std::sync::Arc;
 
 type Choice = [u32; 6];
 
@@ -22,7 +24,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 18 {
+    match kind % 24 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -44,6 +46,10 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
             let blocks = vec![paragraph("new"), paragraph("")];
             edit::insert_blocks(document, caret, after, blocks)
         }
+        17 => edit::insert_line_break(document, caret, &Marks::default()),
+        18..=20 => edit::insert_footnote(document, range, &Marks::default()),
+        21 => edit::annotate(document, range, &comment(), AnnotationRole::Range),
+        22 => reply_to_any(document, detail),
         _ => {
             let end = document.node(caret.caret.node).unwrap().text_length();
             let replacement = TextReplacement {
@@ -57,9 +63,35 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
     }
 }
 
-fn caret_only(document: &Document, choice: Choice) -> Transaction {
-    let caret = Selection::at(position(document, choice[1], choice[2]));
-    edit::insert_line_break(document, caret, &Marks::default())
+fn reply_to_any(document: &Document, detail: u32) -> Transaction {
+    let count = document.annotations().count().max(1);
+    let answered = document.annotations().nth(detail as usize % count);
+    let replies = answered.map(|record| {
+        Operation::InsertAnnotation(Arc::new(Annotation {
+            parent: Some(record.id),
+            ..comment()
+        }))
+    });
+    Transaction::new(replies.into_iter().collect())
+}
+
+fn with_notes_and_comments() -> Document {
+    let mut history = History::new(everything(), Id::generate(), Id::generate());
+    for index in [5, 0, 3] {
+        let caret = Selection::at(at(history.document(), index, 1));
+        let footnote = edit::insert_footnote(history.document(), caret, &Marks::default());
+        history.commit(footnote).unwrap();
+        let typed = edit::insert_text(history.document(), caret, "ab\ncd");
+        history.commit(typed).unwrap();
+        let range = Selection {
+            anchor: at(history.document(), index, 0),
+            caret: at(history.document(), index + 1, 1),
+        };
+        let annotated =
+            edit::annotate(history.document(), range, &comment(), AnnotationRole::Range);
+        history.commit(annotated).unwrap();
+    }
+    history.document().clone()
 }
 
 proptest! {
@@ -68,23 +100,22 @@ proptest! {
         choices in proptest::collection::vec(any::<Choice>(), 1..40),
         place in any::<[u32; 2]>(),
     ) {
-        let original = everything();
+        let original = with_notes_and_comments();
         let mut watched = Some(position(&original, place[0], place[1]));
         let mut history = History::new(original.clone(), Id::generate(), Id::generate());
         for choice in choices {
             let document = history.document();
-            let transaction = if choice[0] % 19 == 18 {
-                caret_only(document, choice)
-            } else {
-                arbitrary_edit(document, choice)
+            let transaction = arbitrary_edit(document, choice);
+            let Some(entry) = history.commit(transaction).unwrap() else {
+                continue;
             };
+            history.break_undo_group();
+            let transaction = entry.transaction;
             watched = watched.and_then(|position| transaction.map_position(position, Bias::After));
             let caret = transaction.selection_after;
-            history.commit(transaction).unwrap();
-            history.break_undo_group();
             let document = history.document();
-            prop_assert_eq!(document.validate(), Ok(()));
-            prop_assert!(caret.is_some_and(|selection| document.holds_selection(selection)));
+            assert_settled(document);
+            prop_assert!(caret.is_none_or(|selection| document.holds_selection(selection)));
             prop_assert!(watched.is_none_or(|position| document.holds_position(position)));
         }
         let last = history.document().clone();
