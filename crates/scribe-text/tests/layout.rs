@@ -510,6 +510,69 @@ fn typing_spaces_at_the_end_of_a_line_visibly_moves_something_after_two() {
 }
 
 #[test]
+fn centred_text_moves_by_half_a_space_for_each_trailing_space_after_two() {
+    let start = |spaces: usize| {
+        let text = format!("word{}", " ".repeat(spaces));
+        let paragraph = aligned(&text, TextAlignment::Center, 200.0);
+        assert_eq!(paragraph.lines().len(), 1);
+        paragraph.caret(CharOffset(0)).x
+    };
+    let half_a_space = (layout("a b", 200.0).caret(CharOffset(2)).x
+        - layout("a b", 200.0).caret(CharOffset(1)).x)
+        / 2.0;
+    assert_near(start(2), start(0), 0.01);
+    for spaces in 3..20 {
+        assert_near(start(spaces - 1) - start(spaces), half_a_space, 0.01);
+    }
+}
+
+#[test]
+fn the_last_two_spaces_of_a_line_hang_and_no_line_ends_earlier() {
+    let space = layout("  ", 200.0).lines()[0].width / 2.0;
+    let mut wrapped_inside_a_gap = 0;
+    for spaces in 1..90 {
+        for ending in ["", "end", "\u{2028}", "\u{2028}end"] {
+            for (alignment, first_line_indent) in [
+                (TextAlignment::Start, 0.0),
+                (TextAlignment::Center, 20.0),
+                (TextAlignment::Justify, 0.0),
+            ] {
+                let style = LayoutStyle {
+                    alignment,
+                    first_line_indent,
+                    ..LayoutStyle::default()
+                };
+                let text = format!("some words{}{ending}", " ".repeat(spaces));
+                let gap = 10..10 + u32::try_from(spaces).unwrap();
+                let natural = layout("some words", 1000.0).lines()[0].width;
+                let paragraph = build(&text, &style, &[], Some(130.0));
+                let lines = paragraph.lines();
+                assert!(lines.windows(2).all(|pair| pair[0].end == pair[1].start));
+                for line in lines.iter().filter(|line| gap.contains(&line.end.0)) {
+                    let (words, room) = if line.start.0 == 0 {
+                        (natural, 130.0 - first_line_indent)
+                    } else {
+                        (0.0, 130.0)
+                    };
+                    let gap_start = line.start.0.max(gap.start);
+                    let visible = words + (line.end.0 - gap_start) as f32 * space - 2.0 * space;
+                    assert!(visible <= room + 0.01, "{text:?}");
+                    assert!(visible + space > room - 0.01, "{text:?}");
+                    wrapped_inside_a_gap += 1;
+                }
+                let last = lines[lines.len() - 1].end;
+                assert_eq!(last, paragraph.len());
+                if ending == "\u{2028}" {
+                    assert_eq!(lines[lines.len() - 1].start, last);
+                    assert_ne!(lines[lines.len() - 2].start.0 + 1, last.0);
+                }
+            }
+        }
+    }
+    assert!(wrapped_inside_a_gap > 100);
+}
+
+#[test]
 fn one_or_two_spaces_at_a_wrap_never_indent_the_next_line() {
     for gap in [" ", "  "] {
         let mut text = String::new();

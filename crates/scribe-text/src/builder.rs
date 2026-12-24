@@ -1,3 +1,4 @@
+use crate::breaking::break_lines;
 use crate::faces::{Faces, ShapingChoice};
 use crate::fonts::{FontSources, Fonts};
 use crate::layout::ParagraphLayout;
@@ -47,7 +48,7 @@ impl Typesetter {
         let styled = StyledText::new(text, style, spans, &mut self.faces);
         let shaped = (!styled.text.is_empty()).then(|| {
             let mut shaped = self.shape(&styled);
-            break_lines(&mut shaped, max_width, style.first_line_indent);
+            break_lines(&mut shaped, &styled, max_width, style.first_line_indent);
             shaped
         });
         let right_to_left = shaped.as_ref().is_some_and(Layout::is_rtl);
@@ -156,16 +157,4 @@ fn inline_boxes(styled: &StyledText) -> impl Iterator<Item = InlineBox> + '_ {
 fn break_after_hanging_spaces(context: LineBreakContext) -> Option<bool> {
     let only_spaces = context.before_before == Some(' ') && context.before == ' ';
     (only_spaces && context.after == ' ').then_some(true)
-}
-
-fn break_lines(layout: &mut Layout<()>, max_width: Option<f32>, first_line_indent: f32) {
-    let width = max_width.unwrap_or(f32::INFINITY);
-    let mut breaker = layout.break_lines();
-    let state = breaker.state_mut();
-    state.set_layout_max_advance(f32::INFINITY);
-    state.set_line_max_advance(width - first_line_indent);
-    while breaker.break_next().is_some() {
-        breaker.state_mut().set_line_max_advance(width);
-    }
-    breaker.finish();
 }
