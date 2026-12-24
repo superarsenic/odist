@@ -1,11 +1,10 @@
 use crate::background::{Background, Order, Pool, Progress, Wake};
 use crate::blocks::{Blocks, Path, Settings, written_by};
 use crate::changes::Changes;
-use crate::looks::Looks;
 use crate::sheet::Sheet;
 use crate::view::Anchor;
 use crate::written::{Insertion, WrittenParagraph};
-use scribe_core::{Document, Id, Position};
+use scribe_core::{Document, Id, Position, ResolvedStyles};
 use scribe_text::Typesetter;
 use std::sync::Arc;
 
@@ -33,7 +32,7 @@ pub struct DocumentLayout {
 impl DocumentLayout {
     pub fn new(
         document: Document,
-        looks: Arc<Looks>,
+        styles: Arc<ResolvedStyles>,
         sheet: Sheet,
         view_height: f32,
         typesetter: Typesetter,
@@ -47,7 +46,7 @@ impl DocumentLayout {
             top: 0.0,
             view_height: f64::from(view_height),
             settings: Settings {
-                looks,
+                styles,
                 width: sheet.column_width(),
                 epoch: 0,
             },
@@ -93,9 +92,9 @@ impl DocumentLayout {
         }
     }
 
-    pub fn set_looks(&mut self, looks: Arc<Looks>) {
-        if *looks != *self.settings.looks {
-            self.settings.looks = looks;
+    pub fn set_styles(&mut self, styles: Arc<ResolvedStyles>) {
+        if styles.generation() != self.settings.styles.generation() {
+            self.settings.styles = styles;
             self.lay_out_everything_again();
         }
     }

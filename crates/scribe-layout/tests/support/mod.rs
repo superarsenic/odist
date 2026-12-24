@@ -1,9 +1,7 @@
 #![allow(dead_code, clippy::unwrap_used)]
 
-use scribe_core::{Document, DocumentParts, Id, Node, Position, Text};
-use scribe_layout::{
-    Caret, DocumentLayout, FrameRequest, Looks, Overlays, Palette, Pool, Sheet, Wake,
-};
+use scribe_core::{Document, DocumentParts, Id, Node, Position, StyleSheet, Text};
+use scribe_layout::{Caret, DocumentLayout, FrameRequest, Overlays, Palette, Pool, Sheet, Wake};
 use scribe_scene::{Color, Frame, Point};
 use scribe_text::{Typesetter, synthetic_novel};
 use std::cell::RefCell;
@@ -78,7 +76,7 @@ pub fn typesetter() -> Typesetter {
 pub fn lay_out(document: &Document) -> DocumentLayout {
     DocumentLayout::new(
         document.clone(),
-        Arc::new(Looks::fixed()),
+        StyleSheet::default().resolved().clone(),
         Sheet::endless(WIDTH),
         VIEW,
         typesetter(),

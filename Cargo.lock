@@ -5540,6 +5540,7 @@ dependencies = [
  "scribe-core",
  "scribe-scene",
  "scribe-text",
+ "serde_json",
 ]
 
 [[package]]

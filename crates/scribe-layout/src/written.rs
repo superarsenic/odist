@@ -1,10 +1,13 @@
-use crate::looks::{Looks, ParagraphLook};
-use scribe_core::{Alignment, CharOffset, ColorChoice, Look, Marks, Node};
-use scribe_text::{LayoutStyle, ParagraphLayout, SpanStyle, StyledSpan, TextAlignment, Typesetter};
+use crate::units::layout_units;
+use scribe_core::style::{LineSpacingRule, ParagraphLook};
+use scribe_core::{Alignment, CharOffset, ColorChoice, Look, Marks, Node, ResolvedStyles};
+use scribe_text::{
+    LayoutStyle, LineSpacing, LineSpacingMode, ParagraphLayout, SpanStyle, StyledSpan,
+    TextAlignment, Typesetter,
+};
 use std::sync::Arc;
 
-const PIXELS_PER_POINT: f32 = 96.0 / 72.0;
-const TENTHS: f32 = 10.0;
+const TENTHS_OF_A_POINT: f64 = 10.0;
 const NARROWEST_TEXT: f32 = 8.0;
 const LARGEST_INDENT_SHARE: f32 = 0.6;
 const AVERAGE_ADVANCE: f32 = 0.5;
@@ -46,18 +49,18 @@ pub struct WrittenParagraph {
 impl WrittenParagraph {
     pub(crate) fn new(
         typesetter: &mut Typesetter,
-        looks: &Looks,
+        styles: &ResolvedStyles,
         node: &Node,
         available: f32,
         insertion: Option<Insertion>,
     ) -> Self {
-        let look = looks.paragraph(node.style);
+        let look = &*styles.paragraph_of(node);
         let column = Column::of(look, available);
         let mut paints = Vec::new();
-        let spans = styled_spans(looks, look, node, insertion.as_ref(), &mut paints);
+        let spans = styled_spans(styles, node, insertion.as_ref(), &mut paints);
         let layout = typesetter.lay_out(
             &shown_text(node, insertion.as_ref()),
-            &layout_style(look, node, &column),
+            &layout_style(look, &column),
             &spans,
             Some(column.width),
         );
@@ -69,8 +72,8 @@ impl WrittenParagraph {
         Self {
             layout,
             left,
-            space_before: look.space_before,
-            space_after: look.space_after,
+            space_before: layout_units(look.space_before),
+            space_after: layout_units(look.space_after),
             insertion,
             paints,
         }
@@ -118,14 +121,15 @@ impl WrittenParagraph {
     }
 }
 
-pub(crate) fn estimated_height(looks: &Looks, node: &Node, available: f32) -> f32 {
-    let look = looks.paragraph(node.style);
-    let written = node.text_length() as f32 * look.size * AVERAGE_ADVANCE;
+pub(crate) fn estimated_height(styles: &ResolvedStyles, node: &Node, available: f32) -> f32 {
+    let look = &*styles.paragraph_of(node);
+    let size = layout_units(look.font_size);
+    let written = node.text_length() as f32 * size * AVERAGE_ADVANCE;
     let lines = (written / Column::of(look, available).width)
         .ceil()
         .max(1.0);
-    let line = look.line_spacing.line_height(look.size * NATURAL_LINE);
-    look.space_before + lines * line + look.space_after
+    let line = line_spacing(look).line_height(size * NATURAL_LINE);
+    layout_units(look.space_before) + lines * line + layout_units(look.space_after)
 }
 
 struct Column {
@@ -136,10 +140,11 @@ struct Column {
 
 impl Column {
     fn of(look: &ParagraphLook, available: f32) -> Self {
-        let wanted = look.indent_start + look.indent_end;
+        let indents = [look.indent_start, look.indent_end].map(layout_units);
+        let wanted: f32 = indents.iter().sum();
         let room = available * LARGEST_INDENT_SHARE;
         let share = if wanted > room { room / wanted } else { 1.0 };
-        let (start, end) = (look.indent_start * share, look.indent_end * share);
+        let [start, end] = indents.map(|indent| indent * share);
         Self {
             start,
             end,
@@ -148,23 +153,47 @@ impl Column {
     }
 }
 
-fn layout_style(look: &ParagraphLook, node: &Node, column: &Column) -> LayoutStyle {
+fn layout_style(look: &ParagraphLook, column: &Column) -> LayoutStyle {
     let widest = (column.width * LARGEST_INDENT_SHARE).max(-column.start);
     LayoutStyle {
-        size: look.size,
-        line_spacing: look.line_spacing,
-        look: look.look,
-        letter_spacing: look.letter_spacing,
-        family: look.family.clone(),
-        alignment: match node.alignment() {
-            Alignment::Start => look.alignment,
-            Alignment::ExplicitStart => TextAlignment::Start,
+        size: layout_units(look.font_size),
+        line_spacing: line_spacing(look),
+        look: flags(look),
+        letter_spacing: layout_units(look.letter_spacing),
+        family: look.font_family.clone(),
+        alignment: match look.alignment {
+            Alignment::Start | Alignment::ExplicitStart => TextAlignment::Start,
             Alignment::Center => TextAlignment::Center,
             Alignment::End => TextAlignment::End,
             Alignment::Justify => TextAlignment::Justify,
         },
-        first_line_indent: look.first_line_indent.clamp(-column.start, widest),
+        first_line_indent: layout_units(look.first_line_indent).clamp(-column.start, widest),
     }
+}
+
+fn flags(look: &ParagraphLook) -> Look {
+    [
+        (look.bold, Look::BOLD),
+        (look.italic, Look::ITALIC),
+        (look.underline, Look::UNDERLINE),
+        (look.all_caps, Look::ALL_CAPS),
+        (look.small_caps, Look::SMALL_CAPS),
+    ]
+    .into_iter()
+    .filter(|(is_set, _)| *is_set)
+    .fold(Look::default(), |all, (_, flag)| all | flag)
+}
+
+fn line_spacing(look: &ParagraphLook) -> LineSpacing {
+    let spacing = look.line_spacing;
+    let length = layout_units(spacing.value);
+    let (mode, value) = match spacing.rule {
+        LineSpacingRule::Proportional => (LineSpacingMode::Proportional, spacing.value as f32),
+        LineSpacingRule::AtLeast => (LineSpacingMode::AtLeast, length),
+        LineSpacingRule::Exactly => (LineSpacingMode::Exactly, length),
+        LineSpacingRule::Leading => (LineSpacingMode::Leading, length),
+    };
+    LineSpacing { mode, value }
 }
 
 fn shown_text(node: &Node, insertion: Option<&Insertion>) -> String {
@@ -177,8 +206,7 @@ fn shown_text(node: &Node, insertion: Option<&Insertion>) -> String {
 }
 
 fn styled_spans(
-    looks: &Looks,
-    look: &ParagraphLook,
+    styles: &ResolvedStyles,
     node: &Node,
     insertion: Option<&Insertion>,
     paints: &mut Vec<PaintChoice>,
@@ -188,7 +216,7 @@ fn styled_spans(
     for run in node.text().map_or(&[][..], |text| text.runs()) {
         let end = start + run.length;
         if run.marks != Marks::default() {
-            let style = span_style(looks, look, &run.marks, paints);
+            let style = span_style(styles, &run.marks, paints);
             for (start, end) in around(start, end, insertion) {
                 spans.push(StyledSpan {
                     start: CharOffset(start),
@@ -216,30 +244,30 @@ fn around(start: u32, end: u32, insertion: Option<&Insertion>) -> Vec<(u32, u32)
     }
 }
 
-fn span_style(
-    looks: &Looks,
-    paragraph: &ParagraphLook,
-    marks: &Marks,
-    paints: &mut Vec<PaintChoice>,
-) -> SpanStyle {
-    let named = looks.character(marks.style).cloned().unwrap_or_default();
+fn span_style(styles: &ResolvedStyles, own: &Marks, paints: &mut Vec<PaintChoice>) -> SpanStyle {
+    let marks = styles.shown(own);
     let link = marks.link.is_some();
     let paint = PaintChoice {
         color: marks.color,
         highlight: marks.highlight,
         link,
     };
-    let look = marks.look | named.look;
+    let spacing = own
+        .style
+        .and_then(|style| styles.character(style))
+        .map_or(0.0, |look| look.letter_spacing);
     SpanStyle {
-        look: if link { look | Look::UNDERLINE } else { look },
+        look: if link {
+            marks.look | Look::UNDERLINE
+        } else {
+            marks.look
+        },
         paint: paint_number(paints, paint),
-        family: marks.font.clone().or(named.family),
+        family: marks.font.clone(),
         size: marks
             .size_tenths
-            .map(|tenths| f32::from(tenths) / TENTHS * PIXELS_PER_POINT)
-            .or(named.size)
-            .filter(|&size| size != paragraph.size),
-        letter_spacing: named.letter_spacing,
+            .map(|tenths| layout_units(f64::from(tenths) / TENTHS_OF_A_POINT)),
+        letter_spacing: (spacing != 0.0).then(|| layout_units(spacing)),
         object: None,
     }
 }

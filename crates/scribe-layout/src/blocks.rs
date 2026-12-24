@@ -1,15 +1,14 @@
 use crate::changes::{Changes, Extent};
-use crate::looks::Looks;
 use crate::stack::Stack;
 use crate::written::{Insertion, WrittenParagraph, estimated_height};
-use scribe_core::{Document, Id, Node};
+use scribe_core::{Document, Id, Node, ResolvedStyles};
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Settings {
-    pub(crate) looks: Arc<Looks>,
+    pub(crate) styles: Arc<ResolvedStyles>,
     pub(crate) width: f32,
     pub(crate) epoch: u64,
 }
@@ -154,7 +153,7 @@ impl Blocks {
             let height = if node.is_container() {
                 0.0
             } else {
-                estimated_height(&settings.looks, node, settings.width)
+                estimated_height(&settings.styles, node, settings.width)
             };
             let block = Block {
                 node: node.clone(),
@@ -217,7 +216,7 @@ impl Blocks {
         if let Body::Text(laid_out) = &block.body {
             self.stale.insert(id);
             if laid_out.is_none() {
-                let height = estimated_height(&settings.looks, node, settings.width);
+                let height = estimated_height(&settings.styles, node, settings.width);
                 self.set_height(id, height, usize::MAX);
             }
         }
@@ -237,7 +236,7 @@ impl Blocks {
                 .blocks
                 .get(&id)
                 .filter(|block| matches!(block.body, Body::Text(None)))
-                .map(|block| estimated_height(&settings.looks, &block.node, settings.width));
+                .map(|block| estimated_height(&settings.styles, &block.node, settings.width));
             if let Some(height) = estimate {
                 self.set_height(id, height, index);
             }
@@ -476,5 +475,11 @@ pub(crate) fn written_by(
     node: &Node,
     insertion: Option<Insertion>,
 ) -> WrittenParagraph {
-    WrittenParagraph::new(typesetter, &settings.looks, node, settings.width, insertion)
+    WrittenParagraph::new(
+        typesetter,
+        &settings.styles,
+        node,
+        settings.width,
+        insertion,
+    )
 }

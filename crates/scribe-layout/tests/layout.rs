@@ -4,15 +4,17 @@
 mod support;
 
 use scribe_core::edit::{self, is_followed_by_body};
+use scribe_core::style::{CharacterChanges, ParagraphChanges};
 use scribe_core::{
-    CharOffset, Document, Id, LINE_BREAK, Look, Marks, Node, NodeKind, Position, Selection,
-    StyleRef, Text, Transaction,
+    CharOffset, CharacterStyleRef, ColorChoice, Document, Id, LINE_BREAK, Look, Marks, NamedColor,
+    Node, NodeKind, Position, Selection, StyleRef, StyleSheet, Text, Transaction, attribute,
 };
 use scribe_layout::{
-    Caret, CaretShape, Changes, Composition, DocumentLayout, Looks, Movement, Overlays, Sheet,
+    Caret, CaretShape, Changes, Composition, DocumentLayout, Movement, Overlays, Sheet,
+    layout_units,
 };
 use scribe_scene::{Layer, Point};
-use std::sync::Arc;
+use scribe_text::BUNDLED_FIXED_WIDTH;
 use support::*;
 
 fn apply(layout: &mut DocumentLayout, transaction: &Transaction) {
@@ -266,27 +268,98 @@ fn styles_decide_size_spacing_and_indent() {
         .map(|run| (&*run.text, run.size, run.origin.x))
         .collect();
     let expected = [
-        ("Body", 18.0, 100.0),
-        ("Heading", 32.0, 100.0),
-        ("Quote", 18.0, 136.0),
+        ("Body", 16.0, 100.0),
+        ("Heading", layout_units(12.0 * 32.0 / 18.0), 100.0),
+        ("Quote", 16.0, 132.0),
     ];
     assert_eq!(shown, expected);
-    assert!(runs[1].origin.y - runs[0].origin.y > 28.0 + 32.0);
+    assert!(runs[1].origin.y - runs[0].origin.y > 24.0 + 28.0);
 }
 
 #[test]
-fn new_looks_change_every_paragraph() {
+fn a_changed_style_sheet_changes_every_paragraph() {
     let document = chapter(2_000);
     let mut layout = lay_out_all(&document);
     let before = layout.content_height();
-    let mut looks = Looks::fixed();
-    looks.body.size = 24.0;
-    layout.set_looks(Arc::new(looks.clone()));
+    let mut sheet = StyleSheet::default();
+    sheet.change(|styles| {
+        let larger = ParagraphChanges {
+            font_size: Some(18.0),
+            ..ParagraphChanges::default()
+        };
+        assert!(styles.paragraphs.set_changes(StyleRef::Body, larger));
+    });
+    layout.set_styles(sheet.resolved().clone());
     finish(&mut layout);
-    assert!(layout.content_height() > before * 1.3);
+    assert!(layout.content_height() > before * 1.5);
     let laid_out = layout.paragraphs_laid_out();
-    layout.set_looks(Arc::new(looks));
+    layout.set_styles(sheet.resolved().clone());
     assert_eq!(layout.paragraphs_laid_out(), laid_out);
+    assert!(layout.is_finished());
+}
+
+#[test]
+fn a_paragraphs_own_format_comes_before_its_style() {
+    let with = |name, value: serde_json::Value| {
+        let mut node = plain("Some words");
+        node.attributes = node.attributes.with(name, Some(value));
+        node
+    };
+    let document = document_of(vec![
+        plain("Some words"),
+        with(attribute::INDENT_START, 30.0.into()),
+        with(attribute::SPACE_BEFORE, 60.0.into()),
+    ]);
+    let mut layout = lay_out(&document);
+    let mut caret = |block| layout.caret_rectangle(at(&document, block, 0)).unwrap();
+    let (first, second, third) = (caret(0), caret(1), caret(2));
+    assert_eq!((first.x, second.x, third.x), (0.0, 40.0, 0.0));
+    let usual = second.y - first.y;
+    assert_near(f64::from(third.y - second.y), f64::from(usual + 80.0), 0.01);
+}
+
+#[test]
+fn a_character_style_gives_font_size_colour_and_letter_spacing() {
+    let mut sheet = StyleSheet::default();
+    let style = CharacterStyleRef::Code;
+    sheet.change(|styles| {
+        let changes = CharacterChanges {
+            size_tenths: Some(Some(240)),
+            color: Some(Some(ColorChoice::Named(NamedColor::Red))),
+            letter_spacing: Some(3.0),
+            ..CharacterChanges::default()
+        };
+        assert!(styles.characters.set_changes(style, changes));
+    });
+    let marked = |marks| Node::paragraph(Text::marked("code", marks));
+    let nodes = vec![
+        marked(Marks {
+            style: Some(style),
+            ..Marks::default()
+        }),
+        marked(Marks {
+            font: Some(BUNDLED_FIXED_WIDTH.into()),
+            size_tenths: Some(240),
+            ..Marks::default()
+        }),
+    ];
+    let document = document_of(nodes);
+    let mut layout = lay_out(&document);
+    layout.set_styles(sheet.resolved().clone());
+    let end = |layout: &mut DocumentLayout, block| layout.caret_x(at(&document, block, 4)).unwrap();
+    let spaced = end(&mut layout, 0) - end(&mut layout, 1);
+    assert_near(f64::from(spaced), 4.0 * 4.0, 0.05);
+    let frame = frame(&layout);
+    let runs = &frame.layer(Layer::Text).glyphs;
+    assert_eq!((runs[0].size, runs[1].size), (32.0, 32.0));
+    assert_eq!(runs[0].font.key, runs[1].font.key);
+    assert_ne!(runs[0].color, PALETTE.text);
+}
+
+#[test]
+fn a_point_is_a_72nd_and_a_layout_unit_a_96th_of_an_inch() {
+    assert_eq!(layout_units(72.0), 96.0);
+    assert_eq!(layout_units(12.0), 16.0);
 }
 
 #[test]
@@ -332,9 +405,7 @@ fn marks_become_fonts_colours_and_lines() {
         ..Marks::default()
     };
     let highlighted = Marks {
-        highlight: Some(scribe_core::ColorChoice::Named(
-            scribe_core::NamedColor::Yellow,
-        )),
+        highlight: Some(ColorChoice::Named(NamedColor::Yellow)),
         ..Marks::default()
     };
     let text = Text::marked("bold", bold)
@@ -539,7 +610,8 @@ fn the_view_never_leaves_the_document() {
     let last = document.last_block().unwrap();
     let end = Position::new(last.id, last.text_length());
     let caret = layout.caret_rectangle(end).unwrap();
-    assert_near(f64::from(caret.bottom()), f64::from(VIEW - TOP_MARGIN), 0.1);
+    let below = TOP_MARGIN + layout_units(6.0);
+    assert_near(f64::from(caret.bottom()), f64::from(VIEW - below), 0.1);
 }
 
 #[test]

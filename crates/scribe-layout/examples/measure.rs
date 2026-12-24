@@ -1,10 +1,11 @@
 #![forbid(unsafe_code)]
 
 use scribe_core::edit::{self, is_followed_by_body};
-use scribe_core::{Document, DocumentParts, Id, Node, Position, Selection, Text, Transaction};
+use scribe_core::{
+    Document, DocumentParts, Id, Node, Position, Selection, StyleSheet, Text, Transaction,
+};
 use scribe_layout::{
-    Caret, CaretShape, Changes, DocumentLayout, FrameRequest, Looks, Overlays, Palette, Pool,
-    Sheet, Wake,
+    Caret, CaretShape, Changes, DocumentLayout, FrameRequest, Overlays, Palette, Pool, Sheet, Wake,
 };
 use scribe_scene::{Color, Frame, Layer, Point};
 use scribe_text::{Typesetter, synthetic_novel};
@@ -102,7 +103,7 @@ fn open(document: &Document, typesetter: &Typesetter) -> Result<DocumentLayout, 
     let started = Instant::now();
     let mut layout = DocumentLayout::new(
         document.clone(),
-        Arc::new(Looks::fixed()),
+        StyleSheet::default().resolved().clone(),
         Sheet::endless(WIDTH),
         VIEW,
         typesetter.clone(),
