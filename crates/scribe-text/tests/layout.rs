@@ -4,7 +4,7 @@ use scribe_core::{CharOffset, Look};
 use scribe_scene::Point;
 use scribe_text::{
     BUNDLED_FIXED_WIDTH, BUNDLED_SERIF, LayoutStyle, LineSpacing, LineSpacingMode, ObjectBox,
-    SpanStyle, StyledSpan, TextAlignment, mixed_script_sample,
+    SpanStyle, StyledSpan, TextAlignment, Typesetter, mixed_script_sample,
 };
 use support::*;
 
@@ -84,7 +84,7 @@ fn a_mixed_direction_line_places_runs_in_visual_order() {
 }
 
 #[test]
-fn bundled_fonts_cover_every_sample_without_missing_glyphs() {
+fn bundled_fonts_and_an_emoji_font_cover_every_sample_without_missing_glyphs() {
     for sample in mixed_script_sample() {
         assert!(!glyphs_of(&layout(sample, 600.0)).contains(&0), "{sample}");
     }
@@ -103,6 +103,37 @@ fn emoji_use_the_colour_font_and_stay_one_grapheme() {
     }
     for text in ["1", "a"] {
         assert_ne!(font_at(&layout(text, 400.0), 0).key, emoji, "{text}");
+    }
+}
+
+#[test]
+fn emoji_do_not_change_the_height_of_a_line() {
+    let plain = layout("a b", 400.0);
+    for text in ["a 👍🏽", "👩‍👩‍👧‍👦"] {
+        let paragraph = layout(text, 400.0);
+        assert_eq!(paragraph.height(), plain.height(), "{text}");
+        let baseline = paragraph.lines()[0].baseline;
+        assert_eq!(baseline, plain.lines()[0].baseline, "{text}");
+    }
+}
+
+#[test]
+fn without_an_emoji_font_emoji_are_visible_boxes_in_a_line_of_the_same_height() {
+    const MISSING: u32 = 0;
+    let mut typesetter = Typesetter::with_bundled_fonts();
+    let style = LayoutStyle::default();
+    let mut lay_out = |text: &str| typesetter.lay_out(text, &style, &[], Some(400.0));
+    let plain = lay_out("a b").height();
+    for text in ["👍", "👍🏽", "🇫🇮", "❤️", "👩‍👩‍👧‍👦"] {
+        let paragraph = lay_out(text);
+        assert_eq!(paragraph.height(), plain, "{text}");
+        assert_eq!(paragraph.next_grapheme(CharOffset(0)), paragraph.len());
+        assert!(has_outline(&font_at(&paragraph, 0), MISSING), "{text}");
+        let boxes = glyphs_of(&paragraph);
+        let boxes = boxes.iter().filter(|glyph| **glyph == MISSING).count();
+        assert!(boxes > 0, "{text}");
+        let width = paragraph.lines()[0].width / style.size / boxes as f32;
+        assert!((0.4..1.3).contains(&width), "{text} {width}");
     }
 }
 

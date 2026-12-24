@@ -1,17 +1,24 @@
 #![allow(dead_code, clippy::unwrap_used)]
 
+pub mod emoji_font;
+
+use emoji_font::emoji_font;
 use scribe_core::{CharOffset, Look};
 use scribe_scene::{Color, FontData, Point};
 use scribe_text::{
-    LayoutLine, LayoutStyle, Paint, ParagraphLayout, SpanStyle, StyledSpan, TextAlignment, TextRun,
-    Typesetter, synthetic_novel,
+    FontSources, Fonts, LayoutLine, LayoutStyle, Paint, ParagraphLayout, SpanStyle, StyledSpan,
+    TextAlignment, TextRun, Typesetter, synthetic_novel,
 };
 use std::cell::RefCell;
 
 pub const TOLERANCE: f32 = 0.05;
 
 thread_local! {
-    static TYPESETTER: RefCell<Typesetter> = RefCell::new(Typesetter::with_bundled_fonts());
+    static TYPESETTER: RefCell<Typesetter> = RefCell::new(Typesetter::new(fonts_with_emoji()));
+}
+
+pub fn fonts_with_emoji() -> Fonts {
+    Fonts::new(FontSources::Bundled).with_emoji_font(emoji_font())
 }
 
 pub fn build(
@@ -133,4 +140,34 @@ pub fn black(_: u32) -> Paint {
         text: Color::BLACK,
         highlight: None,
     }
+}
+
+fn table_of<'a>(font: &'a [u8], tag: &[u8; 4]) -> &'a [u8] {
+    let (records, _) = font[12..].as_chunks::<16>();
+    let record = records.iter().find(|record| &record[..4] == tag);
+    let start = long_at(record.unwrap(), 8);
+    &font[start..]
+}
+
+fn long_at(bytes: &[u8], index: usize) -> usize {
+    u32::from_be_bytes(bytes[index..index + 4].try_into().unwrap()) as usize
+}
+
+fn word_at(bytes: &[u8], index: usize) -> usize {
+    usize::from(u16::from_be_bytes([bytes[index], bytes[index + 1]]))
+}
+
+pub fn has_outline(font: &FontData, glyph: u32) -> bool {
+    const LOCATION_FORMAT: usize = 50;
+    let bytes = (*font.bytes).as_ref();
+    let locations = table_of(bytes, b"loca");
+    let has_long_locations = word_at(table_of(bytes, b"head"), LOCATION_FORMAT) == 1;
+    let location = |glyph: usize| {
+        if has_long_locations {
+            long_at(locations, 4 * glyph)
+        } else {
+            2 * word_at(locations, 2 * glyph)
+        }
+    };
+    location(glyph as usize + 1) > location(glyph as usize)
 }

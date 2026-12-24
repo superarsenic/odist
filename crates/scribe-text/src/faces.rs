@@ -1,6 +1,4 @@
-use crate::fonts::{
-    BUNDLED_ARABIC, BUNDLED_EMOJI, BUNDLED_FIXED_WIDTH, BUNDLED_HEBREW, BUNDLED_SERIF, Fonts,
-};
+use crate::fonts::{BUNDLED_ARABIC, BUNDLED_FIXED_WIDTH, BUNDLED_HEBREW, BUNDLED_SERIF, Fonts};
 use parley::setting::Tag;
 use parley::{
     FontFamily, FontFamilyName, FontFeature, FontFeatures, FontStyle, FontWeight, GenericFamily,
@@ -77,7 +75,9 @@ impl FaceRequest {
     }
 
     fn families(&self) -> Vec<FontFamilyName<'_>> {
-        let emoji = self.emoji.then_some(BUNDLED_EMOJI);
+        let emoji = self
+            .emoji
+            .then_some(FontFamilyName::Generic(GenericFamily::Emoji));
         let fallbacks = [
             BUNDLED_SERIF,
             BUNDLED_HEBREW,
@@ -90,7 +90,6 @@ impl FaceRequest {
         );
         emoji
             .into_iter()
-            .map(FontFamilyName::named)
             .chain([wanted])
             .chain(fallbacks.map(FontFamilyName::named))
             .collect()
