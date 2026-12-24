@@ -1,6 +1,6 @@
-use crate::{CharRange, Flow, Pattern, SearchError};
-use scribe_core::{Document, Id, Node, Position, Selection, Text};
-use std::cmp::Ordering;
+use crate::touched::touched_blocks;
+use crate::{CharRange, Pattern, SearchError};
+use scribe_core::{Document, Id, Node, Position, Selection, Text, Transaction};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -33,11 +33,13 @@ pub struct TextReplacement {
     pub text: String,
 }
 
+type Ranges = Arc<[CharRange]>;
+
 #[derive(Clone, Debug, Default)]
 pub struct DocumentSearcher {
     pattern: Option<Pattern>,
-    flow: Flow,
-    ranges: Vec<Arc<[CharRange]>>,
+    document: Option<Document>,
+    ranges: Vec<Ranges>,
     first_match: Vec<usize>,
     paragraphs_searched: usize,
 }
@@ -49,21 +51,27 @@ impl DocumentSearcher {
     }
 
     pub fn update(&mut self, document: &Document) -> Result<(), SearchError> {
-        self.update_flow(Flow::of(document))
+        self.ranges = self.search(document).inspect_err(|_| self.forget())?;
+        self.document = Some(document.clone());
+        self.count_matches();
+        Ok(())
     }
 
-    pub fn update_flow(&mut self, flow: Flow) -> Result<(), SearchError> {
-        let ranges = self.search(&flow).inspect_err(|_| self.forget())?;
-        self.first_match = ranges
-            .iter()
-            .scan(0, |before, found| {
-                *before += found.len();
-                Some(*before)
-            })
-            .collect();
-        self.first_match.insert(0, 0);
-        self.ranges = ranges;
-        self.flow = flow;
+    pub fn follow(
+        &mut self,
+        document: &Document,
+        transaction: &Transaction,
+    ) -> Result<(), SearchError> {
+        let Some(changed) = touched_blocks(transaction).and_then(|ids| self.places(&ids)) else {
+            return self.update(document);
+        };
+        for (id, block) in changed {
+            if let Some(node) = document.node(id) {
+                self.ranges[block] = self.find_in(node).inspect_err(|_| self.forget())?;
+            }
+        }
+        self.document = Some(document.clone());
+        self.count_matches();
         Ok(())
     }
 
@@ -76,8 +84,7 @@ impl DocumentSearcher {
     }
 
     pub fn matches_in(&self, node: Id) -> &[CharRange] {
-        self.flow
-            .index_of(node)
+        self.block_index(node)
             .and_then(|block| self.ranges.get(block))
             .map_or(&[], |ranges| ranges)
     }
@@ -93,7 +100,7 @@ impl DocumentSearcher {
             .get(index - self.first_match[block])?;
         Some(Match {
             index,
-            node: self.flow.block(block)?.id,
+            node: self.document.as_ref()?.block_at(block)?.id,
             range,
         })
     }
@@ -130,19 +137,23 @@ impl DocumentSearcher {
     ) -> Result<Option<TextReplacement>, SearchError> {
         let Some((found, block)) = self
             .selected(selection)
-            .and_then(|found| Some((found, self.flow.index_of(found.node)?)))
+            .and_then(|found| Some((found, self.block_index(found.node)?)))
         else {
             return Ok(None);
         };
         let place = found.index - self.first_match[block];
-        Ok(self.replacements_in(block, replacement)?.nth(place))
+        Ok(self
+            .replacements_in(found.node, replacement)?
+            .into_iter()
+            .nth(place))
     }
 
     pub fn replacements(&self, replacement: &str) -> Result<Vec<TextReplacement>, SearchError> {
         let mut all = Vec::with_capacity(self.count());
-        for (block, ranges) in self.ranges.iter().enumerate() {
+        let blocks = self.document.iter().flat_map(Document::blocks);
+        for (node, ranges) in blocks.zip(&self.ranges) {
             if !ranges.is_empty() {
-                all.extend(self.replacements_in(block, replacement)?);
+                all.extend(self.replacements_in(node.id, replacement)?);
             }
         }
         Ok(all)
@@ -150,70 +161,93 @@ impl DocumentSearcher {
 
     fn replacements_in(
         &self,
-        block: usize,
+        node: Id,
         replacement: &str,
-    ) -> Result<impl Iterator<Item = TextReplacement> + use<>, SearchError> {
-        let (Some(pattern), Some(node)) = (&self.pattern, self.flow.block(block)) else {
-            return Ok(Vec::new().into_iter());
+    ) -> Result<Vec<TextReplacement>, SearchError> {
+        let (Some(pattern), Some(block)) = (&self.pattern, self.block(node)) else {
+            return Ok(Vec::new());
         };
-        let node = node.id;
-        let replacements: Vec<TextReplacement> = pattern
-            .replace(self.flow.text(block), replacement)?
+        let replacements = pattern.replace(text_of(block), replacement)?;
+        Ok(replacements
             .into_iter()
             .map(|change| TextReplacement {
                 node,
                 range: change.range,
                 text: change.text,
             })
-            .collect();
-        Ok(replacements.into_iter())
+            .collect())
     }
 
-    fn search(&mut self, flow: &Flow) -> Result<Vec<Arc<[CharRange]>>, SearchError> {
+    fn search(&mut self, document: &Document) -> Result<Vec<Ranges>, SearchError> {
         let started = Instant::now();
-        let mut all = Vec::with_capacity(flow.len());
-        for block in flow.blocks() {
-            let known = self.known_ranges(block);
-            all.push(match (known, &self.pattern) {
-                (Some(known), _) => known,
-                (None, Some(pattern)) => {
-                    let found = pattern.find(text_of(block))?;
-                    self.paragraphs_searched += 1;
-                    if started.elapsed() > TIME_LIMIT {
-                        return Err(SearchError::TooComplex);
-                    }
-                    found.into()
-                }
-                (None, None) => Arc::default(),
-            });
-        }
-        Ok(all)
+        document
+            .blocks()
+            .map(|block| match self.known_ranges(block) {
+                Some(known) => Ok(known),
+                None if started.elapsed() > TIME_LIMIT => Err(SearchError::TooComplex),
+                None => self.find_in(block),
+            })
+            .collect()
     }
 
-    fn known_ranges(&self, block: &Arc<Node>) -> Option<Arc<[CharRange]>> {
-        let index = self.flow.index_of(block.id)?;
-        let searched = self.flow.block(index)?;
+    fn find_in(&mut self, block: &Node) -> Result<Ranges, SearchError> {
+        let Some(pattern) = &self.pattern else {
+            return Ok(Ranges::default());
+        };
+        self.paragraphs_searched += 1;
+        pattern.find(text_of(block)).map(Ranges::from)
+    }
+
+    fn known_ranges(&self, block: &Arc<Node>) -> Option<Ranges> {
+        let searched = self.block(block.id)?;
         let same = Arc::ptr_eq(searched, block) || text_of(searched) == text_of(block);
-        same.then(|| self.ranges.get(index).cloned()).flatten()
+        same.then(|| self.ranges.get(self.block_index(block.id)?).cloned())
+            .flatten()
     }
 
     fn matches_before(&self, position: &Position) -> usize {
-        let Some(block) = self.flow.index_of(position.node) else {
+        let Some(block) = self.block_index(position.node) else {
             return 0;
         };
         let inside = self.ranges[block].partition_point(|range| range.start < position.offset);
         self.first_match[block] + inside
     }
 
+    fn count_matches(&mut self) {
+        let mut before = 0;
+        self.first_match.clear();
+        self.first_match.push(before);
+        self.first_match.extend(self.ranges.iter().map(|found| {
+            before += found.len();
+            before
+        }));
+    }
+
     fn ordered(&self, selection: &Selection) -> (Position, Position) {
-        match self.flow.compare(&selection.caret, &selection.anchor) {
-            Ordering::Less => (selection.caret, selection.anchor),
-            _ => (selection.anchor, selection.caret),
-        }
+        self.document
+            .as_ref()
+            .map_or((selection.anchor, selection.caret), |document| {
+                document.ordered(*selection)
+            })
+    }
+
+    fn places(&self, blocks: &[Id]) -> Option<Vec<(Id, usize)>> {
+        blocks
+            .iter()
+            .map(|id| Some((*id, self.block_index(*id)?)))
+            .collect()
+    }
+
+    fn block(&self, id: Id) -> Option<&Arc<Node>> {
+        self.document.as_ref()?.node(id)
+    }
+
+    fn block_index(&self, id: Id) -> Option<usize> {
+        self.document.as_ref()?.block_index(id)
     }
 
     fn forget(&mut self) {
-        self.flow = Flow::default();
+        self.document = None;
         self.ranges.clear();
         self.first_match.clear();
     }
@@ -226,10 +260,12 @@ fn text_of(block: &Node) -> &str {
 #[cfg(test)]
 mod tests {
     use super::{DocumentSearcher, TextReplacement};
-    use crate::{Flow, Options, Pattern, SearchError};
+    use crate::sample::{
+        at, change_of, document_from, document_of, insertion_of, paragraph, with_text,
+    };
+    use crate::{Options, Pattern, SearchError};
     use proptest::prelude::*;
-    use scribe_core::{Content, Node, NodeKind, Position, Selection, Text};
-    use std::sync::Arc;
+    use scribe_core::{Content, Document, Node, NodeKind, Selection};
 
     const REGEX: Options = Options {
         match_case: false,
@@ -237,28 +273,16 @@ mod tests {
         regular_expression: true,
     };
 
-    fn paragraph(text: &str) -> Arc<Node> {
-        Arc::new(Node::paragraph(Text::plain(text)))
-    }
-
-    fn flow_of(texts: &[&str]) -> Flow {
-        Flow::from_blocks(texts.iter().map(|text| paragraph(text)).collect())
-    }
-
-    fn searcher_for(flow: &Flow, source: &str) -> DocumentSearcher {
+    fn searcher_for(document: &Document, source: &str) -> DocumentSearcher {
         let mut searcher = DocumentSearcher::default();
         searcher.set_pattern(Some(Pattern::compile(source, REGEX).unwrap()));
-        searcher.update_flow(flow.clone()).unwrap();
+        searcher.update(document).unwrap();
         searcher
     }
 
-    fn at(flow: &Flow, block: usize, offset: u32) -> Position {
-        Position::new(flow.blocks()[block].id, offset)
-    }
-
-    fn texts_after(flow: &Flow, replacements: &[TextReplacement]) -> Vec<String> {
-        flow.blocks()
-            .iter()
+    fn texts_after(document: &Document, replacements: &[TextReplacement]) -> Vec<String> {
+        document
+            .blocks()
             .map(|block| {
                 let mut text: Vec<char> = block.text().unwrap().as_str().chars().collect();
                 for change in replacements.iter().rev().filter(|c| c.node == block.id) {
@@ -272,10 +296,10 @@ mod tests {
 
     #[test]
     fn next_and_previous_walk_the_matches_and_wrap_around() {
-        let flow = flow_of(&["cat dog cat", "", "cat"]);
-        let searcher = searcher_for(&flow, "cat");
+        let document = document_of(&["cat dog cat", "", "cat"]);
+        let searcher = searcher_for(&document, "cat");
         assert_eq!(searcher.count(), 3);
-        let mut selection = Selection::at(at(&flow, 0, 2));
+        let mut selection = Selection::at(at(&document, 0, 2));
         assert_eq!(searcher.selected(&selection), None);
         let mut visited = Vec::new();
         for _ in 0..4 {
@@ -292,53 +316,53 @@ mod tests {
 
     #[test]
     fn a_match_selected_backwards_is_still_the_selected_one() {
-        let flow = flow_of(&["a cat"]);
-        let searcher = searcher_for(&flow, "cat");
+        let document = document_of(&["a cat"]);
+        let searcher = searcher_for(&document, "cat");
         let backwards = Selection {
-            anchor: at(&flow, 0, 5),
-            caret: at(&flow, 0, 2),
+            anchor: at(&document, 0, 5),
+            caret: at(&document, 0, 2),
         };
         assert_eq!(searcher.selected(&backwards), searcher.match_at(0));
     }
 
     #[test]
     fn nothing_is_found_without_matches_or_a_pattern() {
-        let flow = flow_of(&["dog"]);
-        let mut searcher = searcher_for(&flow, "cat");
-        let start = Selection::at(at(&flow, 0, 0));
+        let document = document_of(&["dog"]);
+        let mut searcher = searcher_for(&document, "cat");
+        let start = Selection::at(at(&document, 0, 0));
         assert_eq!(searcher.next(&start), None);
         assert_eq!(searcher.previous(&start), None);
         searcher.set_pattern(None);
-        searcher.update_flow(flow.clone()).unwrap();
+        searcher.update(&document).unwrap();
         assert_eq!(searcher.count(), 0);
         assert_eq!(searcher.next(&start), None);
     }
 
     #[test]
     fn searching_goes_on_from_a_picture() {
-        let picture = Arc::new(Node::new(NodeKind::Image, Content::Leaf));
-        let flow = Flow::from_blocks(vec![paragraph("cat"), picture, paragraph("cat")]);
-        let searcher = searcher_for(&flow, "cat");
-        let on_picture = Selection::at(at(&flow, 1, 0));
+        let picture = Node::new(NodeKind::Image, Content::Leaf);
+        let document = document_from(vec![paragraph("cat"), picture, paragraph("cat")]);
+        let searcher = searcher_for(&document, "cat");
+        let on_picture = Selection::at(at(&document, 1, 0));
         assert_eq!(searcher.next(&on_picture).unwrap().index, 1);
         assert_eq!(searcher.previous(&on_picture).unwrap().index, 0);
     }
 
     #[test]
     fn replacing_uses_the_text_around_each_match() {
-        let flow = flow_of(&["cat, cats", "cat"]);
-        let searcher = searcher_for(&flow, "cat(?=s)|(?<!, )cat");
+        let document = document_of(&["cat, cats", "cat"]);
+        let searcher = searcher_for(&document, "cat(?=s)|(?<!, )cat");
         assert_eq!(searcher.count(), 3);
         let second = searcher.match_at(1).unwrap().selection();
         let one = searcher.replacement_of_selected(&second, "dog").unwrap();
-        assert_eq!(texts_after(&flow, one.as_slice()), ["cat, dogs", "cat"]);
+        assert_eq!(texts_after(&document, one.as_slice()), ["cat, dogs", "cat"]);
         let all = searcher.replacements("[$0]").unwrap();
-        assert_eq!(texts_after(&flow, &all), ["[cat], [cat]s", "[cat]"]);
+        assert_eq!(texts_after(&document, &all), ["[cat], [cat]s", "[cat]"]);
         assert_eq!(
             searcher.replacements("$3"),
             Err(SearchError::InvalidReplacement)
         );
-        let elsewhere = Selection::at(at(&flow, 0, 1));
+        let elsewhere = Selection::at(at(&document, 0, 1));
         assert_eq!(
             searcher.replacement_of_selected(&elsewhere, "dog"),
             Ok(None)
@@ -347,29 +371,49 @@ mod tests {
 
     #[test]
     fn only_changed_paragraphs_are_searched_again() {
-        let flow = flow_of(&["cat", "dog", "cat"]);
-        let mut searcher = searcher_for(&flow, "cat");
+        let mut nodes = vec![paragraph("cat"), paragraph("dog"), paragraph("cat")];
+        let mut searcher = searcher_for(&document_from(nodes.clone()), "cat");
         assert_eq!(searcher.paragraphs_searched(), 3);
-        let mut blocks = flow.blocks().to_vec();
-        let changed = Node {
-            content: Content::Text(Text::plain("cat cat")),
-            ..Node::clone(&blocks[1])
-        };
-        blocks[1] = Arc::new(changed);
-        blocks.swap(0, 2);
-        searcher.update_flow(Flow::from_blocks(blocks)).unwrap();
+        nodes[1] = with_text(&nodes[1], "cat cat");
+        nodes.swap(0, 2);
+        searcher.update(&document_from(nodes)).unwrap();
         assert_eq!(searcher.count(), 4);
         assert_eq!(searcher.paragraphs_searched(), 4);
     }
 
     #[test]
+    fn typing_searches_only_the_paragraph_it_changes() {
+        let mut nodes = vec![paragraph("cat"), paragraph("dog"), paragraph("cat")];
+        let mut searcher = searcher_for(&document_from(nodes.clone()), "cat");
+        nodes[1] = with_text(&nodes[1], "cat cat");
+        let after = document_from(nodes.clone());
+        searcher.follow(&after, &change_of(&nodes[1])).unwrap();
+        assert_eq!(searcher.count(), 4);
+        assert_eq!(searcher.match_at(2).unwrap().node, nodes[1].id);
+        assert_eq!(searcher.match_at(3).unwrap().node, nodes[2].id);
+        assert_eq!(searcher.paragraphs_searched(), 4);
+    }
+
+    #[test]
+    fn a_new_paragraph_is_found_when_following() {
+        let mut nodes = vec![paragraph("cat")];
+        let mut searcher = searcher_for(&document_from(nodes.clone()), "cat");
+        nodes.insert(0, paragraph("cats"));
+        let after = document_from(nodes.clone());
+        searcher.follow(&after, &insertion_of(&nodes[0])).unwrap();
+        assert_eq!(searcher.count(), 2);
+        assert_eq!(searcher.match_at(0).unwrap().node, nodes[0].id);
+        assert_eq!(searcher.paragraphs_searched(), 2);
+    }
+
+    #[test]
     fn an_endless_search_forgets_its_matches() {
-        let flow = flow_of(&["aab"]);
-        let mut searcher = searcher_for(&flow, r"(a+)+\1b");
-        let longer = flow_of(&[&"a".repeat(40)]);
-        assert_eq!(searcher.update_flow(longer), Err(SearchError::TooComplex));
+        let document = document_of(&["aab"]);
+        let mut searcher = searcher_for(&document, r"(a+)+\1b");
+        let longer = document_of(&[&"a".repeat(40)]);
+        assert_eq!(searcher.update(&longer), Err(SearchError::TooComplex));
         assert_eq!(searcher.count(), 0);
-        assert_eq!(searcher.next(&Selection::at(at(&flow, 0, 0))), None);
+        assert_eq!(searcher.next(&Selection::at(at(&document, 0, 0))), None);
     }
 
     #[derive(Clone, Debug)]
@@ -391,33 +435,33 @@ mod tests {
         prop::collection::vec(edit, 1..40)
     }
 
-    fn apply(blocks: &mut Vec<Arc<Node>>, edit: &Edit) {
-        let count = blocks.len();
+    fn apply(nodes: &mut Vec<Node>, edit: &Edit) {
+        let count = nodes.len();
         match edit {
-            Edit::Rewrite(at, text) if count > 0 => {
-                let node = Node::clone(&blocks[at % count]);
-                blocks[at % count] = Arc::new(Node {
-                    content: Content::Text(Text::plain(text)),
-                    ..node
-                });
-            }
-            Edit::Insert(at, text) => blocks.insert(at % (count + 1), paragraph(text)),
-            Edit::Remove(at) if count > 0 => drop(blocks.remove(at % count)),
-            Edit::Swap(from, to) if count > 0 => blocks.swap(from % count, to % count),
-            _ => {}
+            Edit::Rewrite(at, text) => nodes[at % count] = with_text(&nodes[at % count], text),
+            Edit::Insert(at, text) => nodes.insert(at % (count + 1), paragraph(text)),
+            Edit::Remove(at) if count > 1 => drop(nodes.remove(at % count)),
+            Edit::Swap(from, to) => nodes.swap(from % count, to % count),
+            Edit::Remove(_) => {}
         }
     }
 
     proptest! {
         #[test]
         fn updating_after_random_edits_finds_the_same_matches_as_searching_afresh(edits in edits()) {
-            let mut blocks = flow_of(&["abab", "b", "aab"]).blocks().to_vec();
-            let mut incremental = searcher_for(&Flow::from_blocks(blocks.clone()), "a+b");
+            let mut nodes = vec![paragraph("abab"), paragraph("b"), paragraph("aab")];
+            let mut incremental = searcher_for(&document_from(nodes.clone()), "a+b");
             for edit in &edits {
-                apply(&mut blocks, edit);
-                let flow = Flow::from_blocks(blocks.clone());
-                incremental.update_flow(flow.clone()).unwrap();
-                let fresh = searcher_for(&flow, "a+b");
+                apply(&mut nodes, edit);
+                let document = document_from(nodes.clone());
+                match edit {
+                    Edit::Rewrite(at, _) => {
+                        let changed = change_of(&nodes[at % nodes.len()]);
+                        incremental.follow(&document, &changed).unwrap();
+                    }
+                    _ => incremental.update(&document).unwrap(),
+                }
+                let fresh = searcher_for(&document, "a+b");
                 prop_assert_eq!(incremental.count(), fresh.count());
                 for index in 0..=fresh.count() {
                     prop_assert_eq!(incremental.match_at(index), fresh.match_at(index));

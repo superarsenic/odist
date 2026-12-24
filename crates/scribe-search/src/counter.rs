@@ -1,10 +1,9 @@
-use crate::Flow;
+use crate::touched::touched_blocks;
 use icu_segmenter::options::WordBreakInvariantOptions;
 use icu_segmenter::{WordSegmenter, WordSegmenterBorrowed};
-use scribe_core::{CharOffset, Document, Id, LINE_BREAK, Node, OBJECT_CHARACTER, Selection, Text};
-use std::cmp::Ordering;
+use scribe_core::{Document, Id, LINE_BREAK, Node, OBJECT_CHARACTER, Selection, Text, Transaction};
 use std::collections::HashMap;
-use std::ops::{Add, AddAssign};
+use std::iter::Sum;
 use std::sync::Arc;
 
 const STALE_ENTRIES_ALLOWED: usize = 256;
@@ -17,21 +16,23 @@ pub struct TextCounts {
     pub paragraphs: usize,
 }
 
-impl Add for TextCounts {
-    type Output = Self;
-
-    fn add(self, other: Self) -> Self {
-        Self {
-            words: self.words + other.words,
-            characters: self.characters + other.characters,
-            paragraphs: self.paragraphs + other.paragraphs,
-        }
+impl Sum for TextCounts {
+    fn sum<I: Iterator<Item = Self>>(counts: I) -> Self {
+        counts.fold(Self::default(), |total, counts| Self {
+            words: total.words + counts.words,
+            characters: total.characters + counts.characters,
+            paragraphs: total.paragraphs + counts.paragraphs,
+        })
     }
 }
 
-impl AddAssign for TextCounts {
-    fn add_assign(&mut self, other: Self) {
-        *self = *self + other;
+impl TextCounts {
+    fn exchanged(self, old: Self, new: Self) -> Self {
+        Self {
+            words: self.words + new.words - old.words,
+            characters: self.characters + new.characters - old.characters,
+            paragraphs: self.paragraphs + new.paragraphs - old.paragraphs,
+        }
     }
 }
 
@@ -43,6 +44,7 @@ struct Entry {
 pub struct TextCounter {
     segmenter: WordSegmenterBorrowed<'static>,
     cache: HashMap<Id, Entry>,
+    total: TextCounts,
     paragraphs_counted: usize,
 }
 
@@ -51,6 +53,7 @@ impl Default for TextCounter {
         Self {
             segmenter: WordSegmenter::new_auto(WordBreakInvariantOptions::default()),
             cache: HashMap::new(),
+            total: TextCounts::default(),
             paragraphs_counted: 0,
         }
     }
@@ -73,61 +76,55 @@ impl TextCounter {
     }
 
     pub fn count(&mut self, document: &Document) -> TextCounts {
-        self.count_flow(&Flow::of(document))
-    }
-
-    pub fn count_flow(&mut self, flow: &Flow) -> TextCounts {
-        if self.cache.len() > flow.len() + STALE_ENTRIES_ALLOWED {
-            self.cache.retain(|id, _| flow.index_of(*id).is_some());
+        if self.cache.len() > document.block_count() + STALE_ENTRIES_ALLOWED {
+            self.cache.retain(|id, _| document.node(*id).is_some());
         }
-        self.count_blocks(flow.blocks())
+        self.total = self.count_blocks(document.blocks());
+        self.total
     }
 
-    pub fn count_blocks(&mut self, blocks: &[Arc<Node>]) -> TextCounts {
-        blocks.iter().fold(TextCounts::default(), |total, block| {
-            total + self.cached(block)
-        })
-    }
-
-    pub fn count_selection(&mut self, flow: &Flow, selection: &Selection) -> TextCounts {
-        let (start, end) = match flow.compare(&selection.caret, &selection.anchor) {
-            Ordering::Less => (selection.caret, selection.anchor),
-            _ => (selection.anchor, selection.caret),
+    pub fn follow(&mut self, document: &Document, transaction: &Transaction) -> TextCounts {
+        let changed: Option<Vec<&Arc<Node>>> = touched_blocks(transaction).and_then(|ids| {
+            ids.into_iter()
+                .map(|id| document.node(id).filter(|_| self.cache.contains_key(&id)))
+                .collect()
+        });
+        let Some(changed) = changed else {
+            return self.count(document);
         };
-        let (Some(first), Some(last)) = (flow.index_of(start.node), flow.index_of(end.node)) else {
-            return TextCounts::default();
-        };
-        let mut total = TextCounts::default();
-        for (index, block) in flow.blocks().iter().enumerate().take(last + 1).skip(first) {
-            let length = block.text().map_or(CharOffset(0), Text::len);
-            let from = if index == first {
-                start.offset.min(length)
-            } else {
-                CharOffset(0)
-            };
-            let to = if index == last {
-                end.offset.min(length)
-            } else {
-                length
-            };
-            total += if from == CharOffset(0) && to == length {
-                self.cached(block)
-            } else {
-                self.count_part(block, from, to)
-            };
+        for block in changed {
+            let old = self.cache.get(&block.id).map(|entry| entry.counts);
+            let new = self.cached(block);
+            self.total = self.total.exchanged(old.unwrap_or_default(), new);
         }
-        total
+        self.total
+    }
+
+    pub fn count_blocks<'d>(
+        &mut self,
+        blocks: impl IntoIterator<Item = &'d Arc<Node>>,
+    ) -> TextCounts {
+        blocks.into_iter().map(|block| self.cached(block)).sum()
+    }
+
+    pub fn count_selection(&mut self, document: &Document, selection: Selection) -> TextCounts {
+        document
+            .selected_spans(selection)
+            .into_iter()
+            .filter_map(|span| {
+                let block = document.node(span.node)?;
+                let is_whole = span.from.0 == 0 && span.to.0 == block.text_length();
+                Some(if is_whole {
+                    self.cached(block)
+                } else {
+                    self.count_text(block.text()?.slice(span.from, span.to)?.as_str())
+                })
+            })
+            .sum()
     }
 
     pub fn paragraphs_counted(&self) -> usize {
         self.paragraphs_counted
-    }
-
-    fn count_part(&mut self, block: &Node, from: CharOffset, to: CharOffset) -> TextCounts {
-        block
-            .text()
-            .and_then(|text| text.slice(from, to))
-            .map_or_else(TextCounts::default, |part| self.count_text(part.as_str()))
     }
 
     fn cached(&mut self, block: &Arc<Node>) -> TextCounts {
@@ -168,14 +165,8 @@ impl TextCounter {
 #[cfg(test)]
 mod tests {
     use super::{TextCounter, TextCounts};
-    use crate::Flow;
-    use scribe_core::{Content, Node, Position, Selection, Text};
-    use std::sync::Arc;
-
-    fn flow_of(texts: &[&str]) -> Flow {
-        let paragraph = |text: &&str| Arc::new(Node::paragraph(Text::plain(text)));
-        Flow::from_blocks(texts.iter().map(paragraph).collect())
-    }
+    use crate::sample::{at, change_of, document_from, document_of, paragraph, with_text};
+    use scribe_core::Selection;
 
     fn counts(words: usize, characters: usize, paragraphs: usize) -> TextCounts {
         TextCounts {
@@ -204,51 +195,63 @@ mod tests {
     #[test]
     fn the_counts_of_a_document_leave_out_empty_paragraphs_and_line_breaks() {
         let mut counter = TextCounter::default();
-        let flow = flow_of(&["One two", "", "th\u{2028}ree"]);
-        assert_eq!(counter.count_flow(&flow), counts(4, 12, 2));
+        let document = document_of(&["One two", "", "th\u{2028}ree"]);
+        assert_eq!(counter.count(&document), counts(4, 12, 2));
     }
 
     #[test]
     fn only_edited_paragraphs_are_counted_again() {
         let mut counter = TextCounter::default();
-        let before = flow_of(&["one", "two", "three"]);
-        assert_eq!(counter.count_flow(&before).words, 3);
+        let mut nodes = vec![paragraph("one"), paragraph("two"), paragraph("three")];
+        assert_eq!(counter.count(&document_from(nodes.clone())).words, 3);
         assert_eq!(counter.paragraphs_counted(), 3);
-        let mut blocks = before.blocks().to_vec();
-        blocks[1] = Arc::new(Node {
-            content: Content::Text(Text::plain("two more")),
-            ..Node::clone(&blocks[1])
-        });
-        assert_eq!(counter.count_flow(&Flow::from_blocks(blocks)).words, 4);
+        nodes[1] = with_text(&nodes[1], "two more");
+        assert_eq!(counter.count(&document_from(nodes)).words, 4);
         assert_eq!(counter.paragraphs_counted(), 4);
+    }
+
+    #[test]
+    fn following_an_edit_gives_the_same_counts_as_counting_afresh() {
+        let mut counter = TextCounter::default();
+        let mut nodes = vec![paragraph("one"), paragraph("two words"), paragraph("three")];
+        counter.count(&document_from(nodes.clone()));
+        for text in ["two more words", "", "x"] {
+            nodes[1] = with_text(&nodes[1], text);
+            let document = document_from(nodes.clone());
+            assert_eq!(
+                counter.follow(&document, &change_of(&nodes[1])),
+                TextCounter::default().count(&document)
+            );
+        }
+        assert_eq!(counter.paragraphs_counted(), 5);
     }
 
     #[test]
     fn removed_paragraphs_are_forgotten_in_time() {
         let mut counter = TextCounter::default();
-        counter.count_flow(&flow_of(&["word"; 1000]));
-        counter.count_flow(&flow_of(&["word"]));
+        counter.count(&document_of(&["word"; 1000]));
+        counter.count(&document_of(&["word"]));
         assert_eq!(counter.cache.len(), 1);
     }
 
     #[test]
     fn a_selection_is_counted_in_either_direction() {
         let mut counter = TextCounter::default();
-        let flow = flow_of(&["one two", "three", "four five"]);
-        let start = Position::new(flow.blocks()[0].id, 4);
-        let end = Position::new(flow.blocks()[2].id, 4);
+        let document = document_of(&["one two", "three", "four five"]);
+        let start = at(&document, 0, 4);
+        let end = at(&document, 2, 4);
         let selection = |anchor, caret| Selection { anchor, caret };
         let expected = counts(3, 12, 3);
         assert_eq!(
-            counter.count_selection(&flow, &selection(start, end)),
+            counter.count_selection(&document, selection(start, end)),
             expected
         );
         assert_eq!(
-            counter.count_selection(&flow, &selection(end, start)),
+            counter.count_selection(&document, selection(end, start)),
             expected
         );
         assert_eq!(
-            counter.count_selection(&flow, &Selection::at(start)),
+            counter.count_selection(&document, Selection::at(start)),
             TextCounts::default()
         );
     }
