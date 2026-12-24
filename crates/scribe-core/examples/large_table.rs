@@ -1,11 +1,13 @@
 #![forbid(unsafe_code)]
 
 use scribe_core::edit::{self, Side};
+use scribe_core::style::TableStyles;
 use scribe_core::{
-    Document, DocumentParts, History, Id, Node, NodeKind, Position, Selection, TableExtent, Text,
-    Transaction,
+    CellSide, Document, DocumentParts, History, Id, Node, NodeKind, Position, Selection,
+    TableExtent, Text, Transaction,
 };
 use std::error::Error;
+use std::hint::black_box;
 use std::time::{Duration, Instant};
 
 const ROWS: usize = 2_000;
@@ -25,6 +27,27 @@ fn main() -> Result<(), Box<dyn Error>> {
         let time = start.elapsed();
         assert_eq!(table.cells().len(), ROWS * COLUMNS);
         Ok(time)
+    })?;
+    let root = *document.roots().first().ok_or("no table")?;
+    let table = document.table(root).ok_or("no table")?;
+    let styles = TableStyles::default();
+    measure("preparing its look", || {
+        let start = Instant::now();
+        black_box(document.table_look(&table, &styles));
+        Ok(start.elapsed())
+    })?;
+    measure("the whole look of every cell", || {
+        let start = Instant::now();
+        let look = document.table_look(&table, &styles);
+        for cell in table.cells() {
+            black_box((
+                look.padding_of(cell.id),
+                look.shading_of(cell),
+                look.emphasis_at(cell.place),
+                CellSide::ALL.map(|side| look.border_at(cell.place, side)),
+            ));
+        }
+        Ok(start.elapsed())
     })?;
     let caret = Selection::at(place(&document, ROWS / 2, 3)?);
     let rows = |first, last| -> Result<Selection, Box<dyn Error>> {

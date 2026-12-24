@@ -18,6 +18,7 @@ mod paragraph;
 mod structure;
 pub mod style;
 mod table;
+mod table_look;
 mod text;
 mod transaction;
 mod walk;
@@ -42,6 +43,10 @@ pub use paragraph::{
 pub use structure::{MAX_CONTAINER_DEPTH, MAX_TABLE_DEPTH, StructureError};
 pub use style::{MAX_INDENT, ResolvedStyles, StyleSheet};
 pub use table::{CellArea, CellPlace, MAX_TABLE_SPAN, Table, TableCell, TableExtent};
+pub use table_look::{
+    BorderPreset, CellPadding, CellSide, MAX_CELL_PADDING, MAX_ROW_HEIGHT, NARROWEST_SHARE,
+    ShownParts, TableAlignment, TableLook, TextDirection, VerticalAlignment,
+};
 pub use text::{LINE_BREAK, MarkRun, OBJECT_CHARACTER, Text};
 pub use transaction::{EventRef, Origin, Selection, Transaction, UndoGrouping};
 pub use walk::{Blocks, Place, Span};
