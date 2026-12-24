@@ -232,6 +232,25 @@ impl Builder {
         }
     }
 
+    pub(super) fn remove_tree(&mut self, id: Id) {
+        if let (Some(node), Some(place)) = (self.node(id), self.document.place_of(id)) {
+            self.push_all(removing_with_children(&self.document, &node, place.after));
+        }
+    }
+
+    pub(super) fn remove_children(&mut self, id: Id) {
+        let siblings = self.document.siblings(Some(id));
+        let mut operations = Vec::new();
+        for (index, child) in siblings.iter().enumerate().rev() {
+            if let Some(child) = self.document.node(*child) {
+                let before = index.checked_sub(1).and_then(|index| siblings.get(index));
+                let removals = removing_with_children(&self.document, child, before.copied());
+                operations.extend(removals);
+            }
+        }
+        self.push_all(operations);
+    }
+
     fn set_annotations(&mut self, id: Id, annotations: AnnotationSet) {
         let changes = |node: &Arc<Node>| node.annotations != annotations;
         if let Some(node) = self.node(id).filter(changes) {
@@ -392,7 +411,7 @@ impl Builder {
         }
     }
 
-    fn remove_container(&mut self, id: Id) {
+    pub(super) fn remove_container(&mut self, id: Id) {
         let (Some(node), Some(place)) = (self.node(id), self.document.place_of(id)) else {
             return;
         };
@@ -424,7 +443,7 @@ impl Builder {
     }
 }
 
-fn empty_paragraph(parent: Option<Id>) -> Node {
+pub(super) fn empty_paragraph(parent: Option<Id>) -> Node {
     Node::paragraph(Text::default()).inside(parent)
 }
 

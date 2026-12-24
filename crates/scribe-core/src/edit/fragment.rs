@@ -2,21 +2,27 @@ use super::builder::{Builder, attributes_of_the_next_paragraph, known_attributes
 use super::copying::{Copying, without_annotations};
 use super::removal::is_block_group;
 use super::settling::settled;
+use super::table_cells::paste_cells;
 use crate::{
     AnnotationSet, CellArea, CharOffset, Content, Document, DocumentParts, Id, Node, NodeKind,
-    Place, Position, Selection, Span, Table, Text, Transaction, UndoGrouping, attribute,
+    Place, Position, Selection, Span, Table, TableExtent, Text, Transaction, UndoGrouping,
+    attribute,
 };
 use std::collections::HashSet;
 
 pub fn copy_fragment(document: &Document, selection: Selection) -> Document {
-    let mut copied = CopiedNodes {
-        document,
-        nodes: Vec::new(),
+    CopiedNodes::of(document, |copied| {
+        copied.add_selected(within_one_part(document, selection));
+    })
+}
+
+pub fn copy_table_part(document: &Document, selection: Selection, extent: TableExtent) -> Document {
+    let Some(table) = document.table_around(selection) else {
+        return copy_fragment(document, selection);
     };
-    copied.add_selected(within_one_part(document, selection));
-    copied.add_notes();
-    let parts = DocumentParts::in_order(Id::generate(), copied.nodes);
-    Document::from_parts(parts).unwrap_or_else(|_| Document::with_one_paragraph(Id::generate()))
+    let extended = document.extend_in_table(selection, extent);
+    let area = document.selected_area(&table, extended);
+    CopiedNodes::of(document, |copied| copied.add_region(&table, area))
 }
 
 fn within_one_part(document: &Document, selection: Selection) -> Selection {
@@ -37,7 +43,18 @@ struct CopiedNodes<'a> {
     nodes: Vec<Node>,
 }
 
-impl CopiedNodes<'_> {
+impl<'a> CopiedNodes<'a> {
+    fn of(document: &'a Document, add_content: impl FnOnce(&mut Self)) -> Document {
+        let mut copied = Self {
+            document,
+            nodes: Vec::new(),
+        };
+        add_content(&mut copied);
+        copied.add_notes();
+        let parts = DocumentParts::in_order(Id::generate(), copied.nodes);
+        Document::from_parts(parts).unwrap_or_else(|_| Document::with_one_paragraph(Id::generate()))
+    }
+
     fn add_selected(&mut self, selection: Selection) {
         let document = self.document;
         let cells = document.selected_cells(selection);
@@ -239,8 +256,38 @@ pub fn paste_fragment(
     selection: Selection,
     fragment: &Document,
 ) -> Transaction {
+    let table = document.table_at(selection.caret.node);
+    let source = match fragment.body_roots() {
+        [only] => fragment.table(*only).filter(|_| table.is_some()),
+        _ => None,
+    };
+    let Some(source) = source else {
+        return paste_nested(document, selection, fragment);
+    };
+    match source.cells() {
+        [cell] if source.column_count() == 1 && document.selected_cells(selection).is_empty() => {
+            paste_blocks_of(
+                document,
+                selection,
+                fragment,
+                fragment.siblings(Some(cell.id)),
+            )
+        }
+        _ => paste_cells(document, selection, fragment, &source),
+    }
+}
+
+pub fn paste_nested(document: &Document, selection: Selection, fragment: &Document) -> Transaction {
+    paste_blocks_of(document, selection, fragment, fragment.body_roots())
+}
+
+fn paste_blocks_of(
+    document: &Document,
+    selection: Selection,
+    fragment: &Document,
+    roots: &[Id],
+) -> Transaction {
     let mut builder = Builder::new(document, selection);
-    let roots = pasted_roots(document, selection, fragment);
     let place = document.ordered(selection).0.node;
     let parent = document.node(place).and_then(|node| node.parent);
     let fits = roots
@@ -264,7 +311,7 @@ pub fn paste_fragment(
         builder.insert_text(caret, text);
         end
     } else {
-        paste_blocks(&mut builder, &mut copying, caret, fragment, &roots)
+        paste_blocks(&mut builder, &mut copying, caret, fragment, roots)
     };
     paste_notes(&mut builder, copying, fragment);
     settled(document, builder.finish(UndoGrouping::Separate, end))
@@ -272,18 +319,6 @@ pub fn paste_fragment(
 
 fn kind_of(fragment: &Document, id: Option<&Id>) -> Option<NodeKind> {
     Some(fragment.node(*id?)?.kind.clone())
-}
-
-fn pasted_roots(document: &Document, selection: Selection, fragment: &Document) -> Vec<Id> {
-    let roots = fragment.body_roots();
-    let is_in_a_table = document.table_at(selection.caret.node).is_some();
-    if let ([only], true) = (roots, is_in_a_table)
-        && let Some(table) = fragment.table(*only)
-        && let [cell] = table.cells()
-    {
-        return fragment.siblings(Some(cell.id)).to_vec();
-    }
-    roots.to_vec()
 }
 
 fn paste_blocks(
@@ -379,7 +414,7 @@ fn remove_emptied(builder: &mut Builder, target: &Node, first: Option<&std::sync
     }
 }
 
-fn paste_notes(builder: &mut Builder, copying: Copying, fragment: &Document) {
+pub(super) fn paste_notes(builder: &mut Builder, copying: Copying, fragment: &Document) {
     let notes = copying.notes;
     let mut copying = Copying::from(fragment);
     let mut holder: Option<Place> = None;

@@ -14,4 +14,5 @@ mod settling;
 mod structure;
 mod style;
 mod table;
+mod table_edit;
 mod walk;

@@ -25,6 +25,10 @@ pub mod attribute {
     pub const COLUMN_SPAN: &str = "colspan";
     pub const ROW_SPAN: &str = "rowspan";
     pub const COLUMN_WIDTHS: &str = "widths";
+    pub const ROW_HEIGHT: &str = "height";
+    pub const ROW_BREAKS: &str = "breaks";
+    pub const HEADER: &str = "header";
+    pub const FORMULA: &str = "formula";
 
     pub const PARAGRAPH_FORMAT: [&str; 8] = [
         SPACE_BEFORE,

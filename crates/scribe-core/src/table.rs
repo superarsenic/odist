@@ -236,14 +236,26 @@ impl Document {
         stored.unwrap_or_else(|| vec![1.0 / columns.max(1) as f64; columns])
     }
 
+    pub fn header_row_count(&self, table: &Table) -> usize {
+        let is_header = |row: &&TableRow| {
+            self.node(row.id)
+                .is_some_and(|node| node.attributes.get(attribute::HEADER).is_some())
+        };
+        table.rows.iter().take_while(is_header).count()
+    }
+
     pub(crate) fn shares_of(&self, table: &Table, area: CellArea) -> Option<String> {
+        let shares = self.column_shares(table);
+        self.stretched_shares(table, shares.get(area.left..=area.right)?)
+    }
+
+    pub(crate) fn stretched_shares(&self, table: &Table, wanted: &[f64]) -> Option<String> {
         self.node(table.id())?
             .attributes
             .get(attribute::COLUMN_WIDTHS)?;
-        let shares = self.column_shares(table);
-        let kept = shares.get(area.left..=area.right)?;
-        let scale = shares.iter().sum::<f64>() / kept.iter().sum::<f64>();
-        let units = kept
+        let width = self.column_shares(table).iter().sum::<f64>();
+        let scale = width / wanted.iter().sum::<f64>();
+        let units = wanted
             .iter()
             .map(|share| (share * scale * SHARE_UNITS).round().max(1.0).to_string());
         Some(units.collect::<Vec<String>>().join(","))

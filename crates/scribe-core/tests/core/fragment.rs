@@ -4,10 +4,12 @@ use crate::sample::{
 };
 use crate::settling::{assert_settled, shown};
 use crate::table::{between_paragraphs, first_table, table_of, three_by_three, with_span};
-use scribe_core::edit::{self, copy_fragment, paste_fragment};
+use scribe_core::edit::{
+    self, Side, copy_fragment, insert_table_part, paste_fragment, paste_nested,
+};
 use scribe_core::{
     AnnotationRole, CellPlace, Document, Id, Look, MAX_CONTAINER_DEPTH, MAX_TABLE_DEPTH, Marks,
-    Node, NodeKind, ParagraphBreak, Selection, StyleRef, attribute,
+    Node, NodeKind, ParagraphBreak, Selection, StyleRef, TableExtent, attribute,
 };
 use serde_json::json;
 use std::collections::HashSet;
@@ -318,12 +320,27 @@ fn what_would_be_nested_too_deeply_is_not_pasted() {
     for (kind, deepest, small) in limits {
         let page = Page::from(nested(&kind, deepest));
         let caret = page.caret(page.document.block_count() - 1, 2);
-        page.assert_unchanged_by(|document| paste_fragment(document, caret, &small));
+        page.assert_unchanged_by(|document| paste_nested(document, caret, &small));
         let above = Page::from(nested(&kind, deepest - 1));
         let caret = above.caret(above.document.block_count() - 1, 2);
-        let fits = pasted(&above, caret, &small);
+        let fits = above.after(|document| paste_nested(document, caret, &small));
         assert!(fits.document.block_count() > above.document.block_count());
     }
+}
+
+#[test]
+fn cells_that_hold_too_many_tables_are_not_pasted_into_a_table() {
+    let page = Page::from(nested(&NodeKind::Table, MAX_TABLE_DEPTH));
+    let caret = page.caret(page.document.block_count() - 1, 2);
+    let part = nested(&NodeKind::Table, 2);
+    page.assert_unchanged_by(|document| {
+        insert_table_part(document, caret, &part, TableExtent::Row, Side::After)
+    });
+    let above = page.caret(0, 0);
+    let row = |document: &Document| {
+        insert_table_part(document, above, &part, TableExtent::Row, Side::After)
+    };
+    assert!(page.after(row).document.block_count() > page.document.block_count());
 }
 
 fn noted() -> Page {
