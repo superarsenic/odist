@@ -443,6 +443,9 @@ fn control_keys_escape_enter_and_backspace_reach_vim_as_in_the_cpp_version() {
     assert!(!engine.press(&mut host, &shifted_enter));
     assert!(engine.press(&mut host, &named(Named::Enter)));
     assert_eq!(host.commands, ["document.checkpoint"]);
-    let save = KeyPress::new(Modifiers::CONTROL, Key::Char('1'));
-    assert!(!engine.press(&mut host, &save));
+    let digit = KeyPress::new(Modifiers::CONTROL, Key::Char('1'));
+    assert!(!engine.press(&mut host, &digit));
+    let russian_v = KeyPress::new(Modifiers::CONTROL, Key::Char('м')).at_us_key('v');
+    assert!(engine.press(&mut host, &russian_v));
+    assert!(engine.mode().is_visual());
 }
