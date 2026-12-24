@@ -31,7 +31,7 @@ struct Desk {
 
 impl Desk {
     fn new(line: BorderLine, cx: &mut TestAppContext) -> Self {
-        cx.update(|cx| prepare(cx)).unwrap();
+        cx.update(prepare).unwrap();
         let table = cx.new(|_| SampleTable::new(2, 2, line));
         let target = Rc::new(SampleTarget(table.clone()));
         let mut shown = None;
