@@ -223,3 +223,12 @@ fn a_whole_page_of_text_is_read_back() {
         .collect();
     assert_eq!(read_runs(runs).text(0), text);
 }
+
+#[test]
+fn emoji_in_bold_italic_text_are_neither_thickened_nor_slanted() {
+    let mut runs = runs("😀");
+    let plain = read_runs(runs.clone()).operators(0);
+    runs[0].font.embolden = true;
+    runs[0].font.slant_degrees = 14.0;
+    assert_eq!(read_runs(runs).operators(0), plain);
+}
