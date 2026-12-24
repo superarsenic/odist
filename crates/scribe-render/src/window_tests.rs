@@ -21,6 +21,8 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 const SIDE: f32 = 120.0;
+#[cfg(target_os = "windows")]
+const RESIZE_CHECK: std::time::Duration = std::time::Duration::from_millis(5);
 
 struct FrameView {
     frame: Rc<Frame>,
@@ -306,6 +308,17 @@ fn shot_of(frame: impl FnOnce(f32) -> Frame + 'static) -> Shot {
         let window = cx.open_window(options, view_of(frame));
         cx.spawn(async move |cx| {
             let window: AnyWindowHandle = window.await.unwrap().into();
+            let wanted = size(px(SIDE), px(SIDE));
+            let resize = |cx: &mut gpui::AsyncApp| {
+                cx.update_window(window, |_, window, _| {
+                    window.resize(wanted);
+                    window.viewport_size() == wanted
+                })
+                .unwrap()
+            };
+            while !resize(cx) {
+                cx.background_executor().timer(RESIZE_CHECK).await;
+            }
             let shot = cx
                 .update_window(window, |_, window, cx| shoot(window, cx))
                 .unwrap();
@@ -336,6 +349,7 @@ fn shot_of(frame: impl FnOnce(f32) -> Frame + 'static) -> Shot {
 fn gpui_shows_exactly_the_pixels_we_made() {
     let shot = shot_of(colourful_frame);
     let side = 100;
+    assert_eq!(shot.pixels.width(), (SIDE * shot.scale) as u32);
     let mut paper = Paper::new(side, side);
     let summary = FramePainter::new()
         .paint_on(

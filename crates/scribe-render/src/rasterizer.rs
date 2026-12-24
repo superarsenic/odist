@@ -9,7 +9,7 @@ use swash::scale::{ScaleContext, Scaler, StrikeWith};
 use swash::zeno::{Mask, Origin, Placement, Transform, Vector};
 use swash::{FontRef, GlyphId};
 
-const BOLD_STRENGTH: f32 = 1.0 / 24.0;
+const BOLD_GROWTH: f32 = 1.0 / 24.0;
 const CACHED_FONTS: usize = 32;
 const LARGEST_SIZE: f32 = 4096.0;
 
@@ -109,7 +109,7 @@ impl Rasterizer {
         }
         let mut outline = self.scaler(request, font, true).scale_outline(glyph)?;
         if request.font.embolden {
-            let strength = request.size * BOLD_STRENGTH;
+            let strength = request.size * BOLD_GROWTH / 2.0;
             outline.embolden(strength, strength);
         }
         outline.transform(&request.slant().then(&request.quarter_turn()));
@@ -478,7 +478,7 @@ mod tests {
             embolden: true,
             ..plain_font.clone()
         });
-        assert!(bold.width > plain.width);
+        assert_eq!(bold.width, plain.width + 2);
         let italic = large(FontData {
             slant_degrees: 14.0,
             ..plain_font
