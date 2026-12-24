@@ -2,7 +2,11 @@ use crate::boxes::{Area, PlacedArea};
 use crate::document_layout::DocumentLayout;
 use crate::frame::PixelGrid;
 use crate::grid::Grid;
+use crate::paged::areas_on_paper;
 use crate::palette::Palette;
+use crate::places::Things;
+use crate::row_group::PlacedRow;
+use crate::sheet::Paper;
 use crate::units::layout_units;
 use scribe_core::style::{BorderLine, LineStyle};
 use scribe_core::{CellPlace, CellSide, ColorChoice, Id, Selection, TableCell, TableLook};
@@ -20,13 +24,32 @@ pub enum TableBorder {
     BelowRow { table: Id, row: usize },
 }
 
-pub(crate) struct ShownTable<'a> {
-    pub(crate) id: Id,
-    pub(crate) look: TableLook<'a>,
+#[derive(Clone, Debug)]
+pub(crate) enum RowsPlace {
+    Whole {
+        rows_top: f64,
+        x: f32,
+    },
+    Split {
+        first: usize,
+        rows: Vec<PlacedRow>,
+        inset: f32,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct PlacedRows {
+    pub(crate) table: Id,
     pub(crate) cells: Vec<TableCell>,
+    pub(crate) place: RowsPlace,
+}
+
+pub(crate) struct ShownTable<'a> {
+    look: TableLook<'a>,
     grid: &'a Grid,
     area: &'a Area,
-    rows_top: f64,
+    paper: Option<&'a Paper>,
+    rows: &'a PlacedRows,
 }
 
 struct Stretch {
@@ -35,18 +58,32 @@ struct Stretch {
 }
 
 impl ShownTable<'_> {
-    fn part(&self, rows: Range<usize>, columns: Range<usize>) -> PlacedArea {
+    fn part(&self, rows: Range<usize>, columns: Range<usize>) -> Vec<PlacedArea> {
         let left = self.grid.column_edge(columns.start, self.area);
-        let right = self.grid.column_edge(columns.end, self.area);
-        PlacedArea {
-            x: left,
-            top: self.rows_top + self.grid.row_edge(rows.start),
-            width: right - left,
-            height: self.grid.height_of(rows) as f32,
+        let width = self.grid.column_edge(columns.end, self.area) - left;
+        match &self.rows.place {
+            RowsPlace::Whole { rows_top, x } => vec![PlacedArea {
+                x: x + left,
+                top: rows_top + self.grid.row_edge(rows.start),
+                width,
+                height: self.grid.height_of(rows) as f32,
+            }],
+            RowsPlace::Split {
+                first,
+                rows: placed,
+                inset,
+            } => {
+                let row_at = |row: usize| placed.get(row.checked_sub(*first)?);
+                let ends = row_at(rows.start).zip(row_at(rows.end - 1));
+                let areas = self.paper.zip(ends).map(|(paper, (start, end))| {
+                    areas_on_paper(paper, (start.top, end.bottom), *inset, (left, width))
+                });
+                areas.unwrap_or_default()
+            }
         }
     }
 
-    pub(crate) fn area_of(&self, cell: &TableCell) -> PlacedArea {
+    fn areas_of(&self, cell: &TableCell) -> Vec<PlacedArea> {
         self.part(
             cell.place.row..cell.end_row(),
             cell.place.column..cell.end_column(),
@@ -86,12 +123,15 @@ impl ShownTable<'_> {
         let mut lines = Vec::new();
         for side in CellSide::ALL {
             for stretch in self.stretches(cell, side) {
-                let part = if side.is_horizontal() {
+                let parts = if side.is_horizontal() {
                     self.part(cell.place.row..cell.end_row(), stretch.range)
                 } else {
                     self.part(stretch.range, cell.place.column..cell.end_column())
                 };
-                lines.push((stretch.line, line_along(part, side, stretch.line, pixels)));
+                lines.extend(parts.into_iter().map(|part| {
+                    let area = line_along(part, side, stretch.line, pixels);
+                    (stretch.line, area)
+                }));
             }
         }
         lines
@@ -122,37 +162,17 @@ fn line_along(area: PlacedArea, side: CellSide, line: BorderLine, pixels: &Pixel
 }
 
 impl DocumentLayout {
-    pub(crate) fn visible_tables(&self) -> Vec<ShownTable<'_>> {
-        if self.sheet.paper().is_some() {
-            return Vec::new();
-        }
-        let margin = self.sheet.top_margin();
-        let top = self.top - margin;
-        let seen = self.blocks.seen_between(top, top + self.view_height);
-        seen.tables
-            .into_iter()
-            .filter_map(|table| {
-                let shown = self.shown_table(table.id, margin + table.rows_top)?;
-                Some(ShownTable {
-                    cells: table.cells,
-                    ..shown
-                })
-            })
-            .collect()
-    }
-
-    fn shown_table(&self, id: Id, rows_top: f64) -> Option<ShownTable<'_>> {
-        let grid = self.blocks.grid(id)?;
+    pub(crate) fn shown_table<'a>(&'a self, rows: &'a PlacedRows) -> Option<ShownTable<'a>> {
+        let grid = self.blocks.grid(rows.table)?;
         let table = grid.table.as_deref()?;
         Some(ShownTable {
-            id,
             look: self
                 .document
                 .table_look(table, self.settings.styles.tables()),
-            cells: Vec::new(),
             grid,
-            area: self.blocks.area_of(id)?,
-            rows_top,
+            area: self.blocks.area_of(rows.table)?,
+            paper: self.sheet.paper(),
+            rows,
         })
     }
 
@@ -167,45 +187,70 @@ impl DocumentLayout {
     }
 
     pub fn cell_areas(&self, cell: Id) -> Vec<Rectangle> {
-        self.areas_of_cell(cell).unwrap_or_default()
+        let rows = self.rows_around(cell);
+        let shown = rows.as_ref().and_then(|rows| self.shown_table(rows));
+        let areas = shown.map_or_else(Vec::new, |shown| {
+            let cells = shown.rows.cells.iter();
+            cells.flat_map(|cell| shown.areas_of(cell)).collect()
+        });
+        areas.iter().map(|area| area.seen_from(self.top)).collect()
     }
 
-    fn areas_of_cell(&self, cell: Id) -> Option<Vec<Rectangle>> {
+    fn rows_around(&self, cell: Id) -> Option<PlacedRows> {
         if self.sheet.paper().is_some() {
-            return None;
+            return self.rows_holding(cell);
         }
         let place = self.blocks.cell_frame(cell)?.cell;
         let table = self.blocks.parent_of(self.blocks.parent_of(cell)?)?;
         let above = self.blocks.top_of(table)? + f64::from(self.blocks.above(table));
-        let shown = self.shown_table(table, self.sheet.top_margin() + above)?;
-        Some(vec![shown.area_of(&place).seen_from(self.top)])
+        Some(PlacedRows {
+            table,
+            cells: vec![place],
+            place: RowsPlace::Whole {
+                rows_top: self.sheet.top_margin() + above,
+                x: 0.0,
+            },
+        })
     }
 
     pub fn table_border_at(&self, point: Point) -> Option<TableBorder> {
         let is_near = |one: f32, other: f32| (one - other).abs() <= BORDER_GRIP;
         let mut below = None;
         let mut after = None;
-        for shown in self.visible_tables() {
-            let table = shown.id;
-            for cell in &shown.cells {
-                let area = shown.area_of(cell).seen_from(self.top);
-                let is_beside = (area.y..=area.bottom()).contains(&point.y);
-                if is_beside && is_near(point.x, area.right()) {
-                    let column = cell.end_column() - 1;
-                    after = Some(TableBorder::AfterColumn { table, column });
-                }
-                let is_above = (area.x..=area.right()).contains(&point.x);
-                if is_above && is_near(point.y, area.bottom()) {
-                    let row = cell.end_row() - 1;
-                    below = Some(TableBorder::BelowRow { table, row });
+        let things = self.things_in_view().own;
+        for shown in things
+            .tables
+            .iter()
+            .filter_map(|rows| self.shown_table(rows))
+        {
+            let table = shown.rows.table;
+            for cell in &shown.rows.cells {
+                let areas = shown.areas_of(cell);
+                for (index, area) in areas.iter().enumerate() {
+                    let area = area.seen_from(self.top);
+                    let is_beside = (area.y..=area.bottom()).contains(&point.y);
+                    if is_beside && is_near(point.x, area.right()) {
+                        let column = cell.end_column() - 1;
+                        after = Some(TableBorder::AfterColumn { table, column });
+                    }
+                    let is_above = (area.x..=area.right()).contains(&point.x);
+                    let is_last = index + 1 == areas.len();
+                    if is_last && is_above && is_near(point.y, area.bottom()) {
+                        let row = cell.end_row() - 1;
+                        below = Some(TableBorder::BelowRow { table, row });
+                    }
                 }
             }
         }
         after.or(below)
     }
 
-    pub(crate) fn selected_cell_areas(&self, selection: Selection) -> Option<Vec<PlacedArea>> {
-        if self.sheet.paper().is_some() || !self.document.holds_selection(selection) {
+    pub(crate) fn selected_cell_areas(
+        &self,
+        things: &Things,
+        selection: Selection,
+    ) -> Option<Vec<PlacedArea>> {
+        if !self.document.holds_selection(selection) {
             return None;
         }
         let selected = self.document.selected_cells(selection);
@@ -214,9 +259,14 @@ impl DocumentLayout {
         }
         let ids: HashSet<Id> = selected.iter().map(|cell| cell.id).collect();
         let mut areas = Vec::new();
-        for shown in self.visible_tables() {
-            let cells = shown.cells.iter().filter(|cell| ids.contains(&cell.id));
-            areas.extend(cells.map(|cell| shown.area_of(cell)));
+        for shown in things
+            .tables
+            .iter()
+            .filter_map(|rows| self.shown_table(rows))
+        {
+            let cells = shown.rows.cells.iter();
+            let chosen = cells.filter(|cell| ids.contains(&cell.id));
+            areas.extend(chosen.flat_map(|cell| shown.areas_of(cell)));
         }
         Some(areas)
     }
@@ -229,13 +279,14 @@ impl DocumentLayout {
     ) -> Vec<(u32, Fill)> {
         let mut fills = Vec::new();
         for shown in tables {
-            let depth = self.blocks.depth_of(shown.id);
-            for cell in &shown.cells {
+            let depth = self.blocks.depth_of(shown.rows.table);
+            for cell in &shown.rows.cells {
                 if let Some(shading) = shown.look.shading_of(cell) {
-                    let area = shown.area_of(cell).seen_from(self.top);
-                    let area = pixels.area(area, self.top);
                     let color = palette.shading(shading);
-                    fills.push((depth, Fill { area, color }));
+                    fills.extend(shown.areas_of(cell).iter().map(|area| {
+                        let area = pixels.area(area.seen_from(self.top), self.top);
+                        (depth, Fill { area, color })
+                    }));
                 }
             }
         }
@@ -251,7 +302,7 @@ pub(crate) fn draw_borders(
     shows_guides: bool,
 ) {
     for shown in tables {
-        for cell in &shown.cells {
+        for cell in &shown.rows.cells {
             for (line, area) in shown.lines_around(cell, pixels) {
                 draw_border(frame, line, area, palette, shows_guides);
             }

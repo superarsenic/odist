@@ -1,5 +1,6 @@
 use crate::document_layout::DocumentLayout;
-use crate::flow::{Key, Part};
+use crate::flow::Part;
+use crate::places::Things;
 use crate::units::layout_units;
 use crate::written::{Room, text_look};
 use scribe_core::style::BoxEdge;
@@ -92,6 +93,10 @@ impl Framing {
             style,
         };
         (framing, inside)
+    }
+
+    pub(crate) fn sides(&self) -> (f32, f32) {
+        (self.left, self.width)
     }
 
     pub(crate) fn height_above_text(&self) -> f32 {
@@ -246,76 +251,80 @@ impl DocumentLayout {
                     && (area.y..area.bottom()).contains(&point.y)
             })
         };
-        let hit = self.visible_boxes().into_iter().find(is_hit)?;
+        let hit = self
+            .visible_boxes(&self.things_in_view().own)
+            .into_iter()
+            .find(is_hit)?;
         Some(hit.id)
     }
 
-    pub(crate) fn visible_boxes(&self) -> Vec<ShownBox<'_>> {
+    pub(crate) fn visible_boxes(&self, things: &Things) -> Vec<ShownBox<'_>> {
         let bottom = self.top + self.view_height;
         let is_visible =
             |area: &PlacedArea| area.top < bottom && area.top + f64::from(area.height) > self.top;
-        let mut boxes: Vec<(u32, ShownBox<'_>)> = self
-            .boxes_near_the_view()
-            .into_iter()
-            .filter_map(|id| Some((self.blocks.depth_of(id), self.shown_box(id)?)))
-            .filter(|(_, shown)| shown.areas.iter().any(is_visible))
+        let around = self.boxes_around_the_pages();
+        let around = around.into_iter().filter_map(|id| self.shown_box(id));
+        let inside = self.boxes_in(things).into_iter();
+        let mut boxes: Vec<ShownBox<'_>> = around
+            .chain(inside)
+            .filter(|shown| shown.areas.iter().any(is_visible))
             .collect();
-        boxes.sort_by_key(|(depth, _)| *depth);
-        boxes.into_iter().map(|(_, shown)| shown).collect()
+        boxes.sort_by_key(|shown| self.blocks.depth_of(shown.id));
+        boxes
     }
 
-    fn boxes_near_the_view(&self) -> Vec<Id> {
-        if let Some(flow) = self.blocks.flow() {
-            let mut found: Vec<Id> = Vec::new();
-            let mut add = |id: Id| {
-                if self.blocks.framing(id).is_some() && !found.contains(&id) {
-                    found.push(id);
-                }
-            };
-            let units = self.visible_pages().flat_map(|page| flow.units_on(page));
-            for (order, key) in units.filter_map(|index| flow.key(index)).enumerate() {
-                if order == 0 {
-                    self.blocks.ancestors(key.id).for_each(&mut add);
-                }
-                if key.part == Part::Start {
-                    add(key.id);
-                }
+    pub(crate) fn boxes_in(&self, things: &Things) -> Vec<ShownBox<'_>> {
+        let boxes = things.boxes.iter().filter_map(|placed| {
+            Some(ShownBox {
+                id: placed.id,
+                framing: self.blocks.framing(placed.id)?,
+                areas: placed.areas.clone(),
+            })
+        });
+        boxes.collect()
+    }
+
+    fn boxes_around_the_pages(&self) -> Vec<Id> {
+        let Some(flow) = self.blocks.flow() else {
+            return Vec::new();
+        };
+        let mut found: Vec<Id> = Vec::new();
+        let mut add = |id: Id| {
+            if self.blocks.framing(id).is_some() && !found.contains(&id) {
+                found.push(id);
             }
-            return found;
+        };
+        let units = self.visible_pages().flat_map(|page| flow.units_on(page));
+        for (order, key) in units.filter_map(|index| flow.key(index)).enumerate() {
+            if order == 0 {
+                self.blocks.ancestors(key.id).for_each(&mut add);
+            }
+            if key.part == Part::Start {
+                add(key.id);
+            }
         }
-        let margin = self.sheet.top_margin();
-        let bottom = self.top + self.view_height - margin;
-        self.blocks.seen_between(self.top - margin, bottom).boxes
+        found
     }
 
     fn shown_box(&self, id: Id) -> Option<ShownBox<'_>> {
         let framing = self.blocks.framing(id)?;
-        let (left, width) = (framing.left, framing.width);
-        let areas = if let (Some(paper), Some(flow)) = (self.sheet.paper(), self.blocks.flow()) {
-            let start = flow.position(Key {
-                id,
-                part: Part::Start,
-            })?;
-            let end = flow.end_of(start)? - 1;
-            let areas = flow.areas_between(start, end, paper.column_height());
-            let placed = areas.into_iter().map(|area| PlacedArea {
-                x: left + f32::from(area.column) * paper.column_stride(area.columns),
-                top: paper.text_top(area.page) + f64::from(area.y),
-                width,
-                height: area.height,
-            });
-            placed.collect()
+        let areas = if self.sheet.paper().is_some() {
+            self.paged_box_areas(id)?
         } else {
-            let above = self.blocks.above(id) - framing.height_above_text();
-            let top = self.sheet.top_margin() + self.blocks.top_of(id)? + f64::from(above);
-            let bottom_margin = BOX_MARGIN;
-            vec![PlacedArea {
-                x: left,
-                top,
-                width,
-                height: self.blocks.height_of(id) - above - bottom_margin,
-            }]
+            let top = self.sheet.top_margin() + self.blocks.top_of(id)?;
+            vec![self.box_area_at(id, top, 0.0)?]
         };
         Some(ShownBox { id, framing, areas })
+    }
+
+    pub(crate) fn box_area_at(&self, id: Id, top: f64, x: f32) -> Option<PlacedArea> {
+        let framing = self.blocks.framing(id)?;
+        let above = self.blocks.above(id) - framing.height_above_text();
+        Some(PlacedArea {
+            x: x + framing.left,
+            top: top + f64::from(above),
+            width: framing.width,
+            height: self.blocks.height_of(id) - above - BOX_MARGIN,
+        })
     }
 }

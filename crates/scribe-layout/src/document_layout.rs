@@ -147,6 +147,10 @@ impl DocumentLayout {
         self.blocks.flow().map_or(0, crate::flow::Flow::placed)
     }
 
+    pub fn cells_read(&self) -> u64 {
+        self.blocks.cells_read()
+    }
+
     pub fn rows_measured(&self) -> u64 {
         self.blocks.rows_measured()
     }
@@ -226,12 +230,10 @@ impl DocumentLayout {
     }
 
     pub(crate) fn lay_out_pages(&mut self, pages: RangeInclusive<u32>) -> bool {
-        let Some(flow) = self.blocks.flow() else {
-            return false;
-        };
-        let mut stale: Vec<(Id, usize)> = pages
-            .flat_map(|page| flow.on_page(page))
-            .map(|(index, leaf, _)| (leaf.id, index))
+        let things = self.things_on_pages(pages);
+        let pieces = things.own.pieces.iter().chain(&things.repeated.pieces);
+        let mut stale: Vec<(Id, usize)> = pieces
+            .map(|piece| (piece.id, piece.index))
             .filter(|(id, _)| self.blocks.is_stale(*id))
             .collect();
         stale.dedup();

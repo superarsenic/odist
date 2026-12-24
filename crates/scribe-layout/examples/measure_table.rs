@@ -1,7 +1,8 @@
 #![forbid(unsafe_code)]
 
 use scribe_core::{
-    Document, DocumentParts, Id, Node, NodeKind, Position, Selection, StyleSheet, Text, edit,
+    Document, DocumentParts, Id, Node, NodeKind, PageSetup, Position, Selection, StyleSheet, Text,
+    edit,
 };
 use scribe_layout::{
     Caret, CaretShape, Changes, DocumentLayout, FrameRequest, Overlays, Palette, Pool, Sheet,
@@ -29,6 +30,13 @@ impl Pool for AtOnce {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
+    println!("without pages");
+    measure(Sheet::endless(WIDTH))?;
+    println!("\nin pages");
+    measure(Sheet::pages(&PageSetup::default()))
+}
+
+fn measure(sheet: Sheet) -> Result<(), Box<dyn Error>> {
     let table = Node::container(NodeKind::Table);
     let table_id = table.id;
     let mut nodes = vec![table];
@@ -52,7 +60,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut layout = DocumentLayout::new(
         document,
         StyleSheet::default().resolved().clone(),
-        Sheet::endless(WIDTH),
+        sheet,
         VIEW,
         Typesetter::with_bundled_fonts(),
     );
@@ -80,12 +88,12 @@ fn type_letters(
     for (what, typed) in [("a letter", "x"), ("a line", "\u{2028}")] {
         let mut updating = Vec::with_capacity(ROUNDS);
         let mut framing = Vec::with_capacity(ROUNDS);
-        let mut most = (0, 0);
+        let mut most = [0; 4];
         for _ in 0..ROUNDS {
             let before = layout.document().clone();
             let transaction = edit::insert_text(&before, Selection::at(position), typed);
             let after = before.apply(&transaction)?;
-            let done = (layout.paragraphs_laid_out(), layout.rows_measured());
+            let done = counters(layout);
             let changes = Changes::of(&transaction);
             let started = Instant::now();
             layout.update(after, &changes);
@@ -94,19 +102,31 @@ fn type_letters(
             let started = Instant::now();
             draw(layout, Some(position))?;
             framing.push(started.elapsed());
-            most.0 = most.0.max(layout.paragraphs_laid_out() - done.0);
-            most.1 = most.1.max(layout.rows_measured() - done.1);
+            for (most, (now, before)) in most.iter_mut().zip(counters(layout).iter().zip(done)) {
+                *most = (*most).max(now - before);
+            }
             layout.update(before, &changes);
         }
         println!(
-            "{what} in the {name} row: layout {}, frame {}, at most {} paragraphs and {} rows",
+            "{what} in the {name} row: layout {}, frame {}, at most {} paragraphs, {} rows, {} cells read, {} items placed",
             summary(updating),
             summary(framing),
-            most.0,
-            most.1
+            most[0],
+            most[1],
+            most[2],
+            most[3]
         );
     }
     Ok(())
+}
+
+fn counters(layout: &DocumentLayout) -> [u64; 4] {
+    [
+        layout.paragraphs_laid_out(),
+        layout.rows_measured(),
+        layout.cells_read(),
+        layout.items_placed(),
+    ]
 }
 
 fn draw(layout: &DocumentLayout, position: Option<Position>) -> Result<(), String> {
