@@ -116,7 +116,9 @@ impl Document {
     }
 
     pub fn annotations(&self) -> impl Iterator<Item = &Arc<Annotation>> {
-        self.annotations.values()
+        let mut sorted: Vec<&Arc<Annotation>> = self.annotations.values().collect();
+        sorted.sort_by_key(|annotation| annotation.id);
+        sorted.into_iter()
     }
 
     pub fn details(&self) -> &Attributes {

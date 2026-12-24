@@ -1,0 +1,407 @@
+use super::removal::{Removal, removing_with_children, would_be_unfilled};
+use crate::text::merged;
+use crate::{
+    AnnotationSet, Attributes, CharOffset, Content, Document, Id, MarkRun, Marks, Node, NodeKind,
+    Operation, Place, Position, Selection, StyleRef, Text, Transaction, UndoGrouping, attribute,
+};
+use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+pub(super) struct Builder {
+    document: Document,
+    operations: Vec<Operation>,
+    selection: Selection,
+    has_failed: bool,
+}
+
+impl Builder {
+    pub(super) fn new(document: &Document, selection: Selection) -> Self {
+        Self {
+            document: document.clone(),
+            operations: Vec::new(),
+            selection,
+            has_failed: false,
+        }
+    }
+
+    pub(super) fn document(&self) -> &Document {
+        &self.document
+    }
+
+    pub(super) fn push(&mut self, operation: Operation) {
+        self.push_all(vec![operation]);
+    }
+
+    fn push_all(&mut self, operations: Vec<Operation>) {
+        if self.has_failed {
+            return;
+        }
+        match self.document.performing_all(&operations) {
+            Ok(changed) => {
+                self.document = changed;
+                self.operations.extend(operations);
+            }
+            Err(error) => {
+                debug_assert!(false, "{error}: {operations:?}");
+                self.has_failed = true;
+            }
+        }
+    }
+
+    pub(super) fn finish(self, grouping: UndoGrouping, caret: Position) -> Transaction {
+        self.selecting(grouping, Selection::at(caret))
+    }
+
+    pub(super) fn finish_keeping_selection(self) -> Transaction {
+        let selection = self.selection;
+        self.selecting(UndoGrouping::Separate, selection)
+    }
+
+    fn selecting(self, grouping: UndoGrouping, after: Selection) -> Transaction {
+        let (operations, after) = if self.has_failed {
+            (Vec::new(), self.selection)
+        } else {
+            (self.operations, after)
+        };
+        Transaction {
+            grouping,
+            selection_before: Some(self.selection),
+            selection_after: Some(after),
+            ..Transaction::new(operations)
+        }
+    }
+
+    pub(super) fn node(&self, id: Id) -> Option<Arc<Node>> {
+        self.document.node(id).cloned()
+    }
+
+    pub(super) fn insert_text(&mut self, at: Position, text: Text) {
+        if !text.is_empty() {
+            self.push(Operation::InsertText {
+                node: at.node,
+                offset: at.offset,
+                text,
+            });
+        }
+    }
+
+    pub(super) fn cut(&mut self, node: Id, from: CharOffset, to: CharOffset) {
+        let covered = self
+            .node(node)
+            .and_then(|node| node.text()?.slice(from, to))
+            .filter(|text| !text.is_empty());
+        if let Some(text) = covered {
+            self.push(Operation::DeleteText {
+                node,
+                offset: from,
+                text,
+            });
+        }
+    }
+
+    pub(super) fn change_marks(
+        &mut self,
+        node: Id,
+        from: CharOffset,
+        to: CharOffset,
+        change: impl Fn(&Marks) -> Marks,
+    ) {
+        let before = self
+            .node(node)
+            .and_then(|node| Some(node.text()?.runs_between(from, to)))
+            .unwrap_or_default();
+        let after = merged(before.iter().map(|run| MarkRun {
+            length: run.length,
+            marks: change(&run.marks),
+        }));
+        if after != before {
+            self.push(Operation::FormatText {
+                node,
+                offset: from,
+                from: before.into(),
+                to: after.into(),
+            });
+        }
+    }
+
+    pub(super) fn insert_nodes(&mut self, mut after: Option<Id>, nodes: Vec<Node>) {
+        let operations = nodes
+            .into_iter()
+            .map(|node| Operation::InsertNode {
+                after: after.replace(node.id),
+                node: Arc::new(node),
+            })
+            .collect();
+        self.push_all(operations);
+    }
+
+    pub(super) fn remove_node(&mut self, id: Id) {
+        if let (Some(node), Some(place)) = (self.node(id), self.document.place_of(id)) {
+            self.push(Operation::RemoveNode {
+                after: place.after,
+                node,
+            });
+        }
+    }
+
+    fn remove_blocks(&mut self, blocks: &[Id]) {
+        let mut predecessors: HashMap<Option<Id>, HashMap<Id, Id>> = HashMap::new();
+        let mut operations = Vec::with_capacity(blocks.len());
+        for id in blocks.iter().rev() {
+            let Some(node) = self.node(*id) else {
+                continue;
+            };
+            let known = predecessors.entry(node.parent).or_insert_with(|| {
+                let siblings = self.document.siblings(node.parent);
+                let following = siblings.iter().skip(1).copied();
+                following.zip(siblings.iter().copied()).collect()
+            });
+            operations.push(Operation::RemoveNode {
+                after: known.get(id).copied(),
+                node,
+            });
+        }
+        self.push_all(operations);
+    }
+
+    pub(super) fn move_node(&mut self, id: Id, to: Place) {
+        if let Some(from) = self.document.place_of(id).filter(|from| *from != to) {
+            self.push(Operation::MoveNode {
+                node: id,
+                from_parent: from.parent,
+                from_after: from.after,
+                to_parent: to.parent,
+                to_after: to.after,
+            });
+        }
+    }
+
+    pub(super) fn set_style(&mut self, id: Id, style: StyleRef) {
+        if let Some(node) = self.node(id).filter(|node| node.style != style) {
+            self.push(Operation::SetStyle {
+                node: id,
+                from: node.style,
+                to: style,
+            });
+        }
+    }
+
+    pub(super) fn set_attribute(&mut self, id: Id, name: &str, value: Option<Value>) {
+        let Some(node) = self.node(id) else {
+            return;
+        };
+        let before = node.attributes.get(name);
+        if before != value.as_ref() {
+            self.push(Operation::SetAttribute {
+                node: id,
+                name: name.into(),
+                from: before.cloned(),
+                to: value,
+            });
+        }
+    }
+
+    fn set_annotations(&mut self, id: Id, annotations: AnnotationSet) {
+        let changes = |node: &Arc<Node>| node.annotations != annotations;
+        if let Some(node) = self.node(id).filter(changes) {
+            self.push(Operation::SetNodeAnnotations {
+                node: id,
+                from: node.annotations.clone(),
+                to: annotations,
+            });
+        }
+    }
+
+    pub(super) fn add_annotations(&mut self, id: Id, added: &AnnotationSet) {
+        if let Some(node) = self.node(id) {
+            self.set_annotations(id, node.annotations.united_with(added));
+        }
+    }
+
+    pub(super) fn delete_selected(&mut self) -> Position {
+        let (start, end) = self.document.ordered(self.selection);
+        self.delete_range(start, end)
+    }
+
+    pub(super) fn delete_range(&mut self, start: Position, end: Position) -> Position {
+        if start.node == end.node {
+            self.cut(start.node, start.offset, end.offset);
+            return start;
+        }
+        let (Some(first), Some(last)) = (self.node(start.node), self.node(end.node)) else {
+            return start;
+        };
+        self.cut(first.id, start.offset, CharOffset(first.text_length()));
+        let between: Vec<Id> = self
+            .document
+            .blocks_after(first.id)
+            .map(|node| node.id)
+            .take_while(|id| *id != last.id)
+            .collect();
+        self.remove_whole(&between);
+        if may_join(&first, &last) {
+            self.append_and_remove(&last, end.offset, start);
+        } else {
+            self.cut(last.id, CharOffset(0), end.offset);
+        }
+        start
+    }
+
+    pub(super) fn merge(&mut self, into: Id, node: &Node) -> Position {
+        let length = self.node(into).map_or(0, |node| node.text_length());
+        let end = Position::new(into, length);
+        self.append_and_remove(node, CharOffset(0), end);
+        end
+    }
+
+    fn append_and_remove(&mut self, node: &Node, from: CharOffset, to: Position) {
+        let tail = text_after(node, from);
+        self.remove_node(node.id);
+        if !tail.is_empty() {
+            self.insert_text(to, tail);
+            self.add_annotations(to.node, &node.annotations);
+        }
+    }
+
+    pub(super) fn split(
+        &mut self,
+        at: Position,
+        is_followed_by_body: &dyn Fn(StyleRef) -> bool,
+    ) -> Position {
+        let Some(node) = self.node(at.node) else {
+            return at;
+        };
+        let tail = text_after(&node, at.offset);
+        self.cut(node.id, at.offset, CharOffset(node.text_length()));
+        let splits_text = !tail.is_empty();
+        let mut following = Node::paragraph(tail).inside(node.parent);
+        if splits_text || !is_followed_by_body(node.style) {
+            following.style = node.style;
+            following.attributes = attributes_of_the_next_paragraph(&node);
+        }
+        if splits_text {
+            following.annotations = node.annotations.clone();
+        }
+        let caret = Position::new(following.id, 0);
+        self.insert_nodes(Some(node.id), vec![following]);
+        caret
+    }
+
+    pub(super) fn beside_a_leaf(&mut self, caret: Position) -> Position {
+        let stands_on_a_leaf = self
+            .node(caret.node)
+            .is_some_and(|node| matches!(node.content, Content::Leaf));
+        if stands_on_a_leaf {
+            self.split(caret, &|_| true)
+        } else {
+            caret
+        }
+    }
+
+    pub(super) fn clear(&mut self, id: Id) {
+        let Some(node) = self.node(id) else {
+            return;
+        };
+        if node.kind != NodeKind::Paragraph {
+            self.insert_nodes(Some(id), vec![empty_paragraph(node.parent)]);
+            self.remove_node(id);
+            return;
+        }
+        self.cut(id, CharOffset(0), CharOffset(node.text_length()));
+        self.set_style(id, plain_style(&self.document, &node));
+        for name in layout_attributes() {
+            self.set_attribute(id, name, None);
+        }
+        self.set_annotations(id, AnnotationSet::default());
+    }
+
+    pub(super) fn remove_whole(&mut self, blocks: &[Id]) {
+        let removal = Removal::of(&self.document, blocks);
+        self.remove_blocks(&removal.removed);
+        for id in removal.cleared {
+            self.clear(id);
+        }
+        for id in removal.containers {
+            self.remove_container(id);
+        }
+    }
+
+    fn remove_container(&mut self, id: Id) {
+        let (Some(node), Some(place)) = (self.node(id), self.document.place_of(id)) else {
+            return;
+        };
+        let holder = place.parent.and_then(|parent| self.node(parent));
+        let mut after = place.after;
+        if holder.is_some_and(|holder| would_be_unfilled(&self.document, &holder, &node)) {
+            let filler = empty_paragraph(place.parent);
+            let filler_id = filler.id;
+            self.insert_nodes(after, vec![filler]);
+            after = Some(filler_id);
+        }
+        self.push_all(removing_with_children(&self.document, &node, after));
+    }
+
+    pub(super) fn ensure_trailing_paragraph(&mut self) {
+        let last = self
+            .document
+            .roots()
+            .iter()
+            .rev()
+            .filter_map(|id| self.document.node(*id))
+            .find(|node| node.kind != NodeKind::Notes);
+        let stays_reachable =
+            last.is_some_and(|node| !node.is_container() || node.kind == NodeKind::Callout);
+        if !stays_reachable {
+            let after = last.map(|node| node.id);
+            self.insert_nodes(after, vec![empty_paragraph(None)]);
+        }
+    }
+}
+
+fn empty_paragraph(parent: Option<Id>) -> Node {
+    Node::paragraph(Text::default()).inside(parent)
+}
+
+fn text_after(node: &Node, offset: CharOffset) -> Text {
+    node.text()
+        .and_then(|text| text.slice(offset, text.len()))
+        .unwrap_or_default()
+}
+
+pub(super) fn may_join(first: &Node, last: &Node) -> bool {
+    first.parent == last.parent
+        && first.kind == NodeKind::Paragraph
+        && last.kind == NodeKind::Paragraph
+}
+
+pub(super) fn plain_style(document: &Document, node: &Node) -> StyleRef {
+    let holder = node.parent.and_then(|parent| document.node(parent));
+    if holder.is_some_and(|holder| holder.kind == NodeKind::Footnote) {
+        StyleRef::Footnote
+    } else {
+        StyleRef::Body
+    }
+}
+
+fn layout_attributes() -> impl Iterator<Item = &'static str> {
+    attribute::PARAGRAPH_FORMAT.into_iter().chain([
+        attribute::ALIGNMENT,
+        attribute::COLUMNS,
+        attribute::LIST,
+        attribute::BREAK,
+    ])
+}
+
+fn attributes_of_the_next_paragraph(node: &Node) -> Attributes {
+    let list = node.list().map(|item| {
+        let following = item.following().to_attribute();
+        (attribute::LIST.to_owned(), following)
+    });
+    layout_attributes()
+        .filter(|name| !matches!(*name, attribute::LIST | attribute::BREAK))
+        .filter(|name| *name != attribute::ALIGNMENT || node.kind == NodeKind::Paragraph)
+        .filter_map(|name| Some((name.to_owned(), node.attributes.get(name)?.clone())))
+        .chain(list)
+        .collect()
+}

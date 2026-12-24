@@ -2,6 +2,7 @@ mod annotation;
 mod apply;
 mod attributes;
 mod document;
+pub mod edit;
 mod history;
 mod id;
 mod id_map;
