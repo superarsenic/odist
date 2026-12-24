@@ -14,3 +14,6 @@ icu_segmenter.workspace = true
 parley.workspace = true
 scribe-core.workspace = true
 scribe-scene.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
