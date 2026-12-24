@@ -256,8 +256,8 @@ impl Builder {
         }
     }
 
-    pub(super) fn remove_children(&mut self, id: Id) {
-        let siblings = self.document.siblings(Some(id));
+    pub(super) fn remove_children(&mut self, parent: Option<Id>) {
+        let siblings = self.document.siblings(parent);
         let mut operations = Vec::new();
         for (index, child) in siblings.iter().enumerate().rev() {
             if let Some(child) = self.document.node(*child) {

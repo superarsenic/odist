@@ -10,8 +10,10 @@ mod deleting;
 mod footnotes;
 mod formatting;
 mod fragment;
+mod lists;
 mod paragraphs;
 mod removal;
+mod replacing;
 mod settling;
 mod table_cells;
 mod table_converting;
@@ -35,7 +37,12 @@ pub use formatting::{
     set_style, set_text_columns, text_columns_of, toggle_look,
 };
 pub use fragment::{copy_fragment, copy_table_part, paste_fragment, paste_nested};
+pub use lists::{
+    can_change_list_level, change_list_level, is_list, remove_list, set_list_start,
+    start_typed_format, toggle_checked, toggle_list,
+};
 pub use paragraphs::{break_paragraph, is_followed_by_body, split_paragraph};
+pub use replacing::replace_document;
 pub use settling::settled;
 pub use table_cells::{duplicate_table_part, insert_table_part};
 pub use table_converting::{
