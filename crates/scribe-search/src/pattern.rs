@@ -375,6 +375,17 @@ mod tests {
             (r"(?>a+)b|c++", "aabcc", &["aab", "cc"]),
             (r"(?<=a{1,3})b", "aab", &["b"]),
             (r"\bdon\b", "don't", &["don"]),
+            (r"\U00000041", "A", &["A"]),
+            (r"\p{L}+", "да1", &["да"]),
+            (r"\w+", "да!", &["да"]),
+            (r"\d+", "a٣", &["٣"]),
+            (r"\V+", "a\u{2028}b", &["a", "b"]),
+            (r"(?x) a b # note", "ab", &["ab"]),
+            (r"a(?#note)b", "ab", &["ab"]),
+            (r"(?s)a.b", "a\u{2028}b", &["a\u{2028}b"]),
+            (r"\Aa|a\z", "aaa", &["a", "a"]),
+            (r"a\Z", "aa", &["a"]),
+            (r"a\Bb", "ab", &["ab"]),
         ];
         for (source, text, expected) in cases {
             assert_eq!(&matched(source, text), expected, "{source}");
@@ -389,7 +400,14 @@ mod tests {
         assert_eq!(matched("[[a-z]-[aeiou]]+", "abc"), ["abc"]);
         assert_eq!(matched(r"\N{DIGIT ONE}", "1"), [""; 0]);
         assert_eq!(matched("a{,2}b{", "aab{"), ["aab{"]);
+        assert_eq!(matched("[[:punct:]]+", "«!»"), ["!"]);
+        assert_eq!(matched("[[a-c]&[b]]+", "a&b"), ["a&b"]);
+        assert_eq!(matched("(?<=a+)b", "aab"), ["b"]);
+        assert_eq!(matched("(a)?(?(1)b|c)", "abc"), ["ab", "c"]);
         for source in [
+            r"(?=a)*",
+            r"\y",
+            r"(a)\10",
             r"\X",
             r"\cA",
             r"\0101",
