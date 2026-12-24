@@ -1,4 +1,4 @@
-use super::builder::{Builder, empty_paragraph, may_hold_tree};
+use super::builder::{Builder, empty_paragraph};
 use super::copying::Copying;
 use super::fragment::{paste_fragment, paste_notes};
 use super::settling::settled;
@@ -15,10 +15,7 @@ pub(super) fn paste_cells(
     source: &Table,
 ) -> Transaction {
     let builder = Builder::new(document, selection);
-    let table = document
-        .table_around(selection)
-        .filter(|table| cells_fit(document, table, fragment, source));
-    let Some(table) = table else {
+    let Some(table) = document.table_around(selection) else {
         return builder.finish_keeping_selection();
     };
     let mut pasting = Pasting::new(builder, table.id(), fragment, source);
@@ -61,9 +58,6 @@ pub fn insert_table_part(
         return paste_fragment(document, selection, part);
     };
     let mut builder = Builder::new(document, selection);
-    if !cells_fit(document, &table, part, &source) {
-        return builder.finish_keeping_selection();
-    }
     let selected = document.selected_area(&table, selection);
     let mut landing = caret_place(document, &table, selection);
     let mut start = CellPlace::default();
@@ -96,15 +90,6 @@ pub fn insert_table_part(
     });
     let transaction = finish_at_place(pasting.finish(), selection, table.id(), landing);
     settled(document, transaction)
-}
-
-fn cells_fit(document: &Document, table: &Table, fragment: &Document, source: &Table) -> bool {
-    let holder = table.cells().first().map(|cell| cell.id);
-    let mut pasted = source
-        .cells()
-        .iter()
-        .flat_map(|cell| fragment.siblings(Some(cell.id)));
-    pasted.all(|id| may_hold_tree(document, holder, fragment, *id))
 }
 
 fn repeated_to_fill(selected: CellArea, source: &Table) -> CellArea {
@@ -203,6 +188,7 @@ impl<'a> Pasting<'a> {
 
     fn fill(&mut self, target: Id, source: Option<Id>) {
         self.builder.remove_children(target);
+        self.builder.set_attribute(target, attribute::FORMULA, None);
         let Some(source) = source.and_then(|id| self.fragment.node(id)) else {
             let paragraph = empty_paragraph(Some(target));
             self.builder.insert_nodes(None, vec![paragraph]);
@@ -214,7 +200,9 @@ impl<'a> Pasting<'a> {
                     .set_attribute(target, name, Some(value.clone()));
             }
         }
-        self.copying.copy_all(source.children(), Some(target), None);
+        let document = self.builder.document();
+        self.copying
+            .copy_fitting(document, source.children(), Some(target), None);
         self.builder
             .push_all(std::mem::take(&mut self.copying.operations));
     }
