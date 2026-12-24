@@ -1,0 +1,15 @@
+[package]
+name = "scribe-render"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gpui.workspace = true
+swash.workspace = true
+parley.workspace = true
+scribe-scene.workspace = true

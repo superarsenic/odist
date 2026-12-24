@@ -11,3 +11,27 @@ This branch (`rust_rewrite`) is the rewrite in Rust with gpui, for Windows and L
 | [docs/parity.md](docs/parity.md) | Every feature it needs to match the C++ version, and its milestone |
 | [docs/stack.md](docs/stack.md) | Why Rust and not Odin, why these libraries, and the measurements behind it |
 | [docs/licensing.md](docs/licensing.md) | Licence policy and every dependency |
+
+## Building
+
+On Windows, with [rustup](https://rustup.rs) and the Visual Studio build tools:
+
+```powershell
+./check.ps1                         # format, lints and all tests
+./check.ps1 -Package scribe-core    # the same for one crate
+cargo run --package scribe-app
+```
+
+An older Rust that is installed without rustup ignores `rust-toolchain.toml`. If it comes first in `PATH`, call `%USERPROFILE%\.cargo\bin\cargo.exe`.
+
+For Linux, with Docker Desktop running. The source is mounted read-only and copied inside; the build stays in a Docker volume named after the folder.
+
+```powershell
+docker/linux.ps1 check              # format, licences, lints and all tests
+docker/linux.ps1 test -p scribe-core
+docker/linux.ps1 deny               # licences for Windows and Linux
+docker/linux.ps1 run                # opens the Linux app on the Windows desktop
+docker/linux.ps1 run -Display x11
+docker/linux.ps1 build              # release build in dist/linux/scribe
+docker/linux.ps1 shell
+```
