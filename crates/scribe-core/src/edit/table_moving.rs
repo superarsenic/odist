@@ -1,7 +1,9 @@
 use super::builder::Builder;
 use super::table_rows::{Side, caret_place};
 use crate::calculation::CellContent;
-use crate::{CellArea, CellPlace, Document, Id, Place, Selection, Table, TableCell, Transaction};
+use crate::{
+    CellArea, CellPlace, Document, Id, Place, Selection, Table, TableCell, Transaction, attribute,
+};
 use std::cmp::Ordering;
 use std::ops::Range;
 
@@ -79,11 +81,22 @@ pub fn move_table_rows(document: &Document, selection: Selection, side: Side) ->
     let selected = area.top..area.bottom + 1;
     let around = |rows| rows_around(&table, rows);
     if let Some(swap) = swap(selected, table.row_count(), side, around) {
+        let ids = |rows: &Range<usize>| rows.clone().filter_map(|row| table.row_id(row));
+        let header_of = |row| {
+            let row = document.node(row)?;
+            row.attributes.get(attribute::HEADER).cloned()
+        };
+        let places = ids(&swap.first).chain(ids(&swap.second)).map(header_of);
+        let headers: Vec<_> = places.collect();
+        let moved: Vec<Id> = ids(&swap.second).chain(ids(&swap.first)).collect();
         let mut after = table.row_id(swap.second.end - 1);
         for row in swap.first.filter_map(|row| table.row_id(row)) {
             let parent = Some(table.id());
             builder.move_node(row, Place { parent, after });
             after = Some(row);
+        }
+        for (row, header) in moved.into_iter().zip(headers) {
+            builder.set_attribute(row, attribute::HEADER, header);
         }
     }
     builder.finish_keeping_selection()
