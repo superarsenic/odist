@@ -17,6 +17,7 @@ pub const PALETTE: Palette = Palette {
     caret: Color::rgb(200, 0, 0),
     selection: Color::rgb(180, 200, 255),
     matches: Color::rgb(255, 230, 120),
+    line_numbers: Color::rgb(120, 120, 120),
 };
 
 thread_local! {
@@ -74,10 +75,14 @@ pub fn typesetter() -> Typesetter {
 }
 
 pub fn lay_out(document: &Document) -> DocumentLayout {
+    lay_out_on(document, Sheet::endless(WIDTH))
+}
+
+pub fn lay_out_on(document: &Document, sheet: Sheet) -> DocumentLayout {
     DocumentLayout::new(
         document.clone(),
         StyleSheet::default().resolved().clone(),
-        Sheet::endless(WIDTH),
+        sheet,
         VIEW,
         typesetter(),
     )

@@ -6,8 +6,8 @@ mod support;
 use proptest::prelude::*;
 use scribe_core::edit::{self, is_followed_by_body};
 use scribe_core::{
-    Alignment, Document, History, Id, LogEntry, Look, Node, NodeKind, Operation, Position,
-    Selection, StyleRef, Transaction,
+    Alignment, Document, History, Id, LogEntry, Look, Node, NodeKind, Operation, PageSetup,
+    Position, Selection, StyleRef, Transaction, attribute,
 };
 use scribe_layout::{Changes, DocumentLayout, Sheet};
 use std::sync::Arc;
@@ -26,9 +26,14 @@ enum Step {
     Redo,
     Scroll(i32),
     Resize(u16),
+    Pages(u8, bool),
+    Columns(u32, u32, u8),
+    Break(u32, usize),
+    KeepWithNext(u32, bool),
     Background,
 }
 
+const BREAKS: [Option<&str>; 4] = [None, Some("page"), Some("section"), Some("page-section")];
 const TYPED: [&str; 4] = ["x", "some more words ", "two\nlines", "שלום עולם "];
 
 fn steps() -> impl Strategy<Value = Vec<Step>> {
@@ -46,6 +51,10 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         1 => Just(Step::Redo),
         3 => (-900i32..900).prop_map(Step::Scroll),
         1 => (150u16..700).prop_map(Step::Resize),
+        2 => (0u8..5, any::<bool>()).prop_map(|(columns, turned)| Step::Pages(columns, turned)),
+        3 => (place(), 0u8..4).prop_map(|((a, b), columns)| Step::Columns(a, b, columns)),
+        2 => (any::<u32>(), 0..BREAKS.len()).prop_map(|(a, kind)| Step::Break(a, kind)),
+        2 => (any::<u32>(), any::<bool>()).prop_map(|(a, keeps)| Step::KeepWithNext(a, keeps)),
         2 => Just(Step::Background),
     ];
     proptest::collection::vec(step, 1..40)
@@ -130,6 +139,34 @@ fn transaction_of(document: &Document, step: Step) -> Option<Transaction> {
                 },
             ])
         }
+        Step::Columns(block, other, columns) => {
+            let selection = Selection {
+                anchor: place(document, block, 0),
+                caret: place(document, other, 0),
+            };
+            let columns = Some(columns).filter(|&columns| columns > 0);
+            edit::set_text_columns(document, selection, columns)
+        }
+        Step::Break(block, kind) => {
+            let item = document.path(place(document, block, 0).node)[0];
+            let former = document
+                .node(item)?
+                .attributes
+                .get(attribute::BREAK)
+                .cloned();
+            Transaction::new(vec![Operation::SetAttribute {
+                node: item,
+                name: attribute::BREAK.into(),
+                from: former,
+                to: BREAKS[kind].map(Into::into),
+            }])
+        }
+        Step::KeepWithNext(block, keeps) => edit::set_attribute(
+            document,
+            at(block, 0),
+            attribute::KEEP_WITH_NEXT,
+            Some(&keeps.into()),
+        ),
         Step::MoveIntoBox(block) => return moved_into_box(document, block),
         _ => return None,
     })
@@ -140,6 +177,18 @@ fn changes_of(entries: &[LogEntry]) -> Changes {
         .iter()
         .map(|entry| Changes::of(&entry.transaction))
         .collect()
+}
+
+fn sheet_of(step: Step) -> Option<Sheet> {
+    match step {
+        Step::Resize(width) => Some(Sheet::endless(f32::from(width))),
+        Step::Pages(columns, landscape) => Some(Sheet::pages(&PageSetup {
+            columns,
+            landscape,
+            ..PageSetup::default()
+        })),
+        _ => None,
+    }
 }
 
 fn take(history: &mut History, layout: &mut DocumentLayout, step: Step) {
@@ -159,7 +208,6 @@ fn take(history: &mut History, layout: &mut DocumentLayout, step: Step) {
     }
     match step {
         Step::Scroll(distance) => layout.scroll_by(f64::from(distance)),
-        Step::Resize(width) => layout.set_sheet(Sheet::endless(f32::from(width))),
         Step::Background => finish(layout),
         _ => {}
     }
@@ -178,27 +226,28 @@ fn places(layout: &mut DocumentLayout) -> Vec<(Id, i64)> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig { cases: 64, failure_persistence: None, ..ProptestConfig::default() })]
+    #![proptest_config(ProptestConfig { cases: 100, failure_persistence: None, ..ProptestConfig::default() })]
 
     #[test]
     fn a_layout_kept_up_to_date_equals_a_new_one(steps in steps()) {
         let document = chapter(1_200);
         let mut history = History::new(document.clone(), Id::generate(), Id::generate());
         let mut layout = lay_out(&document);
-        let mut width = WIDTH;
+        let mut sheet = Sheet::endless(WIDTH);
         for step in steps {
             take(&mut history, &mut layout, step);
-            if let Step::Resize(new) = step {
-                width = f32::from(new);
+            if let Some(new) = sheet_of(step) {
+                layout.set_sheet(new);
+                sheet = new;
             }
             let known = layout.document();
             prop_assert_eq!(known, history.document());
         }
         finish(&mut layout);
-        let mut fresh = lay_out(history.document());
-        fresh.set_sheet(Sheet::endless(width));
+        let mut fresh = lay_out_on(history.document(), sheet);
         finish(&mut fresh);
         prop_assert!((layout.content_height() - fresh.content_height()).abs() < 0.01);
+        prop_assert_eq!(layout.page_count(), fresh.page_count());
         prop_assert_eq!(places(&mut layout), places(&mut fresh));
         for top in [0.0, 500.0, 1_500.0] {
             layout.scroll_to(top);

@@ -1,17 +1,22 @@
 use crate::document_layout::DocumentLayout;
 use crate::palette::Palette;
+use crate::places::Shown;
 use crate::view::CARET_WIDTH;
-use crate::written::{PaintChoice, WrittenParagraph};
+use crate::written::PaintChoice;
 use scribe_core::{CharOffset, Id, Position, Selection};
-use scribe_scene::{Color, Fill, Frame, Layer, Point, Rectangle};
+use scribe_scene::{Color, Fill, Frame, Layer, LinePattern, PatternedLine, Point, Rectangle};
+use scribe_text::{Paint, ParagraphLayout};
 use std::cmp::Ordering;
 use std::ops::Range;
-use std::sync::Arc;
 
 const BLOCK_CARET_OPACITY: f32 = 0.45;
 const EMPTY_BLOCK_CARET: f32 = 0.5;
 const COMPOSITION_LINE_OFFSET: f32 = 2.0;
 const COMPOSITION_LINE_THICKNESS: f32 = 1.5;
+const SHADOW_OFFSET: f32 = 3.0;
+const SHADOW_SPREAD: f32 = 1.0;
+const SHADOW_OPACITY: f32 = 70.0 / 255.0;
+const LABEL_GAP: f32 = 10.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum CaretShape {
@@ -41,31 +46,6 @@ pub struct FrameRequest<'a> {
     pub scale: f32,
     pub palette: &'a Palette,
     pub overlays: Overlays<'a>,
-}
-
-pub(crate) struct Shown {
-    node: Id,
-    written: Arc<WrittenParagraph>,
-    pub(crate) text_top: f64,
-    lines: Range<usize>,
-}
-
-impl Shown {
-    pub(crate) fn rectangles(&self, range: Range<CharOffset>, continues: bool) -> Vec<Rectangle> {
-        let shown = self.written.shown_offset(range.start)..self.written.shown_offset(range.end);
-        self.lines
-            .clone()
-            .flat_map(|line| {
-                self.written
-                    .layout()
-                    .selection_on_line(line, shown.clone(), continues)
-            })
-            .map(|area| Rectangle {
-                x: area.x + self.written.left(),
-                ..area
-            })
-            .collect()
-    }
 }
 
 struct PixelGrid {
@@ -128,6 +108,8 @@ impl DocumentLayout {
             top: (f64::from(request.origin.y) * scale).round(),
             view_top: (self.top * scale).round(),
         };
+        self.draw_pages(&mut frame, &grid, request.palette);
+        self.draw_breaks(&mut frame, &grid, request.palette);
         let visible = self.visible();
         for shown in &visible {
             write_text(&mut frame, &grid, request.palette, shown);
@@ -141,29 +123,68 @@ impl DocumentLayout {
         frame
     }
 
-    pub(crate) fn visible(&self) -> Vec<Shown> {
-        let margin = self.sheet.top_margin();
-        let bottom = self.top + self.view_height;
-        let first = self.blocks.path_at(self.top - margin);
-        std::iter::successors(first, |path| self.blocks.following(path.clone()))
-            .take_while(|path| margin + self.blocks.top_at(path) < bottom)
-            .filter_map(|path| {
-                let node = self.blocks.leaf(&path)?;
-                let written = self.blocks.written(node)?.clone();
-                let text_top =
-                    margin + self.blocks.top_at(&path) + f64::from(written.space_before());
-                let lines = written.layout().lines();
-                let is_above = |y: f32, edge: f64| text_top + f64::from(y) <= edge;
-                let start = lines.partition_point(|line| is_above(line.bottom(), self.top));
-                let end = lines.partition_point(|line| text_top + f64::from(line.top) < bottom);
-                Some(Shown {
-                    node,
-                    lines: start..end.max(start),
-                    written,
-                    text_top,
-                })
-            })
-            .collect()
+    fn draw_pages(&self, frame: &mut Frame, grid: &PixelGrid, palette: &Palette) {
+        for page in self.visible_pages() {
+            let Some(area) = self.page_area(page) else {
+                continue;
+            };
+            let shadow = Rectangle::new(
+                area.x - SHADOW_SPREAD,
+                area.y + SHADOW_OFFSET - SHADOW_SPREAD,
+                area.width + 2.0 * SHADOW_SPREAD,
+                area.height + 2.0 * SHADOW_SPREAD,
+            );
+            let sheets = &mut frame.layer_mut(Layer::Sheets).fills;
+            sheets.push(Fill {
+                area: grid.area(shadow, self.top),
+                color: Color::BLACK.with_alpha(SHADOW_OPACITY),
+            });
+            sheets.push(Fill {
+                area: grid.area(area, self.top),
+                color: palette.page,
+            });
+            let number = self
+                .marginalia
+                .number(page)
+                .zip(self.page_number_area(page));
+            if let Some((number, area)) = number {
+                let origin = (area.x, self.top + f64::from(area.y));
+                write_label(
+                    frame,
+                    grid,
+                    Layer::PageNumbers,
+                    number,
+                    origin,
+                    palette.text,
+                );
+            }
+        }
+    }
+
+    fn draw_breaks(&self, frame: &mut Frame, grid: &PixelGrid, palette: &Palette) {
+        let color = palette.line_numbers;
+        for mark in self.visible_breaks() {
+            let gap = mark.label.as_ref().map(|label| {
+                let width = label.lines().first().map_or(0.0, |line| line.width);
+                let left = (mark.left + mark.right - width) / 2.0;
+                let top = mark.middle - f64::from(label.height()) / 2.0;
+                write_label(frame, grid, Layer::LineNumbers, label, (left, top), color);
+                (left - LABEL_GAP, left + width + LABEL_GAP)
+            });
+            let rules = match gap {
+                Some((start, end)) => [(mark.left, start), (end, mark.right)],
+                None => [(mark.left, mark.right), (mark.right, mark.right)],
+            };
+            for (from, to) in rules.into_iter().filter(|(from, to)| to > from) {
+                let rule = Rectangle::new(from, 0.0, to - from, 1.0);
+                let line = PatternedLine {
+                    area: grid.line(rule, mark.middle),
+                    color,
+                    pattern: LinePattern::Dashed,
+                };
+                frame.layer_mut(Layer::HiddenBorders).lines.push(line);
+            }
+        }
     }
 
     pub(crate) fn selected_in<'a>(
@@ -260,7 +281,7 @@ impl DocumentLayout {
                 let range = insertion.offset..insertion.end();
                 for area in layout.selection_on_line(index, range, false) {
                     let underline = Rectangle::new(
-                        area.x + shown.written.left(),
+                        area.x + shown.left,
                         baseline + COMPOSITION_LINE_OFFSET,
                         area.width,
                         COMPOSITION_LINE_THICKNESS,
@@ -284,13 +305,15 @@ impl DocumentLayout {
         let Some(caret) = request.overlays.caret else {
             return;
         };
-        let shown = visible
-            .iter()
-            .find(|shown| shown.node == caret.position.node);
+        let line = self.line_of_caret(caret.position);
+        let shown = visible.iter().find(|shown| {
+            shown.node == caret.position.node
+                && line.is_some_and(|line| shown.lines.contains(&line))
+        });
         let (Some(shown), Some(place)) = (shown, self.caret_in_text(caret.position)) else {
             return;
         };
-        let x = shown.written.left() + place.x;
+        let x = shown.left + place.x;
         let color = request.palette.caret;
         let fill = match caret.shape {
             CaretShape::Bar => {
@@ -332,7 +355,7 @@ fn character_end(shown: &Shown, offset: CharOffset) -> Option<f32> {
     } else {
         area.x
     };
-    Some(shown.written.left() + end)
+    Some(shown.left + end)
 }
 
 fn fill_ranges(
@@ -373,7 +396,7 @@ fn write_text(frame: &mut Frame, grid: &PixelGrid, palette: &Palette, shown: &Sh
     for index in shown.lines.clone() {
         let line = &layout.lines()[index];
         let in_paragraph = Point {
-            x: shown.written.left(),
+            x: shown.left,
             y: line.top,
         };
         let decorations = layout.decorations(index, in_paragraph, paint_of);
@@ -388,7 +411,7 @@ fn write_text(frame: &mut Frame, grid: &PixelGrid, palette: &Palette, shown: &Sh
         });
         frame.layer_mut(Layer::Underlines).fills.extend(strokes);
         let on_screen = Point {
-            x: grid.x(shown.written.left()),
+            x: grid.x(shown.left),
             y: 0.0,
         };
         let baseline = grid.baseline(shown.text_top + f64::from(line.baseline));
@@ -397,5 +420,30 @@ fn write_text(frame: &mut Frame, grid: &PixelGrid, palette: &Palette, shown: &Sh
             run.origin.y = baseline;
         }
         frame.layer_mut(Layer::Text).glyphs.extend(runs);
+    }
+}
+
+fn write_label(
+    frame: &mut Frame,
+    grid: &PixelGrid,
+    layer: Layer,
+    label: &ParagraphLayout,
+    (left, top): (f32, f64),
+    color: Color,
+) {
+    let paint_of = |_| Paint {
+        text: color,
+        highlight: None,
+    };
+    for (index, line) in label.lines().iter().enumerate() {
+        let origin = Point {
+            x: grid.x(left),
+            y: grid.baseline(top + f64::from(line.baseline)),
+        };
+        let mut runs = label.glyph_runs(index, origin, paint_of);
+        for run in &mut runs {
+            run.origin.y = origin.y;
+        }
+        frame.layer_mut(layer).glyphs.extend(runs);
     }
 }

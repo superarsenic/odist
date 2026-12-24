@@ -222,6 +222,10 @@ impl ResolvedStyles {
             })
     }
 
+    pub fn tables(&self) -> &TableStyles {
+        &self.tables
+    }
+
     pub fn table(&self, key: &str) -> &Arc<TableStyle> {
         self.tables.style(key)
     }

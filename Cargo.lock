@@ -5543,6 +5543,7 @@ dependencies = [
  "gpui-component",
  "gpui_platform",
  "scribe-render",
+ "serde_json",
 ]
 
 [[package]]

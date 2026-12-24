@@ -2,11 +2,11 @@ use crate::numbers::assert_followed;
 use crate::sample::{at, comment, everything, paragraph};
 use crate::settling::assert_settled;
 use proptest::prelude::*;
-use scribe_core::edit::{self, TextReplacement, is_followed_by_body};
+use scribe_core::edit::{self, Side, TextReplacement, is_followed_by_body};
 use scribe_core::{
     Alignment, Annotation, AnnotationRole, Bias, CharOffset, Document, History, Id, ListItem,
-    ListKind, Look, Marks, Numbers, Operation, Position, Selection, StyleRef, Transaction,
-    attribute,
+    ListKind, Look, Marks, NodeKind, Numbers, Operation, Position, Selection, StyleRef,
+    TableExtent, Transaction, attribute,
 };
 use std::sync::Arc;
 
@@ -28,7 +28,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 30 {
+    match kind % 37 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -62,6 +62,20 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
             edit::set_attribute(document, range, attribute::LIST, Some(&number))
         }
         23 | 24 => paste_copy(document, range, caret, choice),
+        35 | 36 => stretch_cell(document, caret, detail),
+        30 => edit::insert_table_row(document, caret, side_of(detail)),
+        31 => edit::insert_table_column(document, caret, side_of(detail)),
+        32 => edit::delete_table_rows(document, caret),
+        33 => edit::delete_table_columns(document, caret),
+        34 if document.node_count() < LARGE_DOCUMENT => {
+            let extent = if detail % 4 < 2 {
+                TableExtent::Row
+            } else {
+                TableExtent::Column
+            };
+            let part = edit::copy_table_part(document, range, extent);
+            edit::insert_table_part(document, caret, &part, extent, side_of(detail))
+        }
         _ => {
             let end = document.node(caret.caret.node).unwrap().text_length();
             let replacement = TextReplacement {
@@ -72,6 +86,30 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
             };
             edit::replace_text(document, range, &[replacement])
         }
+    }
+}
+
+fn stretch_cell(document: &Document, caret: Selection, detail: u32) -> Transaction {
+    let mut around = document.ancestors(caret.caret.node);
+    let cell = around.find(|node| node.kind == NodeKind::Cell);
+    let stretched = cell.map(|cell| Operation::SetAttribute {
+        node: cell.id,
+        name: attribute::ROW_SPAN.into(),
+        from: cell.attributes.get(attribute::ROW_SPAN).cloned(),
+        to: Some((detail % 3 + 2).into()),
+    });
+    let changes = stretched.filter(|operation| match operation {
+        Operation::SetAttribute { from, to, .. } => from != to,
+        _ => false,
+    });
+    Transaction::new(changes.into_iter().collect())
+}
+
+fn side_of(detail: u32) -> Side {
+    if detail.is_multiple_of(2) {
+        Side::Before
+    } else {
+        Side::After
     }
 }
 

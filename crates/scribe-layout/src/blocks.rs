@@ -1,7 +1,9 @@
 use crate::changes::{Changes, Extent};
+use crate::flow::{Flow, Item, Leaf, Lines, on_grid};
+use crate::sheet::Columns;
 use crate::stack::Stack;
-use crate::written::{Insertion, WrittenParagraph, estimated_height};
-use scribe_core::{Document, Id, Node, ResolvedStyles};
+use crate::written::{Insertion, Shape, WrittenParagraph};
+use scribe_core::{Document, Id, Node, ParagraphBreak, ResolvedStyles};
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
@@ -9,7 +11,8 @@ use std::sync::Arc;
 #[derive(Clone, Debug)]
 pub(crate) struct Settings {
     pub(crate) styles: Arc<ResolvedStyles>,
-    pub(crate) width: f32,
+    pub(crate) columns: Columns,
+    pub(crate) break_height: f32,
     pub(crate) epoch: u64,
 }
 
@@ -17,6 +20,7 @@ pub(crate) struct Settings {
 pub(crate) struct LaidOut {
     pub(crate) node: Arc<Node>,
     pub(crate) epoch: u64,
+    pub(crate) width: f32,
     pub(crate) written: Arc<WrittenParagraph>,
 }
 
@@ -31,6 +35,9 @@ struct Block {
     node: Arc<Node>,
     parent: Option<Id>,
     depth: u32,
+    shape: Shape,
+    columns: u8,
+    above: f32,
     height: f32,
     body: Body,
 }
@@ -51,6 +58,7 @@ pub(crate) struct Blocks {
     root: Stack,
     unsettled: BTreeSet<(Reverse<u32>, Option<Id>)>,
     stale: HashSet<Id>,
+    flow: Option<Flow>,
 }
 
 impl Blocks {
@@ -117,14 +125,33 @@ impl Blocks {
             return;
         }
         let replaced = stack.replace(children);
+        let first = replaced.added.start;
+        let after = replaced.added.end;
+        if parent.is_none()
+            && let Some(flow) = &mut self.flow
+        {
+            flow.splice(first..first + replaced.removed.len(), after - first);
+        }
         for index in replaced.added {
-            let height = self.adopt(document, children[index], parent, depth, settings);
+            let place = (parent, depth, index);
+            let height = self.adopt(document, children[index], place, settings);
             if let Some(stack) = self.stack_mut(parent) {
                 stack.set_height(index, height);
             }
         }
         for id in replaced.removed {
             self.forget(document, id);
+        }
+        match parent {
+            Some(parent) => self.touch(parent, usize::MAX),
+            None if first == 0 => {
+                for index in [0, after] {
+                    if let Some(&id) = children.get(index) {
+                        self.measure(id, index, settings);
+                    }
+                }
+            }
+            None => {}
         }
         self.unsettled.insert((Reverse(depth), parent));
     }
@@ -133,8 +160,7 @@ impl Blocks {
         &mut self,
         document: &Document,
         id: Id,
-        parent: Option<Id>,
-        depth: u32,
+        (parent, depth, index): (Option<Id>, u32, usize),
         settings: &Settings,
     ) -> f32 {
         let Some(node) = document.node(id) else {
@@ -147,23 +173,21 @@ impl Blocks {
             let body = if node.is_container() {
                 Body::Stack(Stack::default())
             } else {
-                self.stale.insert(id);
                 Body::Text(None)
-            };
-            let height = if node.is_container() {
-                0.0
-            } else {
-                estimated_height(&settings.styles, node, settings.width)
             };
             let block = Block {
                 node: node.clone(),
                 parent,
                 depth,
-                height,
+                shape: Shape::default(),
+                columns: 1,
+                above: 0.0,
+                height: 0.0,
                 body,
             };
             self.blocks.insert(id, block);
         }
+        self.measure(id, index, settings);
         if node.is_container() {
             self.read_children(document, Some(id), settings);
             self.lower_descendants(id, depth);
@@ -213,13 +237,87 @@ impl Blocks {
             return;
         }
         block.node = node.clone();
-        if let Body::Text(laid_out) = &block.body {
-            self.stale.insert(id);
-            if laid_out.is_none() {
-                let height = estimated_height(&settings.styles, node, settings.width);
-                self.set_height(id, height, usize::MAX);
-            }
+        self.measure(id, usize::MAX, settings);
+    }
+
+    fn measure(&mut self, id: Id, likely_index: usize, settings: &Settings) {
+        let Some(block) = self.blocks.get(&id) else {
+            return;
+        };
+        let outer = block.parent.and_then(|parent| self.blocks.get(&parent));
+        let usual = settings.columns.usual;
+        let shape = Shape::of(&settings.styles, &block.node, |own| match outer {
+            Some(outer) => outer.shape.width,
+            None => settings.columns.width(own.unwrap_or(usual)),
+        });
+        let has_new_width = block.shape.width != shape.width;
+        if let Some(block) = self.blocks.get_mut(&id) {
+            block.shape = shape;
+            block.columns = shape.own_columns.unwrap_or(usual);
         }
+        let above = match self.break_before(id) {
+            Some(_) => settings.break_height,
+            None => 0.0,
+        };
+        let Some(block) = self.blocks.get_mut(&id) else {
+            return;
+        };
+        block.above = above;
+        let (height, children) = match &block.body {
+            Body::Text(Some(laid_out)) => {
+                if has_new_width || !Arc::ptr_eq(&laid_out.node, &block.node) {
+                    self.stale.insert(id);
+                }
+                (laid_out.written.height(), Vec::new())
+            }
+            Body::Text(None) => {
+                self.stale.insert(id);
+                (shape.estimated_height(), Vec::new())
+            }
+            Body::Stack(stack) if has_new_width => {
+                (stack.height() as f32, stack.children().to_vec())
+            }
+            Body::Stack(stack) => (stack.height() as f32, Vec::new()),
+        };
+        self.set_height(id, above + height, likely_index);
+        self.touch(id, likely_index);
+        for (index, child) in children.into_iter().enumerate() {
+            self.measure(child, index, settings);
+        }
+    }
+
+    pub(crate) fn break_before(&self, item: Id) -> Option<ParagraphBreak> {
+        let block = self.blocks.get(&item)?;
+        if block.parent.is_some() || self.root.children().first() == Some(&item) {
+            return None;
+        }
+        let own = block.node.own_break();
+        if !block.shape.starts_page || own.is_some_and(ParagraphBreak::starts_page) {
+            return own;
+        }
+        Some(match own {
+            Some(_) => ParagraphBreak::PageSection,
+            None => ParagraphBreak::Page,
+        })
+    }
+
+    fn touch(&mut self, id: Id, likely_index: usize) {
+        if self.flow.is_none() {
+            return;
+        }
+        let item = self.item_index(id, likely_index);
+        if let (Some(flow), Some(index)) = (&mut self.flow, item) {
+            flow.touch(index);
+        }
+    }
+
+    pub(crate) fn item_index(&self, id: Id, likely_index: usize) -> Option<usize> {
+        let mut item = id;
+        while let Some(parent) = self.blocks.get(&item)?.parent {
+            item = parent;
+        }
+        let likely_index = if item == id { likely_index } else { usize::MAX };
+        self.root.index_of(item, likely_index)
     }
 
     pub(crate) fn mark_stale(&mut self, id: Id) {
@@ -229,18 +327,99 @@ impl Blocks {
     }
 
     pub(crate) fn mark_all_stale(&mut self, settings: &Settings) {
-        let texts: Vec<Id> = self.leaves().collect();
-        for (index, id) in texts.into_iter().enumerate() {
-            self.stale.insert(id);
-            let estimate = self
-                .blocks
-                .get(&id)
-                .filter(|block| matches!(block.body, Body::Text(None)))
-                .map(|block| estimated_height(&settings.styles, &block.node, settings.width));
-            if let Some(height) = estimate {
-                self.set_height(id, height, index);
+        self.stale = self.leaves().collect();
+        let items = self.root.children().to_vec();
+        self.measure_all(&items, settings);
+    }
+
+    fn measure_all(&mut self, blocks: &[Id], settings: &Settings) {
+        for (index, id) in blocks.iter().enumerate() {
+            self.measure(*id, index, settings);
+            let children = self.stack(Some(*id)).map(|stack| stack.children().to_vec());
+            if let Some(children) = children {
+                self.measure_all(&children, settings);
             }
         }
+    }
+
+    pub(crate) fn flow_in_pages(&mut self, in_pages: bool) {
+        self.flow = in_pages.then(|| {
+            let mut flow = Flow::default();
+            flow.splice(0..0, self.root.len());
+            flow
+        });
+    }
+
+    pub(crate) fn flow(&self) -> Option<&Flow> {
+        self.flow.as_ref()
+    }
+
+    pub(crate) fn touch_all_items(&mut self) {
+        if let Some(flow) = &mut self.flow {
+            flow.touch_everything();
+        }
+    }
+
+    pub(crate) fn settle_flow(&mut self, page_height: f32) {
+        let Some(mut flow) = self.flow.take() else {
+            return;
+        };
+        let touched: Vec<usize> = flow.touched().collect();
+        for index in touched {
+            if let Some(item) = self.item(index) {
+                flow.describe(index, item);
+            }
+        }
+        flow.settle(page_height);
+        self.flow = Some(flow);
+    }
+
+    fn item(&self, index: usize) -> Option<Item> {
+        let id = *self.root.children().get(index)?;
+        let block = self.blocks.get(&id)?;
+        let mut leaves = Vec::with_capacity(1);
+        self.collect_leaves(id, &mut leaves);
+        let is_group = matches!(block.body, Body::Stack(_));
+        Some(Item::new(
+            leaves,
+            block.columns,
+            self.break_before(id),
+            is_group,
+        ))
+    }
+
+    fn collect_leaves(&self, id: Id, leaves: &mut Vec<Leaf>) {
+        let Some(block) = self.blocks.get(&id) else {
+            return;
+        };
+        let shape = &block.shape;
+        let (before, after, lines) = match &block.body {
+            Body::Stack(stack) => {
+                for child in stack.children() {
+                    self.collect_leaves(*child, leaves);
+                }
+                return;
+            }
+            Body::Text(Some(laid_out)) => {
+                let written = &laid_out.written;
+                let layout = written.layout();
+                let tops = layout.lines().iter().map(|line| line.top);
+                let lines = Lines::of(tops, layout.height());
+                (written.space_before(), written.space_after(), lines)
+            }
+            Body::Text(None) => {
+                let lines = Lines::even(shape.lines, shape.line_height);
+                (shape.space_before, shape.space_after, lines)
+            }
+        };
+        leaves.push(Leaf {
+            id,
+            before: on_grid(before),
+            after: on_grid(after),
+            lines,
+            keeps_with_next: shape.keeps_with_next,
+            fragments: Vec::new(),
+        });
     }
 
     pub(crate) fn is_stale(&self, id: Id) -> bool {
@@ -256,13 +435,14 @@ impl Blocks {
         id: Id,
         likely_index: usize,
         settings: &Settings,
-        write: impl FnOnce(&Node) -> WrittenParagraph,
+        write: impl FnOnce(&Node, f32) -> WrittenParagraph,
     ) {
         if let Some(block) = self.blocks.get(&id) {
             let laid_out = LaidOut {
                 node: block.node.clone(),
                 epoch: settings.epoch,
-                written: Arc::new(write(&block.node)),
+                width: block.shape.width,
+                written: Arc::new(write(&block.node, block.shape.width)),
             };
             self.accept(id, likely_index, laid_out, settings);
         }
@@ -278,14 +458,17 @@ impl Blocks {
         let Some(block) = self.blocks.get_mut(&id) else {
             return false;
         };
-        let fits = laid_out.epoch == settings.epoch && Arc::ptr_eq(&laid_out.node, &block.node);
+        let fits = laid_out.epoch == settings.epoch
+            && laid_out.width == block.shape.width
+            && Arc::ptr_eq(&laid_out.node, &block.node);
         if !fits || !matches!(block.body, Body::Text(_)) {
             return false;
         }
-        let height = laid_out.written.height();
+        let height = block.above + laid_out.written.height();
         block.body = Body::Text(Some(laid_out));
         self.stale.remove(&id);
         self.set_height(id, height, likely_index);
+        self.touch(id, likely_index);
         true
     }
 
@@ -314,9 +497,22 @@ impl Blocks {
             stack.settle();
             let height = stack.height() as f32;
             if let Some(id) = id {
-                self.set_height(id, height, 0);
+                let above = self.above(id);
+                self.set_height(id, above + height, 0);
             }
         }
+    }
+
+    pub(crate) fn above(&self, id: Id) -> f32 {
+        self.blocks.get(&id).map_or(0.0, |block| block.above)
+    }
+
+    pub(crate) fn width_of(&self, id: Id) -> f32 {
+        self.blocks.get(&id).map_or(0.0, |block| block.shape.width)
+    }
+
+    pub(crate) fn items(&self) -> &Stack {
+        &self.root
     }
 
     fn stack(&self, id: Option<Id>) -> Option<&Stack> {
@@ -372,7 +568,10 @@ impl Blocks {
             let stack = self.stack(parent)?;
             top += stack.top(stack.index_of(current, usize::MAX)?);
             match parent {
-                Some(parent) => current = parent,
+                Some(parent) => {
+                    top += f64::from(self.above(parent));
+                    current = parent;
+                }
                 None => return Some(top),
             }
         }
@@ -404,8 +603,9 @@ impl Blocks {
                 index,
                 base,
             });
-            base += stack.top(index);
-            parent = Some(stack.children()[index]);
+            let child = stack.children()[index];
+            base += stack.top(index) + f64::from(self.above(child));
+            parent = Some(child);
         }
         (!steps.is_empty()).then_some(Path(steps))
     }
@@ -433,8 +633,9 @@ impl Blocks {
                 continue;
             }
             steps.push(Step { index, ..step });
-            let base = step.base + stack.top(index);
-            let below = Some(stack.children()[index]);
+            let child = stack.children()[index];
+            let base = step.base + stack.top(index) + f64::from(self.above(child));
+            let below = Some(child);
             let found = self.descend(steps, below, base, |stack, _| {
                 (stack.len() > 0).then_some(0)
             })?;
@@ -472,14 +673,8 @@ impl Path {
 pub(crate) fn written_by(
     typesetter: &mut scribe_text::Typesetter,
     settings: &Settings,
-    node: &Node,
+    (node, width): (&Node, f32),
     insertion: Option<Insertion>,
 ) -> WrittenParagraph {
-    WrittenParagraph::new(
-        typesetter,
-        &settings.styles,
-        node,
-        settings.width,
-        insertion,
-    )
+    WrittenParagraph::new(typesetter, &settings.styles, node, width, insertion)
 }

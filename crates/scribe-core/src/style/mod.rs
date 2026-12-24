@@ -15,7 +15,8 @@ pub use paragraph::{
     ParagraphStyles,
 };
 pub use resolved::{ResolvedBox, ResolvedStyles, StyleSheet, Styles};
+pub(crate) use table::number_up_to;
 pub use table::{
-    BorderLine, BuiltInTableStyle, LineStyle, PartLines, PartLook, Shading, TablePart, TableStyle,
-    TableStyles, built_in_table_styles,
+    BorderLine, BuiltInTableStyle, LineStyle, MAX_BORDER_WIDTH, PartLines, PartLook, Shading,
+    TablePart, TableStyle, TableStyles, built_in_table_styles,
 };

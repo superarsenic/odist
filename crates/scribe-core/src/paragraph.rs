@@ -25,6 +25,19 @@ pub mod attribute {
     pub const COLUMN_SPAN: &str = "colspan";
     pub const ROW_SPAN: &str = "rowspan";
     pub const COLUMN_WIDTHS: &str = "widths";
+    pub const ROW_HEIGHT: &str = "height";
+    pub const ROW_BREAKS: &str = "breaks";
+    pub const HEADER: &str = "header";
+    pub const FORMULA: &str = "formula";
+    pub const SHADING: &str = "shading";
+    pub const VERTICAL_ALIGNMENT: &str = "valign";
+    pub const TEXT_DIRECTION: &str = "direction";
+    pub const PADDING: &str = "padding";
+    pub const TABLE_BORDERS: &str = "borders";
+    pub const TABLE_ALIGNMENT: &str = "align";
+    pub const TABLE_INDENT: &str = "indent";
+    pub const TABLE_STYLE: &str = "style";
+    pub const SHOWN_PARTS: &str = "parts";
 
     pub const PARAGRAPH_FORMAT: [&str; 8] = [
         SPACE_BEFORE,

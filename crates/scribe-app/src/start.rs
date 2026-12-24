@@ -1,0 +1,31 @@
+use crate::assets::Assets;
+use crate::borders;
+use crate::theme::{PALETTES, Theme};
+use gpui::{App, Application, Result};
+use std::borrow::Cow;
+
+pub const FALLBACK_FONT: &str = "Noto Sans";
+
+const FALLBACK_FONT_FILES: [&[u8]; 2] = [
+    include_bytes!("../assets/fonts/NotoSans-Regular.ttf"),
+    include_bytes!("../assets/fonts/NotoSans-Bold.ttf"),
+];
+
+pub fn run(application: Application, open: impl FnOnce(&mut App) + 'static) {
+    application.with_assets(Assets).run(|cx| match prepare(cx) {
+        Ok(()) => open(cx),
+        Err(error) => {
+            eprintln!("scribe could not start: {error}");
+            cx.quit();
+        }
+    });
+}
+
+pub fn prepare(cx: &mut App) -> Result<()> {
+    let files = FALLBACK_FONT_FILES.map(Cow::Borrowed);
+    cx.text_system().add_fonts(files.into())?;
+    gpui_component::init(cx);
+    Theme::new(&PALETTES[0], true).apply(cx);
+    borders::bind_keys(cx);
+    Ok(())
+}

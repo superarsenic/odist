@@ -1,4 +1,15 @@
+mod support;
+
 use scribe_text::{BUNDLED_FIXED_WIDTH, BUNDLED_SERIF, FontSources, Fonts};
+use support::emoji_font::FAMILY_NAME;
+use support::fonts_with_emoji;
+
+#[test]
+fn an_emoji_font_joins_the_bundled_ones() {
+    let mut fonts = fonts_with_emoji();
+    assert!(fonts.has_family(FAMILY_NAME));
+    assert!(fonts.has_family(BUNDLED_SERIF));
+}
 
 #[test]
 fn only_bundled_fonts_are_listed_unless_system_fonts_are_wanted() {
@@ -7,7 +18,6 @@ fn only_bundled_fonts_are_listed_unless_system_fonts_are_wanted() {
         fonts.families(),
         [
             BUNDLED_FIXED_WIDTH,
-            "Noto Color Emoji",
             "Noto Naskh Arabic",
             BUNDLED_SERIF,
             "Noto Serif Hebrew",
