@@ -12,3 +12,6 @@ workspace = true
 icu_segmenter.workspace = true
 scribe-core.workspace = true
 scribe-search.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

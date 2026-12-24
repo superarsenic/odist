@@ -1,10 +1,27 @@
+mod brackets;
 mod command;
+mod engine;
+mod ex;
+mod finding;
+mod graphemes;
+mod headings;
+mod hints;
 mod host;
 mod keys;
+mod leader;
 mod mode;
+mod motions;
+mod objects;
+mod page;
+mod places;
+mod sentences;
+mod view;
+mod windows;
 mod words;
 
 pub use command::Direction;
-pub use host::ScreenPlace;
+pub use engine::Engine;
+pub use hints::Hint;
+pub use host::{Host, ScreenPlace, SearchQuery};
 pub use keys::{BACKSPACE, ENTER, ESCAPE, control, parse_keys};
 pub use mode::Mode;

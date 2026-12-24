@@ -1,0 +1,11 @@
+#![forbid(unsafe_code)]
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+mod commands;
+mod containers;
+mod host;
+mod motions;
+mod objects;
+mod places;
+mod random_keys;
+mod visual;
