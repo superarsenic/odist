@@ -30,6 +30,8 @@ pub enum StoreError {
     OtherDocument,
     #[error("the document changed, but its log does not say how")]
     ChangeWithoutLog,
+    #[error("the changes are safe on this computer, but the folder cannot be updated: {0}")]
+    NotPublished(String),
     #[error("the file cannot be reached: {0}")]
     Unreachable(String),
 }

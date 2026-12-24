@@ -3,10 +3,12 @@ use crate::loading::load;
 use crate::saved_rows::ChangedRows;
 use crate::saved_rows::SavedRows;
 use crate::saving::{Changes, write_assets};
+use crate::working_copy::{Leftover, Outgoing, Publication, Sent, WorkFolderLock, WorkingCopy};
 use crate::{StoreError, log};
 use rusqlite::{Connection, OptionalExtension, params};
 use scribe_core::{Document, EventRef, Id, LogEntry};
 use scribe_interchange::{Asset, assets_used_by};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -16,6 +18,8 @@ pub struct DocumentStore {
     rows: SavedRows,
     head: Option<EventRef>,
     set_aside: Vec<PathBuf>,
+    copy: Option<WorkingCopy>,
+    leftover: Leftover,
 }
 
 type Setting = (Vec<u8>, String, String);
@@ -70,6 +74,8 @@ impl DocumentStore {
             rows,
             head: None,
             set_aside,
+            copy: None,
+            leftover: Leftover::default(),
         })
     }
 
@@ -82,8 +88,98 @@ impl DocumentStore {
             saved: loaded.document,
             rows: loaded.rows,
             set_aside: Vec::new(),
+            copy: None,
+            leftover: Leftover::default(),
             database: Some(database),
         })
+    }
+
+    pub fn create_through_copy(
+        path: &Path,
+        work_folder: &Path,
+        document: &Document,
+        assets: &[Asset],
+    ) -> Result<Self, StoreError> {
+        let _lock = WorkFolderLock::take(work_folder)?;
+        let mut copy = WorkingCopy::for_new(path, work_folder)?;
+        let created = Self::create(copy.file(), document, assets).and_then(|mut store| {
+            copy.publish(store.database_mut()?)?;
+            Ok(store)
+        });
+        match created {
+            Ok(mut store) => {
+                store.copy = Some(copy);
+                Ok(store)
+            }
+            Err(error) => {
+                copy.remove().ok();
+                Err(error)
+            }
+        }
+    }
+
+    pub fn open_through_copy(path: &Path, work_folder: &Path) -> Result<Self, StoreError> {
+        let _lock = WorkFolderLock::take(work_folder)?;
+        let (mut copy, leftover) = WorkingCopy::prepare(path, work_folder)?;
+        let opened = Self::open(copy.file()).and_then(|store| {
+            copy.opened(store.database()?)?;
+            Ok(store)
+        });
+        match opened {
+            Ok(mut store) => {
+                store.copy = Some(copy);
+                store.leftover = leftover;
+                Ok(store)
+            }
+            Err(error) => {
+                if !leftover.is_still_unpublished {
+                    copy.remove().ok();
+                }
+                Err(error)
+            }
+        }
+    }
+
+    pub fn is_working_copy(&self) -> bool {
+        self.copy.is_some()
+    }
+
+    pub fn leftover(&self) -> &Leftover {
+        &self.leftover
+    }
+
+    pub fn has_unpublished_changes(&self) -> Result<bool, StoreError> {
+        match &self.copy {
+            Some(copy) => copy.has_unpublished_changes(self.database()?),
+            None => Ok(false),
+        }
+    }
+
+    pub fn publish(&mut self) -> Result<Publication, StoreError> {
+        match (&mut self.copy, &mut self.database) {
+            (Some(copy), Some(database)) => copy.publish(database),
+            _ => Ok(Publication::default()),
+        }
+    }
+
+    pub(crate) fn start_publishing(&mut self) -> Result<Option<Outgoing>, StoreError> {
+        match (&self.copy, &mut self.database) {
+            (Some(copy), Some(database)) => copy.start_publishing(database),
+            _ => Ok(None),
+        }
+    }
+
+    pub(crate) fn finish_publishing(&mut self, sent: Sent) -> Result<Publication, StoreError> {
+        let copy = self.copy.as_mut().ok_or(StoreError::Missing)?;
+        copy.finish_publishing(sent)
+    }
+
+    pub fn merge_problem(&self) -> Option<&StoreError> {
+        self.database.as_ref()?.merge_problem()
+    }
+
+    pub fn merge_again(&mut self) -> Result<(), StoreError> {
+        self.database_mut()?.merge_again()
     }
 
     pub fn document(&self) -> &Document {
@@ -109,12 +205,18 @@ impl DocumentStore {
     }
 
     pub fn is_read_only(&self) -> bool {
-        self.database.as_ref().is_none_or(Database::is_read_only)
+        let is_protected = self.copy.as_ref().is_some_and(WorkingCopy::is_protected);
+        is_protected || self.database.as_ref().is_none_or(Database::is_read_only)
     }
 
     fn database(&self) -> Result<&Database, StoreError> {
         let closed = || StoreError::Unreachable("the file is closed".to_owned());
         self.database.as_ref().ok_or_else(closed)
+    }
+
+    fn database_mut(&mut self) -> Result<&mut Database, StoreError> {
+        let closed = || StoreError::Unreachable("the file is closed".to_owned());
+        self.database.as_mut().ok_or_else(closed)
     }
 
     fn connection(&self) -> Result<&Connection, StoreError> {
@@ -147,6 +249,9 @@ impl DocumentStore {
     ) -> Result<(), StoreError> {
         if document.id() != self.saved.id() {
             return Err(StoreError::OtherDocument);
+        }
+        if self.is_read_only() {
+            return Err(StoreError::ReadOnly);
         }
         let changes = Changes {
             saved: &self.saved,
@@ -198,20 +303,59 @@ impl DocumentStore {
     }
 
     pub fn copy_without_history(&self, path: &Path) -> Result<(), StoreError> {
+        let settings = settings(self.connection()?)?;
         let used = assets_used_by(&self.saved).into_iter();
         let assets = used.filter_map(|id| self.asset(id).transpose());
         let assets: Vec<Asset> = assets.collect::<Result<_, _>>()?;
-        let settings = settings(self.connection()?)?;
-        Self::create_with(path, &self.saved, &assets, &settings)?.close()
+        Self::create_with(path, &self.saved, &assets, &settings)?
+            .close()
+            .map(|_| ())
     }
 
-    pub fn close(mut self) -> Result<(), StoreError> {
-        self.database.take().map_or(Ok(()), Database::close)
+    pub fn save_copy(
+        &self,
+        path: &Path,
+        document: &Document,
+        new_assets: &[Asset],
+    ) -> Result<Vec<String>, StoreError> {
+        let settings = self.connection().and_then(settings).unwrap_or_default();
+        let mut assets = new_assets.to_vec();
+        let known: HashSet<String> = new_assets.iter().map(Asset::id).collect();
+        let mut missing = Vec::new();
+        let used = assets_used_by(document).into_iter();
+        for id in used.filter(|id| !known.contains(*id)) {
+            match self.asset(id) {
+                Ok(Some(asset)) => assets.push(asset),
+                Ok(None) | Err(_) => missing.push(id.to_owned()),
+            }
+        }
+        Self::create_with(path, document, &assets, &settings)?.close()?;
+        Ok(missing)
+    }
+
+    pub fn close(mut self) -> Result<Publication, StoreError> {
+        self.finish()
+    }
+
+    fn finish(&mut self) -> Result<Publication, StoreError> {
+        let published = self.publish();
+        let Some(database) = self.database.take() else {
+            return published;
+        };
+        let Some(copy) = self.copy.take() else {
+            return database.close().and(published);
+        };
+        let lock = copy.file().parent().map(WorkFolderLock::take);
+        let closed = database.close();
+        if matches!(lock, Some(Ok(_))) && closed.is_ok() && published.is_ok() {
+            copy.remove().ok();
+        }
+        published
     }
 }
 
 impl Drop for DocumentStore {
     fn drop(&mut self) {
-        self.database.take().map(Database::close);
+        self.finish().ok();
     }
 }
