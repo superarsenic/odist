@@ -1,9 +1,10 @@
 use crate::formula::{
     CellNumber, CellReader, DecimalMark, Direction, Formula, FormulaError, FormulaValue, Read,
-    is_blank_text, number_in,
+    is_blank_text, significant,
 };
 use crate::id_map::IdMap;
 use crate::{CellArea, CellPlace, Document, Id, Table, TableCell};
+use std::cell::OnceCell;
 use std::collections::HashSet;
 
 const MOST_DECIMALS: usize = 10;
@@ -303,13 +304,22 @@ struct Evaluation<'a> {
     table: &'a Table,
     calculation: &'a Calculation,
     outcomes: Vec<Option<Outcome>>,
-    texts: IdMap<ReadText>,
+    contents: IdMap<CellContent>,
+    mark: OnceCell<DecimalMark>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum CellContent {
+    Blank,
+    Number(CellNumber),
+    Words,
 }
 
 #[derive(Clone, Copy)]
-struct ReadText {
-    number: Option<f64>,
-    is_blank: bool,
+enum ReadCell {
+    Blank,
+    Number(f64),
+    Words,
 }
 
 struct Reader<'a, 'b> {
@@ -318,23 +328,28 @@ struct Reader<'a, 'b> {
 }
 
 impl Evaluation<'_> {
-    fn read(&mut self, cell: Id) -> Result<ReadText, FormulaError> {
+    fn mark(&self) -> DecimalMark {
+        *self
+            .mark
+            .get_or_init(|| self.document.decimal_mark_of_table(self.table))
+    }
+
+    fn read(&mut self, cell: Id) -> Result<ReadCell, FormulaError> {
         if let Some(index) = self.calculation.indexes.get(&cell) {
             let outcome = self.outcomes.get(*index).copied().flatten();
             let value = outcome.unwrap_or(Err(FormulaError::Cycle))?;
-            return Ok(ReadText {
-                number: Some(value.number),
-                is_blank: false,
-            });
+            return Ok(ReadCell::Number(value.number));
         }
         let document = self.document;
-        Ok(*self.texts.entry(cell).or_insert_with(|| {
-            let text = document.text_of_cell(cell);
-            ReadText {
-                number: number_in(&text).map(|number| number.value),
-                is_blank: is_blank_text(&text),
-            }
-        }))
+        let content = *self
+            .contents
+            .entry(cell)
+            .or_insert_with(|| document.content_of_cell(cell));
+        Ok(match content {
+            CellContent::Blank => ReadCell::Blank,
+            CellContent::Number(number) => ReadCell::Number(number.value(|| self.mark())),
+            CellContent::Words => ReadCell::Words,
+        })
     }
 }
 
@@ -344,10 +359,10 @@ impl CellReader for Reader<'_, '_> {
         let read = self
             .evaluation
             .read(cell.ok_or(FormulaError::Reference)?.id)?;
-        match read.number {
-            Some(number) => Ok(number),
-            None if read.is_blank => Ok(0.0),
-            None => Err(FormulaError::Value),
+        match read {
+            ReadCell::Number(number) => Ok(number),
+            ReadCell::Blank => Ok(0.0),
+            ReadCell::Words => Err(FormulaError::Value),
         }
     }
 
@@ -362,30 +377,38 @@ impl CellReader for Reader<'_, '_> {
             if read.leaves_itself_out && cell.id == self.cell.id {
                 continue;
             }
-            numbers.extend(self.evaluation.read(cell.id)?.number);
+            if let ReadCell::Number(number) = self.evaluation.read(cell.id)? {
+                numbers.push(number);
+            }
         }
         Ok(numbers)
     }
 }
 
 impl Document {
-    pub(crate) fn text_of_cell(&self, cell: Id) -> String {
-        let texts = self.blocks_within(cell).map(|node| {
-            let text = node.text();
-            text.map(|text| text.as_str()).unwrap_or_default()
-        });
-        texts.collect::<Vec<&str>>().join(" ")
+    pub(crate) fn content_of_cell(&self, cell: Id) -> CellContent {
+        let texts = self.blocks_within(cell).filter_map(|node| node.text());
+        let mut filled = texts.filter(|text| !is_blank_text(text.as_str()));
+        match (filled.next(), filled.next()) {
+            (None, _) => CellContent::Blank,
+            (Some(only), None) => {
+                CellNumber::from_text(only.as_str()).map_or(CellContent::Words, CellContent::Number)
+            }
+            (Some(_), Some(_)) => CellContent::Words,
+        }
     }
 
     pub(crate) fn decimal_mark_of_cell(&self, cell: Id) -> Option<DecimalMark> {
-        let node = self.node(cell)?;
-        if node.formula().is_some() {
+        if self.node(cell)?.formula().is_some() {
             return None;
         }
-        number_in(&self.text_of_cell(cell)).and_then(|CellNumber { mark, .. }| mark)
+        match self.content_of_cell(cell) {
+            CellContent::Number(number) => number.mark(),
+            CellContent::Blank | CellContent::Words => None,
+        }
     }
 
-    fn decimal_mark_of_table(&self, table: &Table) -> DecimalMark {
+    pub(crate) fn decimal_mark_of_table(&self, table: &Table) -> DecimalMark {
         let marks = table.cells().iter();
         let mut marks = marks.filter_map(|cell| self.decimal_mark_of_cell(cell.id));
         match marks.next() {
@@ -412,10 +435,10 @@ impl Document {
             table,
             calculation,
             outcomes: vec![None; calculation.formulas.len()],
-            texts: IdMap::default(),
+            contents: IdMap::default(),
+            mark: OnceCell::new(),
         };
         let mut results = Vec::new();
-        let mut mark = None;
         for index in &calculation.order {
             let (Some(placed), Some(true)) = (calculation.formulas.get(*index), needed.get(*index))
             else {
@@ -434,11 +457,9 @@ impl Document {
             }
             if stale.get(*index) == Some(&true) {
                 let mut text = result_text(outcome);
-                if outcome.is_ok() && text.contains('.') {
-                    let mark = mark.get_or_insert_with(|| self.decimal_mark_of_table(table));
-                    if *mark == DecimalMark::Comma {
-                        text = text.replace('.', ",");
-                    }
+                let is_fractional = outcome.is_ok() && text.contains('.');
+                if is_fractional && evaluation.mark() == DecimalMark::Comma {
+                    text = text.replace('.', ",");
                 }
                 results.push((placed.cell.id, text));
             }
@@ -452,11 +473,15 @@ fn result_text(outcome: Outcome) -> String {
         Ok(value) => value,
         Err(error) => return error.text().to_owned(),
     };
-    if value.number.abs() >= LARGEST_PLAIN_NUMBER {
-        return scientific(value.number);
+    let number = match value.decimals {
+        Some(_) => value.number,
+        None => significant(value.number),
+    };
+    if number.abs() >= LARGEST_PLAIN_NUMBER {
+        return scientific(number);
     }
     let decimals = value.decimals.unwrap_or(MOST_DECIMALS);
-    let mut text = format!("{:.decimals$}", value.number);
+    let mut text = format!("{number:.decimals$}");
     if value.decimals.is_none() {
         text = text.trim_end_matches('0').trim_end_matches('.').to_owned();
     }

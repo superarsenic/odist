@@ -4,6 +4,7 @@ const DEEPEST_NESTING: usize = 60;
 const LONGEST_COLUMN_NAME: usize = 3;
 const LONGEST_ROW_NUMBER: usize = 5;
 const MOST_DECIMALS: f64 = 10.0;
+const SIGNIFICANT_DIGITS: usize = 15;
 const THOUSANDS_DIGITS: usize = 3;
 const BROKEN_REFERENCE: &str = "#REF!";
 
@@ -41,16 +42,79 @@ impl DecimalMark {
             Self::Comma => ',',
         }
     }
+
+    const fn other(self) -> Self {
+        match self {
+            Self::Point => Self::Comma,
+            Self::Comma => Self::Point,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct CellNumber {
-    pub(crate) value: f64,
-    pub(crate) mark: Option<DecimalMark>,
+    value: f64,
+    value_with_comma: Option<f64>,
+    mark: Option<DecimalMark>,
+}
+
+impl CellNumber {
+    pub(crate) fn from_text(text: &str) -> Option<Self> {
+        let is_around = |letter| is_blank(letter) || is_unit(letter);
+        let is_minus = |letter| matches!(letter, '-' | '\u{2212}');
+        let trimmed = text.trim_matches(is_around);
+        let bracketed = trimmed
+            .strip_prefix('(')
+            .and_then(|text| text.strip_suffix(')'));
+        let signed = bracketed.or_else(|| trimmed.strip_prefix(is_minus));
+        let digits = signed.unwrap_or(trimmed).trim_matches(is_around);
+        let number = Self::from_digits(digits)?;
+        Some(if signed.is_some() {
+            Self {
+                value: -number.value,
+                value_with_comma: number.value_with_comma.map(|value| -value),
+                ..number
+            }
+        } else {
+            number
+        })
+    }
+
+    fn from_digits(text: &str) -> Option<Self> {
+        let with_point = value_read_with(text, DecimalMark::Point);
+        let with_comma = value_read_with(text, DecimalMark::Comma);
+        let is_marked = text.trim_end_matches(['.', ',']).contains(['.', ',']);
+        let clearly = |mark: DecimalMark| is_marked.then_some(mark);
+        let (value, value_with_comma, mark) = match (with_point, with_comma) {
+            (Some(value), Some(other)) => (value, is_marked.then_some(other), None),
+            (Some(value), None) => (value, None, clearly(DecimalMark::Point)),
+            (None, Some(value)) => (value, None, clearly(DecimalMark::Comma)),
+            (None, None) => return None,
+        };
+        Some(Self {
+            value,
+            value_with_comma,
+            mark,
+        })
+    }
+
+    pub(crate) fn mark(self) -> Option<DecimalMark> {
+        self.mark
+    }
+
+    pub(crate) fn value(self, mark_of_table: impl FnOnce() -> DecimalMark) -> f64 {
+        self.value_with_comma
+            .filter(|_| mark_of_table() == DecimalMark::Comma)
+            .unwrap_or(self.value)
+    }
 }
 
 const fn is_blank(letter: char) -> bool {
-    matches!(letter, ' ' | '\t' | '\u{a0}' | '\u{202f}')
+    matches!(letter, '\t') || is_blank_between_groups(letter)
+}
+
+const fn is_blank_between_groups(letter: char) -> bool {
+    matches!(letter, ' ' | '\u{a0}' | '\u{202f}')
 }
 
 const fn is_unit(letter: char) -> bool {
@@ -61,43 +125,30 @@ pub(crate) fn is_blank_text(text: &str) -> bool {
     text.chars().all(is_blank)
 }
 
-pub(crate) fn number_in(text: &str) -> Option<CellNumber> {
-    let mut digits = String::new();
-    for letter in text.chars().filter(|c| !is_blank(*c) && !is_unit(*c)) {
-        match letter {
-            '\u{2212}' => digits.push('-'),
-            '-' | '.' | ',' | '0'..='9' => digits.push(letter),
-            _ => return None,
-        }
+fn value_read_with(text: &str, mark: DecimalMark) -> Option<f64> {
+    let (whole, fraction) = text.split_once(mark.letter()).unwrap_or((text, ""));
+    if !fraction.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
     }
-    let mark = decimal_mark_of(&digits);
-    let plain: String = digits
-        .chars()
-        .filter(|letter| *letter == mark.letter() || !matches!(letter, '.' | ','))
-        .map(|letter| if letter == ',' { '.' } else { letter })
-        .collect();
-    let value = plain.parse::<f64>().ok()?;
-    Some(CellNumber {
-        value,
-        mark: digits.contains(mark.letter()).then_some(mark),
-    })
+    let whole = if whole.is_empty() && !fraction.is_empty() {
+        String::from("0")
+    } else if whole.contains(mark.other().letter()) {
+        joined_groups(whole.split(mark.other().letter()))?
+    } else {
+        joined_groups(whole.split(is_blank_between_groups))?
+    };
+    format!("{whole}.{fraction}").parse().ok()
 }
 
-fn decimal_mark_of(digits: &str) -> DecimalMark {
-    match (digits.rfind('.'), digits.rfind(',')) {
-        (Some(point), Some(comma)) if comma > point => DecimalMark::Comma,
-        (None, Some(comma)) => {
-            let groups_thousands =
-                digits.matches(',').count() > 1 || digits.len() - comma - 1 == THOUSANDS_DIGITS;
-            if groups_thousands {
-                DecimalMark::Point
-            } else {
-                DecimalMark::Comma
-            }
-        }
-        (Some(_), None) if digits.matches('.').count() > 1 => DecimalMark::Comma,
-        _ => DecimalMark::Point,
-    }
+fn joined_groups<'a>(groups: impl Iterator<Item = &'a str>) -> Option<String> {
+    let groups: Vec<&str> = groups.collect();
+    let are_digits =
+        |group: &&str| !group.is_empty() && group.bytes().all(|byte| byte.is_ascii_digit());
+    let (first, later) = groups.split_first()?;
+    let starts_groups = first.len() <= THOUSANDS_DIGITS && !first.starts_with('0');
+    let are_groups = later.is_empty()
+        || (starts_groups && later.iter().all(|group| group.len() == THOUSANDS_DIGITS));
+    (groups.iter().all(are_digits) && are_groups).then(|| groups.concat())
 }
 
 impl CellPlace {
@@ -243,6 +294,11 @@ impl Function {
     }
 }
 
+pub(crate) fn significant(number: f64) -> f64 {
+    let digits = format!("{number:.precision$e}", precision = SIGNIFICANT_DIGITS - 1);
+    digits.parse().unwrap_or(number)
+}
+
 fn single(arguments: &[Vec<f64>], index: usize) -> Result<f64, FormulaError> {
     match arguments.get(index).map(Vec::as_slice) {
         None | Some([]) => Ok(0.0),
@@ -254,7 +310,7 @@ fn single(arguments: &[Vec<f64>], index: usize) -> Result<f64, FormulaError> {
 fn rounded(number: f64, decimals: f64) -> Result<FormulaValue, FormulaError> {
     let decimals = decimals.clamp(-MOST_DECIMALS, MOST_DECIMALS).trunc();
     let factor = 10_f64.powf(decimals);
-    let rounded = checked((number * factor).round() / factor)?;
+    let rounded = checked(significant(number * factor).round() / factor)?;
     Ok(FormulaValue {
         decimals: Some(decimals.max(0.0) as usize),
         ..rounded
@@ -642,26 +698,105 @@ fn moved_reference(reference: &Reference, before: &Table, after: &Table) -> Stri
 mod tests {
     use super::*;
 
-    fn number(text: &str) -> Option<(f64, Option<char>)> {
-        number_in(text).map(|number| (number.value, number.mark.map(DecimalMark::letter)))
+    fn number(text: &str) -> Option<(f64, Option<DecimalMark>)> {
+        let number = CellNumber::from_text(text)?;
+        assert_eq!(number.value_with_comma, None, "{text}");
+        Some((number.value, number.mark))
     }
 
     #[test]
     fn numbers_are_read_with_units_groups_and_both_decimal_marks() {
         let plain = |value| Some((value, None));
-        let point = |value| Some((value, Some('.')));
-        let comma = |value| Some((value, Some(',')));
-        assert_eq!(number("42"), plain(42.0));
-        assert_eq!(number(" 1\u{a0}200\u{202f}000 € "), plain(1_200_000.0));
-        assert_eq!(number("$1,200.50"), point(1200.5));
-        assert_eq!(number("1.200,50"), comma(1200.5));
-        assert_eq!(number("1,5"), comma(1.5));
-        assert_eq!(number("1,200"), plain(1200.0));
-        assert_eq!(number("1,200,000"), plain(1_200_000.0));
-        assert_eq!(number("1.200.000"), plain(1_200_000.0));
-        assert_eq!(number("\u{2212}3"), plain(-3.0));
-        assert_eq!(number("15%"), plain(15.0));
-        for text in ["", " ", "Price", "1-2", "-", ".", "1e5", "7 days"] {
+        let point = |value| Some((value, Some(DecimalMark::Point)));
+        let comma = |value| Some((value, Some(DecimalMark::Comma)));
+        let expected = [
+            ("42", plain(42.0)),
+            ("007", plain(7.0)),
+            (" 1\u{a0}200\u{202f}000 € ", plain(1_200_000.0)),
+            ("1 234 567", plain(1_234_567.0)),
+            ("$1,200.50", point(1200.5)),
+            ("1.200,50", comma(1200.5)),
+            ("1,5", comma(1.5)),
+            ("0,125", comma(0.125)),
+            ("1234,567", comma(1234.567)),
+            ("1 234,567", comma(1234.567)),
+            ("1234.567", point(1234.567)),
+            ("0.125", point(0.125)),
+            (".125", point(0.125)),
+            ("1,200,000", point(1_200_000.0)),
+            ("1.234.567", comma(1_234_567.0)),
+            ("15%", plain(15.0)),
+            ("5.", plain(5.0)),
+        ];
+        for (text, read) in expected {
+            assert_eq!(number(text), read, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_single_group_of_three_digits_can_be_read_in_two_ways() {
+        for (text, value, value_with_comma) in
+            [("1,234", 1234.0, 1.234), ("-12.500", -12.5, -12500.0)]
+        {
+            let expected = CellNumber {
+                value,
+                value_with_comma: Some(value_with_comma),
+                mark: None,
+            };
+            assert_eq!(CellNumber::from_text(text), Some(expected));
+        }
+    }
+
+    #[test]
+    fn a_number_is_negative_with_a_sign_before_it_or_in_brackets() {
+        let negative = [
+            "-3",
+            "\u{2212}3",
+            "- 3",
+            "$-3",
+            "-$3",
+            "€ -3",
+            "(3)",
+            "($3)",
+            "$(3)",
+            "(3) €",
+        ];
+        for text in negative {
+            assert_eq!(number(text), Some((-3.0, None)), "{text}");
+        }
+        for text in ["3-", "--3", "-(3)", "(-3)", "(3", "3)", "()", "1-2", "-$-3"] {
+            assert_eq!(number(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn dates_loose_digits_and_words_are_no_numbers() {
+        let texts = [
+            "",
+            " ",
+            "Price",
+            "-",
+            ".",
+            ",",
+            "$",
+            "1e5",
+            "7 days",
+            "24.12.2026",
+            "12 24",
+            "1 2",
+            "1234 567",
+            "0 123",
+            "1 234.567,8",
+            "1,23,456",
+            "1.5.2",
+            "1,,234",
+            "1  234",
+            "1\t234",
+            "3 $ 4",
+            "inf",
+            "nan",
+        ];
+        for text in texts {
             assert_eq!(number(text), None, "{text}");
         }
     }
