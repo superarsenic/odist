@@ -1,0 +1,49 @@
+use super::annotating::{released_annotations, remove_lost_records};
+use super::builder::Builder;
+use super::footnotes::{changes_footnotes, settle_footnotes};
+use crate::{Bias, Document, Operation, Position, Selection, Transaction};
+
+pub fn settled(document: &Document, mut transaction: Transaction) -> Transaction {
+    let touches_footnotes = transaction
+        .operations
+        .iter()
+        .any(|operation| changes_footnotes(document, operation));
+    let may_lose_records = !released_annotations(&transaction.operations).is_empty();
+    if !touches_footnotes && !may_lose_records {
+        return transaction;
+    }
+    let Ok(changed) = document.performing_all(&transaction.operations) else {
+        return transaction;
+    };
+    let already_done = transaction.operations.len();
+    let mut builder = Builder::continuing(changed, transaction.operations.clone());
+    if touches_footnotes {
+        settle_footnotes(&mut builder);
+    }
+    let released = released_annotations(builder.operations());
+    remove_lost_records(&mut builder, released);
+    let Some((settled, operations)) = builder.into_parts() else {
+        return transaction;
+    };
+    let added = operations.get(already_done..).unwrap_or_default();
+    transaction.selection_after = transaction.selection_after.map(|selection| Selection {
+        anchor: followed(&settled, added, selection.anchor),
+        caret: followed(&settled, added, selection.caret),
+    });
+    transaction.operations = operations;
+    transaction
+}
+
+fn followed(document: &Document, operations: &[Operation], position: Position) -> Position {
+    operations
+        .iter()
+        .try_fold(position, |position, operation| {
+            operation.map_position(position, Bias::After)
+        })
+        .filter(|position| document.holds_position(*position))
+        .or_else(|| {
+            let last = document.last_body_block()?;
+            Some(Position::new(last.id, last.text_length()))
+        })
+        .unwrap_or(position)
+}

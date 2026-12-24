@@ -7,5 +7,6 @@ mod operation;
 mod page;
 mod random_edit;
 mod sample;
+mod settling;
 mod structure;
 mod walk;

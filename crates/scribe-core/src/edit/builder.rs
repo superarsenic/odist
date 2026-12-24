@@ -25,6 +25,36 @@ impl Builder {
         }
     }
 
+    pub(super) fn continuing(document: Document, operations: Vec<Operation>) -> Self {
+        Self {
+            document,
+            operations,
+            selection: Selection::at(Position::new(Id::NIL, 0)),
+            has_failed: false,
+        }
+    }
+
+    pub(super) fn into_parts(self) -> Option<(Document, Vec<Operation>)> {
+        (!self.has_failed).then_some((self.document, self.operations))
+    }
+
+    pub(super) fn operations(&self) -> &[Operation] {
+        &self.operations
+    }
+
+    pub(super) fn changed_nodes(&self) -> impl Iterator<Item = Id> {
+        self.operations
+            .iter()
+            .filter_map(|operation| match operation {
+                Operation::InsertText { node, .. }
+                | Operation::DeleteText { node, .. }
+                | Operation::FormatText { node, .. }
+                | Operation::SetNodeAnnotations { node, .. } => Some(*node),
+                Operation::InsertNode { node, .. } => Some(node.id),
+                _ => None,
+            })
+    }
+
     pub(super) fn document(&self) -> &Document {
         &self.document
     }
@@ -33,7 +63,7 @@ impl Builder {
         self.push_all(vec![operation]);
     }
 
-    fn push_all(&mut self, operations: Vec<Operation>) {
+    pub(super) fn push_all(&mut self, operations: Vec<Operation>) {
         if self.has_failed {
             return;
         }

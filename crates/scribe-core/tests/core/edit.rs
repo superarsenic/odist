@@ -1,5 +1,5 @@
 use crate::page::Page;
-use crate::sample::{build, container, custom, everything, image, paragraph};
+use crate::sample::{build, container, custom, everything, image, marked, paragraph};
 use scribe_core::edit::{self, TextReplacement, is_followed_by_body};
 use scribe_core::{
     Alignment, AnnotationMark, AnnotationRole, AnnotationSet, CharOffset, Document, Id, LINE_BREAK,
@@ -92,10 +92,6 @@ fn boxes(page: &Page) -> Vec<bool> {
 
 fn container_count(page: &Page) -> usize {
     page.document.node_count() - page.document.block_count()
-}
-
-fn marked(text: &str, marks: Marks) -> Node {
-    Node::paragraph(Text::marked(text, marks))
 }
 
 fn linked() -> Page {
