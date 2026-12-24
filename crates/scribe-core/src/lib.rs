@@ -4,6 +4,7 @@ mod attributes;
 mod calculation;
 mod document;
 pub mod edit;
+pub mod encoding;
 mod footnote;
 mod formula;
 mod history;
