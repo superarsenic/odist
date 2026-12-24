@@ -14,6 +14,7 @@ mod operation;
 mod order;
 mod paragraph;
 mod structure;
+mod table;
 mod text;
 mod transaction;
 mod walk;
@@ -32,6 +33,7 @@ pub use paragraph::{
     Alignment, LIST_LEVEL_COUNT, ListItem, ListKind, MAX_TEXT_COLUMNS, ParagraphBreak, attribute,
 };
 pub use structure::{MAX_CONTAINER_DEPTH, MAX_TABLE_DEPTH, StructureError};
+pub use table::{CellArea, CellPlace, MAX_TABLE_SPAN, Table, TableCell, TableExtent};
 pub use text::{LINE_BREAK, MarkRun, OBJECT_CHARACTER, Text};
 pub use transaction::{EventRef, Origin, Selection, Transaction, UndoGrouping};
 pub use walk::{Blocks, Place, Span};

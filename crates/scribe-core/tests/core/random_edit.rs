@@ -8,6 +8,8 @@ use scribe_core::{
 };
 use std::sync::Arc;
 
+const LARGE_DOCUMENT: usize = 300;
+
 type Choice = [u32; 6];
 
 fn position(document: &Document, block: u32, offset: u32) -> Position {
@@ -24,7 +26,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 24 {
+    match kind % 26 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -50,6 +52,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         18..=20 => edit::insert_footnote(document, range, &Marks::default()),
         21 => edit::annotate(document, range, &comment(), AnnotationRole::Range),
         22 => reply_to_any(document, detail),
+        23 | 24 => paste_copy(document, range, caret, choice),
         _ => {
             let end = document.node(caret.caret.node).unwrap().text_length();
             let replacement = TextReplacement {
@@ -61,6 +64,30 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
             edit::replace_text(document, range, &[replacement])
         }
     }
+}
+
+fn paste_copy(
+    document: &Document,
+    copied: Selection,
+    caret: Selection,
+    choice: Choice,
+) -> Transaction {
+    let fragment = edit::copy_fragment(document, copied);
+    assert_eq!(fragment.validate(), Ok(()));
+    assert_eq!(fragment.annotations().count(), 0);
+    if document.node_count() > LARGE_DOCUMENT {
+        return Transaction::new(Vec::new());
+    }
+    let elsewhere = Selection {
+        anchor: position(document, choice[5], choice[5] / 7),
+        caret: position(document, choice[5] / 3, choice[1]),
+    };
+    let target = if choice[5].is_multiple_of(2) {
+        caret
+    } else {
+        elsewhere
+    };
+    edit::paste_fragment(document, target, &fragment)
 }
 
 fn reply_to_any(document: &Document, detail: u32) -> Transaction {

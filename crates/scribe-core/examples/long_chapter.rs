@@ -56,6 +56,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     report("deleting 5,000 paragraphs", SLOW, &document, |document| {
         edit::delete_selection(document, half)
     })?;
+    let fragment = edit::copy_fragment(&document, half);
+    report("pasting 5,000 paragraphs", SLOW, &document, |document| {
+        edit::paste_fragment(document, caret, &fragment)
+    })?;
+    let mut copies = Vec::with_capacity(SLOW);
+    for _ in 0..SLOW {
+        let start = Instant::now();
+        let copy = edit::copy_fragment(&document, half);
+        copies.push(start.elapsed());
+        copy.block_at(SELECTED).ok_or("the copy is too short")?;
+    }
+    println!("copying 5,000 paragraphs: {}", summary(copies));
     report("deleting the chapter", SLOW, &document, |document| {
         edit::delete_selection(document, everything)
     })?;

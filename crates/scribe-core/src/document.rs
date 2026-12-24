@@ -1,5 +1,6 @@
 use crate::id_map::SharedIdMap;
 use crate::order::BlockOrder;
+use crate::table::KnownTables;
 use crate::{Annotation, Attributes, Content, Id, Node, StructureError, Text};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
@@ -12,6 +13,7 @@ pub struct Document {
     pub(crate) annotations: SharedIdMap<Annotation>,
     pub(crate) details: Attributes,
     pub(crate) order: Arc<OnceLock<BlockOrder>>,
+    pub(crate) tables: Arc<KnownTables>,
 }
 
 #[derive(Clone, Debug)]
@@ -52,6 +54,7 @@ impl Document {
             annotations: SharedIdMap::default(),
             details: Attributes::default(),
             order: Arc::default(),
+            tables: Arc::default(),
         }
     }
 

@@ -250,8 +250,19 @@ impl Builder {
     }
 
     pub(super) fn delete_selected(&mut self) -> Position {
-        let (start, end) = self.document.ordered(self.selection);
-        self.delete_range(start, end)
+        let cells = self.document.selected_cells(self.selection);
+        let Some(front) = cells.first().map(|cell| cell.id) else {
+            let (start, end) = self.document.ordered(self.selection);
+            return self.delete_range(start, end);
+        };
+        for cell in &cells {
+            let held = self.document.blocks_within(cell.id);
+            let blocks: Vec<Id> = held.map(|node| node.id).collect();
+            self.remove_whole(&blocks);
+        }
+        self.document
+            .first_block_within(front)
+            .map_or(self.selection.caret, |node| Position::new(node.id, 0))
     }
 
     pub(super) fn delete_range(&mut self, start: Position, end: Position) -> Position {
@@ -327,6 +338,30 @@ impl Builder {
         } else {
             caret
         }
+    }
+
+    pub(super) fn adopt_look(&mut self, id: Id, source: &Node) {
+        let stands_in_the_flow = self.node(id).is_some_and(|node| node.parent.is_none());
+        self.set_style(id, source.style);
+        for name in layout_attributes().filter(|name| *name != attribute::BREAK) {
+            self.set_attribute(id, name, source.attributes.get(name).cloned());
+        }
+        self.add_annotations(id, &source.annotations);
+        let own_break = source.attributes.get(attribute::BREAK).cloned();
+        if stands_in_the_flow && own_break.is_some() {
+            self.set_attribute(id, attribute::BREAK, own_break);
+        }
+    }
+
+    pub(super) fn notes_or_new(&mut self) -> Id {
+        if let Some(notes) = self.document.notes() {
+            return notes.id;
+        }
+        let notes = Node::container(NodeKind::Notes);
+        let id = notes.id;
+        let last = self.document.roots().last().copied();
+        self.insert_nodes(last, vec![notes]);
+        id
     }
 
     pub(super) fn clear(&mut self, id: Id) {
@@ -414,6 +449,35 @@ pub(super) fn plain_style(document: &Document, node: &Node) -> StyleRef {
     }
 }
 
+pub(super) fn may_hold_tree(
+    document: &Document,
+    parent: Option<Id>,
+    source: &Document,
+    root: Id,
+) -> bool {
+    let Ok(depth) = document.depth_inside(parent) else {
+        return false;
+    };
+    let mut open = vec![(root, depth)];
+    while let Some((id, depth)) = open.pop() {
+        let Some(node) = source.node(id) else {
+            return false;
+        };
+        if !depth.has_room_for(node) {
+            return false;
+        }
+        let within = depth.inside(node);
+        open.extend(node.children().iter().map(|child| (*child, within)));
+    }
+    true
+}
+
+pub(super) fn known_attributes(node: &Node) -> Attributes {
+    layout_attributes()
+        .filter_map(|name| Some((name.to_owned(), node.attributes.get(name)?.clone())))
+        .collect()
+}
+
 fn layout_attributes() -> impl Iterator<Item = &'static str> {
     attribute::PARAGRAPH_FORMAT.into_iter().chain([
         attribute::ALIGNMENT,
@@ -423,7 +487,7 @@ fn layout_attributes() -> impl Iterator<Item = &'static str> {
     ])
 }
 
-fn attributes_of_the_next_paragraph(node: &Node) -> Attributes {
+pub(super) fn attributes_of_the_next_paragraph(node: &Node) -> Attributes {
     let list = node.list().map(|item| {
         let following = item.following().to_attribute();
         (attribute::LIST.to_owned(), following)
