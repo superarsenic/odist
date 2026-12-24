@@ -115,11 +115,13 @@ impl Document {
                     .map(|id| (Some(&**node), *id, within)),
             );
         }
-        if let Some(lost) = self.nodes.keys().find(|id| !visited.contains(id)) {
+        let lost = self.nodes.keys().filter(|id| !visited.contains(id)).min();
+        if let Some(lost) = lost {
             return Err(StructureError::UnreachableNode(*lost));
         }
-        match self.annotations.iter().find(|entry| !is_sound(*entry)) {
-            Some((id, _)) => Err(StructureError::InvalidAnnotation(*id)),
+        let damaged = self.annotations.iter().filter(|entry| !is_sound(*entry));
+        match damaged.map(|(id, _)| *id).min() {
+            Some(id) => Err(StructureError::InvalidAnnotation(id)),
             None => Ok(()),
         }
     }
