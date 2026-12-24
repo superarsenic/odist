@@ -8,7 +8,14 @@ pub const IMAGE_OBJECT: &str = "scribe.core/image";
 pub const MAX_ASSET_BYTES: usize = 64 * 1024 * 1024;
 
 const ASSET: &str = "asset";
-const IMAGE_TYPES: [&str; 4] = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+const SHORT_ID_LENGTH: usize = 12;
+const UNKNOWN_EXTENSION: &str = "bin";
+const IMAGE_TYPES: [(&str, &str); 4] = [
+    ("image/png", "png"),
+    ("image/jpeg", "jpg"),
+    ("image/gif", "gif"),
+    ("image/webp", "webp"),
+];
 
 pub type Assets = BTreeMap<String, Asset>;
 
@@ -20,7 +27,8 @@ pub struct Asset {
 
 impl Asset {
     pub fn image(media_type: &str, bytes: &[u8]) -> Option<Self> {
-        let is_readable = IMAGE_TYPES.contains(&media_type) && bytes.len() <= MAX_ASSET_BYTES;
+        let is_image = IMAGE_TYPES.iter().any(|(known, _)| *known == media_type);
+        let is_readable = is_image && bytes.len() <= MAX_ASSET_BYTES;
         is_readable.then(|| Self {
             media_type: media_type.to_owned(),
             bytes: bytes.into(),
@@ -30,6 +38,14 @@ impl Asset {
     pub fn id(&self) -> String {
         let digest = Sha256::digest(&self.bytes);
         digest.iter().map(|byte| format!("{byte:02x}")).collect()
+    }
+
+    pub fn file_name(&self, id: &str) -> String {
+        let mut known = IMAGE_TYPES.iter();
+        let found = known.find(|(media_type, _)| *media_type == self.media_type);
+        let extension = found.map_or(UNKNOWN_EXTENSION, |(_, extension)| extension);
+        let short: String = id.chars().take(SHORT_ID_LENGTH).collect();
+        format!("{short}.{extension}")
     }
 }
 

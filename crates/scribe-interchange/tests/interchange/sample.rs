@@ -3,7 +3,7 @@ use scribe_interchange::{assets_used_by, from_json, to_json};
 use serde_json::Value;
 use std::path::PathBuf;
 
-const CHAPTERS: usize = 8;
+pub const CHAPTERS: usize = 8;
 
 pub fn chapter(number: usize) -> String {
     let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/sample");
