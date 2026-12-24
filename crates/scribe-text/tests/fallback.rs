@@ -6,7 +6,7 @@ use scribe_text::{
     FontSources, Fonts, LayoutStyle, ParagraphLayout, SpanStyle, StyledSpan, Typesetter,
 };
 use std::sync::Arc;
-use support::emoji_font::text_font;
+use support::tiny_font::text_font;
 use support::{layout, run_at, runs_of, span};
 
 const SENTENCE: &str = "河水笔直地穿过城市，守桥人的工钱是盐";
