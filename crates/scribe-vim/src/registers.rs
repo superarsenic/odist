@@ -3,7 +3,10 @@ use crate::host::Host;
 use crate::steps::Steps;
 use crate::view::is_line_space;
 use scribe_core::edit;
-use scribe_core::{Document, Node, NodeKind, Position, Selection, Table, TableExtent, Text};
+use scribe_core::{
+    AnnotationSet, Content, Document, Id, Node, NodeKind, Position, Selection, Table, TableExtent,
+    Text,
+};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -60,10 +63,10 @@ impl Register {
     }
 
     fn only_table(&self) -> Option<Arc<Table>> {
-        let mut roots = body_roots(&self.fragment);
-        let first = roots.next()?;
-        let table = self.fragment.table(first.id)?;
-        roots.next().is_none().then_some(table)
+        match self.fragment.body_roots() {
+            [only] => self.fragment.table(*only),
+            _ => None,
+        }
     }
 
     fn is_large(&self) -> bool {
@@ -154,17 +157,31 @@ impl Registers {
     }
 }
 
-fn body_roots(document: &Document) -> impl Iterator<Item = &Arc<Node>> {
-    let roots = document.roots().iter();
-    roots
-        .filter_map(|id| document.node(*id))
-        .filter(|node| node.kind != NodeKind::Notes)
-}
-
 fn ends_with_space(document: &Document) -> bool {
     let last = document.last_block().and_then(|node| node.text());
     last.and_then(|text| text.as_str().chars().next_back())
         .is_none_or(is_line_space)
+}
+
+pub(crate) fn with_new_id(node: &Node) -> Node {
+    Node {
+        id: Id::generate(),
+        ..node.clone()
+    }
+}
+
+pub(crate) fn emptied(fragment: &Document) -> Node {
+    let first = fragment
+        .first_block()
+        .filter(|node| node.parent.is_none() && node.kind == NodeKind::Paragraph);
+    match first {
+        Some(first) => Node {
+            content: Content::Text(Text::default()),
+            annotations: AnnotationSet::default(),
+            ..with_new_id(first)
+        },
+        None => Node::paragraph(Text::default()),
+    }
 }
 
 fn joined(first: &Register, second: Register) -> Register {
@@ -179,10 +196,10 @@ fn joined(first: &Register, second: Register) -> Register {
         _ => Shape::Paragraphs,
     };
     if shape == Shape::Paragraphs {
-        let opened = Node::paragraph(Text::default());
+        let opened = emptied(&second.fragment);
         let start = Position::new(opened.id, 0);
         steps.take(|document| {
-            let beside = body_roots(document).last().map_or(end.node, |node| node.id);
+            let beside = document.body_roots().last().copied().unwrap_or(end.node);
             let at = Selection::at(Position::new(beside, 0));
             edit::insert_blocks(document, at, Some(end.node), vec![opened])
         });
@@ -191,6 +208,45 @@ fn joined(first: &Register, second: Register) -> Register {
         steps.take(|document| edit::insert_text(document, Selection::at(end), " "));
         end = steps.caret().unwrap_or(end);
     }
-    steps.take(|document| edit::paste_fragment(document, Selection::at(end), &second.fragment));
+    steps.take(|document| {
+        let pasted = edit::paste_fragment(document, Selection::at(end), &second.fragment);
+        edit::settled(document, pasted)
+    });
     Register::of(steps.document().clone(), shape)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Register, Shape, joined};
+    use scribe_core::{Document, DocumentParts, Id, Node, StyleRef, Text};
+
+    fn copied_caption(text: &str) -> Register {
+        let caption = Node::paragraph(Text::plain(text)).styled(StyleRef::Caption);
+        let parts = DocumentParts::in_order(Id::generate(), vec![caption]);
+        Register::of(Document::from_parts(parts).unwrap(), Shape::Paragraphs)
+    }
+
+    #[test]
+    fn captions_added_to_a_register_are_numbered_on() {
+        let first = copied_caption("Table 1: Rivers");
+        let both = joined(&first, copied_caption("Table 1: Lakes"));
+        let texts: Vec<&str> = both
+            .fragment
+            .paragraphs()
+            .filter_map(|node| Some(node.text()?.as_str()))
+            .filter(|text| !text.is_empty())
+            .collect();
+        assert_eq!(texts, ["Table 1: Rivers", "Table 2: Lakes"]);
+    }
+
+    #[test]
+    fn a_heading_added_to_a_register_stays_a_heading() {
+        let heading = Node::paragraph(Text::plain("Lakes")).styled(StyleRef::Heading(2));
+        let parts = DocumentParts::in_order(Id::generate(), vec![heading]);
+        let second = Register::of(Document::from_parts(parts).unwrap(), Shape::Paragraphs);
+        let both = joined(&copied_caption("Rivers"), second);
+        let last = both.fragment.last_block().unwrap();
+        assert_eq!(last.text().unwrap().as_str(), "Lakes");
+        assert_eq!(last.style, StyleRef::Heading(2));
+    }
 }

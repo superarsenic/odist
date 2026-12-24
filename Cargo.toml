@@ -38,7 +38,7 @@ icu_properties = "2.4.0"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 fancy-regex = "0.22.0"
 html5ever = "0.40.1"
-pulldown-cmark = "0.13.6"
+pulldown-cmark = { version = "0.13.6", default-features = false }
 serde_json = { version = "1.0.157", features = ["float_roundtrip", "preserve_order"] }
 rpds = "1.2.1"
 arboard = "3.7.0"

@@ -26,7 +26,7 @@ impl Seed {
 }
 
 #[derive(Clone, Debug)]
-pub(crate) struct IdBuildHasher(Seed);
+pub struct IdBuildHasher(Seed);
 
 impl Default for IdBuildHasher {
     fn default() -> Self {
@@ -45,7 +45,7 @@ impl BuildHasher for IdBuildHasher {
     }
 }
 
-pub(crate) struct IdHasher {
+pub struct IdHasher {
     seed: Seed,
     hash: u64,
 }
@@ -81,7 +81,7 @@ fn halves(word: u128) -> [u64; 2] {
     [low, word >> u64::BITS].map(|half| half as u64)
 }
 
-pub(crate) type IdMap<V> = HashMap<Id, V, IdBuildHasher>;
+pub type IdMap<V> = HashMap<Id, V, IdBuildHasher>;
 pub(crate) type SharedIdMap<V> = HashTrieMapSync<Id, Arc<V>, IdBuildHasher>;
 
 #[cfg(test)]
