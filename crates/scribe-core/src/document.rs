@@ -1,6 +1,6 @@
+use crate::id_map::SharedIdMap;
 use crate::order::BlockOrder;
 use crate::{Annotation, Attributes, Content, Id, Node, StructureError, Text};
-use rpds::HashTrieMapSync;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
@@ -8,8 +8,8 @@ use std::sync::{Arc, OnceLock};
 pub struct Document {
     pub(crate) id: Id,
     pub(crate) roots: Arc<[Id]>,
-    pub(crate) nodes: HashTrieMapSync<Id, Arc<Node>>,
-    pub(crate) annotations: HashTrieMapSync<Id, Arc<Annotation>>,
+    pub(crate) nodes: SharedIdMap<Node>,
+    pub(crate) annotations: SharedIdMap<Annotation>,
     pub(crate) details: Attributes,
     pub(crate) order: Arc<OnceLock<BlockOrder>>,
 }
@@ -48,8 +48,8 @@ impl Document {
         Self {
             id,
             roots: Arc::default(),
-            nodes: HashTrieMapSync::new_sync(),
-            annotations: HashTrieMapSync::new_sync(),
+            nodes: SharedIdMap::default(),
+            annotations: SharedIdMap::default(),
             details: Attributes::default(),
             order: Arc::default(),
         }

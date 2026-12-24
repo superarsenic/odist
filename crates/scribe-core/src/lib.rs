@@ -1,7 +1,10 @@
 mod annotation;
+mod apply;
 mod attributes;
 mod document;
+mod history;
 mod id;
+mod id_map;
 mod marks;
 mod node;
 mod offset;
@@ -16,6 +19,7 @@ mod walk;
 pub use annotation::{Annotation, AnnotationMark, AnnotationRole, AnnotationSet};
 pub use attributes::Attributes;
 pub use document::{Document, DocumentParts};
+pub use history::{GROUPING_WINDOW_MS, History, LogEntry};
 pub use id::Id;
 pub use marks::{CharacterStyleRef, ColorChoice, InlineObject, Look, Marks, NamedColor, Rgb};
 pub use node::{Content, MAX_HEADING_LEVEL, Node, NodeKind, StyleRef};
