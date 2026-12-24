@@ -50,7 +50,7 @@ proptest! {
         let mut engine = Engine::default();
         for key in &keys {
             engine.feed(&mut host, *key);
-            prop_assert!(host.document.holds_selection(host.selection));
+            prop_assert!(host.document().holds_selection(host.selection));
             engine.hints(&host);
             if engine.mode() == Mode::Normal {
                 prop_assert!(host.selection.is_empty());

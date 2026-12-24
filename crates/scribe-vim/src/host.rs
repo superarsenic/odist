@@ -1,6 +1,7 @@
 use crate::Direction;
-use scribe_core::{Document, Position, Selection, StyleRef};
+use scribe_core::{Document, Position, Selection, StyleRef, Transaction};
 use scribe_search::{CharRange, Options};
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ScreenPlace {
@@ -31,8 +32,9 @@ pub trait Host {
     ) -> Position;
     fn screen_line(&mut self, place: ScreenPlace, lines: u32) -> Position;
 
-    fn undo(&mut self);
-    fn redo(&mut self);
+    fn commit(&mut self, transaction: Transaction) -> Option<Arc<Transaction>>;
+    fn undo(&mut self) -> Option<Arc<Transaction>>;
+    fn redo(&mut self) -> Option<Arc<Transaction>>;
 
     fn open_search(&mut self, direction: Direction);
     fn repeat_search(&mut self, from: Position, reversed: bool, count: u32) -> Option<Position>;

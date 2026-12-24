@@ -1,4 +1,5 @@
-use scribe_core::Position;
+use crate::place::Place;
+use scribe_core::{Position, Selection, Transaction};
 use std::collections::HashMap;
 
 pub const MOST_JUMPS: usize = 100;
@@ -7,28 +8,52 @@ pub type SameLine<'s> = &'s mut dyn FnMut(Position, Position) -> bool;
 
 #[derive(Clone, Debug, Default)]
 pub struct Places {
-    marks: HashMap<char, Position>,
-    jumps: Vec<Position>,
+    marks: HashMap<char, Place>,
+    jumps: Vec<Place>,
     current: usize,
-    left: Option<Position>,
+    left: Option<Place>,
+    selected: Option<[Place; 2]>,
 }
 
 impl Places {
     pub fn set_mark(&mut self, name: char, position: Position) {
-        self.marks.insert(name, position);
+        self.marks.insert(name, Place::at(position));
     }
 
     pub fn mark(&self, name: char) -> Option<Position> {
-        self.marks.get(&name).copied()
+        self.marks.get(&name).map(Place::position)
     }
 
     pub fn before_last_jump(&self) -> Option<Position> {
-        self.left
+        self.left.as_ref().map(Place::position)
+    }
+
+    pub fn select(&mut self, selection: Selection) {
+        self.selected = Some([selection.anchor, selection.caret].map(Place::at));
+    }
+
+    pub fn last_selection(&self) -> Option<Selection> {
+        let [anchor, caret] = self.selected.as_ref()?;
+        Some(Selection {
+            anchor: anchor.position(),
+            caret: caret.position(),
+        })
+    }
+
+    pub fn follow(&mut self, transaction: &Transaction) {
+        let marks = self.marks.values_mut();
+        let places = marks
+            .chain(&mut self.jumps)
+            .chain(&mut self.left)
+            .chain(self.selected.iter_mut().flatten());
+        for place in places {
+            place.follow(transaction);
+        }
     }
 
     pub fn leave(&mut self, from: Position, same_line: SameLine<'_>) {
         self.add(from, same_line);
-        self.left = Some(from);
+        self.left = Some(Place::at(from));
     }
 
     pub fn older(
@@ -42,7 +67,7 @@ impl Places {
             self.add(from, same_line);
             self.current -= 1;
         }
-        let present = |index: &usize| exists(self.jumps[*index]);
+        let present = |index: &usize| exists(self.jumps[*index].position());
         let target = (0..self.current)
             .rev()
             .filter(present)
@@ -52,7 +77,7 @@ impl Places {
     }
 
     pub fn newer(&mut self, count: u32, exists: impl Fn(Position) -> bool) -> Option<Position> {
-        let present = |index: &usize| exists(self.jumps[*index]);
+        let present = |index: &usize| exists(self.jumps[*index].position());
         let target = (self.current + 1..self.jumps.len())
             .filter(present)
             .take(count as usize)
@@ -62,12 +87,13 @@ impl Places {
 
     fn go_to(&mut self, target: Option<usize>) -> Option<Position> {
         self.current = target?;
-        self.jumps.get(self.current).copied()
+        self.jumps.get(self.current).map(Place::position)
     }
 
     fn add(&mut self, position: Position, same_line: SameLine<'_>) {
-        self.jumps.retain(|jump| !same_line(*jump, position));
-        self.jumps.push(position);
+        self.jumps
+            .retain(|jump| !same_line(jump.position(), position));
+        self.jumps.push(Place::at(position));
         if self.jumps.len() > MOST_JUMPS {
             self.jumps.remove(0);
         }

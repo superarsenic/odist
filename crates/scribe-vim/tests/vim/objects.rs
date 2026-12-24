@@ -6,7 +6,7 @@ use scribe_vim::{Engine, Mode};
 fn selected_by(host: &mut TestHost, keys: &str) -> (String, Mode) {
     let mut engine = Engine::default();
     run(host, &mut engine, keys);
-    let text = host.document.selected_text(host.selection);
+    let text = host.document().selected_text(host.selection);
     (text, engine.mode())
 }
 

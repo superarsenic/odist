@@ -13,7 +13,7 @@ use crate::motions::DISPLAY_LINES_OPTION;
 use crate::places::Places;
 use crate::view::View;
 use crate::windows::{WINDOW_PREFIX, window_command};
-use scribe_core::{Id, Position, Selection};
+use scribe_core::{Id, Position, Selection, Transaction};
 use std::collections::{BTreeMap, HashMap};
 
 const ONE_COMMAND: char = control('o');
@@ -30,7 +30,6 @@ pub struct Engine {
     last_find: Option<Find>,
     visual: Option<Selection>,
     shown_selection: Option<Selection>,
-    command_selection: Option<Selection>,
     leader: Leader,
     is_in_leader: bool,
     document: Option<Id>,
@@ -62,7 +61,6 @@ impl Engine {
         self.is_in_leader = false;
         self.resumed = None;
         self.register = None;
-        self.command_selection = None;
         self.command_line.clear();
         if let Some(mut view) = View::of(host) {
             self.clamp(&mut view);
@@ -73,6 +71,10 @@ impl Engine {
         if let Some(mut view) = View::of(host) {
             self.follow_selection(&mut view);
         }
+    }
+
+    pub fn follow_edit(&mut self, transaction: &Transaction) {
+        self.places().follow(transaction);
     }
 
     pub fn show_document(&mut self, document: Id) {
