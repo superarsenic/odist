@@ -1,5 +1,7 @@
 #![allow(dead_code, clippy::unwrap_used)]
 
+pub mod tables;
+
 use scribe_core::{Document, DocumentParts, Id, Node, Position, StyleSheet, Text};
 use scribe_layout::{Caret, DocumentLayout, FrameRequest, Overlays, Palette, Pool, Sheet, Wake};
 use scribe_scene::{Color, Frame, Point};

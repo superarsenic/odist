@@ -169,19 +169,19 @@ impl DocumentLayout {
 
     fn shown_between(&self, top: f64, bottom: f64) -> Vec<Shown> {
         let margin = self.sheet.top_margin();
-        let first = self.blocks.path_at(top - margin);
-        std::iter::successors(first, |path| self.blocks.following(path.clone()))
-            .take_while(|path| margin + self.blocks.top_at(path) < bottom)
-            .filter_map(|path| {
-                let node = self.blocks.leaf(&path)?;
-                let written = self.blocks.written(node)?.clone();
-                let above = f64::from(self.blocks.above_text(node));
+        self.blocks
+            .seen_between(top - margin, bottom - margin)
+            .leaves
+            .into_iter()
+            .filter_map(|leaf| {
+                let written = self.blocks.written(leaf.id)?.clone();
+                let above = f64::from(self.blocks.above_text(leaf.id));
                 Some(Shown {
-                    node,
+                    node: leaf.id,
                     lines: 0..written.layout().lines().len(),
-                    left: self.text_left(node),
+                    left: self.text_left(leaf.id),
                     written,
-                    text_top: margin + self.blocks.top_at(&path) + above,
+                    text_top: margin + leaf.top + above,
                 })
             })
             .collect()

@@ -1,13 +1,16 @@
 use crate::boxes::{Area, BOX_MARGIN, BOX_PADDING, Framing, Labels};
 use crate::changes::{Changes, Extent};
 use crate::flow::{Content, Edge, Flow, Key, Leaf, Lines, Part, Unit, on_grid};
+use crate::grid::{CellFrame, Grid, share_above};
 use crate::sheet::Columns;
 use crate::stack::Stack;
 use crate::written::{Insertion, Room, Shape, WrittenParagraph};
-use scribe_core::{Document, Id, Marks, Node, NodeKind, ParagraphBreak, ResolvedStyles};
+use scribe_core::{
+    Document, Id, IdMap, Look, Marks, Node, NodeKind, ParagraphBreak, ResolvedStyles,
+};
 use scribe_text::Typesetter;
 use std::cmp::Reverse;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 #[derive(Clone, Debug)]
@@ -30,6 +33,35 @@ pub(crate) struct LaidOut {
 enum Body {
     Text(Option<LaidOut>),
     Stack(Stack),
+    Row(Stack),
+    Table(Box<Grid>),
+}
+
+impl Body {
+    fn empty(kind: &NodeKind, is_container: bool) -> Self {
+        match kind {
+            NodeKind::Table => Self::Table(Box::default()),
+            NodeKind::Row => Self::Row(Stack::default()),
+            _ if is_container => Self::Stack(Stack::default()),
+            _ => Self::Text(None),
+        }
+    }
+
+    fn children(&self) -> Option<&Stack> {
+        match self {
+            Self::Text(_) => None,
+            Self::Stack(children) | Self::Row(children) => Some(children),
+            Self::Table(grid) => Some(&grid.rows),
+        }
+    }
+
+    fn children_mut(&mut self) -> Option<&mut Stack> {
+        match self {
+            Self::Text(_) => None,
+            Self::Stack(children) | Self::Row(children) => Some(children),
+            Self::Table(grid) => Some(&mut grid.rows),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -40,6 +72,7 @@ struct Block {
     shape: Shape,
     area: Area,
     framing: Option<Box<Framing>>,
+    cell: Option<Box<CellFrame>>,
     break_before: Option<ParagraphBreak>,
     above: f32,
     below: f32,
@@ -54,40 +87,32 @@ struct Neighbours {
     is_first_item: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Step {
-    parent: Option<Id>,
-    index: usize,
-    base: f64,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct Path(Vec<Step>);
-
 pub(crate) struct Blocks {
-    blocks: HashMap<Id, Block>,
+    blocks: IdMap<Block>,
     root: Stack,
     unsettled: BTreeSet<(Reverse<u32>, Option<Id>)>,
-    stale: HashSet<Id>,
+    stale: IdMap<()>,
     flow: Option<Flow>,
     restructured: BTreeSet<Id>,
     touched: Vec<Id>,
     labels: Labels,
     plain: Arc<Marks>,
+    rows_measured: u64,
 }
 
 impl Blocks {
     pub(crate) fn new(typesetter: Typesetter) -> Self {
         Self {
-            blocks: HashMap::new(),
+            blocks: IdMap::default(),
             root: Stack::default(),
             unsettled: BTreeSet::new(),
-            stale: HashSet::new(),
+            stale: IdMap::default(),
             flow: None,
             restructured: BTreeSet::new(),
             touched: Vec::new(),
             labels: Labels::new(typesetter),
             plain: Arc::default(),
+            rows_measured: 0,
         }
     }
 
@@ -100,12 +125,118 @@ impl Blocks {
                 for id in nodes.iter().chain(parents.iter().flatten()) {
                     self.refresh(document, *id, settings);
                 }
+                self.read_changed_tables(document, nodes, parents, settings);
             }
             Extent::Unknown => {
+                let is_new = self.blocks.is_empty();
                 self.blocks.reserve(document.block_count());
                 self.stale.reserve(document.block_count());
                 self.read_everything(document, None, settings);
+                if !is_new {
+                    self.read_tables(document, settings);
+                }
             }
+        }
+    }
+
+    fn read_changed_tables(
+        &mut self,
+        document: &Document,
+        nodes: &BTreeSet<Id>,
+        parents: &BTreeSet<Option<Id>>,
+        settings: &Settings,
+    ) {
+        let mut tables = BTreeSet::new();
+        for id in nodes.iter().chain(parents.iter().flatten()) {
+            match self.blocks.get(id).map(|block| &block.body) {
+                Some(Body::Table(_)) => {
+                    tables.insert(*id);
+                }
+                Some(Body::Row(_)) => tables.extend(self.parent_of(*id)),
+                Some(Body::Stack(_)) if self.cell_frame(*id).is_some() => {
+                    let table = self.parent_of(*id).and_then(|row| self.parent_of(row));
+                    let table = table.filter(|table| !self.is_grid_current(document, *table));
+                    tables.extend(table);
+                }
+                _ => {}
+            }
+        }
+        for table in tables {
+            self.read_table(document, table, settings);
+        }
+        for id in nodes {
+            if let Some(frame) = self.new_frame(document, *id, settings) {
+                self.set_frame(*id, frame, false, settings);
+            }
+        }
+    }
+
+    pub(crate) fn read_tables(&mut self, document: &Document, settings: &Settings) {
+        let is_table = |(id, block): (&Id, &Block)| match block.body {
+            Body::Table(_) => Some((block.depth, *id)),
+            _ => None,
+        };
+        let mut tables: Vec<(u32, Id)> = self.blocks.iter().filter_map(is_table).collect();
+        tables.sort_unstable();
+        for (_, table) in tables {
+            self.read_table(document, table, settings);
+        }
+    }
+
+    fn is_grid_current(&self, document: &Document, table: Id) -> bool {
+        let known = document.table(table);
+        self.grid(table)
+            .zip(known)
+            .is_some_and(|(grid, known)| grid.is_of(&known))
+    }
+
+    fn read_table(&mut self, document: &Document, id: Id, settings: &Settings) {
+        let Some(has_new_columns) = self.read_grid(document, id) else {
+            return;
+        };
+        let Some(table) = document.table(id) else {
+            return;
+        };
+        let look = document.table_look(&table, settings.styles.tables());
+        for cell in table.cells() {
+            let frame = CellFrame::of(&look, cell);
+            self.set_frame(cell.id, frame, has_new_columns, settings);
+        }
+    }
+
+    fn has_no_grid(&self, table: Id) -> bool {
+        self.grid(table).is_some_and(|grid| grid.table.is_none())
+    }
+
+    fn read_grid(&mut self, document: &Document, id: Id) -> Option<bool> {
+        let (table, node) = (document.table(id)?, document.node(id)?);
+        let block = self.blocks.get_mut(&id)?;
+        let Body::Table(grid) = &mut block.body else {
+            return None;
+        };
+        let has_new_columns = grid.read(document, node, table);
+        self.unsettled.insert((Reverse(block.depth + 1), Some(id)));
+        Some(has_new_columns)
+    }
+
+    fn new_frame(&self, document: &Document, id: Id, settings: &Settings) -> Option<CellFrame> {
+        self.cell_frame(id)?;
+        self.frame_of(document, id, settings)
+    }
+
+    fn frame_of(&self, document: &Document, id: Id, settings: &Settings) -> Option<CellFrame> {
+        let table = document.table(self.parent_of(self.parent_of(id)?)?)?;
+        let look = document.table_look(&table, settings.styles.tables());
+        Some(CellFrame::of(&look, table.cell(id)?))
+    }
+
+    fn set_frame(&mut self, id: Id, frame: CellFrame, is_moved: bool, settings: &Settings) {
+        let Some(block) = self.blocks.get_mut(&id) else {
+            return;
+        };
+        if is_moved || block.cell.as_deref() != Some(&frame) {
+            block.cell = Some(Box::new(frame));
+            self.measure(id, 0, settings);
         }
     }
 
@@ -150,6 +281,9 @@ impl Blocks {
             },
             None => 0,
         };
+        if let Some(table) = parent.filter(|parent| self.has_no_grid(*parent)) {
+            self.read_grid(document, table);
+        }
         let children = document.siblings(parent);
         let Some(stack) = self.stack_mut(parent) else {
             return;
@@ -207,11 +341,7 @@ impl Blocks {
             block.parent = parent;
             block.depth = depth;
         } else {
-            let body = if node.is_container() {
-                Body::Stack(Stack::default())
-            } else {
-                Body::Text(None)
-            };
+            let body = Body::empty(&node.kind, node.is_container());
             let block = Block {
                 node: node.clone(),
                 parent,
@@ -219,6 +349,7 @@ impl Blocks {
                 shape: Shape::default(),
                 area: self.item_area(1, settings),
                 framing: None,
+                cell: None,
                 break_before: None,
                 above: 0.0,
                 below: 0.0,
@@ -226,6 +357,12 @@ impl Blocks {
                 body,
             };
             self.blocks.insert(id, block);
+        }
+        let frame = (node.kind == NodeKind::Cell)
+            .then(|| self.frame_of(document, id, settings))
+            .flatten();
+        if let Some(block) = self.blocks.get_mut(&id) {
+            block.cell = frame.map(Box::new);
         }
         self.measure(id, index, settings);
         if node.is_container() {
@@ -258,11 +395,8 @@ impl Blocks {
             return;
         }
         self.stale.remove(&id);
-        if let Some(Block {
-            body: Body::Stack(stack),
-            ..
-        }) = self.blocks.remove(&id)
-        {
+        let removed = self.blocks.remove(&id);
+        if let Some(stack) = removed.as_ref().and_then(|block| block.body.children()) {
             for child in stack.children() {
                 self.forget(document, *child);
             }
@@ -323,6 +457,8 @@ impl Blocks {
                 width: settings.columns.width(columns),
                 text: self.plain.clone(),
             },
+            boxed: self.plain.clone(),
+            emphasis: Look::default(),
         }
     }
 
@@ -333,11 +469,15 @@ impl Blocks {
                 is_first_item: is_first(&self.root),
                 ..Neighbours::default()
             },
-            Some((parent, Body::Stack(stack))) if parent.framing.is_some() => Neighbours {
-                hides_space_before: is_first(stack),
-                hides_space_after: stack.children().last() == Some(&id),
-                is_first_item: false,
-            },
+            Some((parent, Body::Stack(stack)))
+                if parent.framing.is_some() || parent.cell.is_some() =>
+            {
+                Neighbours {
+                    hides_space_before: is_first(stack),
+                    hides_space_after: stack.children().last() == Some(&id),
+                    is_first_item: false,
+                }
+            }
             Some(_) => Neighbours::default(),
         }
     }
@@ -355,7 +495,9 @@ impl Blocks {
         let styles = &settings.styles;
         let node = block.node.clone();
         let look = (!node.is_container()).then(|| styles.paragraph_of(&node));
-        let outer = if let Some(parent) = parent {
+        let outer = if let Some(cell) = &block.cell {
+            self.cell_area(block, cell)
+        } else if let Some(parent) = parent {
             parent.area.clone()
         } else {
             let own = match &look {
@@ -392,7 +534,11 @@ impl Blocks {
                 break_height + BOX_MARGIN + framing.height_above_text(),
                 BOX_PADDING + BOX_MARGIN,
             ),
-            None => (break_height, 0.0),
+            None => match (&block.body, &block.cell) {
+                (Body::Table(_), _) => (break_height + BOX_MARGIN, BOX_MARGIN),
+                (_, Some(cell)) => (cell.padding.top, cell.padding.bottom),
+                _ => (break_height, 0.0),
+            },
         };
         let has_new_area = !block.area.is_same(&area);
         block.shape = shape;
@@ -406,19 +552,27 @@ impl Blocks {
                         && laid_out.room.lays_out_like(&block.area.room)
                 });
                 if everything || !is_current {
-                    self.stale.insert(id);
+                    self.stale.insert(id, ());
                 }
                 text_height(&shape, laid_out.as_ref())
             }
-            Body::Stack(stack) => {
+            Body::Stack(stack) | Body::Row(stack) => {
                 if everything || has_new_area {
                     children = stack.children().to_vec();
                 }
                 stack.height() as f32
             }
+            Body::Table(grid) => {
+                if everything || has_new_area {
+                    children = grid.rows.children().to_vec();
+                }
+                grid.rows.height() as f32
+            }
         };
         let height = block.above + height + block.below;
-        self.set_height(id, height, likely_index);
+        if !matches!(block.body, Body::Row(_)) {
+            self.set_height(id, height, likely_index);
+        }
         self.touch(id);
         for (index, child) in children.into_iter().enumerate() {
             self.measure_tree(child, index, settings, everything);
@@ -450,7 +604,7 @@ impl Blocks {
 
     pub(crate) fn mark_stale(&mut self, id: Id) {
         if self.is_text(id) {
-            self.stale.insert(id);
+            self.stale.insert(id, ());
         }
     }
 
@@ -570,7 +724,7 @@ impl Blocks {
     }
 
     pub(crate) fn is_stale(&self, id: Id) -> bool {
-        self.stale.contains(&id)
+        self.stale.contains_key(&id)
     }
 
     pub(crate) fn stale_count(&self) -> usize {
@@ -628,6 +782,11 @@ impl Blocks {
         }
         block.height = height;
         let (parent, depth) = (block.parent, block.depth);
+        if let Some(cell) = &block.cell {
+            let row = cell.last_row();
+            self.unsettle_row(parent, row);
+            return;
+        }
         if let Some(stack) = self.stack_mut(parent)
             && let Some(index) = stack.index_of(id, likely_index)
         {
@@ -636,8 +795,59 @@ impl Blocks {
         }
     }
 
+    fn unsettle_row(&mut self, holder: Option<Id>, row: usize) {
+        let Some(table) = holder.and_then(|holder| self.parent_of(holder)) else {
+            return;
+        };
+        if let Some(block) = self.blocks.get_mut(&table)
+            && let Body::Table(grid) = &mut block.body
+        {
+            grid.unsettle(row);
+            self.unsettled
+                .insert((Reverse(block.depth + 1), Some(table)));
+        }
+    }
+
+    fn settle_rows(&mut self, table: Id) {
+        while let Some(row) = self.grid_mut(table).and_then(Grid::next_unsettled) {
+            self.rows_measured += 1;
+            let height = self.row_height(table, row);
+            let Some(grid) = self.grid_mut(table).filter(|grid| row < grid.rows.len()) else {
+                continue;
+            };
+            if grid.rows.set_height(row, height) {
+                grid.unsettle_below(row);
+                let id = grid.rows.children()[row];
+                if let Some(block) = self.blocks.get_mut(&id) {
+                    block.height = height;
+                }
+            }
+        }
+    }
+
+    fn row_height(&self, table: Id, row: usize) -> f32 {
+        let Some(grid) = self.grid(table) else {
+            return 0.0;
+        };
+        let ending = grid.owners_in(row).into_iter();
+        ending
+            .filter(|cell| cell.end_row() == row + 1)
+            .map(|cell| self.height_of(cell.id) - grid.rows.sum_of(cell.place.row..row))
+            .fold(grid.least_height(row), f32::max)
+    }
+
+    pub(crate) fn rows_measured(&self) -> u64 {
+        self.rows_measured
+    }
+
     pub(crate) fn settle(&mut self) {
         while let Some((_, id)) = self.unsettled.pop_first() {
+            if self.is_row(id) {
+                continue;
+            }
+            if let Some(table) = id.filter(|id| self.grid(*id).is_some()) {
+                self.settle_rows(table);
+            }
             let Some(stack) = self.stack_mut(id) else {
                 continue;
             };
@@ -676,8 +886,7 @@ impl Blocks {
     }
 
     pub(crate) fn ancestors(&self, id: Id) -> impl Iterator<Item = Id> + '_ {
-        let parent_of = |id: Id| self.blocks.get(&id)?.parent;
-        std::iter::successors(parent_of(id), move |id| parent_of(*id))
+        std::iter::successors(self.parent_of(id), move |id| self.parent_of(*id))
     }
 
     pub(crate) fn first_leaf(&self, id: Id) -> Option<Id> {
@@ -692,23 +901,66 @@ impl Blocks {
         &self.root
     }
 
-    fn stack(&self, id: Option<Id>) -> Option<&Stack> {
-        let Some(id) = id else {
-            return Some(&self.root);
-        };
+    pub(crate) fn parent_of(&self, id: Id) -> Option<Id> {
+        self.blocks.get(&id)?.parent
+    }
+
+    pub(crate) fn cell_frame(&self, id: Id) -> Option<&CellFrame> {
+        self.blocks.get(&id)?.cell.as_deref()
+    }
+
+    pub(crate) fn grid(&self, id: Id) -> Option<&Grid> {
         match &self.blocks.get(&id)?.body {
-            Body::Stack(stack) => Some(stack),
-            Body::Text(_) => None,
+            Body::Table(grid) => Some(grid),
+            _ => None,
+        }
+    }
+
+    fn grid_mut(&mut self, id: Id) -> Option<&mut Grid> {
+        match &mut self.blocks.get_mut(&id)?.body {
+            Body::Table(grid) => Some(grid),
+            _ => None,
+        }
+    }
+
+    fn is_row(&self, id: Option<Id>) -> bool {
+        let block = id.and_then(|id| self.blocks.get(&id));
+        block.is_some_and(|block| matches!(block.body, Body::Row(_)))
+    }
+
+    fn cell_area(&self, block: &Block, cell: &CellFrame) -> Area {
+        let table = block.parent.and_then(|row| self.parent_of(row));
+        let around = table.and_then(|table| Some((self.grid(table)?, self.area_of(table)?)));
+        around.map_or_else(|| block.area.clone(), |(grid, area)| cell.area(grid, area))
+    }
+
+    pub(crate) fn drop_of(&self, cell: Id) -> f64 {
+        let Some(block) = self.blocks.get(&cell) else {
+            return 0.0;
+        };
+        let share = share_above(block.node.vertical_alignment());
+        let table = block.parent.and_then(|row| self.parent_of(row));
+        let grid = table.and_then(|table| self.grid(table));
+        match (&block.cell, grid) {
+            (Some(cell), Some(grid)) if share > 0.0 => {
+                let spare = grid.height_of(cell.rows()) - f64::from(block.height);
+                spare.max(0.0) * f64::from(share)
+            }
+            _ => 0.0,
+        }
+    }
+
+    pub(crate) fn stack(&self, id: Option<Id>) -> Option<&Stack> {
+        match id {
+            Some(id) => self.blocks.get(&id)?.body.children(),
+            None => Some(&self.root),
         }
     }
 
     fn stack_mut(&mut self, id: Option<Id>) -> Option<&mut Stack> {
-        let Some(id) = id else {
-            return Some(&mut self.root);
-        };
-        match &mut self.blocks.get_mut(&id)?.body {
-            Body::Stack(stack) => Some(stack),
-            Body::Text(_) => None,
+        match id {
+            Some(id) => self.blocks.get_mut(&id)?.body.children_mut(),
+            None => Some(&mut self.root),
         }
     }
 
@@ -733,110 +985,8 @@ impl Blocks {
     pub(crate) fn written(&self, id: Id) -> Option<&Arc<WrittenParagraph>> {
         match &self.blocks.get(&id)?.body {
             Body::Text(laid_out) => laid_out.as_ref().map(|laid_out| &laid_out.written),
-            Body::Stack(_) => None,
+            _ => None,
         }
-    }
-
-    pub(crate) fn top_of(&self, id: Id) -> Option<f64> {
-        let mut top = 0.0;
-        let mut current = id;
-        loop {
-            let parent = self.blocks.get(&current)?.parent;
-            let stack = self.stack(parent)?;
-            top += stack.top(stack.index_of(current, usize::MAX)?);
-            match parent {
-                Some(parent) => {
-                    top += f64::from(self.above(parent));
-                    current = parent;
-                }
-                None => return Some(top),
-            }
-        }
-    }
-
-    pub(crate) fn path_at(&self, y: f64) -> Option<Path> {
-        self.descend(Vec::new(), None, 0.0, |stack, base| {
-            stack.index_at(y - base)
-        })
-        .and_then(|path| match self.leaf(&path) {
-            Some(_) => Some(path),
-            None => self.following(path),
-        })
-    }
-
-    fn descend(
-        &self,
-        mut steps: Vec<Step>,
-        mut parent: Option<Id>,
-        mut base: f64,
-        index_in: impl Fn(&Stack, f64) -> Option<usize>,
-    ) -> Option<Path> {
-        while let Some(stack) = self.stack(parent) {
-            let Some(index) = index_in(stack, base) else {
-                break;
-            };
-            steps.push(Step {
-                parent,
-                index,
-                base,
-            });
-            let child = stack.children()[index];
-            base += stack.top(index) + f64::from(self.above(child));
-            parent = Some(child);
-        }
-        (!steps.is_empty()).then_some(Path(steps))
-    }
-
-    pub(crate) fn leaf(&self, path: &Path) -> Option<Id> {
-        let step = path.0.last()?;
-        let id = *self.stack(step.parent)?.children().get(step.index)?;
-        self.is_text(id).then_some(id)
-    }
-
-    pub(crate) fn top_at(&self, path: &Path) -> f64 {
-        path.0
-            .last()
-            .and_then(|step| Some(step.base + self.stack(step.parent)?.top(step.index)))
-            .unwrap_or(0.0)
-    }
-
-    pub(crate) fn following(&self, path: Path) -> Option<Path> {
-        let mut steps = path.0;
-        loop {
-            let step = steps.pop()?;
-            let stack = self.stack(step.parent)?;
-            let index = step.index + 1;
-            if index >= stack.len() {
-                continue;
-            }
-            steps.push(Step { index, ..step });
-            let child = stack.children()[index];
-            let base = step.base + stack.top(index) + f64::from(self.above(child));
-            let below = Some(child);
-            let found = self.descend(steps, below, base, |stack, _| {
-                (stack.len() > 0).then_some(0)
-            })?;
-            if self.leaf(&found).is_some() {
-                return Some(found);
-            }
-            steps = found.0;
-        }
-    }
-
-    pub(crate) fn stale_leaves(&self) -> impl Iterator<Item = (usize, Id, &Arc<Node>)> + '_ {
-        std::iter::successors(self.path_at(f64::NEG_INFINITY), |path| {
-            self.following(path.clone())
-        })
-        .filter_map(|path| {
-            let id = self.leaf(&path).filter(|id| self.is_stale(*id))?;
-            Some((path.index(), id, self.node(id)?))
-        })
-    }
-}
-
-impl Path {
-    pub(crate) fn index(&self) -> usize {
-        self.0.last().map_or(0, |step| step.index)
     }
 }
 

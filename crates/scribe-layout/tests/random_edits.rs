@@ -4,13 +4,14 @@
 mod support;
 
 use proptest::prelude::*;
-use scribe_core::edit::{self, is_followed_by_body};
+use scribe_core::edit::{self, Side, is_followed_by_body};
 use scribe_core::{
     Alignment, Document, History, Id, LogEntry, Look, Node, NodeKind, Operation, PageSetup,
     Position, Selection, StyleRef, Transaction, attribute,
 };
 use scribe_layout::{Changes, DocumentLayout, Sheet};
 use std::sync::Arc;
+use support::tables::table_nodes;
 use support::*;
 
 #[derive(Clone, Copy, Debug)]
@@ -23,6 +24,9 @@ enum Step {
     InsertBox(u32),
     MoveIntoBox(u32),
     ChangeBox(usize, usize),
+    InsertTable(u32, u8),
+    EditTable(u32, u32, u8),
+    ChangeTable(u32, usize, usize),
     Undo(u8),
     Redo,
     Scroll(i32),
@@ -47,6 +51,59 @@ const BOX_CHANGES: [(&str, [&str; 3]); 3] = [
     ),
     (attribute::CALLOUT_COLOR, ["red", "blue", ""]),
 ];
+#[derive(Clone, Copy, Debug)]
+enum TablePartKind {
+    Table,
+    Row,
+    Cell,
+}
+
+const TABLE_CHANGES: [(TablePartKind, &str, [&str; 3]); 12] = [
+    (
+        TablePartKind::Table,
+        attribute::COLUMN_WIDTHS,
+        ["1500,1000,3000", "4000,500", ""],
+    ),
+    (
+        TablePartKind::Table,
+        attribute::TABLE_ALIGNMENT,
+        ["center", "end", "start"],
+    ),
+    (
+        TablePartKind::Table,
+        attribute::TABLE_BORDERS,
+        ["none", "outer", ""],
+    ),
+    (
+        TablePartKind::Table,
+        attribute::SHOWN_PARTS,
+        ["total", "first rows", ""],
+    ),
+    (TablePartKind::Row, attribute::HEADER, ["true", "true", ""]),
+    (TablePartKind::Row, attribute::ROW_HEIGHT, ["90", "20", ""]),
+    (TablePartKind::Cell, attribute::COLUMN_SPAN, ["2", "3", "1"]),
+    (TablePartKind::Cell, attribute::ROW_SPAN, ["2", "3", "1"]),
+    (
+        TablePartKind::Cell,
+        attribute::PADDING,
+        ["15 6 30 24", "0 0 0 0", ""],
+    ),
+    (
+        TablePartKind::Cell,
+        attribute::VERTICAL_ALIGNMENT,
+        ["middle", "bottom", "top"],
+    ),
+    (
+        TablePartKind::Cell,
+        attribute::SHADING,
+        ["#101040", "red", ""],
+    ),
+    (
+        TablePartKind::Cell,
+        "border-left",
+        ["dashed 1.50 #0000ff", "none", ""],
+    ),
+];
 const TYPED: [&str; 4] = ["x", "some more words ", "two\nlines", "שלום עולם "];
 
 fn steps() -> impl Strategy<Value = Vec<Step>> {
@@ -61,6 +118,10 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         2 => any::<u32>().prop_map(Step::InsertBox),
         2 => any::<u32>().prop_map(Step::MoveIntoBox),
         2 => (0..BOX_CHANGES.len(), 0usize..3).prop_map(|(name, value)| Step::ChangeBox(name, value)),
+        2 => (any::<u32>(), any::<u8>()).prop_map(|(a, shape)| Step::InsertTable(a, shape)),
+        3 => (place(), 0u8..8).prop_map(|((a, b), what)| Step::EditTable(a, b, what)),
+        5 => (any::<u32>(), 0..TABLE_CHANGES.len(), 0usize..3)
+            .prop_map(|(a, name, value)| Step::ChangeTable(a, name, value)),
         3 => (1u8..4).prop_map(Step::Undo),
         1 => Just(Step::Redo),
         3 => (-900i32..900).prop_map(Step::Scroll),
@@ -87,6 +148,90 @@ fn first_box(document: &Document) -> Option<Id> {
             .find(|node| node.kind == NodeKind::Callout)
             .map(|node| node.id)
     })
+}
+
+fn cell_places(document: &Document) -> Vec<Position> {
+    let is_in_table = |node: &&Node| document.table_at(node.id).is_some();
+    let places = document.blocks().map(AsRef::as_ref).filter(is_in_table);
+    places.map(|node| Position::new(node.id, 0)).collect()
+}
+
+fn cell_place(document: &Document, which: u32) -> Option<Position> {
+    let places = cell_places(document);
+    let index = (which as usize).checked_rem(places.len())?;
+    Some(places[index])
+}
+
+fn inserted_table(document: &Document, block: u32, shape: u8) -> Transaction {
+    let beside = document.node(place(document, block, 0).node).unwrap();
+    let (rows, columns) = (usize::from(shape % 4) + 1, usize::from(shape / 4 % 3) + 1);
+    let holds_table = document.table_at(beside.id).is_some();
+    let parent = beside.parent.filter(|_| shape >= 128 || !holds_table);
+    let after = if parent == beside.parent {
+        beside.id
+    } else {
+        document.path(beside.id)[0]
+    };
+    let texts = (0..rows)
+        .map(|row| {
+            let words = |column| ["one", "several words to wrap "][(row + column) % 2];
+            (0..columns)
+                .map(|column| words(column).repeat(row + 1).as_str().into())
+                .collect()
+        })
+        .collect();
+    let mut last_in = std::collections::HashMap::new();
+    let operations = table_nodes(parent, texts).into_iter().enumerate();
+    let operations = operations.map(|(index, node)| {
+        let former = last_in.insert(node.parent, node.id);
+        Operation::InsertNode {
+            after: if index == 0 { Some(after) } else { former },
+            node: Arc::new(node),
+        }
+    });
+    Transaction::new(operations.collect())
+}
+
+fn edited_table(document: &Document, which: u32, other: u32, what: u8) -> Option<Transaction> {
+    let selection = Selection {
+        anchor: cell_place(document, which)?,
+        caret: cell_place(document, other)?,
+    };
+    let caret = Selection::at(selection.caret);
+    Some(match what {
+        0 => edit::insert_table_row(document, caret, Side::After),
+        1 => edit::insert_table_rows(document, selection, Side::Before),
+        2 => edit::insert_table_column(document, caret, Side::After),
+        3 => edit::insert_table_columns(document, selection, Side::Before),
+        4 => edit::delete_table_rows(document, caret),
+        5 => edit::delete_table_columns(document, caret),
+        6 => edit::delete_table(document, caret),
+        _ => edit::insert_text(document, caret, "words that wrap in a narrow cell "),
+    })
+}
+
+fn changed_table(
+    document: &Document,
+    which: u32,
+    name: usize,
+    value: usize,
+) -> Option<Transaction> {
+    let (kind, name, values) = TABLE_CHANGES[name];
+    let block = cell_place(document, which)?.node;
+    let table = document.table_at(block)?;
+    let cell = document.cell_holding(&table, block)?.id;
+    let node = match kind {
+        TablePartKind::Table => table.id(),
+        TablePartKind::Row => document.node(cell)?.parent?,
+        TablePartKind::Cell => cell,
+    };
+    let to = Some(values[value]).filter(|value| !value.is_empty());
+    Some(Transaction::new(vec![Operation::SetAttribute {
+        node,
+        name: name.into(),
+        from: document.node(node)?.attributes.get(name).cloned(),
+        to: to.map(Into::into),
+    }]))
 }
 
 fn moved_into_box(document: &Document, block: u32) -> Option<Transaction> {
@@ -163,6 +308,13 @@ fn transaction_of(document: &Document, step: Step) -> Option<Transaction> {
                 from: former,
                 to: Some(values[value].into()),
             }])
+        }
+        Step::InsertTable(block, shape) => inserted_table(document, block, shape),
+        Step::EditTable(which, other, what) => {
+            return edited_table(document, which, other, what);
+        }
+        Step::ChangeTable(which, name, value) => {
+            return changed_table(document, which, name, value);
         }
         Step::Columns(block, other, columns) => {
             let selection = Selection {

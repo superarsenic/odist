@@ -151,7 +151,7 @@ impl DocumentLayout {
         if let Some(next) = next {
             return Some(self.hit_line(&written, from.node, next, x));
         }
-        let Some(node) = self.neighbour(from.node, down) else {
+        let Some(node) = self.blocks.leaf_beside(from.node, down, x) else {
             let end = if down { layout.len() } else { CharOffset(0) };
             return Some(at(&written, from.node, end));
         };

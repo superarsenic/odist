@@ -1,6 +1,7 @@
 use crate::document_layout::DocumentLayout;
 use crate::palette::{Backdrop, Palette};
 use crate::places::Shown;
+use crate::tables::draw_borders;
 use crate::view::CARET_WIDTH;
 use crate::written::PaintChoice;
 use scribe_core::{CharOffset, Id, Position, Selection};
@@ -38,6 +39,7 @@ pub struct Overlays<'a> {
     pub selection: Option<Selection>,
     pub caret: Option<Caret>,
     pub matches: Option<MatchesIn<'a>>,
+    pub table_guides: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -48,7 +50,7 @@ pub struct FrameRequest<'a> {
     pub overlays: Overlays<'a>,
 }
 
-struct PixelGrid {
+pub(crate) struct PixelGrid {
     scale: f64,
     left: f64,
     top: f64,
@@ -56,7 +58,7 @@ struct PixelGrid {
 }
 
 impl PixelGrid {
-    fn y(&self, y: f64) -> f64 {
+    pub(crate) fn y(&self, y: f64) -> f64 {
         (y * self.scale).round() - self.view_top + self.top
     }
 
@@ -68,9 +70,16 @@ impl PixelGrid {
         (self.left / self.scale) as f32 + x
     }
 
-    fn area(&self, area: Rectangle, text_top: f64) -> Rectangle {
-        let snapped = |x: f32| self.left + (f64::from(x) * self.scale).round();
-        let (left, right) = (snapped(area.x), snapped(area.right()));
+    pub(crate) fn column(&self, x: f32) -> f64 {
+        self.left + (f64::from(x) * self.scale).round()
+    }
+
+    pub(crate) fn whole(&self, length: f32) -> f64 {
+        (f64::from(length) * self.scale).round()
+    }
+
+    pub(crate) fn area(&self, area: Rectangle, text_top: f64) -> Rectangle {
+        let (left, right) = (self.column(area.x), self.column(area.right()));
         let top = self.y(text_top + f64::from(area.y));
         let bottom = self.y(text_top + f64::from(area.bottom()));
         self.placed(left, top, right - left, bottom - top)
@@ -87,7 +96,7 @@ impl PixelGrid {
         ((f64::from(width) * self.scale).round() / 2.0).floor() as f32 / self.scale as f32
     }
 
-    fn placed(&self, x: f64, y: f64, width: f64, height: f64) -> Rectangle {
+    pub(crate) fn placed(&self, x: f64, y: f64, width: f64, height: f64) -> Rectangle {
         let in_layout_units = |pixels: f64| (pixels / self.scale) as f32;
         Rectangle::new(
             in_layout_units(x),
@@ -110,7 +119,16 @@ impl DocumentLayout {
         };
         self.draw_pages(&mut frame, &grid, request.palette);
         self.draw_breaks(&mut frame, &grid, request.palette);
-        self.draw_boxes(&mut frame, &grid, request.palette);
+        let tables = self.visible_tables();
+        let shading = self.cell_fills(&tables, &grid, request.palette);
+        self.draw_boxes(&mut frame, &grid, request.palette, shading);
+        draw_borders(
+            &mut frame,
+            &tables,
+            &grid,
+            request.palette,
+            request.overlays.table_guides,
+        );
         let visible = self.visible();
         for shown in &visible {
             let backdrop = self.backdrop_of(shown.node, request.palette);
@@ -192,22 +210,33 @@ impl DocumentLayout {
     fn backdrop_of(&self, node: Id, palette: &Palette) -> Backdrop {
         let own = self.blocks.area_of(node);
         let own = own.and_then(|area| area.room.text.color);
-        let framings = self.blocks.ancestors(node);
-        let filled = framings
-            .filter_map(|id| self.blocks.framing(id))
-            .find(|framing| framing.style.look.background.is_some());
-        palette.backdrop(filled, own)
+        for id in self.blocks.ancestors(node) {
+            if let Some(framing) = self.blocks.framing(id) {
+                if framing.style.look.background.is_some() {
+                    return palette.backdrop(Some(framing), own);
+                }
+            } else if let Some(shading) = self.shading_of(id) {
+                return palette.cell_backdrop(shading, own);
+            }
+        }
+        palette.backdrop(None, own)
     }
 
-    fn draw_boxes(&self, frame: &mut Frame, grid: &PixelGrid, palette: &Palette) {
+    fn draw_boxes(
+        &self,
+        frame: &mut Frame,
+        grid: &PixelGrid,
+        palette: &Palette,
+        mut shading: Vec<(u32, Fill)>,
+    ) {
         for shown in self.visible_boxes() {
             let framing = shown.framing;
             if let Some(color) = palette.box_fill(framing) {
-                let fills = shown.areas.iter().map(|area| Fill {
-                    area: grid.area(area.seen_from(self.top), self.top),
-                    color,
-                });
-                frame.layer_mut(Layer::Shading).fills.extend(fills);
+                let depth = self.blocks.depth_of(shown.id);
+                shading.extend(shown.areas.iter().map(|area| {
+                    let area = grid.area(area.seen_from(self.top), self.top);
+                    (depth, Fill { area, color })
+                }));
             }
             let first = self.blocks.first_leaf(shown.id);
             let written = first.and_then(|id| self.blocks.written(id));
@@ -232,6 +261,9 @@ impl DocumentLayout {
                 write_label(frame, grid, Layer::Text, label, (left, area.top), ink.text);
             }
         }
+        shading.sort_by_key(|(depth, _)| *depth);
+        let fills = shading.into_iter().map(|(_, fill)| fill);
+        frame.layer_mut(Layer::Shading).fills.extend(fills);
     }
 
     pub(crate) fn selected_in<'a>(
@@ -275,6 +307,14 @@ impl DocumentLayout {
         let Some(selection) = request.overlays.selection else {
             return;
         };
+        if let Some(cells) = self.selected_cell_areas(selection) {
+            let fills = cells.iter().map(|area| Fill {
+                area: grid.area(area.seen_from(self.top), self.top),
+                color: request.palette.selection,
+            });
+            frame.layer_mut(Layer::Selection).fills.extend(fills);
+            return;
+        }
         for (shown, range, continues) in self.selected_in(visible, selection) {
             let color = request.palette.selection;
             fill_ranges(frame, grid, shown, range, continues, color);
