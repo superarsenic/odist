@@ -4,6 +4,7 @@
 mod damage;
 mod documents;
 mod export;
+mod html_export;
 mod json;
 mod legacy;
 mod markdown;
