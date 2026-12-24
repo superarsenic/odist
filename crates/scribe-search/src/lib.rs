@@ -1,6 +1,7 @@
 mod counter;
 mod error;
 mod expression;
+mod matcher;
 mod pattern;
 #[cfg(test)]
 mod sample;
