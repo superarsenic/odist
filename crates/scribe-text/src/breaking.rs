@@ -1,130 +1,140 @@
 use crate::builder::SPACES_THAT_MAY_HANG;
-use crate::segments::StyledText;
-use parley::{BreakLines, Layout};
-use scribe_core::LINE_BREAK;
+use parley::{FloatedBox, Layout, YieldData};
 use std::ops::Range;
 
-const LONG_GAP: &str = "   ";
+const SHORTEST_LONG_GAP: usize = SPACES_THAT_MAY_HANG + 1;
+const SMALLEST_DIFFERENCE: f32 = 0.01;
 
 #[derive(Clone, Copy)]
-enum LongerLine {
-    Characters(u32),
-    ToTheLineBreak,
+struct GapSpot {
+    gap: usize,
+    space: usize,
 }
 
-#[derive(Clone, Copy)]
-struct Widths {
-    first: f32,
-    other: f32,
+struct LongGap {
+    bytes: Range<usize>,
+    advances: Vec<f32>,
 }
 
-impl Widths {
-    fn of_line(self, index: usize) -> f32 {
-        if index == 0 { self.first } else { self.other }
-    }
+pub(crate) fn markers_of_long_gaps(text: &str) -> impl Iterator<Item = FloatedBox> {
+    long_gaps(text)
+        .into_iter()
+        .enumerate()
+        .map(|(gap, bytes)| FloatedBox {
+            id: gap as u64,
+            index: bytes.start,
+        })
 }
 
 pub(crate) fn break_lines(
     layout: &mut Layout<()>,
-    styled: &StyledText,
+    text: &str,
     max_width: Option<f32>,
     first_line_indent: f32,
-) {
-    let other = max_width.unwrap_or(f32::INFINITY);
-    let widths = Widths {
-        first: other - first_line_indent,
-        other,
+) -> usize {
+    let Some(width) = max_width else {
+        return break_with(layout, &[], f32::INFINITY, f32::INFINITY);
     };
-    let mut longer: Vec<(usize, LongerLine)> = Vec::new();
-    break_with(layout, widths, &longer);
-    if max_width.is_none() || !styled.text.contains(LONG_GAP) {
-        return;
+    let gaps = long_gaps(text);
+    if gaps.is_empty() {
+        return break_with(layout, &[], width - first_line_indent, width);
     }
-    let characters: Vec<char> = styled.text.chars().collect();
-    let mut settled = 0;
-    while let Some((index, line)) = line_with_room(layout, styled, &characters, widths, settled) {
-        longer.push((index, line));
-        settled = index + 1;
-        break_with(layout, widths, &longer);
-    }
+    let measuring = break_with(layout, &[], f32::INFINITY, f32::INFINITY);
+    let gaps = measured(layout, gaps);
+    measuring + break_with(layout, &gaps, width - first_line_indent, width)
 }
 
-fn break_with(layout: &mut Layout<()>, widths: Widths, longer: &[(usize, LongerLine)]) {
+fn break_with(layout: &mut Layout<()>, gaps: &[LongGap], first: f32, other: f32) -> usize {
     let mut breaker = layout.break_lines();
     breaker.state_mut().set_layout_max_advance(f32::INFINITY);
-    let mut longer = longer.iter().copied().peekable();
-    let mut index = 0;
-    while !breaker.is_done() {
-        let special = longer.next_if(|(line, _)| *line == index);
-        break_line(
-            &mut breaker,
-            widths.of_line(index),
-            special.map(|(_, line)| line),
-        );
-        index += 1;
+    breaker.state_mut().set_line_max_advance(first);
+    let mut width = first;
+    let mut next_line_starts_in = None;
+    let mut steps = 0;
+    while let Some(reached) = breaker.break_next() {
+        steps += 1;
+        let (spot, before) = match reached {
+            YieldData::FloatedBox(marker) => {
+                let start = GapSpot {
+                    gap: marker.index,
+                    space: 0,
+                };
+                (Some(start), marker.advance)
+            }
+            YieldData::LineBreak(_) => {
+                width = other;
+                breaker.state_mut().set_line_max_advance(width);
+                (next_line_starts_in.take(), 0.0)
+            }
+            YieldData::MaxHeightExceeded(_) => (None, 0.0),
+        };
+        let gap = spot.and_then(|spot| Some((spot, gaps.get(spot.gap)?)));
+        if let Some((spot, gap)) = gap {
+            let line = LineInGap::new(&gap.advances[spot.space..], before, width);
+            breaker.state_mut().set_line_max_advance(line.width);
+            next_line_starts_in = line.goes_on_after.map(|spaces| GapSpot {
+                space: spot.space + spaces,
+                ..spot
+            });
+        }
     }
     breaker.finish();
+    steps
 }
 
-fn break_line(breaker: &mut BreakLines<'_, ()>, width: f32, longer: Option<LongerLine>) {
-    let width = match longer {
-        Some(LongerLine::Characters(count)) => {
-            breaker.break_next_with_length(count);
-            return;
+struct LineInGap {
+    width: f32,
+    goes_on_after: Option<usize>,
+}
+
+impl LineInGap {
+    fn new(spaces: &[f32], before: f32, width: f32) -> Self {
+        let mut visible = before;
+        let mut count = SPACES_THAT_MAY_HANG.min(spaces.len());
+        while count < spaces.len() {
+            visible += spaces[count - SPACES_THAT_MAY_HANG];
+            if visible > width {
+                break;
+            }
+            count += 1;
         }
-        Some(LongerLine::ToTheLineBreak) => f32::INFINITY,
-        None => width,
-    };
-    breaker.state_mut().set_line_max_advance(width);
-    breaker.break_next();
-}
-
-fn line_with_room(
-    layout: &Layout<()>,
-    styled: &StyledText,
-    characters: &[char],
-    widths: Widths,
-    settled: usize,
-) -> Option<(usize, LongerLine)> {
-    let advances = advances_of(layout, styled, characters.len());
-    layout
-        .lines()
-        .enumerate()
-        .skip(settled)
-        .find_map(|(index, line)| {
-            let bytes = line.text_range();
-            let start = styled.chars.char_at(bytes.start) as usize;
-            let end = styled.chars.char_at(bytes.end) as usize;
-            let grown = grown_end(characters, &advances, start..end, widths.of_line(index));
-            let longer = if characters.get(grown) == Some(&LINE_BREAK) {
-                LongerLine::ToTheLineBreak
-            } else {
-                LongerLine::Characters(u32::try_from(grown - start).ok()?)
-            };
-            (grown > end).then_some((index, longer))
-        })
-}
-
-fn grown_end(characters: &[char], advances: &[f32], line: Range<usize>, width: f32) -> usize {
-    let is_space = |index: usize| characters.get(index) == Some(&' ');
-    let mut end = line.end;
-    while end > line.start && is_space(end - 1) && is_space(end) {
-        let first_hanging = end + 1 - SPACES_THAT_MAY_HANG;
-        if advances[line.start..first_hanging].iter().sum::<f32>() > width {
-            break;
+        let used = before + spaces[..count].iter().sum::<f32>();
+        Self {
+            width: width.max(used + SMALLEST_DIFFERENCE),
+            goes_on_after: (count < spaces.len()).then_some(count),
         }
-        end += 1;
     }
-    end
 }
 
-fn advances_of(layout: &Layout<()>, styled: &StyledText, length: usize) -> Vec<f32> {
-    let mut advances = vec![0.0; length];
+fn long_gaps(text: &str) -> Vec<Range<usize>> {
+    let mut gaps = Vec::new();
+    let mut start = 0;
+    for part in text.split_inclusive(|character| character != ' ') {
+        let spaces = part.bytes().take_while(|&byte| byte == b' ').count();
+        if spaces >= SHORTEST_LONG_GAP {
+            gaps.push(start..start + spaces);
+        }
+        start += part.len();
+    }
+    gaps
+}
+
+fn measured(layout: &Layout<()>, gaps: Vec<Range<usize>>) -> Vec<LongGap> {
+    let mut gaps: Vec<LongGap> = gaps
+        .into_iter()
+        .map(|bytes| LongGap {
+            advances: vec![0.0; bytes.len()],
+            bytes,
+        })
+        .collect();
     for run in layout.lines().flat_map(|line| line.runs()) {
         for cluster in run.clusters() {
-            let start = styled.chars.char_at(cluster.text_range().start);
-            advances[start as usize] = cluster.advance();
+            let byte = cluster.text_range().start;
+            let next = gaps.partition_point(|gap| gap.bytes.end <= byte);
+            if let Some(gap) = gaps.get_mut(next).filter(|gap| gap.bytes.contains(&byte)) {
+                gap.advances[byte - gap.bytes.start] = cluster.advance();
+            }
         }
     }
-    advances
+    gaps
 }

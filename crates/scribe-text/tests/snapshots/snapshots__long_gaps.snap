@@ -1,6 +1,6 @@
 ---
 source: crates/scribe-text/tests/snapshots.rs
-expression: "described(&layout(&text, 130.0), &text)"
+expression: "described(&layout(&text, 130.0), &text).unwrap()"
 ---
 0..22 top 0.0 height 28.2 baseline 21.1 "one two               "
     0..22 x 0.0 width 138.7 size 18.0 glyphs 0.0 10.4 22.0 31.6 36.3 42.6 58.2 68.5 73.2 77.9 82.6 87.3 91.9 96.6 101.3 106.0 110.7 115.3 120.0 124.7 129.4 134.1

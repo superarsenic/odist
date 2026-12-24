@@ -1,4 +1,4 @@
-use crate::breaking::break_lines;
+use crate::breaking::{break_lines, markers_of_long_gaps};
 use crate::faces::{Faces, ShapingChoice};
 use crate::fonts::{FontSources, Fonts};
 use crate::layout::ParagraphLayout;
@@ -48,7 +48,12 @@ impl Typesetter {
         let styled = StyledText::new(text, style, spans, &mut self.faces);
         let shaped = (!styled.text.is_empty()).then(|| {
             let mut shaped = self.shape(&styled);
-            break_lines(&mut shaped, &styled, max_width, style.first_line_indent);
+            break_lines(
+                &mut shaped,
+                &styled.text,
+                max_width,
+                style.first_line_indent,
+            );
             shaped
         });
         let right_to_left = shaped.as_ref().is_some_and(Layout::is_rtl);
@@ -95,6 +100,9 @@ impl Typesetter {
         }
         for inline_box in inline_boxes(styled) {
             builder.push_inline_box(inline_box);
+        }
+        for marker in markers_of_long_gaps(&styled.text) {
+            builder.push_floated_box(marker);
         }
         builder.build(&styled.text)
     }
@@ -157,4 +165,23 @@ fn inline_boxes(styled: &StyledText) -> impl Iterator<Item = InlineBox> + '_ {
 fn break_after_hanging_spaces(context: LineBreakContext) -> Option<bool> {
     let only_spaces = context.before_before == Some(' ') && context.before == ' ';
     (only_spaces && context.after == ' ').then_some(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{StyledText, Typesetter, break_lines};
+    use crate::LayoutStyle;
+
+    #[test]
+    fn long_gaps_take_one_step_more_each_and_no_further_passes() {
+        const LINES: usize = 300;
+        let gap = " ".repeat(40);
+        let text = format!("some words that fill most of a line{gap}").repeat(LINES);
+        let mut typesetter = Typesetter::with_bundled_fonts();
+        let styled = StyledText::new(&text, &LayoutStyle::default(), &[], &mut typesetter.faces);
+        let mut shaped = typesetter.shape(&styled);
+        let steps = break_lines(&mut shaped, &styled.text, Some(400.0), 0.0);
+        assert!(shaped.len() >= LINES);
+        assert_eq!(steps, shaped.len() + 1 + 2 * LINES);
+    }
 }

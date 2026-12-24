@@ -8,6 +8,8 @@ use std::time::{Duration, Instant};
 const COLUMN: f32 = 620.0;
 const NOVEL_WORDS: usize = 200_000;
 const SEED: u64 = 42;
+const LONG_PARAGRAPH: usize = 100_000;
+const LONG_GAP: &str = "                                        ";
 const ROUNDS: usize = 200;
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -17,6 +19,21 @@ fn main() -> Result<(), Box<dyn Error>> {
         let text: String = prose.chars().take(length).collect();
         let median = median_time(&mut typesetter, &text)?;
         println!("{length} characters: {median:?}");
+    }
+    let gapped = text_with_long_gaps(LONG_PARAGRAPH);
+    let plain: String = synthetic_novel(LONG_PARAGRAPH / 4, SEED)
+        .join(" ")
+        .chars()
+        .take(LONG_PARAGRAPH)
+        .collect();
+    for (name, text) in [("prose", plain), ("long gaps", gapped)] {
+        let started = Instant::now();
+        let layout = typesetter.lay_out(&text, &style(), &[], Some(COLUMN));
+        println!(
+            "{LONG_PARAGRAPH} characters of {name}: {:?}",
+            started.elapsed()
+        );
+        require_complete(&layout, &text)?;
     }
     let novel = synthetic_novel(NOVEL_WORDS, SEED);
     let threads = std::thread::available_parallelism().map_or(1, NonZero::get);
@@ -29,6 +46,19 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
     }
     Ok(())
+}
+
+fn text_with_long_gaps(length: usize) -> String {
+    let words = synthetic_novel(length / 4, SEED).join(" ");
+    let mut text = String::with_capacity(length);
+    for (index, word) in words.split(' ').cycle().enumerate() {
+        text.push_str(word);
+        text.push_str(if index % 8 == 7 { LONG_GAP } else { " " });
+        if text.len() >= length {
+            break;
+        }
+    }
+    text.chars().take(length).collect()
 }
 
 fn style() -> LayoutStyle {

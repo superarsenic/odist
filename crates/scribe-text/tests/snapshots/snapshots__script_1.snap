@@ -1,6 +1,6 @@
 ---
 source: crates/scribe-text/tests/snapshots.rs
-expression: "described(&layout(text, 260.0), text)"
+expression: "described(&layout(text, 260.0), text).unwrap()"
 ---
 0..29 top 0.0 height 28.2 baseline 21.1 "مرحبا بالعالم، هذا نص تجريبي."
     28..29 x 61.7 width 4.5 size 18.0 glyphs 0.0
