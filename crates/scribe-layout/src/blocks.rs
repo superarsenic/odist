@@ -98,6 +98,8 @@ pub(crate) struct Blocks {
     touched: Vec<Id>,
     regridded: BTreeSet<Id>,
     cells_read: Cell<u64>,
+    cells_placed: Cell<u64>,
+    cells_seen: Cell<u64>,
     labels: Labels,
     plain: Arc<Marks>,
     rows_measured: u64,
@@ -115,6 +117,8 @@ impl Blocks {
             touched: Vec::new(),
             regridded: BTreeSet::new(),
             cells_read: Cell::new(0),
+            cells_placed: Cell::new(0),
+            cells_seen: Cell::new(0),
             labels: Labels::new(typesetter),
             plain: Arc::default(),
             rows_measured: 0,
@@ -683,13 +687,16 @@ impl Blocks {
             let Some(first) = self.first_key_of(id) else {
                 return;
             };
+            let row = self.outermost_row(id);
             let end = (first.part == Part::Start).then_some(Key {
                 id,
                 part: Part::End,
             });
             for key in [Some(first), end].into_iter().flatten() {
-                if let Some(index) = flow.position(key) {
-                    flow.touch(index);
+                match (flow.position(key), &row) {
+                    (Some(index), Some(place)) => flow.touch_row(index, place.row),
+                    (Some(index), None) => flow.touch(index),
+                    (None, _) => {}
                 }
             }
         }
@@ -866,6 +873,23 @@ impl Blocks {
 
     pub(crate) fn count_cells(&self, cells: usize) {
         self.cells_read.set(self.cells_read.get() + cells as u64);
+    }
+
+    pub(crate) fn cells_placed(&self) -> u64 {
+        self.cells_placed.get()
+    }
+
+    pub(crate) fn cells_seen(&self) -> u64 {
+        self.cells_seen.get()
+    }
+
+    pub(crate) fn count_placed_cells(&self, cells: usize) {
+        self.cells_placed
+            .set(self.cells_placed.get() + cells as u64);
+    }
+
+    pub(crate) fn count_seen_cells(&self, cells: usize) {
+        self.cells_seen.set(self.cells_seen.get() + cells as u64);
     }
 
     pub(crate) fn rows_measured(&self) -> u64 {

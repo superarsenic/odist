@@ -151,6 +151,14 @@ impl DocumentLayout {
         self.blocks.cells_read()
     }
 
+    pub fn cells_placed(&self) -> u64 {
+        self.blocks.cells_placed()
+    }
+
+    pub fn cells_seen(&self) -> u64 {
+        self.blocks.cells_seen()
+    }
+
     pub fn rows_measured(&self) -> u64 {
         self.blocks.rows_measured()
     }

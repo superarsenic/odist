@@ -484,6 +484,28 @@ struct RandomRow {
     breaks: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+enum Joined {
+    ByShortCells,
+    ByOneCell,
+    InSteps,
+}
+
+impl Joined {
+    fn span_at(self, row: usize, column: usize, chosen: usize) -> Option<usize> {
+        match (self, column) {
+            (Self::ByShortCells, 0) => Some(chosen),
+            (Self::ByOneCell, 0) => Some(MOST_ROWS),
+            (Self::InSteps, 0) => Some(2),
+            (Self::InSteps, 1) => Some(if row == 0 { 1 } else { 2 }),
+            _ => None,
+        }
+    }
+}
+
+const MOST_ROWS: usize = 50;
+const SPANS: [(usize, &str); 4] = [(1, "1"), (2, "2"), (3, "3"), (MOST_ROWS, "50")];
+
 fn tall_table() -> impl Strategy<Value = Document> {
     let row = ([0usize..30, 0..6, 0..6], 1usize..4, any::<bool>());
     let row = row.prop_map(|(words, span, breaks)| RandomRow {
@@ -491,24 +513,36 @@ fn tall_table() -> impl Strategy<Value = Document> {
         span,
         breaks,
     });
-    let rows = proptest::collection::vec(row, 10..50);
-    (rows, any::<bool>()).prop_map(|(rows, has_header)| table_of_rows(&rows, has_header))
+    let rows = proptest::collection::vec(row, 10..MOST_ROWS);
+    let joined = prop_oneof![
+        Just(Joined::ByShortCells),
+        Just(Joined::ByOneCell),
+        Just(Joined::InSteps)
+    ];
+    (rows, any::<bool>(), joined)
+        .prop_map(|(rows, has_header, joined)| table_of_rows(&rows, has_header, joined))
 }
 
-fn table_of_rows(rows: &[RandomRow], has_header: bool) -> Document {
-    let mut spanned = 0;
+fn table_of_rows(rows: &[RandomRow], has_header: bool, joined: Joined) -> Document {
+    let mut free_from = [0; 3];
     let texts = rows.iter().enumerate().map(|(index, row)| {
-        let mut cells: Vec<NewCell> = row
-            .words
-            .iter()
-            .map(|&count| "word ".repeat(count).as_str().into())
-            .collect();
-        if spanned > 0 {
-            spanned -= 1;
-            cells.remove(0);
-        } else if index > 0 {
-            spanned = row.span - 1;
-            cells[0].attributes = vec![(attribute::ROW_SPAN, ["1", "2", "3"][spanned])];
+        let mut cells: Vec<NewCell> = Vec::new();
+        for (column, &count) in row.words.iter().enumerate() {
+            if free_from[column] > index {
+                continue;
+            }
+            let mut cell = NewCell::from("word ".repeat(count).as_str());
+            if let Some(chosen) = joined.span_at(index, column, row.span) {
+                let span = chosen.min(rows.len() - index);
+                free_from[column] = index + span;
+                let written = SPANS.iter().find(|(known, _)| *known == chosen).unwrap();
+                cell.attributes.push((attribute::ROW_SPAN, written.1));
+            }
+            if count == 5 {
+                cell.attributes
+                    .push((attribute::VERTICAL_ALIGNMENT, "bottom"));
+            }
+            cells.push(cell);
         }
         cells
     });
@@ -562,7 +596,12 @@ proptest! {
         finish(&mut layout);
         for (which, text) in typed {
             let document = layout.document().clone();
-            let place = Selection::at(cell_place(&document, which).unwrap());
+            let place = if which % 5 == 0 {
+                place(&document, 0, 0)
+            } else {
+                cell_place(&document, which).unwrap()
+            };
+            let place = Selection::at(place);
             let change = match TYPED_IN_CELLS[text] {
                 "" => edit::delete_forward(&document, place, 40),
                 text => edit::insert_text(&document, place, text),

@@ -21,6 +21,7 @@ scribe-core = { path = "crates/scribe-core" }
 scribe-store = { path = "crates/scribe-store" }
 scribe-interchange = { path = "crates/scribe-interchange" }
 scribe-search = { path = "crates/scribe-search" }
+scribe-commands = { path = "crates/scribe-commands" }
 scribe-vim = { path = "crates/scribe-vim" }
 scribe-text = { path = "crates/scribe-text" }
 scribe-layout = { path = "crates/scribe-layout" }

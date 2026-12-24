@@ -1,15 +1,7 @@
 use crate::command::{Operator, REGISTER_PREFIX};
 use crate::mode::Mode;
 use crate::windows::{WINDOW_KEYS, WINDOW_PREFIX};
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Hint {
-    pub keys: String,
-    pub label: String,
-    pub section: &'static str,
-    pub group: bool,
-    pub command: Option<String>,
-}
+use scribe_commands::Hint;
 
 struct Section(&'static str, &'static [(&'static str, &'static str)]);
 
@@ -266,9 +258,13 @@ pub fn hints_after(pending: &[char], mode: Mode, uses_display_lines: bool) -> Ve
         '\'' => listed(MARK_LINES, ""),
         '`' => listed(MARK_PLACES, ""),
         'r' => listed(REPLACEMENT, ""),
-        'f' | 'F' | 't' | 'T' => listed(CHARACTER, ""),
+        key if takes_character(*key) => listed(CHARACTER, ""),
         _ => Vec::new(),
     }
+}
+
+pub fn takes_character(key: char) -> bool {
+    matches!(key, 'r' | 'f' | 'F' | 't' | 'T')
 }
 
 fn without_counts(pending: &[char]) -> Vec<char> {

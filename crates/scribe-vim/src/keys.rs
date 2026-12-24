@@ -1,3 +1,5 @@
+use scribe_commands::{Key, KeyPress, Modifiers, Named, Typed};
+
 pub const ESCAPE: char = '\u{1B}';
 pub const ENTER: char = '\r';
 pub const BACKSPACE: char = '\u{8}';
@@ -14,6 +16,39 @@ const CONTROL_BITS: u8 = 0x1F;
 
 pub const fn control(letter: char) -> char {
     (letter as u8 & CONTROL_BITS) as char
+}
+
+pub fn key_of(press: &KeyPress, expects_text: bool) -> Option<char> {
+    let held = press.modifiers.without_shift();
+    match press.key {
+        Key::Named(Named::Escape) => return Some(ESCAPE),
+        Key::Named(Named::Enter) => return (press.modifiers == Modifiers::NONE).then_some(ENTER),
+        Key::Named(Named::Backspace) => return (held == Modifiers::NONE).then_some(BACKSPACE),
+        _ => {}
+    }
+    if held == Modifiers::CONTROL {
+        return press
+            .strokes()
+            .iter()
+            .find_map(|stroke| control_of(stroke.key));
+    }
+    if held != Modifiers::NONE && !press.is_alt_graph {
+        return None;
+    }
+    let key = match press.typed {
+        Typed::Char(typed) if expects_text => Some(typed),
+        Typed::Dead(_) if expects_text => None,
+        _ => press.latin_character(),
+    };
+    key.filter(|key| !key.is_control())
+}
+
+fn control_of(key: Key) -> Option<char> {
+    match key {
+        Key::Char('[') => Some(ESCAPE),
+        Key::Char(letter) if letter.is_ascii_lowercase() => Some(control(letter)),
+        _ => None,
+    }
 }
 
 pub fn parse_keys(notation: &str) -> Vec<char> {

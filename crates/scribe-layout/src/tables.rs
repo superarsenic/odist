@@ -2,10 +2,10 @@ use crate::boxes::{Area, PlacedArea};
 use crate::document_layout::DocumentLayout;
 use crate::frame::PixelGrid;
 use crate::grid::Grid;
-use crate::paged::areas_on_paper;
+use crate::paged::{Level, areas_on_paper};
 use crate::palette::Palette;
 use crate::places::Things;
-use crate::row_group::PlacedRow;
+use crate::row_group::Split;
 use crate::sheet::Paper;
 use crate::units::layout_units;
 use scribe_core::style::{BorderLine, LineStyle};
@@ -24,24 +24,23 @@ pub enum TableBorder {
     BelowRow { table: Id, row: usize },
 }
 
-#[derive(Clone, Debug)]
-pub(crate) enum RowsPlace {
+pub(crate) enum RowsPlace<'a> {
     Whole {
         rows_top: f64,
         x: f32,
     },
     Split {
+        level: Level<'a>,
         first: usize,
-        rows: Vec<PlacedRow>,
-        inset: f32,
+        split: &'a Split,
     },
 }
 
-#[derive(Clone, Debug)]
-pub(crate) struct PlacedRows {
+pub(crate) struct PlacedRows<'a> {
     pub(crate) table: Id,
     pub(crate) cells: Vec<TableCell>,
-    pub(crate) place: RowsPlace,
+    pub(crate) rows: Range<usize>,
+    pub(crate) place: RowsPlace<'a>,
 }
 
 pub(crate) struct ShownTable<'a> {
@@ -49,7 +48,7 @@ pub(crate) struct ShownTable<'a> {
     grid: &'a Grid,
     area: &'a Area,
     paper: Option<&'a Paper>,
-    rows: &'a PlacedRows,
+    rows: &'a PlacedRows<'a>,
 }
 
 struct Stretch {
@@ -69,14 +68,15 @@ impl ShownTable<'_> {
                 height: self.grid.height_of(rows) as f32,
             }],
             RowsPlace::Split {
+                level,
                 first,
-                rows: placed,
-                inset,
+                split,
             } => {
-                let row_at = |row: usize| placed.get(row.checked_sub(*first)?);
+                let row_at = |row: usize| split.rows.get(row.checked_sub(*first)?);
                 let ends = row_at(rows.start).zip(row_at(rows.end - 1));
                 let areas = self.paper.zip(ends).map(|(paper, (start, end))| {
-                    areas_on_paper(paper, (start.top, end.bottom), *inset, (left, width))
+                    let ends = (level.placed(start.top), level.placed(end.bottom));
+                    areas_on_paper(paper, ends, split.inset(), (left, width))
                 });
                 areas.unwrap_or_default()
             }
@@ -98,7 +98,9 @@ impl ShownTable<'_> {
         let along = if side.is_horizontal() {
             cell.place.column..cell.end_column()
         } else {
-            cell.place.row..cell.end_row()
+            let rows = &self.rows.rows;
+            let first = cell.place.row.max(rows.start.saturating_sub(1));
+            first..cell.end_row().min(rows.end + 1)
         };
         let mut stretches: Vec<Stretch> = Vec::new();
         for index in along {
@@ -115,6 +117,20 @@ impl ShownTable<'_> {
                     range: index..index + 1,
                 }),
             }
+        }
+        if !side.is_horizontal()
+            && let Some(stretch) = stretches.first_mut()
+            && matches!(
+                stretch.line.style,
+                LineStyle::None | LineStyle::Dashed | LineStyle::Dotted
+            )
+        {
+            let is_continued = |row: usize| {
+                let place = CellPlace { row, column };
+                self.look.border_at(place, side) == stretch.line
+            };
+            let above = (cell.place.row..stretch.range.start).rev();
+            stretch.range.start -= above.take_while(|&row| is_continued(row)).count();
         }
         stretches
     }
@@ -162,7 +178,7 @@ fn line_along(area: PlacedArea, side: CellSide, line: BorderLine, pixels: &Pixel
 }
 
 impl DocumentLayout {
-    pub(crate) fn shown_table<'a>(&'a self, rows: &'a PlacedRows) -> Option<ShownTable<'a>> {
+    pub(crate) fn shown_table<'a>(&'a self, rows: &'a PlacedRows<'a>) -> Option<ShownTable<'a>> {
         let grid = self.blocks.grid(rows.table)?;
         let table = grid.table.as_deref()?;
         Some(ShownTable {
@@ -196,7 +212,7 @@ impl DocumentLayout {
         areas.iter().map(|area| area.seen_from(self.top)).collect()
     }
 
-    fn rows_around(&self, cell: Id) -> Option<PlacedRows> {
+    fn rows_around(&self, cell: Id) -> Option<PlacedRows<'_>> {
         if self.sheet.paper().is_some() {
             return self.rows_holding(cell);
         }
@@ -205,6 +221,7 @@ impl DocumentLayout {
         let above = self.blocks.top_of(table)? + f64::from(self.blocks.above(table));
         Some(PlacedRows {
             table,
+            rows: place.place.row..place.end_row(),
             cells: vec![place],
             place: RowsPlace::Whole {
                 rows_top: self.sheet.top_margin() + above,
@@ -247,7 +264,7 @@ impl DocumentLayout {
 
     pub(crate) fn selected_cell_areas(
         &self,
-        things: &Things,
+        things: &Things<'_>,
         selection: Selection,
     ) -> Option<Vec<PlacedArea>> {
         if !self.document.holds_selection(selection) {
@@ -283,10 +300,10 @@ impl DocumentLayout {
             for cell in &shown.rows.cells {
                 if let Some(shading) = shown.look.shading_of(cell) {
                     let color = palette.shading(shading);
-                    fills.extend(shown.areas_of(cell).iter().map(|area| {
-                        let area = pixels.area(area.seen_from(self.top), self.top);
-                        (depth, Fill { area, color })
-                    }));
+                    let areas = shown.areas_of(cell).into_iter();
+                    let areas = areas.map(|area| pixels.area(area.seen_from(self.top), self.top));
+                    let visible = areas.filter(|area| pixels.shows(*area));
+                    fills.extend(visible.map(|area| (depth, Fill { area, color })));
                 }
             }
         }
@@ -304,7 +321,9 @@ pub(crate) fn draw_borders(
     for shown in tables {
         for cell in &shown.rows.cells {
             for (line, area) in shown.lines_around(cell, pixels) {
-                draw_border(frame, line, area, palette, shows_guides);
+                if pixels.shows(area) {
+                    draw_border(frame, line, area, palette, shows_guides);
+                }
             }
         }
     }

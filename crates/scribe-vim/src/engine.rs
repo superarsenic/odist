@@ -9,19 +9,19 @@ mod substituting;
 mod typing;
 mod visual;
 
-use crate::command::Find;
-use crate::hints::{Hint, hints_after};
+use crate::command::{Find, REGISTER_PREFIX};
+use crate::hints::{hints_after, takes_character};
 use crate::host::Host;
-use crate::keys::{ESCAPE, control};
-use crate::leader::{Leader, LeaderStep};
+use crate::keys::{ESCAPE, control, key_of};
 use crate::mode::Mode;
 use crate::motions::DISPLAY_LINES_OPTION;
 use crate::places::Places;
 use crate::registers::Registers;
 use crate::view::View;
 use crate::windows::{WINDOW_PREFIX, window_command};
+use scribe_commands::{Hint, KeyPress, Leader, LeaderStep};
 use scribe_core::{Id, Position, Selection, TableExtent, Transaction};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use typing::{Change, ReplaceStep};
 
 const ONE_COMMAND: char = control('o');
@@ -61,6 +61,10 @@ impl Engine {
             self.resume_typing(&mut view);
         }
         consumed
+    }
+
+    pub fn press(&mut self, host: &mut dyn Host, press: &KeyPress) -> bool {
+        key_of(press, self.expects_text()).is_some_and(|key| self.feed(host, key))
     }
 
     pub fn feed_all(&mut self, host: &mut dyn Host, keys: &[char]) {
@@ -116,28 +120,21 @@ impl Engine {
         &self.command_line
     }
 
-    pub fn set_leader(&mut self, key: Option<char>) {
-        self.leader.key = key;
+    pub fn set_leader(&mut self, leader: Leader) {
+        self.leader = leader;
     }
 
-    pub fn leader(&self) -> Option<char> {
-        self.leader.key
+    pub fn leader(&self) -> &Leader {
+        &self.leader
     }
 
-    pub fn bind_leader(&mut self, sequence: &str, command: &str) {
-        self.leader.bind(sequence, command);
-    }
-
-    pub fn name_leader_group(&mut self, sequence: &str, label: &str) {
-        self.leader.name_group(sequence, label);
-    }
-
-    pub fn clear_leader_bindings(&mut self) {
-        self.leader.clear();
-    }
-
-    pub fn leader_bindings(&self) -> &BTreeMap<String, String> {
-        self.leader.bindings()
+    pub fn expects_text(&self) -> bool {
+        match self.mode {
+            Mode::Insert | Mode::Replace | Mode::CommandLine => true,
+            _ if self.is_in_leader => false,
+            _ if matches!(self.pending.as_slice(), [REGISTER_PREFIX, _]) => false,
+            _ => self.pending.last().is_some_and(|key| takes_character(*key)),
+        }
     }
 
     pub fn is_in_leader_sequence(&self) -> bool {

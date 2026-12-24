@@ -260,6 +260,24 @@ fn a_page_break_ends_columns_and_moves_a_whole_box() {
         let line = first_line(&mut layout, block);
         assert_eq!((line.page, line.column), (Some(page), 0));
     }
+    assert!(layout.box_areas(callout.id)[0].y > layout.page_area(1).unwrap().y);
+}
+
+#[test]
+fn a_page_break_ends_columns_and_moves_a_whole_table() {
+    let mut table = support::tables::table_nodes(
+        None,
+        support::tables::cells(&[&["two", "three"], &["four", "five"]]),
+    );
+    table[0] = with(table[0].clone(), attribute::BREAK, "page");
+    let mut nodes = vec![plain("one")];
+    nodes.extend(table);
+    nodes.push(plain("six"));
+    let mut layout = in_pages(&document_of(nodes), 2);
+    for (block, page) in [0, 1, 1, 1, 1, 1].into_iter().enumerate() {
+        let line = first_line(&mut layout, block);
+        assert_eq!((line.page, line.column), (Some(page), 0));
+    }
 }
 
 #[test]
