@@ -22,6 +22,7 @@ enum Step {
     RemoveBlocks(u32, u32),
     InsertBox(u32),
     MoveIntoBox(u32),
+    ChangeBox(usize, usize),
     Undo(u8),
     Redo,
     Scroll(i32),
@@ -34,6 +35,18 @@ enum Step {
 }
 
 const BREAKS: [Option<&str>; 4] = [None, Some("page"), Some("section"), Some("page-section")];
+const BOX_CHANGES: [(&str, [&str; 3]); 3] = [
+    (attribute::CALLOUT_KIND, ["note", "sidebar", "tip"]),
+    (
+        attribute::CALLOUT_TITLE,
+        [
+            "Aside",
+            "a longer label of several words that wraps in a narrow place",
+            "",
+        ],
+    ),
+    (attribute::CALLOUT_COLOR, ["red", "blue", ""]),
+];
 const TYPED: [&str; 4] = ["x", "some more words ", "two\nlines", "שלום עולם "];
 
 fn steps() -> impl Strategy<Value = Vec<Step>> {
@@ -47,6 +60,7 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         1 => place().prop_map(|(a, b)| Step::RemoveBlocks(a, b)),
         2 => any::<u32>().prop_map(Step::InsertBox),
         2 => any::<u32>().prop_map(Step::MoveIntoBox),
+        2 => (0..BOX_CHANGES.len(), 0usize..3).prop_map(|(name, value)| Step::ChangeBox(name, value)),
         3 => (1u8..4).prop_map(Step::Undo),
         1 => Just(Step::Redo),
         3 => (-900i32..900).prop_map(Step::Scroll),
@@ -138,6 +152,17 @@ fn transaction_of(document: &Document, step: Step) -> Option<Transaction> {
                     node: Arc::new(inner),
                 },
             ])
+        }
+        Step::ChangeBox(name, value) => {
+            let (name, values) = BOX_CHANGES[name];
+            let node = first_box(document)?;
+            let former = document.node(node)?.attributes.get(name).cloned();
+            Transaction::new(vec![Operation::SetAttribute {
+                node,
+                name: name.into(),
+                from: former,
+                to: Some(values[value].into()),
+            }])
         }
         Step::Columns(block, other, columns) => {
             let selection = Selection {

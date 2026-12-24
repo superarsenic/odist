@@ -61,6 +61,13 @@ pub fn plain(text: &str) -> Node {
     Node::paragraph(Text::plain(text))
 }
 
+pub fn with(node: Node, name: &str, value: impl Into<serde_json::Value>) -> Node {
+    Node {
+        attributes: node.attributes.with(name, Some(value.into())),
+        ..node
+    }
+}
+
 pub fn chapter(words: usize) -> Document {
     document_of(
         synthetic_novel(words, 11)

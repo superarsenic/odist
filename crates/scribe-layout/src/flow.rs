@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::Arc;
@@ -266,6 +267,22 @@ impl Leaf {
         self.fragments[fragment].first_line..next.map_or(self.lines.count, |next| next.first_line)
     }
 
+    fn start(&self, entry: Cursor) -> Cursor {
+        let Some(first) = self.fragments.first() else {
+            return entry;
+        };
+        let row = Row {
+            page: entry.row.page + first.pages_after_item,
+            top: first.row_top,
+            ..entry.row
+        };
+        Cursor {
+            row,
+            column: first.column,
+            y: (first.y - first.row_top - self.before).max(0.0),
+        }
+    }
+
     pub(crate) fn fragment_of(&self, line: usize) -> Option<&Fragment> {
         let after = self
             .fragments
@@ -274,25 +291,47 @@ impl Leaf {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Part {
+    Text,
+    Start,
+    End,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Key {
+    pub(crate) id: Id,
+    pub(crate) part: Part,
+}
+
 #[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Item {
-    pub(crate) leaves: Vec<Leaf>,
+pub(crate) struct Edge {
+    pub(crate) outside: f32,
+    pub(crate) inside: f32,
+    pub(crate) kept_below: Option<f32>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Content {
+    Text(Leaf),
+    Start(Edge),
+    End(Edge),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Unit {
+    pub(crate) content: Content,
     pub(crate) columns: u8,
     pub(crate) break_before: Option<ParagraphBreak>,
-    pub(crate) is_group: bool,
     entry: Cursor,
+    at: Cursor,
     exit: Cursor,
     is_balanced: bool,
     ends_balanced_band: bool,
 }
 
-impl Item {
-    pub(crate) fn new(
-        leaves: Vec<Leaf>,
-        columns: u8,
-        break_before: Option<ParagraphBreak>,
-        is_group: bool,
-    ) -> Self {
+impl Unit {
+    pub(crate) fn new(content: Content, columns: u8, break_before: Option<ParagraphBreak>) -> Self {
         let nowhere = Cursor::at_start_of(Row {
             page: 0,
             top: 0.0,
@@ -300,25 +339,38 @@ impl Item {
             columns,
         });
         Self {
-            leaves,
+            content,
             columns,
             break_before,
-            is_group,
             entry: nowhere,
+            at: nowhere,
             exit: nowhere,
             is_balanced: false,
             ends_balanced_band: false,
         }
     }
 
+    pub(crate) fn text(&self) -> Option<&Leaf> {
+        match &self.content {
+            Content::Text(leaf) => Some(leaf),
+            Content::Start(_) | Content::End(_) => None,
+        }
+    }
+
+    pub(crate) fn at(&self) -> Cursor {
+        self.at
+    }
+
     fn starts_page(&self) -> bool {
         self.break_before.is_some_and(ParagraphBreak::starts_page)
     }
 
-    fn kept_leaf(&self) -> Option<&Leaf> {
-        self.leaves
-            .first()
-            .filter(|leaf| !self.is_group && leaf.keeps_with_next)
+    fn depends_on_next(&self) -> bool {
+        match &self.content {
+            Content::Text(leaf) => leaf.keeps_with_next,
+            Content::Start(edge) => edge.kept_below.is_some(),
+            Content::End(_) => false,
+        }
     }
 
     pub(crate) fn page_of(&self, fragment: &Fragment) -> u32 {
@@ -326,33 +378,47 @@ impl Item {
     }
 
     fn last_page(&self) -> u32 {
-        self.leaves
-            .iter()
-            .rev()
-            .find_map(|leaf| leaf.fragments.last())
-            .map_or(self.entry.row.page, |last| self.page_of(last))
+        match self.text().and_then(|leaf| leaf.fragments.last()) {
+            Some(last) => self.page_of(last),
+            None => self.at.row.page,
+        }
     }
 
     fn first_page(&self) -> u32 {
-        self.leaves
-            .iter()
-            .find_map(|leaf| leaf.fragments.first())
-            .map_or(self.entry.row.page, |first| self.page_of(first))
+        self.at.row.page
     }
 
     fn place(&mut self, frames: &Frames, entry: Cursor, kept: f32) {
-        let mut cursor = frames.fit(entry, kept);
-        for index in 0..self.leaves.len() {
-            if self.is_group {
-                let kept = kept_height(self.leaves[index..].iter(), frames.page_height);
-                cursor = frames.fit(cursor, kept);
-            }
-            cursor = self.leaves[index].place(frames, cursor, entry.row.page);
-        }
         self.entry = entry;
-        self.exit = cursor;
+        (self.at, self.exit) = match &mut self.content {
+            Content::Text(leaf) => {
+                let exit = leaf.place(frames, frames.fit(entry, kept), entry.row.page);
+                (leaf.start(entry), exit)
+            }
+            Content::Start(edge) => {
+                let needed = edge
+                    .kept_below
+                    .map_or(0.0, |below| edge.inside + kept + below);
+                let at = frames.settled(frames.fit(entry.below(edge.outside), needed));
+                (at, at.below(edge.inside))
+            }
+            Content::End(edge) => {
+                let bottom = entry.y + edge.inside;
+                let at = Cursor {
+                    y: bottom.min(entry.row.height),
+                    ..entry
+                };
+                (at, at.below(edge.outside))
+            }
+        };
         self.is_balanced = false;
         self.ends_balanced_band = false;
+    }
+
+    fn move_by_pages(&mut self, former: u32, page: u32) {
+        for cursor in [&mut self.entry, &mut self.at, &mut self.exit] {
+            cursor.row.page = (cursor.row.page + page).saturating_sub(former);
+        }
     }
 }
 
@@ -374,14 +440,16 @@ fn kept_height<'a>(leaves: impl Iterator<Item = &'a Leaf>, page_height: f32) -> 
 
 #[derive(Debug, Default)]
 pub(crate) struct Flow {
-    items: Vec<Item>,
+    keys: Vec<Key>,
+    units: Vec<Unit>,
+    last_found: Cell<usize>,
     touched: BTreeSet<usize>,
     placed: u64,
 }
 
 impl Flow {
-    pub(crate) fn items(&self) -> &[Item] {
-        &self.items
+    pub(crate) fn units(&self) -> &[Unit] {
+        &self.units
     }
 
     pub(crate) fn placed(&self) -> u64 {
@@ -393,18 +461,76 @@ impl Flow {
     }
 
     pub(crate) fn touch(&mut self, index: usize) {
-        if index < self.items.len() {
+        if index < self.units.len() {
             self.touched.insert(index);
         }
     }
 
     pub(crate) fn touch_everything(&mut self) {
-        self.touched = (0..self.items.len()).collect();
+        self.touched = (0..self.units.len()).collect();
     }
 
-    pub(crate) fn splice(&mut self, old: Range<usize>, added: usize) {
-        let empty = std::iter::repeat_with(|| Item::new(Vec::new(), 1, None, false));
-        self.items.splice(old.clone(), empty.take(added));
+    pub(crate) fn len(&self) -> usize {
+        self.units.len()
+    }
+
+    pub(crate) fn key(&self, index: usize) -> Option<Key> {
+        self.keys.get(index).copied()
+    }
+
+    pub(crate) fn position(&self, key: Key) -> Option<usize> {
+        let near = self.last_found.get().min(self.keys.len());
+        let (before, after) = self.keys.split_at(near);
+        let found = after
+            .iter()
+            .position(|known| *known == key)
+            .map(|index| near + index)
+            .or_else(|| before.iter().rposition(|known| *known == key))?;
+        self.last_found.set(found);
+        Some(found)
+    }
+
+    pub(crate) fn end_of(&self, start: usize) -> Option<usize> {
+        let key = self.key(start)?;
+        if key.part != Part::Start {
+            return Some(start + 1);
+        }
+        let end = Key {
+            part: Part::End,
+            ..key
+        };
+        let after = self.keys[start..].iter().position(|known| *known == end)?;
+        Some(start + after + 1)
+    }
+
+    pub(crate) fn replace(&mut self, old: Range<usize>, keys: &[Key]) {
+        let known = &self.keys[old.clone()];
+        let same_start = std::iter::zip(known, keys)
+            .take_while(|(old, new)| old == new)
+            .count();
+        let same_end = std::iter::zip(
+            known[same_start..].iter().rev(),
+            keys[same_start..].iter().rev(),
+        )
+        .take_while(|(old, new)| old == new)
+        .count();
+        let changed = old.start + same_start..old.end - same_end;
+        if !changed.is_empty() || same_start + same_end < keys.len() {
+            self.splice(changed, &keys[same_start..keys.len() - same_end]);
+        }
+    }
+
+    pub(crate) fn splice(&mut self, old: Range<usize>, keys: &[Key]) {
+        let nothing = Edge {
+            outside: 0.0,
+            inside: 0.0,
+            kept_below: None,
+        };
+        let empty = Unit::new(Content::End(nothing), 1, None);
+        self.units
+            .splice(old.clone(), std::iter::repeat_n(empty, keys.len()));
+        self.keys.splice(old.clone(), keys.iter().copied());
+        let added = keys.len();
         self.touched = std::mem::take(&mut self.touched)
             .into_iter()
             .filter(|index| !old.contains(index))
@@ -418,17 +544,18 @@ impl Flow {
             .chain(old.start..old.start + added)
             .collect();
         let after = old.start + added;
-        self.touch(after.min(self.items.len().saturating_sub(1)));
+        self.touch(after.min(self.units.len().saturating_sub(1)));
     }
 
-    pub(crate) fn describe(&mut self, index: usize, item: Item) {
-        let old = &mut self.items[index];
-        *old = Item {
+    pub(crate) fn describe(&mut self, index: usize, unit: Unit) {
+        let old = &mut self.units[index];
+        *old = Unit {
             entry: old.entry,
+            at: old.at,
             exit: old.exit,
             is_balanced: old.is_balanced,
             ends_balanced_band: old.ends_balanced_band,
-            ..item
+            ..unit
         };
     }
 
@@ -440,10 +567,10 @@ impl Flow {
     }
 
     fn settle_from(&mut self, first: usize, frames: &Frames) {
-        for index in self.start_for(first)..self.items.len() {
+        for index in self.start_for(first)..self.units.len() {
             let entry = self.entry_of(index, frames);
             let is_touched = self.touched.remove(&index);
-            let known = &self.items[index];
+            let known = &self.units[index];
             let lands_as_before = index > first
                 && !is_touched
                 && !known.is_balanced
@@ -458,17 +585,17 @@ impl Flow {
 
     fn start_for(&self, touched: usize) -> usize {
         let mut start = touched;
-        while start > 0 && self.items[start - 1].kept_leaf().is_some() {
+        while start > 0 && self.units[start - 1].depends_on_next() {
             start -= 1;
         }
         let is_below_balanced_band = |start: usize| {
-            self.items[start - 1].ends_balanced_band
+            self.units[start - 1].ends_balanced_band
                 && self.starts_band(start)
-                && !self.items[start].starts_page()
+                && !self.units[start].starts_page()
         };
-        if start > 0 && self.items[start - 1].is_balanced && !is_below_balanced_band(start) {
+        if start > 0 && self.units[start - 1].is_balanced && !is_below_balanced_band(start) {
             start -= 1;
-            while !self.starts_band(start) && self.items[start - 1].is_balanced {
+            while !self.starts_band(start) && self.units[start - 1].is_balanced {
                 start -= 1;
             }
         }
@@ -477,31 +604,29 @@ impl Flow {
 
     fn starts_band(&self, index: usize) -> bool {
         index == 0
-            || self.items[index].starts_page()
-            || self.items[index].columns != self.items[index - 1].columns
+            || self.units[index].starts_page()
+            || self.units[index].columns != self.units[index - 1].columns
     }
 
     fn move_to_page(&mut self, first: usize, page: u32) {
-        let former = self.items[first].entry.row.page;
+        let former = self.units[first].entry.row.page;
         if page == former {
             return;
         }
-        for item in &mut self.items[first..] {
-            for cursor in [&mut item.entry, &mut item.exit] {
-                cursor.row.page = cursor.row.page - former + page;
-            }
+        for unit in &mut self.units[first..] {
+            unit.move_by_pages(former, page);
         }
     }
 
     fn entry_of(&mut self, index: usize, frames: &Frames) -> Cursor {
-        let columns = self.items[index].columns;
+        let columns = self.units[index].columns;
         if index == 0 {
             return frames.page(0, columns);
         }
-        let before = self.items[index - 1].exit;
+        let before = self.units[index - 1].exit;
         if !self.starts_band(index) {
             before
-        } else if self.items[index].starts_page() {
+        } else if self.units[index].starts_page() {
             frames.page(before.row.page + 1, columns)
         } else {
             self.below_band(index, frames)
@@ -509,8 +634,8 @@ impl Flow {
     }
 
     fn below_band(&mut self, end: usize, frames: &Frames) -> Cursor {
-        let columns = self.items[end].columns;
-        let last = &self.items[end - 1];
+        let columns = self.units[end].columns;
+        let last = &self.units[end - 1];
         let row = last.exit.row;
         if row.columns == 1 {
             let used = last.exit.y.clamp(1.0, row.height.max(1.0));
@@ -523,24 +648,24 @@ impl Flow {
                 columns,
             );
         }
-        let gap = match last.leaves.last() {
-            Some(leaf) if !last.is_group => leaf.after,
-            _ => 0.0,
+        let gap = match &last.content {
+            Content::Text(leaf) => leaf.after,
+            Content::Start(edge) | Content::End(edge) => edge.outside,
         };
         if !last.ends_balanced_band {
             self.balance(end, frames);
         }
-        frames.below_row(self.items[end - 1].exit.row, gap, columns)
+        frames.below_row(self.units[end - 1].exit.row, gap, columns)
     }
 
     fn balance(&mut self, end: usize, frames: &Frames) {
-        let exit = self.items[end - 1].exit;
+        let exit = self.units[end - 1].exit;
         let row = exit.row;
         let mut first = end - 1;
-        while !self.starts_band(first) && self.items[first].entry.is_inside(row) {
+        while !self.starts_band(first) && self.units[first].entry.is_inside(row) {
             first -= 1;
         }
-        let entry = self.items[first].entry;
+        let entry = self.units[first].entry;
         let used = f32::from(exit.column) * row.height + exit.y.min(row.height);
         let mut too_short = on_grid(used / f32::from(row.columns) * LEAST_BALANCED_SHARE);
         let mut enough = row.height;
@@ -562,11 +687,11 @@ impl Flow {
         }
         let height = enough.max(1.0);
         self.fits_in(first..end, entry, Row { height, ..row }, frames);
-        self.items[first].entry = entry;
-        for item in &mut self.items[first..end] {
-            item.is_balanced = true;
+        self.units[first].entry = entry;
+        for unit in &mut self.units[first..end] {
+            unit.is_balanced = true;
         }
-        self.items[end - 1].ends_balanced_band = true;
+        self.units[end - 1].ends_balanced_band = true;
     }
 
     fn fits_in(&mut self, band: Range<usize>, entry: Cursor, row: Row, frames: &Frames) -> bool {
@@ -580,55 +705,109 @@ impl Flow {
         };
         for index in band.clone() {
             self.place(index, cursor, &frames);
-            cursor = self.items[index].exit;
+            cursor = self.units[index].exit;
         }
-        self.items[band.end - 1].last_page() == row.page
+        self.units[band.end - 1].last_page() == row.page
     }
 
     fn place(&mut self, index: usize, entry: Cursor, frames: &Frames) {
         let kept = self.kept_with_next(index, frames.page_height);
-        self.items[index].place(frames, entry, kept);
+        self.units[index].place(frames, entry, kept);
         self.placed += 1;
     }
 
     fn kept_with_next(&self, index: usize, page_height: f32) -> f32 {
-        if self.items[index].kept_leaf().is_none() {
-            return 0.0;
+        match &self.units[index].content {
+            Content::Text(leaf) if leaf.keeps_with_next => {
+                let is_joined = |next: &usize| {
+                    self.units[*next].break_before.is_none() && !self.starts_band(*next)
+                };
+                let following = (index + 1..self.units.len()).take_while(is_joined);
+                let chain = std::iter::once(index).chain(following);
+                let leaves = chain.map_while(|unit| self.units[unit].text());
+                kept_height(leaves, page_height)
+            }
+            Content::Start(edge) if edge.kept_below.is_some() => self.start_of_text_after(index),
+            _ => 0.0,
         }
-        let joins = |next: &usize| {
-            let item = &self.items[*next];
-            !item.is_group && item.break_before.is_none() && !self.starts_band(*next)
-        };
-        let following = (index + 1..self.items.len()).take_while(joins);
-        let chain = std::iter::once(index).chain(following);
-        let leaves = chain.filter_map(|item| self.items[item].leaves.first());
-        kept_height(leaves, page_height)
+    }
+
+    fn start_of_text_after(&self, start: usize) -> f32 {
+        let mut height = 0.0;
+        for unit in &self.units[start + 1..] {
+            match &unit.content {
+                Content::Start(edge) => height += edge.outside + edge.inside,
+                Content::Text(leaf) => return height + leaf.before + leaf.lines.top(1),
+                Content::End(_) => break,
+            }
+        }
+        height
     }
 
     pub(crate) fn page_count(&self) -> u32 {
-        self.items.last().map_or(1, |item| item.last_page() + 1)
+        self.units.last().map_or(1, |unit| unit.last_page() + 1)
+    }
+
+    pub(crate) fn units_on(&self, page: u32) -> Range<usize> {
+        let first = self.units.partition_point(|unit| unit.last_page() < page);
+        let count = self.units[first..].partition_point(|unit| unit.first_page() <= page);
+        first..first + count
     }
 
     pub(crate) fn on_page(&self, page: u32) -> impl Iterator<Item = (usize, &Leaf, usize)> + '_ {
-        let first = self.items.partition_point(|item| item.last_page() < page);
-        self.items[first..]
-            .iter()
-            .enumerate()
-            .take_while(move |(_, item)| item.first_page() <= page)
-            .flat_map(move |(offset, item)| {
-                item.leaves.iter().flat_map(move |leaf| {
-                    let fragments = leaf.fragments.iter().enumerate();
-                    fragments
-                        .filter(move |(_, fragment)| item.page_of(fragment) == page)
-                        .map(move |(index, _)| (first + offset, leaf, index))
-                })
+        self.units_on(page).flat_map(move |index| {
+            let unit = &self.units[index];
+            unit.text().into_iter().flat_map(move |leaf| {
+                let fragments = leaf.fragments.iter().enumerate();
+                fragments
+                    .filter(move |(_, fragment)| unit.page_of(fragment) == page)
+                    .map(move |(fragment, _)| (index, leaf, fragment))
             })
+        })
     }
+
+    pub(crate) fn areas_between(
+        &self,
+        start: usize,
+        end: usize,
+        page_height: f32,
+    ) -> Vec<FlowArea> {
+        let frames = Frames::new(page_height);
+        let (mut from, to) = (self.units[start].at, self.units[end].at);
+        let mut areas = Vec::new();
+        loop {
+            let is_last = (from.row.page, from.column) >= (to.row.page, to.column);
+            let bottom = if is_last { to.y } else { from.row.height };
+            areas.push(FlowArea {
+                page: from.row.page,
+                column: from.column,
+                columns: from.row.columns,
+                y: from.row.top + from.y,
+                height: (bottom - from.y).max(0.0),
+            });
+            if is_last {
+                return areas;
+            }
+            from = frames.following(from);
+            if from.row.page == to.row.page {
+                from.row = to.row;
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct FlowArea {
+    pub(crate) page: u32,
+    pub(crate) column: u8,
+    pub(crate) columns: u8,
+    pub(crate) y: f32,
+    pub(crate) height: f32,
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Cursor, Flow, Frames, Item, Leaf, Lines, Row, on_grid};
+    use super::{Content, Cursor, Edge, Flow, Frames, Key, Leaf, Lines, Part, Row, Unit, on_grid};
     use proptest::prelude::*;
     use scribe_core::{Id, ParagraphBreak};
 
@@ -692,7 +871,14 @@ mod tests {
         keeps: bool,
         columns: u8,
         break_before: Option<ParagraphBreak>,
-        is_group: bool,
+        boxed: Boxed,
+    }
+
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Boxed {
+        No,
+        Start,
+        End,
     }
 
     const PLAIN: Paragraph = Paragraph {
@@ -703,10 +889,15 @@ mod tests {
         keeps: false,
         columns: 1,
         break_before: None,
-        is_group: false,
+        boxed: Boxed::No,
     };
 
-    fn item(paragraph: &Paragraph) -> Item {
+    fn unit(paragraph: &Paragraph) -> Unit {
+        let edge = Edge {
+            outside: 6.0,
+            inside: on_grid(paragraph.line_height),
+            kept_below: Some(8.0),
+        };
         let height = paragraph.line_height;
         let lines = if paragraph.uneven {
             let tops: Vec<f32> = (0..paragraph.lines)
@@ -725,20 +916,27 @@ mod tests {
             keeps_with_next: paragraph.keeps,
             fragments: Vec::new(),
         };
-        let leaves = vec![leaf; if paragraph.is_group { 3 } else { 1 }];
-        Item::new(
-            leaves,
-            paragraph.columns,
-            paragraph.break_before,
-            paragraph.is_group,
-        )
+        let content = match paragraph.boxed {
+            Boxed::No => Content::Text(leaf),
+            Boxed::Start => Content::Start(edge),
+            Boxed::End => Content::End(edge),
+        };
+        Unit::new(content, paragraph.columns, paragraph.break_before)
+    }
+
+    fn keys(count: usize) -> Vec<Key> {
+        let key = Key {
+            id: Id::NIL,
+            part: Part::Text,
+        };
+        vec![key; count]
     }
 
     fn flow_of(paragraphs: &[Paragraph]) -> Flow {
         let mut flow = Flow::default();
-        flow.splice(0..0, paragraphs.len());
+        flow.splice(0..0, &keys(paragraphs.len()));
         for (index, paragraph) in paragraphs.iter().enumerate() {
-            flow.describe(index, item(paragraph));
+            flow.describe(index, unit(paragraph));
         }
         flow.settle(PAGE);
         flow
@@ -747,28 +945,77 @@ mod tests {
     fn change(flow: &mut Flow, index: usize, paragraph: &Paragraph) -> u64 {
         let before = flow.placed();
         flow.touch(index);
-        flow.describe(index, item(paragraph));
+        flow.describe(index, unit(paragraph));
         flow.settle(PAGE);
         flow.placed() - before
     }
 
     fn places(flow: &Flow) -> Vec<(usize, usize, u32, u8, f32)> {
-        let items = flow.items().iter().enumerate();
-        items
-            .flat_map(|(index, item)| {
-                item.leaves.iter().flat_map(move |leaf| {
-                    leaf.fragments.iter().map(move |fragment| {
-                        (
-                            index,
-                            fragment.first_line,
-                            item.page_of(fragment),
-                            fragment.column,
-                            fragment.y,
-                        )
-                    })
-                })
-            })
+        let mut places = Vec::new();
+        for (index, unit) in flow.units().iter().enumerate() {
+            if let Some(leaf) = unit.text() {
+                places.extend(leaf.fragments.iter().map(|fragment| {
+                    let page = unit.page_of(fragment);
+                    (
+                        index,
+                        fragment.first_line,
+                        page,
+                        fragment.column,
+                        fragment.y,
+                    )
+                }));
+            } else {
+                let at = unit.at();
+                places.push((index, 0, at.row.page, at.column, at.row.top + at.y));
+            }
+        }
+        places
+    }
+
+    fn boxed(paragraphs: &[Paragraph]) -> Vec<Paragraph> {
+        let edge = |boxed| Paragraph { boxed, ..PLAIN };
+        let inside = paragraphs.iter().cloned();
+        std::iter::once(edge(Boxed::Start))
+            .chain(inside)
+            .chain([edge(Boxed::End)])
             .collect()
+    }
+
+    #[test]
+    fn a_box_begins_on_the_page_of_its_first_line() {
+        let mut paragraphs = vec![PLAIN; 2];
+        paragraphs[1].lines = 1;
+        paragraphs.extend(boxed(&[PLAIN]));
+        let flow = flow_of(&paragraphs);
+        assert_eq!(places(&flow)[2], (2, 0, 0, 0, 62.65625));
+        paragraphs[1].lines = 2;
+        let flow = flow_of(&paragraphs);
+        assert_eq!(places(&flow)[2], (2, 0, 1, 0, 0.0));
+    }
+
+    #[test]
+    fn a_long_box_covers_the_rest_of_each_page() {
+        let flow = flow_of(&boxed(&vec![PLAIN; 8]));
+        let end = flow.units().len() - 1;
+        let areas = flow.areas_between(0, end, PAGE);
+        assert!(areas.len() > 2);
+        assert_eq!((areas[0].y, areas[0].height), (6.0, 94.0));
+        assert_eq!((areas[1].page, areas[1].y, areas[1].height), (1, 0.0, PAGE));
+        let last = areas[areas.len() - 1];
+        assert_eq!(last.page, flow.page_count() - 1);
+        assert!(last.height > 10.0 && last.height <= PAGE);
+    }
+
+    #[test]
+    fn a_changed_first_line_places_the_start_of_its_box_again() {
+        let mut paragraphs = vec![PLAIN; 2];
+        paragraphs[1].lines = 1;
+        paragraphs.extend(boxed(&[PLAIN]));
+        let mut flow = flow_of(&paragraphs);
+        paragraphs[3].line_height = 30.0;
+        change(&mut flow, 3, &paragraphs[3]);
+        assert_eq!(places(&flow), places(&flow_of(&paragraphs)));
+        assert_eq!(places(&flow)[2].2, 1);
     }
 
     fn page_break() -> Paragraph {
@@ -888,9 +1135,9 @@ mod tests {
             prop::bool::weighted(0.15),
             columns,
             break_before,
-            prop::bool::weighted(0.1),
+            prop_oneof![8 => Just(Boxed::No), 1 => Just(Boxed::Start), 1 => Just(Boxed::End)],
         )
-            .prop_map(|(shape, keeps, columns, break_before, is_group)| {
+            .prop_map(|(shape, keeps, columns, break_before, boxed)| {
                 let (lines, line_height, uneven, after) = shape;
                 Paragraph {
                     lines,
@@ -900,7 +1147,7 @@ mod tests {
                     keeps,
                     columns,
                     break_before,
-                    is_group,
+                    boxed,
                 }
             })
     }
@@ -945,9 +1192,9 @@ mod tests {
                         if known.len() - (end - start) + added.len() == 0 {
                             continue;
                         }
-                        flow.splice(start..end, added.len());
+                        flow.splice(start..end, &keys(added.len()));
                         for (offset, paragraph) in added.iter().enumerate() {
-                            flow.describe(start + offset, item(paragraph));
+                            flow.describe(start + offset, unit(paragraph));
                         }
                         known.splice(start..end, added);
                         flow.settle(PAGE);

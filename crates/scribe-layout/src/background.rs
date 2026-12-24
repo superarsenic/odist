@@ -1,4 +1,5 @@
 use crate::blocks::{LaidOut, Settings, written_by};
+use crate::written::Room;
 use scribe_core::{Id, Node};
 use scribe_text::Typesetter;
 use std::collections::HashSet;
@@ -31,7 +32,7 @@ pub struct PageCount {
 pub(crate) struct Order {
     pub(crate) id: Id,
     pub(crate) index: usize,
-    pub(crate) width: f32,
+    pub(crate) room: Room,
     pub(crate) node: Arc<Node>,
 }
 
@@ -112,7 +113,7 @@ impl Background {
                 .into_iter()
                 .take_while(|_| is_wanted())
                 .map(|order| {
-                    let paragraph = (&*order.node, order.width);
+                    let paragraph = (&*order.node, &order.room);
                     let written = written_by(&mut typesetter, &settings, paragraph, None);
                     Finished {
                         id: order.id,
@@ -120,7 +121,7 @@ impl Background {
                         laid_out: LaidOut {
                             node: order.node,
                             epoch: settings.epoch,
-                            width: order.width,
+                            room: order.room,
                             written: Arc::new(written),
                         },
                     }

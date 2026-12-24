@@ -65,7 +65,12 @@ impl DocumentLayout {
         let top = place.text_top + f64::from(shown.top) - self.top;
         let width = written.layout().max_width().unwrap_or(shown.width);
         Some(LineArea {
-            area: Rectangle::new(place.x + written.left(), top as f32, width, shown.height),
+            area: Rectangle::new(
+                place.x + self.text_left(node),
+                top as f32,
+                width,
+                shown.height,
+            ),
             page: place.page,
             column: place.column,
         })
@@ -91,6 +96,14 @@ impl DocumentLayout {
         ))
     }
 
+    pub(crate) fn text_left(&self, node: Id) -> f32 {
+        let inside = self
+            .blocks
+            .written(node)
+            .map_or(0.0, |written| written.left());
+        self.blocks.left_of(node) + inside
+    }
+
     pub(crate) fn line_of_caret(&self, position: Position) -> Option<usize> {
         let layout = self.blocks.written(position.node)?.layout();
         let offset = self.caret_offset(position)?;
@@ -99,8 +112,7 @@ impl DocumentLayout {
 
     pub(crate) fn line_place(&self, node: Id, line: usize) -> Option<LinePlace> {
         if self.sheet.paper().is_none() {
-            let space = self.blocks.written(node).map_or(0.0, |w| w.space_before());
-            let above = self.blocks.above(node) + space;
+            let above = self.blocks.above_text(node);
             return Some(LinePlace {
                 x: 0.0,
                 text_top: self.sheet.top_margin() + self.blocks.top_of(node)? + f64::from(above),
@@ -108,11 +120,11 @@ impl DocumentLayout {
                 column: 0,
             });
         }
-        let index = self.blocks.item_index(node, usize::MAX)?;
-        let item = self.blocks.flow()?.items().get(index)?;
-        let leaf = item.leaves.iter().find(|leaf| leaf.id == node)?;
+        let index = self.blocks.unit_index(node)?;
+        let unit = self.blocks.flow()?.units().get(index)?;
+        let leaf = unit.text()?;
         let fragment = leaf.fragment_of(line)?;
-        self.fragment_place(leaf, fragment, item.page_of(fragment))
+        self.fragment_place(leaf, fragment, unit.page_of(fragment))
     }
 
     fn fragment_place(
@@ -163,11 +175,11 @@ impl DocumentLayout {
             .filter_map(|path| {
                 let node = self.blocks.leaf(&path)?;
                 let written = self.blocks.written(node)?.clone();
-                let above = f64::from(self.blocks.above(node) + written.space_before());
+                let above = f64::from(self.blocks.above_text(node));
                 Some(Shown {
                     node,
                     lines: 0..written.layout().lines().len(),
-                    left: written.left(),
+                    left: self.text_left(node),
                     written,
                     text_top: margin + self.blocks.top_at(&path) + above,
                 })
@@ -186,7 +198,7 @@ impl DocumentLayout {
                 Some(Shown {
                     node: leaf.id,
                     lines: leaf.lines_of(index),
-                    left: place.x + written.left(),
+                    left: place.x + self.text_left(leaf.id),
                     written,
                     text_top: place.text_top,
                 })
@@ -240,7 +252,7 @@ impl DocumentLayout {
         let lines = leaf.lines_of(*index);
         let line = lines.clone().rev().find(is_reached).unwrap_or(lines.start);
         let written = self.blocks.written(leaf.id)?;
-        let left = written.left() + self.fragment_place(leaf, fragment, page)?.x;
+        let left = self.text_left(leaf.id) + self.fragment_place(leaf, fragment, page)?.x;
         let shown = written.layout().hit_test_line(line, x - left);
         Some(Position {
             node: leaf.id,

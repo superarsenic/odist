@@ -48,13 +48,6 @@ fn lines_of(layout: &mut DocumentLayout) -> Vec<(Position, LineArea)> {
     lines
 }
 
-fn with(node: Node, name: &str, value: impl Into<serde_json::Value>) -> Node {
-    Node {
-        attributes: node.attributes.with(name, Some(value.into())),
-        ..node
-    }
-}
-
 fn words(name: &str, times: usize) -> Node {
     let text =
         " several words that together fill more than one line of a narrow column on the page";

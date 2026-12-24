@@ -141,10 +141,12 @@ impl DocumentLayout {
         let items = self.blocks.items();
         let children = items.children();
         if let Some(flow) = self.blocks.flow() {
-            let on_pages = self.visible_pages().flat_map(|page| flow.on_page(page));
-            let mut indexes: Vec<usize> = on_pages.map(|(index, _, _)| index).collect();
-            indexes.dedup();
-            return indexes.into_iter().map(|index| children[index]).collect();
+            let on_pages = self.visible_pages().flat_map(|page| flow.units_on(page));
+            let mut units: Vec<usize> = on_pages.collect();
+            units.dedup();
+            let with_break = |unit: &usize| flow.units()[*unit].break_before.is_some();
+            let keys = units.into_iter().filter(with_break);
+            return keys.filter_map(|unit| Some(flow.key(unit)?.id)).collect();
         }
         let top = self.top - self.sheet.top_margin();
         let first = items.index_at(top).unwrap_or(0);
@@ -175,28 +177,30 @@ impl DocumentLayout {
         let (left, middle) = self.place_of_break(item, kind)?;
         Some(BreakMark {
             left,
-            right: left + self.blocks.width_of(item),
+            right: left + self.item_width(item),
             middle,
             label,
         })
     }
 
+    fn item_width(&self, item: Id) -> f32 {
+        let columns = self.blocks.area_of(item).map_or(1, |area| area.columns);
+        self.settings.columns.width(columns)
+    }
+
     fn place_of_break(&self, item: Id, kind: ParagraphBreak) -> Option<(f32, f64)> {
         let (Some(paper), Some(flow)) = (self.sheet.paper(), self.blocks.flow()) else {
             let top = self.sheet.top_margin() + self.blocks.top_of(item)?;
-            return Some((0.0, top + f64::from(self.blocks.above(item)) / 2.0));
+            return Some((0.0, top + f64::from(self.settings.break_height) / 2.0));
         };
-        let index = self.blocks.item_index(item, usize::MAX)?;
-        let item = flow.items().get(index)?;
-        let leaf = item.leaves.first()?;
-        let first = leaf.fragments.first()?;
+        let start = flow.units().get(self.blocks.unit_index(item)?)?.at();
         let above_text = if kind.starts_page() {
             -PAGE_MARK_DISTANCE
         } else {
-            (first.y - leaf.before).max(first.row_top)
+            start.row.top + start.y
         };
-        let left = f32::from(first.column) * paper.column_stride(first.columns);
-        let top = paper.text_top(item.page_of(first));
+        let left = f32::from(start.column) * paper.column_stride(start.row.columns);
+        let top = paper.text_top(start.row.page);
         Some((left, top + f64::from(above_text)))
     }
 }

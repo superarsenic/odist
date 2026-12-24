@@ -1,10 +1,13 @@
 use crate::units::layout_units;
 use scribe_core::style::{LineSpacingRule, ParagraphLook};
-use scribe_core::{Alignment, CharOffset, ColorChoice, Look, Marks, Node, ResolvedStyles};
+use scribe_core::{
+    Alignment, CharOffset, ColorChoice, Look, Marks, Node, ResolvedStyles, StyleRef,
+};
 use scribe_text::{
     LayoutStyle, LineSpacing, LineSpacingMode, ParagraphLayout, SpanStyle, StyledSpan,
     TextAlignment, Typesetter,
 };
+use std::borrow::Cow;
 use std::sync::Arc;
 
 const TENTHS_OF_A_POINT: f64 = 10.0;
@@ -36,12 +39,47 @@ impl Insertion {
     }
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct Room {
+    pub(crate) width: f32,
+    pub(crate) text: Arc<Marks>,
+}
+
+impl Room {
+    pub(crate) fn lays_out_like(&self, other: &Self) -> bool {
+        let shape = |marks: &Marks| (marks.look, marks.size_tenths);
+        self.width == other.width
+            && (Arc::ptr_eq(&self.text, &other.text)
+                || (shape(&self.text) == shape(&other.text) && self.text.font == other.text.font))
+    }
+}
+
+pub(crate) fn text_look<'a>(
+    styles: &ResolvedStyles,
+    mut look: Cow<'a, ParagraphLook>,
+    around: &Marks,
+) -> Cow<'a, ParagraphLook> {
+    let flags = [Look::BOLD, Look::ITALIC].map(|flag| around.look.contains(flag));
+    if flags == [false; 2] && around.font.is_none() && around.size_tenths.is_none() {
+        return look;
+    }
+    let changed = look.to_mut();
+    changed.bold |= flags[0];
+    changed.italic |= flags[1];
+    if let Some(font) = &around.font {
+        changed.font_family = font.clone();
+    }
+    if let Some(tenths) = around.size_tenths {
+        let body = styles.paragraph(StyleRef::Body).font_size;
+        changed.font_size *= f64::from(tenths) / TENTHS_OF_A_POINT / body;
+    }
+    look
+}
+
 #[derive(Debug)]
 pub struct WrittenParagraph {
     layout: ParagraphLayout,
     left: f32,
-    space_before: f32,
-    space_after: f32,
     insertion: Option<Insertion>,
     paints: Vec<PaintChoice>,
 }
@@ -51,11 +89,11 @@ impl WrittenParagraph {
         typesetter: &mut Typesetter,
         styles: &ResolvedStyles,
         node: &Node,
-        available: f32,
+        room: &Room,
         insertion: Option<Insertion>,
     ) -> Self {
-        let look = &*styles.paragraph_of(node);
-        let column = Column::of(look, available);
+        let look = &*text_look(styles, styles.paragraph_of(node), &room.text);
+        let column = Column::of(look, room.width);
         let mut paints = Vec::new();
         let spans = styled_spans(styles, node, insertion.as_ref(), &mut paints);
         let layout = typesetter.lay_out(
@@ -72,8 +110,6 @@ impl WrittenParagraph {
         Self {
             layout,
             left,
-            space_before: layout_units(look.space_before),
-            space_after: layout_units(look.space_after),
             insertion,
             paints,
         }
@@ -85,18 +121,6 @@ impl WrittenParagraph {
 
     pub fn left(&self) -> f32 {
         self.left
-    }
-
-    pub fn space_before(&self) -> f32 {
-        self.space_before
-    }
-
-    pub fn space_after(&self) -> f32 {
-        self.space_after
-    }
-
-    pub fn height(&self) -> f32 {
-        self.space_before + self.layout.height() + self.space_after
     }
 
     pub fn shown_offset(&self, offset: CharOffset) -> CharOffset {
@@ -127,10 +151,8 @@ impl WrittenParagraph {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Shape {
-    pub(crate) own_columns: Option<u8>,
     pub(crate) starts_page: bool,
     pub(crate) keeps_with_next: bool,
-    pub(crate) width: f32,
     pub(crate) space_before: f32,
     pub(crate) space_after: f32,
     pub(crate) lines: usize,
@@ -140,36 +162,31 @@ pub(crate) struct Shape {
 impl Shape {
     pub(crate) fn of(
         styles: &ResolvedStyles,
+        look: &ParagraphLook,
         node: &Node,
-        width_of: impl Fn(Option<u8>) -> f32,
+        room: &Room,
     ) -> Self {
-        if node.is_container() {
-            let own_columns = node.columns();
-            return Self {
-                own_columns,
-                width: width_of(own_columns),
-                ..Self::default()
-            };
-        }
-        let look = &*styles.paragraph_of(node);
-        let own_columns = Some(look.columns).filter(|&columns| columns > 0);
-        let width = width_of(own_columns);
+        let look = &*text_look(styles, Cow::Borrowed(look), &room.text);
         let size = layout_units(look.font_size);
         let written = node.text_length() as f32 * size * AVERAGE_ADVANCE;
         Self {
-            own_columns,
             starts_page: look.starts_page,
             keeps_with_next: look.keep_with_next,
-            width,
             space_before: layout_units(look.space_before),
             space_after: layout_units(look.space_after),
-            lines: (written / Column::of(look, width).width).ceil().max(1.0) as usize,
+            lines: (written / Column::of(look, room.width).width)
+                .ceil()
+                .max(1.0) as usize,
             line_height: line_spacing(look).line_height(size * NATURAL_LINE),
         }
     }
 
     pub(crate) fn estimated_height(&self) -> f32 {
-        self.space_before + self.lines as f32 * self.line_height + self.space_after
+        self.height_with(self.lines as f32 * self.line_height)
+    }
+
+    pub(crate) fn height_with(&self, text: f32) -> f32 {
+        self.space_before + text + self.space_after
     }
 }
 
