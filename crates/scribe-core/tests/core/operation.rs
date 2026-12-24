@@ -569,10 +569,8 @@ proptest! {
             document = changed;
             applied.push(operation);
         }
-        for operation in applied.iter().rev() {
-            document = document.apply_operation(&operation.invert()).unwrap();
-        }
-        prop_assert_eq!(document, original);
+        let back = Transaction::new(applied.iter().rev().map(Operation::invert).collect());
+        prop_assert_eq!(document.apply(&back), Ok(original));
     }
 
     #[test]
@@ -598,6 +596,30 @@ proptest! {
             Err(_) => prop_assert_eq!(applied, Err(ApplyError::InvalidStructure)),
         }
     }
+}
+
+#[test]
+fn neighbours_are_inserted_and_removed_together_in_any_order() {
+    let document = document_of(&["a", "z"]);
+    let first = block(&document, 0).id;
+    let new: Vec<Node> = ["b", "c", "d", "e"].map(paragraph).to_vec();
+    let mut operations = vec![insert_node(Some(first), new[3].clone())];
+    for node in new[..3].iter().rev() {
+        operations.push(insert_node(Some(first), node.clone()));
+    }
+    let longer = document.apply(&Transaction::new(operations)).unwrap();
+    assert_eq!(texts(&longer), ["a", "b", "c", "d", "e", "z"]);
+    let removals = [(1, 0), (2, 0), (4, 3), (3, 0)]
+        .map(|(index, after)| Operation::RemoveNode {
+            after: Some(block(&longer, after).id),
+            node: Arc::clone(longer.block_at(index).unwrap()),
+        })
+        .to_vec();
+    let mut wrong = removals.clone();
+    assert_eq!(longer.apply(&Transaction::new(removals)), Ok(document));
+    wrong.swap(0, 1);
+    let refused = longer.apply(&Transaction::new(wrong));
+    assert_eq!(refused, Err(ApplyError::ContentMismatch));
 }
 
 #[test]

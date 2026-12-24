@@ -83,11 +83,6 @@ impl Transaction {
     }
 
     #[must_use]
-    pub fn from_origin(self, origin: Origin) -> Self {
-        Self { origin, ..self }
-    }
-
-    #[must_use]
     pub fn followed_by(mut self, next: Self) -> Self {
         self.operations.extend(next.operations);
         self.selection_after = next.selection_after;

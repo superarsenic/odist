@@ -1,11 +1,11 @@
+use crate::id_map::IdMap;
 use crate::{Document, Id, Node};
-use std::collections::HashMap;
 use std::sync::Arc;
 
 #[derive(Debug, Default)]
 pub(crate) struct BlockOrder {
     blocks: Vec<Id>,
-    indexes: HashMap<Id, usize>,
+    indexes: IdMap<usize>,
 }
 
 impl BlockOrder {

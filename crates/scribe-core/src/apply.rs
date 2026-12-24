@@ -12,10 +12,7 @@ const MAX_DETAIL_VALUE: usize = 10_000;
 
 impl Document {
     pub fn apply(&self, transaction: &Transaction) -> Result<Self, ApplyError> {
-        let mut changed = self.clone();
-        for operation in &transaction.operations {
-            changed = changed.performing(operation)?;
-        }
+        let changed = self.performing_all(&transaction.operations)?;
         changed.check_what_was_touched(&transaction.operations)?;
         debug_assert!(
             changed.validate().is_ok() || self.validate().is_err(),
@@ -27,6 +24,18 @@ impl Document {
 
     pub fn apply_operation(&self, operation: &Operation) -> Result<Self, ApplyError> {
         self.clone().performing(operation)
+    }
+
+    pub(crate) fn performing_all(&self, operations: &[Operation]) -> Result<Self, ApplyError> {
+        operations
+            .chunk_by(|one, next| {
+                let parent = parent_of_changed_child(one);
+                parent.is_some() && parent == parent_of_changed_child(next)
+            })
+            .try_fold(self.clone(), |document, together| match together {
+                [operation] => document.performing(operation),
+                _ => document.changing_children(together),
+            })
     }
 
     fn performing(self, operation: &Operation) -> Result<Self, ApplyError> {
@@ -43,8 +52,9 @@ impl Document {
                 from,
                 to,
             } => self.formatting_text(*node, *offset, from, to),
-            Operation::InsertNode { after, node } => self.inserting_node(*after, node),
-            Operation::RemoveNode { after, node } => self.removing_node(*after, node),
+            Operation::InsertNode { .. } | Operation::RemoveNode { .. } => {
+                self.changing_children(std::slice::from_ref(operation))
+            }
             Operation::MoveNode {
                 node,
                 from_parent,
@@ -172,42 +182,93 @@ impl Document {
         })
     }
 
-    fn inserting_node(mut self, after: Option<Id>, node: &Arc<Node>) -> Result<Self, ApplyError> {
+    fn changing_children(mut self, operations: &[Operation]) -> Result<Self, ApplyError> {
+        let Some(parent) = operations.first().and_then(parent_of_changed_child) else {
+            return Ok(self);
+        };
+        let mut children = OpenChildren::of(self.siblings(parent));
+        for operation in operations {
+            match operation {
+                Operation::InsertNode { after, node } => {
+                    self.check_new_node(node)?;
+                    let place = Place {
+                        parent,
+                        after: *after,
+                    };
+                    let index = self.index_for_child(place, node, &mut children)?;
+                    children.insert(index, node.id);
+                    self.nodes.insert_mut(node.id, Arc::clone(node));
+                }
+                Operation::RemoveNode { after, node } => {
+                    let index = self.index_of_removed_child(*after, node, &mut children)?;
+                    children.remove(index);
+                    self.nodes.remove_mut(&node.id);
+                }
+                _ => {}
+            }
+        }
+        Ok(self.with_children(parent, children.ids.into()))
+    }
+
+    fn check_new_node(&self, node: &Node) -> Result<(), ApplyError> {
         if self.node(node.id).is_some() {
             return Err(ApplyError::NodeAlreadyExists);
         }
-        let depth = self.depth_inside(node.parent)?;
         let is_acceptable = node.id != Id::NIL
             && node.children().is_empty()
             && node.is_consistent()
-            && depth.has_room_for(node);
-        if !is_acceptable {
-            return Err(ApplyError::InvalidStructure);
+            && self.depth_inside(node.parent)?.has_room_for(node);
+        if is_acceptable {
+            Ok(())
+        } else {
+            Err(ApplyError::InvalidStructure)
         }
-        let place = Place {
-            parent: node.parent,
-            after,
-        };
-        self = self.with_child(place, node)?;
-        self.nodes.insert_mut(node.id, Arc::clone(node));
-        Ok(self)
     }
 
-    fn removing_node(mut self, after: Option<Id>, node: &Arc<Node>) -> Result<Self, ApplyError> {
+    fn index_of_removed_child(
+        &self,
+        after: Option<Id>,
+        node: &Arc<Node>,
+        children: &mut OpenChildren,
+    ) -> Result<usize, ApplyError> {
         let existing = self.node(node.id).ok_or(ApplyError::NodeNotFound)?;
-        let place = Place {
-            parent: node.parent,
-            after,
-        };
-        if existing != node || self.place_of(node.id) != Some(place) {
-            return Err(ApplyError::ContentMismatch);
-        }
+        let index = children.index_of(node.id);
+        let index = index.filter(|index| existing == node && children.before(*index) == after);
         if !node.children().is_empty() {
             return Err(ApplyError::InvalidStructure);
         }
-        self = self.without_child(place.parent, node.id);
-        self.nodes.remove_mut(&node.id);
-        Ok(self)
+        index.ok_or(ApplyError::ContentMismatch)
+    }
+
+    fn index_for_child(
+        &self,
+        place: Place,
+        child: &Node,
+        children: &mut OpenChildren,
+    ) -> Result<usize, ApplyError> {
+        let parent = match place.parent {
+            Some(parent) => Some(&**self.node(parent).ok_or(ApplyError::NodeNotFound)?),
+            None => None,
+        };
+        let index = match place.after {
+            None => 0,
+            Some(after) => {
+                self.node(after).ok_or(ApplyError::NodeNotFound)?;
+                let found = children.index_of(after);
+                found.ok_or(ApplyError::InvalidStructure)? + 1
+            }
+        };
+        let follows_notes = place
+            .after
+            .and_then(|id| self.node(id))
+            .is_some_and(|node| node.kind == NodeKind::Notes);
+        let is_followed = index < children.ids.len();
+        let leaves_notes_last = !follows_notes && !(child.kind == NodeKind::Notes && is_followed);
+        if may_hold(parent, &child.kind) && leaves_notes_last {
+            Ok(index)
+        } else {
+            Err(ApplyError::InvalidStructure)
+        }
     }
 
     fn moving_node(self, id: Id, from: Place, to: Place) -> Result<Self, ApplyError> {
@@ -225,8 +286,18 @@ impl Document {
         if enters_itself || !self.has_room_for_all_of(&node, depth) {
             return Err(ApplyError::InvalidStructure);
         }
-        self.without_child(from.parent, id)
-            .with_child(to, &node)?
+        let remaining: Vec<Id> = self
+            .siblings(from.parent)
+            .iter()
+            .copied()
+            .filter(|sibling| *sibling != id)
+            .collect();
+        let moved = self.with_children(from.parent, remaining.into());
+        let mut children = OpenChildren::of(moved.siblings(to.parent));
+        let index = moved.index_for_child(to, &node, &mut children)?;
+        children.insert(index, id);
+        moved
+            .with_children(to.parent, children.ids.into())
             .editing(id, |node| {
                 node.parent = to.parent;
                 Ok(())
@@ -294,42 +365,6 @@ impl Document {
         }
     }
 
-    fn with_child(self, place: Place, child: &Node) -> Result<Self, ApplyError> {
-        let parent = match place.parent {
-            Some(parent) => Some(&**self.node(parent).ok_or(ApplyError::NodeNotFound)?),
-            None => None,
-        };
-        if !may_hold(parent, &child.kind) {
-            return Err(ApplyError::InvalidStructure);
-        }
-        let siblings = self.siblings(place.parent);
-        let index = match place.after {
-            None => 0,
-            Some(after) => {
-                self.node(after).ok_or(ApplyError::NodeNotFound)?;
-                let found = siblings.iter().position(|sibling| *sibling == after);
-                found.ok_or(ApplyError::InvalidStructure)? + 1
-            }
-        };
-        let (before, following) = siblings.split_at(index);
-        let follows_notes = before
-            .last()
-            .and_then(|id| self.node(*id))
-            .is_some_and(|node| node.kind == NodeKind::Notes);
-        let notes_would_not_be_last = child.kind == NodeKind::Notes && !following.is_empty();
-        if follows_notes || notes_would_not_be_last {
-            return Err(ApplyError::InvalidStructure);
-        }
-        let children = [before, &[child.id], following].concat();
-        Ok(self.with_children(place.parent, children.into()))
-    }
-
-    fn without_child(self, parent: Option<Id>, child: Id) -> Self {
-        let siblings = self.siblings(parent).iter().copied();
-        let children = siblings.filter(|sibling| *sibling != child).collect();
-        self.with_children(parent, children)
-    }
-
     fn with_children(mut self, parent: Option<Id>, children: Arc<[Id]>) -> Self {
         self.order = Arc::default();
         let Some(id) = parent else {
@@ -389,6 +424,53 @@ impl Document {
                 .map_err(|_| ApplyError::InvalidStructure)?;
         }
         Ok(())
+    }
+}
+
+struct OpenChildren {
+    ids: Vec<Id>,
+    last_used: usize,
+}
+
+impl OpenChildren {
+    fn of(children: &[Id]) -> Self {
+        Self {
+            ids: children.to_vec(),
+            last_used: 0,
+        }
+    }
+
+    fn index_of(&mut self, id: Id) -> Option<usize> {
+        let nearby = self.last_used.saturating_sub(1)..=self.last_used;
+        let index = nearby
+            .into_iter()
+            .find(|index| self.ids.get(*index) == Some(&id))
+            .or_else(|| self.ids.iter().position(|child| *child == id))?;
+        self.last_used = index;
+        Some(index)
+    }
+
+    fn before(&self, index: usize) -> Option<Id> {
+        self.ids.get(index.checked_sub(1)?).copied()
+    }
+
+    fn insert(&mut self, index: usize, id: Id) {
+        self.ids.insert(index, id);
+        self.last_used = index;
+    }
+
+    fn remove(&mut self, index: usize) {
+        self.ids.remove(index);
+        self.last_used = index;
+    }
+}
+
+fn parent_of_changed_child(operation: &Operation) -> Option<Option<Id>> {
+    match operation {
+        Operation::InsertNode { node, .. } | Operation::RemoveNode { node, .. } => {
+            Some(node.parent)
+        }
+        _ => None,
     }
 }
 
