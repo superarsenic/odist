@@ -1,3 +1,4 @@
+use scribe_core::CharOffset;
 use scribe_text::{LayoutStyle, ParagraphLayout, TextAlignment, Typesetter, synthetic_novel};
 use std::error::Error;
 use std::hint::black_box;
@@ -9,6 +10,7 @@ const COLUMN: f32 = 620.0;
 const NOVEL_WORDS: usize = 200_000;
 const SEED: u64 = 42;
 const LONG_PARAGRAPH: usize = 100_000;
+const WALKED_PARAGRAPH: usize = 10_000;
 const LONG_GAP: &str = "                                        ";
 const ROUNDS: usize = 200;
 
@@ -35,6 +37,17 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
         require_complete(&layout, &text)?;
     }
+    let text: String = prose.chars().take(WALKED_PARAGRAPH).collect();
+    let layout = typesetter.lay_out(&text, &style(), &[], Some(COLUMN));
+    let started = Instant::now();
+    let count = layout.word_starts().count();
+    println!("{count} word starts: {:?}", started.elapsed());
+    let started = Instant::now();
+    let mut offset = CharOffset(0);
+    while offset < layout.len() {
+        offset = black_box(layout.next_word(offset));
+    }
+    println!("next word through all of them: {:?}", started.elapsed());
     let novel = synthetic_novel(NOVEL_WORDS, SEED);
     let threads = std::thread::available_parallelism().map_or(1, NonZero::get);
     for threads in [1, threads] {

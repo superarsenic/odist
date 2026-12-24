@@ -3,7 +3,7 @@ use crate::style::TextAlignment;
 use scribe_core::CharOffset;
 use scribe_scene::{FontData, PlacedGlyph, Point, Rectangle};
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stroke {
@@ -90,6 +90,7 @@ pub struct ParagraphLayout {
     pub(crate) right_to_left: bool,
     pub(crate) alignment: TextAlignment,
     pub(crate) first_line_indent: f32,
+    pub(crate) words: OnceLock<Box<[u32]>>,
 }
 
 impl ParagraphLayout {
@@ -220,16 +221,36 @@ impl ParagraphLayout {
         CharOffset(self.graphemes.previous(offset.0))
     }
 
+    fn word_boundaries(&self) -> &[u32] {
+        self.words
+            .get_or_init(|| word_boundaries(&self.text, &self.chars).collect())
+    }
+
     pub fn next_word(&self, offset: CharOffset) -> CharOffset {
-        let next = word_boundaries(&self.text, &self.chars).find(|&boundary| boundary > offset.0);
-        next.map_or(self.len(), CharOffset)
+        let boundaries = self.word_boundaries();
+        let next = boundaries.partition_point(|&boundary| boundary <= offset.0);
+        boundaries
+            .get(next)
+            .map_or(self.len(), |&next| CharOffset(next))
     }
 
     pub fn previous_word(&self, offset: CharOffset) -> CharOffset {
-        let previous = word_boundaries(&self.text, &self.chars)
-            .take_while(|&boundary| boundary < offset.0)
-            .last();
-        CharOffset(previous.unwrap_or(0))
+        let boundaries = self.word_boundaries();
+        let next = boundaries.partition_point(|&boundary| boundary < offset.0);
+        let previous = next.checked_sub(1).and_then(|last| boundaries.get(last));
+        CharOffset(previous.copied().unwrap_or(0))
+    }
+
+    pub fn word_starts(&self) -> impl Iterator<Item = CharOffset> + '_ {
+        let starts_with_a_space = |boundary: u32| {
+            let rest = self.text.get(self.chars.byte_at(boundary)..);
+            rest.and_then(|rest| rest.chars().next())
+                .is_none_or(char::is_whitespace)
+        };
+        let boundaries = self.word_boundaries().iter().copied();
+        boundaries
+            .filter(move |&boundary| !starts_with_a_space(boundary))
+            .map(CharOffset)
     }
 
     pub fn has_only_left_to_right(&self, line: usize) -> bool {

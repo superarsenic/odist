@@ -185,6 +185,42 @@ fn word_navigation_stops_at_word_boundaries() {
 }
 
 #[test]
+fn word_starts_are_the_stops_of_next_word_that_hold_text() {
+    let samples = mixed_script_sample().map(|text| text.to_string());
+    let others = ["", "   ", "  two  spaces ", "a\u{2028}b", "👍🏽 x👩‍👩‍👧y"].map(String::from);
+    for text in samples.into_iter().chain(others) {
+        let paragraph = layout(&text, 300.0);
+        let letters: Vec<char> = text.chars().collect();
+        let mut stops = vec![CharOffset(0)];
+        while stops[stops.len() - 1] < paragraph.len() {
+            stops.push(paragraph.next_word(stops[stops.len() - 1]));
+        }
+        for pair in stops.windows(2) {
+            assert!(pair[0] < pair[1]);
+            assert_eq!(paragraph.previous_word(pair[1]), pair[0]);
+            for between in pair[0].0..pair[1].0 {
+                assert_eq!(paragraph.next_word(CharOffset(between)), pair[1]);
+                assert_eq!(paragraph.previous_word(CharOffset(between + 1)), pair[0]);
+            }
+        }
+        let holds_text = |stop: &CharOffset| {
+            letters
+                .get(stop.0 as usize)
+                .is_some_and(|letter| !letter.is_whitespace())
+        };
+        let expected: Vec<CharOffset> = stops.into_iter().filter(holds_text).collect();
+        assert_eq!(paragraph.word_starts().collect::<Vec<_>>(), expected);
+    }
+}
+
+#[test]
+fn word_starts_skip_spaces() {
+    let paragraph = layout(" hello  brave world ", 400.0);
+    let starts: Vec<u32> = paragraph.word_starts().map(|start| start.0).collect();
+    assert_eq!(starts, [1, 8, 14]);
+}
+
+#[test]
 fn a_space_after_an_emoji_is_as_wide_as_any_other() {
     let paragraph = layout("👍 x", 400.0);
     let emoji = font_at(&paragraph, 0).key;
