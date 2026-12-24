@@ -3,10 +3,10 @@ use super::character::CharacterStyleKind;
 use super::paragraph::ParagraphStyleKind;
 use super::{
     BorderLine, BoxChanges, BoxEdge, BoxStyleRef, CharacterChanges, LineSpacing, LineSpacingRule,
-    LineStyle, ParagraphChanges, PartLines, PartLook, Shading, StyleFamily, StyleKind, Styles,
-    TablePart, TableStyle, TableStyles,
+    ParagraphChanges, PartLines, PartLook, Shading, StyleFamily, StyleKind, Styles, TablePart,
+    TableStyle, TableStyles,
 };
-use crate::{Alignment, CharacterStyleRef, ColorChoice, Id, Look, MAX_TEXT_COLUMNS, Rgb, StyleRef};
+use crate::{Alignment, CharacterStyleRef, ColorChoice, Id, Look, MAX_TEXT_COLUMNS, StyleRef};
 use serde_json::{Map, Value, json};
 use std::sync::Arc;
 
@@ -23,16 +23,6 @@ pub const LOOK_NAMES: [(Look, &str); 8] = [
 
 pub const MAX_STYLES_READ: usize = 1000;
 
-const LINE_STYLES: [LineStyle; 5] = [
-    LineStyle::None,
-    LineStyle::Solid,
-    LineStyle::Dashed,
-    LineStyle::Dotted,
-    LineStyle::Double,
-];
-
-const NO_SHADING: &str = "none";
-const MAX_BORDER_WIDTH: f64 = 20.0;
 const TEXT_SIZES: [f64; 2] = [4.0, 400.0];
 const TENTHS: f64 = 10.0;
 
@@ -437,24 +427,27 @@ fn written_part(part: &PartLook) -> Value {
         inside_vertical,
     } = lines;
     let mut fields = Fields::default();
-    fields.add("shading", shading.map(written_shading));
+    fields.add(
+        "shading",
+        shading.map(|shading| shading.text().into_owned()),
+    );
     fields.add("bold", bold.then_some(true));
     fields.add("italic", italic.then_some(true));
     let mut borders = Fields::default();
-    borders.add("top", top.map(written_border));
-    borders.add("right", right.map(written_border));
-    borders.add("bottom", bottom.map(written_border));
-    borders.add("left", left.map(written_border));
-    borders.add("insideHorizontal", inside_horizontal.map(written_border));
-    borders.add("insideVertical", inside_vertical.map(written_border));
+    borders.add("top", top.map(BorderLine::text));
+    borders.add("right", right.map(BorderLine::text));
+    borders.add("bottom", bottom.map(BorderLine::text));
+    borders.add("left", left.map(BorderLine::text));
+    borders.add("insideHorizontal", inside_horizontal.map(BorderLine::text));
+    borders.add("insideVertical", inside_vertical.map(BorderLine::text));
     fields.add("lines", (!borders.0.is_empty()).then_some(borders.0));
     fields.0.into()
 }
 
 fn read_part(part: &Value) -> PartLook {
-    let line = |name: &str| part["lines"][name].as_str().and_then(read_border);
+    let line = |name: &str| part["lines"][name].as_str().and_then(BorderLine::from_text);
     PartLook {
-        shading: part["shading"].as_str().and_then(read_shading),
+        shading: part["shading"].as_str().and_then(Shading::from_text),
         bold: part["bold"] == true,
         italic: part["italic"] == true,
         lines: PartLines {
@@ -466,60 +459,4 @@ fn read_part(part: &Value) -> PartLook {
             inside_vertical: line("insideVertical"),
         },
     }
-}
-
-fn written_shading(shading: Shading) -> String {
-    match shading {
-        Shading::None => NO_SHADING.to_owned(),
-        Shading::Color(color) => color.text().into_owned(),
-    }
-}
-
-fn read_shading(text: &str) -> Option<Shading> {
-    if text == NO_SHADING {
-        return Some(Shading::None);
-    }
-    ColorChoice::from_text(text).map(Shading::Color)
-}
-
-fn line_style_name(style: LineStyle) -> &'static str {
-    match style {
-        LineStyle::None => "none",
-        LineStyle::Solid => "solid",
-        LineStyle::Dashed => "dashed",
-        LineStyle::Dotted => "dotted",
-        LineStyle::Double => "double",
-    }
-}
-
-fn written_border(line: BorderLine) -> String {
-    let name = line_style_name(line.style);
-    if line.style == LineStyle::None {
-        return name.to_owned();
-    }
-    let width = line.width.clamp(0.0, MAX_BORDER_WIDTH);
-    let color = line.color.map(|color| format!(" {}", color.text()));
-    format!("{name} {width:.2}{}", color.unwrap_or_default())
-}
-
-fn read_border(text: &str) -> Option<BorderLine> {
-    let mut words = text.split(' ');
-    let name = words.next()?;
-    let mut known = LINE_STYLES.into_iter();
-    let style = known.find(|style| line_style_name(*style) == name)?;
-    let none = BorderLine {
-        style,
-        width: 0.0,
-        color: None,
-    };
-    if style == LineStyle::None {
-        return Some(none);
-    }
-    let width = words.next().and_then(|width| width.parse::<f64>().ok());
-    let width = width.filter(|width| width.is_finite() && *width >= 0.0);
-    Some(BorderLine {
-        width: width.unwrap_or(0.0).min(MAX_BORDER_WIDTH),
-        color: words.next().and_then(Rgb::from_text),
-        ..none
-    })
 }
