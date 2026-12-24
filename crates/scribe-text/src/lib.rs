@@ -1,6 +1,7 @@
 mod breaking;
 mod builder;
 mod faces;
+mod fallback;
 mod fonts;
 mod graphemes;
 mod layout;

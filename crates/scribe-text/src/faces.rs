@@ -1,4 +1,5 @@
-use crate::fonts::{BUNDLED_ARABIC, BUNDLED_FIXED_WIDTH, BUNDLED_HEBREW, BUNDLED_SERIF, Fonts};
+use crate::fallback::{BUNDLED_FAMILIES, Fallbacks};
+use crate::fonts::Fonts;
 use parley::setting::Tag;
 use parley::{
     FontFamily, FontFamilyName, FontFeature, FontFeatures, FontStyle, FontWeight, GenericFamily,
@@ -22,6 +23,7 @@ pub(crate) struct FaceRequest {
     pub(crate) bold: bool,
     pub(crate) italic: bool,
     pub(crate) emoji: bool,
+    pub(crate) fallback: Option<Arc<str>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -78,12 +80,7 @@ impl FaceRequest {
         let emoji = self
             .emoji
             .then_some(FontFamilyName::Generic(GenericFamily::Emoji));
-        let fallbacks = [
-            BUNDLED_SERIF,
-            BUNDLED_HEBREW,
-            BUNDLED_ARABIC,
-            BUNDLED_FIXED_WIDTH,
-        ];
+        let fallback = self.fallback.as_deref().map(FontFamilyName::named);
         let wanted = GenericFamily::parse(&self.family).map_or_else(
             || FontFamilyName::named(&self.family),
             FontFamilyName::Generic,
@@ -91,7 +88,8 @@ impl FaceRequest {
         emoji
             .into_iter()
             .chain([wanted])
-            .chain(fallbacks.map(FontFamilyName::named))
+            .chain(BUNDLED_FAMILIES.map(FontFamilyName::named))
+            .chain(fallback)
             .collect()
     }
 }
@@ -132,11 +130,13 @@ pub(crate) struct Faces {
     metrics: HashMap<FaceRequest, FaceMetrics>,
     small_caps: HashMap<(FaceRequest, char), bool>,
     known: Vec<KnownFont>,
+    pub(crate) fallbacks: Fallbacks,
 }
 
 impl Faces {
     pub(crate) fn new(fonts: Fonts) -> Self {
         Self {
+            fallbacks: Fallbacks::new(&fonts),
             fonts,
             shaping: LayoutContext::new(),
             metrics: HashMap::new(),
@@ -269,6 +269,7 @@ mod tests {
             bold: false,
             italic: false,
             emoji: false,
+            fallback: None,
         }
     }
 

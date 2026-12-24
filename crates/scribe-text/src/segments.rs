@@ -1,9 +1,11 @@
 use crate::faces::{FaceRequest, Faces};
+use crate::fallback::WantedFont;
 use crate::graphemes::{CharMap, Graphemes, as_u32};
 use crate::style::{LayoutStyle, ObjectBox, StyledSpan};
 use icu_properties::CodePointSetData;
 use icu_properties::props::EmojiPresentation;
 use scribe_core::{Look, OBJECT_CHARACTER};
+use std::sync::Arc;
 
 const SMALL_CAPITAL_SCALE: f32 = 0.78;
 const RAISED_TEXT_SCALE: f32 = 0.65;
@@ -31,6 +33,7 @@ impl SegmentStyle {
                 bold: style.look.contains(Look::BOLD),
                 italic: style.look.contains(Look::ITALIC),
                 emoji: false,
+                fallback: None,
             },
             look: style.look,
             paint: 0,
@@ -52,6 +55,7 @@ impl SegmentStyle {
                 bold: look.contains(Look::BOLD),
                 italic: look.contains(Look::ITALIC),
                 emoji: false,
+                fallback: None,
             },
             look,
             paint: span.style.paint,
@@ -110,12 +114,13 @@ pub(crate) struct StyledText {
     pub(crate) paragraph: SegmentStyle,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct CharacterChoice {
     style: usize,
     emoji: bool,
     reduced: bool,
     is_object: bool,
+    fallback: Option<Arc<str>>,
 }
 
 impl StyledText {
@@ -139,22 +144,39 @@ impl StyledText {
         let emoji = emoji_characters(source, &graphemes);
 
         let mut text = String::with_capacity(source.len());
-        let mut segments: Vec<Segment> = Vec::new();
-        let mut previous = None;
+        let mut is_reduced = Vec::with_capacity(source_chars.len() as usize);
         for (index, character) in source.chars().enumerate() {
             let style = style_of.get(index).copied().unwrap_or(0);
             let (shown, reduced) = shown_character(character, &styles[style], faces);
             text.push(shown);
+            is_reduced.push(reduced);
+        }
+        let mut fallbacks = fallback_fonts(&text, &graphemes, faces, |index| {
+            let style = style_of.get(index).copied().unwrap_or(0);
+            let in_colour = emoji.get(index).copied().unwrap_or(false);
+            (!in_colour).then(|| WantedFont {
+                family: &styles[style].face.family,
+                language: style
+                    .checked_sub(1)
+                    .and_then(|span| spans[span].style.language.as_deref()),
+            })
+        });
+
+        let mut segments: Vec<Segment> = Vec::new();
+        let mut previous = None;
+        for ((index, character), reduced) in source.chars().enumerate().zip(is_reduced) {
+            let style = style_of.get(index).copied().unwrap_or(0);
             let choice = CharacterChoice {
                 style,
                 emoji: emoji.get(index).copied().unwrap_or(false),
                 reduced,
                 is_object: character == OBJECT_CHARACTER && styles[style].object.is_some(),
+                fallback: fallbacks.get_mut(index).and_then(Option::take),
             };
             let position = as_u32(index);
             match segments.last_mut() {
-                Some(segment) if previous == Some(choice) => segment.end = position + 1,
-                _ => segments.push(segment_of(position, choice, &styles[style])),
+                Some(segment) if previous.as_ref() == Some(&choice) => segment.end = position + 1,
+                _ => segments.push(segment_of(position, &choice, &styles[style])),
             }
             previous = Some(choice);
         }
@@ -182,9 +204,10 @@ impl StyledText {
     }
 }
 
-fn segment_of(position: u32, choice: CharacterChoice, style: &SegmentStyle) -> Segment {
+fn segment_of(position: u32, choice: &CharacterChoice, style: &SegmentStyle) -> Segment {
     let mut style = style.clone();
     style.face.emoji = choice.emoji;
+    style.face.fallback.clone_from(&choice.fallback);
     if !choice.is_object {
         style.object = None;
     }
@@ -194,6 +217,17 @@ fn segment_of(position: u32, choice: CharacterChoice, style: &SegmentStyle) -> S
         style,
         reduced: choice.reduced,
     }
+}
+
+fn fallback_fonts<'a>(
+    text: &str,
+    graphemes: &Graphemes,
+    faces: &mut Faces,
+    wanted: impl Fn(usize) -> Option<WantedFont<'a>>,
+) -> Vec<Option<Arc<str>>> {
+    faces
+        .fallbacks
+        .of_each_character(&mut faces.fonts, text, graphemes, wanted)
 }
 
 fn style_of_each_character(spans: &[StyledSpan], length: u32) -> Vec<usize> {

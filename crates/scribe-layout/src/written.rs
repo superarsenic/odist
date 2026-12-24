@@ -327,6 +327,7 @@ fn span_style(styles: &ResolvedStyles, own: &Marks, paints: &mut Vec<PaintChoice
             .map(|tenths| layout_units(f64::from(tenths) / TENTHS_OF_A_POINT)),
         letter_spacing: (spacing != 0.0).then(|| layout_units(spacing)),
         object: None,
+        language: marks.language.clone(),
     }
 }
 
