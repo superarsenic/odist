@@ -17,6 +17,7 @@ pub struct TestHost {
     history: History,
     pub selection: Selection,
     pub display_line_length: u32,
+    pub clipboard: Option<Document>,
     pub screen_lines: i32,
     pub half_page_lines: i32,
     pub is_split: bool,
@@ -61,6 +62,7 @@ impl TestHost {
             history: History::new(document, Id::generate(), Id::generate()),
             selection: Selection::at(first),
             display_line_length: 1000,
+            clipboard: None,
             screen_lines: 5,
             half_page_lines: 3,
             is_split: false,
@@ -267,6 +269,14 @@ impl Host for TestHost {
     fn redo(&mut self) -> Option<Arc<Transaction>> {
         let entry = self.history.redo(0).unwrap();
         self.applied(entry)
+    }
+
+    fn write_clipboard(&mut self, fragment: &Document) {
+        self.clipboard = Some(fragment.clone());
+    }
+
+    fn read_clipboard(&mut self) -> Option<Document> {
+        self.clipboard.clone()
     }
 
     fn open_search(&mut self, direction: Direction) {

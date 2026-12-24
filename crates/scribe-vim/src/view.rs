@@ -11,6 +11,10 @@ pub struct Line {
     pub end: u32,
 }
 
+pub fn is_line_space(character: char) -> bool {
+    is_space(character) || character == LINE_BREAK
+}
+
 pub struct View<'h> {
     pub host: &'h mut dyn Host,
     pub page: Page,
@@ -77,11 +81,11 @@ impl<'h> View<'h> {
         let mut end = line.end;
         if end < self.page.length(line.block) {
             let text = self.page.characters(line.block);
-            let is_line_space = |at: u32| {
+            let is_space_at = |at: u32| {
                 let character = text.get(at as usize).copied();
-                character.is_some_and(|c| is_space(c) || c == LINE_BREAK)
+                character.is_some_and(is_line_space)
             };
-            while end > line.start && is_line_space(end - 1) {
+            while end > line.start && is_space_at(end - 1) {
                 end -= 1;
             }
         }

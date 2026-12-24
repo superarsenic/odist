@@ -1,4 +1,4 @@
-use scribe_core::{Document, Selection, Transaction};
+use scribe_core::{Document, Position, Selection, Transaction};
 
 pub struct Steps {
     document: Document,
@@ -15,6 +15,11 @@ impl Steps {
 
     pub fn document(&self) -> &Document {
         &self.document
+    }
+
+    pub fn caret(&self) -> Option<Position> {
+        let after = self.combined.as_ref()?.selection_after?;
+        Some(after.caret)
     }
 
     pub fn take(&mut self, edit: impl FnOnce(&Document) -> Transaction) -> bool {

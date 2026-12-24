@@ -103,7 +103,11 @@ impl Engine {
                 view.reload();
                 self.clamp(view);
             }
-            Action::Visual | Action::VisualCells => self.start_visual(view, Mode::Visual),
+            Action::Visual => self.start_visual(view, Mode::Visual),
+            Action::VisualCells if Self::may_select_cells(view, Selection::at(from)) => {
+                self.start_visual(view, Mode::VisualCells);
+            }
+            Action::VisualCells => self.start_visual(view, Mode::Visual),
             Action::VisualLine => self.start_visual(view, Mode::VisualLine),
             Action::CommandLine => {
                 self.command_line.clear();
@@ -136,7 +140,7 @@ impl Engine {
                 self.replace_characters(view, replacement, count);
             }
             Action::Replace => self.enter(Mode::Replace),
-            Action::Put(_) => self.explain_missing_edit(view),
+            Action::Put(direction) => self.put(view, direction, count),
             Action::DeleteToLineEnd | Action::ChangeToLineEnd | Action::Repeat => {}
         }
     }

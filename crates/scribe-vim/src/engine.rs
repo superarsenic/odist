@@ -1,8 +1,10 @@
+mod cells;
 mod command_line;
 mod editing;
 mod moving;
 mod normal;
 mod operating;
+mod putting;
 mod substituting;
 mod typing;
 mod visual;
@@ -15,15 +17,16 @@ use crate::leader::{Leader, LeaderStep};
 use crate::mode::Mode;
 use crate::motions::DISPLAY_LINES_OPTION;
 use crate::places::Places;
+use crate::registers::Registers;
 use crate::view::View;
 use crate::windows::{WINDOW_PREFIX, window_command};
-use scribe_core::{Id, Position, Selection, Transaction};
+use scribe_core::{Id, Position, Selection, TableExtent, Transaction};
 use std::collections::{BTreeMap, HashMap};
 use typing::{Change, ReplaceStep};
 
 const ONE_COMMAND: char = control('o');
 const DELETE_WORD: char = control('w');
-const EDITS_ARE_MISSING: &str = "Vim commands that change the text are not available yet";
+const EDITS_ARE_MISSING: &str = "Rows and columns of a table can't be removed or put yet";
 
 #[derive(Clone, Debug, Default)]
 pub struct Engine {
@@ -35,6 +38,8 @@ pub struct Engine {
     last_find: Option<Find>,
     visual: Option<Selection>,
     shown_selection: Option<Selection>,
+    visual_extent: Option<TableExtent>,
+    registers: Registers,
     leader: Leader,
     is_in_leader: bool,
     document: Option<Id>,
@@ -248,6 +253,7 @@ impl Engine {
 
     fn enter(&mut self, mode: Mode) {
         self.mode = mode;
+        self.visual_extent = None;
         self.pending.clear();
     }
 

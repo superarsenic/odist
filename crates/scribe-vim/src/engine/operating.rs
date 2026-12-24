@@ -2,10 +2,12 @@ use super::Engine;
 use crate::command::{Extent, Motion, Object, Operator};
 use crate::motions::{Reach, Target};
 use crate::objects::object_range;
+use crate::registers::Shape;
+use crate::tables::extent_of_object;
 use crate::view::{Line, View};
 use crate::words::{CharacterClass, WordKind, class_of, next_word_end};
 use crate::{Direction, mode::Mode};
-use scribe_core::{Position, Selection, StyleRef};
+use scribe_core::{Document, Position, Selection, StyleRef, TableExtent, edit};
 
 impl Engine {
     pub(super) fn operate(
@@ -50,7 +52,17 @@ impl Engine {
     ) {
         let (start, end) = view.page.in_order(visual.anchor, visual.caret);
         let is_linewise = self.mode == Mode::VisualLine;
+        let selects_cells = self.mode == Mode::VisualCells;
+        let extent = self.extent_of_visual(view, visual);
         self.enter(Mode::Normal);
+        if selects_cells {
+            self.apply_to_cells(view, operator, visual, TableExtent::Cell, false);
+            return;
+        }
+        if let Some(extent) = extent {
+            self.apply_to_cells(view, operator, visual, extent, true);
+            return;
+        }
         if is_linewise {
             let (first, last) = (view.line_at(start), view.line_at(end));
             self.apply_to_lines(view, operator, first, last, start);
@@ -98,10 +110,62 @@ impl Engine {
         start: Position,
         end: Position,
     ) {
+        let range = Selection {
+            anchor: start,
+            caret: end,
+        };
+        let extent = covered_extent(view.page.document(), range);
+        self.keep_for(view, operator, range, Shape::Characters, extent);
+        self.edit_range(view, operator, start, end);
+    }
+
+    fn keep_for(
+        &mut self,
+        view: &mut View<'_>,
+        operator: Operator,
+        range: Selection,
+        shape: Shape,
+        extent: Option<TableExtent>,
+    ) {
+        let is_deleted = match operator {
+            Operator::Yank => false,
+            Operator::Delete | Operator::Change => true,
+            _ => return,
+        };
+        self.keep(view, range, shape, extent, is_deleted);
+    }
+
+    fn change_indent(
+        &mut self,
+        view: &mut View<'_>,
+        operator: Operator,
+        start: Position,
+        end: Position,
+    ) {
+        let before = view.cursor();
+        let steps = if operator == Operator::Indent { 1 } else { -1 };
+        let range = Selection {
+            anchor: start,
+            caret: end,
+        };
+        let indenting = edit::change_indent(view.page.document(), range, steps, &|style| {
+            view.host.styled_indent(style)
+        });
+        self.commit(view, indenting);
+        self.land(view, before);
+    }
+
+    pub(super) fn edit_range(
+        &mut self,
+        view: &mut View<'_>,
+        operator: Operator,
+        start: Position,
+        end: Position,
+    ) {
         match operator {
-            Operator::Yank | Operator::Indent | Operator::Outdent => {
-                self.explain_missing_edit(view);
-                self.land(view, start);
+            Operator::Yank => self.land(view, start),
+            Operator::Indent | Operator::Outdent => {
+                self.change_indent(view, operator, start, end);
             }
             Operator::ClearFormatting => {
                 self.clear_formatting(view, start, end, false);
@@ -113,7 +177,7 @@ impl Engine {
             }
             Operator::Delete | Operator::Change => {
                 self.delete(view, start, end);
-                let start = if view.page.holds(start.node) {
+                let start = if view.page.document().holds_position(start) {
                     start
                 } else {
                     view.cursor()
@@ -147,14 +211,22 @@ impl Engine {
         } else {
             view.first_text_of(first)
         };
+        let range = Selection {
+            anchor: start,
+            caret: end,
+        };
+        self.keep_for(view, operator, range, Shape::Lines, None);
         match operator {
             Operator::Change => {
                 let end = view.text_end_of(last);
-                self.apply_to_characters(view, operator, start, end);
+                self.edit_range(view, operator, start, end);
             }
             Operator::Delete => self.delete_lines(view, first, last),
+            Operator::Indent | Operator::Outdent => {
+                self.change_indent(view, operator, start, end);
+            }
             _ => {
-                self.apply_to_characters(view, operator, start, end);
+                self.edit_range(view, operator, start, end);
                 self.land(view, landing);
             }
         }
@@ -195,9 +267,17 @@ impl Engine {
         } else {
             view.first_text_of_block(first)
         };
+        let range = Selection {
+            anchor: start,
+            caret: end,
+        };
+        self.keep_for(view, operator, range, Shape::Paragraphs, None);
         match operator {
+            Operator::Indent | Operator::Outdent => {
+                self.change_indent(view, operator, start, end);
+            }
             Operator::Delete => {
-                let removal = scribe_core::edit::remove_blocks(
+                let removal = edit::remove_blocks(
                     view.page.document(),
                     Selection::at(from),
                     start.node,
@@ -212,9 +292,9 @@ impl Engine {
                 self.clear_formatting(view, start, end, true);
                 self.land(view, landing);
             }
-            Operator::Change => self.apply_to_characters(view, operator, start, end),
+            Operator::Change => self.edit_range(view, operator, start, end),
             _ => {
-                self.apply_to_characters(view, operator, start, end);
+                self.edit_range(view, operator, start, end);
                 self.land(view, landing);
             }
         }
@@ -227,6 +307,10 @@ impl Engine {
         object: Object,
         count: u32,
     ) {
+        if let Some(extent) = extent_of_object(object.kind) {
+            self.operate_on_extent(view, operator, extent, object.around, count);
+            return;
+        }
         let from = view.cursor();
         let levels = |style: StyleRef| view.host.heading_level(style);
         let Some(range) = object_range(&view.page, from, object, count, &levels) else {
@@ -268,4 +352,22 @@ fn is_on_word(view: &View<'_>, at: Position, kind: WordKind) -> bool {
     let text = view.page.characters(view.page.index_of(at.node));
     text.get(at.offset.0 as usize)
         .is_some_and(|character| class_of(*character, kind) != CharacterClass::Blank)
+}
+
+fn covered_extent(document: &Document, range: Selection) -> Option<TableExtent> {
+    let cells = document.selected_cells(range);
+    let (first, last) = (cells.first()?.place, cells.last()?.place);
+    let covers = |extent| {
+        let extended = document.extend_in_table(range, extent);
+        document.selected_cells(extended).len() == cells.len()
+    };
+    if covers(TableExtent::Table) {
+        None
+    } else if first.row != last.row && covers(TableExtent::Column) {
+        Some(TableExtent::Column)
+    } else if first.column != last.column && covers(TableExtent::Row) {
+        Some(TableExtent::Row)
+    } else {
+        None
+    }
 }

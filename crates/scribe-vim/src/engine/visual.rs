@@ -6,8 +6,9 @@ use crate::command::{
 use crate::keys::ESCAPE;
 use crate::mode::Mode;
 use crate::objects::object_range;
+use crate::tables::extent_of_object;
 use crate::view::View;
-use scribe_core::{Position, Selection, StyleRef};
+use scribe_core::{Position, Selection, StyleRef, TableExtent};
 
 const SELECTION_RANGE: &str = "'<,'>";
 
@@ -33,8 +34,17 @@ impl Engine {
     pub(super) fn show_visual(&mut self, view: &mut View<'_>, visual: Selection) {
         self.visual = Some(visual);
         let Selection { anchor, caret } = visual;
+        let document = view.page.document();
         let is_backward = view.page.is_before(caret, anchor);
-        let shown = if self.mode == Mode::VisualLine {
+        let shown = if let Some(extent) = self.extent_of_visual(view, visual) {
+            document.extend_in_table(visual, extent)
+        } else if self.mode == Mode::VisualCells {
+            if document.selected_cells(visual).is_empty() {
+                document.extend_in_table(visual, TableExtent::Cell)
+            } else {
+                visual
+            }
+        } else if self.mode == Mode::VisualLine {
             let (first, last) = (view.line_at(anchor), view.line_at(caret));
             if is_backward && first != last {
                 Selection {
@@ -70,7 +80,11 @@ impl Engine {
         if self.pending.is_empty() {
             match key {
                 ESCAPE => self.leave_visual(view, visual.caret),
-                'v' | SELECT_CELLS => self.switch_visual(view, Mode::Visual, visual),
+                'v' => self.switch_visual(view, Mode::Visual, visual),
+                SELECT_CELLS if Self::may_select_cells(view, visual) => {
+                    self.switch_visual(view, Mode::VisualCells, visual);
+                }
+                SELECT_CELLS => self.switch_visual(view, Mode::Visual, visual),
                 'V' => self.switch_visual(view, Mode::VisualLine, visual),
                 ':' => self.open_command_line(view, visual),
                 'o' => self.show_visual(
@@ -80,7 +94,7 @@ impl Engine {
                         caret: visual.anchor,
                     },
                 ),
-                'p' | 'P' => self.explain_missing_edit(view),
+                'p' | 'P' => self.put_over_selection(view),
                 _ if key < ' ' && !is_control_motion(key) => return false,
                 _ => match operator_on_selection(key) {
                     Some(operator) => self.operate_on_selection(view, operator, visual),
@@ -124,6 +138,13 @@ impl Engine {
         visual: Selection,
     ) {
         let Selection { anchor, caret } = visual;
+        if self.mode == Mode::VisualCells {
+            let caret = self
+                .cell_target(view, caret, motion, count)
+                .unwrap_or(caret);
+            self.show_visual(view, Selection { anchor, caret });
+            return;
+        }
         let Some(target) = self.target(view, caret, motion, count) else {
             return;
         };
@@ -141,10 +162,18 @@ impl Engine {
         count: u32,
         visual: Selection,
     ) {
+        if let Some(extent) = extent_of_object(object.kind) {
+            self.select_extent(view, extent, object.around, count, visual.caret);
+            return;
+        }
         let levels = |style: StyleRef| view.host.heading_level(style);
         let Some(range) = object_range(&view.page, visual.caret, object, count, &levels) else {
             return;
         };
+        self.visual_extent = None;
+        if self.mode == Mode::VisualCells {
+            self.mode = Mode::Visual;
+        }
         let caret = if range.linewise {
             self.mode = Mode::VisualLine;
             let last = view.page.index_of(range.end.node);
@@ -159,8 +188,13 @@ impl Engine {
     }
 
     fn switch_visual(&mut self, view: &mut View<'_>, mode: Mode, visual: Selection) {
+        self.visual_extent = None;
         if self.mode == mode {
             self.leave_visual(view, visual.caret);
+        } else if self.mode == Mode::VisualCells && mode == Mode::Visual {
+            self.mode = mode;
+            let caret = view.on_character(visual.caret);
+            self.show_visual(view, Selection::at(caret));
         } else {
             self.mode = mode;
             self.show_visual(view, visual);

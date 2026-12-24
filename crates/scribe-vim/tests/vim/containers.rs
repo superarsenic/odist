@@ -2,11 +2,11 @@ use crate::host::{TestHost, run};
 use scribe_core::{Node, NodeKind, StyleRef, Text};
 use scribe_vim::{Engine, Mode};
 
-fn paragraph(text: &str) -> Node {
+pub fn paragraph(text: &str) -> Node {
     Node::paragraph(Text::plain(text))
 }
 
-fn table(cells: [&str; 4]) -> Vec<Node> {
+pub fn table(cells: [&str; 4]) -> Vec<Node> {
     let table = Node::container(NodeKind::Table);
     let mut nodes = Vec::new();
     for texts in cells.chunks(2) {

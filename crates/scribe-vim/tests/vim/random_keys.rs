@@ -1,11 +1,13 @@
 use crate::containers::{with_callout, with_tables};
 use crate::host::{TestHost, press};
 use crate::motions::chapter;
+use crate::tables::{one_table, with_footnotes};
 use proptest::prelude::*;
 use scribe_core::{Content, Document, Node, NodeKind};
 use scribe_vim::{BACKSPACE, ENTER, ESCAPE, Engine, Host, Mode, control};
 
-const KEYS: &str = "hjklwbeWBE0^${}G;,%nN*#HML()gftFT[]'`mdcyiaAIoOvV:/?u~r.x\"123rphsCtB<>$'<,|!";
+const KEYS: &str =
+    "hjklwbeWBE0^${}G;,%nN*#HML()gftFT[]'`mdcyiaAIoOvV:/?u~r.x\"123rphsCtB<>$'<,|!+_-";
 
 fn keys() -> impl Strategy<Value = Vec<char>> {
     let controls = [ESCAPE, ENTER, BACKSPACE]
@@ -26,6 +28,12 @@ fn hosts() -> impl Strategy<Value = TestHost> {
     prop_oneof![
         6 => texts.prop_map(|lines| TestHost::new(&lines.join("\n"))),
         1 => Just(()).prop_map(|()| with_tables()),
+        2 => (1_usize..5).prop_map(|cell| {
+            let mut host = one_table();
+            host.go_to(cell, 1);
+            host
+        }),
+        1 => Just(()).prop_map(|()| with_footnotes()),
         1 => Just(()).prop_map(|()| with_callout()),
         1 => Just(()).prop_map(|()| TestHost::of(chapter())),
         1 => Just(()).prop_map(|()| {

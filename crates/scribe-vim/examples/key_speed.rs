@@ -114,6 +114,12 @@ impl Host for Chapter {
         self.applied(entry)
     }
 
+    fn write_clipboard(&mut self, _fragment: &Document) {}
+
+    fn read_clipboard(&mut self) -> Option<Document> {
+        None
+    }
+
     fn open_search(&mut self, _direction: Direction) {}
 
     fn repeat_search(&mut self, _from: Position, _reversed: bool, _count: u32) -> Option<Position> {
