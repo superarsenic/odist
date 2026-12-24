@@ -99,18 +99,38 @@ fn kana_beside_it_makes_han_text_japanese() {
 #[test]
 fn any_installed_font_is_better_than_a_box() {
     let consonant = text_font("A Consonant", "กค");
-    let whole = text_font("Whole", "กค\u{E49}☃");
+    let whole = text_font("Whole", "กค\u{E49}☥");
     let fonts = bundled()
         .with_font(consonant.clone())
         .with_font(whole.clone());
     let mut typesetter = Typesetter::new(fonts);
-    let text = "word ค ก\u{E49} ☃";
+    let text = "word ค ก\u{E49} ☥";
     let paragraph = written(&mut typesetter, text, &[]);
     assert!(!has_a_box(&paragraph));
     assert!(is_drawn_in(&paragraph, 5, &consonant));
     assert!(is_drawn_in(&paragraph, 7, &whole));
     assert!(is_drawn_in(&paragraph, 8, &whole));
     assert!(is_drawn_in(&paragraph, 10, &whole));
+}
+
+#[test]
+fn symbols_look_the_same_on_every_system() {
+    const SYMBOLS: &str = "•◦▪✓★☃♔⚀";
+    let of_the_system = text_font("Segoe UI Symbol", SYMBOLS);
+    let mut typesetter = Typesetter::new(bundled().with_font(of_the_system.clone()));
+    let paragraph = written(&mut typesetter, SYMBOLS, &[]);
+    assert!(!has_a_box(&paragraph));
+    for offset in 0..paragraph.len().0 {
+        assert!(!is_drawn_in(&paragraph, offset, &of_the_system), "{offset}");
+    }
+}
+
+#[test]
+fn symbols_that_are_emoji_by_default_keep_the_emoji_font() {
+    let emoji = written(&mut Typesetter::with_bundled_fonts(), "👍⌚⚽⏰★", &[]);
+    let key = |offset| run_at(&emoji, offset).font.key;
+    assert!((1..4).all(|offset| key(offset) == key(0)));
+    assert_ne!(key(4), key(0));
 }
 
 #[test]

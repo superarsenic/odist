@@ -11,6 +11,11 @@ const BOX_DESCENT: f32 = 0.08;
 const BOX_LINE: f32 = 0.07;
 const THINNEST_BOX_LINE: f32 = 1.0;
 const CLICK_MARGIN: f32 = 4.0;
+const RING: &str = "◦";
+const RING_SIZE: f32 = 1.25;
+const MIDDLE_OF_BULLETS: f32 = 0.36;
+const TICK_SIZE: f32 = 0.8;
+const TICK_RISE: f32 = 0.13;
 const TICK: &str = "\u{2713}";
 
 #[derive(Debug)]
@@ -61,8 +66,12 @@ impl Marker {
             let area = placed(top, side, side);
             let line = (BOX_LINE * style.size).max(THINNEST_BOX_LINE);
             let tick = item.checked.then(|| {
-                let layout = typesetter.lay_out(TICK, &style, &[], None);
-                Tick::in_box(layout, area, BOX_DESCENT * style.size + line)
+                let tick = LayoutStyle {
+                    size: TICK_SIZE * style.size,
+                    ..style.clone()
+                };
+                let layout = typesetter.lay_out(TICK, &tick, &[], None);
+                Tick::in_box(layout, area, TICK_RISE * style.size)
             });
             return Some(Self {
                 sign: Sign::TaskBox { line, tick },
@@ -73,10 +82,16 @@ impl Marker {
         if label.is_empty() {
             return None;
         }
-        let label = typesetter.lay_out(&label, &style, &[], None);
+        let scale = if label == RING { RING_SIZE } else { 1.0 };
+        let sized = LayoutStyle {
+            size: scale * style.size,
+            ..style.clone()
+        };
+        let lowered = MIDDLE_OF_BULLETS * (sized.size - style.size);
+        let label = typesetter.lay_out(&label, &sized, &[], None);
         let line = label.lines().first()?;
         let width = ink_end(line).unwrap_or(0.0);
-        let area = placed(first.baseline - line.baseline, width, line.height);
+        let area = placed(first.baseline + lowered - line.baseline, width, line.height);
         Some(Self {
             sign: Sign::Label(label),
             area,
