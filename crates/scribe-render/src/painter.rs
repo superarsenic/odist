@@ -185,13 +185,17 @@ impl Pass<'_> {
                 continue;
             }
             let (pen, quarter) = place_glyph(x, y, run.turn);
-            match glyphs.get(glyph.glyph, quarter) {
-                CachedGlyph::Image(glyph) => {
+            let cached = glyphs.get(glyph.glyph, quarter);
+            match cached {
+                CachedGlyph::Image(glyph) | CachedGlyph::Frame(glyph) => {
                     let area = glyph.area_at(pen);
                     if !area.touches(&self.visible) {
                         continue;
                     }
                     match canvas.image(area, &glyph.image) {
+                        Ok(()) if matches!(cached, CachedGlyph::Frame(_)) => {
+                            self.summary.missing_glyphs += 1;
+                        }
                         Ok(()) => self.summary.glyphs += 1,
                         Err(error) => {
                             rejected.get_or_insert(error);
@@ -242,7 +246,9 @@ mod tests {
     use super::{FramePainter, PaintSummary};
     use crate::device::DevicePoint;
     use crate::error::PaintError;
-    use crate::test_support::font::{BLOCK, NOT_IN_FONT, SPACE, outline_font, unreadable_font};
+    use crate::test_support::font::{
+        BLOCK, NOT_IN_FONT, PAINTED, SPACE, outline_font, painted_font, unreadable_font,
+    };
     use crate::test_support::paper::Paper;
     use crate::test_support::scene::run_of;
     use scribe_scene::{
@@ -445,6 +451,23 @@ mod tests {
         content.glyphs.push(run_of(unreadable_font(), &[BLOCK]));
         let summary = paint(&frame, &mut Paper::new(50, 50));
         assert_eq!((summary.glyphs, summary.missing_glyphs), (0, 2));
+    }
+
+    #[test]
+    fn a_frame_for_a_letter_is_drawn_and_counted_as_missing() {
+        let mut frame = Frame::new(1.0);
+        let run = GlyphRun {
+            origin: Point { x: 5.0, y: 40.0 },
+            size: 32.0,
+            color: BLUE,
+            ..run_of(painted_font(), &[PAINTED])
+        };
+        frame.layer_mut(Layer::Text).glyphs.push(run);
+        let mut paper = Paper::new(50, 50);
+        let summary = paint(&frame, &mut paper);
+        assert_eq!((summary.glyphs, summary.missing_glyphs), (0, 1));
+        assert_ne!(paper.pixel(8, 30), WHITE);
+        assert_eq!(paper.pixel(21, 30), WHITE);
     }
 
     #[test]

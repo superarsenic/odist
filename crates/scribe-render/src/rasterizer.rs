@@ -7,11 +7,15 @@ use swash::scale::image::Content;
 use swash::scale::outline::Outline;
 use swash::scale::{ScaleContext, Scaler, StrikeWith};
 use swash::zeno::{Mask, Origin, Placement, Transform, Vector};
-use swash::{FontRef, GlyphId};
+use swash::{FontRef, GlyphId, tag_from_bytes};
 
 const BOLD_GROWTH: f32 = 1.0 / 24.0;
 const CACHED_FONTS: usize = 32;
 const LARGEST_SIZE: f32 = 4096.0;
+const BASE_GLYPH_LIST_OFFSET_AT: usize = 14;
+const FRAME_WIDTH: f32 = 0.9;
+const FRAME_HEIGHT: f32 = 0.75;
+const FRAME_LINE: f32 = 1.0 / 16.0;
 
 type Pixels = ImageBuffer<Rgba<f32>, Vec<f32>>;
 
@@ -73,6 +77,7 @@ impl GlyphPixels {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Rasterized {
     Pixels(GlyphPixels),
+    Frame(GlyphPixels),
     Blank,
     Missing,
 }
@@ -113,7 +118,11 @@ impl Rasterizer {
             outline.embolden(strength, strength);
         }
         outline.transform(&request.slant().then(&request.quarter_turn()));
-        Some(fill_outline(&outline, request, font))
+        let drawn = fill_outline(&outline, request, font);
+        if drawn == Rasterized::Blank && has_color_paint(font, glyph) {
+            return Some(empty_frame(request));
+        }
+        Some(drawn)
     }
 
     fn scaler<'a>(
@@ -170,7 +179,8 @@ impl Rasterizer {
         );
         let left = (bitmap.placement.left as f32 * factor).round() as i32;
         let above_baseline = (bitmap.placement.top as f32 * factor).round() as i32;
-        Some(turn_pixels(&resized, left, -above_baseline, request))
+        let pixels = turn_pixels(&resized, left, -above_baseline, request);
+        Some(Rasterized::Pixels(pixels))
     }
 }
 
@@ -206,14 +216,14 @@ fn premultiplied_pixels(width: u32, height: u32, rgba: &[u8]) -> Option<Pixels> 
     Pixels::from_raw(width, height, channels)
 }
 
-fn turn_pixels(upright: &Pixels, left: i32, top: i32, request: &GlyphRequest) -> Rasterized {
+fn turn_pixels(upright: &Pixels, left: i32, top: i32, request: &GlyphRequest) -> GlyphPixels {
     let (width, height) = (upright.width() as i32, upright.height() as i32);
     let (pixels, left, top) = match request.turn {
         Turn::None => (upright.clone(), left, top),
         Turn::Up => (imageops::rotate270(upright), top, -left - width),
         Turn::Down => (imageops::rotate90(upright), -top - height, left),
     };
-    Rasterized::Pixels(GlyphPixels {
+    GlyphPixels {
         left,
         top,
         width: pixels.width(),
@@ -227,7 +237,50 @@ fn turn_pixels(upright: &Pixels, left: i32, top: i32, request: &GlyphRequest) ->
                     .to_straight_bgra()
             })
             .collect(),
+    }
+}
+
+fn has_color_paint(font: FontRef, glyph: GlyphId) -> bool {
+    base_glyphs_with_paint(font).is_some_and(|records| {
+        let glyph_of = |record: &[u8; 6]| u16::from_be_bytes([record[0], record[1]]);
+        records.binary_search_by_key(&glyph, glyph_of).is_ok()
     })
+}
+
+fn base_glyphs_with_paint<'a>(font: FontRef<'a>) -> Option<&'a [[u8; 6]]> {
+    let table = font.table(tag_from_bytes(b"COLR"))?;
+    let long = |bytes: &[u8]| {
+        let (long, _) = bytes.split_first_chunk()?;
+        usize::try_from(u32::from_be_bytes(*long)).ok()
+    };
+    let list_at = long(table.get(BASE_GLYPH_LIST_OFFSET_AT..)?)?;
+    if table.first_chunk() == Some(&[0, 0]) || list_at == 0 {
+        return None;
+    }
+    let list = table.get(list_at..)?;
+    let (records, _) = list.get(4..)?.as_chunks();
+    records.get(..long(list)?)
+}
+
+fn empty_frame(request: &GlyphRequest) -> Rasterized {
+    let length = |share: f32| ((request.size * share).round() as u32).max(1);
+    let (width, height) = (length(FRAME_WIDTH), length(FRAME_HEIGHT));
+    let line = length(FRAME_LINE);
+    let ink = Premultiplied::from_color(Color {
+        alpha: 1.0,
+        ..request.color
+    });
+    let frame = Pixels::from_fn(width, height, |x, y| {
+        let distance = x.min(y).min(width - 1 - x).min(height - 1 - y);
+        Rgba(if distance < line {
+            ink.parts()
+        } else {
+            [0.0; 4]
+        })
+    });
+    let left = length(FRAME_LINE) as i32;
+    let pixels = turn_pixels(&frame, left, -(height as i32), request);
+    Rasterized::Frame(pixels)
 }
 
 struct Coverage {
@@ -322,7 +375,8 @@ mod tests {
     use super::{GlyphPixels, GlyphRequest, Rasterized, Rasterizer};
     use crate::device::{Quarter, split_into_quarters};
     use crate::test_support::font::{
-        BLOCK, EMOJI, NOT_IN_FONT, SPACE, bitmap_font, outline_font, unreadable_font,
+        BLOCK, EMOJI, NOT_IN_FONT, PAINTED, SPACE, bitmap_font, outline_font, painted_font,
+        unreadable_font,
     };
     use scribe_scene::{Color, FontData, Turn};
 
@@ -462,6 +516,31 @@ mod tests {
         let down = turned(Turn::Down);
         assert_eq!(placement(&down), (0, 0, 10, 10));
         assert_eq!(pixel(&down, 8, 5), GREEN_PIXEL);
+    }
+
+    #[test]
+    fn emoji_that_only_have_a_paint_are_shown_as_a_frame() {
+        let font = painted_font();
+        let mut rasterizer = Rasterizer::new();
+        let mut draw = |glyph, turn| {
+            rasterizer.rasterize(&GlyphRequest {
+                turn,
+                size: 32.0,
+                ..request(&font, glyph)
+            })
+        };
+        let Rasterized::Frame(frame) = draw(PAINTED, Turn::None) else {
+            panic!("no frame");
+        };
+        assert_eq!(placement(&frame), (2, -24, 29, 24));
+        assert_eq!(pixel(&frame, 1, 12), BLUE_PIXEL);
+        assert_eq!(pixel(&frame, 14, 12)[3], 0);
+        let Rasterized::Frame(turned) = draw(PAINTED, Turn::Up) else {
+            panic!("no turned frame");
+        };
+        assert_eq!((turned.width, turned.height), (24, 29));
+        assert_eq!(draw(SPACE, Turn::None), Rasterized::Blank);
+        assert!(matches!(draw(BLOCK, Turn::None), Rasterized::Pixels(_)));
     }
 
     #[test]

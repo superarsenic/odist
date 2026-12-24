@@ -6,6 +6,7 @@ use std::sync::Arc;
 pub const SPACE: u32 = 1;
 pub const BLOCK: u32 = 2;
 pub const EMOJI: u32 = 3;
+pub const PAINTED: u32 = 0;
 pub const NOT_IN_FONT: u32 = 40;
 
 const GLYPH_COUNT: u16 = 5;
@@ -27,6 +28,12 @@ pub fn bitmap_font() -> FontData {
     let mut tables = common_tables();
     tables.push((b"sbix", picture_strike()));
     font_data(2, assemble(tables))
+}
+
+pub fn painted_font() -> FontData {
+    let mut tables = common_tables();
+    tables.push((b"COLR", paint_of_an_empty_glyph()));
+    font_data(4, assemble(tables))
 }
 
 pub fn unreadable_font() -> FontData {
@@ -132,6 +139,23 @@ fn color_layers() -> Vec<u8> {
         words(&[2]),
         words(&[EMOJI as u16, 0, 2]),
         words(&[EMOJI as u16, 0, LAST_LAYER, TEXT_COLOR]),
+    ]
+    .concat()
+}
+
+fn paint_of_an_empty_glyph() -> Vec<u8> {
+    const LIST_AT: u32 = 34;
+    const PAINT_AT: u32 = 10;
+    const SOLID: u8 = 2;
+    [
+        words(&[1, 0]),
+        longs(&[0, 0]),
+        words(&[0]),
+        longs(&[LIST_AT, 0, 0, 0, 0]),
+        longs(&[1]),
+        words(&[PAINTED as u16]),
+        longs(&[PAINT_AT]),
+        vec![SOLID, 0, 0, 0x40, 0],
     ]
     .concat()
 }

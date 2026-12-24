@@ -74,6 +74,7 @@ pub fn image_from_bgra(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<Ren
 #[derive(Clone, Debug)]
 pub enum CachedGlyph {
     Image(GlyphImage),
+    Frame(GlyphImage),
     Blank,
     Missing,
 }
@@ -199,6 +200,9 @@ fn into_cached(rasterized: Rasterized) -> CachedGlyph {
     match rasterized {
         Rasterized::Pixels(pixels) => {
             GlyphImage::new(pixels).map_or(CachedGlyph::Missing, CachedGlyph::Image)
+        }
+        Rasterized::Frame(pixels) => {
+            GlyphImage::new(pixels).map_or(CachedGlyph::Missing, CachedGlyph::Frame)
         }
         Rasterized::Blank => CachedGlyph::Blank,
         Rasterized::Missing => CachedGlyph::Missing,
