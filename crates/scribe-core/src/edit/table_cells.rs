@@ -7,25 +7,35 @@ use crate::{
     attribute,
 };
 
+const MAX_REPEATED_NODES: usize = 1_000_000;
+const MAX_REPEATED_CHARACTERS: usize = 10_000_000;
+
 pub(super) fn paste_cells(
     document: &Document,
     selection: Selection,
     fragment: &Document,
     source: &Table,
 ) -> Transaction {
-    let builder = Builder::new(document, selection);
+    let builder = Builder::new(document, selection).bringing_cells(source.cells().len());
     let Some(table) = document.table_around(selection) else {
         return builder.finish_keeping_selection();
     };
     let mut pasting = Pasting::new(builder, table.id(), fragment, source);
     let selected = document.selected_area(&table, selection);
     let area = if source.row_count() == 1 && source.column_count() == 1 {
-        for cell in table.cells_in(selected) {
+        let mut cells = table.cells_in(selected);
+        let is_repeated = may_repeat(fragment, cells.len());
+        cells.truncate(if is_repeated { cells.len() } else { 1 });
+        for cell in &cells {
             pasting.fill(cell.id, source.cells().first().map(|cell| cell.id));
         }
-        selected
+        let first = cells.first().map(|cell| cell.place);
+        match first.filter(|_| !is_repeated) {
+            Some(first) => CellArea::spanning(first, first),
+            None => selected,
+        }
     } else {
-        let area = repeated_to_fill(selected, source);
+        let area = repeated_to_fill(selected, source, fragment);
         pasting.paste_over(area);
         area
     };
@@ -56,7 +66,7 @@ pub fn insert_table_part(
     else {
         return paste_fragment(document, selection, part);
     };
-    let mut builder = Builder::new(document, selection);
+    let mut builder = Builder::new(document, selection).bringing_cells(source.cells().len());
     let selected = document.selected_area(&table, selection);
     let mut landing = caret_place(document, &table, selection);
     let mut start = CellPlace::default();
@@ -99,11 +109,21 @@ pub fn duplicate_table_part(
     insert_table_part(document, selection, &part, extent, Side::After)
 }
 
-fn repeated_to_fill(selected: CellArea, source: &Table) -> CellArea {
+fn may_repeat(fragment: &Document, times: usize) -> bool {
+    let characters = fragment.blocks().map(|node| node.text_length() as usize);
+    let fits = |size: usize, most: usize| size.checked_mul(times).is_some_and(|all| all <= most);
+    times == 1
+        || (fits(fragment.node_count(), MAX_REPEATED_NODES)
+            && fits(characters.sum(), MAX_REPEATED_CHARACTERS))
+}
+
+fn repeated_to_fill(selected: CellArea, source: &Table, fragment: &Document) -> CellArea {
     let (rows, columns) = (source.row_count(), source.column_count());
     let height = selected.bottom - selected.top + 1;
     let width = selected.right - selected.left + 1;
-    let has_room = height >= rows && width >= columns;
+    let has_room = height >= rows
+        && width >= columns
+        && may_repeat(fragment, (height / rows) * (width / columns));
     let filled = |available: usize, size: usize| {
         if has_room && available.is_multiple_of(size) {
             available
@@ -138,6 +158,10 @@ impl<'a> Pasting<'a> {
     }
 
     fn paste_over(&mut self, area: CellArea) {
+        let (rows, columns) = area.size();
+        if !self.builder.may_fill(self.source, rows, columns) {
+            return;
+        }
         self.grow(area);
         if let Some(table) = self.builder.document().table(self.table) {
             self.builder.split_merged(&table, area);
@@ -194,7 +218,7 @@ impl<'a> Pasting<'a> {
     }
 
     fn fill(&mut self, target: Id, source: Option<Id>) {
-        self.builder.remove_children(target);
+        self.builder.remove_children(Some(target));
         self.builder.set_attribute(target, attribute::FORMULA, None);
         let Some(source) = source.and_then(|id| self.fragment.node(id)) else {
             let paragraph = empty_paragraph(Some(target));

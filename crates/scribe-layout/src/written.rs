@@ -153,6 +153,7 @@ impl WrittenParagraph {
 pub(crate) struct Shape {
     pub(crate) starts_page: bool,
     pub(crate) keeps_with_next: bool,
+    pub(crate) is_caption: bool,
     pub(crate) space_before: f32,
     pub(crate) space_after: f32,
     pub(crate) lines: usize,
@@ -172,6 +173,7 @@ impl Shape {
         Self {
             starts_page: look.starts_page,
             keeps_with_next: look.keep_with_next,
+            is_caption: styles.built_in_base(styles.displayed(node.style)) == StyleRef::Caption,
             space_before: layout_units(look.space_before),
             space_after: layout_units(look.space_after),
             lines: (written / Column::of(look, room.width).width)

@@ -1,8 +1,10 @@
 use super::removal::{Removal, removing_with_children, would_be_unfilled};
+use crate::table::places_fit;
 use crate::text::merged;
 use crate::{
     AnnotationSet, Attributes, CharOffset, Content, Document, Id, MarkRun, Marks, Node, NodeKind,
-    Operation, Place, Position, Selection, StyleRef, Text, Transaction, UndoGrouping, attribute,
+    Operation, Place, Position, Selection, StyleRef, Table, Text, Transaction, UndoGrouping,
+    attribute,
 };
 use serde_json::Value;
 use std::collections::HashMap;
@@ -13,6 +15,7 @@ pub(super) struct Builder {
     operations: Vec<Operation>,
     selection: Selection,
     has_failed: bool,
+    cells_brought: usize,
 }
 
 impl Builder {
@@ -22,6 +25,7 @@ impl Builder {
             operations: Vec::new(),
             selection,
             has_failed: false,
+            cells_brought: 0,
         }
     }
 
@@ -31,6 +35,7 @@ impl Builder {
             operations,
             selection: Selection::at(Position::new(Id::NIL, 0)),
             has_failed: false,
+            cells_brought: 0,
         }
     }
 
@@ -53,6 +58,19 @@ impl Builder {
                 Operation::InsertNode { node, .. } => Some(node.id),
                 _ => None,
             })
+    }
+
+    pub(super) fn bringing_cells(self, count: usize) -> Self {
+        Self {
+            cells_brought: count,
+            ..self
+        }
+    }
+
+    pub(super) fn may_fill(&mut self, table: &Table, rows: usize, columns: usize) -> bool {
+        let cells = table.cells().len() + self.cells_brought;
+        self.has_failed |= !places_fit(rows, columns, cells);
+        !self.has_failed
     }
 
     pub(super) fn document(&self) -> &Document {
@@ -238,8 +256,8 @@ impl Builder {
         }
     }
 
-    pub(super) fn remove_children(&mut self, id: Id) {
-        let siblings = self.document.siblings(Some(id));
+    pub(super) fn remove_children(&mut self, parent: Option<Id>) {
+        let siblings = self.document.siblings(parent);
         let mut operations = Vec::new();
         for (index, child) in siblings.iter().enumerate().rev() {
             if let Some(child) = self.document.node(*child) {

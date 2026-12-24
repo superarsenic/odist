@@ -1,7 +1,7 @@
 use super::builder::{Builder, empty_paragraph};
 use super::formatting::text_columns_of;
 use super::table_rows::caret_place;
-use crate::table::MAX_PLACES_AT_ONCE;
+use crate::table::{MAX_PLACES_AT_ONCE, places_fit};
 use crate::{
     CellPlace, CharOffset, Content, Document, DocumentParts, Id, Node, NodeKind, Operation, Place,
     Position, Selection, Table, Text, Transaction, UndoGrouping, attribute,
@@ -121,7 +121,12 @@ pub fn insert_table(
     builder.finish(UndoGrouping::Separate, landing)
 }
 
-fn convertible(document: &Document, selection: Selection) -> Option<Vec<Arc<Node>>> {
+struct Convertible {
+    paragraphs: Vec<Arc<Node>>,
+    separator: Option<char>,
+}
+
+fn convertible(document: &Document, selection: Selection) -> Option<Convertible> {
     let (start, end) = document.ordered(selection);
     let mut paragraphs: Vec<Arc<Node>> = document
         .blocks_between(start.node, end.node)
@@ -134,19 +139,38 @@ fn convertible(document: &Document, selection: Selection) -> Option<Vec<Arc<Node
     let are_beside = paragraphs
         .iter()
         .all(|node| node.parent == parent && node.kind == NodeKind::Paragraph);
-    let hold_text = paragraphs.iter().any(|node| node.text_length() > 0);
-    (are_beside && hold_text && may_hold_table(document, parent)).then_some(paragraphs)
+    let filled = paragraphs.iter().filter_map(|node| node.text());
+    let texts: Vec<&str> = filled
+        .map(|text| text.as_str())
+        .filter(|text| !text.is_empty())
+        .collect();
+    let separator = separator_of(&texts);
+    let is_possible = are_beside
+        && !texts.is_empty()
+        && are_few_places(&texts, separator)
+        && may_hold_table(document, parent);
+    is_possible.then_some(Convertible {
+        paragraphs,
+        separator,
+    })
 }
 
 pub fn can_convert_to_table(document: &Document, selection: Selection) -> bool {
     convertible(document, selection).is_some()
 }
 
-fn separator_of(texts: &[&Text]) -> Option<char> {
+fn are_few_places(rows: &[&str], separator: Option<char>) -> bool {
+    let columns = rows.iter().map(|row| {
+        let separators = separator.map_or(0, |separator| row.matches(separator).count());
+        separators + 1
+    });
+    let places = rows.len().checked_mul(columns.max().unwrap_or_default());
+    places.is_some_and(|places| places <= MAX_PLACES_AT_ONCE)
+}
+
+fn separator_of(texts: &[&str]) -> Option<char> {
     SEPARATORS.into_iter().find(|separator| {
-        let mut counts = texts
-            .iter()
-            .map(|text| text.as_str().matches(*separator).count());
+        let mut counts = texts.iter().map(|text| text.matches(*separator).count());
         if *separator == '\t' {
             return counts.any(|count| count > 0);
         }
@@ -195,7 +219,13 @@ fn padded(mut rows: Vec<Vec<Node>>) -> Vec<Vec<Node>> {
 
 pub fn text_to_table(document: &Document, selection: Selection) -> Transaction {
     let mut builder = Builder::new(document, selection);
-    let paragraphs = convertible(document, selection).unwrap_or_default();
+    let Some(convertible) = convertible(document, selection) else {
+        return builder.finish_keeping_selection();
+    };
+    let Convertible {
+        paragraphs,
+        separator,
+    } = convertible;
     let (Some(first), Some(last)) = (paragraphs.first(), paragraphs.last()) else {
         return builder.finish_keeping_selection();
     };
@@ -203,8 +233,6 @@ pub fn text_to_table(document: &Document, selection: Selection) -> Transaction {
     let filled: Vec<(&Node, &Text)> = filled
         .filter_map(|node| Some((&**node, node.text()?)))
         .collect();
-    let texts: Vec<&Text> = filled.iter().map(|(_, text)| *text).collect();
-    let separator = separator_of(&texts);
     let rows = filled.iter();
     let rows = padded(
         rows.map(|(node, text)| cells_of(node, text, separator))
@@ -360,40 +388,56 @@ pub fn split_table(document: &Document, selection: Selection) -> Transaction {
     builder.finish_keeping_selection()
 }
 
-struct Below {
-    table: Id,
+struct Joining {
+    upper: Arc<Table>,
+    lower: Arc<Table>,
     paragraphs_between: Vec<Id>,
 }
 
-fn table_below(document: &Document, table: Id) -> Option<Below> {
-    let mut paragraphs_between = Vec::new();
-    let mut next = next_sibling(document, table)?;
-    while next.kind == NodeKind::Paragraph && next.text_length() == 0 {
-        paragraphs_between.push(next.id);
-        next = next_sibling(document, next.id)?;
+impl Joining {
+    fn at(document: &Document, selection: Selection) -> Option<Self> {
+        let upper = document.table_around(selection)?;
+        let mut paragraphs_between = Vec::new();
+        let mut next = next_sibling(document, upper.id())?;
+        while next.kind == NodeKind::Paragraph && next.text_length() == 0 {
+            paragraphs_between.push(next.id);
+            next = next_sibling(document, next.id)?;
+        }
+        let joining = Self {
+            lower: document.table(next.id)?,
+            upper,
+            paragraphs_between,
+        };
+        joining.fits().then_some(joining)
     }
-    (next.kind == NodeKind::Table).then_some(Below {
-        table: next.id,
-        paragraphs_between,
-    })
+
+    fn fits(&self) -> bool {
+        let (upper, lower) = (&self.upper, &self.lower);
+        let columns = upper.column_count().max(lower.column_count());
+        let cells = upper.cells().len() + lower.cells().len();
+        [upper, lower].into_iter().all(|table| {
+            let missing = columns - table.column_count();
+            places_fit(table.row_count(), missing, cells)
+        })
+    }
 }
 
 pub fn can_join_tables(document: &Document, selection: Selection) -> bool {
-    let table = document.table_around(selection);
-    table.is_some_and(|table| table_below(document, table.id()).is_some())
+    Joining::at(document, selection).is_some()
 }
 
 pub fn join_tables(document: &Document, selection: Selection) -> Transaction {
-    let mut builder = Builder::new(document, selection);
-    let upper = document.table_around(selection);
-    let below = upper.and_then(|upper| {
-        let below = table_below(document, upper.id())?;
-        let lower = document.table(below.table)?;
-        Some((upper, lower, below.paragraphs_between))
-    });
-    let Some((upper, lower, paragraphs_between)) = below else {
+    let builder = Builder::new(document, selection);
+    let Some(joining) = Joining::at(document, selection) else {
         return builder.finish_keeping_selection();
     };
+    let Joining {
+        upper,
+        lower,
+        paragraphs_between,
+    } = joining;
+    let cells = upper.cells().len() + lower.cells().len();
+    let mut builder = builder.bringing_cells(cells);
     let columns = upper.column_count().max(lower.column_count());
     for table in [&upper, &lower] {
         let count = table.column_count();
@@ -435,8 +479,14 @@ pub fn table_from_tabs(text: &str) -> Option<Document> {
         return None;
     }
     let text = text.strip_suffix('\n').unwrap_or(text);
-    let rows = text.split('\n').map(|line| {
-        let line = line.strip_suffix('\r').unwrap_or(line);
+    let lines = text.split('\n');
+    let lines: Vec<&str> = lines
+        .map(|line| line.strip_suffix('\r').unwrap_or(line))
+        .collect();
+    if !are_few_places(&lines, Some('\t')) {
+        return None;
+    }
+    let rows = lines.iter().map(|line| {
         let cells = line.split('\t');
         cells
             .map(|cell| Node::paragraph(Text::plain(cell)))

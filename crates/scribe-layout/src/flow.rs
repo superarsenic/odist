@@ -3,9 +3,10 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::Arc;
 
+use crate::row_group::{RowGroup, RowSource};
 use scribe_core::{Id, ParagraphBreak};
 
-const BREAK_TOLERANCE: f32 = 0.5;
+pub(crate) const BREAK_TOLERANCE: f32 = 0.5;
 const ROUNDING_TOLERANCE: f32 = 0.1;
 const EVEN_LINES_TOLERANCE: f32 = 1.0 / 256.0;
 const SMALLEST_ROW: f32 = 2.0;
@@ -40,10 +41,30 @@ impl Cursor {
         }
     }
 
-    fn below(self, distance: f32) -> Self {
+    pub(crate) fn below(self, distance: f32) -> Self {
         Self {
             y: self.y + distance,
             ..self
+        }
+    }
+
+    fn column_order(self) -> (u32, f32, u8) {
+        (self.row.page, self.row.top, self.column)
+    }
+
+    pub(crate) fn is_in_same_column_as(self, other: Self) -> bool {
+        self.column_order() == other.column_order()
+    }
+
+    pub(crate) fn is_in_earlier_column_than(self, other: Self) -> bool {
+        self.column_order() < other.column_order()
+    }
+
+    pub(crate) fn later(self, other: Self) -> Self {
+        if (self.column_order(), self.y) < (other.column_order(), other.y) {
+            other
+        } else {
+            self
         }
     }
 
@@ -63,17 +84,40 @@ impl Cursor {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Frames {
+pub(crate) struct Frames {
     page_height: f32,
     limited: Option<Row>,
+    pub(crate) inset: f32,
 }
 
 impl Frames {
-    fn new(page_height: f32) -> Self {
+    pub(crate) fn new(page_height: f32) -> Self {
         Self {
             page_height,
             limited: None,
+            inset: 0.0,
         }
+    }
+
+    pub(crate) fn with_inset(self, inset: f32) -> Self {
+        Self { inset, ..self }
+    }
+
+    pub(crate) fn room(&self) -> f32 {
+        self.page_height - self.inset
+    }
+
+    pub(crate) fn starts_column(&self, cursor: Cursor) -> bool {
+        cursor.y <= self.inset + BREAK_TOLERANCE
+    }
+
+    pub(crate) fn advanced(&self, from: Cursor, distance: f32) -> Cursor {
+        let (mut cursor, mut left) = (from, distance);
+        while cursor.y + left > cursor.row.height + BREAK_TOLERANCE {
+            left -= (cursor.row.height - cursor.y).max(0.0);
+            cursor = self.following(cursor);
+        }
+        cursor.below(left)
     }
 
     fn page(&self, page: u32, columns: u8) -> Cursor {
@@ -93,8 +137,8 @@ impl Frames {
         }
     }
 
-    fn following(&self, cursor: Cursor) -> Cursor {
-        if cursor.column + 1 < cursor.row.columns {
+    pub(crate) fn following(&self, cursor: Cursor) -> Cursor {
+        let next = if cursor.column + 1 < cursor.row.columns {
             Cursor {
                 column: cursor.column + 1,
                 y: 0.0,
@@ -102,10 +146,11 @@ impl Frames {
             }
         } else {
             self.page(cursor.row.page + 1, cursor.row.columns)
-        }
+        };
+        next.below(self.inset)
     }
 
-    fn settled(&self, mut cursor: Cursor) -> Cursor {
+    pub(crate) fn settled(&self, mut cursor: Cursor) -> Cursor {
         while cursor.y + ROUNDING_TOLERANCE >= cursor.row.height {
             let left_over = (cursor.y - cursor.row.height).max(0.0);
             cursor = self.following(cursor).below(left_over);
@@ -117,20 +162,20 @@ impl Frames {
         let mut cursor = self.settled(cursor);
         let is_full = |cursor: Cursor| cursor.row.height >= self.page_height;
         if cursor.y + size <= cursor.row.height + BREAK_TOLERANCE
-            || (cursor.y <= BREAK_TOLERANCE && is_full(cursor))
+            || (self.starts_column(cursor) && is_full(cursor))
         {
             return cursor;
         }
         loop {
             cursor = self.following(cursor);
-            if size <= cursor.row.height + BREAK_TOLERANCE || is_full(cursor) {
+            if cursor.y + size <= cursor.row.height + BREAK_TOLERANCE || is_full(cursor) {
                 return cursor;
             }
         }
     }
 
-    fn fit(&self, cursor: Cursor, size: f32) -> Cursor {
-        if size > 0.0 && size <= self.page_height {
+    pub(crate) fn fit(&self, cursor: Cursor, size: f32) -> Cursor {
+        if size > 0.0 && size <= self.room() {
             self.place(cursor, size)
         } else {
             cursor
@@ -233,6 +278,7 @@ pub(crate) struct Leaf {
     pub(crate) after: f32,
     pub(crate) lines: Lines,
     pub(crate) keeps_with_next: bool,
+    pub(crate) is_caption: bool,
     pub(crate) fragments: Vec<Fragment>,
 }
 
@@ -296,6 +342,7 @@ pub(crate) enum Part {
     Text,
     Start,
     End,
+    Rows,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -316,6 +363,7 @@ pub(crate) enum Content {
     Text(Leaf),
     Start(Edge),
     End(Edge),
+    Rows(RowGroup),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -353,8 +401,16 @@ impl Unit {
     pub(crate) fn text(&self) -> Option<&Leaf> {
         match &self.content {
             Content::Text(leaf) => Some(leaf),
-            Content::Start(_) | Content::End(_) => None,
+            _ => None,
         }
+    }
+
+    pub(crate) fn entry_page(&self) -> u32 {
+        self.entry.row.page
+    }
+
+    pub(crate) fn exit(&self) -> Cursor {
+        self.exit
     }
 
     pub(crate) fn at(&self) -> Cursor {
@@ -367,8 +423,9 @@ impl Unit {
 
     fn depends_on_next(&self) -> bool {
         match &self.content {
-            Content::Text(leaf) => leaf.keeps_with_next,
-            Content::Start(edge) => edge.kept_below.is_some(),
+            Content::Text(leaf) => leaf.keeps_with_next || leaf.is_caption,
+            Content::Start(_) => true,
+            Content::Rows(group) => group.is_header,
             Content::End(_) => false,
         }
     }
@@ -378,9 +435,13 @@ impl Unit {
     }
 
     fn last_page(&self) -> u32 {
-        match self.text().and_then(|leaf| leaf.fragments.last()) {
-            Some(last) => self.page_of(last),
-            None => self.at.row.page,
+        match &self.content {
+            Content::Text(leaf) => match leaf.fragments.last() {
+                Some(last) => self.page_of(last),
+                None => self.at.row.page,
+            },
+            Content::Rows(_) => self.exit.row.page,
+            Content::Start(_) | Content::End(_) => self.at.row.page,
         }
     }
 
@@ -388,13 +449,14 @@ impl Unit {
         self.at.row.page
     }
 
-    fn place(&mut self, frames: &Frames, entry: Cursor, kept: f32) {
+    fn place(&mut self, frames: &Frames, entry: Cursor, kept: f32, source: &dyn RowSource) {
         self.entry = entry;
         (self.at, self.exit) = match &mut self.content {
             Content::Text(leaf) => {
                 let exit = leaf.place(frames, frames.fit(entry, kept), entry.row.page);
                 (leaf.start(entry), exit)
             }
+            Content::Rows(group) => group.place(frames, entry, kept, source),
             Content::Start(edge) => {
                 let needed = edge
                     .kept_below
@@ -444,12 +506,17 @@ pub(crate) struct Flow {
     units: Vec<Unit>,
     last_found: Cell<usize>,
     touched: BTreeSet<usize>,
+    unplaced: BTreeSet<usize>,
     placed: u64,
 }
 
 impl Flow {
     pub(crate) fn units(&self) -> &[Unit] {
         &self.units
+    }
+
+    pub(crate) fn keys(&self) -> &[Key] {
+        &self.keys
     }
 
     pub(crate) fn placed(&self) -> u64 {
@@ -559,17 +626,39 @@ impl Flow {
         };
     }
 
-    pub(crate) fn settle(&mut self, page_height: f32) {
-        let frames = Frames::new(page_height);
-        while let Some(first) = self.touched.first().copied() {
-            self.settle_from(first, &frames);
+    pub(crate) fn head_rows(&mut self, header: usize) {
+        let Some(Content::Rows(head)) = self.units.get(header).map(|unit| &unit.content) else {
+            return;
+        };
+        if !head.is_header {
+            return;
+        }
+        let (table, height) = (head.table, head.height);
+        for index in header + 1..self.units.len() {
+            match &mut self.units[index].content {
+                Content::Rows(group) if group.table == table => {
+                    if group.header != height {
+                        group.header = height;
+                        self.unplaced.insert(index);
+                    }
+                }
+                _ => return,
+            }
         }
     }
 
-    fn settle_from(&mut self, first: usize, frames: &Frames) {
+    pub(crate) fn settle(&mut self, page_height: f32, source: &dyn RowSource) {
+        let frames = Frames::new(page_height);
+        self.unplaced.append(&mut self.touched);
+        while let Some(first) = self.unplaced.first().copied() {
+            self.settle_from(first, &frames, source);
+        }
+    }
+
+    fn settle_from(&mut self, first: usize, frames: &Frames, source: &dyn RowSource) {
         for index in self.start_for(first)..self.units.len() {
-            let entry = self.entry_of(index, frames);
-            let is_touched = self.touched.remove(&index);
+            let entry = self.entry_of(index, frames, source);
+            let is_touched = self.unplaced.remove(&index);
             let known = &self.units[index];
             let lands_as_before = index > first
                 && !is_touched
@@ -579,7 +668,7 @@ impl Flow {
                 self.move_to_page(index, entry.row.page);
                 return;
             }
-            self.place(index, entry, frames);
+            self.place(index, entry, frames, source);
         }
     }
 
@@ -603,9 +692,7 @@ impl Flow {
     }
 
     fn starts_band(&self, index: usize) -> bool {
-        index == 0
-            || self.units[index].starts_page()
-            || self.units[index].columns != self.units[index - 1].columns
+        starts_band(&self.units, index)
     }
 
     fn move_to_page(&mut self, first: usize, page: u32) {
@@ -618,7 +705,7 @@ impl Flow {
         }
     }
 
-    fn entry_of(&mut self, index: usize, frames: &Frames) -> Cursor {
+    fn entry_of(&mut self, index: usize, frames: &Frames, source: &dyn RowSource) -> Cursor {
         let columns = self.units[index].columns;
         if index == 0 {
             return frames.page(0, columns);
@@ -629,11 +716,11 @@ impl Flow {
         } else if self.units[index].starts_page() {
             frames.page(before.row.page + 1, columns)
         } else {
-            self.below_band(index, frames)
+            self.below_band(index, frames, source)
         }
     }
 
-    fn below_band(&mut self, end: usize, frames: &Frames) -> Cursor {
+    fn below_band(&mut self, end: usize, frames: &Frames, source: &dyn RowSource) -> Cursor {
         let columns = self.units[end].columns;
         let last = &self.units[end - 1];
         let row = last.exit.row;
@@ -651,14 +738,15 @@ impl Flow {
         let gap = match &last.content {
             Content::Text(leaf) => leaf.after,
             Content::Start(edge) | Content::End(edge) => edge.outside,
+            Content::Rows(_) => 0.0,
         };
         if !last.ends_balanced_band {
-            self.balance(end, frames);
+            self.balance(end, frames, source);
         }
         frames.below_row(self.units[end - 1].exit.row, gap, columns)
     }
 
-    fn balance(&mut self, end: usize, frames: &Frames) {
+    fn balance(&mut self, end: usize, frames: &Frames, source: &dyn RowSource) {
         let exit = self.units[end - 1].exit;
         let row = exit.row;
         let mut first = end - 1;
@@ -679,6 +767,7 @@ impl Flow {
                     ..row
                 },
                 frames,
+                source,
             ) {
                 enough = middle;
             } else {
@@ -686,7 +775,7 @@ impl Flow {
             }
         }
         let height = enough.max(1.0);
-        self.fits_in(first..end, entry, Row { height, ..row }, frames);
+        self.fits_in(first..end, entry, Row { height, ..row }, frames, source);
         self.units[first].entry = entry;
         for unit in &mut self.units[first..end] {
             unit.is_balanced = true;
@@ -694,7 +783,14 @@ impl Flow {
         self.units[end - 1].ends_balanced_band = true;
     }
 
-    fn fits_in(&mut self, band: Range<usize>, entry: Cursor, row: Row, frames: &Frames) -> bool {
+    fn fits_in(
+        &mut self,
+        band: Range<usize>,
+        entry: Cursor,
+        row: Row,
+        frames: &Frames,
+        source: &dyn RowSource,
+    ) -> bool {
         let frames = Frames {
             limited: Some(row),
             ..*frames
@@ -704,44 +800,16 @@ impl Flow {
             ..entry
         };
         for index in band.clone() {
-            self.place(index, cursor, &frames);
+            self.place(index, cursor, &frames, source);
             cursor = self.units[index].exit;
         }
         self.units[band.end - 1].last_page() == row.page
     }
 
-    fn place(&mut self, index: usize, entry: Cursor, frames: &Frames) {
-        let kept = self.kept_with_next(index, frames.page_height);
-        self.units[index].place(frames, entry, kept);
+    fn place(&mut self, index: usize, entry: Cursor, frames: &Frames, source: &dyn RowSource) {
+        let kept = kept_with_next(&self.units, index, frames.page_height);
+        self.units[index].place(frames, entry, kept, source);
         self.placed += 1;
-    }
-
-    fn kept_with_next(&self, index: usize, page_height: f32) -> f32 {
-        match &self.units[index].content {
-            Content::Text(leaf) if leaf.keeps_with_next => {
-                let is_joined = |next: &usize| {
-                    self.units[*next].break_before.is_none() && !self.starts_band(*next)
-                };
-                let following = (index + 1..self.units.len()).take_while(is_joined);
-                let chain = std::iter::once(index).chain(following);
-                let leaves = chain.map_while(|unit| self.units[unit].text());
-                kept_height(leaves, page_height)
-            }
-            Content::Start(edge) if edge.kept_below.is_some() => self.start_of_text_after(index),
-            _ => 0.0,
-        }
-    }
-
-    fn start_of_text_after(&self, start: usize) -> f32 {
-        let mut height = 0.0;
-        for unit in &self.units[start + 1..] {
-            match &unit.content {
-                Content::Start(edge) => height += edge.outside + edge.inside,
-                Content::Text(leaf) => return height + leaf.before + leaf.lines.top(1),
-                Content::End(_) => break,
-            }
-        }
-        height
     }
 
     pub(crate) fn page_count(&self) -> u32 {
@@ -753,45 +821,125 @@ impl Flow {
         let count = self.units[first..].partition_point(|unit| unit.first_page() <= page);
         first..first + count
     }
+}
 
-    pub(crate) fn on_page(&self, page: u32) -> impl Iterator<Item = (usize, &Leaf, usize)> + '_ {
-        self.units_on(page).flat_map(move |index| {
-            let unit = &self.units[index];
-            unit.text().into_iter().flat_map(move |leaf| {
-                let fragments = leaf.fragments.iter().enumerate();
-                fragments
-                    .filter(move |(_, fragment)| unit.page_of(fragment) == page)
-                    .map(move |(fragment, _)| (index, leaf, fragment))
-            })
-        })
+fn starts_band(units: &[Unit], index: usize) -> bool {
+    index == 0 || units[index].starts_page() || units[index].columns != units[index - 1].columns
+}
+
+fn kept_with_next(units: &[Unit], index: usize, page_height: f32) -> f32 {
+    match &units[index].content {
+        Content::Text(leaf) => {
+            let kept = if leaf.is_caption {
+                caption_with_its_table(units, index, page_height)
+            } else {
+                0.0
+            };
+            if kept > 0.0 || !leaf.keeps_with_next {
+                return kept;
+            }
+            let is_joined =
+                |next: &usize| units[*next].break_before.is_none() && !starts_band(units, *next);
+            let following = (index + 1..units.len()).take_while(is_joined);
+            let chain = std::iter::once(index).chain(following);
+            let leaves = chain.map_while(|unit| units[unit].text());
+            kept_height(leaves, page_height)
+        }
+        Content::Start(edge) if edge.kept_below.is_some() => start_of_text_after(units, index),
+        Content::Rows(group) if group.is_header => first_rows_height(units, index),
+        _ => 0.0,
     }
+}
 
-    pub(crate) fn areas_between(
-        &self,
-        start: usize,
-        end: usize,
-        page_height: f32,
-    ) -> Vec<FlowArea> {
-        let frames = Frames::new(page_height);
-        let (mut from, to) = (self.units[start].at, self.units[end].at);
-        let mut areas = Vec::new();
-        loop {
-            let is_last = (from.row.page, from.column) >= (to.row.page, to.column);
-            let bottom = if is_last { to.y } else { from.row.height };
-            areas.push(FlowArea {
-                page: from.row.page,
-                column: from.column,
-                columns: from.row.columns,
-                y: from.row.top + from.y,
-                height: (bottom - from.y).max(0.0),
-            });
-            if is_last {
-                return areas;
+fn caption_with_its_table(units: &[Unit], index: usize, page_height: f32) -> f32 {
+    let caption = units[index].text().map_or(0.0, Leaf::height);
+    let next = index + 1;
+    match (units.get(next), units.get(next + 1)) {
+        (
+            Some(Unit {
+                content: Content::Start(edge),
+                break_before: None,
+                ..
+            }),
+            Some(Unit {
+                content: Content::Rows(group),
+                ..
+            }),
+        ) if !starts_band(units, next) => {
+            let above = caption + edge.outside;
+            let kept = above + first_rows_height(units, next + 1);
+            if kept <= page_height || !group.is_header {
+                kept
+            } else {
+                above + group.height
             }
-            from = frames.following(from);
-            if from.row.page == to.row.page {
-                from.row = to.row;
-            }
+        }
+        _ => 0.0,
+    }
+}
+
+fn first_rows_height(units: &[Unit], index: usize) -> f32 {
+    let group_at = |index: usize| match &units.get(index)?.content {
+        Content::Rows(group) => Some(group),
+        _ => None,
+    };
+    match group_at(index) {
+        Some(group) if group.is_header => {
+            group.height + group_at(index + 1).map_or(0.0, |next| next.start)
+        }
+        Some(group) => group.start,
+        None => 0.0,
+    }
+}
+
+fn start_of_text_after(units: &[Unit], start: usize) -> f32 {
+    let mut height = 0.0;
+    for (index, unit) in units.iter().enumerate().skip(start + 1) {
+        match &unit.content {
+            Content::Start(edge) => height += edge.outside + edge.inside,
+            Content::Text(leaf) => return height + leaf.before + leaf.lines.top(1),
+            Content::Rows(_) => return height + first_rows_height(units, index),
+            Content::End(_) => break,
+        }
+    }
+    height
+}
+
+pub(crate) fn place_all(
+    units: &mut [Unit],
+    frames: &Frames,
+    entry: Cursor,
+    source: &dyn RowSource,
+) -> Cursor {
+    let mut cursor = entry;
+    for index in 0..units.len() {
+        let kept = kept_with_next(units, index, frames.room());
+        units[index].place(frames, cursor, kept, source);
+        cursor = units[index].exit;
+    }
+    cursor
+}
+
+pub(crate) fn areas_between(start: Cursor, end: Cursor, frames: &Frames) -> Vec<FlowArea> {
+    let mut from = start;
+    let mut areas = Vec::new();
+    loop {
+        let is_last = (from.row.page, from.column) >= (end.row.page, end.column);
+        let bottom = if is_last { end.y } else { from.row.height };
+        areas.push(FlowArea {
+            page: from.row.page,
+            column: from.column,
+            columns: from.row.columns,
+            row_top: from.row.top,
+            y: from.row.top + from.y,
+            height: (bottom - from.y).max(0.0),
+        });
+        if is_last {
+            return areas;
+        }
+        from = frames.following(from);
+        if from.row.page == end.row.page {
+            from.row = end.row;
         }
     }
 }
@@ -801,17 +949,30 @@ pub(crate) struct FlowArea {
     pub(crate) page: u32,
     pub(crate) column: u8,
     pub(crate) columns: u8,
+    pub(crate) row_top: f32,
     pub(crate) y: f32,
     pub(crate) height: f32,
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Content, Cursor, Edge, Flow, Frames, Key, Leaf, Lines, Part, Row, Unit, on_grid};
+    use super::{
+        Content, Cursor, Edge, Flow, Frames, Key, Leaf, Lines, Part, Row, Unit, areas_between,
+        on_grid,
+    };
+    use crate::row_group::{RowContent, RowSource};
     use proptest::prelude::*;
     use scribe_core::{Id, ParagraphBreak};
 
     const PAGE: f32 = 100.0;
+
+    struct NoRows;
+
+    impl RowSource for NoRows {
+        fn rows_of(&self, _: Id, _: std::ops::Range<usize>) -> Vec<RowContent> {
+            Vec::new()
+        }
+    }
 
     fn row(page: u32, top: f32, height: f32, columns: u8) -> Row {
         Row {
@@ -914,6 +1075,7 @@ mod tests {
             after: on_grid(paragraph.after),
             lines,
             keeps_with_next: paragraph.keeps,
+            is_caption: false,
             fragments: Vec::new(),
         };
         let content = match paragraph.boxed {
@@ -938,7 +1100,7 @@ mod tests {
         for (index, paragraph) in paragraphs.iter().enumerate() {
             flow.describe(index, unit(paragraph));
         }
-        flow.settle(PAGE);
+        flow.settle(PAGE, &NoRows);
         flow
     }
 
@@ -946,7 +1108,7 @@ mod tests {
         let before = flow.placed();
         flow.touch(index);
         flow.describe(index, unit(paragraph));
-        flow.settle(PAGE);
+        flow.settle(PAGE, &NoRows);
         flow.placed() - before
     }
 
@@ -997,7 +1159,8 @@ mod tests {
     fn a_long_box_covers_the_rest_of_each_page() {
         let flow = flow_of(&boxed(&vec![PLAIN; 8]));
         let end = flow.units().len() - 1;
-        let areas = flow.areas_between(0, end, PAGE);
+        let (start, end) = (flow.units()[0].at(), flow.units()[end].at());
+        let areas = areas_between(start, end, &Frames::new(PAGE));
         assert!(areas.len() > 2);
         assert_eq!((areas[0].y, areas[0].height), (6.0, 94.0));
         assert_eq!((areas[1].page, areas[1].y, areas[1].height), (1, 0.0, PAGE));
@@ -1197,7 +1360,7 @@ mod tests {
                             flow.describe(start + offset, unit(paragraph));
                         }
                         known.splice(start..end, added);
-                        flow.settle(PAGE);
+                        flow.settle(PAGE, &NoRows);
                     }
                 }
                 let fresh = flow_of(&known);

@@ -1,5 +1,8 @@
+use crate::boxes::PlacedArea;
+use crate::descent::Seen;
 use crate::document_layout::DocumentLayout;
-use crate::flow::Leaf;
+use crate::paged::PageThings;
+use crate::tables::{PlacedRows, RowsPlace};
 use crate::written::WrittenParagraph;
 use scribe_core::{CharOffset, Id, Position};
 use scribe_scene::{Point, Rectangle};
@@ -17,8 +20,28 @@ pub struct LineArea {
 pub(crate) struct LinePlace {
     pub(crate) x: f32,
     pub(crate) text_top: f64,
-    page: Option<u32>,
-    column: u8,
+    pub(crate) page: Option<u32>,
+    pub(crate) column: u8,
+}
+
+pub(crate) struct Piece {
+    pub(crate) id: Id,
+    pub(crate) index: usize,
+    pub(crate) lines: Range<usize>,
+    pub(crate) x: f32,
+    pub(crate) text_top: f64,
+}
+
+pub(crate) struct PlacedBox {
+    pub(crate) id: Id,
+    pub(crate) areas: Vec<PlacedArea>,
+}
+
+#[derive(Default)]
+pub(crate) struct Things {
+    pub(crate) pieces: Vec<Piece>,
+    pub(crate) boxes: Vec<PlacedBox>,
+    pub(crate) tables: Vec<PlacedRows>,
 }
 
 pub(crate) struct Shown {
@@ -111,35 +134,15 @@ impl DocumentLayout {
     }
 
     pub(crate) fn line_place(&self, node: Id, line: usize) -> Option<LinePlace> {
-        if self.sheet.paper().is_none() {
-            let above = self.blocks.above_text(node);
-            return Some(LinePlace {
-                x: 0.0,
-                text_top: self.sheet.top_margin() + self.blocks.top_of(node)? + f64::from(above),
-                page: None,
-                column: 0,
-            });
+        if self.sheet.paper().is_some() {
+            return self.line_on_page(node, line);
         }
-        let index = self.blocks.unit_index(node)?;
-        let unit = self.blocks.flow()?.units().get(index)?;
-        let leaf = unit.text()?;
-        let fragment = leaf.fragment_of(line)?;
-        self.fragment_place(leaf, fragment, unit.page_of(fragment))
-    }
-
-    fn fragment_place(
-        &self,
-        leaf: &Leaf,
-        fragment: &crate::flow::Fragment,
-        page: u32,
-    ) -> Option<LinePlace> {
-        let paper = self.sheet.paper()?;
-        let y = fragment.y - leaf.lines.top(fragment.first_line);
+        let above = self.blocks.above_text(node);
         Some(LinePlace {
-            x: f32::from(fragment.column) * paper.column_stride(fragment.columns),
-            text_top: paper.text_top(page) + f64::from(y),
-            page: Some(page),
-            column: fragment.column,
+            x: 0.0,
+            text_top: self.sheet.top_margin() + self.blocks.top_of(node)? + f64::from(above),
+            page: None,
+            column: 0,
         })
     }
 
@@ -151,58 +154,72 @@ impl DocumentLayout {
         paper.page_at(self.top, count)..=paper.page_at(self.top + self.view_height, count)
     }
 
-    pub(crate) fn visible(&self) -> Vec<Shown> {
+    pub(crate) fn things_in_view(&self) -> PageThings {
+        if self.sheet.paper().is_some() {
+            return self.things_on_pages(self.visible_pages());
+        }
+        let margin = self.sheet.top_margin();
+        let top = self.top - margin;
+        let mut seen = self.blocks.seen_between(top, top + self.view_height);
+        for leaf in &mut seen.leaves {
+            leaf.top += margin;
+        }
+        for (_, top) in &mut seen.boxes {
+            *top += margin;
+        }
+        for table in &mut seen.tables {
+            table.rows_top += margin;
+        }
+        let mut own = Things::default();
+        self.add_seen(seen, 0.0, &mut own);
+        PageThings {
+            own,
+            repeated: Things::default(),
+        }
+    }
+
+    pub(crate) fn add_seen(&self, seen: Seen, x: f32, things: &mut Things) {
+        things.pieces.extend(seen.leaves.iter().map(|leaf| Piece {
+            id: leaf.id,
+            index: leaf.index,
+            lines: 0..self.blocks.line_count(leaf.id),
+            x,
+            text_top: leaf.top + f64::from(self.blocks.above_text(leaf.id)),
+        }));
+        for (id, top) in seen.boxes {
+            let area = self.box_area_at(id, top, x);
+            things.boxes.extend(area.map(|area| PlacedBox {
+                id,
+                areas: vec![area],
+            }));
+        }
+        things
+            .tables
+            .extend(seen.tables.into_iter().map(|table| PlacedRows {
+                table: table.id,
+                cells: table.cells,
+                place: RowsPlace::Whole {
+                    rows_top: table.rows_top,
+                    x,
+                },
+            }));
+    }
+
+    pub(crate) fn shown(&self, pieces: &[Piece]) -> Vec<Shown> {
         let (top, bottom) = (self.top, self.top + self.view_height);
-        let shown = if self.sheet.paper().is_some() {
-            self.visible_pages()
-                .flat_map(|page| self.shown_on_page(page))
-                .collect()
-        } else {
-            self.shown_between(top, bottom)
-        };
-        shown
-            .into_iter()
+        pieces
+            .iter()
+            .filter_map(|piece| {
+                Some(Shown {
+                    node: piece.id,
+                    written: self.blocks.written(piece.id)?.clone(),
+                    left: piece.x + self.text_left(piece.id),
+                    text_top: piece.text_top,
+                    lines: piece.lines.clone(),
+                })
+            })
             .map(|shown| shown.clipped(top, bottom))
             .filter(|shown| !shown.lines.is_empty())
-            .collect()
-    }
-
-    fn shown_between(&self, top: f64, bottom: f64) -> Vec<Shown> {
-        let margin = self.sheet.top_margin();
-        self.blocks
-            .seen_between(top - margin, bottom - margin)
-            .leaves
-            .into_iter()
-            .filter_map(|leaf| {
-                let written = self.blocks.written(leaf.id)?.clone();
-                let above = f64::from(self.blocks.above_text(leaf.id));
-                Some(Shown {
-                    node: leaf.id,
-                    lines: 0..written.layout().lines().len(),
-                    left: self.text_left(leaf.id),
-                    written,
-                    text_top: margin + leaf.top + above,
-                })
-            })
-            .collect()
-    }
-
-    fn shown_on_page(&self, page: u32) -> Vec<Shown> {
-        self.blocks
-            .flow()
-            .into_iter()
-            .flat_map(|flow| flow.on_page(page))
-            .filter_map(|(_, leaf, index)| {
-                let written = self.blocks.written(leaf.id)?.clone();
-                let place = self.fragment_place(leaf, &leaf.fragments[index], page)?;
-                Some(Shown {
-                    node: leaf.id,
-                    lines: leaf.lines_of(index),
-                    left: place.x + self.text_left(leaf.id),
-                    written,
-                    text_top: place.text_top,
-                })
-            })
             .collect()
     }
 
@@ -218,45 +235,5 @@ impl DocumentLayout {
             }
             self.show();
         }
-    }
-
-    fn hit_on_ready_page(&self, page: u32, x: f32, y: f64) -> Option<Position> {
-        let paper = self.sheet.paper()?;
-        let on_page = (y - paper.text_top(page)) as f32;
-        let fragments: Vec<_> = self.blocks.flow()?.on_page(page).collect();
-        let place = |entry: &(usize, &Leaf, usize)| entry.1.fragments[entry.2];
-        let first = place(fragments.first()?);
-        let row = fragments
-            .iter()
-            .map(place)
-            .rfind(|fragment| fragment.row_top <= on_page)
-            .unwrap_or(first);
-        let stride = paper.column_stride(row.columns);
-        let column = ((x + paper.column_gap / 2.0) / stride).floor();
-        let column = column.clamp(0.0, f32::from(row.columns - 1)) as u8;
-        let in_row = || {
-            fragments
-                .iter()
-                .filter(|entry| place(entry).row_top == row.row_top)
-        };
-        let (_, leaf, index) = in_row()
-            .rfind(|entry| {
-                let fragment = place(entry);
-                fragment.column < column || (fragment.column == column && fragment.y <= on_page)
-            })
-            .or_else(|| in_row().next())?;
-        let fragment = &leaf.fragments[*index];
-        let shift = fragment.y - leaf.lines.top(fragment.first_line);
-        let is_reached =
-            |line: &usize| fragment.column < column || shift + leaf.lines.top(*line) <= on_page;
-        let lines = leaf.lines_of(*index);
-        let line = lines.clone().rev().find(is_reached).unwrap_or(lines.start);
-        let written = self.blocks.written(leaf.id)?;
-        let left = self.text_left(leaf.id) + self.fragment_place(leaf, fragment, page)?.x;
-        let shown = written.layout().hit_test_line(line, x - left);
-        Some(Position {
-            node: leaf.id,
-            offset: written.document_offset(shown),
-        })
     }
 }

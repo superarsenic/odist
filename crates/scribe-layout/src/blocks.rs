@@ -9,6 +9,7 @@ use scribe_core::{
     Document, Id, IdMap, Look, Marks, Node, NodeKind, ParagraphBreak, ResolvedStyles,
 };
 use scribe_text::Typesetter;
+use std::cell::Cell;
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -95,6 +96,8 @@ pub(crate) struct Blocks {
     flow: Option<Flow>,
     restructured: BTreeSet<Id>,
     touched: Vec<Id>,
+    regridded: BTreeSet<Id>,
+    cells_read: Cell<u64>,
     labels: Labels,
     plain: Arc<Marks>,
     rows_measured: u64,
@@ -110,6 +113,8 @@ impl Blocks {
             flow: None,
             restructured: BTreeSet::new(),
             touched: Vec::new(),
+            regridded: BTreeSet::new(),
+            cells_read: Cell::new(0),
             labels: Labels::new(typesetter),
             plain: Arc::default(),
             rows_measured: 0,
@@ -216,6 +221,10 @@ impl Blocks {
         };
         let has_new_columns = grid.read(document, node, table);
         self.unsettled.insert((Reverse(block.depth + 1), Some(id)));
+        if self.flow.is_some() {
+            self.restructured.insert(id);
+            self.regridded.insert(id);
+        }
         Some(has_new_columns)
     }
 
@@ -572,8 +581,8 @@ impl Blocks {
         let height = block.above + height + block.below;
         if !matches!(block.body, Body::Row(_)) {
             self.set_height(id, height, likely_index);
+            self.touch(id);
         }
-        self.touch(id);
         for (index, child) in children.into_iter().enumerate() {
             self.measure_tree(child, index, settings, everything);
         }
@@ -598,8 +607,7 @@ impl Blocks {
     }
 
     pub(crate) fn unit_index(&self, id: Id) -> Option<usize> {
-        let is_container = self.stack(Some(id)).is_some();
-        self.flow()?.position(start_key(id, is_container))
+        self.flow()?.position(self.first_key_of(id)?)
     }
 
     pub(crate) fn mark_stale(&mut self, id: Id) {
@@ -642,38 +650,62 @@ impl Blocks {
         let Some(mut flow) = self.flow.take() else {
             return;
         };
-        for changed in std::mem::take(&mut self.restructured) {
-            self.restructure(&mut flow, changed);
+        let changed = std::mem::take(&mut self.restructured).into_iter();
+        let items: BTreeSet<Id> = changed.filter_map(|id| self.item_holding(id)).collect();
+        for item in items {
+            self.restructure(&mut flow, item);
+        }
+        let regridded = std::mem::take(&mut self.regridded);
+        for table in regridded {
+            self.touch_table(&mut flow, table);
         }
         for id in std::mem::take(&mut self.touched) {
-            let is_container = self.stack(Some(id)).is_some();
-            let end = is_container.then_some(Key {
+            self.touch_units(&mut flow, id);
+        }
+        let touched: Vec<usize> = flow.touched().collect();
+        let mut likely_row = 0;
+        for index in touched {
+            let Some(unit) = flow.key(index).and_then(|key| self.unit(key, likely_row)) else {
+                continue;
+            };
+            if let Content::Rows(group) = &unit.content {
+                likely_row = group.rows.end;
+            }
+            flow.describe(index, unit);
+            flow.head_rows(index);
+        }
+        flow.settle(page_height, self);
+        self.flow = Some(flow);
+    }
+
+    fn touch_units(&self, flow: &mut Flow, id: Id) {
+        if self.blocks.contains_key(&id) {
+            let Some(first) = self.first_key_of(id) else {
+                return;
+            };
+            let end = (first.part == Part::Start).then_some(Key {
                 id,
                 part: Part::End,
             });
-            for key in [Some(start_key(id, is_container)), end]
-                .into_iter()
-                .flatten()
-            {
+            for key in [Some(first), end].into_iter().flatten() {
                 if let Some(index) = flow.position(key) {
                     flow.touch(index);
                 }
             }
         }
-        let touched: Vec<usize> = flow.touched().collect();
-        for index in touched {
-            if let Some(unit) = flow.key(index).and_then(|key| self.unit(key)) {
-                flow.describe(index, unit);
-            }
-        }
-        flow.settle(page_height);
-        self.flow = Some(flow);
     }
 
-    fn restructure(&self, flow: &mut Flow, changed: Id) {
-        let Some(item) = self.item_holding(changed) else {
-            return;
-        };
+    fn touch_table(&self, flow: &mut Flow, table: Id) {
+        self.touch_units(flow, table);
+        let start = flow.position(start_key(table, true));
+        if let Some((start, end)) = start.and_then(|start| Some((start, flow.end_of(start)?))) {
+            for index in start..end {
+                flow.touch(index);
+            }
+        }
+    }
+
+    fn restructure(&self, flow: &mut Flow, item: Id) {
         let range = flow
             .position(start_key(item, true))
             .and_then(|start| Some(start..flow.end_of(start)?));
@@ -684,30 +716,19 @@ impl Blocks {
         }
     }
 
-    fn collect_keys(&self, id: Id, keys: &mut Vec<Key>) {
-        let Some(stack) = self.stack(Some(id)) else {
-            keys.push(start_key(id, false));
-            return;
-        };
-        keys.push(start_key(id, true));
-        for child in stack.children() {
-            self.collect_keys(*child, keys);
+    pub(crate) fn unit(&self, key: Key, likely_row: usize) -> Option<Unit> {
+        if key.part == Part::Rows {
+            return self.unit_of_rows(key.id, likely_row);
         }
-        keys.push(Key {
-            id,
-            part: Part::End,
-        });
-    }
-
-    fn unit(&self, key: Key) -> Option<Unit> {
         let block = self.blocks.get(&key.id)?;
+        let has_margin = block.framing.is_some() || matches!(block.body, Body::Table(_));
         let edge = |inside: f32| Edge {
-            outside: block.framing.as_ref().map_or(0.0, |_| BOX_MARGIN),
+            outside: if has_margin { BOX_MARGIN } else { 0.0 },
             inside: on_grid(inside),
             kept_below: block.framing.as_ref().map(|_| BOX_PADDING),
         };
         let content = match key.part {
-            Part::Text => Content::Text(leaf_of(key.id, block)),
+            Part::Text | Part::Rows => Content::Text(leaf_of(key.id, block)),
             Part::Start => {
                 let above = block.framing.as_ref();
                 Content::Start(edge(
@@ -829,11 +850,22 @@ impl Blocks {
         let Some(grid) = self.grid(table) else {
             return 0.0;
         };
-        let ending = grid.owners_in(row).into_iter();
-        ending
+        let owners = grid.owners_in(row);
+        self.count_cells(owners.len());
+        let ending = owners.into_iter();
+        let height = ending
             .filter(|cell| cell.end_row() == row + 1)
             .map(|cell| self.height_of(cell.id) - grid.rows.sum_of(cell.place.row..row))
-            .fold(grid.least_height(row), f32::max)
+            .fold(grid.least_height(row), f32::max);
+        on_grid(height)
+    }
+
+    pub(crate) fn cells_read(&self) -> u64 {
+        self.cells_read.get()
+    }
+
+    pub(crate) fn count_cells(&self, cells: usize) {
+        self.cells_read.set(self.cells_read.get() + cells as u64);
     }
 
     pub(crate) fn rows_measured(&self) -> u64 {
@@ -867,6 +899,22 @@ impl Blocks {
     pub(crate) fn above_text(&self, id: Id) -> f32 {
         let above = |block: &Block| block.above + block.shape.space_before;
         self.blocks.get(&id).map_or(0.0, above)
+    }
+
+    pub(crate) fn height_to_second_line(&self, id: Id) -> f32 {
+        let height = |block: &Block| block.shape.space_before + lines_of(block).top(1);
+        self.blocks.get(&id).map_or(0.0, height)
+    }
+
+    pub(crate) fn line_count(&self, id: Id) -> usize {
+        match self.written(id) {
+            Some(written) => written.layout().lines().len(),
+            None => self.blocks.get(&id).map_or(0, |block| block.shape.lines),
+        }
+    }
+
+    pub(crate) fn lines_of(&self, id: Id) -> Option<Lines> {
+        self.blocks.get(&id).map(lines_of)
     }
 
     pub(crate) fn area_of(&self, id: Id) -> Option<&Area> {
@@ -1026,22 +1074,27 @@ fn text_height(shape: &Shape, laid_out: Option<&LaidOut>) -> f32 {
     )
 }
 
-fn leaf_of(id: Id, block: &Block) -> Leaf {
-    let shape = &block.shape;
-    let lines = match &block.body {
+fn lines_of(block: &Block) -> Lines {
+    match &block.body {
         Body::Text(Some(laid_out)) => {
             let layout = laid_out.written.layout();
             let tops = layout.lines().iter().map(|line| line.top);
             Lines::of(tops, layout.height())
         }
-        _ => Lines::even(shape.lines, shape.line_height),
-    };
+        _ => Lines::even(block.shape.lines, block.shape.line_height),
+    }
+}
+
+fn leaf_of(id: Id, block: &Block) -> Leaf {
+    let shape = &block.shape;
+    let lines = lines_of(block);
     Leaf {
         id,
         before: on_grid(shape.space_before),
         after: on_grid(shape.space_after),
         lines,
         keeps_with_next: shape.keeps_with_next,
+        is_caption: shape.is_caption,
         fragments: Vec::new(),
     }
 }

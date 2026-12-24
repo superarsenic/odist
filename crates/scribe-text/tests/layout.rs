@@ -3,9 +3,11 @@ mod support;
 use scribe_core::{CharOffset, Look};
 use scribe_scene::Point;
 use scribe_text::{
-    BUNDLED_FIXED_WIDTH, BUNDLED_SERIF, LayoutStyle, LineSpacing, LineSpacingMode, ObjectBox,
-    SpanStyle, StyledSpan, TextAlignment, Typesetter, mixed_script_sample,
+    BUNDLED_FIXED_WIDTH, BUNDLED_SERIF, FontSources, Fonts, LayoutStyle, LineSpacing,
+    LineSpacingMode, ObjectBox, SpanStyle, StyledSpan, TextAlignment, Typesetter,
+    mixed_script_sample,
 };
+use support::tiny_font::text_font;
 use support::*;
 
 #[test]
@@ -84,7 +86,7 @@ fn a_mixed_direction_line_places_runs_in_visual_order() {
 }
 
 #[test]
-fn bundled_fonts_and_an_emoji_font_cover_every_sample_without_missing_glyphs() {
+fn the_bundled_fonts_cover_every_sample_without_missing_glyphs() {
     for sample in mixed_script_sample() {
         assert!(!glyphs_of(&layout(sample, 600.0)).contains(&0), "{sample}");
     }
@@ -117,24 +119,31 @@ fn emoji_do_not_change_the_height_of_a_line() {
     }
 }
 
+const EMOJI_NO_FONT_KNOWS: &str = "\u{E000}\u{FE0F}";
+
 #[test]
-fn without_an_emoji_font_emoji_are_visible_boxes_in_a_line_of_the_same_height() {
+fn an_unknown_emoji_is_a_visible_box_in_a_line_of_the_same_height() {
     const MISSING: u32 = 0;
-    let mut typesetter = Typesetter::with_bundled_fonts();
-    let style = LayoutStyle::default();
-    let mut lay_out = |text: &str| typesetter.lay_out(text, &style, &[], Some(400.0));
-    let plain = lay_out("a b").height();
-    for text in ["👍", "👍🏽", "🇫🇮", "❤️", "👩‍👩‍👧‍👦"] {
-        let paragraph = lay_out(text);
-        assert_eq!(paragraph.height(), plain, "{text}");
-        assert_eq!(paragraph.next_grapheme(CharOffset(0)), paragraph.len());
-        assert!(has_outline(&font_at(&paragraph, 0), MISSING), "{text}");
-        let boxes = glyphs_of(&paragraph);
-        let boxes = boxes.iter().filter(|glyph| **glyph == MISSING).count();
-        assert!(boxes > 0, "{text}");
-        let width = paragraph.lines()[0].width / style.size / boxes as f32;
-        assert!((0.4..1.3).contains(&width), "{text} {width}");
-    }
+    let paragraph = layout(EMOJI_NO_FONT_KNOWS, 400.0);
+    assert_eq!(paragraph.height(), layout("a b", 400.0).height());
+    assert_eq!(paragraph.next_grapheme(CharOffset(0)), paragraph.len());
+    assert!(has_outline(&font_at(&paragraph, 0), MISSING));
+    assert!(glyphs_of(&paragraph).contains(&MISSING));
+    let width = paragraph.lines()[0].width / LayoutStyle::default().size;
+    assert!((0.4..1.3).contains(&width), "{width}");
+}
+
+#[test]
+fn only_emoji_the_bundled_font_lacks_come_from_the_font_of_the_system() {
+    let of_the_system = text_font("System Emoji", &format!("👍{EMOJI_NO_FONT_KNOWS}"));
+    let fonts = Fonts::new(FontSources::Bundled).with_emoji_font(of_the_system.clone());
+    let mut typesetter = Typesetter::new(fonts);
+    let mut is_of_the_system = |text: &str| {
+        let paragraph = typesetter.lay_out(text, &LayoutStyle::default(), &[], None);
+        (*font_at(&paragraph, 0).bytes).as_ref() == of_the_system
+    };
+    assert!(is_of_the_system(EMOJI_NO_FONT_KNOWS));
+    assert!(!is_of_the_system("👍"));
 }
 
 #[test]

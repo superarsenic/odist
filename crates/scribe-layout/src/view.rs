@@ -152,20 +152,21 @@ impl DocumentLayout {
         let from_page = paper.page_at(top, flow.page_count());
         let mut nearest = None;
         for page in from_page..flow.page_count() {
-            for (_, leaf, index) in flow.on_page(page) {
-                let fragment = &leaf.fragments[index];
-                let lines = leaf.lines_of(index);
-                let shift = fragment.y - leaf.lines.top(fragment.first_line);
-                let text_top = paper.text_top(page) + f64::from(shift);
-                let at = |line: usize| text_top + f64::from(leaf.lines.top(line));
+            for piece in self.things_on_pages(page..=page).own.pieces {
+                let Some(tops) = self.blocks.lines_of(piece.id) else {
+                    continue;
+                };
+                let at = |line: usize| piece.text_top + f64::from(tops.top(line));
+                let lines = piece.lines;
                 let reached = lines.clone().find(|line| at(line + 1) > top);
-                let line = reached.unwrap_or(lines.end - 1);
-                let written = self.blocks.written(leaf.id);
+                let line = reached.unwrap_or(lines.end.max(1) - 1);
+                let written = self.blocks.written(piece.id);
                 let shown = written.and_then(|written| written.layout().lines().get(line));
+                let line_top = f64::from(shown.map_or(0.0, |line| line.top));
                 nearest = Some(Anchor {
-                    node: leaf.id,
+                    node: piece.id,
                     offset: shown.map_or(CharOffset(0), |line| line.start),
-                    distance: top - text_top - f64::from(shown.map_or(0.0, |line| line.top)),
+                    distance: top - piece.text_top - line_top,
                 });
                 if reached.is_some() {
                     return nearest;
@@ -233,10 +234,11 @@ impl DocumentLayout {
     }
 
     pub fn selection_rectangles(&self, selection: Selection) -> Vec<Rectangle> {
-        if let Some(cells) = self.selected_cell_areas(selection) {
+        let things = self.things_in_view().own;
+        if let Some(cells) = self.selected_cell_areas(&things, selection) {
             return cells.iter().map(|area| area.seen_from(self.top)).collect();
         }
-        let shown = self.visible();
+        let shown = self.shown(&things.pieces);
         self.selected_in(&shown, selection)
             .into_iter()
             .flat_map(|(shown, range, continues)| {

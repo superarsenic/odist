@@ -1,4 +1,6 @@
-use crate::fonts::{BUNDLED_ARABIC, BUNDLED_FIXED_WIDTH, BUNDLED_HEBREW, BUNDLED_SERIF, Fonts};
+use crate::fonts::{
+    BUNDLED_ARABIC, BUNDLED_EMOJI, BUNDLED_FIXED_WIDTH, BUNDLED_HEBREW, BUNDLED_SERIF, Fonts,
+};
 use crate::graphemes::{Graphemes, as_u32};
 use icu_properties::props::{DefaultIgnorableCodePoint, NamedEnumeratedProperty, Script};
 use icu_properties::{CodePointMapData, CodePointSetData};
@@ -23,6 +25,7 @@ const SYMBOL_FAMILIES: [&str; 6] = [
     "Cambria Math",
     "DejaVu Sans",
 ];
+const SYSTEM_EMOJI: &str = "emoji";
 const HAN_LANGUAGES: [&str; 4] = ["zh-CN", "ja", "zh-TW", "ko"];
 const MOST_LACKING_IN_A_CHOSEN_FONT: f32 = 0.1;
 const PAGE_BITS: u32 = 8;
@@ -309,6 +312,12 @@ impl Fallbacks {
             })
     }
 
+    pub(crate) fn has_emoji(&mut self, fonts: &mut Fonts, character: char) -> bool {
+        [BUNDLED_EMOJI, SYSTEM_EMOJI]
+            .into_iter()
+            .any(|family| self.is_in_wanted(fonts, family, character))
+    }
+
     fn is_in_wanted(&mut self, fonts: &mut Fonts, wanted: &str, character: char) -> bool {
         let collection = &mut fonts.context.collection;
         let families: Vec<FamilyId> = match GenericFamily::parse(wanted) {
@@ -366,7 +375,7 @@ fn marked_codes(
 
 fn fonts_by_name(collection: &mut Collection) -> Vec<FamilyId> {
     let mut names: Vec<String> = collection.family_names().map(str::to_owned).collect();
-    names.sort();
+    names.sort_by_cached_key(|name| (name == BUNDLED_EMOJI, name.clone()));
     names
         .iter()
         .filter_map(|name| collection.family_id(name))

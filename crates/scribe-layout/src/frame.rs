@@ -1,6 +1,7 @@
+use crate::boxes::ShownBox;
 use crate::document_layout::DocumentLayout;
 use crate::palette::{Backdrop, Palette};
-use crate::places::Shown;
+use crate::places::{Shown, Things};
 use crate::tables::draw_borders;
 use crate::view::CARET_WIDTH;
 use crate::written::PaintChoice;
@@ -119,24 +120,41 @@ impl DocumentLayout {
         };
         self.draw_pages(&mut frame, &grid, request.palette);
         self.draw_breaks(&mut frame, &grid, request.palette);
-        let tables = self.visible_tables();
-        let shading = self.cell_fills(&tables, &grid, request.palette);
-        self.draw_boxes(&mut frame, &grid, request.palette, shading);
-        draw_borders(
-            &mut frame,
-            &tables,
-            &grid,
-            request.palette,
-            request.overlays.table_guides,
-        );
-        let visible = self.visible();
+        let things = self.things_in_view();
+        let mut shading = Vec::new();
+        for (things, layer) in [
+            (&things.own, Layer::Text),
+            (&things.repeated, Layer::RepeatedRows),
+        ] {
+            let tables = things.tables.iter();
+            let tables: Vec<_> = tables.filter_map(|rows| self.shown_table(rows)).collect();
+            shading.extend(self.cell_fills(&tables, &grid, request.palette));
+            let boxes = if layer == Layer::Text {
+                self.visible_boxes(things)
+            } else {
+                self.boxes_in(things)
+            };
+            shading.extend(self.draw_boxes(&mut frame, &grid, request.palette, (&boxes, layer)));
+            let guides = request.overlays.table_guides;
+            draw_borders(&mut frame, &tables, &grid, request.palette, guides);
+        }
+        shading.sort_by_key(|(depth, _)| *depth);
+        let fills = shading.into_iter().map(|(_, fill)| fill);
+        frame.layer_mut(Layer::Shading).fills.extend(fills);
+        for shown in &self.shown(&things.repeated.pieces) {
+            let backdrop = self.backdrop_of(shown.node, request.palette);
+            let look = (request.palette, &backdrop);
+            write_text(&mut frame, &grid, look, Layer::RepeatedRows, shown);
+        }
+        let visible = self.shown(&things.own.pieces);
         for shown in &visible {
             let backdrop = self.backdrop_of(shown.node, request.palette);
-            write_text(&mut frame, &grid, request.palette, &backdrop, shown);
+            let look = (request.palette, &backdrop);
+            write_text(&mut frame, &grid, look, Layer::Text, shown);
         }
         if self.composition.is_none() {
             self.mark_matches(&mut frame, &grid, request, &visible);
-            self.mark_selection(&mut frame, &grid, request, &visible);
+            self.mark_selection(&mut frame, &grid, request, (&things.own, &visible));
         }
         self.mark_composition(&mut frame, &grid, request.palette, &visible);
         self.draw_caret(&mut frame, &grid, request, &visible);
@@ -227,9 +245,10 @@ impl DocumentLayout {
         frame: &mut Frame,
         grid: &PixelGrid,
         palette: &Palette,
-        mut shading: Vec<(u32, Fill)>,
-    ) {
-        for shown in self.visible_boxes() {
+        (boxes, layer): (&[ShownBox<'_>], Layer),
+    ) -> Vec<(u32, Fill)> {
+        let mut shading = Vec::new();
+        for shown in boxes {
             let framing = shown.framing;
             if let Some(color) = palette.box_fill(framing) {
                 let depth = self.blocks.depth_of(shown.id);
@@ -258,12 +277,10 @@ impl DocumentLayout {
                     area.x
                 };
                 let ink = palette.backdrop(Some(framing), framing.style.look.label_color);
-                write_label(frame, grid, Layer::Text, label, (left, area.top), ink.text);
+                write_label(frame, grid, layer, label, (left, area.top), ink.text);
             }
         }
-        shading.sort_by_key(|(depth, _)| *depth);
-        let fills = shading.into_iter().map(|(_, fill)| fill);
-        frame.layer_mut(Layer::Shading).fills.extend(fills);
+        shading
     }
 
     pub(crate) fn selected_in<'a>(
@@ -279,7 +296,7 @@ impl DocumentLayout {
         visible
             .iter()
             .filter(|shown| order(shown.node, start.node) != Some(Ordering::Less))
-            .take_while(|shown| order(shown.node, end.node) != Some(Ordering::Greater))
+            .filter(|shown| order(shown.node, end.node) != Some(Ordering::Greater))
             .map(|shown| {
                 let from = if shown.node == start.node {
                     start.offset
@@ -302,12 +319,12 @@ impl DocumentLayout {
         frame: &mut Frame,
         grid: &PixelGrid,
         request: &FrameRequest<'_>,
-        visible: &[Shown],
+        (things, visible): (&Things, &[Shown]),
     ) {
         let Some(selection) = request.overlays.selection else {
             return;
         };
-        if let Some(cells) = self.selected_cell_areas(selection) {
+        if let Some(cells) = self.selected_cell_areas(things, selection) {
             let fills = cells.iter().map(|area| Fill {
                 area: grid.area(area.seen_from(self.top), self.top),
                 color: request.palette.selection,
@@ -466,8 +483,8 @@ fn fill_ranges(
 fn write_text(
     frame: &mut Frame,
     grid: &PixelGrid,
-    palette: &Palette,
-    backdrop: &Backdrop,
+    (palette, backdrop): (&Palette, &Backdrop),
+    layer: Layer,
     shown: &Shown,
 ) {
     let paints: Vec<_> = std::iter::once(backdrop.plain())
@@ -512,7 +529,7 @@ fn write_text(
         for run in &mut runs {
             run.origin.y = baseline;
         }
-        frame.layer_mut(Layer::Text).glyphs.extend(runs);
+        frame.layer_mut(layer).glyphs.extend(runs);
     }
 }
 

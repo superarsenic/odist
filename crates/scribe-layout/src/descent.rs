@@ -2,6 +2,7 @@ use crate::blocks::Blocks;
 use crate::grid::Grid;
 use crate::stack::Stack;
 use scribe_core::{Id, Node, TableCell};
+use std::ops::Range;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug)]
@@ -22,13 +23,20 @@ pub(crate) struct SeenTable {
 #[derive(Debug, Default)]
 pub(crate) struct Seen {
     pub(crate) leaves: Vec<LeafPlace>,
-    pub(crate) boxes: Vec<Id>,
+    pub(crate) boxes: Vec<(Id, f64)>,
     pub(crate) tables: Vec<SeenTable>,
 }
 
 struct Window {
     top: f64,
     bottom: f64,
+}
+
+impl Window {
+    const ENDLESS: Self = Self {
+        top: f64::NEG_INFINITY,
+        bottom: f64::INFINITY,
+    };
 }
 
 impl Blocks {
@@ -69,7 +77,7 @@ impl Blocks {
             self.see_rows(place.id, grid, inside, window, seen);
         } else if let Some(stack) = self.stack(Some(place.id)) {
             if self.framing(place.id).is_some() {
-                seen.boxes.push(place.id);
+                seen.boxes.push((place.id, place.top));
             }
             self.see_children(stack, inside, window, place.is_in_table, seen);
         } else {
@@ -84,7 +92,19 @@ impl Blocks {
         let below = (first + 1..grid.rows.len())
             .find(|&row| base + grid.row_edge(row) >= window.bottom)
             .unwrap_or(grid.rows.len());
-        let cells = grid.cells_in(first..below);
+        self.see_cells(id, grid, first..below, base, window, seen);
+    }
+
+    fn see_cells(
+        &self,
+        id: Id,
+        grid: &Grid,
+        rows: Range<usize>,
+        base: f64,
+        window: &Window,
+        seen: &mut Seen,
+    ) {
+        let cells = grid.cells_in(rows);
         for cell in &cells {
             let top = base + grid.row_edge(cell.place.row) + self.drop_of(cell.id);
             if let Some(stack) = self.stack(Some(cell.id)) {
@@ -118,12 +138,8 @@ impl Blocks {
 
     fn leaf_within(&self, place: LeafPlace, x: f32, y: f64) -> Option<LeafPlace> {
         let inside = place.top + f64::from(self.above(place.id));
-        if let Some(grid) = self.grid(place.id) {
-            let row = grid.rows.index_at(y - inside)?;
-            let cell = grid.cell_at(row, x, self.area_of(place.id)?)?;
-            let top = inside + grid.row_edge(cell.place.row) + self.drop_of(cell.id);
-            let text = top + f64::from(self.above(cell.id));
-            return self.leaf_in(self.stack(Some(cell.id))?, text, x, y);
+        if self.grid(place.id).is_some() {
+            return self.leaf_in_table(place.id, inside, x, y);
         }
         match self.stack(Some(place.id)) {
             Some(stack) => self.leaf_in(stack, inside, x, y),
@@ -132,6 +148,14 @@ impl Blocks {
     }
 
     pub(crate) fn top_of(&self, id: Id) -> Option<f64> {
+        self.top_within(id, None)
+    }
+
+    pub(crate) fn top_within_rows(&self, id: Id, table: Id) -> Option<f64> {
+        self.top_within(id, Some(table))
+    }
+
+    fn top_within(&self, id: Id, rows_of: Option<Id>) -> Option<f64> {
         let mut top = 0.0;
         let mut current = id;
         loop {
@@ -139,6 +163,9 @@ impl Blocks {
             if let Some(cell) = self.cell_frame(current) {
                 let table = self.parent_of(parent?)?;
                 top += self.grid(table)?.row_edge(cell.cell.place.row) + self.drop_of(current);
+                if rows_of == Some(table) {
+                    return Some(top);
+                }
                 top += f64::from(self.above(table));
                 current = table;
                 continue;
@@ -153,6 +180,28 @@ impl Blocks {
                 None => return Some(top),
             }
         }
+    }
+
+    pub(crate) fn seen_in_rows(&self, table: Id, rows: Range<usize>, top: f64) -> Seen {
+        let mut seen = Seen::default();
+        if let Some(grid) = self.grid(table) {
+            let base = top - grid.row_edge(rows.start);
+            self.see_cells(table, grid, rows, base, &Window::ENDLESS, &mut seen);
+        }
+        seen
+    }
+
+    pub(crate) fn leaf_in_rows(&self, table: Id, x: f32, y: f64) -> Option<LeafPlace> {
+        self.leaf_in_table(table, 0.0, x, y)
+    }
+
+    fn leaf_in_table(&self, table: Id, rows_top: f64, x: f32, y: f64) -> Option<LeafPlace> {
+        let grid = self.grid(table)?;
+        let row = grid.rows.index_at(y - rows_top)?;
+        let cell = grid.cell_at(row, x, self.area_of(table)?)?;
+        let top = rows_top + grid.row_edge(cell.place.row) + self.drop_of(cell.id);
+        let text = top + f64::from(self.above(cell.id));
+        self.leaf_in(self.stack(Some(cell.id))?, text, x, y)
     }
 
     pub(crate) fn leaf_beside(&self, id: Id, below: bool, x: f32) -> Option<Id> {

@@ -295,6 +295,37 @@ fn column_widths_move_with_their_columns() {
     assert_eq!(shares, [0.3, 0.2, 0.5]);
 }
 
+#[test]
+fn a_header_stays_at_the_top_when_rows_move_past_it() {
+    let page = three_by_three();
+    let first = page.caret(1, 0);
+    let page = page.after(|document| edit::toggle_header_rows(document, first));
+    let having = |page: &Page| {
+        [0, 1, 2].map(|row| {
+            let row = page.document.node(row_of(page, row)).unwrap();
+            row.attributes.get(attribute::HEADER).is_some()
+        })
+    };
+    let moved = |page: &Page, block, side| {
+        let caret = page.caret(block, 0);
+        page.after(|document| edit::move_table_rows(document, caret, side))
+    };
+    let down = moved(&page, 1, Side::After);
+    let up = moved(&page, 4, Side::Before);
+    for page in [&down, &up] {
+        assert_eq!(page.texts()[1..5], ["d", "e", "f", "a"]);
+        assert_eq!(having(page), [true, false, false]);
+    }
+    assert_eq!(moved(&down, 4, Side::Before).document, page.document);
+    assert_eq!(having(&moved(&page, 7, Side::Before)), [true, false, false]);
+    let two = page.whole(1, 4);
+    let two = page.after(|document| edit::toggle_header_rows(document, two));
+    let count = |page: &Page| first_table(&page.document).header_row_count();
+    let before = count(&two);
+    assert_eq!(count(&moved(&two, 7, Side::Before)), before);
+    assert_eq!(count(&moved(&two, 1, Side::After)), before);
+}
+
 fn column(cells: &[&str]) -> Page {
     let rows: Vec<[&str; 2]> = cells.iter().map(|cell| [*cell, "x"]).collect();
     let rows: Vec<&[&str]> = rows.iter().map(<[&str; 2]>::as_slice).collect();
@@ -580,4 +611,96 @@ fn a_merge_too_large_to_be_shown_is_refused() {
     let column = |last: usize| page.between((1, 0), (last * 2 + 1, 0));
     assert!(edit::can_merge_cells(&page.document, column(999)));
     page.assert_unchanged_by(|document| edit::merge_cells(document, column(1000)));
+}
+
+fn ragged(rows: usize, columns: usize) -> Vec<scribe_core::Node> {
+    let wide = vec!["x"; columns];
+    let mut cells: Vec<&[&str]> = vec![&["x"]; rows];
+    cells[0] = &wide;
+    table_of(&cells)
+}
+
+#[test]
+fn text_with_too_many_places_does_not_become_a_table() {
+    let text = |rows: usize| format!("{}\n{}", "\t".repeat(999), "x\n".repeat(rows - 1));
+    assert!(edit::table_from_tabs(&text(100)).is_some());
+    assert_eq!(edit::table_from_tabs(&text(101)), None);
+    let page = |rows: usize| {
+        let text = text(rows);
+        let lines: Vec<&str> = text.lines().collect();
+        Page::of(&lines)
+    };
+    let fits = page(100);
+    assert!(edit::can_convert_to_table(
+        &fits.document,
+        fits.whole(0, 99)
+    ));
+    let large = page(101);
+    let all = large.whole(0, 100);
+    assert!(!edit::can_convert_to_table(&large.document, all));
+    large.assert_unchanged_by(|document| edit::text_to_table(document, all));
+}
+
+#[test]
+fn tables_that_would_need_too_many_cells_do_not_join() {
+    let joined = |columns: usize| {
+        let wide = vec!["x"; columns];
+        let mut nodes = table_of(&[&wide]);
+        nodes.push(paragraph(""));
+        nodes.extend(table_of(&vec![&["x"] as &[&str]; 400]));
+        nodes.push(paragraph("end"));
+        let page = Page::from(build(nodes).unwrap());
+        let caret = page.caret(0, 0);
+        let can_join = edit::can_join_tables(&page.document, caret);
+        let after = page.after(|document| edit::join_tables(document, caret));
+        assert_eq!(can_join, after.document != page.document);
+        can_join
+    };
+    assert!(joined(200));
+    assert!(!joined(1000));
+}
+
+#[test]
+fn pasted_cells_are_refused_when_they_need_too_many_others() {
+    let wide = between_paragraphs(ragged(2, 1000));
+    let tall = build(table_of(&vec![&["y"] as &[&str]; 1000])).unwrap();
+    let last = wide.caret(1001, 0);
+    let end = wide.caret(1000, 0);
+    for caret in [last, end] {
+        wide.assert_unchanged_by(|document| edit::paste_fragment(document, caret, &tall));
+        wide.assert_unchanged_by(|document| {
+            edit::insert_table_part(document, caret, &tall, TableExtent::Row, Side::After)
+        });
+    }
+    let uneven = build(ragged(1000, 1000)).unwrap();
+    let small = two_by_two();
+    let caret = small.caret(1, 0);
+    small.assert_unchanged_by(|document| edit::paste_fragment(document, caret, &uneven));
+    let uneven = between_paragraphs(ragged(1000, 1000));
+    let rows = uneven.between((1, 0), (1999, 0));
+    uneven.assert_unchanged_by(|document| edit::insert_table_rows(document, rows, Side::After));
+}
+
+#[test]
+fn a_large_table_is_pasted_whole() {
+    let row: &[&str] = &["y"; 10];
+    let large = build(table_of(&vec![row; 1200])).unwrap();
+    let page = two_by_two();
+    let caret = page.caret(1, 0);
+    let pasted = page.after(|document| edit::paste_fragment(document, caret, &large));
+    assert_eq!(size(&pasted), (1200, 10));
+}
+
+#[test]
+fn a_long_text_fills_only_the_first_of_the_selected_cells() {
+    let page = two_by_two();
+    let area = page.whole(1, 4);
+    let filled = |length: usize| {
+        let long = "y".repeat(length);
+        let cell = build(table_of(&[&[&long]])).unwrap();
+        let page = page.after(|document| edit::paste_fragment(document, area, &cell));
+        page.texts().iter().filter(|text| **text == long).count()
+    };
+    assert_eq!(filled(2_500_000), 4);
+    assert_eq!(filled(2_500_001), 1);
 }

@@ -10,8 +10,9 @@ use scribe_core::{
     Position, Selection, StyleRef, Transaction, attribute,
 };
 use scribe_layout::{Changes, DocumentLayout, Sheet};
+use scribe_scene::{Point, Rectangle};
 use std::sync::Arc;
-use support::tables::table_nodes;
+use support::tables::{LETTERS, NewCell, apply, between, cells, table_nodes};
 use support::*;
 
 #[derive(Clone, Copy, Debug)]
@@ -58,7 +59,7 @@ enum TablePartKind {
     Cell,
 }
 
-const TABLE_CHANGES: [(TablePartKind, &str, [&str; 3]); 12] = [
+const TABLE_CHANGES: [(TablePartKind, &str, [&str; 3]); 13] = [
     (
         TablePartKind::Table,
         attribute::COLUMN_WIDTHS,
@@ -78,6 +79,11 @@ const TABLE_CHANGES: [(TablePartKind, &str, [&str; 3]); 12] = [
         TablePartKind::Table,
         attribute::SHOWN_PARTS,
         ["total", "first rows", ""],
+    ),
+    (
+        TablePartKind::Row,
+        attribute::ROW_BREAKS,
+        ["true", "true", ""],
     ),
     (TablePartKind::Row, attribute::HEADER, ["true", "true", ""]),
     (TablePartKind::Row, attribute::ROW_HEIGHT, ["90", "20", ""]),
@@ -104,6 +110,7 @@ const TABLE_CHANGES: [(TablePartKind, &str, [&str; 3]); 12] = [
         ["dashed 1.50 #0000ff", "none", ""],
     ),
 ];
+const INSIDE_THE_TEXT: f32 = 0.5;
 const TYPED: [&str; 4] = ["x", "some more words ", "two\nlines", "שלום עולם "];
 
 fn steps() -> impl Strategy<Value = Vec<Step>> {
@@ -119,7 +126,7 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         2 => any::<u32>().prop_map(Step::MoveIntoBox),
         2 => (0..BOX_CHANGES.len(), 0usize..3).prop_map(|(name, value)| Step::ChangeBox(name, value)),
         2 => (any::<u32>(), any::<u8>()).prop_map(|(a, shape)| Step::InsertTable(a, shape)),
-        3 => (place(), 0u8..8).prop_map(|((a, b), what)| Step::EditTable(a, b, what)),
+        6 => (place(), 0u8..13).prop_map(|((a, b), what)| Step::EditTable(a, b, what)),
         5 => (any::<u32>(), 0..TABLE_CHANGES.len(), 0usize..3)
             .prop_map(|(a, name, value)| Step::ChangeTable(a, name, value)),
         3 => (1u8..4).prop_map(Step::Undo),
@@ -148,6 +155,18 @@ fn first_box(document: &Document) -> Option<Id> {
             .find(|node| node.kind == NodeKind::Callout)
             .map(|node| node.id)
     })
+}
+
+fn chapter_with_a_table() -> Document {
+    let mut nodes: Vec<Node> = chapter(1_200)
+        .blocks()
+        .map(|node| node.as_ref().clone())
+        .collect();
+    let mut rows = cells(&LETTERS);
+    rows[0][0].attributes = vec![(attribute::ROW_SPAN, "2")];
+    rows[1].remove(0);
+    nodes.splice(2..2, table_nodes(None, rows));
+    document_of(nodes)
 }
 
 fn cell_places(document: &Document) -> Vec<Position> {
@@ -206,6 +225,9 @@ fn edited_table(document: &Document, which: u32, other: u32, what: u8) -> Option
         4 => edit::delete_table_rows(document, caret),
         5 => edit::delete_table_columns(document, caret),
         6 => edit::delete_table(document, caret),
+        7 => edit::insert_text(document, caret, &"a long story ".repeat(150)),
+        8 => edit::insert_text(document, caret, "\u{2028}"),
+        9 => edit::delete_backward(document, caret, 1),
         _ => edit::insert_text(document, caret, "words that wrap in a narrow cell "),
     })
 }
@@ -285,8 +307,13 @@ fn transaction_of(document: &Document, step: Step) -> Option<Transaction> {
         }
         Step::InsertBox(block) => {
             let outer = Node::container(NodeKind::Callout);
+            let beside = document.node(place(document, block, 0).node)?;
+            let is_inside = block % 2 == 0 && document.table_at(beside.id).is_some();
+            let (outer, after) = match beside.parent.filter(|_| is_inside) {
+                Some(cell) => (outer.inside(cell), beside.id),
+                None => (outer, document.path(beside.id)[0]),
+            };
             let inner = plain("in a box, with some words to wrap").inside(outer.id);
-            let after = document.path(place(document, block, 0).node)[0];
             Transaction::new(vec![
                 Operation::InsertNode {
                     after: Some(after),
@@ -390,6 +417,31 @@ fn take(history: &mut History, layout: &mut DocumentLayout, step: Step) {
     }
 }
 
+fn assert_text_is_found_where_it_is_shown(layout: &mut DocumentLayout) {
+    let blocks: Vec<Id> = layout.document().blocks().map(|node| node.id).collect();
+    for id in blocks {
+        let position = Position::new(id, 0);
+        layout.centre(position);
+        let caret = layout.caret_rectangle(position).unwrap();
+        if is_wider_than_its_cell(layout, id, caret) {
+            continue;
+        }
+        let hit = layout.hit_test(Point {
+            x: caret.x + INSIDE_THE_TEXT,
+            y: caret.y + caret.height / 2.0,
+        });
+        assert_eq!(hit.map(|hit| hit.node), Some(id), "{caret:?}");
+    }
+}
+
+fn is_wider_than_its_cell(layout: &DocumentLayout, id: Id, caret: Rectangle) -> bool {
+    let holds = |area: &Rectangle| (area.x..area.right()).contains(&(caret.x + INSIDE_THE_TEXT));
+    let ancestors = layout.document().ancestors(id);
+    ancestors
+        .filter(|node| node.kind == NodeKind::Cell)
+        .any(|cell| !layout.cell_areas(cell.id).iter().any(holds))
+}
+
 fn places(layout: &mut DocumentLayout) -> Vec<(Id, i64)> {
     layout.scroll_to(0.0);
     let blocks: Vec<Id> = layout.document().blocks().map(|node| node.id).collect();
@@ -402,12 +454,83 @@ fn places(layout: &mut DocumentLayout) -> Vec<(Id, i64)> {
         .collect()
 }
 
+fn assert_like_a_new_one(layout: &mut DocumentLayout, sheet: Sheet) {
+    finish(layout);
+    let mut fresh = lay_out_on(layout.document(), sheet);
+    finish(&mut fresh);
+    assert!((layout.content_height() - fresh.content_height()).abs() < 0.01);
+    assert_eq!(layout.page_count(), fresh.page_count());
+    assert_eq!(places(layout), places(&mut fresh));
+    assert_text_is_found_where_it_is_shown(&mut fresh);
+    for top in [0.0, 500.0, 1_500.0] {
+        layout.scroll_to(top);
+        fresh.scroll_to(top);
+        assert_eq!(frame(layout), frame(&fresh));
+    }
+}
+
+const TYPED_IN_CELLS: [&str; 5] = [
+    "x",
+    "words that wrap in a cell ",
+    "\u{2028}",
+    "a long story of many words that goes on over several lines of the cell and further ",
+    "",
+];
+
+#[derive(Clone, Debug)]
+struct RandomRow {
+    words: [usize; 3],
+    span: usize,
+    breaks: bool,
+}
+
+fn tall_table() -> impl Strategy<Value = Document> {
+    let row = ([0usize..30, 0..6, 0..6], 1usize..4, any::<bool>());
+    let row = row.prop_map(|(words, span, breaks)| RandomRow {
+        words,
+        span,
+        breaks,
+    });
+    let rows = proptest::collection::vec(row, 10..50);
+    (rows, any::<bool>()).prop_map(|(rows, has_header)| table_of_rows(&rows, has_header))
+}
+
+fn table_of_rows(rows: &[RandomRow], has_header: bool) -> Document {
+    let mut spanned = 0;
+    let texts = rows.iter().enumerate().map(|(index, row)| {
+        let mut cells: Vec<NewCell> = row
+            .words
+            .iter()
+            .map(|&count| "word ".repeat(count).as_str().into())
+            .collect();
+        if spanned > 0 {
+            spanned -= 1;
+            cells.remove(0);
+        } else if index > 0 {
+            spanned = row.span - 1;
+            cells[0].attributes = vec![(attribute::ROW_SPAN, ["1", "2", "3"][spanned])];
+        }
+        cells
+    });
+    let mut nodes = table_nodes(None, texts.collect());
+    let of_rows = nodes.iter_mut().filter(|node| node.kind == NodeKind::Row);
+    for (index, (node, row)) in of_rows.zip(rows).enumerate() {
+        if row.breaks {
+            *node = with(node.clone(), attribute::ROW_BREAKS, "true");
+        }
+        if index == 0 && has_header {
+            *node = with(node.clone(), attribute::HEADER, "true");
+        }
+    }
+    between(nodes)
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 100, failure_persistence: None, ..ProptestConfig::default() })]
 
     #[test]
     fn a_layout_kept_up_to_date_equals_a_new_one(steps in steps()) {
-        let document = chapter(1_200);
+        let document = chapter_with_a_table();
         let mut history = History::new(document.clone(), Id::generate(), Id::generate());
         let mut layout = lay_out(&document);
         let mut sheet = Sheet::endless(WIDTH);
@@ -420,16 +543,34 @@ proptest! {
             let known = layout.document();
             prop_assert_eq!(known, history.document());
         }
+        assert_like_a_new_one(&mut layout, sheet);
+    }
+
+    #[test]
+    fn a_table_that_is_typed_in_equals_a_new_one(
+        table in tall_table(),
+        columns in 0u8..3,
+        typed in proptest::collection::vec((any::<u32>(), 0..TYPED_IN_CELLS.len()), 1..12),
+    ) {
+        let mut layout = lay_out(&table);
+        let sheet = if columns == 0 {
+            Sheet::endless(WIDTH)
+        } else {
+            Sheet::pages(&PageSetup { columns, ..PageSetup::default() })
+        };
+        layout.set_sheet(sheet);
         finish(&mut layout);
-        let mut fresh = lay_out_on(history.document(), sheet);
-        finish(&mut fresh);
-        prop_assert!((layout.content_height() - fresh.content_height()).abs() < 0.01);
-        prop_assert_eq!(layout.page_count(), fresh.page_count());
-        prop_assert_eq!(places(&mut layout), places(&mut fresh));
-        for top in [0.0, 500.0, 1_500.0] {
-            layout.scroll_to(top);
-            fresh.scroll_to(top);
-            prop_assert_eq!(frame(&layout), frame(&fresh));
+        for (which, text) in typed {
+            let document = layout.document().clone();
+            let place = Selection::at(cell_place(&document, which).unwrap());
+            let change = match TYPED_IN_CELLS[text] {
+                "" => edit::delete_forward(&document, place, 40),
+                text => edit::insert_text(&document, place, text),
+            };
+            if !change.is_empty() {
+                apply(&mut layout, &change);
+            }
         }
+        assert_like_a_new_one(&mut layout, sheet);
     }
 }

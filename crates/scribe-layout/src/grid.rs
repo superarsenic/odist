@@ -74,6 +74,9 @@ pub(crate) struct Grid {
     pub(crate) rows: Stack,
     edges: Vec<f64>,
     least_heights: Vec<f32>,
+    may_break: Vec<bool>,
+    group_starts: Vec<usize>,
+    header_end: usize,
     unsettled: BTreeSet<usize>,
 }
 
@@ -94,6 +97,20 @@ impl Grid {
                 layout_units(chosen).max(LOWEST_ROW)
             })
             .collect();
+        self.may_break = (0..table.row_count())
+            .map(|row| {
+                let node = table.row_id(row).and_then(|row| document.node(row));
+                node.is_some_and(|node| node.breaks_across_pages())
+            })
+            .collect();
+        self.group_starts = group_starts(&table);
+        let headers = table.header_row_count();
+        let group = self.group_starts.partition_point(|&start| start < headers);
+        self.header_end = self
+            .group_starts
+            .get(group)
+            .copied()
+            .unwrap_or(table.row_count());
         self.unsettled = (0..table.row_count()).collect();
         self.table = Some(table);
         let has_new_columns = self.edges != edges;
@@ -129,6 +146,45 @@ impl Grid {
 
     pub(crate) fn least_height(&self, row: usize) -> f32 {
         self.least_heights.get(row).copied().unwrap_or(LOWEST_ROW)
+    }
+
+    pub(crate) fn may_break(&self, row: usize) -> bool {
+        self.may_break.get(row).copied().unwrap_or(false)
+    }
+
+    pub(crate) fn header_end(&self) -> usize {
+        self.header_end
+    }
+
+    pub(crate) fn group_at(&self, row: usize, header_rows: usize) -> Range<usize> {
+        if row < header_rows {
+            return 0..header_rows;
+        }
+        let after = self.group_starts.partition_point(|&start| start <= row);
+        let start = after
+            .checked_sub(1)
+            .and_then(|group| self.group_starts.get(group))
+            .copied()
+            .unwrap_or(0);
+        let end = self.group_starts.get(after).copied();
+        start..end.unwrap_or(self.may_break.len())
+    }
+
+    pub(crate) fn groups(&self, header_rows: usize) -> Vec<Range<usize>> {
+        let mut groups = Vec::new();
+        let mut row = 0;
+        while row < self.may_break.len() {
+            let group = self.group_at(row, header_rows);
+            row = group.end;
+            groups.push(group);
+        }
+        groups
+    }
+
+    pub(crate) fn cells_starting_in(&self, row: usize) -> &[TableCell] {
+        self.table
+            .as_ref()
+            .map_or(&[], |table| table.cells_of_row(row))
     }
 
     pub(crate) fn owners_in(&self, row: usize) -> Vec<TableCell> {
@@ -195,6 +251,20 @@ impl Grid {
             }
         }
     }
+}
+
+fn group_starts(table: &Table) -> Vec<usize> {
+    let mut starts = Vec::new();
+    let mut end = 0;
+    for row in 0..table.row_count() {
+        if row >= end {
+            starts.push(row);
+            end = row + 1;
+        }
+        let cells = table.cells_of_row(row).iter();
+        end = cells.map(TableCell::end_row).fold(end, usize::max);
+    }
+    starts
 }
 
 pub(crate) fn share_above(alignment: VerticalAlignment) -> f32 {

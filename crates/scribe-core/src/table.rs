@@ -11,6 +11,15 @@ pub const MAX_TABLE_SPAN: usize = 1000;
 pub(crate) const MAX_PLACES_AT_ONCE: usize = 100_000;
 const SLOTS_PER_CELL: usize = 20;
 
+const fn most_places(cells: usize) -> usize {
+    MAX_PLACES_AT_ONCE.saturating_add(cells.saturating_mul(SLOTS_PER_CELL))
+}
+
+pub(crate) fn places_fit(rows: usize, columns: usize, cells: usize) -> bool {
+    let places = rows.checked_mul(columns);
+    places.is_some_and(|places| places <= most_places(cells))
+}
+
 const SHARE_UNITS: f64 = 10_000.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -173,7 +182,7 @@ impl Table {
             rows: Vec::with_capacity(row_count),
             cells: Vec::new(),
             grid: vec![Vec::new(); row_count],
-            free_slots: MAX_PLACES_AT_ONCE + SLOTS_PER_CELL * cell_count,
+            free_slots: most_places(cell_count),
             indexes: IdMap::default(),
             column_count: 0,
             header_row_count: 0,
@@ -344,6 +353,15 @@ impl Table {
         let rows = self.grid.iter().take(area.bottom + 1).skip(area.top);
         rows.flat_map(move |slots| slots.iter().take(area.right + 1).skip(area.left))
             .filter_map(|slot| slot.index())
+    }
+
+    pub(crate) fn missing_places(&self, rows: Range<usize>, columns: usize) -> usize {
+        let rows = self.grid.get(rows).unwrap_or_default().iter();
+        rows.map(|slots| {
+            let owned = slots.iter().take(columns);
+            columns - owned.filter(|slot| slot.index().is_some()).count()
+        })
+        .sum()
     }
 
     pub fn cells_in(&self, area: CellArea) -> Vec<TableCell> {
