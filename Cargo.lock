@@ -2781,6 +2781,7 @@ version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "61b195dc605f81aa181bec9b3bd14e26cc71b903e4644f6af578ca9772c7a710"
 dependencies = [
+ "core_maths",
  "icu_collections",
  "icu_locale_fallback",
  "icu_provider",
@@ -5228,6 +5229,7 @@ name = "scribe-search"
 version = "0.1.0"
 dependencies = [
  "fancy-regex",
+ "icu_segmenter",
  "proptest",
  "scribe-core",
  "thiserror 2.0.24",
