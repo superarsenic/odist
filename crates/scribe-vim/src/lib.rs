@@ -13,6 +13,7 @@ mod mode;
 mod motions;
 mod objects;
 mod page;
+mod place;
 mod places;
 mod sentences;
 mod view;

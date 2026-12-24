@@ -1,4 +1,5 @@
 use crate::host::{TestHost, check, check_ending_in, check_wrapped, run};
+use scribe_core::{Selection, edit};
 use scribe_vim::{Direction, ESCAPE, Engine, Hint, Mode, control};
 
 fn after(keys: &str) -> TestHost {
@@ -158,8 +159,17 @@ fn one_command_while_typing() {
 
 #[test]
 fn undo_and_redo_are_the_hosts() {
-    let host = after("3u2<C-r>");
-    assert_eq!((host.undone, host.redone), (3, 2));
+    let mut host = TestHost::new("|abc");
+    let mut engine = Engine::default();
+    for text in ["1", "2", "3"] {
+        let caret = Selection::at(host.at(0, 0));
+        host.edit(&mut engine, |document| {
+            edit::insert_text(document, caret, text)
+        });
+    }
+    assert_eq!(run(&mut host, &mut engine, "2u"), "|1abc");
+    assert_eq!(run(&mut host, &mut engine, "9u"), "|abc");
+    assert_eq!(run(&mut host, &mut engine, "2<C-r>"), "2|1abc");
 }
 
 #[test]

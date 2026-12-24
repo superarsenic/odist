@@ -1,8 +1,7 @@
+use scribe_core::edit::{self, TextReplacement};
 use scribe_core::{
-    CharOffset, Content, Document, DocumentParts, Id, Node, Operation, Origin, Position, Text,
-    Transaction, UndoGrouping,
+    CharOffset, Content, Document, DocumentParts, Id, Node, Position, Selection, Text, Transaction,
 };
-use std::sync::Arc;
 
 pub fn paragraph(text: &str) -> Node {
     Node::paragraph(Text::plain(text))
@@ -27,30 +26,29 @@ pub fn at(document: &Document, block: usize, offset: u32) -> Position {
     Position::new(document.block_at(block).unwrap().id, offset)
 }
 
-pub fn change_of(node: &Node) -> Transaction {
-    transaction(Operation::InsertText {
+pub fn rewritten(document: &Document, block: usize, text: &str) -> (Document, Transaction) {
+    let node = document.block_at(block).unwrap();
+    let replacement = TextReplacement {
         node: node.id,
-        offset: CharOffset(0),
-        text: node.text().cloned().unwrap_or_default(),
-    })
+        from: CharOffset(0),
+        to: CharOffset(node.text_length()),
+        text: text.to_owned(),
+    };
+    let caret = Selection::at(at(document, block, 0));
+    applied(
+        document,
+        edit::replace_text(document, caret, &[replacement]),
+    )
 }
 
-pub fn insertion_of(node: &Node) -> Transaction {
-    transaction(Operation::InsertNode {
-        after: None,
-        node: Arc::new(node.clone()),
-    })
+pub fn started_with(document: &Document, node: Node) -> (Document, Transaction) {
+    let caret = Selection::at(at(document, 0, 0));
+    applied(
+        document,
+        edit::insert_blocks(document, caret, None, vec![node]),
+    )
 }
 
-fn transaction(operation: Operation) -> Transaction {
-    Transaction {
-        id: Id::generate(),
-        author: Id::generate(),
-        timestamp_ms: 0,
-        origin: Origin::User,
-        grouping: UndoGrouping::Separate,
-        operations: vec![operation],
-        selection_before: None,
-        selection_after: None,
-    }
+fn applied(document: &Document, transaction: Transaction) -> (Document, Transaction) {
+    (document.apply(&transaction).unwrap(), transaction)
 }

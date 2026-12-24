@@ -1,4 +1,4 @@
-use crate::touched::touched_blocks;
+use crate::touched::Touched;
 use icu_segmenter::options::WordBreakInvariantOptions;
 use icu_segmenter::{WordSegmenter, WordSegmenterBorrowed};
 use scribe_core::{Document, Id, LINE_BREAK, Node, OBJECT_CHARACTER, Selection, Text, Transaction};
@@ -44,6 +44,7 @@ struct Entry {
 pub struct TextCounter {
     segmenter: WordSegmenterBorrowed<'static>,
     cache: HashMap<Id, Entry>,
+    counted: Option<Document>,
     total: TextCounts,
     paragraphs_counted: usize,
 }
@@ -53,6 +54,7 @@ impl Default for TextCounter {
         Self {
             segmenter: WordSegmenter::new_auto(WordBreakInvariantOptions::default()),
             cache: HashMap::new(),
+            counted: None,
             total: TextCounts::default(),
             paragraphs_counted: 0,
         }
@@ -80,24 +82,30 @@ impl TextCounter {
             self.cache.retain(|id, _| document.node(*id).is_some());
         }
         self.total = self.count_blocks(document.blocks());
+        self.counted = Some(document.clone());
         self.total
     }
 
     pub fn follow(&mut self, document: &Document, transaction: &Transaction) -> TextCounts {
-        let changed: Option<Vec<&Arc<Node>>> = touched_blocks(transaction).and_then(|ids| {
-            ids.into_iter()
-                .map(|id| document.node(id).filter(|_| self.cache.contains_key(&id)))
-                .collect()
-        });
-        let Some(changed) = changed else {
+        let Some(before) = self.counted.replace(document.clone()) else {
             return self.count(document);
         };
-        for block in changed {
-            let old = self.cache.get(&block.id).map(|entry| entry.counts);
-            let new = self.cached(block);
-            self.total = self.total.exchanged(old.unwrap_or_default(), new);
+        for id in Touched::by(transaction).nodes {
+            let old = self.counts_in(&before, id);
+            let new = self.counts_in(document, id);
+            self.total = self.total.exchanged(old, new);
+            if document.node(id).is_none() {
+                self.cache.remove(&id);
+            }
         }
         self.total
+    }
+
+    fn counts_in(&mut self, document: &Document, id: Id) -> TextCounts {
+        document
+            .node(id)
+            .map(|node| self.cached(node))
+            .unwrap_or_default()
     }
 
     pub fn count_blocks<'d>(
@@ -165,7 +173,7 @@ impl TextCounter {
 #[cfg(test)]
 mod tests {
     use super::{TextCounter, TextCounts};
-    use crate::sample::{at, change_of, document_from, document_of, paragraph, with_text};
+    use crate::sample::{at, document_from, document_of, paragraph, rewritten, with_text};
     use scribe_core::Selection;
 
     fn counts(words: usize, characters: usize, paragraphs: usize) -> TextCounts {
@@ -213,15 +221,15 @@ mod tests {
     #[test]
     fn following_an_edit_gives_the_same_counts_as_counting_afresh() {
         let mut counter = TextCounter::default();
-        let mut nodes = vec![paragraph("one"), paragraph("two words"), paragraph("three")];
-        counter.count(&document_from(nodes.clone()));
+        let mut document = document_of(&["one", "two words", "three"]);
+        counter.count(&document);
         for text in ["two more words", "", "x"] {
-            nodes[1] = with_text(&nodes[1], text);
-            let document = document_from(nodes.clone());
+            let (after, change) = rewritten(&document, 1, text);
             assert_eq!(
-                counter.follow(&document, &change_of(&nodes[1])),
-                TextCounter::default().count(&document)
+                counter.follow(&after, &change),
+                TextCounter::default().count(&after)
             );
+            document = after;
         }
         assert_eq!(counter.paragraphs_counted(), 5);
     }

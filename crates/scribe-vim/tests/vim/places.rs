@@ -1,5 +1,5 @@
 use crate::host::{TestHost, check, run};
-use scribe_core::Id;
+use scribe_core::{Id, Selection, edit};
 use scribe_vim::Engine;
 
 #[test]
@@ -50,4 +50,36 @@ fn a_place_left_by_the_application_is_a_jump() {
     engine.remember_place(&mut host);
     host.go_to(1, 2);
     assert_eq!(run(&mut host, &mut engine, "``"), "|one\ntwo");
+}
+
+#[test]
+fn places_follow_edits_made_outside_vim() {
+    let mut host = TestHost::new("one t|wo\nthree");
+    let mut engine = Engine::default();
+    run(&mut host, &mut engine, "maG");
+    let start = Selection::at(host.at(0, 0));
+    host.edit(&mut engine, |document| {
+        edit::insert_text(document, start, "new ")
+    });
+    assert_eq!(run(&mut host, &mut engine, "`a"), "new one t|wo\nthree");
+    assert_eq!(run(&mut host, &mut engine, "uG`a"), "one t|wo\nthree");
+    assert_eq!(
+        run(&mut host, &mut engine, "<C-r>gg0`a"),
+        "new one t|wo\nthree"
+    );
+}
+
+#[test]
+fn the_last_visual_selection_follows_edits() {
+    let mut host = TestHost::new("one\ntwo\n|three\nfour");
+    let mut engine = Engine::default();
+    run(&mut host, &mut engine, "V:<Esc>gg");
+    let start = Selection::at(host.at(0, 0));
+    host.edit(&mut engine, |document| {
+        edit::insert_text(document, start, "a\nb\n")
+    });
+    assert_eq!(
+        run(&mut host, &mut engine, ":'<<CR>"),
+        "a\nb\none\ntwo\n|three\nfour"
+    );
 }

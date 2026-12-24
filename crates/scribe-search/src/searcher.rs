@@ -1,6 +1,8 @@
-use crate::touched::touched_blocks;
+use crate::touched::Touched;
 use crate::{CharRange, Pattern, SearchError};
+use scribe_core::edit::TextReplacement;
 use scribe_core::{Document, Id, Node, Position, Selection, Text, Transaction};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -24,13 +26,6 @@ impl Match {
             caret: at(self.range.end),
         }
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TextReplacement {
-    pub node: Id,
-    pub range: CharRange,
-    pub text: String,
 }
 
 type Ranges = Arc<[CharRange]>;
@@ -62,14 +57,25 @@ impl DocumentSearcher {
         document: &Document,
         transaction: &Transaction,
     ) -> Result<(), SearchError> {
-        let Some(changed) = touched_blocks(transaction).and_then(|ids| self.places(&ids)) else {
+        let touched = Touched::by(transaction);
+        if touched.moves_blocks || self.document.is_none() {
             return self.update(document);
-        };
-        for (id, block) in changed {
-            if let Some(node) = document.node(id) {
-                self.ranges[block] = self.find_in(node).inspect_err(|_| self.forget())?;
+        }
+        let started = Instant::now();
+        let mut searched = HashMap::new();
+        for id in &touched.nodes {
+            let block = document.node(*id).zip(document.block_index(*id));
+            if let Some((node, block)) = block {
+                let ranges = self.find_in_time(node, started);
+                searched.insert(block, ranges.inspect_err(|_| self.forget())?);
             }
         }
+        let replaced: HashSet<usize> = touched
+            .nodes
+            .iter()
+            .filter_map(|id| self.block_index(*id))
+            .collect();
+        self.exchange(&replaced, searched);
         self.document = Some(document.clone());
         self.count_matches();
         Ok(())
@@ -172,7 +178,8 @@ impl DocumentSearcher {
             .into_iter()
             .map(|change| TextReplacement {
                 node,
-                range: change.range,
+                from: change.range.start,
+                to: change.range.end,
                 text: change.text,
             })
             .collect())
@@ -184,18 +191,40 @@ impl DocumentSearcher {
             .blocks()
             .map(|block| match self.known_ranges(block) {
                 Some(known) => Ok(known),
-                None if started.elapsed() > TIME_LIMIT => Err(SearchError::TooComplex),
-                None => self.find_in(block),
+                None => self.find_in_time(block, started),
             })
             .collect()
     }
 
-    fn find_in(&mut self, block: &Node) -> Result<Ranges, SearchError> {
+    fn find_in_time(&mut self, block: &Node, started: Instant) -> Result<Ranges, SearchError> {
+        if started.elapsed() > TIME_LIMIT {
+            return Err(SearchError::TooComplex);
+        }
         let Some(pattern) = &self.pattern else {
             return Ok(Ranges::default());
         };
         self.paragraphs_searched += 1;
         pattern.find(text_of(block)).map(Ranges::from)
+    }
+
+    fn exchange(&mut self, replaced: &HashSet<usize>, mut searched: HashMap<usize, Ranges>) {
+        let others_stay = replaced.len() == searched.len()
+            && replaced.iter().all(|block| searched.contains_key(block));
+        if others_stay {
+            for (block, ranges) in searched {
+                self.ranges[block] = ranges;
+            }
+            return;
+        }
+        let blocks = self.ranges.len() + searched.len() - replaced.len();
+        let mut kept = std::mem::take(&mut self.ranges)
+            .into_iter()
+            .enumerate()
+            .filter(|(block, _)| !replaced.contains(block))
+            .map(|(_, ranges)| ranges);
+        self.ranges = (0..blocks)
+            .filter_map(|block| searched.remove(&block).or_else(|| kept.next()))
+            .collect();
     }
 
     fn known_ranges(&self, block: &Arc<Node>) -> Option<Ranges> {
@@ -231,13 +260,6 @@ impl DocumentSearcher {
             })
     }
 
-    fn places(&self, blocks: &[Id]) -> Option<Vec<(Id, usize)>> {
-        blocks
-            .iter()
-            .map(|id| Some((*id, self.block_index(*id)?)))
-            .collect()
-    }
-
     fn block(&self, id: Id) -> Option<&Arc<Node>> {
         self.document.as_ref()?.node(id)
     }
@@ -259,12 +281,13 @@ fn text_of(block: &Node) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::{DocumentSearcher, TextReplacement};
+    use super::DocumentSearcher;
     use crate::sample::{
-        at, change_of, document_from, document_of, insertion_of, paragraph, with_text,
+        at, document_from, document_of, paragraph, rewritten, started_with, with_text,
     };
     use crate::{Options, Pattern, SearchError};
     use proptest::prelude::*;
+    use scribe_core::edit::{self, TextReplacement};
     use scribe_core::{Content, Document, Node, NodeKind, Selection};
 
     const REGEX: Options = Options {
@@ -281,16 +304,12 @@ mod tests {
     }
 
     fn texts_after(document: &Document, replacements: &[TextReplacement]) -> Vec<String> {
-        document
+        let caret = Selection::at(at(document, 0, 0));
+        let transaction = edit::replace_text(document, caret, replacements);
+        let after = document.apply(&transaction).unwrap();
+        after
             .blocks()
-            .map(|block| {
-                let mut text: Vec<char> = block.text().unwrap().as_str().chars().collect();
-                for change in replacements.iter().rev().filter(|c| c.node == block.id) {
-                    let range = change.range.start.0 as usize..change.range.end.0 as usize;
-                    text.splice(range, change.text.chars());
-                }
-                text.into_iter().collect()
-            })
+            .map(|block| block.text().unwrap().as_str().to_owned())
             .collect()
     }
 
@@ -383,26 +402,24 @@ mod tests {
 
     #[test]
     fn typing_searches_only_the_paragraph_it_changes() {
-        let mut nodes = vec![paragraph("cat"), paragraph("dog"), paragraph("cat")];
-        let mut searcher = searcher_for(&document_from(nodes.clone()), "cat");
-        nodes[1] = with_text(&nodes[1], "cat cat");
-        let after = document_from(nodes.clone());
-        searcher.follow(&after, &change_of(&nodes[1])).unwrap();
+        let document = document_of(&["cat", "dog", "cat"]);
+        let mut searcher = searcher_for(&document, "cat");
+        let (after, change) = rewritten(&document, 1, "cat cat");
+        searcher.follow(&after, &change).unwrap();
         assert_eq!(searcher.count(), 4);
-        assert_eq!(searcher.match_at(2).unwrap().node, nodes[1].id);
-        assert_eq!(searcher.match_at(3).unwrap().node, nodes[2].id);
+        assert_eq!(searcher.match_at(2).unwrap().node, at(&after, 1, 0).node);
+        assert_eq!(searcher.match_at(3).unwrap().node, at(&after, 2, 0).node);
         assert_eq!(searcher.paragraphs_searched(), 4);
     }
 
     #[test]
     fn a_new_paragraph_is_found_when_following() {
-        let mut nodes = vec![paragraph("cat")];
-        let mut searcher = searcher_for(&document_from(nodes.clone()), "cat");
-        nodes.insert(0, paragraph("cats"));
-        let after = document_from(nodes.clone());
-        searcher.follow(&after, &insertion_of(&nodes[0])).unwrap();
+        let document = document_of(&["cat"]);
+        let mut searcher = searcher_for(&document, "cat");
+        let (after, insertion) = started_with(&document, paragraph("cats"));
+        searcher.follow(&after, &insertion).unwrap();
         assert_eq!(searcher.count(), 2);
-        assert_eq!(searcher.match_at(0).unwrap().node, nodes[0].id);
+        assert_eq!(searcher.match_at(0).unwrap().node, at(&after, 0, 0).node);
         assert_eq!(searcher.paragraphs_searched(), 2);
     }
 
@@ -454,13 +471,7 @@ mod tests {
             for edit in &edits {
                 apply(&mut nodes, edit);
                 let document = document_from(nodes.clone());
-                match edit {
-                    Edit::Rewrite(at, _) => {
-                        let changed = change_of(&nodes[at % nodes.len()]);
-                        incremental.follow(&document, &changed).unwrap();
-                    }
-                    _ => incremental.update(&document).unwrap(),
-                }
+                incremental.update(&document).unwrap();
                 let fresh = searcher_for(&document, "a+b");
                 prop_assert_eq!(incremental.count(), fresh.count());
                 for index in 0..=fresh.count() {

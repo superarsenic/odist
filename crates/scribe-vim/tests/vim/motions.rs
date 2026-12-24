@@ -261,8 +261,7 @@ fn star_and_hash_search_for_the_word_under_or_after_the_cursor() {
 
 #[test]
 fn an_empty_document_takes_no_keys() {
-    let mut host = TestHost::new("|");
-    host.document = Document::empty(Id::generate());
+    let mut host = TestHost::showing(Document::empty(Id::generate()));
     let mut engine = Engine::default();
     for key in parse_keys("wGi]]vip:1") {
         assert!(!engine.feed(&mut host, key));
