@@ -131,7 +131,7 @@ impl Touched {
 struct TouchedTable {
     id: Id,
     cells: HashSet<Id>,
-    changes_everywhere: bool,
+    keeps_its_shape: bool,
 }
 
 pub(super) fn settle_formulas(before: &Document, builder: &mut Builder) {
@@ -161,12 +161,9 @@ pub(super) fn settle_formulas(before: &Document, builder: &mut Builder) {
                 following.follow(builder, cell, touched.changed_contents.contains(&cell));
             }
         }
-        let now = builder.document();
-        let changes_its_mark =
-            |cell: &Id| before.decimal_mark_of_cell(*cell) != now.decimal_mark_of_cell(*cell);
         tables.push(TouchedTable {
             id,
-            changes_everywhere: !keeps_its_shape || cells.iter().any(changes_its_mark),
+            keeps_its_shape,
             cells,
         });
     }
@@ -176,10 +173,12 @@ pub(super) fn settle_formulas(before: &Document, builder: &mut Builder) {
         let Some(table) = document.table(touched.id) else {
             continue;
         };
-        let changed = if touched.changes_everywhere {
-            Changed::Everything
-        } else {
+        let keeps_its_mark =
+            |cell: &Id| before.decimal_mark_of_cell(*cell) == document.decimal_mark_of_cell(*cell);
+        let changed = if touched.keeps_its_shape && touched.cells.iter().all(keeps_its_mark) {
             Changed::Cells(&touched.cells)
+        } else {
+            Changed::Everything
         };
         for (cell, result) in document.changed_results(&table, &changed) {
             write_result(builder, cell, &result);

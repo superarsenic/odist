@@ -467,3 +467,18 @@ proptest! {
 fn places_have_the_names_formulas_use() {
     assert_eq!(CellPlace { row: 2, column: 27 }.name(), "AB3");
 }
+
+#[test]
+fn a_result_inside_a_cell_can_change_the_decimal_mark_around_it() {
+    let mut nodes = table_of(&[&["", ""]]);
+    let holder = nodes.iter().find(|node| node.kind == NodeKind::Cell);
+    let holder = holder.unwrap().id;
+    let mut inner = table_of(&[&["1,5", "5"]]);
+    inner[0].parent = Some(holder);
+    nodes.extend(inner);
+    let page = with_formula(&between_paragraphs(nodes), "B1", "1/2");
+    assert_eq!(page.texts()[2..5], ["1,5", "5", "0,5"]);
+    let caret = page.caret(3, 0);
+    let page = page.after(|document| edit::set_formula(document, caret, "1/2"));
+    assert_eq!(page.texts()[2..5], ["1,5", "0,5", "0.5"]);
+}
