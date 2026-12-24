@@ -2,7 +2,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Attributes(Arc<BTreeMap<String, Value>>);
 
 impl Attributes {
@@ -20,6 +20,9 @@ impl Attributes {
 
     #[must_use]
     pub fn with(&self, name: &str, value: Option<Value>) -> Self {
+        if self.get(name) == value.as_ref() {
+            return self.clone();
+        }
         let mut changed = self.clone();
         let entries = Arc::make_mut(&mut changed.0);
         match value {
