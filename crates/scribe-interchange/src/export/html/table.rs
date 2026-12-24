@@ -8,6 +8,7 @@ use scribe_core::{
 use std::fmt::Write as _;
 
 pub const HAIRLINE_WIDTH: f64 = 0.75;
+const HEADER_STYLE: &str = "text-align:start;";
 pub const HAIRLINE_COLOR: &str = "#808080";
 
 impl Source<'_> {
@@ -58,14 +59,21 @@ impl Source<'_> {
         } else {
             out.push_str("<tr>\n");
         }
+        let is_header = row < look.header_row_count();
+        let (opening, tag) = if is_header {
+            ("th scope=\"col\"", "th")
+        } else {
+            ("td", "td")
+        };
         for cell in table.cells_of_row(row) {
             if let Some(node) = document.node(cell.id) {
                 let _ = writeln!(
                     out,
-                    "<td{}{} style=\"{}\">{}</td>",
+                    "<{opening}{}{} style=\"{}{}\">{}</{tag}>",
                     span("rowspan", cell.row_span),
                     span("colspan", cell.column_span),
-                    cell_style(look, cell, node),
+                    if is_header { HEADER_STYLE } else { "" },
+                    cell_style(look, cell, node, is_header),
                     self.children_of(node)
                 );
             }
@@ -97,7 +105,7 @@ fn position_style(node: &Node, width: f64) -> String {
     }
 }
 
-fn cell_style(look: &TableLook<'_>, cell: &TableCell, node: &Node) -> String {
+fn cell_style(look: &TableLook<'_>, cell: &TableCell, node: &Node, is_header: bool) -> String {
     let mut style = String::new();
     for side in CellSide::ALL {
         let edge = match side {
@@ -113,6 +121,8 @@ fn cell_style(look: &TableLook<'_>, cell: &TableCell, node: &Node) -> String {
     let emphasis = look.emphasis_at(cell.place);
     if emphasis.contains(Look::BOLD) {
         style += "font-weight:bold;";
+    } else if is_header {
+        style += "font-weight:normal;";
     }
     if emphasis.contains(Look::ITALIC) {
         style += "font-style:italic;";

@@ -37,7 +37,6 @@ pub fn runs_of(node: &Node) -> Vec<(String, Marks)> {
         let text = rest.by_ref().take(run.length as usize);
         let marks = Marks {
             annotations: AnnotationSet::default(),
-            language: None,
             link: run.marks.link.clone().filter(|link| is_external(link)),
             ..run.marks.clone()
         };
@@ -60,8 +59,15 @@ pub fn run_html(source: &Source<'_>, text: &str, marks: &Marks) -> String {
         }
     }
     let style = own_style(marks);
-    if !style.is_empty() {
-        out = format!("<span style=\"{}\">{out}</span>", escaped(&style));
+    let language = marks.language.as_deref();
+    if language.is_some() || !style.is_empty() {
+        let language = language.map(|language| format!(" lang=\"{}\"", escaped(language)));
+        let style = if style.is_empty() {
+            style
+        } else {
+            format!(" style=\"{}\"", escaped(&style))
+        };
+        out = format!("<span{}{style}>{out}</span>", language.unwrap_or_default());
     }
     if let Some(style) = marks.style {
         out = with_character_style(source, out, style);

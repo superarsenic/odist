@@ -87,6 +87,48 @@ fn looks_sizes_and_colors_are_written() {
 }
 
 #[test]
+fn languages_are_written() {
+    let japanese = Marks {
+        language: Some("ja\"".into()),
+        ..Marks::default()
+    };
+    let red = Marks {
+        color: Some(ColorChoice::Named(NamedColor::Red)),
+        ..japanese.clone()
+    };
+    let node = runs(&[("a", Marks::default()), ("b", japanese), ("c", red)]);
+    holds(
+        &html(vec![node]),
+        &[
+            ">a<span lang=\"ja&quot;\">b</span>",
+            "<span lang=\"ja&quot;\" style=\"color:#c62828;\">c</span></p>",
+        ],
+    );
+}
+
+#[test]
+fn header_cells_are_marked_and_keep_their_look() {
+    let row = |text| vec![cell(text)];
+    let mut nodes = table(vec![row("head"), row("body")]);
+    nodes[1] = with(nodes[1].clone(), attribute::HEADER, "true");
+    let written = html(nodes.clone());
+    holds(
+        &written,
+        &[
+            "<th scope=\"col\" style=\"text-align:start;",
+            "font-weight:normal;",
+            ">head</p>\n</th>",
+            ">body</p>\n</td>",
+        ],
+    );
+    assert_eq!(written.matches("<th ").count(), 1);
+    nodes[0] = with(nodes[0].clone(), attribute::TABLE_STYLE, "plain");
+    let written = html(nodes);
+    holds(&written, &["font-weight:bold;"]);
+    assert!(!written.contains("font-weight:normal;"));
+}
+
+#[test]
 fn paragraphs_carry_their_own_spacing_and_indents() {
     assert!(!html(vec![paragraph("one")]).contains("margin-top"));
     let mut node = paragraph("one");
@@ -448,7 +490,7 @@ proptest! {
     #[test]
     fn every_document_can_be_written(document in documents()) {
         let written = exported(&document, &StyleSheet::default());
-        for tag in ["p", "ul", "ol", "li", "table", "td", "tr", "div", "blockquote", "span", "a"] {
+        for tag in ["p", "ul", "ol", "li", "table", "th", "td", "tr", "div", "blockquote", "span", "a"] {
             let opened = written.matches(&format!("<{tag} ")).count()
                 + written.matches(&format!("<{tag}>")).count();
             prop_assert_eq!(opened, written.matches(&format!("</{tag}>")).count(), "{}", tag);
