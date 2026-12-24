@@ -1,6 +1,6 @@
 use crate::{
     ApplyError, Document, EventRef, Id, Operation, Origin, Position, Selection, Text, Transaction,
-    UndoGrouping,
+    UndoGrouping, edit,
 };
 use std::sync::Arc;
 
@@ -107,6 +107,7 @@ impl History {
         if transaction.is_empty() {
             return Ok(None);
         }
+        let transaction = edit::settled(&self.document, transaction);
         let continues = self.continues_group(&transaction);
         let entry = self.record(transaction)?;
         let transaction = &entry.transaction;
@@ -215,8 +216,7 @@ impl History {
             .undo_groups
             .last()
             .and_then(|group| group.transactions.last())
-            .and_then(|transaction| transaction.operations.last())
-            .and_then(inserted_text)
+            .and_then(|transaction| transaction.operations.iter().rev().find_map(inserted_text))
             .and_then(|text| text.as_str().chars().next_back());
         let next = transaction
             .operations

@@ -1,4 +1,5 @@
 use crate::sample::{at, between, block, document_of, texts};
+use scribe_core::edit;
 use scribe_core::{Document, Look, Marks, Node, Position, Selection, Transaction};
 
 #[derive(Clone)]
@@ -56,8 +57,8 @@ impl Page {
             .collect()
     }
 
-    pub fn change(&mut self, edit: impl FnOnce(&Document) -> Transaction) -> Selection {
-        let transaction = edit(&self.document);
+    pub fn change(&mut self, change: impl FnOnce(&Document) -> Transaction) -> Selection {
+        let transaction = edit::settled(&self.document, change(&self.document));
         let changed = self.document.apply(&transaction).unwrap();
         assert_eq!(changed.validate(), Ok(()));
         let back = Transaction::new(transaction.inverted_operations().collect());
