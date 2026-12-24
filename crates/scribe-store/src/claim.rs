@@ -4,9 +4,12 @@ use std::path::Path;
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 #[cfg(unix)]
-type FileKey = (u64, u64);
+type FileIdentity = (u64, u64);
 #[cfg(not(unix))]
-type FileKey = std::path::PathBuf;
+type FileIdentity = std::path::PathBuf;
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct FileKey(FileIdentity);
 
 static OPEN_FILES: LazyLock<Mutex<HashSet<FileKey>>> = LazyLock::new(Mutex::default);
 
@@ -34,10 +37,10 @@ fn open_files() -> MutexGuard<'static, HashSet<FileKey>> {
 fn key_of(path: &Path) -> io::Result<FileKey> {
     use std::os::unix::fs::MetadataExt;
     let file = path.metadata()?;
-    Ok((file.dev(), file.ino()))
+    Ok(FileKey((file.dev(), file.ino())))
 }
 
 #[cfg(not(unix))]
 fn key_of(path: &Path) -> io::Result<FileKey> {
-    path.canonicalize()
+    path.canonicalize().map(FileKey)
 }
