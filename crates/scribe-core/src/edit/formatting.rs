@@ -2,13 +2,12 @@ use super::breaks::frame_around;
 use super::builder::Builder;
 use super::typing::typing_marks;
 use crate::{
-    Alignment, AnnotationSet, Document, Id, Look, MAX_TEXT_COLUMNS, Marks, Node, Selection,
-    StyleRef, Transaction, attribute,
+    Alignment, AnnotationSet, Document, Id, Look, MAX_INDENT, MAX_TEXT_COLUMNS, Marks, Node,
+    Selection, StyleRef, Transaction, attribute,
 };
 use serde_json::Value;
 
 pub const INDENT_STEP: f64 = 36.0;
-pub const MAX_INDENT: f64 = 288.0;
 
 pub fn common_marks(document: &Document, selection: Selection) -> Marks {
     if selection.is_empty() {
