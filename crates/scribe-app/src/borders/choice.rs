@@ -56,6 +56,14 @@ impl BorderChoice {
         self.pen.width
     }
 
+    pub fn shown_width(&self) -> Option<f64> {
+        if self.look.kind == Some(LineKind::NoLine) {
+            Some(self.pen.width)
+        } else {
+            self.look.width
+        }
+    }
+
     pub fn shown_kind(&self) -> Option<LineKind> {
         self.look.kind
     }
@@ -231,6 +239,7 @@ mod tests {
         choice.see(SharedLook::of([BorderLine::NO_LINE]));
         assert_eq!(choice.shown_kind(), Some(LineKind::NoLine));
         assert_eq!(choice.shown_color(), Some(Some(RED)));
+        assert_eq!(choice.shown_width(), Some(1.0));
         let edit = choice.act(BorderAction::Choose(Edges::TOP));
         assert_eq!(edit.pen, solid(1.0, Some(RED)));
         assert_eq!(choice.act(BorderAction::EraseAll).edges, Edges::ALL);
@@ -247,6 +256,9 @@ mod tests {
         assert_eq!(choice.act(BorderAction::Choose(Edges::LEFT)).pen, double);
         choice.see(SharedLook::of([double, solid(2.0, None)]));
         assert_eq!((choice.shown_kind(), choice.shown_color()), (None, None));
+        assert_eq!(choice.shown_width(), Some(2.0));
+        choice.see(SharedLook::of([double, solid(1.0, None)]));
+        assert_eq!(choice.shown_width(), None);
         assert_eq!(choice.act(BorderAction::Choose(Edges::LEFT)).pen, double);
     }
 
