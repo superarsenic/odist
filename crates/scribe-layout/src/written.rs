@@ -91,6 +91,10 @@ impl WrittenParagraph {
         self.space_before
     }
 
+    pub fn space_after(&self) -> f32 {
+        self.space_after
+    }
+
     pub fn height(&self) -> f32 {
         self.space_before + self.layout.height() + self.space_after
     }
@@ -121,15 +125,52 @@ impl WrittenParagraph {
     }
 }
 
-pub(crate) fn estimated_height(styles: &ResolvedStyles, node: &Node, available: f32) -> f32 {
-    let look = &*styles.paragraph_of(node);
-    let size = layout_units(look.font_size);
-    let written = node.text_length() as f32 * size * AVERAGE_ADVANCE;
-    let lines = (written / Column::of(look, available).width)
-        .ceil()
-        .max(1.0);
-    let line = line_spacing(look).line_height(size * NATURAL_LINE);
-    layout_units(look.space_before) + lines * line + layout_units(look.space_after)
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Shape {
+    pub(crate) own_columns: Option<u8>,
+    pub(crate) starts_page: bool,
+    pub(crate) keeps_with_next: bool,
+    pub(crate) width: f32,
+    pub(crate) space_before: f32,
+    pub(crate) space_after: f32,
+    pub(crate) lines: usize,
+    pub(crate) line_height: f32,
+}
+
+impl Shape {
+    pub(crate) fn of(
+        styles: &ResolvedStyles,
+        node: &Node,
+        width_of: impl Fn(Option<u8>) -> f32,
+    ) -> Self {
+        if node.is_container() {
+            let own_columns = node.columns();
+            return Self {
+                own_columns,
+                width: width_of(own_columns),
+                ..Self::default()
+            };
+        }
+        let look = &*styles.paragraph_of(node);
+        let own_columns = Some(look.columns).filter(|&columns| columns > 0);
+        let width = width_of(own_columns);
+        let size = layout_units(look.font_size);
+        let written = node.text_length() as f32 * size * AVERAGE_ADVANCE;
+        Self {
+            own_columns,
+            starts_page: look.starts_page,
+            keeps_with_next: look.keep_with_next,
+            width,
+            space_before: layout_units(look.space_before),
+            space_after: layout_units(look.space_after),
+            lines: (written / Column::of(look, width).width).ceil().max(1.0) as usize,
+            line_height: line_spacing(look).line_height(size * NATURAL_LINE),
+        }
+    }
+
+    pub(crate) fn estimated_height(&self) -> f32 {
+        self.space_before + self.lines as f32 * self.line_height + self.space_after
+    }
 }
 
 struct Column {

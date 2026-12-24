@@ -22,7 +22,8 @@ pub enum Movement {
 
 impl DocumentLayout {
     pub fn caret_x(&mut self, position: Position) -> Option<f32> {
-        self.caret_rectangle(position).map(|caret| caret.x)
+        let left = self.paragraph(position.node)?.left();
+        Some(left + self.caret_in_text(position)?.x)
     }
 
     pub fn line_of(&mut self, position: Position) -> Option<(Position, Position)> {
@@ -167,8 +168,10 @@ impl DocumentLayout {
         let page = (self.view_height() as f32 - caret.height).max(caret.height);
         let middle = caret.y + caret.height / 2.0;
         let y = if down { middle + page } else { middle - page };
+        let line = self.line_of_caret(from)?;
+        let column = self.line_place(from.node, line)?.x;
         self.hit_test(Point {
-            x: x.unwrap_or(caret.x),
+            x: x.map_or(caret.x, |x| column + x),
             y,
         })
     }

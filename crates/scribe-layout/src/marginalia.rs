@@ -1,0 +1,202 @@
+use crate::document_layout::DocumentLayout;
+use crate::units::layout_units;
+use scribe_core::{Id, PageNumberPosition, ParagraphBreak, ResolvedStyles, StyleRef};
+use scribe_scene::Rectangle;
+use scribe_text::{LayoutStyle, ParagraphLayout, Typesetter};
+use std::collections::HashMap;
+use std::sync::Arc;
+
+const PAGE_NUMBER_SIZE: f32 = 0.85;
+const BREAK_LABEL_SIZE: f32 = 0.7;
+const PAGE_MARK_DISTANCE: f32 = 6.0;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BreakLabels {
+    pub page: Arc<str>,
+    pub section: Arc<str>,
+    pub section_on_new_page: Arc<str>,
+    pub page_from_style: Arc<str>,
+}
+
+impl Default for BreakLabels {
+    fn default() -> Self {
+        Self {
+            page: "Page break".into(),
+            section: "Section break".into(),
+            section_on_new_page: "Section break, new page".into(),
+            page_from_style: "Page break from the style".into(),
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Marginalia {
+    pub(crate) labels: BreakLabels,
+    numbers: HashMap<u32, Arc<ParagraphLayout>>,
+    written_labels: HashMap<Arc<str>, Arc<ParagraphLayout>>,
+}
+
+impl Marginalia {
+    pub(crate) fn forget(&mut self) {
+        self.numbers.clear();
+        self.written_labels.clear();
+    }
+
+    pub(crate) fn number(&self, page: u32) -> Option<&Arc<ParagraphLayout>> {
+        self.numbers.get(&page)
+    }
+
+    fn label(&self, text: &str) -> Option<&Arc<ParagraphLayout>> {
+        self.written_labels.get(text)
+    }
+
+    fn text_of(&self, kind: ParagraphBreak, is_from_style: bool) -> &Arc<str> {
+        match kind {
+            _ if is_from_style => &self.labels.page_from_style,
+            ParagraphBreak::Page => &self.labels.page,
+            ParagraphBreak::Section => &self.labels.section,
+            ParagraphBreak::PageSection => &self.labels.section_on_new_page,
+        }
+    }
+}
+
+fn small_text(
+    typesetter: &mut Typesetter,
+    styles: &ResolvedStyles,
+    text: &str,
+    share: f32,
+) -> Arc<ParagraphLayout> {
+    let body = styles.paragraph(StyleRef::Body);
+    let style = LayoutStyle {
+        size: layout_units(body.font_size) * share,
+        family: body.font_family.clone(),
+        ..LayoutStyle::default()
+    };
+    Arc::new(typesetter.lay_out(text, &style, &[], None))
+}
+
+pub(crate) struct BreakMark {
+    pub(crate) left: f32,
+    pub(crate) right: f32,
+    pub(crate) middle: f64,
+    pub(crate) label: Option<Arc<ParagraphLayout>>,
+}
+
+impl DocumentLayout {
+    pub(crate) fn prepare_marginalia(&mut self) {
+        let pages = self.visible_pages();
+        let marginalia = &mut self.marginalia;
+        marginalia.numbers.retain(|page, _| pages.contains(page));
+        for page in pages {
+            let text = self
+                .sheet
+                .paper()
+                .and_then(|paper| paper.setup().page_number(paper.pages_before + page));
+            if let Some(text) = text {
+                marginalia.numbers.entry(page).or_insert_with(|| {
+                    let styles = &self.settings.styles;
+                    small_text(&mut self.typesetter, styles, &text, PAGE_NUMBER_SIZE)
+                });
+            }
+        }
+        for item in self.visible_items() {
+            let Some(text) = self.break_text(item).cloned() else {
+                continue;
+            };
+            let styles = &self.settings.styles;
+            let typesetter = &mut self.typesetter;
+            let labels = &mut self.marginalia.written_labels;
+            labels
+                .entry(text)
+                .or_insert_with_key(|text| small_text(typesetter, styles, text, BREAK_LABEL_SIZE));
+        }
+    }
+
+    pub fn page_number_area(&self, page: u32) -> Option<Rectangle> {
+        let paper = self.sheet.paper()?;
+        let line = self.marginalia.number(page)?.lines().first()?;
+        let sheet = self.page_area(page)?;
+        let position = paper.setup().page_number_position;
+        let band = if position.is_at_the_top() {
+            paper.margin_top
+        } else {
+            paper.margin_bottom
+        };
+        let band_top = if position.is_at_the_top() {
+            sheet.y
+        } else {
+            sheet.bottom() - band
+        };
+        let room = paper.column_width(1) - line.width;
+        let x = match position {
+            PageNumberPosition::TopLeft | PageNumberPosition::BottomLeft => 0.0,
+            PageNumberPosition::TopCenter | PageNumberPosition::BottomCenter => room / 2.0,
+            PageNumberPosition::TopRight | PageNumberPosition::BottomRight => room,
+        };
+        let y = band_top + (band - line.height) / 2.0;
+        Some(Rectangle::new(x, y, line.width, line.height))
+    }
+
+    fn visible_items(&self) -> Vec<Id> {
+        let items = self.blocks.items();
+        let children = items.children();
+        if let Some(flow) = self.blocks.flow() {
+            let on_pages = self.visible_pages().flat_map(|page| flow.on_page(page));
+            let mut indexes: Vec<usize> = on_pages.map(|(index, _, _)| index).collect();
+            indexes.dedup();
+            return indexes.into_iter().map(|index| children[index]).collect();
+        }
+        let top = self.top - self.sheet.top_margin();
+        let first = items.index_at(top).unwrap_or(0);
+        (first..items.len())
+            .take_while(|&index| items.top(index) < top + self.view_height)
+            .map(|index| children[index])
+            .collect()
+    }
+
+    fn break_text(&self, item: Id) -> Option<&Arc<str>> {
+        let kind = self.blocks.break_before(item)?;
+        let is_from_style = self.blocks.node(item)?.own_break().is_none();
+        let is_labelled = self.sheet.paper().is_none() || kind.starts_page();
+        is_labelled.then(|| self.marginalia.text_of(kind, is_from_style))
+    }
+
+    pub(crate) fn visible_breaks(&self) -> Vec<BreakMark> {
+        self.visible_items()
+            .into_iter()
+            .filter_map(|item| self.break_mark(item))
+            .collect()
+    }
+
+    fn break_mark(&self, item: Id) -> Option<BreakMark> {
+        let kind = self.blocks.break_before(item)?;
+        let text = self.break_text(item);
+        let label = text.and_then(|text| self.marginalia.label(text)).cloned();
+        let (left, middle) = self.place_of_break(item, kind)?;
+        Some(BreakMark {
+            left,
+            right: left + self.blocks.width_of(item),
+            middle,
+            label,
+        })
+    }
+
+    fn place_of_break(&self, item: Id, kind: ParagraphBreak) -> Option<(f32, f64)> {
+        let (Some(paper), Some(flow)) = (self.sheet.paper(), self.blocks.flow()) else {
+            let top = self.sheet.top_margin() + self.blocks.top_of(item)?;
+            return Some((0.0, top + f64::from(self.blocks.above(item)) / 2.0));
+        };
+        let index = self.blocks.item_index(item, usize::MAX)?;
+        let item = flow.items().get(index)?;
+        let leaf = item.leaves.first()?;
+        let first = leaf.fragments.first()?;
+        let above_text = if kind.starts_page() {
+            -PAGE_MARK_DISTANCE
+        } else {
+            (first.y - leaf.before).max(first.row_top)
+        };
+        let left = f32::from(first.column) * paper.column_stride(first.columns);
+        let top = paper.text_top(item.page_of(first));
+        Some((left, top + f64::from(above_text)))
+    }
+}

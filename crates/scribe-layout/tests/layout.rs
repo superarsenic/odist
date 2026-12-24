@@ -228,8 +228,12 @@ fn results_for_text_that_has_changed_since_are_dropped() {
     let pool = Waiting::default();
     let mut layout = lay_out(&document);
     layout.continue_in_background(&pool, &no_wake());
-    let changed = at(&document, 60, 0);
-    type_at(&mut layout, changed, "Changed. ");
+    let many = Selection {
+        anchor: at(&document, 40, 0),
+        caret: at(&document, 80, 1),
+    };
+    let bold = edit::toggle_look(&document, many, Look::BOLD);
+    apply(&mut layout, &bold);
     pool.finish();
     assert!(!layout.take_finished().finished);
     finish(&mut layout);
