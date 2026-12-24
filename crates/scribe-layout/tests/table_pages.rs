@@ -557,7 +557,7 @@ fn opening_a_table_reads_every_cell_a_few_times_at_most() {
 const JOINED_ROWS: usize = 400;
 const JOINED_COLUMNS: usize = 6;
 
-fn joined_rows() -> Document {
+fn joined_rows() -> Vec<Node> {
     let name = |row: usize, column: usize| format!("{row}-{column}");
     let cells = |row: usize| {
         let first = usize::from(row > 0);
@@ -566,13 +566,13 @@ fn joined_rows() -> Document {
     };
     let mut rows: Vec<Vec<NewCell>> = (0..JOINED_ROWS).map(cells).collect();
     rows[0][0].attributes = vec![(attribute::ROW_SPAN, "400")];
-    between(table_nodes(None, rows))
+    table_nodes(None, rows)
 }
 
 #[test]
 fn a_frame_visits_only_the_visible_cells_of_joined_rows() {
     for sheet in [Sheet::endless(600.0), Sheet::pages(&PageSetup::default())] {
-        let mut layout = lay_out_on(&joined_rows(), sheet);
+        let mut layout = lay_out_on(&between(joined_rows()), sheet);
         finish(&mut layout);
         layout.set_view_height(500.0);
         for text in ["1-1", "200-1", "399-1"] {
@@ -594,7 +594,7 @@ fn a_frame_visits_only_the_visible_cells_of_joined_rows() {
 
 #[test]
 fn a_letter_in_joined_rows_places_only_its_own_row() {
-    let mut layout = on_pages(&joined_rows());
+    let mut layout = on_pages(&between(joined_rows()));
     for (row, text) in [(0, "0-3"), (200, "200-1"), (399, "399-5")] {
         let document = layout.document().clone();
         let place = at(&document, block_of(&document, text), 0);
@@ -654,4 +654,104 @@ fn a_boxed_table_follows_the_columns_of_the_page() {
         assert_found(&mut layout, &format!("{row}b"), 0);
     }
     assert!(rows_in.iter().all(|&rows| rows > 5));
+}
+
+#[test]
+fn balancing_columns_places_only_the_joined_rows_of_the_last_page() {
+    let mut nodes = joined_rows();
+    nodes.push(with(plain("after"), attribute::COLUMNS, 1));
+    let mut layout = in_columns(&document_of(nodes), 2);
+    for text in ["0-3", "200-1", "399-5"] {
+        let placed = layout.cells_placed();
+        type_at(&mut layout, text, "i");
+        let placed = layout.cells_placed() - placed;
+        let every_cell = (JOINED_ROWS * JOINED_COLUMNS) as u64;
+        assert!((1..every_cell).contains(&placed), "{text}: {placed} placed");
+    }
+}
+
+fn above_one_column(mut nodes: Vec<Node>) -> DocumentLayout {
+    nodes.push(with(plain("after"), attribute::COLUMNS, 1));
+    in_columns(&document_of(nodes), 2)
+}
+
+#[test]
+fn joined_rows_are_balanced_like_separate_ones() {
+    let row = |row: usize| vec![format!("{row}-0"), format!("{row}-1")];
+    let table = |joins: bool| {
+        let rows = (0..75).map(|index| {
+            let texts = row(index).into_iter();
+            let mut cells: Vec<NewCell> = texts.map(|text| NewCell::from(text.as_str())).collect();
+            if joins && index == 0 {
+                cells[1].attributes = vec![(attribute::ROW_SPAN, "75")];
+            } else if joins {
+                cells.remove(1);
+            }
+            cells
+        });
+        table_nodes(None, rows.collect())
+    };
+    let mut joined = above_one_column(table(true));
+    let mut separate = above_one_column(table(false));
+    for index in 0..75 {
+        let text = format!("{index}-0");
+        let (one, other) = (areas(&joined, &text), areas(&separate, &text));
+        assert_eq!((one.len(), other.len()), (1, 1));
+        assert_eq!(one[0].x, other[0].x);
+        assert_near(one[0].y.into(), other[0].y.into(), 0.5);
+        assert_near(one[0].height.into(), other[0].height.into(), 0.5);
+    }
+    let [one, other] = [&mut joined, &mut separate].map(|layout| caret(layout, "after", 0));
+    assert_near(one.y.into(), other.y.into(), 0.5);
+    assert_eq!(page_of(&mut joined, "after"), 1);
+}
+
+#[test]
+fn a_tall_merged_cell_stays_above_the_text_below_its_columns() {
+    let tall = story(85);
+    let mut rows = named_rows(10);
+    rows[0][0] = NewCell {
+        text: tall.clone(),
+        attributes: vec![(attribute::ROW_SPAN, "10")],
+    };
+    for row in &mut rows[1..] {
+        row.remove(0);
+    }
+    let mut layout = above_one_column(table_nodes(None, rows));
+    let after = caret(&mut layout, "after", 0);
+    assert_eq!(page_of(&mut layout, "after"), 1);
+    let parts = areas(&layout, &tall);
+    assert_eq!(parts.len(), 4);
+    let difference = parts[2].height - parts[3].height;
+    assert!((0.0..60.0).contains(&difference), "{difference}");
+    for offset in (0..tall.chars().count() as u32).step_by(8) {
+        let line = caret(&mut layout, &tall, offset);
+        assert!(line.bottom() <= after.y);
+        assert!(parts.iter().any(|part| holds(*part, line)));
+    }
+}
+
+#[test]
+fn rows_below_a_high_empty_one_stay_above_the_text_below_their_columns() {
+    let mut rows = named_rows(20);
+    rows[0][0].attributes = vec![(attribute::ROW_SPAN, "20")];
+    for row in &mut rows[1..] {
+        row.remove(0);
+    }
+    let mut table = with_row(table_nodes(None, rows), 1, attribute::ROW_BREAKS);
+    let mut of_rows = table.iter_mut().filter(|node| node.kind == NodeKind::Row);
+    let high = of_rows.nth(1).unwrap();
+    *high = with(high.clone(), attribute::ROW_HEIGHT, 1_000);
+    let mut nodes = vec![plain(&story(25))];
+    nodes.extend(table);
+    let mut layout = above_one_column(nodes);
+    assert_eq!(page_of(&mut layout, "1b"), 0);
+    assert_eq!(page_of(&mut layout, "2b"), 1);
+    let after = caret(&mut layout, "after", 0);
+    let last = areas(&layout, "19b")[0];
+    assert!(last.x > areas(&layout, "2b")[0].x);
+    for row in 2..20 {
+        let area = areas(&layout, &format!("{row}b"))[0];
+        assert!(area.bottom() <= after.y);
+    }
 }

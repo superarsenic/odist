@@ -1,4 +1,5 @@
 use crate::document_layout::DocumentLayout;
+use crate::written::WrittenParagraph;
 use scribe_core::{CharOffset, Id, Position, Selection};
 use scribe_scene::{Point, Rectangle};
 use scribe_text::CaretRect;
@@ -112,8 +113,9 @@ impl DocumentLayout {
             .written(anchor.node)
             .map_or((0, 0.0), |written| {
                 let layout = written.layout();
-                let line = layout.line_at(anchor.offset.min(layout.len()));
-                (line, layout.lines()[line].top)
+                let offset = anchor.offset.min(layout.len());
+                let line = layout.line_at(offset);
+                (line, height_in(written, offset, line))
             });
         let text_top = self.line_place(anchor.node, line)?.text_top;
         Some(text_top + f64::from(line_top) + anchor.distance)
@@ -135,6 +137,9 @@ impl DocumentLayout {
                 distance: top - block,
             });
         };
+        if written.turned().is_some() {
+            return Some(anchor_in_turned(written, node, top - block));
+        }
         let inside = (top - block) as f32;
         let lines = written.layout().lines();
         let reached = lines.partition_point(|line| line.bottom() <= inside);
@@ -153,6 +158,16 @@ impl DocumentLayout {
         let mut nearest = None;
         for page in from_page..flow.page_count() {
             for piece in self.things_on_pages(page..=page).own.pieces {
+                let written = self.blocks.written(piece.id);
+                let turned = written.and_then(|written| Some((written, written.turned()?)));
+                if let Some((written, turned)) = turned {
+                    let distance = top - piece.text_top;
+                    nearest = Some(anchor_in_turned(written, piece.id, distance));
+                    if distance < f64::from(turned.length()) {
+                        return nearest;
+                    }
+                    continue;
+                }
                 let Some(tops) = self.blocks.lines_of(piece.id) else {
                     continue;
                 };
@@ -160,7 +175,6 @@ impl DocumentLayout {
                 let lines = piece.lines;
                 let reached = lines.clone().find(|line| at(line + 1) > top);
                 let line = reached.unwrap_or(lines.end.max(1) - 1);
-                let written = self.blocks.written(piece.id);
                 let shown = written.and_then(|written| written.layout().lines().get(line));
                 let line_top = f64::from(shown.map_or(0.0, |line| line.top));
                 nearest = Some(Anchor {
@@ -195,17 +209,21 @@ impl DocumentLayout {
     }
 
     pub fn caret_rectangle(&mut self, position: Position) -> Option<Rectangle> {
-        self.paragraph(position.node)?;
-        let left = self.text_left(position.node);
+        let written = self.paragraph(position.node)?;
         let caret = self.caret_in_text(position)?;
-        let place = self.line_place(position.node, self.line_of_caret(position)?)?;
-        let top = place.text_top - self.top;
-        Some(Rectangle::new(
-            place.x + left + caret.x,
-            top as f32 + caret.top,
+        let inside = written.place(Rectangle::new(
+            caret.x,
+            caret.top,
             CARET_WIDTH,
             caret.height,
-        ))
+        ));
+        let place = self.line_place(position.node, self.line_of_caret(position)?)?;
+        let top = place.text_top - self.top;
+        Some(Rectangle {
+            x: place.x + self.blocks.left_of(position.node) + inside.x,
+            y: top as f32 + inside.y,
+            ..inside
+        })
     }
 
     pub fn hit_test(&mut self, point: Point) -> Option<Position> {
@@ -222,10 +240,10 @@ impl DocumentLayout {
             self.paragraph(node)?;
         };
         let written = self.blocks.written(node)?;
-        let inside = Point {
-            x: point.x - self.text_left(node),
+        let inside = written.locate(Point {
+            x: point.x - self.blocks.left_of(node),
             y: (y - self.line_place(node, 0)?.text_top) as f32,
-        };
+        });
         let shown = written.layout().hit_test(inside);
         Some(Position {
             node,
@@ -254,5 +272,24 @@ impl DocumentLayout {
                     })
             })
             .collect()
+    }
+}
+
+fn height_in(written: &WrittenParagraph, offset: CharOffset, line: usize) -> f32 {
+    let layout = written.layout();
+    if written.turned().is_none() {
+        return layout.lines()[line].top;
+    }
+    let caret = layout.caret(offset);
+    let area = Rectangle::new(caret.x, caret.top, CARET_WIDTH, caret.height);
+    written.place(area).y
+}
+
+fn anchor_in_turned(written: &WrittenParagraph, node: Id, distance: f64) -> Anchor {
+    let offset = CharOffset(0);
+    Anchor {
+        node,
+        offset,
+        distance: distance - f64::from(height_in(written, offset, 0)),
     }
 }

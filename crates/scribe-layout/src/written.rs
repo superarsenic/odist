@@ -1,8 +1,11 @@
+use crate::markers::Marker;
+use crate::turned::{TurnedText, Turning};
 use crate::units::layout_units;
 use scribe_core::style::{LineSpacingRule, ParagraphLook};
 use scribe_core::{
     Alignment, CharOffset, ColorChoice, Look, Marks, Node, ResolvedStyles, StyleRef,
 };
+use scribe_scene::{Point, Rectangle};
 use scribe_text::{
     LayoutStyle, LineSpacing, LineSpacingMode, ParagraphLayout, SpanStyle, StyledSpan,
     TextAlignment, Typesetter,
@@ -13,6 +16,7 @@ use std::sync::Arc;
 const TENTHS_OF_A_POINT: f64 = 10.0;
 const NARROWEST_TEXT: f32 = 8.0;
 const LARGEST_INDENT_SHARE: f32 = 0.6;
+const INDENT_PER_LEVEL: f32 = 2.0;
 const AVERAGE_ADVANCE: f32 = 0.5;
 const NATURAL_LINE: f32 = 1.36;
 
@@ -43,12 +47,14 @@ impl Insertion {
 pub(crate) struct Room {
     pub(crate) width: f32,
     pub(crate) text: Arc<Marks>,
+    pub(crate) turned: Option<Turning>,
 }
 
 impl Room {
     pub(crate) fn lays_out_like(&self, other: &Self) -> bool {
         let shape = |marks: &Marks| (marks.look, marks.size_tenths);
         self.width == other.width
+            && self.turned == other.turned
             && (Arc::ptr_eq(&self.text, &other.text)
                 || (shape(&self.text) == shape(&other.text) && self.text.font == other.text.font))
     }
@@ -76,10 +82,20 @@ pub(crate) fn text_look<'a>(
     look
 }
 
+#[derive(Clone)]
+pub(crate) struct Source<'a> {
+    pub(crate) node: &'a Node,
+    pub(crate) number: Option<u32>,
+    pub(crate) insertion: Option<Insertion>,
+    pub(crate) with_other_number: Option<Arc<WrittenParagraph>>,
+}
+
 #[derive(Debug)]
 pub struct WrittenParagraph {
-    layout: ParagraphLayout,
+    layout: Arc<ParagraphLayout>,
     left: f32,
+    marker: Option<Marker>,
+    turned: Option<TurnedText>,
     insertion: Option<Insertion>,
     paints: Vec<PaintChoice>,
 }
@@ -88,17 +104,37 @@ impl WrittenParagraph {
     pub(crate) fn new(
         typesetter: &mut Typesetter,
         styles: &ResolvedStyles,
-        node: &Node,
+        source: Source<'_>,
         room: &Room,
-        insertion: Option<Insertion>,
     ) -> Self {
+        let Source {
+            node,
+            number,
+            insertion,
+            with_other_number,
+        } = source;
         let look = &*text_look(styles, styles.paragraph_of(node), &room.text);
-        let column = Column::of(look, room.width);
+        let column = Column::of(styles, look, node, room);
+        let style = layout_style(look, &column);
+        let item = node.list().filter(|_| room.turned.is_none());
+        let marker_beside = |layout: &ParagraphLayout, typesetter: &mut Typesetter| {
+            item.and_then(|item| Marker::beside(layout, typesetter, &style, (item, number)))
+        };
+        if let Some(written) = with_other_number {
+            return Self {
+                layout: written.layout.clone(),
+                left: written.left,
+                marker: marker_beside(&written.layout, typesetter),
+                turned: None,
+                insertion: None,
+                paints: written.paints.clone(),
+            };
+        }
         let mut paints = Vec::new();
         let spans = styled_spans(styles, node, insertion.as_ref(), &mut paints);
         let layout = typesetter.lay_out(
             &shown_text(node, insertion.as_ref()),
-            &layout_style(look, &column),
+            &style,
             &spans,
             Some(column.width),
         );
@@ -107,9 +143,12 @@ impl WrittenParagraph {
         } else {
             column.start
         };
+        let marker = marker_beside(&layout, typesetter);
         Self {
-            layout,
+            layout: Arc::new(layout),
             left,
+            marker,
+            turned: None,
             insertion,
             paints,
         }
@@ -119,8 +158,47 @@ impl WrittenParagraph {
         &self.layout
     }
 
-    pub fn left(&self) -> f32 {
+    pub(crate) fn left(&self) -> f32 {
         self.left
+    }
+
+    pub(crate) fn turned(&self) -> Option<&TurnedText> {
+        self.turned.as_ref()
+    }
+
+    pub(crate) fn turn(&mut self, turned: TurnedText) {
+        self.turned = Some(turned);
+    }
+
+    pub(crate) fn unwrapped_width(&self) -> f32 {
+        let widths = self.layout.lines().iter().map(|line| line.width);
+        widths.fold(0.0, f32::max)
+    }
+
+    pub(crate) fn marker(&self) -> Option<&Marker> {
+        self.marker.as_ref()
+    }
+
+    pub(crate) fn place(&self, area: Rectangle) -> Rectangle {
+        let inside = Rectangle {
+            x: area.x + self.left,
+            ..area
+        };
+        match &self.turned {
+            Some(turned) => turned.place(inside),
+            None => inside,
+        }
+    }
+
+    pub(crate) fn locate(&self, point: Point) -> Point {
+        let inside = match &self.turned {
+            Some(turned) => turned.locate(point),
+            None => point,
+        };
+        Point {
+            x: inside.x - self.left,
+            ..inside
+        }
     }
 
     pub fn shown_offset(&self, offset: CharOffset) -> CharOffset {
@@ -158,6 +236,7 @@ pub(crate) struct Shape {
     pub(crate) space_after: f32,
     pub(crate) lines: usize,
     pub(crate) line_height: f32,
+    pub(crate) turned_length: Option<f32>,
 }
 
 impl Shape {
@@ -170,16 +249,25 @@ impl Shape {
         let look = &*text_look(styles, Cow::Borrowed(look), &room.text);
         let size = layout_units(look.font_size);
         let written = node.text_length() as f32 * size * AVERAGE_ADVANCE;
+        if let Some(turning) = &room.turned {
+            return Self {
+                lines: 1,
+                line_height: line_spacing(look).line_height(size * NATURAL_LINE),
+                turned_length: Some(turning.estimated_length(written, size)),
+                ..Self::default()
+            };
+        }
         Self {
             starts_page: look.starts_page,
             keeps_with_next: look.keep_with_next,
             is_caption: styles.built_in_base(styles.displayed(node.style)) == StyleRef::Caption,
             space_before: layout_units(look.space_before),
             space_after: layout_units(look.space_after),
-            lines: (written / Column::of(look, room.width).width)
+            lines: (written / Column::of(styles, look, node, room).width)
                 .ceil()
                 .max(1.0) as usize,
             line_height: line_spacing(look).line_height(size * NATURAL_LINE),
+            turned_length: None,
         }
     }
 
@@ -196,25 +284,45 @@ struct Column {
     start: f32,
     end: f32,
     width: f32,
+    first_line: f32,
 }
 
 impl Column {
-    fn of(look: &ParagraphLook, available: f32) -> Self {
-        let indents = [look.indent_start, look.indent_end].map(layout_units);
+    fn of(styles: &ResolvedStyles, look: &ParagraphLook, node: &Node, room: &Room) -> Self {
+        let available = room.width;
+        if room.turned.is_some() {
+            return Self {
+                start: 0.0,
+                end: 0.0,
+                width: available.max(NARROWEST_TEXT),
+                first_line: 0.0,
+            };
+        }
+        let levels = node.list().map_or(0, |item| item.level + 1);
+        let body = layout_units(styles.paragraph(StyleRef::Body).font_size);
+        let mut indents = [look.indent_start, look.indent_end].map(layout_units);
+        indents[0] += f32::from(levels) * INDENT_PER_LEVEL * body;
         let wanted: f32 = indents.iter().sum();
         let room = available * LARGEST_INDENT_SHARE;
         let share = if wanted > room { room / wanted } else { 1.0 };
         let [start, end] = indents.map(|indent| indent * share);
+        let width = (available - start - end).max(NARROWEST_TEXT);
+        let widest = (width * LARGEST_INDENT_SHARE).max(-start);
+        let first_line = if levels > 0 {
+            0.0
+        } else {
+            layout_units(look.first_line_indent).clamp(-start, widest)
+        };
         Self {
             start,
             end,
-            width: (available - start - end).max(NARROWEST_TEXT),
+            width,
+            first_line,
         }
     }
 }
 
 fn layout_style(look: &ParagraphLook, column: &Column) -> LayoutStyle {
-    let widest = (column.width * LARGEST_INDENT_SHARE).max(-column.start);
     LayoutStyle {
         size: layout_units(look.font_size),
         line_spacing: line_spacing(look),
@@ -227,7 +335,7 @@ fn layout_style(look: &ParagraphLook, column: &Column) -> LayoutStyle {
             Alignment::End => TextAlignment::End,
             Alignment::Justify => TextAlignment::Justify,
         },
-        first_line_indent: layout_units(look.first_line_indent).clamp(-column.start, widest),
+        first_line_indent: column.first_line,
     }
 }
 

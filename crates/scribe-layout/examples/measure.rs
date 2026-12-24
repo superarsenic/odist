@@ -253,8 +253,8 @@ fn edits(
             return Err(format!("{name} laid out other paragraphs than expected").into());
         }
         most_placed = most_placed.max(layout.items_placed() - placed);
-        let undo: Changes = Changes::of(&transaction);
-        layout.update(before, &undo);
+        let undo = Transaction::new(transaction.inverted_operations().collect());
+        layout.update(before, &Changes::of(&undo));
     }
     println!(
         "{name}: document {}, layout {}, frame {}, at most {most_placed} items placed",

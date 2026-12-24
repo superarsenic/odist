@@ -56,6 +56,7 @@ pub(crate) struct PlacedRow {
     pub(crate) bottom: Cursor,
     needed: f32,
     least: f32,
+    last_page: u32,
     cells: Vec<PlacedCell>,
     endings: Vec<(usize, usize)>,
 }
@@ -69,6 +70,7 @@ pub(crate) struct PlacedCell {
     pub(crate) last_row: usize,
     pub(crate) bottom: Cursor,
     pub(crate) drop: f32,
+    pub(crate) spare: f32,
     pub(crate) keys: Vec<Key>,
     pub(crate) units: Vec<Unit>,
 }
@@ -257,9 +259,12 @@ impl Split {
 
     fn place(&mut self, top: Cursor, frames: &Frames, source: &dyn RowSource) {
         if self.frames != *frames {
+            let changed_from = self.frames.first_page_unlike(frames);
             self.frames = *frames;
             for row in &mut self.rows {
-                row.top = Cursor::NOWHERE;
+                if row.last_page.max(row.bottom.row.page) >= changed_from {
+                    row.top = Cursor::NOWHERE;
+                }
             }
         }
         let is_unplaced = |(_, row): &(usize, &PlacedRow)| row.top == Cursor::NOWHERE;
@@ -300,11 +305,12 @@ impl Split {
         for (first_row, cell) in endings {
             let is_in_one_column = self.rows[first_row].top.is_in_same_column_as(bottom);
             let cell = &mut self.rows[first_row].cells[cell];
-            cell.drop = if is_in_one_column {
-                (bottom.y - cell.bottom.y).max(0.0) * cell.share_above
+            cell.spare = if is_in_one_column {
+                (bottom.y - cell.bottom.y).max(0.0)
             } else {
                 0.0
             };
+            cell.drop = cell.spare * cell.share_above;
         }
         let row = &mut self.rows[index];
         let has_moved = row.bottom != bottom;
@@ -329,6 +335,7 @@ impl PlacedRow {
             bottom: Cursor::NOWHERE,
             needed: content.needed,
             least: content.least,
+            last_page: 0,
             cells: content.cells,
             endings: Vec::new(),
         }
@@ -336,12 +343,14 @@ impl PlacedRow {
 
     fn place_cells(&mut self, top: Cursor, frames: &Frames, source: &dyn RowSource) {
         self.top = top;
+        self.last_page = top.row.page;
         for cell in &mut self.cells {
             let exit = place_all(&mut cell.units, frames, top.below(cell.above), source);
             cell.bottom = Cursor {
                 y: (exit.y + cell.below).min(exit.row.height),
                 ..exit
             };
+            self.last_page = self.last_page.max(exit.row.page);
         }
     }
 }

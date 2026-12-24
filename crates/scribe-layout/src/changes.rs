@@ -9,6 +9,7 @@ pub(crate) enum Extent {
     Known {
         nodes: BTreeSet<Id>,
         parents: BTreeSet<Option<Id>>,
+        operations: Vec<Operation>,
     },
     Unknown,
 }
@@ -18,6 +19,7 @@ impl Changes {
         Self(Extent::Known {
             nodes: BTreeSet::new(),
             parents: BTreeSet::new(),
+            operations: Vec::new(),
         })
     }
 
@@ -57,7 +59,11 @@ impl Changes {
                 | Operation::ChangeAnnotation { .. } => {}
             }
         }
-        Self(Extent::Known { nodes, parents })
+        Self(Extent::Known {
+            nodes,
+            parents,
+            operations: transaction.operations.clone(),
+        })
     }
 
     #[must_use]
@@ -67,15 +73,22 @@ impl Changes {
                 Extent::Known {
                     mut nodes,
                     mut parents,
+                    mut operations,
                 },
                 Extent::Known {
                     nodes: more_nodes,
                     parents: more_parents,
+                    operations: more_operations,
                 },
             ) => {
                 nodes.extend(more_nodes);
                 parents.extend(more_parents);
-                Self(Extent::Known { nodes, parents })
+                operations.extend(more_operations);
+                Self(Extent::Known {
+                    nodes,
+                    parents,
+                    operations,
+                })
             }
             _ => Self::unknown(),
         }

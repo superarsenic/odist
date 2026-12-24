@@ -22,9 +22,13 @@ pub enum Movement {
 
 impl DocumentLayout {
     pub fn caret_x(&mut self, position: Position) -> Option<f32> {
-        self.paragraph(position.node)?;
-        let left = self.text_left(position.node);
-        Some(left + self.caret_in_text(position)?.x)
+        let written = self.paragraph(position.node)?;
+        let caret = self.caret_in_text(position)?.x;
+        let area = self.blocks.area_of(position.node)?;
+        if written.turned().is_some() {
+            return Some(area.left + caret.clamp(0.0, area.room.width - 1.0));
+        }
+        Some(self.text_left(position.node) + caret)
     }
 
     pub fn line_of(&mut self, position: Position) -> Option<(Position, Position)> {

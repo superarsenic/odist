@@ -7,7 +7,7 @@ use crate::segments::{Segment, StyledText};
 use crate::style::{LayoutStyle, StyledSpan};
 use parley::{InlineBox, Layout, LineBreakContext, VerticalAlign};
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 pub(crate) const SPACES_THAT_MAY_HANG: usize = 2;
 
@@ -72,6 +72,7 @@ impl Typesetter {
             right_to_left,
             alignment: style.alignment,
             first_line_indent: style.first_line_indent,
+            words: OnceLock::new(),
         }
     }
 

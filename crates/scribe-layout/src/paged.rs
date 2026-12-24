@@ -4,8 +4,10 @@ use crate::flow::{Content, Cursor, FlowArea, Frames, Key, Leaf, Part, Unit, area
 use crate::places::{LinePlace, Piece, PlacedBox, Things};
 use crate::row_group::{PlacedCell, PlacedRow, RowGroup, Split};
 use crate::sheet::Paper;
+use crate::stack::Stack;
 use crate::tables::{PlacedRows, RowsPlace};
 use scribe_core::{Id, Position};
+use scribe_scene::Point;
 use std::ops::{Range, RangeInclusive};
 
 #[derive(Clone, Copy)]
@@ -14,6 +16,7 @@ pub(crate) struct Level<'a> {
     units: &'a [Unit],
     pages: u32,
     drop: f32,
+    spare: f32,
     inset: f32,
 }
 
@@ -40,6 +43,10 @@ impl<'a> Level<'a> {
         }
     }
 
+    fn drop_of_turned(&self, layout: &DocumentLayout, paragraph: Id) -> f32 {
+        self.drop + self.spare * layout.blocks.share_above_turned(paragraph)
+    }
+
     fn rows_on(&self, pages: &RangeInclusive<u32>, split: &Split) -> Range<usize> {
         let page_of = |cursor: Cursor| self.page(cursor.row.page);
         let rows = &split.rows;
@@ -53,6 +60,7 @@ impl<'a> Level<'a> {
             keys: &cell.keys,
             units: &cell.units,
             drop: self.drop + cell.drop,
+            spare: cell.spare,
             ..*self
         }
     }
@@ -133,6 +141,10 @@ impl<'a> Walk<'a> {
 
     fn text(&mut self, level: &Level<'_>, index: usize, leaf: &Leaf) {
         let unit = &level.units[index];
+        if level.keys[index].part == Part::Turned {
+            self.turned(level, unit, leaf);
+            return;
+        }
         for (number, fragment) in leaf.fragments.iter().enumerate() {
             let page = level.page(unit.page_of(fragment));
             if self.pages.contains(&page) {
@@ -145,6 +157,28 @@ impl<'a> Walk<'a> {
                     text_top: self.paper.text_top(page) + f64::from(y),
                 });
             }
+        }
+    }
+
+    fn turned(&mut self, level: &Level<'_>, unit: &Unit, leaf: &Leaf) {
+        let blocks = &self.layout.blocks;
+        let paragraphs = blocks.stack(Some(leaf.id)).map_or(&[][..], Stack::children);
+        let Some(fragment) = leaf.fragments.first() else {
+            return;
+        };
+        let page = level.page(unit.page_of(fragment));
+        if !self.pages.contains(&page) {
+            return;
+        }
+        for (index, &id) in paragraphs.iter().enumerate() {
+            let y = fragment.y + level.drop_of_turned(self.layout, id);
+            self.found.own.pieces.push(Piece {
+                id,
+                index,
+                lines: 0..blocks.line_count(id),
+                x: offset_of(self.paper, fragment.column, fragment.columns),
+                text_top: self.paper.text_top(page) + f64::from(y),
+            });
         }
     }
 
@@ -250,6 +284,7 @@ impl DocumentLayout {
             units: flow.units(),
             pages: 0,
             drop: 0.0,
+            spare: 0.0,
             inset: 0.0,
         })
     }
@@ -337,6 +372,7 @@ impl DocumentLayout {
             };
             match &unit.content {
                 Content::Rows(group) => holds(group),
+                _ if key.part == Part::Turned => around.get(1) == Some(&key.id),
                 _ => key.id == id,
             }
         })
@@ -402,7 +438,11 @@ impl DocumentLayout {
                 let leaf = unit.text()?;
                 let fragment = leaf.fragment_of(line)?;
                 let page = level.page(unit.page_of(fragment));
-                let y = fragment.y + level.drop - leaf.lines.top(fragment.first_line);
+                let y = if leaf.id == node {
+                    fragment.y + level.drop - leaf.lines.top(fragment.first_line)
+                } else {
+                    fragment.y + level.drop_of_turned(self, node)
+                };
                 Some(LinePlace {
                     x: offset_of(paper, fragment.column, fragment.columns),
                     text_top: paper.text_top(page) + f64::from(y),
@@ -517,12 +557,16 @@ impl DocumentLayout {
         match &unit.content {
             Content::Text(leaf) => {
                 let fragment = &leaf.fragments[stretch.fragment];
+                let offset = offset_of(self.sheet.paper()?, fragment.column, fragment.columns);
+                if level.keys[stretch.unit].part == Part::Turned {
+                    let (_, id) = self.blocks.turned_at(leaf.id, x - offset)?;
+                    let top = fragment.y + level.drop_of_turned(self, id);
+                    return self.hit_turned(id, x - offset, y - top);
+                }
                 let shift = fragment.y + level.drop - leaf.lines.top(fragment.first_line);
                 let lines = leaf.lines_of(stretch.fragment);
                 let is_reached = |line: &usize| shift + leaf.lines.top(*line) <= y;
                 let line = lines.clone().rev().find(is_reached).unwrap_or(lines.start);
-                let paper = self.sheet.paper()?;
-                let offset = offset_of(paper, fragment.column, fragment.columns);
                 self.hit_line_of(leaf.id, line, x - offset)
             }
             Content::Rows(group) => {
@@ -552,6 +596,9 @@ impl DocumentLayout {
             let y = inside.clamp(rows.start, rows.end - f64::from(f32::EPSILON));
             let leaf = self.blocks.leaf_in_rows(group.table, x, y)?;
             let text_top = leaf.top + f64::from(self.blocks.above_text(leaf.id));
+            if self.blocks.turned_text(leaf.id).is_some() {
+                return self.hit_turned(leaf.id, x, (y - text_top) as f32);
+            }
             let lines = self.blocks.lines_of(leaf.id)?;
             let count = self.blocks.line_count(leaf.id);
             let is_reached = |line: &usize| text_top + f64::from(lines.top(*line)) <= y;
@@ -576,6 +623,20 @@ impl DocumentLayout {
 
     fn columns_of(&self, table: Id) -> u8 {
         self.blocks.area_of(table).map_or(1, |area| area.columns)
+    }
+
+    pub(crate) fn hit_turned(&self, node: Id, x: f32, y: f32) -> Option<Position> {
+        let written = self.blocks.written(node)?;
+        let length = written.turned()?.length();
+        let inside = written.locate(Point {
+            x: x - self.blocks.left_of(node),
+            y: y.clamp(0.0, length),
+        });
+        let shown = written.layout().hit_test(inside);
+        Some(Position {
+            node,
+            offset: written.document_offset(shown),
+        })
     }
 
     fn hit_line_of(&self, node: Id, line: usize, x: f32) -> Option<Position> {

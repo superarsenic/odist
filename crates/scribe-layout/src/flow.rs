@@ -110,6 +110,15 @@ impl Frames {
         Self { inset, ..self }
     }
 
+    pub(crate) fn first_page_unlike(&self, other: &Self) -> u32 {
+        let without_limit = |frames: &Self| (frames.page_height, frames.inset);
+        if without_limit(self) != without_limit(other) {
+            return 0;
+        }
+        let limited = [self.limited, other.limited].into_iter().flatten();
+        limited.map(|row| row.page).min().unwrap_or(0)
+    }
+
     pub(crate) fn room(&self) -> f32 {
         self.page_height - self.inset
     }
@@ -350,6 +359,7 @@ pub(crate) enum Part {
     Start,
     End,
     Rows,
+    Turned,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

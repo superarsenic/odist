@@ -62,14 +62,26 @@ impl Shown {
                     .layout()
                     .selection_on_line(line, shown.clone(), continues)
             })
-            .map(|area| Rectangle {
-                x: area.x + self.left,
-                ..area
-            })
+            .map(|area| self.place(area))
             .collect()
     }
 
+    pub(crate) fn place(&self, area: Rectangle) -> Rectangle {
+        let inside = self.written.place(area);
+        Rectangle {
+            x: inside.x + self.left,
+            ..inside
+        }
+    }
+
     fn clipped(mut self, top: f64, bottom: f64) -> Self {
+        if let Some(turned) = self.written.turned() {
+            let end = self.text_top + f64::from(turned.length());
+            if end <= top || self.text_top >= bottom {
+                self.lines = 0..0;
+            }
+            return self;
+        }
         let lines = self.written.layout().lines();
         let at = |y: f32| self.text_top + f64::from(y);
         let start = lines.partition_point(|line| at(line.bottom()) <= top);
@@ -85,15 +97,15 @@ impl DocumentLayout {
         let written = self.paragraph(node)?;
         let place = self.line_place(node, line)?;
         let shown = written.layout().lines().get(line)?;
-        let top = place.text_top + f64::from(shown.top) - self.top;
         let width = written.layout().max_width().unwrap_or(shown.width);
+        let inside = written.place(Rectangle::new(0.0, shown.top, width, shown.height));
+        let top = place.text_top + f64::from(inside.y) - self.top;
         Some(LineArea {
-            area: Rectangle::new(
-                place.x + self.text_left(node),
-                top as f32,
-                width,
-                shown.height,
-            ),
+            area: Rectangle {
+                x: place.x + self.blocks.left_of(node) + inside.x,
+                y: top as f32,
+                ..inside
+            },
             page: place.page,
             column: place.column,
         })
@@ -214,7 +226,7 @@ impl DocumentLayout {
                 Some(Shown {
                     node: piece.id,
                     written: self.blocks.written(piece.id)?.clone(),
-                    left: piece.x + self.text_left(piece.id),
+                    left: piece.x + self.blocks.left_of(piece.id),
                     text_top: piece.text_top,
                     lines: piece.lines.clone(),
                 })

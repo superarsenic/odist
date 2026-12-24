@@ -58,12 +58,13 @@ impl Blocks {
     ) {
         let first = stack.index_at(window.top - base).unwrap_or(0);
         for index in first..stack.len() {
-            let top = base + stack.top(index);
+            let id = stack.children()[index];
+            let top = base + stack.top(index) + self.drop_of_turned(id);
             if index > first && top >= window.bottom {
                 break;
             }
             let place = LeafPlace {
-                id: stack.children()[index],
+                id,
                 index,
                 top,
                 is_in_table,
@@ -175,6 +176,7 @@ impl Blocks {
             }
             let stack = self.stack(parent)?;
             top += stack.top(stack.index_of(current, usize::MAX)?);
+            top += self.drop_of_turned(current);
             match parent {
                 Some(parent) => {
                     top += f64::from(self.above(parent));
@@ -204,6 +206,15 @@ impl Blocks {
         let cell = grid.cell_at(row, x, self.area_of(table)?)?;
         let top = rows_top + grid.row_edge(cell.place.row) + self.drop_of(cell.id);
         let text = top + f64::from(self.above(cell.id));
+        if self.is_turned_cell(cell.id) {
+            let (index, id) = self.turned_at(cell.id, x)?;
+            return Some(LeafPlace {
+                id,
+                index,
+                top: text + self.drop_of_turned(id),
+                is_in_table: true,
+            });
+        }
         self.leaf_in(self.stack(Some(cell.id))?, text, x, y)
     }
 
