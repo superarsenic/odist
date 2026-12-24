@@ -1,10 +1,13 @@
 use std::fmt;
+use std::hash::{Hash, Hasher};
 use uuid::Uuid;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Id(Uuid);
 
 impl Id {
+    pub const NIL: Self = Self(Uuid::nil());
+
     pub fn generate() -> Self {
         Self(Uuid::now_v7())
     }
@@ -19,6 +22,12 @@ impl Id {
 
     pub fn parse(text: &str) -> Option<Self> {
         Uuid::try_parse(text).ok().map(Self)
+    }
+}
+
+impl Hash for Id {
+    fn hash<H: Hasher>(&self, hasher: &mut H) {
+        hasher.write_u128(u128::from_le_bytes(self.to_bytes()));
     }
 }
 

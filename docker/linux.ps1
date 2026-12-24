@@ -1,18 +1,27 @@
-[CmdletBinding(PositionalBinding = $false)]
-param(
-    [Parameter(Position = 0)]
-    [ValidateSet('check', 'test', 'deny', 'build', 'run', 'shell')]
-    [string]$Command = 'check',
-    [string]$Volume = (Split-Path -Leaf (Split-Path -Parent $PSScriptRoot)),
-    [ValidateSet('wayland', 'x11')]
-    [string]$Display = 'wayland',
-    [int]$Jobs = 4,
-    [Parameter(Position = 1, ValueFromRemainingArguments)]
-    [string[]]$Rest = @()
-)
-
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+$settings = @{ Volume = Split-Path -Leaf $root; Display = 'wayland'; Jobs = '4' }
+$words = [System.Collections.Generic.List[string]]::new()
+for ($index = 0; $index -lt $args.Count; $index++) {
+    $name = "$($args[$index])".TrimStart('-').TrimEnd(':')
+    if ("$($args[$index])".StartsWith('-') -and $settings.ContainsKey($name)) {
+        $index++
+        $settings[$name] = "$($args[$index])"
+    } else {
+        $words.Add("$($args[$index])")
+    }
+}
+$Command = if ($words.Count) { $words[0] } else { 'check' }
+$Rest = @($words | Select-Object -Skip 1)
+$Volume = $settings.Volume
+$Jobs = $settings.Jobs
+$Display = $settings.Display
+if ($Command -notin 'check', 'test', 'deny', 'build', 'run', 'shell') {
+    throw "Unknown command: $Command (use check, test, deny, build, run or shell)"
+}
+if ($Display -notin 'wayland', 'x11') {
+    throw "Unknown display: $Display (use wayland or x11)"
+}
 
 docker build --quiet --tag scribe-rust-linux --file "$PSScriptRoot/Dockerfile" $root | Out-Null
 if ($LASTEXITCODE -ne 0) {

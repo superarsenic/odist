@@ -1,0 +1,53 @@
+use crate::host::{TestHost, check, run};
+use scribe_core::Id;
+use scribe_vim::Engine;
+
+#[test]
+fn marks_return_to_their_place() {
+    check(&[
+        ("one\n  t|wo\nthree", "majj`a", "one\n  t|wo\nthree"),
+        ("one\n  t|wo\nthree", "maj'a", "one\n  |two\nthree"),
+        ("|one two", "maw`b", "one |two"),
+        ("|one two three", "wmbwv`b<Esc>``", "one two |three"),
+        ("|one two", "vwma<Esc>0`a", "one |two"),
+    ]);
+    let mut host = TestHost::new("|one");
+    run(&mut host, &mut Engine::default(), "`q");
+    assert_eq!(host.messages, ["Mark not set"]);
+}
+
+#[test]
+fn marks_belong_to_their_chapter() {
+    let mut host = TestHost::new("one |two");
+    let mut engine = Engine::default();
+    let first = Id::generate();
+    engine.show_document(first);
+    run(&mut host, &mut engine, "ma0");
+    engine.show_document(Id::generate());
+    assert_eq!(run(&mut host, &mut engine, "`a"), "|one two");
+    engine.show_document(first);
+    assert_eq!(run(&mut host, &mut engine, "`a"), "one |two");
+}
+
+#[test]
+fn the_jump_list_goes_back_and_forward_through_places_left_by_jumps() {
+    check(&[
+        ("|a\nb\nc\nd", "G<C-o>", "|a\nb\nc\nd"),
+        ("|a\nb\nc\nd", "G<C-o><C-i>", "a\nb\nc\n|d"),
+        ("|a\nb\nc\nd", "2GGgg<C-o><C-o>", "a\n|b\nc\nd"),
+        ("|a\nb\nc\nd", "2G3GG2<C-o>", "a\n|b\nc\nd"),
+        ("|a\nb\nc\nd", "2G3GG9<C-o>9<C-i>", "a\nb\nc\n|d"),
+        ("|a\nb\nc\nd", "jj<C-o>", "a\nb\n|c\nd"),
+        ("|a\nb\nc\nd", ":3<CR>''", "|a\nb\nc\nd"),
+        ("|a\nb\nc\nd", "G''''", "a\nb\nc\n|d"),
+    ]);
+}
+
+#[test]
+fn a_place_left_by_the_application_is_a_jump() {
+    let mut host = TestHost::new("|one\ntwo");
+    let mut engine = Engine::default();
+    engine.remember_place(&mut host);
+    host.go_to(1, 2);
+    assert_eq!(run(&mut host, &mut engine, "``"), "|one\ntwo");
+}
