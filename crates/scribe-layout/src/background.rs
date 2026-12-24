@@ -19,11 +19,19 @@ pub type Wake = Arc<dyn Fn() + Send + Sync>;
 pub struct Progress {
     pub changed: bool,
     pub finished: bool,
+    pub pages: Option<PageCount>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PageCount {
+    pub pages: u32,
+    pub is_provisional: bool,
 }
 
 pub(crate) struct Order {
     pub(crate) id: Id,
     pub(crate) index: usize,
+    pub(crate) width: f32,
     pub(crate) node: Arc<Node>,
 }
 
@@ -104,13 +112,15 @@ impl Background {
                 .into_iter()
                 .take_while(|_| is_wanted())
                 .map(|order| {
-                    let written = written_by(&mut typesetter, &settings, &order.node, None);
+                    let paragraph = (&*order.node, order.width);
+                    let written = written_by(&mut typesetter, &settings, paragraph, None);
                     Finished {
                         id: order.id,
                         index: order.index,
                         laid_out: LaidOut {
                             node: order.node,
                             epoch: settings.epoch,
+                            width: order.width,
                             written: Arc::new(written),
                         },
                     }

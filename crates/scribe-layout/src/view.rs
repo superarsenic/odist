@@ -18,7 +18,10 @@ impl DocumentLayout {
     }
 
     pub fn content_height(&self) -> f64 {
-        self.blocks.height() + 2.0 * self.sheet.top_margin()
+        match (self.sheet.paper(), self.blocks.flow()) {
+            (Some(paper), Some(flow)) => paper.page_top(flow.page_count()),
+            _ => self.blocks.height() + 2.0 * self.sheet.top_margin(),
+        }
     }
 
     pub fn view_height(&self) -> f64 {
@@ -84,33 +87,46 @@ impl DocumentLayout {
     fn show_moved_by(&mut self, distance: f64) {
         let previous_top = self.top;
         loop {
-            self.blocks.settle();
+            self.settle();
             let anchored = self.anchor.and_then(|anchor| self.top_of_anchor(anchor));
             let wanted = anchored.unwrap_or(previous_top) + distance;
             self.top = wanted.clamp(0.0, self.furthest_top());
-            let margin = self.sheet.top_margin();
-            let (from, to) = (self.top - margin, self.top + self.view_height - margin);
-            if !self.lay_out_between(from, to) {
+            if !self.lay_out_visible() {
                 break;
             }
         }
         self.anchor = self.anchor_at(self.top);
+        self.prepare_marginalia();
+    }
+
+    fn settle(&mut self) {
+        self.blocks.settle();
+        if let Some(paper) = self.sheet.paper() {
+            self.blocks.settle_flow(paper.column_height());
+        }
     }
 
     fn top_of_anchor(&self, anchor: Anchor) -> Option<f64> {
-        let block = self.sheet.top_margin() + self.blocks.top_of(anchor.node)?;
-        let line = self.blocks.written(anchor.node).map_or(0.0, |written| {
-            let layout = written.layout();
-            let line = layout.line_at(anchor.offset.min(layout.len()));
-            written.space_before() + layout.lines()[line].top
-        });
-        Some(block + f64::from(line) + anchor.distance)
+        let (line, line_top) = self
+            .blocks
+            .written(anchor.node)
+            .map_or((0, 0.0), |written| {
+                let layout = written.layout();
+                let line = layout.line_at(anchor.offset.min(layout.len()));
+                (line, layout.lines()[line].top)
+            });
+        let text_top = self.line_place(anchor.node, line)?.text_top;
+        Some(text_top + f64::from(line_top) + anchor.distance)
     }
 
     fn anchor_at(&self, top: f64) -> Option<Anchor> {
+        if self.sheet.paper().is_some() {
+            return self.anchor_on_page(top);
+        }
         let path = self.blocks.path_at(top - self.sheet.top_margin())?;
         let node = self.blocks.leaf(&path)?;
-        let block = self.sheet.top_margin() + self.blocks.top_at(&path);
+        let above = f64::from(self.blocks.above(node));
+        let block = self.sheet.top_margin() + self.blocks.top_at(&path) + above;
         let Some(written) = self.blocks.written(node) else {
             return Some(Anchor {
                 node,
@@ -129,12 +145,36 @@ impl DocumentLayout {
         })
     }
 
-    pub(crate) fn text_top(&self, id: Id) -> Option<f64> {
-        let space = self.blocks.written(id)?.space_before();
-        Some(self.sheet.top_margin() + self.blocks.top_of(id)? + f64::from(space))
+    fn anchor_on_page(&self, top: f64) -> Option<Anchor> {
+        let paper = self.sheet.paper()?;
+        let flow = self.blocks.flow()?;
+        let from_page = paper.page_at(top, flow.page_count());
+        let mut nearest = None;
+        for page in from_page..flow.page_count() {
+            for (_, leaf, index) in flow.on_page(page) {
+                let fragment = &leaf.fragments[index];
+                let lines = leaf.lines_of(index);
+                let shift = fragment.y - leaf.lines.top(fragment.first_line);
+                let text_top = paper.text_top(page) + f64::from(shift);
+                let at = |line: usize| text_top + f64::from(leaf.lines.top(line));
+                let reached = lines.clone().find(|line| at(line + 1) > top);
+                let line = reached.unwrap_or(lines.end - 1);
+                let written = self.blocks.written(leaf.id);
+                let shown = written.and_then(|written| written.layout().lines().get(line));
+                nearest = Some(Anchor {
+                    node: leaf.id,
+                    offset: shown.map_or(CharOffset(0), |line| line.start),
+                    distance: top - text_top - f64::from(shown.map_or(0.0, |line| line.top)),
+                });
+                if reached.is_some() {
+                    return nearest;
+                }
+            }
+        }
+        nearest
     }
 
-    pub(crate) fn caret_in_text(&self, position: Position) -> Option<CaretRect> {
+    pub(crate) fn caret_offset(&self, position: Position) -> Option<CharOffset> {
         let written = self.blocks.written(position.node)?;
         let composition = self
             .composition
@@ -144,16 +184,21 @@ impl DocumentLayout {
             Some(shown) => CharOffset(position.offset.0 + shown.caret),
             None => written.shown_offset(position.offset),
         };
-        let layout = written.layout();
-        Some(layout.caret(offset.min(layout.len())))
+        Some(offset.min(written.layout().len()))
+    }
+
+    pub(crate) fn caret_in_text(&self, position: Position) -> Option<CaretRect> {
+        let layout = self.blocks.written(position.node)?.layout();
+        Some(layout.caret(self.caret_offset(position)?))
     }
 
     pub fn caret_rectangle(&mut self, position: Position) -> Option<Rectangle> {
         let left = self.paragraph(position.node)?.left();
         let caret = self.caret_in_text(position)?;
-        let top = self.text_top(position.node)? - self.top;
+        let place = self.line_place(position.node, self.line_of_caret(position)?)?;
+        let top = place.text_top - self.top;
         Some(Rectangle::new(
-            left + caret.x,
+            place.x + left + caret.x,
             top as f32 + caret.top,
             CARET_WIDTH,
             caret.height,
@@ -161,6 +206,9 @@ impl DocumentLayout {
     }
 
     pub fn hit_test(&mut self, point: Point) -> Option<Position> {
+        if self.sheet.paper().is_some() {
+            return self.hit_on_page(point);
+        }
         let (node, y) = loop {
             let y = self.top + f64::from(point.y);
             let path = self.blocks.path_at(y - self.sheet.top_margin())?;
@@ -173,7 +221,7 @@ impl DocumentLayout {
         let written = self.blocks.written(node)?;
         let inside = Point {
             x: point.x - written.left(),
-            y: (y - self.text_top(node)?) as f32,
+            y: (y - self.line_place(node, 0)?.text_top) as f32,
         };
         let shown = written.layout().hit_test(inside);
         Some(Position {

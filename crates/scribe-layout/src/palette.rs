@@ -15,6 +15,7 @@ pub struct Palette {
     pub caret: Color,
     pub selection: Color,
     pub matches: Color,
+    pub line_numbers: Color,
 }
 
 impl Palette {
@@ -160,6 +161,7 @@ mod tests {
             caret: text,
             selection: text,
             matches: text,
+            line_numbers: text,
         }
     }
 

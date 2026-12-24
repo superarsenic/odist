@@ -1,12 +1,17 @@
-use crate::background::{Background, Order, Pool, Progress, Wake};
+use crate::background::{Background, Order, PageCount, Pool, Progress, Wake};
 use crate::blocks::{Blocks, Path, Settings, written_by};
-use crate::changes::Changes;
+use crate::changes::{Changes, Extent};
+use crate::marginalia::{BreakLabels, Marginalia};
 use crate::sheet::Sheet;
 use crate::view::Anchor;
 use crate::written::{Insertion, WrittenParagraph};
 use scribe_core::{Document, Id, Position, ResolvedStyles};
 use scribe_text::Typesetter;
+use std::ops::RangeInclusive;
 use std::sync::Arc;
+
+const BREAK_HEIGHT_WITHOUT_PAGES: f32 = 36.0;
+const PARAGRAPHS_LAID_OUT_AT_ONCE: usize = 16;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Composition {
@@ -23,8 +28,9 @@ pub struct DocumentLayout {
     pub(crate) anchor: Option<Anchor>,
     pub(crate) top: f64,
     pub(crate) view_height: f64,
-    settings: Settings,
-    typesetter: Typesetter,
+    pub(crate) marginalia: Marginalia,
+    pub(crate) settings: Settings,
+    pub(crate) typesetter: Typesetter,
     background: Background,
     laid_out: u64,
 }
@@ -47,9 +53,11 @@ impl DocumentLayout {
             view_height: f64::from(view_height),
             settings: Settings {
                 styles,
-                width: sheet.column_width(),
+                columns: sheet.columns(),
+                break_height: break_height(&sheet),
                 epoch: 0,
             },
+            marginalia: Marginalia::default(),
             background: Background::new(&typesetter),
             typesetter,
             laid_out: 0,
@@ -60,6 +68,7 @@ impl DocumentLayout {
             settings,
             ..
         } = &mut layout;
+        blocks.flow_in_pages(sheet.paper().is_some());
         blocks.update(document, &Changes::unknown(), settings);
         layout.show();
         layout
@@ -81,15 +90,61 @@ impl DocumentLayout {
         if composed_in.is_some_and(|position| !self.document.holds_position(position)) {
             self.composition = None;
         }
+        self.lay_out_few_changed(changes);
         self.show();
     }
 
-    pub fn set_sheet(&mut self, sheet: Sheet) {
-        if sheet != self.sheet {
-            self.sheet = sheet;
-            self.settings.width = sheet.column_width();
-            self.lay_out_everything_again();
+    fn lay_out_few_changed(&mut self, changes: &Changes) {
+        let Extent::Known { nodes, .. } = &changes.0 else {
+            return;
+        };
+        if nodes.len() <= PARAGRAPHS_LAID_OUT_AT_ONCE {
+            for id in nodes {
+                if self.blocks.is_stale(*id) {
+                    self.lay_out(*id, usize::MAX);
+                }
+            }
         }
+    }
+
+    pub fn set_sheet(&mut self, sheet: Sheet) {
+        let former = std::mem::replace(&mut self.sheet, sheet);
+        if former == sheet {
+            return;
+        }
+        let changes_kind = former.paper().is_some() != sheet.paper().is_some();
+        if changes_kind {
+            self.blocks.flow_in_pages(sheet.paper().is_some());
+        }
+        let columns = sheet.columns();
+        if changes_kind || columns != self.settings.columns {
+            self.settings.columns = columns;
+            self.settings.break_height = break_height(&sheet);
+            self.lay_out_everything_again();
+            return;
+        }
+        let column_height = |sheet: &Sheet| sheet.paper().map(|paper| paper.column_height());
+        if column_height(&former) != column_height(&sheet) {
+            self.blocks.touch_all_items();
+        }
+        self.marginalia.forget();
+        self.show();
+    }
+
+    pub fn set_break_labels(&mut self, labels: BreakLabels) {
+        self.marginalia.labels = labels;
+        self.show();
+    }
+
+    pub fn page_count(&self) -> Option<PageCount> {
+        Some(PageCount {
+            pages: self.blocks.flow()?.page_count(),
+            is_provisional: !self.is_finished(),
+        })
+    }
+
+    pub fn items_placed(&self) -> u64 {
+        self.blocks.flow().map_or(0, crate::flow::Flow::placed)
     }
 
     pub fn set_styles(&mut self, styles: Arc<ResolvedStyles>) {
@@ -102,6 +157,7 @@ impl DocumentLayout {
     fn lay_out_everything_again(&mut self) {
         self.settings.epoch += 1;
         self.background.want(self.settings.epoch);
+        self.marginalia.forget();
         self.blocks.mark_all_stale(&self.settings);
         self.show();
     }
@@ -149,13 +205,38 @@ impl DocumentLayout {
                 text: shown.text.clone(),
             });
         let (settings, typesetter) = (&self.settings, &mut self.typesetter);
-        self.blocks.lay_out(id, likely_index, settings, |node| {
-            written_by(typesetter, settings, node, insertion)
-        });
+        self.blocks
+            .lay_out(id, likely_index, settings, |node, width| {
+                written_by(typesetter, settings, (node, width), insertion)
+            });
         self.laid_out += 1;
     }
 
-    pub(crate) fn lay_out_between(&mut self, top: f64, bottom: f64) -> bool {
+    pub(crate) fn lay_out_visible(&mut self) -> bool {
+        if self.sheet.paper().is_some() {
+            return self.lay_out_pages(self.visible_pages());
+        }
+        let top = self.top - self.sheet.top_margin();
+        self.lay_out_between(top, top + self.view_height)
+    }
+
+    pub(crate) fn lay_out_pages(&mut self, pages: RangeInclusive<u32>) -> bool {
+        let Some(flow) = self.blocks.flow() else {
+            return false;
+        };
+        let mut stale: Vec<(Id, usize)> = pages
+            .flat_map(|page| flow.on_page(page))
+            .map(|(index, leaf, _)| (leaf.id, index))
+            .filter(|(id, _)| self.blocks.is_stale(*id))
+            .collect();
+        stale.dedup();
+        for (id, index) in &stale {
+            self.lay_out(*id, *index);
+        }
+        !stale.is_empty()
+    }
+
+    fn lay_out_between(&mut self, top: f64, bottom: f64) -> bool {
         let mut changed = false;
         let mut path = self.blocks.path_at(top);
         let mut y = path.as_ref().map_or(0.0, |path| self.blocks.top_at(path));
@@ -189,6 +270,7 @@ impl DocumentLayout {
             .map(|(index, id, node)| Order {
                 id,
                 index,
+                width: self.blocks.width_of(id),
                 node: node.clone(),
             })
             .collect();
@@ -214,6 +296,14 @@ impl DocumentLayout {
         Progress {
             changed,
             finished: self.is_finished(),
+            pages: self.page_count(),
         }
+    }
+}
+
+fn break_height(sheet: &Sheet) -> f32 {
+    match sheet {
+        Sheet::Endless { .. } => BREAK_HEIGHT_WITHOUT_PAGES,
+        Sheet::Pages(_) => 0.0,
     }
 }
