@@ -1,7 +1,7 @@
 use super::commands::{EDITOR_CONTEXT, command_called};
 use super::layout_pool::LayoutPool;
 use super::page::Page;
-use super::reading::{Move, OnScreen, Reader, Reading};
+use super::reading::{OnScreen, Places, Reader, Reading};
 use crate::commands::Run;
 use crate::theme::Theme;
 use gpui::accesskit::{ActionData, TextSelection};
@@ -65,7 +65,7 @@ impl EditorView {
             accepted: None,
             is_caret_shown: true,
             blinking: None,
-            reader: Reader::new(Move::OF_THIS_SYSTEM),
+            reader: Reader::new(Places::OF_THIS_SYSTEM),
             reading: Rc::default(),
             _focus_changes: focus_changes,
         }

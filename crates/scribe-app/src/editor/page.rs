@@ -51,6 +51,10 @@ impl Page {
         self.history.document()
     }
 
+    pub fn revision(&self) -> u64 {
+        self.history.next_sequence()
+    }
+
     pub fn styles(&self) -> &ResolvedStyles {
         &self.styles
     }

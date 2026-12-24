@@ -4,7 +4,7 @@ use scribe_scene::Point;
 use std::ops::Range;
 
 pub const PARAGRAPHS_IN_AREA: usize = 300;
-const LONGEST_AREA: usize = 2 * PARAGRAPHS_IN_AREA;
+pub const LONGEST_AREA: usize = 2 * PARAGRAPHS_IN_AREA;
 const LEAST_AHEAD: usize = 100;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -44,8 +44,23 @@ impl Area {
         self.range(document).is_some_and(|range| {
             let starts_early = self.first.is_none() || centre >= range.start + LEAST_AHEAD;
             let ends_late = self.last.is_none() || centre + LEAST_AHEAD < range.end;
-            range.contains(&centre) && starts_early && ends_late && range.len() <= LONGEST_AREA
+            range.contains(&centre) && starts_early && ends_late
         })
+    }
+
+    pub fn is_long(&self, document: &Document) -> bool {
+        self.range(document)
+            .is_some_and(|range| range.len() > LONGEST_AREA)
+    }
+
+    pub fn grown(self, document: &Document, centre: usize) -> Option<Self> {
+        let range = self.range(document)?;
+        if !range.contains(&centre) || centre < range.start + LEAST_AHEAD {
+            return None;
+        }
+        let end = centre + PARAGRAPHS_IN_AREA - LEAST_AHEAD;
+        let last = document.block_at(end).map(|block| block.id);
+        Some(Self { last, ..self })
     }
 }
 

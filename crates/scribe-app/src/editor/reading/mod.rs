@@ -19,22 +19,23 @@ const PARAGRAPHS_AHEAD: usize = 150;
 const CHARACTERS_AHEAD_PER_FRAME: u32 = 3000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Move {
-    Directly,
-    ThroughEmptyFrame,
+pub enum Places {
+    InPieces,
+    CountedFromStart,
 }
 
-impl Move {
+impl Places {
     pub const OF_THIS_SYSTEM: Self = if cfg!(target_os = "linux") {
-        Self::ThroughEmptyFrame
+        Self::CountedFromStart
     } else {
-        Self::Directly
+        Self::InPieces
     };
 }
 
 pub struct Reader {
-    moves: Move,
+    places: Places,
     area: Option<Area>,
+    revision: u64,
     known: HashMap<Id, Arc<ReadParagraph>>,
 }
 
@@ -65,22 +66,20 @@ pub struct OnScreen {
 }
 
 impl Reader {
-    pub fn new(moves: Move) -> Self {
+    pub fn new(places: Places) -> Self {
         Self {
-            moves,
+            places,
             area: None,
+            revision: 0,
             known: HashMap::new(),
         }
     }
 
     pub fn read(&mut self, page: &mut Page) -> Reading {
         let centre = centre_of(page);
-        let served = self
-            .area
-            .filter(|area| area.serves(page.document(), centre));
-        let area = served.unwrap_or_else(|| Area::around(page.document(), centre));
+        let area = self.next_area(page, centre);
         let left = self.area.replace(area).filter(|left| *left != area);
-        if left.is_some() && self.moves == Move::ThroughEmptyFrame {
+        if left.is_some() && self.places == Places::CountedFromStart {
             return Reading {
                 is_unfinished: true,
                 ..Reading::default()
@@ -106,6 +105,21 @@ impl Reader {
         };
         reading.selection = reading.selection_of(page);
         reading
+    }
+
+    fn next_area(&mut self, page: &Page, centre: usize) -> Area {
+        let document = page.document();
+        let is_edited = std::mem::replace(&mut self.revision, page.revision()) != page.revision();
+        let area = self
+            .area
+            .filter(|area| !is_edited || !area.is_long(document));
+        if let Some(area) = area.filter(|area| area.serves(document, centre)) {
+            return area;
+        }
+        let grown = area
+            .filter(|_| self.places == Places::CountedFromStart)
+            .and_then(|area| area.grown(document, centre));
+        grown.unwrap_or_else(|| Area::around(document, centre))
     }
 
     fn prepare_ahead(&mut self, page: &mut Page, area: &Range<usize>) -> bool {
@@ -387,7 +401,7 @@ fn numbered(key: impl Hash) -> NodeId {
 #[cfg(test)]
 mod tests {
     use super::area::PARAGRAPHS_IN_AREA;
-    use super::{Move, Reader, Reading, level_of, piece_id};
+    use super::{Places, Reader, Reading, level_of, piece_id};
     use crate::editor::{EditorCommand, EditorView, Page};
     use gpui::accesskit::{ActionData, TextPosition, TextSelection};
     use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
@@ -412,7 +426,7 @@ mod tests {
     }
 
     fn read(page: &mut Page) -> Reading {
-        Reader::new(Move::Directly).read(page)
+        Reader::new(Places::InPieces).read(page)
     }
 
     #[test]
@@ -473,7 +487,7 @@ mod tests {
     #[test]
     fn a_long_chapter_is_read_around_the_caret() {
         let (mut page, ids) = page(&vec!["river"; 1000]);
-        let mut reader = Reader::new(Move::Directly);
+        let mut reader = Reader::new(Places::InPieces);
         for (caret, area) in [
             (0, 0..300),
             (199, 0..300),
@@ -493,7 +507,7 @@ mod tests {
     #[test]
     fn the_area_stays_one_piece_and_follows_the_view() {
         let (mut page, ids) = page(&vec!["river"; 1000]);
-        let mut reader = Reader::new(Move::Directly);
+        let mut reader = Reader::new(Places::InPieces);
         reader.read(&mut page);
         let end = page.layout().content_height();
         page.layout_mut().scroll_to(end);
@@ -509,7 +523,7 @@ mod tests {
     #[test]
     fn reading_line_by_line_reaches_the_end() {
         let (mut page, ids) = page(&vec!["The river ran straight through the city."; 1000]);
-        let mut reader = Reader::new(Move::Directly);
+        let mut reader = Reader::new(Places::InPieces);
         for pair in ids.windows(2) {
             page.layout_mut()
                 .reveal(Position::new(pair[0], 0), 0.0, 0.0);
@@ -522,7 +536,7 @@ mod tests {
     #[test]
     fn a_new_paragraph_leaves_the_ends_of_the_area_alone() {
         let (mut page, ids) = page(&vec!["river"; 1000]);
-        let mut reader = Reader::new(Move::Directly);
+        let mut reader = Reader::new(Places::InPieces);
         page.select(Selection::at(Position::new(ids[500], 2)));
         let before = shown(&reader.read(&mut page));
         page.run(EditorCommand::BreakParagraph).unwrap();
@@ -548,7 +562,7 @@ mod tests {
     #[test]
     fn one_empty_frame_stands_between_two_areas_where_texts_are_compared() {
         let (mut page, ids) = page(&vec!["river"; 1000]);
-        let mut reader = Reader::new(Move::ThroughEmptyFrame);
+        let mut reader = Reader::new(Places::CountedFromStart);
         assert_eq!(shown(&reader.read(&mut page)), ids[..300]);
         page.select(Selection::at(Position::new(ids[600], 0)));
         let between = reader.read(&mut page);
@@ -557,10 +571,24 @@ mod tests {
     }
 
     #[test]
+    fn counted_places_stay_while_reading_goes_forward() {
+        let (mut page, ids) = page(&vec!["river"; 1000]);
+        let mut reader = Reader::new(Places::CountedFromStart);
+        for id in &ids {
+            page.select(Selection::at(Position::new(*id, 0)));
+            let reading = finish(&mut reader, &mut page);
+            assert_eq!(reading.paragraphs[0].id, ids[0]);
+            assert!(reading.selection.is_some());
+        }
+        page.write(None, "!").unwrap();
+        assert_eq!(shown(&finish(&mut reader, &mut page)), ids[700..]);
+    }
+
+    #[test]
     fn the_next_paragraphs_are_prepared_over_several_frames() {
         let long = "The river ran straight through the city. ".repeat(10);
         let (mut page, ids) = page(&vec![long.as_str(); 1000]);
-        let mut reader = Reader::new(Move::Directly);
+        let mut reader = Reader::new(Places::InPieces);
         assert!(reader.read(&mut page).is_unfinished());
         assert!(reader.known.len() < 320);
         finish(&mut reader, &mut page);
@@ -586,7 +614,7 @@ mod tests {
     #[test]
     fn unchanged_paragraphs_are_not_read_again() {
         let (mut page, ids) = page(&["one", "two"]);
-        let mut reader = Reader::new(Move::Directly);
+        let mut reader = Reader::new(Places::InPieces);
         let first = reader.read(&mut page);
         page.select(Selection::at(Position::new(ids[1], 3)));
         page.write(None, "!").unwrap();
