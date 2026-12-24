@@ -10,6 +10,11 @@ workspace = true
 
 [dependencies]
 gpui.workspace = true
+image.workspace = true
 swash.workspace = true
-parley.workspace = true
 scribe-scene.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+gpui_platform = { workspace = true, features = ["test-support"] }
