@@ -387,7 +387,6 @@ impl<'a> LineComposer<'a> {
             }
             pen += piece.advance;
         }
-        let bytes = self.styled.chars.byte_at(start)..self.styled.chars.byte_at(end);
         let metrics = self.faces.metrics(&segment.style.face);
         TextRun {
             start: CharOffset(start),
@@ -402,7 +401,7 @@ impl<'a> LineComposer<'a> {
             strikethrough: strikethrough_of(&segment.style, &metrics),
             glyphs: glyphs.into(),
             clusters: clusters.into(),
-            text: self.styled.text[bytes].into(),
+            text: self.styled.typed_text(start, end),
             edges: running_sums(&advances),
         }
     }

@@ -135,11 +135,11 @@ fn joined_signs_of_programs_are_read_as_they_were_typed() {
 }
 
 #[test]
-fn capitals_are_read_as_they_are_shown() {
+fn capitals_are_read_as_they_were_typed() {
     let shown = read_runs(looking("ab", Look::ALL_CAPS));
-    assert_eq!(shown.text(0), "AB");
+    assert_eq!(shown.text(0), "ab");
     let small = read_runs(looking("Ab", Look::SMALL_CAPS));
-    assert_eq!(small.text(0).to_lowercase(), "ab");
+    assert_eq!(small.text(0), "Ab");
 }
 
 #[test]

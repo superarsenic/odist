@@ -108,6 +108,7 @@ impl Segment {
 
 pub(crate) struct StyledText {
     pub(crate) text: String,
+    typed: Vec<char>,
     pub(crate) chars: CharMap,
     pub(crate) graphemes: Graphemes,
     pub(crate) segments: Vec<Segment>,
@@ -182,11 +183,24 @@ impl StyledText {
         }
         Self {
             chars: CharMap::of(&text),
+            typed: if text == source {
+                Vec::new()
+            } else {
+                source.chars().collect()
+            },
             text,
             graphemes,
             segments,
             paragraph: own,
         }
+    }
+
+    pub(crate) fn typed_text(&self, start: u32, end: u32) -> Arc<str> {
+        let typed = self.typed.get(start as usize..end as usize);
+        typed.map_or_else(
+            || self.text[self.chars.byte_at(start)..self.chars.byte_at(end)].into(),
+            |characters| characters.iter().collect::<String>().into(),
+        )
     }
 
     pub(crate) fn segment_at(&self, offset: u32) -> usize {
