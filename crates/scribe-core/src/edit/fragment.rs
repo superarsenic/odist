@@ -1,0 +1,406 @@
+use super::builder::{Builder, attributes_of_the_next_paragraph, known_attributes, may_hold_tree};
+use super::copying::{Copying, without_annotations};
+use super::removal::is_block_group;
+use super::settling::settled;
+use crate::{
+    AnnotationSet, CellArea, CharOffset, Content, Document, DocumentParts, Id, Node, NodeKind,
+    Place, Position, Selection, Span, Table, Text, Transaction, UndoGrouping, attribute,
+};
+use std::collections::HashSet;
+
+pub fn copy_fragment(document: &Document, selection: Selection) -> Document {
+    let mut copied = CopiedNodes {
+        document,
+        nodes: Vec::new(),
+    };
+    copied.add_selected(within_one_part(document, selection));
+    copied.add_notes();
+    let parts = DocumentParts::in_order(Id::generate(), copied.nodes);
+    Document::from_parts(parts).unwrap_or_else(|_| Document::with_one_paragraph(Id::generate()))
+}
+
+fn within_one_part(document: &Document, selection: Selection) -> Selection {
+    let (start, end) = document.ordered(selection);
+    let starts_in_text = document.footnote_holding(start.node).is_none();
+    let ends_in_a_note = document.footnote_holding(end.node).is_some();
+    match document.last_body_block() {
+        Some(last) if starts_in_text && ends_in_a_note => Selection {
+            anchor: start,
+            caret: Position::new(last.id, last.text_length()),
+        },
+        _ => selection,
+    }
+}
+
+struct CopiedNodes<'a> {
+    document: &'a Document,
+    nodes: Vec<Node>,
+}
+
+impl CopiedNodes<'_> {
+    fn add_selected(&mut self, selection: Selection) {
+        let document = self.document;
+        let cells = document.selected_cells(selection);
+        if let Some(table) = document
+            .table_around(selection)
+            .filter(|_| !cells.is_empty())
+        {
+            self.add_region(&table, document.selected_area(&table, selection));
+            return;
+        }
+        let spans = document.selected_spans(selection);
+        let whole = WholeBlocks::of(document, &spans);
+        let shared = shared_holder(document, &spans, &whole);
+        let mut taken = None;
+        for span in &spans {
+            if taken.is_some_and(|taken| document.is_within(span.node, taken)) {
+                continue;
+            }
+            let outermost = document
+                .ancestors(span.node)
+                .take_while(|node| Some(node.id) != shared)
+                .filter(|node| node.kind == NodeKind::Table || whole.cover(document, node))
+                .last();
+            taken = outermost.map(|node| node.id);
+            match outermost {
+                Some(node) if node.kind == NodeKind::Table => self.add_rows(node.id, span, &spans),
+                Some(node) => self.add_tree(node, None),
+                None => self.add_slice(span),
+            }
+        }
+    }
+
+    fn add_rows(&mut self, table: Id, first: &Span, spans: &[Span]) {
+        let document = self.document;
+        let Some(table) = document.table(table) else {
+            return;
+        };
+        let place_of = |span: &Span| {
+            document
+                .cell_holding(&table, span.node)
+                .map(|cell| cell.place)
+        };
+        let last = spans.iter().rev().find_map(place_of);
+        if let (Some(mut from), Some(mut to)) = (place_of(first), last) {
+            from.column = 0;
+            to.column = table.column_count().saturating_sub(1);
+            self.add_region(&table, table.area_between(from, to));
+        }
+    }
+
+    fn add_region(&mut self, table: &Table, area: CellArea) {
+        let document = self.document;
+        let Some(node) = document.node(table.id()) else {
+            return;
+        };
+        let cells = table.cells_in(area);
+        let filled: HashSet<usize> = cells.iter().map(|cell| cell.place.row).collect();
+        let shares = document.shares_of(table, area);
+        let widths = shares.map(|shares| shares.into());
+        self.nodes.push(Node {
+            attributes: node.attributes.with(attribute::COLUMN_WIDTHS, widths),
+            ..without_children(node, None)
+        });
+        for row in area.top..=area.bottom {
+            let row_id = table.row_id(row).filter(|_| filled.contains(&row));
+            let Some(row_node) = row_id.and_then(|id| document.node(id)) else {
+                continue;
+            };
+            self.nodes
+                .push(without_children(row_node, Some(table.id())));
+            for cell in cells.iter().filter(|cell| cell.place.row == row) {
+                let Some(node) = document.node(cell.id) else {
+                    continue;
+                };
+                let covered = cell.place.row..cell.end_row();
+                let span = covered.filter(|row| filled.contains(row)).count();
+                let first = self.nodes.len();
+                self.add_tree(node, Some(row_node.id));
+                if let Some(copy) = self.nodes.get_mut(first).filter(|_| span < cell.row_span) {
+                    let value = (span > 1).then(|| span.into());
+                    copy.attributes = copy.attributes.with(attribute::ROW_SPAN, value);
+                }
+            }
+        }
+    }
+
+    fn add_tree(&mut self, node: &Node, parent: Option<Id>) {
+        let document = self.document;
+        self.nodes.push(without_children(node, parent));
+        for child in node.children() {
+            if let Some(child) = document.node(*child) {
+                self.add_tree(child, Some(node.id));
+            }
+        }
+    }
+
+    fn add_slice(&mut self, span: &Span) {
+        let Some(node) = self.document.node(span.node) else {
+            return;
+        };
+        let mut slice = without_children(node, None);
+        if let Some(text) = node.text() {
+            let is_whole = span.from == CharOffset(0) && span.to == text.len();
+            if !is_whole {
+                let covered = text.slice(span.from, span.to).unwrap_or_default();
+                slice.kind = NodeKind::Paragraph;
+                slice.content = Content::Text(without_annotations(&covered));
+                slice.attributes = known_attributes(node);
+            }
+            if span.from > CharOffset(0) {
+                slice.attributes = slice.attributes.with(attribute::BREAK, None);
+            }
+        }
+        self.nodes.push(slice);
+    }
+
+    fn add_notes(&mut self) {
+        let document = self.document;
+        let mut seen = HashSet::new();
+        let marked: Vec<Id> = self
+            .nodes
+            .iter()
+            .flat_map(Node::footnote_marks)
+            .map(|(note, _)| note)
+            .filter(|note| seen.insert(*note))
+            .collect();
+        let mut notes = marked
+            .into_iter()
+            .filter_map(|note| document.node(note))
+            .filter(|node| node.kind == NodeKind::Footnote)
+            .peekable();
+        if notes.peek().is_none() {
+            return;
+        }
+        let holder = Node::container(NodeKind::Notes);
+        let id = holder.id;
+        self.nodes.push(holder);
+        for note in notes {
+            self.add_tree(note, Some(id));
+        }
+    }
+}
+
+struct WholeBlocks(HashSet<Id>);
+
+impl WholeBlocks {
+    fn of(document: &Document, spans: &[Span]) -> Self {
+        let is_whole = |span: &&Span| {
+            document
+                .node(span.node)
+                .is_some_and(|node| span.from.0 == 0 && span.to.0 == node.text_length())
+        };
+        Self(
+            spans
+                .iter()
+                .filter(is_whole)
+                .map(|span| span.node)
+                .collect(),
+        )
+    }
+
+    fn cover(&self, document: &Document, node: &Node) -> bool {
+        let first = document.first_block_within(node.id);
+        let last = document.last_block_within(node.id);
+        is_block_group(node)
+            && [first, last]
+                .into_iter()
+                .all(|block| block.is_some_and(|block| self.0.contains(&block.id)))
+    }
+}
+
+fn shared_holder(document: &Document, spans: &[Span], whole: &WholeBlocks) -> Option<Id> {
+    let (first, last) = (spans.first()?.node, spans.last()?.node);
+    let mut holder = document
+        .ancestors(first)
+        .find(|node| node.holds_blocks() && document.is_within(last, node.id));
+    while let Some(node) = holder.filter(|node| first != last && whole.cover(document, node)) {
+        holder = node.parent.and_then(|parent| document.node(parent));
+    }
+    holder.map(|node| node.id)
+}
+
+fn without_children(node: &Node, parent: Option<Id>) -> Node {
+    let content = match &node.content {
+        Content::Text(text) => Content::Text(without_annotations(text)),
+        Content::Children(_) => Content::Children([].into()),
+        Content::Leaf => Content::Leaf,
+    };
+    Node {
+        parent,
+        content,
+        annotations: AnnotationSet::default(),
+        ..node.clone()
+    }
+}
+
+pub fn paste_fragment(
+    document: &Document,
+    selection: Selection,
+    fragment: &Document,
+) -> Transaction {
+    let mut builder = Builder::new(document, selection);
+    let roots = pasted_roots(document, selection, fragment);
+    let place = document.ordered(selection).0.node;
+    let parent = document.node(place).and_then(|node| node.parent);
+    let fits = roots
+        .iter()
+        .all(|id| may_hold_tree(document, parent, fragment, *id));
+    let (Some(first), Some(last)) = (kind_of(fragment, roots.first()), roots.last()) else {
+        return builder.finish_keeping_selection();
+    };
+    if !fits || !document.holds_selection(selection) {
+        return builder.finish_keeping_selection();
+    }
+    let caret = builder.delete_selected();
+    let caret = builder.beside_a_leaf(caret);
+    let mut copying = Copying::from(fragment);
+    let end = if roots.len() == 1 && first == NodeKind::Paragraph {
+        let text = fragment.node(*last).and_then(|node| node.text());
+        let text = text
+            .map(|text| copying.copied_text(text))
+            .unwrap_or_default();
+        let end = Position::new(caret.node, caret.offset.0 + text.len().0);
+        builder.insert_text(caret, text);
+        end
+    } else {
+        paste_blocks(&mut builder, &mut copying, caret, fragment, &roots)
+    };
+    paste_notes(&mut builder, copying, fragment);
+    settled(document, builder.finish(UndoGrouping::Separate, end))
+}
+
+fn kind_of(fragment: &Document, id: Option<&Id>) -> Option<NodeKind> {
+    Some(fragment.node(*id?)?.kind.clone())
+}
+
+fn pasted_roots(document: &Document, selection: Selection, fragment: &Document) -> Vec<Id> {
+    let roots = fragment.body_roots();
+    let is_in_a_table = document.table_at(selection.caret.node).is_some();
+    if let ([only], true) = (roots, is_in_a_table)
+        && let Some(table) = fragment.table(*only)
+        && let [cell] = table.cells()
+    {
+        return fragment.siblings(Some(cell.id)).to_vec();
+    }
+    roots.to_vec()
+}
+
+fn paste_blocks(
+    builder: &mut Builder,
+    copying: &mut Copying,
+    caret: Position,
+    fragment: &Document,
+    roots: &[Id],
+) -> Position {
+    let Some(target) = builder.node(caret.node) else {
+        return caret;
+    };
+    let tail = target
+        .text()
+        .and_then(|text| text.slice(caret.offset, text.len()))
+        .unwrap_or_default();
+    builder.cut(target.id, caret.offset, CharOffset(target.text_length()));
+    let mut rest = roots;
+    let first = roots.first().and_then(|id| fragment.node(*id));
+    let first_text = first
+        .filter(|node| node.kind == NodeKind::Paragraph)
+        .and_then(|node| Some((node, node.text()?)));
+    if let Some((node, text)) = first_text {
+        builder.insert_text(caret, copying.copied_text(text));
+        if caret.offset == CharOffset(0) {
+            builder.adopt_look(target.id, node);
+        }
+        rest = roots.get(1..).unwrap_or_default();
+    }
+    let last = copying.copy_all(rest, target.parent, Some(target.id));
+    builder.push_all(std::mem::take(&mut copying.operations));
+    let last = last.and_then(|id| builder.node(id));
+    let Some(last) = last.filter(|node| node.id != target.id) else {
+        return caret;
+    };
+    let end = if last.kind == NodeKind::Paragraph {
+        let end = Position::new(last.id, last.text_length());
+        if !tail.is_empty() {
+            builder.insert_text(end, tail);
+            let unbroken = Node {
+                attributes: target.attributes.with(attribute::BREAK, None),
+                ..Node::clone(&target)
+            };
+            builder.adopt_look(last.id, &unbroken);
+        }
+        end
+    } else {
+        Position::new(paragraph_after(builder, &last, &target, tail), 0)
+    };
+    if first_text.is_none() && caret.offset == CharOffset(0) {
+        remove_emptied(builder, &target, first);
+    }
+    end
+}
+
+fn paragraph_after(builder: &mut Builder, last: &Node, target: &Node, tail: Text) -> Id {
+    let next = builder.document().next_block(last.id);
+    let next = next.filter(|next| next.parent == target.parent);
+    if let Some(next) = next.filter(|_| tail.is_empty()) {
+        return next.id;
+    }
+    let after = Node {
+        style: target.style,
+        attributes: attributes_of_the_next_paragraph(target),
+        annotations: if tail.is_empty() {
+            AnnotationSet::default()
+        } else {
+            target.annotations.clone()
+        },
+        ..Node::paragraph(tail).inside(target.parent)
+    };
+    let id = after.id;
+    builder.insert_nodes(Some(last.id), vec![after]);
+    id
+}
+
+fn remove_emptied(builder: &mut Builder, target: &Node, first: Option<&std::sync::Arc<Node>>) {
+    let place = builder.document().place_of(target.id);
+    let follows_a_block = place
+        .and_then(|place| builder.document().node(place.after?))
+        .is_some_and(|node| !node.is_container());
+    let starts_with_an_image = first.is_some_and(|node| node.kind == NodeKind::Image);
+    if target.kind != NodeKind::Paragraph || !(follows_a_block || starts_with_an_image) {
+        return;
+    }
+    let siblings = builder.document().siblings(target.parent);
+    let index = siblings.iter().position(|id| *id == target.id);
+    let next = index.and_then(|index| siblings.get(index + 1)).copied();
+    builder.remove_node(target.id);
+    let own_break = target.attributes.get(attribute::BREAK).cloned();
+    if let (Some(next), Some(own_break), None) = (next, own_break, target.parent) {
+        builder.set_attribute(next, attribute::BREAK, Some(own_break));
+    }
+}
+
+fn paste_notes(builder: &mut Builder, copying: Copying, fragment: &Document) {
+    let notes = copying.notes;
+    let mut copying = Copying::from(fragment);
+    let mut holder: Option<Place> = None;
+    for note in notes {
+        let original = fragment.node(note.original);
+        let Some(original) = original.filter(|node| node.kind == NodeKind::Footnote) else {
+            continue;
+        };
+        let place = holder.unwrap_or_else(|| {
+            let parent = builder.notes_or_new();
+            let siblings = builder.document().siblings(Some(parent));
+            Place {
+                parent: Some(parent),
+                after: siblings.last().copied(),
+            }
+        });
+        copying.copy(original, note.copy, place);
+        holder = Some(Place {
+            after: Some(note.copy),
+            ..place
+        });
+    }
+    builder.push_all(copying.operations);
+}

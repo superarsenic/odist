@@ -96,7 +96,7 @@ impl Session {
     }
 }
 
-fn shown(document: &Document) -> String {
+pub fn shown(document: &Document) -> String {
     let mut lines: Vec<String> = Vec::new();
     let mut number = 0;
     for node in document.body_blocks() {

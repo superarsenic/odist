@@ -2,20 +2,17 @@ use gpui::{
     AppContext, Bounds, Context, IntoElement, Render, Styled, TaskExt, Window, WindowBounds,
     WindowOptions, canvas, px, size,
 };
-use parley::{
-    Alignment, AlignmentOptions, FontContext, FontFamily, FontStyle, FontWeight, LayoutContext,
-    LineHeight, PositionedLayoutItem, StyleProperty,
-};
+use parley::{Alignment, FontStyle, FontWeight};
 use scribe_render::FramePainter;
-use scribe_scene::{
-    Color, Fill, FontData, Frame, GlyphRun, Layer, LinePattern, PatternedLine, PlacedGlyph, Point,
-    Rectangle, Turn,
-};
+use scribe_scene::{Color, Fill, Frame, Layer, LinePattern, PatternedLine, Point, Rectangle, Turn};
+use shared::{Look, Writer};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::Arc;
 use std::time::Duration;
+
+#[path = "shared/writer.rs"]
+mod shared;
 
 const INK: Color = Color::rgb(35, 35, 40);
 const PAPER: Color = Color::rgb(253, 252, 248);
@@ -38,24 +35,10 @@ const PARAGRAPHS: [&str; 5] = [
     "Colour emoji: 😀 🐉 🎲 🗡️ 🏰 👩‍🚀 👨‍👩‍👧‍👦 🇫🇮 🏴‍☠️ ❤️ 👍🏽 and text after them.",
 ];
 
-struct Writer {
-    fonts: FontContext,
-    layouts: LayoutContext<()>,
-}
-
-struct Look<'a> {
-    family: &'a str,
-    size: f32,
-    weight: FontWeight,
-    style: FontStyle,
-    alignment: Alignment,
-    turn: Turn,
-    color: Color,
-}
-
 const BODY: Look<'static> = Look {
     family: "Georgia, serif",
     size: 15.0,
+    line_height: 1.5,
     weight: FontWeight::NORMAL,
     style: FontStyle::Normal,
     alignment: Alignment::Justify,
@@ -63,76 +46,12 @@ const BODY: Look<'static> = Look {
     color: INK,
 };
 
-impl Writer {
-    fn write(
-        &mut self,
-        frame: &mut Frame,
-        text: &str,
-        look: &Look,
-        origin: Point,
-        width: f32,
-    ) -> f32 {
-        let mut builder = self
-            .layouts
-            .ranged_builder(&mut self.fonts, text, 1.0, false);
-        builder.push_default(StyleProperty::FontFamily(FontFamily::from(look.family)));
-        builder.push_default(StyleProperty::FontSize(look.size));
-        builder.push_default(StyleProperty::FontWeight(look.weight));
-        builder.push_default(StyleProperty::FontStyle(look.style));
-        builder.push_default(StyleProperty::LineHeight(LineHeight::FontSizeRelative(1.5)));
-        let mut layout = builder.build(text);
-        layout.set_alignment(look.alignment, AlignmentOptions::default());
-        layout.break_all_lines(Some(width));
-        for line in layout.lines() {
-            for item in line.items() {
-                let PositionedLayoutItem::GlyphRun(glyphs) = item else {
-                    continue;
-                };
-                let run = glyphs.run();
-                let synthesis = run.synthesis();
-                frame.layer_mut(Layer::Text).glyphs.push(GlyphRun {
-                    font: FontData {
-                        key: run.font().data.id(),
-                        bytes: Arc::new(run.font().data.clone()),
-                        index: run.font().index,
-                        coordinates: run
-                            .normalized_coords()
-                            .iter()
-                            .map(|coordinate| coordinate.to_bits())
-                            .collect(),
-                        embolden: synthesis.embolden(),
-                        slant_degrees: synthesis.skew().unwrap_or_default(),
-                    },
-                    size: run.font_size(),
-                    color: look.color,
-                    origin,
-                    turn: look.turn,
-                    glyphs: glyphs
-                        .positioned_glyphs()
-                        .map(|glyph| PlacedGlyph {
-                            glyph: glyph.id,
-                            x: glyph.x,
-                            y: glyph.y,
-                        })
-                        .collect(),
-                    text: "".into(),
-                    clusters: [].into(),
-                });
-            }
-        }
-        layout.height()
-    }
-}
-
 fn fill(frame: &mut Frame, layer: Layer, area: Rectangle, color: Color) {
     frame.layer_mut(layer).fills.push(Fill { area, color });
 }
 
 fn page(scale: f32) -> Frame {
-    let mut writer = Writer {
-        fonts: FontContext::new(),
-        layouts: LayoutContext::new(),
-    };
+    let mut writer = Writer::new();
     let mut frame = Frame::new(scale);
     let whole = Rectangle::new(0.0, 0.0, WINDOW_WIDTH, WINDOW_HEIGHT);
     fill(&mut frame, Layer::Sheets, whole, DESK);
@@ -142,7 +61,9 @@ fn page(scale: f32) -> Frame {
     let mut top = 44.0;
     let mut write = |frame: &mut Frame, text: &str, look: Look, gap: f32| {
         let origin = Point { x: left, y: top };
-        top += writer.write(frame, text, &look, origin, TEXT_WIDTH) + gap;
+        let paragraph = writer.lay_out(text, &look, TEXT_WIDTH);
+        top += paragraph.height + gap;
+        paragraph.show(frame, origin);
         top
     };
     let title = Look {
@@ -184,7 +105,9 @@ fn page(scale: f32) -> Frame {
             ..BODY
         };
         let text = "Turned text, نص, 😀🎲";
-        writer.write(&mut frame, text, &look, Point { x, y }, TEXT_WIDTH);
+        writer
+            .lay_out(text, &look, TEXT_WIDTH)
+            .show(&mut frame, Point { x, y });
     }
     frame
 }
