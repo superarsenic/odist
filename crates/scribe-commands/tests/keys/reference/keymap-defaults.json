@@ -1,0 +1,1014 @@
+{
+  "commands": {
+    "app.keyBindings": "Edit the key bindings file",
+    "app.preferences": "Preferences…",
+    "app.quit": "Quit",
+    "app.welcome": "Welcome screen",
+    "document.checkpoint": "Save checkpoint",
+    "editor.align.center": "Centre",
+    "editor.align.end": "Align right",
+    "editor.align.justify": "Justify",
+    "editor.align.start": "Align left",
+    "editor.break.continuous": "Continuous section break",
+    "editor.break.page": "Page break",
+    "editor.break.remove": "Remove break",
+    "editor.break.section": "Section break, new page",
+    "editor.callout.choose": "Box…",
+    "editor.callout.color": "Colour of the box…",
+    "editor.callout.label": "Label of the box…",
+    "editor.callout.note": "Note",
+    "editor.callout.paragraphAfter": "Paragraph below the box",
+    "editor.callout.paragraphBefore": "Paragraph above the box",
+    "editor.callout.read-aloud": "Read-aloud text",
+    "editor.callout.remove": "Unbox, keep the text",
+    "editor.callout.sidebar": "Sidebar",
+    "editor.callout.styles": "Edit box styles",
+    "editor.callout.tip": "Tip",
+    "editor.callout.warning": "Warning",
+    "editor.character.apply.code": "Code",
+    "editor.character.apply.emphasis": "Emphasis",
+    "editor.character.apply.strong": "Strong",
+    "editor.character.choose": "Character style…",
+    "editor.character.none": "No character style",
+    "editor.column.next": "Go to the column on the right",
+    "editor.column.previous": "Go to the column on the left",
+    "editor.columns.0": "Automatic columns (style or page setup)",
+    "editor.columns.1": "One column (full width)",
+    "editor.columns.2": "Two columns",
+    "editor.columns.3": "Three columns",
+    "editor.copy": "Copy",
+    "editor.cut": "Cut",
+    "editor.find": "Find",
+    "editor.findNext": "Next match",
+    "editor.findPrevious": "Previous match",
+    "editor.footnote.follow": "Go to the footnote or back to the text",
+    "editor.footnote.insert": "Footnote",
+    "editor.format.allCaps": "All caps",
+    "editor.format.bold": "Bold",
+    "editor.format.clear": "Clear formatting",
+    "editor.format.color.blue": "Blue text",
+    "editor.format.color.green": "Green text",
+    "editor.format.color.grey": "Grey text",
+    "editor.format.color.none": "Automatic text colour",
+    "editor.format.color.orange": "Orange text",
+    "editor.format.color.purple": "Purple text",
+    "editor.format.color.red": "Red text",
+    "editor.format.color.yellow": "Yellow text",
+    "editor.format.font": "Font",
+    "editor.format.highlight.blue": "Blue highlight",
+    "editor.format.highlight.green": "Green highlight",
+    "editor.format.highlight.grey": "Grey highlight",
+    "editor.format.highlight.none": "No highlight",
+    "editor.format.highlight.orange": "Orange highlight",
+    "editor.format.highlight.purple": "Purple highlight",
+    "editor.format.highlight.red": "Red highlight",
+    "editor.format.highlight.yellow": "Yellow highlight",
+    "editor.format.italic": "Italic",
+    "editor.format.larger": "Larger text",
+    "editor.format.size": "Text size",
+    "editor.format.smallCaps": "Small caps",
+    "editor.format.smaller": "Smaller text",
+    "editor.format.strikethrough": "Strikethrough",
+    "editor.format.subscript": "Subscript",
+    "editor.format.superscript": "Superscript",
+    "editor.format.underline": "Underline",
+    "editor.image.caption": "Caption below the image",
+    "editor.image.centered": "Centred on the text",
+    "editor.image.describe": "Describe the image…",
+    "editor.image.full": "Full width of the text",
+    "editor.image.half": "Half the width of the text",
+    "editor.image.insert": "Image…",
+    "editor.image.insertInText": "Image in the text…",
+    "editor.image.move": "Move between the text and a line of its own",
+    "editor.image.narrower": "Narrower image",
+    "editor.image.original": "Original size",
+    "editor.image.textHigh": "As high as the text",
+    "editor.image.wider": "Wider image",
+    "editor.lineBreak": "Insert line break",
+    "editor.link.edit": "Link…",
+    "editor.link.open": "Open the link",
+    "editor.link.remove": "Remove the link",
+    "editor.list.bullet": "Bulleted list",
+    "editor.list.check": "Tick or untick task",
+    "editor.list.continuation": "Paragraph without a marker",
+    "editor.list.continue": "Continue the numbering",
+    "editor.list.indent": "Move list item one level in",
+    "editor.list.number": "Numbered list",
+    "editor.list.outdent": "Move list item one level out",
+    "editor.list.restart": "Start numbering at 1",
+    "editor.list.task": "Task list",
+    "editor.paragraph.clear": "Clear the paragraph's own spacing and indents",
+    "editor.paragraph.indent": "Indent more",
+    "editor.paragraph.keepWithNext": "Keep on the same page as the next paragraph",
+    "editor.paragraph.outdent": "Indent less",
+    "editor.paste": "Paste",
+    "editor.pasteKeepsLook.toggle": "Keep the original look when pasting",
+    "editor.pasteOriginal": "Paste with the original look",
+    "editor.pastePlain": "Paste without formatting",
+    "editor.redo": "Redo",
+    "editor.replace": "Find and replace",
+    "editor.section.moveDown": "Move section down",
+    "editor.section.moveUp": "Move section up",
+    "editor.selectAll": "Select all",
+    "editor.style.apply.body": "Body text",
+    "editor.style.apply.caption": "Caption",
+    "editor.style.apply.footnote": "Footnote text",
+    "editor.style.apply.heading1": "Heading 1",
+    "editor.style.apply.heading2": "Heading 2",
+    "editor.style.apply.heading3": "Heading 3",
+    "editor.style.apply.heading4": "Heading 4",
+    "editor.style.apply.heading5": "Heading 5",
+    "editor.style.apply.heading6": "Heading 6",
+    "editor.style.apply.quote": "Quote",
+    "editor.style.apply.subtitle": "Subtitle",
+    "editor.style.apply.title": "Title",
+    "editor.style.update": "Update style to match text",
+    "editor.styles.edit": "Edit styles",
+    "editor.table.alignBottom": "Align cell text to the bottom",
+    "editor.table.alignMiddle": "Align cell text to the middle",
+    "editor.table.alignTop": "Align cell text to the top",
+    "editor.table.borders.all": "All borders",
+    "editor.table.borders.horizontal": "Horizontal borders only",
+    "editor.table.borders.none": "No borders",
+    "editor.table.borders.outer": "Outer borders only",
+    "editor.table.caption": "Table caption",
+    "editor.table.columnAfter": "Insert column to the right",
+    "editor.table.columnBefore": "Insert column to the left",
+    "editor.table.delete": "Delete table",
+    "editor.table.deleteColumn": "Delete column",
+    "editor.table.deleteRow": "Delete row",
+    "editor.table.distributeColumns": "Make columns equally wide",
+    "editor.table.distributeRows": "Make rows equally tall",
+    "editor.table.divide": "Split cell into rows and columns",
+    "editor.table.duplicateColumn": "Duplicate column",
+    "editor.table.duplicateRow": "Duplicate row",
+    "editor.table.firstColumn": "Emphasized first column on or off",
+    "editor.table.fitContent": "Fit table to its content",
+    "editor.table.fitPage": "Fit table to the page width",
+    "editor.table.formula": "Formula in this cell",
+    "editor.table.fromText": "Turn paragraphs into a table",
+    "editor.table.headerRow": "Repeat header row on every page",
+    "editor.table.insert": "Insert table",
+    "editor.table.insertSized": "Insert table with a chosen size",
+    "editor.table.joinTables": "Join with the table below",
+    "editor.table.lastColumn": "Emphasized last column on or off",
+    "editor.table.look": "Borders and shading",
+    "editor.table.merge": "Merge cells",
+    "editor.table.moveColumnLeft": "Move column left",
+    "editor.table.moveColumnRight": "Move column right",
+    "editor.table.moveRowDown": "Move row down",
+    "editor.table.moveRowUp": "Move row up",
+    "editor.table.pasteNested": "Paste as a table inside this cell",
+    "editor.table.placeCenter": "Place table in the centre",
+    "editor.table.placeLeft": "Place table on the left",
+    "editor.table.placeRight": "Place table on the right",
+    "editor.table.properties": "Show or hide table settings",
+    "editor.table.resetSizes": "Reset table sizes",
+    "editor.table.rowAbove": "Insert row above",
+    "editor.table.rowBelow": "Insert row below",
+    "editor.table.rowBreaks": "Let rows break across pages",
+    "editor.table.selectCell": "Select cell",
+    "editor.table.selectColumn": "Select column",
+    "editor.table.selectRow": "Select row",
+    "editor.table.selectTable": "Select table",
+    "editor.table.shade.blue": "Blue shading",
+    "editor.table.shade.green": "Green shading",
+    "editor.table.shade.grey": "Grey shading",
+    "editor.table.shade.none": "No shading",
+    "editor.table.shade.orange": "Orange shading",
+    "editor.table.shade.purple": "Purple shading",
+    "editor.table.shade.red": "Red shading",
+    "editor.table.shade.yellow": "Yellow shading",
+    "editor.table.sortAscending": "Sort rows by this column, A to Z",
+    "editor.table.sortDescending": "Sort rows by this column, Z to A",
+    "editor.table.split": "Split merged cell",
+    "editor.table.splitTable": "Split table above this row",
+    "editor.table.stripedColumns": "Striped columns on or off",
+    "editor.table.stripedRows": "Striped rows on or off",
+    "editor.table.style.blue-grid": "Table style: Blue grid",
+    "editor.table.style.blue-header": "Table style: Blue header",
+    "editor.table.style.blue-lines": "Table style: Blue lines",
+    "editor.table.style.blue-stripes": "Table style: Blue stripes",
+    "editor.table.style.book": "Table style: Book",
+    "editor.table.style.green-grid": "Table style: Green grid",
+    "editor.table.style.green-header": "Table style: Green header",
+    "editor.table.style.green-lines": "Table style: Green lines",
+    "editor.table.style.green-stripes": "Table style: Green stripes",
+    "editor.table.style.grey-grid": "Table style: Grey grid",
+    "editor.table.style.grey-header": "Table style: Grey header",
+    "editor.table.style.grey-lines": "Table style: Grey lines",
+    "editor.table.style.grey-stripes": "Table style: Grey stripes",
+    "editor.table.style.orange-grid": "Table style: Orange grid",
+    "editor.table.style.orange-header": "Table style: Orange header",
+    "editor.table.style.orange-lines": "Table style: Orange lines",
+    "editor.table.style.orange-stripes": "Table style: Orange stripes",
+    "editor.table.style.plain": "Table style: Plain",
+    "editor.table.style.purple-grid": "Table style: Purple grid",
+    "editor.table.style.purple-header": "Table style: Purple header",
+    "editor.table.style.purple-lines": "Table style: Purple lines",
+    "editor.table.style.purple-stripes": "Table style: Purple stripes",
+    "editor.table.style.red-grid": "Table style: Red grid",
+    "editor.table.style.red-header": "Table style: Red header",
+    "editor.table.style.red-lines": "Table style: Red lines",
+    "editor.table.style.red-stripes": "Table style: Red stripes",
+    "editor.table.style.simple": "Table style: Simple grid",
+    "editor.table.styles": "Choose a table style",
+    "editor.table.sum": "Add up the numbers above or to the left",
+    "editor.table.textAcross": "Cell text runs across",
+    "editor.table.textDown": "Cell text runs downwards",
+    "editor.table.textUp": "Cell text runs upwards",
+    "editor.table.toText": "Turn table into paragraphs",
+    "editor.table.totalRow": "Total row on or off",
+    "editor.undo": "Undo",
+    "editor.vim.toggle": "Turn Vim mode on or off",
+    "palette.commands": "Show all commands",
+    "palette.headings": "Go to heading",
+    "palette.navigate": "Go to chapter",
+    "view.centerPages": "Centre the pages",
+    "view.distractionFree.toggle": "Distraction-free mode",
+    "view.lineNumbers.toggle": "Show or hide line numbers",
+    "view.menuBar.toggle": "Show or hide the menu bar",
+    "view.outline.focus": "Go to the outline",
+    "view.outline.toggle": "Show or hide the outline",
+    "view.pageSetup.toggle": "Show or hide the settings panel (page setup, text, table)",
+    "view.pageless.toggle": "Pageless layout",
+    "view.panelFollowsCursor.toggle": "Settings panel follows the cursor",
+    "view.paragraphBars.toggle": "Show or hide paragraph bars",
+    "view.relativeLineNumbers.toggle": "Relative line numbers in Vim mode",
+    "view.sidebar.toggle": "Show or hide the chapters sidebar",
+    "view.split.close": "Close the split",
+    "view.split.down": "Split downwards",
+    "view.split.equalize": "Make the splits equally large",
+    "view.split.focusDown": "Go to the split below",
+    "view.split.focusLeft": "Go to the split on the left",
+    "view.split.focusRight": "Go to the split on the right",
+    "view.split.focusUp": "Go to the split above",
+    "view.split.next": "Go to the next split",
+    "view.split.only": "Close the other splits",
+    "view.split.previous": "Go to the previous split",
+    "view.split.right": "Split to the right",
+    "view.statusBar.toggle": "Show or hide the status bar",
+    "view.systemTitleBar.toggle": "Use the system title bar",
+    "view.tableGuides.toggle": "Show or hide guides in tables without borders",
+    "view.tableSettings.automatic": "Show table settings while the cursor is in a table",
+    "view.theme.system": "Use the system's light or dark theme",
+    "view.theme.toggle": "Switch between dark and light theme",
+    "view.whichKey.toggle": "Show or hide Vim key hints",
+    "view.whitePages.toggle": "White pages in the dark theme (print colours)",
+    "view.zoomFitWidth": "Zoom to page width",
+    "view.zoomIn": "Zoom in",
+    "view.zoomOut": "Zoom out",
+    "view.zoomReset": "Actual size",
+    "window.minimize": "Minimize window",
+    "window.toggleMaximized": "Maximize or restore window",
+    "workspace.chapter1": "Go to chapter 1",
+    "workspace.chapter2": "Go to chapter 2",
+    "workspace.chapter3": "Go to chapter 3",
+    "workspace.chapter4": "Go to chapter 4",
+    "workspace.chapter5": "Go to chapter 5",
+    "workspace.chapter6": "Go to chapter 6",
+    "workspace.chapter7": "Go to chapter 7",
+    "workspace.chapter8": "Go to chapter 8",
+    "workspace.chapterDetails": "Chapter details…",
+    "workspace.closeChapter": "Close chapter",
+    "workspace.deleteChapter": "Delete chapter…",
+    "workspace.exportChapter": "Export chapter…",
+    "workspace.exportProject": "Export project…",
+    "workspace.importChapter": "Import chapters…",
+    "workspace.language": "Language of the project…",
+    "workspace.lastChapter": "Go to last chapter",
+    "workspace.newChapter": "New chapter",
+    "workspace.nextChapter": "Next chapter",
+    "workspace.openSample": "Open a new copy of the sample project",
+    "workspace.previousChapter": "Previous chapter",
+    "workspace.renameChapter": "Rename chapter…",
+    "workspace.switchProject": "Open or create a project"
+  },
+  "leader": "Space",
+  "leaderKeys": {
+    " ": "palette.navigate",
+    ",": "app.preferences",
+    "/": "editor.find",
+    "1": "workspace.chapter1",
+    "2": "workspace.chapter2",
+    "3": "workspace.chapter3",
+    "4": "workspace.chapter4",
+    "5": "workspace.chapter5",
+    "6": "workspace.chapter6",
+    "7": "workspace.chapter7",
+    "8": "workspace.chapter8",
+    "9": "workspace.lastChapter",
+    ":": "palette.commands",
+    "K": "app.keyBindings",
+    "R": "editor.replace",
+    "a0": "editor.columns.0",
+    "a1": "editor.columns.1",
+    "a2": "editor.columns.2",
+    "a3": "editor.columns.3",
+    "ac": "editor.align.center",
+    "ai": "editor.paragraph.indent",
+    "aj": "editor.align.justify",
+    "ak": "editor.paragraph.keepWithNext",
+    "al": "editor.align.start",
+    "ao": "editor.paragraph.outdent",
+    "ar": "editor.align.end",
+    "ax": "editor.paragraph.clear",
+    "ba": "editor.callout.paragraphBefore",
+    "bb": "editor.callout.paragraphAfter",
+    "bc": "editor.callout.color",
+    "be": "editor.callout.styles",
+    "bl": "editor.callout.label",
+    "bn": "editor.callout.note",
+    "bo": "editor.callout.choose",
+    "br": "editor.callout.read-aloud",
+    "bs": "editor.callout.sidebar",
+    "bt": "editor.callout.tip",
+    "bu": "editor.callout.remove",
+    "bw": "editor.callout.warning",
+    "cE": "workspace.exportProject",
+    "ca": "workspace.chapterDetails",
+    "cc": "workspace.closeChapter",
+    "cd": "workspace.deleteChapter",
+    "ce": "workspace.exportChapter",
+    "ci": "workspace.importChapter",
+    "cj": "workspace.nextChapter",
+    "ck": "workspace.previousChapter",
+    "cl": "workspace.language",
+    "cn": "workspace.newChapter",
+    "cr": "workspace.renameChapter",
+    "cs": "view.sidebar.toggle",
+    "f+": "editor.format.larger",
+    "f-": "editor.format.smaller",
+    "f0": "editor.format.clear",
+    "fS": "editor.format.smallCaps",
+    "f^": "editor.format.superscript",
+    "f_": "editor.format.subscript",
+    "fa": "editor.format.allCaps",
+    "fb": "editor.format.bold",
+    "fcb": "editor.format.color.blue",
+    "fce": "editor.format.color.grey",
+    "fcg": "editor.format.color.green",
+    "fcn": "editor.format.color.none",
+    "fco": "editor.format.color.orange",
+    "fcp": "editor.format.color.purple",
+    "fcr": "editor.format.color.red",
+    "fcy": "editor.format.color.yellow",
+    "ff": "editor.format.font",
+    "fhb": "editor.format.highlight.blue",
+    "fhe": "editor.format.highlight.grey",
+    "fhg": "editor.format.highlight.green",
+    "fhn": "editor.format.highlight.none",
+    "fho": "editor.format.highlight.orange",
+    "fhp": "editor.format.highlight.purple",
+    "fhr": "editor.format.highlight.red",
+    "fhy": "editor.format.highlight.yellow",
+    "fi": "editor.format.italic",
+    "fs": "editor.format.strikethrough",
+    "ftc": "editor.character.apply.code",
+    "fte": "editor.character.apply.emphasis",
+    "ftn": "editor.character.none",
+    "fts": "editor.character.apply.strong",
+    "ftt": "editor.character.choose",
+    "fu": "editor.format.underline",
+    "fz": "editor.format.size",
+    "h": "palette.headings",
+    "ic": "editor.break.continuous",
+    "id": "editor.image.describe",
+    "if": "editor.footnote.insert",
+    "ig": "editor.footnote.follow",
+    "ih": "editor.image.textHigh",
+    "ii": "editor.image.insert",
+    "im": "editor.image.move",
+    "in": "editor.image.narrower",
+    "ip": "editor.break.page",
+    "ir": "editor.break.remove",
+    "is": "editor.break.section",
+    "it": "editor.image.insertInText",
+    "iv": "editor.image.centered",
+    "iw": "editor.image.wider",
+    "kk": "editor.link.edit",
+    "ko": "editor.link.open",
+    "kr": "editor.link.remove",
+    "lb": "editor.list.bullet",
+    "lc": "editor.list.continue",
+    "li": "editor.list.indent",
+    "ln": "editor.list.number",
+    "lo": "editor.list.outdent",
+    "lp": "editor.list.continuation",
+    "lr": "editor.list.restart",
+    "lt": "editor.list.task",
+    "lx": "editor.list.check",
+    "od": "editor.section.moveDown",
+    "oo": "view.outline.focus",
+    "os": "view.outline.toggle",
+    "ou": "editor.section.moveUp",
+    "p": "workspace.switchProject",
+    "r": "editor.redo",
+    "s1": "editor.style.apply.heading1",
+    "s2": "editor.style.apply.heading2",
+    "s3": "editor.style.apply.heading3",
+    "s4": "editor.style.apply.heading4",
+    "s5": "editor.style.apply.heading5",
+    "s6": "editor.style.apply.heading6",
+    "sb": "editor.style.apply.body",
+    "sc": "editor.style.apply.caption",
+    "se": "editor.styles.edit",
+    "sq": "editor.style.apply.quote",
+    "ss": "editor.style.apply.subtitle",
+    "st": "editor.style.apply.title",
+    "su": "editor.style.update",
+    "tC": "editor.table.caption",
+    "tN": "editor.table.insertSized",
+    "tac": "editor.table.placeCenter",
+    "tal": "editor.table.placeLeft",
+    "tar": "editor.table.placeRight",
+    "tb": "editor.table.look",
+    "tc+": "editor.table.sum",
+    "tca": "editor.table.textAcross",
+    "tcb": "editor.table.alignBottom",
+    "tcc": "editor.table.alignMiddle",
+    "tcd": "editor.table.divide",
+    "tcf": "editor.table.formula",
+    "tcm": "editor.table.merge",
+    "tcn": "editor.table.textDown",
+    "tcs": "editor.table.split",
+    "tct": "editor.table.alignTop",
+    "tcu": "editor.table.textUp",
+    "tdc": "editor.table.deleteColumn",
+    "tdr": "editor.table.deleteRow",
+    "tdt": "editor.table.delete",
+    "tiD": "editor.table.duplicateColumn",
+    "tia": "editor.table.rowAbove",
+    "tib": "editor.table.rowBelow",
+    "tid": "editor.table.duplicateRow",
+    "til": "editor.table.columnBefore",
+    "tip": "editor.table.pasteNested",
+    "tir": "editor.table.columnAfter",
+    "tla": "editor.table.borders.all",
+    "tlc": "editor.table.stripedColumns",
+    "tlf": "editor.table.firstColumn",
+    "tlh": "editor.table.headerRow",
+    "tll": "editor.table.lastColumn",
+    "tln": "editor.table.borders.none",
+    "tlo": "editor.table.borders.outer",
+    "tlr": "editor.table.borders.horizontal",
+    "tls": "editor.table.stripedRows",
+    "tlt": "editor.table.totalRow",
+    "tmd": "editor.table.moveRowDown",
+    "tml": "editor.table.moveColumnLeft",
+    "tmr": "editor.table.moveColumnRight",
+    "tmu": "editor.table.moveRowUp",
+    "tn": "editor.table.insert",
+    "toa": "editor.table.sortAscending",
+    "tod": "editor.table.sortDescending",
+    "tof": "editor.table.fromText",
+    "toj": "editor.table.joinTables",
+    "tos": "editor.table.splitTable",
+    "tot": "editor.table.toText",
+    "tp": "editor.table.properties",
+    "tsc": "editor.table.selectColumn",
+    "tsr": "editor.table.selectRow",
+    "tss": "editor.table.selectCell",
+    "tst": "editor.table.selectTable",
+    "tt": "editor.table.styles",
+    "tw-": "editor.table.distributeRows",
+    "tw=": "editor.table.distributeColumns",
+    "twb": "editor.table.rowBreaks",
+    "twc": "editor.table.fitContent",
+    "twp": "editor.table.fitPage",
+    "twr": "editor.table.resetSizes",
+    "u": "editor.undo",
+    "vb": "view.statusBar.toggle",
+    "vc": "view.centerPages",
+    "vd": "view.theme.toggle",
+    "vf": "view.panelFollowsCursor.toggle",
+    "vg": "view.tableGuides.toggle",
+    "vh": "view.whichKey.toggle",
+    "vl": "view.lineNumbers.toggle",
+    "vp": "view.pageless.toggle",
+    "vr": "view.relativeLineNumbers.toggle",
+    "vs": "view.pageSetup.toggle",
+    "vt": "view.tableSettings.automatic",
+    "vv": "editor.vim.toggle",
+    "vw": "view.whitePages.toggle",
+    "vz": "view.distractionFree.toggle",
+    "w": "document.checkpoint"
+  },
+  "shortcuts": {
+    "app.keyBindings": [],
+    "app.preferences": [
+      "Ctrl+Alt+,"
+    ],
+    "app.quit": [
+      "Ctrl+Q"
+    ],
+    "app.welcome": [],
+    "document.checkpoint": [
+      "Ctrl+S",
+      "Save"
+    ],
+    "editor.align.center": [
+      "Ctrl+Shift+E"
+    ],
+    "editor.align.end": [
+      "Ctrl+Shift+R"
+    ],
+    "editor.align.justify": [
+      "Ctrl+Shift+J"
+    ],
+    "editor.align.start": [
+      "Ctrl+Shift+L"
+    ],
+    "editor.break.continuous": [],
+    "editor.break.page": [
+      "Ctrl+Return",
+      "Ctrl+Num+Enter"
+    ],
+    "editor.break.remove": [],
+    "editor.break.section": [],
+    "editor.callout.choose": [
+      "Ctrl+Alt+B"
+    ],
+    "editor.callout.color": [],
+    "editor.callout.label": [],
+    "editor.callout.note": [],
+    "editor.callout.paragraphAfter": [],
+    "editor.callout.paragraphBefore": [],
+    "editor.callout.read-aloud": [],
+    "editor.callout.remove": [],
+    "editor.callout.sidebar": [],
+    "editor.callout.styles": [],
+    "editor.callout.tip": [],
+    "editor.callout.warning": [],
+    "editor.character.apply.code": [],
+    "editor.character.apply.emphasis": [],
+    "editor.character.apply.strong": [],
+    "editor.character.choose": [
+      "Ctrl+Alt+K"
+    ],
+    "editor.character.none": [],
+    "editor.column.next": [
+      "Alt+Right"
+    ],
+    "editor.column.previous": [
+      "Alt+Left"
+    ],
+    "editor.columns.0": [],
+    "editor.columns.1": [],
+    "editor.columns.2": [],
+    "editor.columns.3": [],
+    "editor.copy": [
+      "Ctrl+C",
+      "Ctrl+Ins",
+      "Copy"
+    ],
+    "editor.cut": [
+      "Ctrl+X",
+      "Shift+Del",
+      "Cut"
+    ],
+    "editor.find": [
+      "Ctrl+F"
+    ],
+    "editor.findNext": [
+      "F3"
+    ],
+    "editor.findPrevious": [
+      "Shift+F3"
+    ],
+    "editor.footnote.follow": [],
+    "editor.footnote.insert": [],
+    "editor.format.allCaps": [
+      "Ctrl+Shift+A"
+    ],
+    "editor.format.bold": [
+      "Ctrl+B"
+    ],
+    "editor.format.clear": [
+      "Ctrl+\\"
+    ],
+    "editor.format.color.blue": [],
+    "editor.format.color.green": [],
+    "editor.format.color.grey": [],
+    "editor.format.color.none": [],
+    "editor.format.color.orange": [],
+    "editor.format.color.purple": [],
+    "editor.format.color.red": [],
+    "editor.format.color.yellow": [],
+    "editor.format.font": [
+      "Ctrl+Alt+F"
+    ],
+    "editor.format.highlight.blue": [],
+    "editor.format.highlight.green": [],
+    "editor.format.highlight.grey": [],
+    "editor.format.highlight.none": [],
+    "editor.format.highlight.orange": [],
+    "editor.format.highlight.purple": [],
+    "editor.format.highlight.red": [],
+    "editor.format.highlight.yellow": [
+      "Ctrl+Shift+H"
+    ],
+    "editor.format.italic": [
+      "Ctrl+I"
+    ],
+    "editor.format.larger": [
+      "Ctrl+Shift+.",
+      "Ctrl+Shift+>"
+    ],
+    "editor.format.size": [],
+    "editor.format.smallCaps": [
+      "Ctrl+Shift+K"
+    ],
+    "editor.format.smaller": [
+      "Ctrl+Shift+,",
+      "Ctrl+Shift+<"
+    ],
+    "editor.format.strikethrough": [
+      "Ctrl+Shift+X"
+    ],
+    "editor.format.subscript": [
+      "Ctrl+,"
+    ],
+    "editor.format.superscript": [
+      "Ctrl+."
+    ],
+    "editor.format.underline": [
+      "Ctrl+U"
+    ],
+    "editor.image.caption": [],
+    "editor.image.centered": [],
+    "editor.image.describe": [],
+    "editor.image.full": [],
+    "editor.image.half": [],
+    "editor.image.insert": [],
+    "editor.image.insertInText": [],
+    "editor.image.move": [],
+    "editor.image.narrower": [],
+    "editor.image.original": [],
+    "editor.image.textHigh": [],
+    "editor.image.wider": [],
+    "editor.lineBreak": [
+      "Shift+Return",
+      "Shift+Num+Enter"
+    ],
+    "editor.link.edit": [
+      "Ctrl+K"
+    ],
+    "editor.link.open": [
+      "Alt+Return"
+    ],
+    "editor.link.remove": [],
+    "editor.list.bullet": [
+      "Ctrl+Shift+8"
+    ],
+    "editor.list.check": [],
+    "editor.list.continuation": [],
+    "editor.list.continue": [],
+    "editor.list.indent": [],
+    "editor.list.number": [
+      "Ctrl+Shift+7"
+    ],
+    "editor.list.outdent": [],
+    "editor.list.restart": [],
+    "editor.list.task": [
+      "Ctrl+Shift+9"
+    ],
+    "editor.paragraph.clear": [],
+    "editor.paragraph.indent": [
+      "Ctrl+M"
+    ],
+    "editor.paragraph.keepWithNext": [],
+    "editor.paragraph.outdent": [
+      "Ctrl+Alt+M"
+    ],
+    "editor.paste": [
+      "Ctrl+V",
+      "Shift+Ins",
+      "Paste"
+    ],
+    "editor.pasteKeepsLook.toggle": [],
+    "editor.pasteOriginal": [
+      "Ctrl+Alt+V"
+    ],
+    "editor.pastePlain": [
+      "Ctrl+Shift+V"
+    ],
+    "editor.redo": [
+      "Ctrl+Y",
+      "Alt+Shift+Backspace",
+      "Ctrl+Shift+Z",
+      "Redo"
+    ],
+    "editor.replace": [
+      "Ctrl+H"
+    ],
+    "editor.section.moveDown": [
+      "Alt+Shift+Down"
+    ],
+    "editor.section.moveUp": [
+      "Alt+Shift+Up"
+    ],
+    "editor.selectAll": [
+      "Ctrl+A"
+    ],
+    "editor.style.apply.body": [
+      "Alt+0"
+    ],
+    "editor.style.apply.caption": [],
+    "editor.style.apply.footnote": [],
+    "editor.style.apply.heading1": [
+      "Alt+1"
+    ],
+    "editor.style.apply.heading2": [
+      "Alt+2"
+    ],
+    "editor.style.apply.heading3": [
+      "Alt+3"
+    ],
+    "editor.style.apply.heading4": [
+      "Alt+4"
+    ],
+    "editor.style.apply.heading5": [
+      "Alt+5"
+    ],
+    "editor.style.apply.heading6": [
+      "Alt+6"
+    ],
+    "editor.style.apply.quote": [
+      "Alt+Q"
+    ],
+    "editor.style.apply.subtitle": [
+      "Alt+Shift+T"
+    ],
+    "editor.style.apply.title": [
+      "Alt+T"
+    ],
+    "editor.style.update": [
+      "Ctrl+Alt+U"
+    ],
+    "editor.styles.edit": [
+      "Ctrl+Alt+S"
+    ],
+    "editor.table.alignBottom": [],
+    "editor.table.alignMiddle": [],
+    "editor.table.alignTop": [],
+    "editor.table.borders.all": [],
+    "editor.table.borders.horizontal": [],
+    "editor.table.borders.none": [],
+    "editor.table.borders.outer": [],
+    "editor.table.caption": [],
+    "editor.table.columnAfter": [],
+    "editor.table.columnBefore": [],
+    "editor.table.delete": [],
+    "editor.table.deleteColumn": [],
+    "editor.table.deleteRow": [],
+    "editor.table.distributeColumns": [],
+    "editor.table.distributeRows": [],
+    "editor.table.divide": [],
+    "editor.table.duplicateColumn": [],
+    "editor.table.duplicateRow": [],
+    "editor.table.firstColumn": [],
+    "editor.table.fitContent": [],
+    "editor.table.fitPage": [],
+    "editor.table.formula": [],
+    "editor.table.fromText": [],
+    "editor.table.headerRow": [],
+    "editor.table.insert": [
+      "Ctrl+Alt+T"
+    ],
+    "editor.table.insertSized": [],
+    "editor.table.joinTables": [],
+    "editor.table.lastColumn": [],
+    "editor.table.look": [],
+    "editor.table.merge": [],
+    "editor.table.moveColumnLeft": [
+      "Alt+Shift+Left"
+    ],
+    "editor.table.moveColumnRight": [
+      "Alt+Shift+Right"
+    ],
+    "editor.table.moveRowDown": [],
+    "editor.table.moveRowUp": [],
+    "editor.table.pasteNested": [],
+    "editor.table.placeCenter": [],
+    "editor.table.placeLeft": [],
+    "editor.table.placeRight": [],
+    "editor.table.properties": [],
+    "editor.table.resetSizes": [],
+    "editor.table.rowAbove": [],
+    "editor.table.rowBelow": [],
+    "editor.table.rowBreaks": [],
+    "editor.table.selectCell": [],
+    "editor.table.selectColumn": [],
+    "editor.table.selectRow": [],
+    "editor.table.selectTable": [],
+    "editor.table.shade.blue": [],
+    "editor.table.shade.green": [],
+    "editor.table.shade.grey": [],
+    "editor.table.shade.none": [],
+    "editor.table.shade.orange": [],
+    "editor.table.shade.purple": [],
+    "editor.table.shade.red": [],
+    "editor.table.shade.yellow": [],
+    "editor.table.sortAscending": [],
+    "editor.table.sortDescending": [],
+    "editor.table.split": [],
+    "editor.table.splitTable": [],
+    "editor.table.stripedColumns": [],
+    "editor.table.stripedRows": [],
+    "editor.table.style.blue-grid": [],
+    "editor.table.style.blue-header": [],
+    "editor.table.style.blue-lines": [],
+    "editor.table.style.blue-stripes": [],
+    "editor.table.style.book": [],
+    "editor.table.style.green-grid": [],
+    "editor.table.style.green-header": [],
+    "editor.table.style.green-lines": [],
+    "editor.table.style.green-stripes": [],
+    "editor.table.style.grey-grid": [],
+    "editor.table.style.grey-header": [],
+    "editor.table.style.grey-lines": [],
+    "editor.table.style.grey-stripes": [],
+    "editor.table.style.orange-grid": [],
+    "editor.table.style.orange-header": [],
+    "editor.table.style.orange-lines": [],
+    "editor.table.style.orange-stripes": [],
+    "editor.table.style.plain": [],
+    "editor.table.style.purple-grid": [],
+    "editor.table.style.purple-header": [],
+    "editor.table.style.purple-lines": [],
+    "editor.table.style.purple-stripes": [],
+    "editor.table.style.red-grid": [],
+    "editor.table.style.red-header": [],
+    "editor.table.style.red-lines": [],
+    "editor.table.style.red-stripes": [],
+    "editor.table.style.simple": [],
+    "editor.table.styles": [],
+    "editor.table.sum": [],
+    "editor.table.textAcross": [],
+    "editor.table.textDown": [],
+    "editor.table.textUp": [],
+    "editor.table.toText": [],
+    "editor.table.totalRow": [],
+    "editor.undo": [
+      "Ctrl+Z",
+      "Alt+Backspace",
+      "Undo"
+    ],
+    "editor.vim.toggle": [
+      "Ctrl+Alt+Shift+V"
+    ],
+    "palette.commands": [
+      "Ctrl+Shift+P"
+    ],
+    "palette.headings": [
+      "Ctrl+Shift+O"
+    ],
+    "palette.navigate": [
+      "Ctrl+P"
+    ],
+    "view.centerPages": [
+      "Ctrl+Alt+C"
+    ],
+    "view.distractionFree.toggle": [
+      "F11"
+    ],
+    "view.lineNumbers.toggle": [
+      "Ctrl+Shift+N"
+    ],
+    "view.menuBar.toggle": [
+      "Ctrl+Shift+M"
+    ],
+    "view.outline.focus": [
+      "Ctrl+Alt+O"
+    ],
+    "view.outline.toggle": [],
+    "view.pageSetup.toggle": [
+      "Ctrl+Alt+Shift+L"
+    ],
+    "view.pageless.toggle": [
+      "Ctrl+Alt+L"
+    ],
+    "view.panelFollowsCursor.toggle": [],
+    "view.paragraphBars.toggle": [],
+    "view.relativeLineNumbers.toggle": [
+      "Ctrl+Alt+Shift+N"
+    ],
+    "view.sidebar.toggle": [
+      "Ctrl+Shift+F"
+    ],
+    "view.split.close": [
+      "Ctrl+Shift+W"
+    ],
+    "view.split.down": [
+      "Ctrl+Alt+Down"
+    ],
+    "view.split.equalize": [],
+    "view.split.focusDown": [],
+    "view.split.focusLeft": [],
+    "view.split.focusRight": [],
+    "view.split.focusUp": [],
+    "view.split.next": [
+      "F6"
+    ],
+    "view.split.only": [],
+    "view.split.previous": [
+      "Shift+F6"
+    ],
+    "view.split.right": [
+      "Ctrl+Alt+Right"
+    ],
+    "view.statusBar.toggle": [
+      "Ctrl+Shift+B"
+    ],
+    "view.systemTitleBar.toggle": [],
+    "view.tableGuides.toggle": [],
+    "view.tableSettings.automatic": [],
+    "view.theme.system": [],
+    "view.theme.toggle": [
+      "Ctrl+Shift+D"
+    ],
+    "view.whichKey.toggle": [
+      "Ctrl+Alt+Shift+K"
+    ],
+    "view.whitePages.toggle": [
+      "Ctrl+Alt+Shift+P"
+    ],
+    "view.zoomFitWidth": [
+      "Ctrl+Alt+0"
+    ],
+    "view.zoomIn": [
+      "Ctrl+=",
+      "Ctrl++",
+      "Ctrl+Shift++"
+    ],
+    "view.zoomOut": [
+      "Ctrl+-",
+      "Ctrl+_"
+    ],
+    "view.zoomReset": [
+      "Ctrl+0"
+    ],
+    "window.minimize": [],
+    "window.toggleMaximized": [],
+    "workspace.chapter1": [
+      "Ctrl+1"
+    ],
+    "workspace.chapter2": [
+      "Ctrl+2"
+    ],
+    "workspace.chapter3": [
+      "Ctrl+3"
+    ],
+    "workspace.chapter4": [
+      "Ctrl+4"
+    ],
+    "workspace.chapter5": [
+      "Ctrl+5"
+    ],
+    "workspace.chapter6": [
+      "Ctrl+6"
+    ],
+    "workspace.chapter7": [
+      "Ctrl+7"
+    ],
+    "workspace.chapter8": [
+      "Ctrl+8"
+    ],
+    "workspace.chapterDetails": [
+      "Ctrl+Alt+I"
+    ],
+    "workspace.closeChapter": [
+      "Ctrl+W"
+    ],
+    "workspace.deleteChapter": [
+      "Ctrl+Shift+Del"
+    ],
+    "workspace.exportChapter": [],
+    "workspace.exportProject": [],
+    "workspace.importChapter": [],
+    "workspace.language": [],
+    "workspace.lastChapter": [
+      "Ctrl+9"
+    ],
+    "workspace.newChapter": [
+      "Ctrl+N"
+    ],
+    "workspace.nextChapter": [
+      "Ctrl+Tab",
+      "Ctrl+PgDown"
+    ],
+    "workspace.openSample": [],
+    "workspace.previousChapter": [
+      "Ctrl+Shift+Backtab",
+      "Ctrl+Shift+Tab",
+      "Ctrl+PgUp"
+    ],
+    "workspace.renameChapter": [
+      "F2"
+    ],
+    "workspace.switchProject": [
+      "Ctrl+Alt+P"
+    ]
+  }
+}

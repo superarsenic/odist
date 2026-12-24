@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 icu_segmenter.workspace = true
+scribe-commands.workspace = true
 scribe-core.workspace = true
 scribe-search.workspace = true
 

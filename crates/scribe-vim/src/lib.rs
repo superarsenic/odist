@@ -9,7 +9,6 @@ mod headings;
 mod hints;
 mod host;
 mod keys;
-mod leader;
 mod mode;
 mod motions;
 mod objects;
@@ -26,7 +25,6 @@ mod words;
 
 pub use command::Direction;
 pub use engine::Engine;
-pub use hints::Hint;
 pub use host::{Host, ScreenPlace, SearchQuery};
 pub use keys::{BACKSPACE, ENTER, ESCAPE, control, parse_keys};
 pub use mode::Mode;
