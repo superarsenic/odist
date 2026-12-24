@@ -9,3 +9,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+fancy-regex.workspace = true
+scribe-core.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
