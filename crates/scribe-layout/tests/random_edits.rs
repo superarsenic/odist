@@ -6,8 +6,8 @@ mod support;
 use proptest::prelude::*;
 use scribe_core::edit::{self, Side, is_followed_by_body};
 use scribe_core::{
-    Alignment, CharOffset, Document, History, Id, ListKind, LogEntry, Look, Node, NodeKind,
-    Operation, PageSetup, Position, Selection, StyleRef, Text, Transaction, attribute,
+    Alignment, CharOffset, Content, Document, History, Id, ListKind, LogEntry, Look, Node,
+    NodeKind, Operation, PageSetup, Position, Selection, StyleRef, Text, Transaction, attribute,
 };
 use scribe_layout::{Changes, DocumentLayout, Sheet};
 use scribe_scene::{Point, Rectangle};
@@ -43,6 +43,7 @@ enum Step {
 }
 
 const PICTURES: [(u32, u32); 4] = [(400, 200), (1_500, 300), (300, 3_000), (20, 10)];
+const CUSTOM_BLOCKS_FROM: u8 = 110;
 const BREAKS: [Option<&str>; 4] = [None, Some("page"), Some("section"), Some("page-section")];
 const BOX_CHANGES: [(&str, [&str; 3]); 3] = [
     (attribute::CALLOUT_KIND, ["note", "sidebar", "tip"]),
@@ -416,7 +417,11 @@ fn picture_edit(document: &Document, block: u32, size: usize, width: u8) -> Tran
             to: (width > 10).then(|| width.into()),
         }]);
     }
-    let node = with(picture(PICTURES[size]), "width", width);
+    let node = if width >= CUSTOM_BLOCKS_FROM {
+        custom_block(size)
+    } else {
+        with(picture(PICTURES[size]), "width", width)
+    };
     let node = match beside.parent {
         Some(parent) => node.inside(parent),
         None => node,
@@ -425,6 +430,12 @@ fn picture_edit(document: &Document, block: u32, size: usize, width: u8) -> Tran
         after: Some(beside.id),
         node: Arc::new(node),
     }])
+}
+
+fn custom_block(size: usize) -> Node {
+    let kind = NodeKind::Unknown("acme.ttrpg/portrait".into());
+    let words = "several words ".repeat(size);
+    with(Node::new(kind, Content::Leaf), "name", words)
 }
 
 fn caption_edit(document: &Document, which: u32, long: bool) -> Option<Transaction> {

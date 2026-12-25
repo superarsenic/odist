@@ -1,3 +1,4 @@
+use crate::custom_block::custom_block_label;
 use crate::markers::Marker;
 use crate::picture::{Picture, PictureInText, Size};
 use crate::turned::{TurnedText, Turning};
@@ -150,6 +151,7 @@ pub struct WrittenParagraph {
     paints: Vec<PaintChoice>,
     objects: Vec<WrittenObject>,
     is_picture: bool,
+    label: Option<Arc<ParagraphLayout>>,
 }
 
 impl WrittenParagraph {
@@ -171,6 +173,10 @@ impl WrittenParagraph {
         if let Some(picture) = Picture::of(node) {
             return Self::of_picture(typesetter, picture, (look, style), (&column, room));
         }
+        let may_be_labelled = node.list().is_none() && room.turned.is_none() && insertion.is_none();
+        if let Some(label) = custom_block_label(node).filter(|_| may_be_labelled) {
+            return Self::of_custom_block(typesetter, &label, style, &column);
+        }
         let item = node.list().filter(|_| room.turned.is_none());
         let marker_beside = |layout: &ParagraphLayout, typesetter: &mut Typesetter| {
             item.and_then(|item| Marker::beside(layout, typesetter, &style, (item, number)))
@@ -185,6 +191,7 @@ impl WrittenParagraph {
                 paints: written.paints.clone(),
                 objects: written.objects.clone(),
                 is_picture: false,
+                label: None,
             };
         }
         let mut paints = Vec::new();
@@ -221,6 +228,7 @@ impl WrittenParagraph {
             insertion,
             paints,
             is_picture: false,
+            label: None,
         }
     }
 
@@ -249,11 +257,47 @@ impl WrittenParagraph {
             turned: None,
             insertion: None,
             paints: Vec::new(),
+            label: None,
+        }
+    }
+
+    fn of_custom_block(
+        typesetter: &mut Typesetter,
+        text: &str,
+        style: LayoutStyle,
+        column: &Column,
+    ) -> Self {
+        let label = typesetter.lay_out(text, &style, &[], Some(column.width));
+        let style = if label.lines().len() > 1 {
+            LayoutStyle {
+                line_spacing: LineSpacing {
+                    mode: LineSpacingMode::Exactly,
+                    value: label.height(),
+                },
+                ..style
+            }
+        } else {
+            style
+        };
+        Self {
+            layout: Arc::new(typesetter.lay_out("", &style, &[], Some(column.width))),
+            left: column.start,
+            marker: None,
+            turned: None,
+            insertion: None,
+            paints: Vec::new(),
+            objects: Vec::new(),
+            is_picture: false,
+            label: Some(Arc::new(label)),
         }
     }
 
     pub(crate) fn is_picture(&self) -> bool {
         self.is_picture
+    }
+
+    pub(crate) fn label(&self) -> Option<&ParagraphLayout> {
+        self.label.as_deref()
     }
 
     pub(crate) fn objects(&self) -> &[WrittenObject] {

@@ -209,6 +209,13 @@ impl DocumentLayout {
                 shown,
             );
             self.draw_pictures(&mut frame, &grid, pictures, (Layer::RepeatedRows, shown));
+            write_block_label(
+                &mut frame,
+                &grid,
+                request.palette,
+                Layer::RepeatedRows,
+                shown,
+            );
         }
         let visible = self.shown(&things.own.pieces);
         for shown in &visible {
@@ -217,6 +224,7 @@ impl DocumentLayout {
             write_text(&mut frame, &grid, look, Layer::Text, shown);
             write_marker(&mut frame, &grid, backdrop.plain().text, Layer::Text, shown);
             self.draw_pictures(&mut frame, &grid, pictures, (Layer::Text, shown));
+            write_block_label(&mut frame, &grid, request.palette, Layer::Text, shown);
         }
         if self.composition.is_none() {
             self.mark_matches(&mut frame, &grid, request, &visible);
@@ -643,6 +651,20 @@ fn write_marker(frame: &mut Frame, grid: &PixelGrid, color: Color, layer: Layer,
                 write(frame, &tick.layout, inside.x, inside.y);
             }
         }
+    }
+}
+
+fn write_block_label(
+    frame: &mut Frame,
+    grid: &PixelGrid,
+    palette: &Palette,
+    layer: Layer,
+    shown: &Shown,
+) {
+    if let Some(label) = shown.written.label() {
+        let start = shown.place(Rectangle::default());
+        let at = (start.x, shown.text_top + f64::from(start.y));
+        write_label(frame, grid, layer, label, at, palette.line_numbers);
     }
 }
 
