@@ -27,6 +27,7 @@ pub enum WindowCommand {
     Choose(Contents),
     SwitchMoreTools,
     SwitchSettings,
+    EditStyles,
     UpdateStyle,
     ResetStyle,
     SwitchPageless,
@@ -41,7 +42,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 50] = [
+const COMMANDS: [(&str, WindowCommand); 51] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -84,6 +85,7 @@ const COMMANDS: [(&str, WindowCommand); 50] = [
         "editor.style.choose",
         WindowCommand::Choose(Contents::ParagraphStyles),
     ),
+    ("editor.styles.edit", WindowCommand::EditStyles),
     ("editor.style.update", WindowCommand::UpdateStyle),
     ("editor.style.reset", WindowCommand::ResetStyle),
     ("editor.format.font", WindowCommand::Choose(Contents::Fonts)),

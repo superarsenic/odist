@@ -4,7 +4,8 @@ use super::page::Page;
 use scribe_core::edit::{self, ParagraphValue};
 use scribe_core::style::{ParagraphLook, TENTHS_OF_A_POINT, within_text_sizes};
 use scribe_core::{
-    Alignment, ColorChoice, Id, Look, Marks, NamedColor, Node, Selection, StyleRef, attribute,
+    Alignment, ColorChoice, Id, Look, Marks, NamedColor, Node, OBJECT_CHARACTER, Selection,
+    StyleRef, attribute,
 };
 use std::sync::Arc;
 
@@ -179,6 +180,22 @@ impl Page {
         let node = self.document().node(self.selection().caret.node);
         node.map(|node| self.styles().displayed(node.style))
             .unwrap_or_default()
+    }
+
+    pub fn sample_of(&self, style: StyleRef) -> Option<String> {
+        const LONGEST_SAMPLE: usize = 200;
+        let mut texts = self
+            .document()
+            .paragraphs()
+            .filter(|node| self.styles().displayed(node.style) == style)
+            .filter_map(|node| node.text());
+        texts.find_map(|text| {
+            let letters = text.as_str().chars();
+            let letters = letters.filter(|letter| *letter != OBJECT_CHARACTER);
+            let sample: String = letters.take(LONGEST_SAMPLE).collect();
+            let sample = sample.trim();
+            (!sample.is_empty()).then(|| sample.to_owned())
+        })
     }
 
     pub fn paragraph_look(&self) -> Option<ParagraphLook> {

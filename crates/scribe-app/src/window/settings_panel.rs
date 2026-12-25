@@ -2,20 +2,20 @@ use super::commands::WindowCommand;
 use super::main_window::MainWindow;
 use super::menu_bar::MenuPlace;
 use super::page_form::PageForm;
-use super::text_form::TextForm;
+use super::text_form::{AllStylesWanted, TextForm};
 use super::toolbar::{BELOW_A_TOOL, frame, icon};
 use crate::editor::Covered;
 use crate::theme::Theme;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, FontWeight, InteractiveElement,
     IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement, Role, ScrollHandle,
-    StatefulInteractiveElement, Styled, Window, actions, div, px,
+    StatefulInteractiveElement, Styled, Subscription, Window, actions, div, px,
 };
 use gpui_component::scroll::ScrollableElement;
 use scribe_commands::SettingsTab;
 use scribe_workspace::Switch;
 
-actions!(settings_panel, [Leave, NextField, PreviousField]);
+actions!(settings_panel, [Leave]);
 
 const CONTEXT: &str = "ScribeSettings";
 const RAIL: f32 = 40.0;
@@ -25,11 +25,7 @@ const ICON: f32 = 18.0;
 const TABS: [SettingsTab; 2] = [SettingsTab::Page, SettingsTab::Text];
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("escape", Leave, Some(CONTEXT)),
-        KeyBinding::new("tab", NextField, Some(CONTEXT)),
-        KeyBinding::new("shift-tab", PreviousField, Some(CONTEXT)),
-    ]);
+    cx.bind_keys([KeyBinding::new("escape", Leave, Some(CONTEXT))]);
 }
 
 const fn label_of(tab: SettingsTab) -> &'static str {
@@ -86,6 +82,7 @@ pub struct SettingsPanel {
     text: Entity<TextForm>,
     rail: [FocusHandle; 2],
     scroll: ScrollHandle,
+    _all_styles: Subscription,
 }
 
 impl SettingsPanel {
@@ -107,7 +104,12 @@ impl MainWindow {
             let project = self.project().clone();
             let page = cx.new(|cx| PageForm::new(project.clone(), window, cx));
             let text = cx.new(|cx| TextForm::new(project, window, cx));
+            let all_styles =
+                cx.subscribe_in(&text, window, |main, _, _: &AllStylesWanted, window, cx| {
+                    main.show_styles(window, cx);
+                });
             self.settings = Some(SettingsPanel {
+                _all_styles: all_styles,
                 tabs: Tabs::new(),
                 page,
                 text,
@@ -123,7 +125,7 @@ impl MainWindow {
         cx.notify();
     }
 
-    fn accept_typed_settings(&self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn accept_typed_settings(&self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(panel) = &self.settings {
             panel.page.update(cx, |page, cx| page.accept_typed(cx));
             let accept = |text: &mut TextForm, cx: &mut Context<TextForm>| {
@@ -337,8 +339,6 @@ impl MainWindow {
             .aria_label("Settings")
             .key_context(CONTEXT)
             .on_action(cx.listener(|main, _: &Leave, window, cx| main.leave_settings(window, cx)))
-            .on_action(|_: &NextField, window, cx| window.focus_next(cx))
-            .on_action(|_: &PreviousField, window, cx| window.focus_prev(cx))
             .on_mouse_down_out(cx.listener(|main, _, window, cx| {
                 main.accept_typed_settings(window, cx);
             }))

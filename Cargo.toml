@@ -31,6 +31,7 @@ scribe-workspace = { path = "crates/scribe-workspace" }
 scribe-render = { path = "crates/scribe-render" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
+gpui-base = "=1.1.0"
 gpui-component = "=1.1.0"
 parley = { version = "=0.14.0", features = ["complex-scripts"] }
 fontique = "=0.14.0"

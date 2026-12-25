@@ -12,6 +12,7 @@ workspace = true
 etcetera.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
+gpui-base.workspace = true
 gpui-component.workspace = true
 scribe-commands.workspace = true
 scribe-core.workspace = true

@@ -6,6 +6,10 @@ use super::fields::{
     labelled, section, show_choice,
 };
 use super::menu_bar::below;
+use super::paragraph_fields::{
+    Measure, Trait, factor, font_field, in_a_row, letters, switch_button,
+};
+use super::style_form::{StyleForm, StylePlace};
 use super::toolbar::{color_on_page, described, icon, name_of_style, swatches_for, title_of};
 use crate::editor::{
     EditorCommand, EditorView, Formatting, FormattingPlace, Page, Refusal, Shared,
@@ -13,97 +17,32 @@ use crate::editor::{
 use crate::files::Project;
 use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, FocusHandle, Focusable, FontWeight,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role, SharedString,
-    StatefulInteractiveElement, Styled, Subscription, Toggled, Window, div, prelude::FluentBuilder,
-    px,
+    AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
+    StatefulInteractiveElement, Styled, Subscription, Window, div, prelude::FluentBuilder, px,
 };
+use gpui_base::A11yDisabledExt;
 use gpui_component::select::{SelectEvent, SelectState};
-use gpui_component::tooltip::Tooltip;
 use scribe_commands::Contents;
+use scribe_core::ColorChoice;
 use scribe_core::edit::ParagraphValue;
-use scribe_core::style::{
-    LineSpacing, LineSpacingRule, MAX_INDENT, MAX_PARAGRAPH_SPACE, ParagraphChanges, ParagraphLook,
-};
-use scribe_core::{Alignment, ColorChoice, StyleRef};
-use scribe_text::BUNDLED_SERIF;
+use scribe_core::style::{LineSpacingRule, ParagraphLook};
 use std::sync::Arc;
 
-const LETTER_BUTTON: f32 = 30.0;
 const ICON: f32 = 18.0;
 const SMALL_ICON: f32 = 12.0;
 const BELOW_A_FIELD: f32 = 34.0;
 const CHIP: f32 = 16.0;
-const PERCENT: f64 = 100.0;
+const SIZES_OF_TEXT: [f64; 2] = [4.0, 400.0];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Of {
-    Text,
-    Style,
-}
-
-impl Of {
-    const fn prefix(self) -> &'static str {
-        match self {
-            Self::Text => "",
-            Self::Style => "style-",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Measure {
-    Size,
-    LetterSpacing,
-    LineSpacing,
-    SpaceBefore,
-    SpaceAfter,
-    IndentStart,
-    IndentEnd,
-    FirstLine,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Trait {
-    LineRule,
-    NextParagraph,
-    Alignment,
-    Columns,
-    StartsOn,
-}
-
-const MEASURES: [(Of, Measure); 15] = [
-    (Of::Text, Measure::Size),
-    (Of::Text, Measure::SpaceBefore),
-    (Of::Text, Measure::SpaceAfter),
-    (Of::Text, Measure::IndentStart),
-    (Of::Text, Measure::IndentEnd),
-    (Of::Text, Measure::FirstLine),
-    (Of::Text, Measure::LineSpacing),
-    (Of::Style, Measure::Size),
-    (Of::Style, Measure::LetterSpacing),
-    (Of::Style, Measure::LineSpacing),
-    (Of::Style, Measure::SpaceBefore),
-    (Of::Style, Measure::SpaceAfter),
-    (Of::Style, Measure::IndentStart),
-    (Of::Style, Measure::IndentEnd),
-    (Of::Style, Measure::FirstLine),
-];
-
-const TRAITS: [(Of, Trait); 6] = [
-    (Of::Text, Trait::LineRule),
-    (Of::Style, Trait::LineRule),
-    (Of::Style, Trait::NextParagraph),
-    (Of::Style, Trait::Alignment),
-    (Of::Style, Trait::Columns),
-    (Of::Style, Trait::StartsOn),
-];
-
-const ALIGNMENTS: [Alignment; 4] = [
-    Alignment::Start,
-    Alignment::Center,
-    Alignment::End,
-    Alignment::Justify,
+const MEASURES: [Measure; 7] = [
+    Measure::Size,
+    Measure::SpaceBefore,
+    Measure::SpaceAfter,
+    Measure::IndentStart,
+    Measure::IndentEnd,
+    Measure::FirstLine,
+    Measure::LineSpacing,
 ];
 
 const LETTERS: [(&str, &str); 8] = [
@@ -131,198 +70,41 @@ const COLUMNS: [(&str, &str); 4] = [
     ("editor.columns.3", "3"),
 ];
 
-type Flag = (
-    &'static str,
-    &'static str,
-    fn(&ParagraphLook) -> bool,
-    fn(&mut ParagraphChanges, bool),
-);
-
-const LETTERS_OF_STYLES: [Flag; 5] = [
-    ("Bold", "B", |look| look.bold, |own, on| own.bold = Some(on)),
-    (
-        "Italic",
-        "I",
-        |look| look.italic,
-        |own, on| own.italic = Some(on),
-    ),
-    (
-        "Underline",
-        "U",
-        |look| look.underline,
-        |own, on| own.underline = Some(on),
-    ),
-    (
-        "All caps",
-        "AA",
-        |look| look.all_caps,
-        |own, on| own.all_caps = Some(on),
-    ),
-    (
-        "Small caps",
-        "Aa",
-        |look| look.small_caps,
-        |own, on| own.small_caps = Some(on),
-    ),
-];
-
-impl Measure {
-    fn kind(self, of: Of, rule: LineSpacingRule) -> NumberKind {
-        let points = |label, least, most| NumberKind {
-            label,
+fn kind_in_text(measure: Measure, rule: LineSpacingRule) -> NumberKind {
+    let kind = measure.kind(rule);
+    if measure == Measure::Size {
+        let [least, most] = SIZES_OF_TEXT;
+        NumberKind {
             least,
             most,
-            step: 1.0,
-            decimals: 1,
-            unit: "pt",
-        };
-        match self {
-            Self::Size if of == Of::Text => points("Size", 4.0, 400.0),
-            Self::Size => points("Size", 6.0, 96.0),
-            Self::LetterSpacing => NumberKind {
-                step: 0.1,
-                ..points("Letter spacing", -5.0, 20.0)
-            },
-            Self::SpaceBefore => points("Space before", 0.0, MAX_PARAGRAPH_SPACE),
-            Self::SpaceAfter => points("Space after", 0.0, MAX_PARAGRAPH_SPACE),
-            Self::IndentStart => points("Indent before", 0.0, MAX_INDENT),
-            Self::IndentEnd => points("Indent after", 0.0, MAX_INDENT),
-            Self::FirstLine => points("First line", -MAX_INDENT, MAX_INDENT),
-            Self::LineSpacing => {
-                let [least, most] = rule.limits();
-                if rule == LineSpacingRule::Proportional {
-                    NumberKind {
-                        label: "Proportion",
-                        least: least * PERCENT,
-                        most: most * PERCENT,
-                        step: 5.0,
-                        decimals: 0,
-                        unit: "%",
-                    }
-                } else {
-                    NumberKind {
-                        step: 0.5,
-                        ..points("Spacing", least, most)
-                    }
-                }
-            }
+            ..kind
         }
-    }
-
-    fn shown(self, look: &ParagraphLook) -> f64 {
-        match self {
-            Self::Size => look.font_size,
-            Self::LetterSpacing => look.letter_spacing,
-            Self::LineSpacing => look.line_spacing.value * factor(look.line_spacing.rule),
-            Self::SpaceBefore => look.space_before,
-            Self::SpaceAfter => look.space_after,
-            Self::IndentStart => look.indent_start,
-            Self::IndentEnd => look.indent_end,
-            Self::FirstLine => look.first_line_indent,
-        }
-    }
-
-    fn set_in_text(
-        self,
-        number: f64,
-        look: &ParagraphLook,
-        page: &mut Page,
-    ) -> Result<(), Refusal> {
-        page.set_paragraph_value(match self {
-            Self::Size | Self::LetterSpacing => return page.set_text_size(number),
-            Self::LineSpacing => {
-                ParagraphValue::LineSpacing(number / factor(look.line_spacing.rule))
-            }
-            Self::SpaceBefore => ParagraphValue::SpaceBefore(number),
-            Self::SpaceAfter => ParagraphValue::SpaceAfter(number),
-            Self::IndentStart => ParagraphValue::IndentStart(number),
-            Self::IndentEnd => ParagraphValue::IndentEnd(number),
-            Self::FirstLine => ParagraphValue::FirstLineIndent(number),
-        })
-    }
-
-    fn set_in_style(self, number: f64, look: &ParagraphLook, own: &mut ParagraphChanges) {
-        match self {
-            Self::Size => own.font_size = Some(number),
-            Self::LetterSpacing => own.letter_spacing = Some(number),
-            Self::LineSpacing => {
-                let rule = look.line_spacing.rule;
-                let value = number / factor(rule);
-                own.line_spacing = Some(LineSpacing { rule, value });
-            }
-            Self::SpaceBefore => own.space_before = Some(number),
-            Self::SpaceAfter => own.space_after = Some(number),
-            Self::IndentStart => own.indent_start = Some(number),
-            Self::IndentEnd => own.indent_end = Some(number),
-            Self::FirstLine => own.first_line_indent = Some(number),
-        }
-    }
-}
-
-fn factor(rule: LineSpacingRule) -> f64 {
-    if rule == LineSpacingRule::Proportional {
-        PERCENT
     } else {
-        1.0
+        kind
     }
 }
 
-impl Trait {
-    const fn label(self) -> &'static str {
-        match self {
-            Self::LineRule => "Line spacing",
-            Self::NextParagraph => "Next paragraph",
-            Self::Alignment => "Alignment",
-            Self::Columns => "Columns",
-            Self::StartsOn => "Starts on",
+fn set_in_text(
+    measure: Measure,
+    number: f64,
+    look: &ParagraphLook,
+    page: &mut Page,
+) -> Result<(), Refusal> {
+    page.set_paragraph_value(match measure {
+        Measure::Size | Measure::LetterSpacing => return page.set_text_size(number),
+        Measure::LineSpacing => {
+            ParagraphValue::LineSpacing(number / factor(look.line_spacing.rule))
         }
-    }
-
-    const fn labels(self) -> &'static [&'static str] {
-        match self {
-            Self::LineRule => &["Proportional", "At least", "Exactly", "Leading"],
-            Self::NextParagraph => &["On any page", "On the same page"],
-            Self::Alignment => &["Left", "Centre", "Right", "Justified"],
-            Self::Columns => &["As in the page setup", "One (full width)", "Two", "Three"],
-            Self::StartsOn => &["The same page", "A new page"],
-        }
-    }
-
-    fn chosen(self, look: &ParagraphLook) -> usize {
-        match self {
-            Self::LineRule => {
-                let mut rules = LineSpacingRule::ALL.iter();
-                rules.position(|rule| *rule == look.line_spacing.rule)
-            }
-            Self::Alignment => {
-                let mut alignments = ALIGNMENTS.iter();
-                alignments.position(|one| *one == look.alignment.shown())
-            }
-            Self::NextParagraph => Some(look.keep_with_next.into()),
-            Self::Columns => Some(look.columns.into()),
-            Self::StartsOn => Some(look.starts_page.into()),
-        }
-        .unwrap_or(0)
-    }
-
-    fn set_in_style(self, index: usize, look: &ParagraphLook, own: &mut ParagraphChanges) {
-        match self {
-            Self::LineRule => {
-                let rule = LineSpacingRule::ALL[index];
-                if rule != look.line_spacing.rule {
-                    own.line_spacing = Some(LineSpacing::starting(rule, look.font_size));
-                }
-            }
-            Self::NextParagraph => own.keep_with_next = Some(index == 1),
-            Self::Alignment => own.alignment = Some(ALIGNMENTS[index]),
-            Self::Columns => own.columns = u8::try_from(index).ok(),
-            Self::StartsOn => own.starts_page = Some(index == 1),
-        }
-    }
+        Measure::SpaceBefore => ParagraphValue::SpaceBefore(number),
+        Measure::SpaceAfter => ParagraphValue::SpaceAfter(number),
+        Measure::IndentStart => ParagraphValue::IndentStart(number),
+        Measure::IndentEnd => ParagraphValue::IndentEnd(number),
+        Measure::FirstLine => ParagraphValue::FirstLineIndent(number),
+    })
 }
 
 enum Popup {
-    Fonts(Of, Entity<Chooser>),
+    Fonts(Entity<Chooser>),
     Colors(Contents, Entity<ColorChooser>),
 }
 
@@ -331,79 +113,80 @@ struct OpenPopup {
     _answer: Subscription,
 }
 
+pub struct AllStylesWanted;
+
 pub struct TextForm {
     project: Entity<Project>,
     view: Option<Entity<EditorView>>,
-    style: StyleRef,
-    paragraph: Option<ParagraphLook>,
+    style: Entity<StyleForm>,
+    paragraph: ParagraphLook,
     formatting: Option<Formatting>,
     has_selection: bool,
     has_own_values: bool,
-    seen: Option<(Option<FormattingPlace>, u64, bool)>,
+    seen: Option<FormattingPlace>,
     numbers: Vec<Entity<NumberField>>,
-    traits: Vec<Entity<SelectState<Choices>>>,
-    fonts: [FocusHandle; 2],
-    clear: [FocusHandle; 2],
+    line_rule: Entity<SelectState<Choices>>,
+    font: FocusHandle,
+    buttons: [FocusHandle; 3],
     open: Option<OpenPopup>,
     _changes: Vec<Subscription>,
 }
+
+impl EventEmitter<AllStylesWanted> for TextForm {}
 
 impl TextForm {
     pub fn new(project: Entity<Project>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let usual = ParagraphLook::default();
         let mut changes = Vec::new();
         let mut numbers = Vec::new();
-        for (of, measure) in MEASURES {
-            let kind = measure.kind(of, usual.line_spacing.rule);
+        for measure in MEASURES {
+            let kind = kind_in_text(measure, usual.line_spacing.rule);
             let number = measure.shown(&usual);
-            let field =
-                cx.new(|cx| NumberField::new(kind, number, window, cx).in_place(of.prefix()));
+            let field = cx.new(|cx| NumberField::new(kind, number, window, cx));
             changes.push(cx.subscribe_in(
                 &field,
                 window,
                 move |form, _, edited: &NumberEdited, window, cx| {
-                    form.set_number(of, measure, edited.0, window, cx);
+                    form.set_number(measure, edited.0, window, cx);
                 },
             ));
             numbers.push(field);
         }
-        let mut traits = Vec::new();
-        for (of, one) in TRAITS {
-            let select = choices(one.labels(), one.chosen(&usual), window, cx);
-            changes.push(
-                cx.subscribe_in(&select, window, move |form, _, event, window, cx| {
-                    if let SelectEvent::Confirm(Some(index)) = event {
-                        form.choose(of, one, *index, window, cx);
-                    }
-                }),
-            );
-            traits.push(select);
-        }
+        let rule = Trait::LineRule;
+        let line_rule = choices(rule.labels(), rule.chosen(&usual), window, cx);
+        changes.push(
+            cx.subscribe_in(&line_rule, window, |form, _, event, window, cx| {
+                if let SelectEvent::Confirm(Some(index)) = event {
+                    let rule = ParagraphValue::LineSpacingRule(LineSpacingRule::ALL[*index]);
+                    form.change_text(window, cx, |page| page.set_paragraph_value(rule));
+                }
+            }),
+        );
+        let style = cx.new(|cx| StyleForm::new(project.clone(), StylePlace::Panel, window, cx));
         Self {
             project,
             view: None,
-            style: StyleRef::Body,
-            paragraph: None,
+            style,
+            paragraph: usual,
             formatting: None,
             has_selection: false,
             has_own_values: false,
             seen: None,
             numbers,
-            traits,
-            fonts: [(); 2].map(|()| cx.focus_handle().tab_stop(true)),
-            clear: [(); 2].map(|()| cx.focus_handle()),
+            line_rule,
+            font: cx.focus_handle().tab_stop(true),
+            buttons: [(); 3].map(|()| cx.focus_handle()),
             open: None,
             _changes: changes,
         }
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
-        let of = if self.view.is_some() {
-            Of::Text
+        if self.view.is_some() {
+            window.focus(&self.font, cx);
         } else {
-            Of::Style
-        };
-        window.focus(&self.fonts[of as usize], cx);
+            window.focus(&self.style.focus_handle(cx), cx);
+        }
     }
 
     pub fn follow(
@@ -412,67 +195,46 @@ impl TextForm {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let can_change_styles = self.project.read(cx).can_change_look();
-        let place = view
-            .as_ref()
-            .map(|view| view.read(cx).page().formatting_place());
-        let styles = self.project.read(cx).resolved_styles().generation();
-        let seen = Some((place, styles, can_change_styles));
-        if self.seen == seen {
+        let page = view.as_ref().map(|view| view.read(cx).page());
+        let place = page.map(Page::formatting_place);
+        let style = page.map(Page::displayed_style).unwrap_or_default();
+        self.style.update(cx, |form, cx| {
+            form.follow(view.clone(), style, window, cx);
+        });
+        if self.view == view && self.seen == place {
             return;
         }
-        self.seen = seen;
+        self.seen = place;
         self.view = view;
         let page = self.view.as_ref().map(|view| view.read(cx).page());
-        self.style = page.map(Page::displayed_style).unwrap_or_default();
-        self.paragraph = page.and_then(Page::paragraph_look);
+        self.paragraph = page.and_then(Page::paragraph_look).unwrap_or_default();
         self.has_own_values = page.is_some_and(Page::has_own_paragraph_values);
         self.has_selection = page.is_some_and(|page| !page.selection().is_empty());
         self.formatting = page.map(Page::formatting);
-        let styled = self.look_of(Of::Style, cx);
-        let own = self.look_of(Of::Text, cx);
-        for ((of, measure), field) in MEASURES.into_iter().zip(&self.numbers) {
-            let look = if of == Of::Text { &own } else { &styled };
-            let mut shown = Shown::number(measure.shown(look));
-            if (of, measure) == (Of::Text, Measure::Size) {
-                let formatting = self.formatting.as_ref();
-                shown = match formatting.map(|now| now.size) {
-                    Some(Some(size)) => Shown::number(size),
-                    _ => Shown::mixed(look.font_size),
-                };
+        for (measure, field) in MEASURES.into_iter().zip(&self.numbers) {
+            let mut shown = Shown::number(measure.shown(&self.paragraph));
+            if measure == Measure::Size {
+                let size = self.formatting.as_ref().and_then(|now| now.size);
+                shown = size.map_or(Shown::mixed(self.paragraph.font_size), Shown::number);
             }
-            let kind = measure.kind(of, look.line_spacing.rule);
-            let is_enabled = of == Of::Text || can_change_styles;
+            let kind = kind_in_text(measure, self.paragraph.line_spacing.rule);
             field.update(cx, |field, cx| {
-                field.show_as(kind, shown, is_enabled, window, cx);
+                field.show_as(kind, shown, true, window, cx);
             });
         }
-        for ((of, one), select) in TRAITS.into_iter().zip(&self.traits) {
-            let look = if of == Of::Text { &own } else { &styled };
-            show_choice(select, one.chosen(look), window, cx);
-        }
+        let rule = Trait::LineRule.chosen(&self.paragraph);
+        show_choice(&self.line_rule, rule, window, cx);
         cx.notify();
     }
 
     pub fn accept_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        for index in 0..MEASURES.len() {
-            let (of, measure) = MEASURES[index];
-            let number = self.numbers[index].read(cx).unaccepted(cx);
+        for (measure, field) in MEASURES.into_iter().zip(self.numbers.clone()) {
+            let number = field.read(cx).unaccepted(cx);
             if let Some(number) = number {
-                self.set_number(of, measure, number, window, cx);
+                self.set_number(measure, number, window, cx);
             }
         }
-    }
-
-    fn look_of(&self, of: Of, cx: &App) -> ParagraphLook {
-        let styled = || {
-            let project = self.project.read(cx);
-            project.resolved_styles().paragraph(self.style).clone()
-        };
-        match (of, &self.paragraph) {
-            (Of::Text, Some(paragraph)) => paragraph.clone(),
-            _ => styled(),
-        }
+        self.style.update(cx, |style, cx| style.accept_typed(cx));
     }
 
     fn change_text(
@@ -486,54 +248,15 @@ impl TextForm {
         }
     }
 
-    fn change_style(&self, cx: &mut Context<Self>, change: impl FnOnce(&mut ParagraphChanges)) {
-        let style = self.style;
-        self.project.update(cx, |project, cx| {
-            project.change_styles(
-                |styles| {
-                    let own = styles.paragraphs.changes(style).cloned();
-                    let mut own = own.unwrap_or_default();
-                    change(&mut own);
-                    styles.paragraphs.set_changes(style, own);
-                },
-                cx,
-            );
-        });
-    }
-
     fn set_number(
-        &mut self,
-        of: Of,
+        &self,
         measure: Measure,
         number: f64,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let look = self.look_of(of, cx);
-        match of {
-            Of::Text => {
-                self.change_text(window, cx, |page| measure.set_in_text(number, &look, page));
-            }
-            Of::Style => self.change_style(cx, |own| measure.set_in_style(number, &look, own)),
-        }
-    }
-
-    fn choose(
-        &mut self,
-        of: Of,
-        one: Trait,
-        index: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let look = self.look_of(of, cx);
-        match of {
-            Of::Text => self.change_text(window, cx, |page| {
-                let rule = LineSpacingRule::ALL[index];
-                page.set_paragraph_value(ParagraphValue::LineSpacingRule(rule))
-            }),
-            Of::Style => self.change_style(cx, |own| one.set_in_style(index, &look, own)),
-        }
+        let look = &self.paragraph;
+        self.change_text(window, cx, |page| set_in_text(measure, number, look, page));
     }
 
     fn close_popup(&mut self, focus: &FocusHandle, window: &mut Window, cx: &mut Context<Self>) {
@@ -542,39 +265,31 @@ impl TextForm {
         cx.notify();
     }
 
-    fn switch_fonts(&mut self, of: Of, window: &mut Window, cx: &mut Context<Self>) {
-        let focus = self.fonts[of as usize].clone();
-        let is_open =
-            |open: &OpenPopup| matches!(open.popup, Popup::Fonts(shown, _) if shown == of);
+    fn switch_fonts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let focus = self.font.clone();
+        let is_open = |open: &OpenPopup| matches!(open.popup, Popup::Fonts(_));
         if self.open.as_ref().is_some_and(is_open) {
             return self.close_popup(&focus, window, cx);
         }
-        let styled = self.look_of(Of::Style, cx).font_family;
-        let current = match (of, &self.formatting) {
-            (Of::Text, Some(formatting)) => (
-                formatting.font.clone(),
-                Arc::clone(&formatting.font_of_style),
-            ),
-            _ => (Some(Arc::clone(&styled)), styled),
+        let Some(formatting) = &self.formatting else {
+            return;
         };
+        let current = (
+            formatting.font.clone(),
+            Arc::clone(&formatting.font_of_style),
+        );
         let page = self.view.as_ref().map(|view| view.read(cx).page());
         let offer = FontOffer::of(self.project.read(cx), page, current);
         let chooser = cx.new(|cx| Chooser::fonts(offer, window, cx));
         window.focus(&chooser.focus_handle(cx), cx);
         let answer = cx.subscribe_in(&chooser, window, move |form, _, event, window, cx| {
             form.close_popup(&focus, window, cx);
-            let ChooserEvent::Picked(Picked::Font(family)) = event else {
-                return;
-            };
-            match of {
-                Of::Text => form.change_text(window, cx, |page| page.set_font(family)),
-                Of::Style => {
-                    form.change_style(cx, |own| own.font_family = Some(Arc::clone(family)));
-                }
+            if let ChooserEvent::Picked(Picked::Font(family)) = event {
+                form.change_text(window, cx, |page| page.set_font(family));
             }
         });
         self.open = Some(OpenPopup {
-            popup: Popup::Fonts(of, chooser),
+            popup: Popup::Fonts(chooser),
             _answer: answer,
         });
         cx.notify();
@@ -622,76 +337,32 @@ impl TextForm {
         cx.notify();
     }
 
-    fn number(&self, of: Of, measure: Measure, cx: &App) -> AnyElement {
-        let at = MEASURES.iter().position(|one| *one == (of, measure));
+    fn number(&self, measure: Measure, cx: &App) -> AnyElement {
+        let at = MEASURES.iter().position(|one| *one == measure);
         let field = self.numbers[at.unwrap_or(0)].clone();
         let label = field.read(cx).label();
         labelled(label, field, cx)
     }
 
-    fn list(&self, of: Of, one: Trait, cx: &App) -> AnyElement {
-        let at = TRAITS.iter().position(|listed| *listed == (of, one));
-        let select = &self.traits[at.unwrap_or(0)];
-        let is_enabled = of == Of::Text || self.project.read(cx).can_change_look();
+    fn line_rule(&self, cx: &App) -> AnyElement {
+        let label = Trait::LineRule.label();
         labelled(
-            one.label(),
-            choice_field(select, of.prefix(), one.label(), is_enabled, cx),
+            label,
+            choice_field(&self.line_rule, "", label, true, cx),
             cx,
         )
     }
 
-    fn font(&self, of: Of, cx: &mut Context<Self>) -> AnyElement {
-        let theme = Theme::of(cx);
-        let family = match (of, &self.formatting) {
-            (Of::Text, Some(formatting)) => formatting.font.clone(),
-            _ => Some(self.look_of(Of::Style, cx).font_family),
-        };
+    fn font(&self, cx: &mut Context<Self>) -> AnyElement {
+        let family = self.formatting.as_ref().and_then(|now| now.font.clone());
         let popup = self.open.as_ref().and_then(|open| match &open.popup {
-            Popup::Fonts(shown, chooser) if *shown == of => {
-                Some(below(BELOW_A_FIELD, chooser.clone()))
-            }
-            _ => None,
+            Popup::Fonts(chooser) => Some(below(BELOW_A_FIELD, chooser.clone())),
+            Popup::Colors(..) => None,
         });
-        let is_mixed = family.is_none();
-        let text = family
-            .clone()
-            .map_or("Mixed fonts".into(), SharedString::from);
-        let id = match of {
-            Of::Text => "font-of-text",
-            Of::Style => "font-of-style",
-        };
-        let field = div()
-            .id(id)
-            .debug_selector(move || id.into())
-            .role(Role::Button)
-            .aria_label(format!("Font: {text}"))
-            .aria_expanded(popup.is_some())
-            .track_focus(&self.fonts[of as usize])
-            .relative()
-            .w_full()
-            .h(FIELD_HEIGHT)
-            .px(px(9.0))
-            .flex()
-            .items_center()
-            .gap(px(4.0))
-            .rounded(RADIUS)
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.control)
-            .focus(|style| style.border_color(theme.accent))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .when(is_mixed, |shown| shown.text_color(theme.muted))
-                    .when_some(family, Styled::font_family)
-                    .child(text),
-            )
-            .child(icon("chevronDown", SMALL_ICON, theme.muted))
-            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-            .on_click(cx.listener(move |form, _, window, cx| form.switch_fonts(of, window, cx)))
-            .children(popup);
+        let popup = popup.map(IntoElement::into_any_element);
+        let field = font_field("font-of-text".into(), &self.font, family, popup, cx)
+            .on_click(cx.listener(|form, _, window, cx| form.switch_fonts(window, cx)))
+            .a11y_disabled(false);
         labelled("Font", field, cx)
     }
 
@@ -750,50 +421,9 @@ impl TextForm {
             .on_click(cx.listener(move |form, _, window, cx| {
                 form.switch_colors(contents, window, cx);
             }))
-            .children(popup);
+            .children(popup)
+            .a11y_disabled(false);
         labelled(label, field, cx)
-    }
-
-    fn switch(
-        id: String,
-        hint: String,
-        face: AnyElement,
-        is_on: bool,
-        act: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let theme = Theme::of(cx);
-        let selector = id.clone();
-        div()
-            .id(SharedString::from(id))
-            .debug_selector(move || selector)
-            .role(Role::Button)
-            .aria_label(hint.clone())
-            .aria_toggled(Toggled::from(is_on))
-            .tab_index(0)
-            .min_w(px(LETTER_BUTTON))
-            .h(px(LETTER_BUTTON))
-            .px(px(4.0))
-            .flex()
-            .flex_none()
-            .items_center()
-            .justify_center()
-            .rounded(RADIUS)
-            .border_1()
-            .border_color(theme.border.opacity(0.0))
-            .focus(|style| style.border_color(theme.accent))
-            .map(|button| {
-                if is_on {
-                    button.bg(theme.accent_soft).text_color(theme.accent)
-                } else {
-                    button.hover(|style| style.bg(theme.hover))
-                }
-            })
-            .child(face)
-            .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
-            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-            .on_click(cx.listener(move |form, _, window, cx| act(form, window, cx)))
-            .into_any_element()
     }
 
     fn command_switch(
@@ -806,17 +436,13 @@ impl TextForm {
         let formatting = self.formatting.as_ref();
         let is_on = formatting.is_some_and(|now| now.is_on(command));
         let hint = described(title_of(id), id, cx);
-        let act = move |form: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
-            form.change_text(window, cx, |page| page.run(command));
-        };
-        Some(Self::switch(
-            format!("text-{id}"),
-            hint,
-            face,
-            is_on,
-            act,
-            cx,
-        ))
+        let switch = switch_button(format!("text-{id}"), hint, is_on, cx)
+            .child(face)
+            .on_click(cx.listener(move |form, _, window, cx| {
+                form.change_text(window, cx, |page| page.run(command));
+            }))
+            .a11y_disabled(false);
+        Some(switch.into_any_element())
     }
 
     fn switches(
@@ -834,20 +460,6 @@ impl TextForm {
         labelled(label, in_a_row(shown), cx)
     }
 
-    fn letters_of_style(&self, cx: &mut Context<Self>) -> AnyElement {
-        let look = self.look_of(Of::Style, cx);
-        let mut shown = Vec::new();
-        for (name, text, is_on, set) in LETTERS_OF_STYLES {
-            let is_on = is_on(&look);
-            let act = move |form: &mut Self, _: &mut Window, cx: &mut Context<Self>| {
-                form.change_style(cx, |own| set(own, !is_on));
-            };
-            let id = format!("style-{name}");
-            shown.push(Self::switch(id, name.into(), letters(text), is_on, act, cx));
-        }
-        labelled("Letters", in_a_row(shown), cx)
-    }
-
     fn clearing(
         &self,
         index: usize,
@@ -856,7 +468,7 @@ impl TextForm {
         is_enabled: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let shown = button(("clear", index), label, &self.clear[index], cx);
+        let shown = button(("clear", index), label, &self.buttons[index], cx);
         if is_enabled {
             shown
                 .on_click(cx.listener(move |form, _, window, cx| {
@@ -882,8 +494,8 @@ impl TextForm {
             .is_some_and(|now| now.has_own_marks);
         vec![
             section(title, cx),
-            self.font(Of::Text, cx),
-            self.number(Of::Text, Measure::Size, cx),
+            self.font(cx),
+            self.number(Measure::Size, cx),
             self.switches("Letters", &LETTERS, |text, _| letters(text), cx),
             self.colors(Contents::TextColors, "Colour", cx),
             self.colors(Contents::Highlights, "Highlight", cx),
@@ -897,13 +509,13 @@ impl TextForm {
                 cx,
             ),
             section("PARAGRAPH", cx),
-            self.number(Of::Text, Measure::SpaceBefore, cx),
-            self.number(Of::Text, Measure::SpaceAfter, cx),
-            self.number(Of::Text, Measure::IndentStart, cx),
-            self.number(Of::Text, Measure::IndentEnd, cx),
-            self.number(Of::Text, Measure::FirstLine, cx),
-            self.list(Of::Text, Trait::LineRule, cx),
-            self.number(Of::Text, Measure::LineSpacing, cx),
+            self.number(Measure::SpaceBefore, cx),
+            self.number(Measure::SpaceAfter, cx),
+            self.number(Measure::IndentStart, cx),
+            self.number(Measure::IndentEnd, cx),
+            self.number(Measure::FirstLine, cx),
+            self.line_rule(cx),
+            self.number(Measure::LineSpacing, cx),
             self.switches(
                 "Next paragraph",
                 &[("editor.paragraph.keepWithNext", "On the same page")],
@@ -921,52 +533,27 @@ impl TextForm {
     }
 
     fn style_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let name = name_of_style(self.project.read(cx), self.style);
+        let style = self.style.read(cx).style();
+        let name = name_of_style(self.project.read(cx), style);
         let title = format!("STYLE: {}", name.to_uppercase());
         let theme = Theme::of(cx);
-        vec![
+        let mut rows = vec![
             section(title, cx),
             div()
                 .text_size(SMALL_FONT_SIZE)
                 .text_color(theme.muted)
                 .child("Changes every paragraph in this style, in all chapters.")
                 .into_any_element(),
-            self.font(Of::Style, cx),
-            self.number(Of::Style, Measure::Size, cx),
-            self.number(Of::Style, Measure::LetterSpacing, cx),
-            self.letters_of_style(cx),
-            self.list(Of::Style, Trait::LineRule, cx),
-            self.number(Of::Style, Measure::LineSpacing, cx),
-            self.number(Of::Style, Measure::SpaceBefore, cx),
-            self.number(Of::Style, Measure::SpaceAfter, cx),
-            self.number(Of::Style, Measure::IndentStart, cx),
-            self.number(Of::Style, Measure::IndentEnd, cx),
-            self.number(Of::Style, Measure::FirstLine, cx),
-            self.list(Of::Style, Trait::NextParagraph, cx),
-            self.list(Of::Style, Trait::Alignment, cx),
-            self.list(Of::Style, Trait::Columns, cx),
-            self.list(Of::Style, Trait::StartsOn, cx),
-        ]
+            self.style.clone().into_any_element(),
+        ];
+        if self.project.read(cx).can_change_look() {
+            let all = button("all-styles", "All styles…", &self.buttons[2], cx)
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(AllStylesWanted)))
+                .a11y_disabled(false);
+            rows.push(div().flex().child(all).into_any_element());
+        }
+        rows
     }
-}
-
-fn in_a_row(content: Vec<AnyElement>) -> impl IntoElement {
-    div().flex().flex_wrap().gap(px(4.0)).children(content)
-}
-
-fn letters(text: &'static str) -> AnyElement {
-    div()
-        .font_family(BUNDLED_SERIF)
-        .text_size(px(15.0))
-        .map(|face| match text {
-            "B" => face.font_weight(FontWeight::BOLD),
-            "I" => face.italic(),
-            "U" => face.underline(),
-            "S" => face.line_through(),
-            _ => face,
-        })
-        .child(text)
-        .into_any_element()
 }
 
 impl Render for TextForm {
@@ -982,41 +569,5 @@ impl Render for TextForm {
             .gap(px(6.0))
             .text_size(FONT_SIZE)
             .children(rows)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn every_measure_and_trait_of_the_form_reaches_the_style() {
-        for rule in LineSpacingRule::ALL {
-            let look = ParagraphLook {
-                line_spacing: LineSpacing::starting(rule, 12.0),
-                ..ParagraphLook::default()
-            };
-            for (_, measure) in MEASURES.iter().filter(|(of, _)| *of == Of::Style) {
-                let most = measure.kind(Of::Style, rule).most;
-                let mut own = ParagraphChanges::default();
-                measure.set_in_style(most, &look, &mut own);
-                let mut styles = scribe_core::style::Styles::default();
-                let mut changes = own;
-                changes.line_spacing = changes.line_spacing.or(Some(look.line_spacing));
-                styles.paragraphs.set_changes(StyleRef::Body, changes);
-                let shown = styles.paragraphs.look(StyleRef::Body).unwrap();
-                assert_eq!(measure.shown(&shown), most, "{measure:?} {rule:?}");
-            }
-        }
-        for (_, one) in TRAITS {
-            for index in 0..one.labels().len() {
-                let mut own = ParagraphChanges::default();
-                let mut styles = scribe_core::style::Styles::default();
-                one.set_in_style(index, &ParagraphLook::default(), &mut own);
-                styles.paragraphs.set_changes(StyleRef::Body, own);
-                let shown = styles.paragraphs.look(StyleRef::Body).unwrap();
-                assert_eq!(one.chosen(&shown), index, "{one:?}");
-            }
-        }
     }
 }

@@ -212,16 +212,20 @@ pub fn shaded(dialog: impl IntoElement) -> impl IntoElement {
 }
 
 fn frame(width: f32, cx: &App) -> Stateful<Div> {
+    styled_frame(width, cx)
+        .p(px(18.0))
+        .flex()
+        .flex_col()
+        .gap(px(12.0))
+}
+
+pub fn styled_frame(width: f32, cx: &App) -> Stateful<Div> {
     let theme = Theme::of(cx);
     div()
         .id("dialog")
         .key_context(CONTEXT)
         .w(px(width))
         .max_w_full()
-        .p(px(18.0))
-        .flex()
-        .flex_col()
-        .gap(px(12.0))
         .rounded(px(9.0))
         .border_1()
         .border_color(theme.border)
@@ -230,7 +234,7 @@ fn frame(width: f32, cx: &App) -> Stateful<Div> {
         .text_color(theme.text)
 }
 
-fn heading(text: impl Into<SharedString>) -> impl IntoElement {
+pub fn heading(text: impl Into<SharedString>) -> impl IntoElement {
     div()
         .text_size(px(15.0))
         .font_weight(FontWeight::BOLD)

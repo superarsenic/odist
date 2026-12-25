@@ -5715,6 +5715,7 @@ version = "0.1.0"
 dependencies = [
  "etcetera",
  "gpui",
+ "gpui-base",
  "gpui-component",
  "gpui_platform",
  "scribe-commands",

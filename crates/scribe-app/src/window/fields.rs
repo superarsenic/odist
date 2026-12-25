@@ -277,17 +277,17 @@ impl Render for NumberField {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct ChoiceItem {
     index: usize,
-    label: &'static str,
+    label: SharedString,
 }
 
 impl SearchableListItem for ChoiceItem {
     type Value = usize;
 
     fn title(&self) -> SharedString {
-        self.label.into()
+        self.label.clone()
     }
 
     fn value(&self) -> &usize {
@@ -303,7 +303,16 @@ pub fn choices(
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<SelectState<Choices>> {
-    let items = labels.iter().enumerate();
+    named_choices(labels.iter().copied(), chosen, window, cx)
+}
+
+pub fn named_choices(
+    labels: impl IntoIterator<Item = impl Into<SharedString>>,
+    chosen: usize,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<SelectState<Choices>> {
+    let items = labels.into_iter().map(Into::into).enumerate();
     let items: Vec<_> = items
         .map(|(index, label)| ChoiceItem { index, label })
         .collect();
@@ -349,6 +358,23 @@ pub fn choice_field(
 }
 
 pub fn labelled(label: &'static str, content: impl IntoElement, cx: &App) -> AnyElement {
+    labelled_in("", label, false, content, cx)
+}
+
+pub fn labelled_in(
+    place: &'static str,
+    label: &'static str,
+    is_changed: bool,
+    content: impl IntoElement,
+    cx: &App,
+) -> AnyElement {
+    let theme = Theme::of(cx);
+    let color = if is_changed {
+        theme.accent
+    } else {
+        theme.muted
+    };
+    let state = if is_changed { "changed" } else { "usual" };
     div()
         .w_full()
         .flex()
@@ -358,7 +384,8 @@ pub fn labelled(label: &'static str, content: impl IntoElement, cx: &App) -> Any
             div()
                 .flex_none()
                 .w(px(LABEL_WIDTH))
-                .text_color(Theme::of(cx).muted)
+                .text_color(color)
+                .debug_selector(move || format!("{place}{state}-{label}"))
                 .child(label),
         )
         .child(div().flex_1().min_w_0().child(content))

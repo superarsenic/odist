@@ -754,6 +754,9 @@ impl MainWindow {
 
     fn style_offers(&self, cx: &App) -> Vec<StyleOffer> {
         let project = self.project().read(cx);
+        let view = self.view(cx);
+        let selected = view.and_then(|view| view.read(cx).page().selected_look());
+        let can_change = project.can_change_look() && selected.is_some();
         let styles = project.styles().paragraphs.keys();
         let offers = styles.map(|style| StyleOffer {
             style,
@@ -762,12 +765,19 @@ impl MainWindow {
                 cx.global::<Keys>().keymap.keys_of(command.id, false)
             }),
             look: project.resolved_styles().paragraph(style).clone(),
+            can_match_text: can_change
+                && selected.as_ref() != Some(project.resolved_styles().paragraph(style)),
         });
         offers.collect()
     }
 
     fn hear_chooser(&mut self, event: &ChooserEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.settle_focus(window, cx);
+        match event {
+            ChooserEvent::StyleUpdated(style) => return self.update_style(*style, window, cx),
+            ChooserEvent::StylesWanted => return self.show_styles(window, cx),
+            _ => {}
+        }
         let (ChooserEvent::Picked(picked), Some(view)) = (event, self.view(cx)) else {
             return;
         };

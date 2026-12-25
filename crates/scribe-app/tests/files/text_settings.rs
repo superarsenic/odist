@@ -9,7 +9,7 @@ use serde_json::json;
 const SWITCH: &str = "ctrl-alt-shift-l";
 
 impl Shelf {
-    fn on_page<T>(&mut self, read: impl FnOnce(&Page) -> T) -> T {
+    pub fn on_page<T>(&mut self, read: impl FnOnce(&Page) -> T) -> T {
         self.cx.run_until_parked();
         self.cx.read(|cx| {
             let chapter = self.project.read(cx).current().unwrap().read(cx);
@@ -21,7 +21,7 @@ impl Shelf {
         self.on_page(Page::formatting)
     }
 
-    fn look_of(&mut self, style: StyleRef) -> ParagraphLook {
+    pub fn look_of(&mut self, style: StyleRef) -> ParagraphLook {
         self.on_page(|page| page.styles().paragraph(style).clone())
     }
 
@@ -32,7 +32,7 @@ impl Shelf {
         })
     }
 
-    fn select_text(&mut self, from: u32, to: u32) {
+    pub fn select_text(&mut self, from: u32, to: u32) {
         let node = self.on_page(|page| page.selection().caret.node);
         self.act(move |project, window, cx| {
             let view = project.current().unwrap().read(cx).view().clone();
@@ -49,7 +49,7 @@ impl Shelf {
         self.cx.run_until_parked();
     }
 
-    fn enter_number(&mut self, field: &'static str, number: &str) {
+    pub fn enter_number(&mut self, field: &'static str, number: &str) {
         self.point_and_click(field);
         self.strike("ctrl-a");
         self.cx.simulate_input(number);
@@ -155,7 +155,7 @@ fn fonts_and_colours_are_chosen_in_the_text_tab(cx: &mut TestAppContext) {
     shelf.point_and_click("field-Colour");
     shelf.strike("right enter");
     assert_ne!(shelf.now().color, scribe_app::editor::Shared::None);
-    shelf.point_and_click("font-of-style");
+    shelf.point_and_click("style-font");
     shelf.cx.simulate_input("JetBrains Mono");
     shelf.strike("enter");
     let body = shelf.look_of(StyleRef::Body);
@@ -260,5 +260,42 @@ fn a_typed_number_counts_for_the_text_that_was_selected(cx: &mut TestAppContext)
     assert_eq!(shelf.now().size, Some(20.0));
     shelf.select_text(6, 9);
     assert_eq!(shelf.now().size, Some(12.0));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn tab_scrolls_to_the_fields_below_and_marks_show_what_a_style_changes(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = open(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1300.0), px(500.0)));
+    shelf.select_text(0, 5);
+    shelf.strike(SWITCH);
+    let form = shelf.area("settings-form").unwrap();
+    assert!(shelf.area("style-font").unwrap().top() > form.bottom());
+    shelf.strike("shift-tab shift-tab");
+    for _ in 0..60 {
+        shelf.strike("tab");
+        if shelf.area("style-font").unwrap().bottom() <= form.bottom() {
+            break;
+        }
+    }
+    assert!(shelf.area("style-font").unwrap().bottom() <= form.bottom());
+    assert!(shelf.has("style-usual-Size"));
+    shelf.strike("tab up");
+    assert!(shelf.has("style-changed-Size"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_text_tab_leads_to_all_styles(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = open(&folder, cx);
+    shelf.select_text(0, 5);
+    shelf.strike(SWITCH);
+    shelf.point_and_click("All styles…");
+    assert!(shelf.has("styles-dialog"));
+    shelf.strike("escape");
+    assert!(!shelf.has("styles-dialog"));
+    assert!(shelf.has("settings"));
     finish(&mut shelf);
 }

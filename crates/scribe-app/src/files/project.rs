@@ -1124,6 +1124,10 @@ impl Project {
         &self.look.styles
     }
 
+    pub fn fonts(&self) -> &Fonts {
+        &self.fonts
+    }
+
     pub fn font_families(&self) -> Vec<String> {
         self.fonts.clone().families()
     }

@@ -1,4 +1,6 @@
 use super::dialogs::field;
+use super::fields::DISABLED_OPACITY;
+use super::toolbar::{described, icon};
 use crate::editor::Page;
 use crate::files::Project;
 use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
@@ -9,6 +11,7 @@ use gpui::{
     UniformListScrollHandle, Window, actions, div, prelude::FluentBuilder, px, uniform_list,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::tooltip::Tooltip;
 use scribe_core::StyleRef;
 use scribe_core::style::{ParagraphLook, within_text_sizes};
 use std::collections::HashSet;
@@ -17,7 +20,9 @@ use std::sync::Arc;
 
 actions!(
     chooser,
-    [Next, Previous, PageDown, PageUp, Accept, Leave, Dismiss]
+    [
+        Next, Previous, PageDown, PageUp, Accept, Update, Leave, Dismiss
+    ]
 );
 
 const CONTEXT: &str = "ScribeChooser";
@@ -35,6 +40,8 @@ const PLAIN_PREVIEW: f64 = 13.0;
 const PREVIEW_GROWTH: f64 = 6.0;
 const PREVIEW_SIZES: [f64; 2] = [12.0, 22.0];
 const FONT_PREVIEW: f32 = 18.0;
+const UPDATE_BUTTON: f32 = 26.0;
+const UPDATE_ICON: f32 = 14.0;
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -44,6 +51,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("pagedown", PageDown, Some(CONTEXT)),
         KeyBinding::new("pageup", PageUp, Some(CONTEXT)),
         KeyBinding::new("enter", Accept, Some(CONTEXT)),
+        KeyBinding::new("alt-enter", Update, Some(CONTEXT)),
         KeyBinding::new("tab", Leave, Some(CONTEXT)),
     ]);
 }
@@ -57,6 +65,8 @@ pub enum Picked {
 
 pub enum ChooserEvent {
     Picked(Picked),
+    StyleUpdated(StyleRef),
+    StylesWanted,
     Dismissed,
 }
 
@@ -66,6 +76,7 @@ pub struct StyleOffer {
     pub name: String,
     pub keys: String,
     pub look: ParagraphLook,
+    pub can_match_text: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -87,6 +98,7 @@ enum Line {
     Style(usize),
     Font(Arc<str>),
     Size(f64),
+    EditStyles,
 }
 
 pub struct Chooser {
@@ -168,7 +180,10 @@ impl FontOffer {
 impl Offered {
     fn lines(&self, query: &str) -> Vec<Line> {
         match self {
-            Self::Styles(styles, _) => (0..styles.len()).map(Line::Style).collect(),
+            Self::Styles(styles, _) => {
+                let styles = (0..styles.len()).map(Line::Style);
+                styles.chain([Line::EditStyles]).collect()
+            }
             Self::Fonts(fonts) => fonts.lines(query),
             Self::Sizes(_) => COMMON_SIZES.map(Line::Size).into(),
         }
@@ -322,6 +337,7 @@ impl Chooser {
     fn pick(&self, index: usize, cx: &mut Context<Self>) {
         let picked = match &self.lines[index] {
             Line::Header(_) => return,
+            Line::EditStyles => return cx.emit(ChooserEvent::StylesWanted),
             line if self.offered.is_current(line) => None,
             Line::Font(name) => Some(Picked::Font(Arc::clone(name))),
             Line::Size(size) => Some(Picked::Size(*size)),
@@ -333,9 +349,70 @@ impl Chooser {
         cx.emit(picked.map_or(ChooserEvent::Dismissed, ChooserEvent::Picked));
     }
 
+    fn update_style(&self, index: usize, cx: &mut Context<Self>) {
+        if let (Some(Line::Style(index)), Offered::Styles(styles, _)) =
+            (self.lines.get(index), &self.offered)
+            && styles[*index].can_match_text
+        {
+            cx.emit(ChooserEvent::StyleUpdated(styles[*index].style));
+        }
+    }
+
+    pub fn highlighted_font(&self) -> Option<Arc<str>> {
+        match self.lines.get(self.selected?)? {
+            Line::Font(name) => Some(Arc::clone(name)),
+            _ => None,
+        }
+    }
+
+    fn update_button(&self, row: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (Line::Style(index), Offered::Styles(styles, _)) = (&self.lines[row], &self.offered)
+        else {
+            return None;
+        };
+        let theme = Theme::of(cx);
+        let StyleOffer {
+            name,
+            can_match_text,
+            ..
+        } = &styles[*index];
+        let hint = format!("Update {name} to match the selected text  (Alt+Enter)");
+        let state = if *can_match_text {
+            "update"
+        } else {
+            "matching"
+        };
+        let selector = format!("{state}-{name}");
+        let button = div()
+            .id(("update", row))
+            .debug_selector(move || selector)
+            .role(Role::Button)
+            .aria_label(hint.clone())
+            .flex_none()
+            .size(px(UPDATE_BUTTON))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(RADIUS)
+            .child(icon("match", UPDATE_ICON, theme.muted));
+        let button = if *can_match_text {
+            button
+                .hover(|style| style.bg(theme.pressed))
+                .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+        } else {
+            button.opacity(DISABLED_OPACITY)
+        };
+        let button = button.on_click(cx.listener(move |chooser, _, _, cx| {
+            cx.stop_propagation();
+            chooser.update_style(row, cx);
+        }));
+        Some(button.into_any_element())
+    }
+
     fn label(&self, line: &Line) -> SharedString {
         match line {
             Line::Header(title) => (*title).into(),
+            Line::EditStyles => "Edit styles…".into(),
             Line::Font(name) => Arc::clone(name).into(),
             Line::Size(size) => written_size(*size).into(),
             Line::Style(index) => match &self.offered {
@@ -391,7 +468,8 @@ impl Chooser {
                 row.text_color(theme.accent)
             })
             .child(self.preview(line, label.clone()))
-            .children(self.aside(line, is_selected, label, &theme))
+            .children(self.aside(line, is_selected, label, cx))
+            .children(self.update_button(index, cx))
             .on_click(cx.listener(move |chooser, _, _, cx| chooser.pick(index, cx)))
             .into_any_element()
     }
@@ -405,23 +483,8 @@ impl Chooser {
                 .child(label)
                 .into_any_element(),
             (Line::Style(index), Offered::Styles(styles, _)) => {
-                let look = &styles[*index].look;
                 let body = styles[0].look.font_size;
-                let size = PLAIN_PREVIEW + (look.font_size / body - 1.0) * PREVIEW_GROWTH;
-                let size = size.clamp(PREVIEW_SIZES[0], PREVIEW_SIZES[1]) as f32;
-                let is_upper_case = look.all_caps || look.small_caps;
-                shown
-                    .font_family(Arc::clone(&look.font_family))
-                    .text_size(px(size))
-                    .when(look.bold, |text| text.font_weight(FontWeight::BOLD))
-                    .when(look.italic, Styled::italic)
-                    .when(look.underline, Styled::underline)
-                    .child(if is_upper_case {
-                        label.to_uppercase().into()
-                    } else {
-                        label
-                    })
-                    .into_any_element()
+                style_in_its_look(&styles[*index].look, body, label)
             }
             _ => shown.child(label).into_any_element(),
         }
@@ -432,11 +495,16 @@ impl Chooser {
         line: &Line,
         is_selected: bool,
         label: SharedString,
-        theme: &Theme,
+        cx: &App,
     ) -> Option<AnyElement> {
+        let theme = Theme::of(cx);
         let text: SharedString = match (line, &self.offered) {
             (Line::Font(_), _) if is_selected => label,
             (Line::Style(index), Offered::Styles(styles, _)) => styles[*index].keys.clone().into(),
+            (Line::EditStyles, _) => described("", "editor.styles.edit", cx)
+                .trim()
+                .to_owned()
+                .into(),
             _ => return None,
         };
         let aside = div()
@@ -479,6 +547,27 @@ impl Chooser {
                 )
             })
     }
+}
+
+pub fn style_in_its_look(look: &ParagraphLook, body: f64, name: SharedString) -> AnyElement {
+    let size = PLAIN_PREVIEW + (look.font_size / body - 1.0) * PREVIEW_GROWTH;
+    let size = size.clamp(PREVIEW_SIZES[0], PREVIEW_SIZES[1]) as f32;
+    let is_upper_case = look.all_caps || look.small_caps;
+    div()
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .font_family(Arc::clone(&look.font_family))
+        .text_size(px(size))
+        .when(look.bold, |text| text.font_weight(FontWeight::BOLD))
+        .when(look.italic, Styled::italic)
+        .when(look.underline, Styled::underline)
+        .child(if is_upper_case {
+            name.to_uppercase().into()
+        } else {
+            name
+        })
+        .into_any_element()
 }
 
 fn fill_selected(field: &Entity<InputState>, text: &str, window: &mut Window, cx: &mut App) {
@@ -543,6 +632,11 @@ impl Render for Chooser {
             .on_action(cx.listener(|chooser, _: &Accept, _, cx| {
                 if chooser.typed.is_none() {
                     chooser.accept(cx);
+                }
+            }))
+            .on_action(cx.listener(|chooser, _: &Update, _, cx| {
+                if let Some(selected) = chooser.selected {
+                    chooser.update_style(selected, cx);
                 }
             }))
             .on_action(cx.listener(move |chooser, _: &Leave, _, cx| {

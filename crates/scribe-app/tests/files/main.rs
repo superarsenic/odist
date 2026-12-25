@@ -7,6 +7,7 @@ mod page_setup;
 mod settings_panel;
 mod shelf;
 mod styles;
+mod styles_dialog;
 mod text_settings;
 mod toolbar;
 mod trouble;

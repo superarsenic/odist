@@ -7,6 +7,7 @@ use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offe
 use super::settings_panel::SettingsPanel;
 use super::start_screen::{StartEvent, StartScreen};
 use super::status::status_bar;
+use super::styles_dialog::{StylesClosed, StylesDialog};
 use super::toolbar::Toolbar;
 use super::word_count::WordCount;
 use crate::commands::Run;
@@ -40,6 +41,7 @@ enum Question {
     Problem(Entity<ProblemDialog>),
     Name(Entity<NameDialog>),
     Palette(Entity<Palette>),
+    Styles(Entity<StylesDialog>),
 }
 
 struct Dialog {
@@ -53,6 +55,7 @@ impl Dialog {
             Question::Problem(dialog) => dialog.focus_handle(cx),
             Question::Name(dialog) => dialog.focus_handle(cx),
             Question::Palette(palette) => palette.focus_handle(cx),
+            Question::Styles(styles) => styles.focus_handle(cx),
         }
     }
 }
@@ -426,6 +429,24 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
+    pub(super) fn show_styles(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog.is_some() {
+            return;
+        }
+        self.accept_typed_settings(window, cx);
+        let (project, view) = (self.project.clone(), self.view(cx));
+        let current = self.style_at_caret(cx);
+        let styles = cx.new(|cx| StylesDialog::new(project, view, current, window, cx));
+        let closed = cx.subscribe_in(&styles, window, |main, _, _: &StylesClosed, window, cx| {
+            main.close_dialog(window, cx);
+        });
+        self.dialog = Some(Dialog {
+            question: Question::Styles(styles),
+            _answer: closed,
+        });
+        self.settle_focus(window, cx);
+    }
+
     fn follow_choice(&mut self, choice: Choice, window: &mut Window, cx: &mut Context<Self>) {
         match choice {
             Choice::Command(command) => self.run_command(command, window, cx),
@@ -556,6 +577,7 @@ impl MainWindow {
                 self.tools.switch_more();
                 cx.notify();
             }
+            WindowCommand::EditStyles => self.show_styles(window, cx),
             WindowCommand::UpdateStyle => self.update_style(self.style_at_caret(cx), window, cx),
             WindowCommand::ResetStyle => self.reset_style(self.style_at_caret(cx), cx),
             WindowCommand::SwitchSettings => self.switch_settings(window, cx),
@@ -604,6 +626,7 @@ impl MainWindow {
             (WindowCommand::Chapter(number), _) => number < chapters,
             (WindowCommand::OpenMenus, _) => self.is_shown(Switch::MenuBar, cx),
             (WindowCommand::SwitchMoreTools, _) => self.tools.has_hidden_tools(),
+            (WindowCommand::EditStyles, _) => project.can_change_look() && !self.is_start_shown(cx),
             (WindowCommand::UpdateStyle, _) => {
                 project.can_change_look() && project.current().is_some()
             }
@@ -889,6 +912,7 @@ impl Render for MainWindow {
             Question::Problem(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Name(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Palette(palette) => palette.clone().into_any_element(),
+            Question::Styles(styles) => shaded(styles.clone()).into_any_element(),
         });
         let messages = div()
             .absolute()
