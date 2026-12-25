@@ -45,6 +45,10 @@ impl Grip {
 }
 
 impl EditorView {
+    pub fn is_selecting(&self) -> bool {
+        self.drag.is_some()
+    }
+
     pub(super) fn press(
         &mut self,
         event: &MouseDownEvent,
@@ -149,8 +153,8 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if event.button == MouseButton::Left {
-            self.drag = None;
+        if event.button == MouseButton::Left && self.drag.take().is_some() {
+            cx.notify();
         }
         let Some(grip) = self.grip.take_if(|grip| grip.button == event.button) else {
             return;

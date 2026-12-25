@@ -3,6 +3,7 @@ use super::color_chooser::{ColorChooser, ColorEvent, Swatch};
 use super::main_window::MainWindow;
 use super::menu_bar::{MenuPlace, below};
 use crate::editor::{EditorCommand, EditorView, Formatting, FormattingPlace, Shared, palette};
+use crate::files::Project;
 use crate::keys::{CommandHost, Keys};
 use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
@@ -202,12 +203,31 @@ fn separator(theme: &Theme) -> AnyElement {
         .into_any_element()
 }
 
-fn described(title: &str, command: &str, cx: &App) -> String {
+pub fn described(title: &str, command: &str, cx: &App) -> String {
     let keys = cx.global::<Keys>().keymap.keys_of(command, false);
     format!("{title}  {keys}").trim_end().to_owned()
 }
 
-fn title_of(command: &'static str) -> &'static str {
+fn color_tool(contents: Contents) -> Option<&'static ColorTool> {
+    let mut tools = TOOL_GROUPS.iter().flat_map(|group| group.tools);
+    tools.find_map(|tool| match tool {
+        Tool::Colors(colors) if colors.contents == contents => Some(colors),
+        _ => None,
+    })
+}
+
+pub fn swatches_for(contents: Contents, cx: &App) -> (&'static str, Vec<Swatch>) {
+    color_tool(contents).map_or(("", Vec::new()), |tool| (tool.title, swatches(tool, cx)))
+}
+
+pub fn name_of_style(project: &Project, style: StyleRef) -> String {
+    match command_of(style) {
+        Some(command) => command.title.to_owned(),
+        None => project.styles().paragraphs.name(style).unwrap_or_default(),
+    }
+}
+
+pub fn title_of(command: &'static str) -> &'static str {
     Command::find(command).map_or(command, |known| known.title)
 }
 
@@ -224,7 +244,7 @@ fn shown_color(color: Color) -> Hsla {
     rgba(red << 24 | green << 16 | blue << 8 | 0xff).into()
 }
 
-fn color_on_page(contents: Contents, choice: ColorChoice, cx: &App) -> Hsla {
+pub fn color_on_page(contents: Contents, choice: ColorChoice, cx: &App) -> Hsla {
     let palette = palette(&Theme::of(cx));
     shown_color(match contents {
         Contents::Highlights => palette.highlight(choice),
@@ -664,11 +684,7 @@ impl MainWindow {
     }
 
     fn style_name(&self, style: StyleRef, cx: &App) -> String {
-        if let Some(command) = command_of(style) {
-            return command.title.to_owned();
-        }
-        let project = self.project().read(cx);
-        project.styles().paragraphs.name(style).unwrap_or_default()
+        name_of_style(self.project().read(cx), style)
     }
 
     fn switch_tool(&mut self, contents: Contents, window: &mut Window, cx: &mut Context<Self>) {
@@ -691,11 +707,7 @@ impl MainWindow {
         };
         self.settle_focus(window, cx);
         let formatting = self.tools.formatting(view.read(cx)).into_owned();
-        let color_tool = TOOL_GROUPS.iter().flat_map(|group| group.tools);
-        let color_tool = color_tool.into_iter().find_map(|tool| match tool {
-            Tool::Colors(colors) if colors.contents == contents => Some(colors),
-            _ => None,
-        });
+        let color_tool = color_tool(contents);
         let (popup, focus, answer) = if let Some(tool) = color_tool {
             let current = match shared_color(&formatting, contents) {
                 Shared::Every(choice) => Some(choice),
@@ -711,7 +723,12 @@ impl MainWindow {
         } else {
             let chooser = match contents {
                 Contents::Fonts => {
-                    let fonts = self.font_offer(&view, &formatting, cx);
+                    let of_style = Arc::clone(&formatting.font_of_style);
+                    let fonts = FontOffer::of(
+                        self.project().read(cx),
+                        Some(view.read(cx).page()),
+                        (formatting.font.clone(), of_style),
+                    );
                     cx.new(|cx| Chooser::fonts(fonts, window, cx))
                 }
                 Contents::TextSizes => cx.new(|cx| Chooser::sizes(formatting.size, window, cx)),
@@ -747,27 +764,6 @@ impl MainWindow {
             look: project.resolved_styles().paragraph(style).clone(),
         });
         offers.collect()
-    }
-
-    fn font_offer(
-        &self,
-        view: &Entity<EditorView>,
-        formatting: &Formatting,
-        cx: &App,
-    ) -> FontOffer {
-        let project = self.project().read(cx);
-        let styles = project.styles().paragraphs.keys();
-        let of_styles = styles.map(|style| {
-            let look = project.resolved_styles().paragraph(style);
-            Arc::clone(&look.font_family)
-        });
-        let in_chapter = view.read(cx).page().fonts_in_chapter();
-        FontOffer {
-            current: formatting.font.clone(),
-            of_style: Arc::clone(&formatting.font_of_style),
-            in_project: of_styles.chain(in_chapter).collect(),
-            all: project.font_families().into_iter().map(Arc::from).collect(),
-        }
     }
 
     fn hear_chooser(&mut self, event: &ChooserEvent, window: &mut Window, cx: &mut Context<Self>) {

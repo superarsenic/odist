@@ -7,7 +7,7 @@ use scribe_workspace::Switch;
 use std::time::Duration;
 
 impl Shelf {
-    fn press(&mut self, keys: &'static str) {
+    pub fn press(&mut self, keys: &'static str) {
         for key in keys.split(' ') {
             self.cx.simulate_keystrokes(key);
             let keystroke = Keystroke::parse(key).unwrap();

@@ -3,7 +3,9 @@ use super::notice::Refusal;
 use super::page::Page;
 use scribe_core::edit::{self, ParagraphValue};
 use scribe_core::style::{ParagraphLook, TENTHS_OF_A_POINT, within_text_sizes};
-use scribe_core::{Alignment, ColorChoice, Id, Look, Marks, NamedColor, Node, Selection, StyleRef};
+use scribe_core::{
+    Alignment, ColorChoice, Id, Look, Marks, NamedColor, Node, Selection, StyleRef, attribute,
+};
 use std::sync::Arc;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -18,6 +20,7 @@ pub struct Formatting {
     pub alignment: Alignment,
     pub keeps_with_next: bool,
     pub columns: Option<u8>,
+    pub has_own_marks: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -110,11 +113,14 @@ impl Page {
         let mut size = Common::NOTHING_SEEN;
         let mut color = Common::NOTHING_SEEN;
         let mut highlight = Common::NOTHING_SEEN;
+        let mut has_own_marks = false;
         self.each_marks(|node, marks| {
             font.see(|| self.font_of(node, marks));
             size.see(|| self.size_of(node, marks));
             color.see(|| marks.color);
             highlight.see(|| marks.highlight);
+            has_own_marks |=
+                marks.look_only() != Marks::default().with_content_of(marks).look_only();
         });
         Formatting {
             look: self.look(),
@@ -129,6 +135,7 @@ impl Page {
             alignment: paragraph.alignment,
             keeps_with_next: paragraph.keep_with_next,
             columns: node.columns(),
+            has_own_marks,
         }
     }
 
@@ -172,6 +179,19 @@ impl Page {
         let node = self.document().node(self.selection().caret.node);
         node.map(|node| self.styles().displayed(node.style))
             .unwrap_or_default()
+    }
+
+    pub fn paragraph_look(&self) -> Option<ParagraphLook> {
+        let node = self.document().node(self.selection().caret.node)?;
+        Some(self.styles().paragraph_of(node).into_owned())
+    }
+
+    pub fn has_own_paragraph_values(&self) -> bool {
+        let node = self.document().node(self.selection().caret.node);
+        node.is_some_and(|node| {
+            let mut names = attribute::PARAGRAPH_FORMAT.iter();
+            names.any(|name| node.attributes.get(name).is_some())
+        })
     }
 
     pub fn selected_look(&self) -> Option<ParagraphLook> {

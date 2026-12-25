@@ -1,4 +1,6 @@
 use super::dialogs::field;
+use crate::editor::Page;
+use crate::files::Project;
 use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EntityInputHandler, EventEmitter, FocusHandle,
@@ -117,6 +119,25 @@ fn is_part_of_size(text: &str) -> bool {
 }
 
 impl FontOffer {
+    pub fn of(
+        project: &Project,
+        page: Option<&Page>,
+        (current, of_style): (Option<Arc<str>>, Arc<str>),
+    ) -> Self {
+        let styles = project.styles().paragraphs.keys();
+        let of_styles = styles.map(|style| {
+            let look = project.resolved_styles().paragraph(style);
+            Arc::clone(&look.font_family)
+        });
+        let in_chapter = page.map(Page::fonts_in_chapter).unwrap_or_default();
+        Self {
+            current,
+            of_style,
+            in_project: of_styles.chain(in_chapter).collect(),
+            all: project.font_families().into_iter().map(Arc::from).collect(),
+        }
+    }
+
     fn lines(&self, query: &str) -> Vec<Line> {
         let query = query.to_lowercase();
         let fits = |name: &str| {

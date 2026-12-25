@@ -18,7 +18,7 @@ const ROOM_FOR_THE_BAR: f32 = 48.0;
 pub enum MenuPlace {
     Bar(usize),
     EditorOptions,
-    PageSettings,
+    Settings(SettingsTab),
 }
 
 impl MenuPlace {
@@ -26,7 +26,7 @@ impl MenuPlace {
         match self {
             Self::Bar(index) => MENUS.get(index).copied(),
             Self::EditorOptions => Some(EDITOR_OPTIONS),
-            Self::PageSettings => Some(SettingsTab::Page.menu()),
+            Self::Settings(tab) => Some(tab.menu()),
         }
     }
 }

@@ -1,7 +1,7 @@
 use super::dialogs::field;
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, Theme};
+use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, MouseButton, ParentElement, Render, Role,
     SharedString, StatefulInteractiveElement, Styled, Subscription, Window, actions, div,
     prelude::FluentBuilder, px, svg,
@@ -14,8 +14,10 @@ use gpui_component::{IndexPath, Sizable};
 actions!(number_field, [Larger, Smaller]);
 
 const CONTEXT: &str = "ScribeNumber";
+const MIXED: &str = "Mixed";
+const UNITS: [&str; 3] = ["mm", "pt", "%"];
 const LABEL_WIDTH: f32 = 112.0;
-const DISABLED_OPACITY: f32 = 0.45;
+pub const DISABLED_OPACITY: f32 = 0.45;
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -49,13 +51,36 @@ impl NumberKind {
         let number: f64 = digits.replace(',', ".").parse().ok()?;
         number.is_finite().then(|| self.rounded(number))
     }
+}
 
-    fn may_hold(&self, text: &str) -> bool {
-        text.chars().all(|letter| {
-            letter.is_ascii_digit()
-                || matches!(letter, '.' | ',' | '-' | ' ')
-                || self.unit.contains(letter)
-        })
+fn may_hold_number(text: &str) -> bool {
+    let is_part_of_unit = |letter| UNITS.iter().any(|unit| unit.contains(letter));
+    text.chars().all(|letter| {
+        letter.is_ascii_digit()
+            || matches!(letter, '.' | ',' | '-' | ' ')
+            || is_part_of_unit(letter)
+    })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shown {
+    number: f64,
+    is_mixed: bool,
+}
+
+impl Shown {
+    pub const fn number(number: f64) -> Self {
+        Self {
+            number,
+            is_mixed: false,
+        }
+    }
+
+    pub const fn mixed(usual: f64) -> Self {
+        Self {
+            number: usual,
+            is_mixed: true,
+        }
     }
 }
 
@@ -63,7 +88,8 @@ pub struct NumberEdited(pub f64);
 
 pub struct NumberField {
     kind: NumberKind,
-    number: f64,
+    place: &'static str,
+    shown: Shown,
     is_enabled: bool,
     typed: Entity<InputState>,
     _typing: Subscription,
@@ -75,18 +101,22 @@ impl NumberField {
     pub fn new(kind: NumberKind, number: f64, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let typed = cx.new(|cx| {
             InputState::new(window, cx)
-                .validate(move |text, _| kind.may_hold(text))
+                .validate(move |text, _| may_hold_number(text))
+                .placeholder(MIXED)
                 .default_value(kind.written(number))
         });
         let typing = cx.subscribe_in(&typed, window, |field, _, event, window, cx| {
             if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
-                let number = field.typed_number(cx);
-                field.edit(number, window, cx);
+                match field.typed(cx) {
+                    Some(number) => field.edit(number, window, cx),
+                    None => field.write(window, cx),
+                }
             }
         });
         Self {
             kind,
-            number,
+            place: "",
+            shown: Shown::number(number),
             is_enabled: true,
             typed,
             _typing: typing,
@@ -100,8 +130,20 @@ impl NumberField {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.number != number {
-            self.number = number;
+        self.show_as(self.kind, Shown::number(number), is_enabled, window, cx);
+    }
+
+    pub fn show_as(
+        &mut self,
+        kind: NumberKind,
+        shown: Shown,
+        is_enabled: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.shown != shown || self.kind != kind {
+            self.shown = shown;
+            self.kind = kind;
             self.write(window, cx);
         }
         if self.is_enabled != is_enabled {
@@ -111,7 +153,11 @@ impl NumberField {
     }
 
     fn write(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = self.kind.written(self.number);
+        let text = if self.shown.is_mixed {
+            String::new()
+        } else {
+            self.kind.written(self.shown.number)
+        };
         self.typed.update(cx, |typed, cx| {
             if typed.value() != text {
                 typed.set_value(text, window, cx);
@@ -121,14 +167,36 @@ impl NumberField {
     }
 
     pub fn typed_number(&self, cx: &App) -> f64 {
-        let typed = self.kind.read(&self.typed.read(cx).value());
-        typed.unwrap_or(self.number)
+        self.typed(cx).unwrap_or(self.shown.number)
+    }
+
+    fn typed(&self, cx: &App) -> Option<f64> {
+        self.kind.read(&self.typed.read(cx).value())
+    }
+
+    pub fn unaccepted(&self, cx: &App) -> Option<f64> {
+        let typed = self.typed(cx)?;
+        self.is_other(typed).then_some(typed)
+    }
+
+    fn is_other(&self, number: f64) -> bool {
+        let is_shown = !self.shown.is_mixed && self.kind.rounded(self.shown.number) == number;
+        self.is_enabled && !is_shown
+    }
+
+    pub fn label(&self) -> &'static str {
+        self.kind.label
+    }
+
+    #[must_use]
+    pub fn in_place(self, place: &'static str) -> Self {
+        Self { place, ..self }
     }
 
     fn edit(&mut self, number: f64, window: &mut Window, cx: &mut Context<Self>) {
         let number = self.kind.rounded(number);
-        if self.is_enabled && self.kind.rounded(self.number) != number {
-            self.number = number;
+        if self.is_other(number) {
+            self.shown = Shown::number(number);
             cx.emit(NumberEdited(number));
         }
         self.write(window, cx);
@@ -147,7 +215,7 @@ impl NumberField {
             ("icons/minus.svg", "Decrease")
         };
         let label = format!("{verb}: {}", self.kind.label);
-        let selector = label.clone();
+        let selector = format!("{}{label}", self.place);
         div()
             .id(verb)
             .debug_selector(move || selector)
@@ -175,7 +243,7 @@ impl Focusable for NumberField {
 impl Render for NumberField {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(cx);
-        let label = self.kind.label;
+        let (label, place) = (self.kind.label, self.place);
         let unit = div().text_color(theme.muted).child(self.kind.unit);
         let input = Input::new(&self.typed)
             .role(Role::SpinButton)
@@ -189,7 +257,7 @@ impl Render for NumberField {
             .suffix(unit);
         div()
             .id(label)
-            .debug_selector(move || format!("field-{label}"))
+            .debug_selector(move || format!("{place}field-{label}"))
             .key_context(CONTEXT)
             .on_action(cx.listener(|field, _: &Larger, window, cx| field.step(1.0, window, cx)))
             .on_action(cx.listener(|field, _: &Smaller, window, cx| {
@@ -260,6 +328,7 @@ pub fn show_choice(
 
 pub fn choice_field(
     choices: &Entity<SelectState<Choices>>,
+    place: &'static str,
     label: &'static str,
     is_enabled: bool,
     cx: &App,
@@ -272,7 +341,7 @@ pub fn choice_field(
         .bg(Theme::of(cx).control)
         .text_size(FONT_SIZE);
     div()
-        .debug_selector(move || format!("field-{label}"))
+        .debug_selector(move || format!("{place}field-{label}"))
         .w_full()
         .when(!is_enabled, |field| field.opacity(DISABLED_OPACITY))
         .child(select)
@@ -293,6 +362,16 @@ pub fn labelled(label: &'static str, content: impl IntoElement, cx: &App) -> Any
                 .child(label),
         )
         .child(div().flex_1().min_w_0().child(content))
+        .into_any_element()
+}
+
+pub fn section(title: impl Into<SharedString>, cx: &App) -> AnyElement {
+    div()
+        .pt(px(10.0))
+        .text_size(SMALL_FONT_SIZE)
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(Theme::of(cx).muted)
+        .child(title.into())
         .into_any_element()
 }
 
@@ -322,7 +401,7 @@ mod tests {
         }
         assert_eq!(margin.written(25.4), "25.4");
         assert_eq!(margin.written(8.0), "8");
-        assert!(margin.may_hold("25,4 mm"));
-        assert!(!margin.may_hold("25 pt"));
+        assert!(may_hold_number("25,4 mm"));
+        assert!(!may_hold_number("25 inches"));
     }
 }

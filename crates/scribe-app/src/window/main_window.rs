@@ -193,6 +193,7 @@ impl MainWindow {
             self.settle_focus(window, cx);
         }
         window.set_window_title(&self.title(cx));
+        self.settings_follow_text(window, cx);
         cx.notify();
     }
 
@@ -217,8 +218,9 @@ impl MainWindow {
         Watched {
             chapter,
             _changes: [
-                cx.observe(&view, |main, view, cx| {
+                cx.observe_in(&view, window, |main, view, window, cx| {
                     main.words.update(cx, |words, cx| words.follow(&view, cx));
+                    main.settings_follow_text(window, cx);
                 }),
                 cx.subscribe(&view, |main, _, notice: &Notice, cx| {
                     let text = notice.text();
@@ -545,6 +547,7 @@ impl MainWindow {
                 if let Some(settings) = self.project.read(cx).settings() {
                     settings.turn(switch, !settings.is_on(switch));
                 }
+                self.settings_follow_text(window, cx);
                 cx.notify();
             }
             WindowCommand::OpenMenus => self.open_menu(MenuPlace::Bar(0), window, cx),
@@ -723,7 +726,7 @@ impl MainWindow {
         }
     }
 
-    fn is_shown(&self, switch: Switch, cx: &App) -> bool {
+    pub(super) fn is_shown(&self, switch: Switch, cx: &App) -> bool {
         let settings = self.project.read(cx).settings();
         settings.is_none_or(|settings| settings.is_on(switch))
     }

@@ -1,11 +1,11 @@
 use super::fields::{
-    Choices, NumberEdited, NumberField, NumberKind, choice_field, choices, labelled, show_choice,
+    Choices, NumberEdited, NumberField, NumberKind, choice_field, choices, labelled, section,
+    show_choice,
 };
 use crate::files::Project;
-use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, FontWeight, InteractiveElement, IntoElement,
-    ParentElement, Render, Styled, Subscription, Window, div, px,
+    AnyElement, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
+    Render, Styled, Subscription, Window, div, px,
 };
 use gpui_component::Disableable;
 use gpui_component::checkbox::Checkbox;
@@ -283,7 +283,7 @@ impl PageForm {
     fn choice(&self, choice: Choice, setup: &PageSetup, cx: &App) -> AnyElement {
         let select = &self.choices[place(&CHOICES, choice)];
         let is_enabled = self.can_change(cx) && choice.is_possible(setup);
-        let content = choice_field(select, choice.label(), is_enabled, cx);
+        let content = choice_field(select, "", choice.label(), is_enabled, cx);
         labelled(choice.label(), content, cx)
     }
 
@@ -312,16 +312,6 @@ impl PageForm {
             .child(switch)
             .into_any_element()
     }
-}
-
-fn section(title: &'static str, cx: &App) -> AnyElement {
-    div()
-        .pt(px(10.0))
-        .text_size(SMALL_FONT_SIZE)
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(Theme::of(cx).muted)
-        .child(title)
-        .into_any_element()
 }
 
 impl Render for PageForm {

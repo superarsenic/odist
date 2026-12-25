@@ -12,6 +12,7 @@ mod palette_entries;
 mod settings_panel;
 mod start_screen;
 mod status;
+mod text_form;
 mod toolbar;
 mod word_count;
 
