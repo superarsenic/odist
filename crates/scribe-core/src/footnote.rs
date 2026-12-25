@@ -1,6 +1,7 @@
+use crate::id_map::IdBuildHasher;
 use crate::{Document, Id, InlineObject, MarkRun, Node, Position, Text};
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::collections::HashSet;
 
 pub const FOOTNOTE_OBJECT: &str = "footnote-mark";
 
@@ -38,6 +39,11 @@ impl MarkRun {
 }
 
 impl Node {
+    pub(crate) fn has_footnote_marks(&self) -> bool {
+        let mut runs = self.text().map_or(&[][..], Text::runs).iter();
+        runs.any(|run| run.footnote().is_some())
+    }
+
     pub(crate) fn footnote_marks(&self) -> impl Iterator<Item = (Id, Position)> {
         let id = self.id;
         self.text()
@@ -57,8 +63,39 @@ impl Node {
 
 impl Document {
     pub fn footnote_marks(&self) -> Vec<(Id, Position)> {
-        self.body_blocks()
-            .flat_map(|node| Arc::as_ref(node).footnote_marks())
-            .collect()
+        self.footnote_marks_among(self.body_roots())
+    }
+
+    pub(crate) fn footnote_marks_in_notes(&self) -> Vec<(Id, Position)> {
+        let notes = self.notes().map_or(&[][..], |notes| notes.children());
+        self.footnote_marks_among(notes)
+    }
+
+    fn footnote_marks_among(&self, siblings: &[Id]) -> Vec<(Id, Position)> {
+        let mut on_the_way: HashSet<Id, IdBuildHasher> = HashSet::default();
+        for id in self.noted.iter() {
+            let way = std::iter::successors(self.node(*id), |node| self.node(node.parent?));
+            for node in way {
+                if !on_the_way.insert(node.id) {
+                    break;
+                }
+            }
+        }
+        let mut marks = Vec::new();
+        let mut open = vec![siblings.iter()];
+        while let Some(siblings) = open.last_mut() {
+            if on_the_way.is_empty() {
+                break;
+            }
+            let Some(id) = siblings.find(|id| on_the_way.remove(*id)) else {
+                open.pop();
+                continue;
+            };
+            if let Some(node) = self.node(*id) {
+                marks.extend(node.footnote_marks());
+                open.push(node.children().iter());
+            }
+        }
+        marks
     }
 }

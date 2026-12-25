@@ -120,7 +120,7 @@ impl Document {
     ) -> Result<Self, ApplyError> {
         let mut node = Node::clone(self.node(id).ok_or(ApplyError::NodeNotFound)?);
         edit(&mut node)?;
-        self.nodes.insert_mut(id, Arc::new(node));
+        self.put_node(Arc::new(node));
         Ok(self)
     }
 
@@ -209,12 +209,12 @@ impl Document {
                     };
                     let index = self.index_for_child(place, node, &mut children)?;
                     children.insert(index, node.id);
-                    self.nodes.insert_mut(node.id, Arc::clone(node));
+                    self.put_node(Arc::clone(node));
                 }
                 Operation::RemoveNode { after, node } => {
                     let index = self.index_of_removed_child(*after, node, &mut children)?;
                     children.remove(index);
-                    self.nodes.remove_mut(&node.id);
+                    self.drop_node(node.id);
                 }
                 _ => {}
             }
@@ -391,7 +391,7 @@ impl Document {
                 content: Content::Children(children),
                 ..Node::clone(&node)
             };
-            self.nodes.insert_mut(id, Arc::new(changed));
+            self.put_node(Arc::new(changed));
         }
         self
     }

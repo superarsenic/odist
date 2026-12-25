@@ -81,16 +81,8 @@ pub(super) fn settle_footnotes(builder: &mut Builder) {
 }
 
 fn remove_marks_in_notes(builder: &mut Builder) {
-    let Some(notes) = builder.document().notes().map(|node| node.id) else {
-        return;
-    };
-    let mut marks: Vec<Position> = builder
-        .document()
-        .blocks_within(notes)
-        .flat_map(|node| Arc::as_ref(node).footnote_marks())
-        .map(|(_, place)| place)
-        .collect();
-    while let Some(place) = marks.pop() {
+    let mut marks = builder.document().footnote_marks_in_notes();
+    while let Some((_, place)) = marks.pop() {
         builder.cut(place.node, place.offset, CharOffset(place.offset.0 + 1));
     }
 }

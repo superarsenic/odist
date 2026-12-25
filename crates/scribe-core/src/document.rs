@@ -1,4 +1,4 @@
-use crate::id_map::SharedIdMap;
+use crate::id_map::{SharedIdMap, SharedIdSet};
 use crate::order::BlockOrder;
 use crate::table::KnownTables;
 use crate::{Annotation, Attributes, Content, Id, Node, StructureError, Text};
@@ -10,6 +10,7 @@ pub struct Document {
     pub(crate) id: Id,
     pub(crate) roots: Arc<[Id]>,
     pub(crate) nodes: SharedIdMap<Node>,
+    pub(crate) noted: SharedIdSet,
     pub(crate) annotations: SharedIdMap<Annotation>,
     pub(crate) details: Attributes,
     pub(crate) order: Arc<OnceLock<BlockOrder>>,
@@ -51,6 +52,7 @@ impl Document {
             id,
             roots: Arc::default(),
             nodes: SharedIdMap::default(),
+            noted: SharedIdSet::default(),
             annotations: SharedIdMap::default(),
             details: Attributes::default(),
             order: Arc::default(),
@@ -62,7 +64,7 @@ impl Document {
         let paragraph = Node::paragraph(Text::default());
         let mut document = Self::empty(id);
         document.roots = [paragraph.id].into();
-        document.nodes.insert_mut(paragraph.id, Arc::new(paragraph));
+        document.put_node(Arc::new(paragraph));
         document
     }
 
@@ -84,7 +86,7 @@ impl Document {
             if document.node(node.id).is_some() {
                 return Err(StructureError::DuplicateNode(node.id));
             }
-            document.nodes.insert_mut(node.id, Arc::new(node));
+            document.put_node(Arc::new(node));
         }
         for annotation in parts.annotations {
             if document.annotation(annotation.id).is_some() {
@@ -96,6 +98,24 @@ impl Document {
         }
         document.validate()?;
         Ok(document)
+    }
+
+    pub(crate) fn put_node(&mut self, node: Arc<Node>) {
+        let id = node.id;
+        let has_marks = node.has_footnote_marks();
+        if has_marks != self.noted.contains(&id) {
+            if has_marks {
+                self.noted.insert_mut(id);
+            } else {
+                self.noted.remove_mut(&id);
+            }
+        }
+        self.nodes.insert_mut(id, node);
+    }
+
+    pub(crate) fn drop_node(&mut self, id: Id) {
+        self.nodes.remove_mut(&id);
+        self.noted.remove_mut(&id);
     }
 
     pub fn with_id(&self, id: Id) -> Self {

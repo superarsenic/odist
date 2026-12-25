@@ -1,5 +1,5 @@
 use crate::Id;
-use rpds::HashTrieMapSync;
+use rpds::{HashTrieMapSync, HashTrieSetSync};
 use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher, RandomState};
 use std::sync::{Arc, OnceLock};
@@ -82,6 +82,7 @@ fn halves(word: u128) -> [u64; 2] {
 }
 
 pub type IdMap<V> = HashMap<Id, V, IdBuildHasher>;
+pub(crate) type SharedIdSet = HashTrieSetSync<Id, IdBuildHasher>;
 pub(crate) type SharedIdMap<V> = HashTrieMapSync<Id, Arc<V>, IdBuildHasher>;
 
 #[cfg(test)]

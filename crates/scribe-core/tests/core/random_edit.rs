@@ -1,6 +1,6 @@
 use crate::encoding::assert_encoded;
 use crate::formula::assert_calculated;
-use crate::numbers::assert_followed;
+use crate::numbers::{assert_followed, assert_marks_found};
 use crate::sample::{at, comment, everything, paragraph};
 use crate::sections::{assert_outline_followed, assert_titles_followed};
 use crate::settling::assert_settled;
@@ -175,6 +175,7 @@ fn paste_copy(
     let fragment = edit::copy_fragment(document, copied);
     assert_eq!(fragment.validate(), Ok(()));
     assert_eq!(fragment.annotations().count(), 0);
+    assert_marks_found(&fragment);
     if document.node_count() > LARGE_DOCUMENT {
         return Transaction::new(Vec::new());
     }
@@ -279,7 +280,9 @@ proptest! {
             assert_outline_followed(&mut outline, document, &entry.transaction);
         }
         prop_assert_eq!(history.document(), &original);
-        while history.redo(0).unwrap().is_some() {}
+        while history.redo(0).unwrap().is_some() {
+            assert_marks_found(history.document());
+        }
         prop_assert_eq!(history.document(), &last);
     }
 }

@@ -56,12 +56,29 @@ fn shown(document: &Document, numbers: &Numbers, id: Id) -> Option<Shown> {
     })
 }
 
+pub fn assert_marks_found(document: &Document) {
+    let mut expected = Vec::new();
+    for node in document.body_blocks() {
+        let mut offset = 0;
+        for run in node.text().map_or(&[][..], |text| text.runs()) {
+            let object = run.marks.object.as_ref();
+            if let Some(note) = object.and_then(|object| object.footnote()) {
+                let places = offset..offset + run.length;
+                expected.extend(places.map(|offset| (note, Position::new(node.id, offset))));
+            }
+            offset += run.length;
+        }
+    }
+    assert_eq!(document.footnote_marks(), expected);
+}
+
 pub fn assert_followed(
     before: &Document,
     after: &Document,
     numbers: &mut Numbers,
     transaction: &Transaction,
 ) {
+    assert_marks_found(after);
     let former = numbers.clone();
     let changed: HashSet<Id> = numbers.follow(after, transaction).into_iter().collect();
     assert_eq!(*numbers, Numbers::of(after));
