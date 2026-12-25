@@ -4,7 +4,7 @@ use gpui::{App, Global, Hsla, Pixels, WindowAppearance, px, rgb};
 use gpui_component::theme::{Theme as WidgetTheme, ThemeMode};
 
 pub use palettes::PALETTES;
-use scribe_workspace::{ComputerSettings, LightOrDark};
+use scribe_workspace::{ComputerSettings, LightOrDark, Switch};
 
 pub const RADIUS: Pixels = px(7.0);
 pub const FONT_SIZE: Pixels = px(13.0);
@@ -55,8 +55,42 @@ pub struct Theme {
     pub accent_soft: Hsla,
     pub selection: Hsla,
     pub desk: Hsla,
+    pages: PageColors,
+    pageless: PageColors,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PageColors {
     pub paper: Hsla,
-    pub editor_text: Hsla,
+    pub text: Hsla,
+    pub accent: Hsla,
+    pub selection: Hsla,
+}
+
+impl PageColors {
+    fn new(shades: Shades, is_dark: bool) -> Self {
+        let accent = Hsla::from(rgb(shades.accent));
+        Self {
+            paper: rgb(shades.paper).into(),
+            text: rgb(shades.editor_text).into(),
+            accent,
+            selection: selection(accent, is_dark),
+        }
+    }
+}
+
+fn selection(accent: Hsla, is_dark: bool) -> Hsla {
+    accent.opacity(if is_dark { 0.30 } else { 0.24 })
+}
+
+impl Palette {
+    pub fn chosen(settings: Option<&ComputerSettings>) -> &'static Self {
+        let id = settings.and_then(ComputerSettings::palette);
+        let mut known = PALETTES.iter();
+        known
+            .find(|palette| Some(palette.id) == id.as_deref())
+            .unwrap_or(&PALETTES[0])
+    }
 }
 
 impl Global for Theme {}
@@ -69,10 +103,16 @@ fn is_system_dark(cx: &App) -> bool {
 }
 
 impl Theme {
-    pub fn new(palette: &Palette, is_dark: bool) -> Self {
+    pub fn new(palette: &Palette, is_dark: bool, has_white_pages: bool) -> Self {
         let shades = if is_dark { palette.dark } else { palette.light };
         let color = |shade| Hsla::from(rgb(shade));
         let accent = color(shades.accent);
+        let pageless = PageColors::new(shades, is_dark);
+        let pages = if is_dark && has_white_pages {
+            PageColors::new(PALETTES[0].light, false)
+        } else {
+            pageless
+        };
         Self {
             is_dark,
             background: color(shades.background),
@@ -87,19 +127,23 @@ impl Theme {
             accent,
             accent_text: color(shades.accent_text),
             accent_soft: accent.opacity(if is_dark { 0.16 } else { 0.12 }),
-            selection: accent.opacity(if is_dark { 0.30 } else { 0.24 }),
+            selection: selection(accent, is_dark),
             desk: color(shades.desk),
-            paper: color(shades.paper),
-            editor_text: color(shades.editor_text),
+            pages,
+            pageless,
         }
     }
 
+    pub const fn detail(&self, is_selected: bool) -> Hsla {
+        if is_selected { self.text } else { self.muted }
+    }
+
+    pub const fn page_colors(&self, has_pages: bool) -> PageColors {
+        if has_pages { self.pages } else { self.pageless }
+    }
+
     pub fn chosen(settings: Option<&ComputerSettings>, cx: &App) -> Self {
-        let palette = settings.and_then(ComputerSettings::palette);
-        let palette = PALETTES
-            .iter()
-            .find(|known| Some(known.id) == palette.as_deref())
-            .unwrap_or(&PALETTES[0]);
+        let palette = Palette::chosen(settings);
         let choice = settings.map(ComputerSettings::light_or_dark);
         Self::new(
             palette,
@@ -108,13 +152,14 @@ impl Theme {
                 LightOrDark::Light => false,
                 LightOrDark::System => is_system_dark(cx),
             },
+            settings.is_some_and(|settings| settings.is_on(Switch::WhitePages)),
         )
     }
 
     pub fn of(cx: &App) -> Self {
         cx.try_global::<Self>()
             .copied()
-            .unwrap_or_else(|| Self::new(&PALETTES[0], true))
+            .unwrap_or_else(|| Self::new(&PALETTES[0], true, false))
     }
 
     pub fn apply(self, cx: &mut App) {
@@ -173,7 +218,7 @@ mod tests {
             gpui_component::init(cx);
             for palette in &PALETTES {
                 for is_dark in [true, false] {
-                    let theme = Theme::new(palette, is_dark);
+                    let theme = Theme::new(palette, is_dark, false);
                     theme.apply(cx);
                     let widgets = WidgetTheme::global(cx);
                     assert_eq!(Theme::of(cx), theme);
@@ -183,5 +228,74 @@ mod tests {
                 }
             }
         });
+    }
+
+    fn luminance(color: Hsla) -> f32 {
+        let color = gpui::Rgba::from(color);
+        let linear = |channel: f32| {
+            if channel <= 0.040_45 {
+                channel / 12.92
+            } else {
+                ((channel + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+    }
+
+    fn contrast(one: Hsla, other: Hsla) -> f32 {
+        let (one, other) = (luminance(one), luminance(other));
+        (one.max(other) + 0.05) / (one.min(other) + 0.05)
+    }
+
+    #[test]
+    fn every_palette_is_readable_in_light_and_dark() {
+        const FOR_TEXT: f32 = 4.5;
+        const FOR_PAGES: f32 = 7.0;
+        const FOR_ICONS: f32 = 3.0;
+        for palette in &PALETTES {
+            for (is_dark, has_white_pages) in [(true, false), (true, true), (false, false)] {
+                let theme = Theme::new(palette, is_dark, has_white_pages);
+                let surfaces = [
+                    theme.background,
+                    theme.surface,
+                    theme.control,
+                    theme.popup,
+                    theme.hover,
+                ];
+                for surface in surfaces {
+                    for ink in [theme.text, theme.muted, theme.accent] {
+                        let reached = contrast(ink, surface);
+                        assert!(reached >= FOR_TEXT, "{} {is_dark} {reached}", palette.id);
+                    }
+                }
+                for surface in [theme.surface, theme.popup] {
+                    let selected = surface.blend(theme.accent_soft);
+                    assert!(contrast(theme.detail(true), selected) >= FOR_TEXT);
+                    assert!(contrast(theme.accent, selected) >= FOR_ICONS);
+                }
+                assert!(contrast(theme.accent_text, theme.accent) >= FOR_TEXT);
+                for has_pages in [true, false] {
+                    let page = theme.page_colors(has_pages);
+                    assert!(
+                        contrast(page.text, page.paper) >= FOR_PAGES,
+                        "{}",
+                        palette.id
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn white_pages_change_only_the_pages_of_the_dark_theme() {
+        for palette in &PALETTES {
+            let dark = Theme::new(palette, true, false);
+            let white = Theme::new(palette, true, true);
+            assert_eq!(white.page_colors(true).paper, gpui::white());
+            assert_eq!(white.page_colors(false), dark.page_colors(false));
+            assert_eq!((white.desk, white.text), (dark.desk, dark.text));
+            let light = Theme::new(palette, false, false);
+            assert_eq!(Theme::new(palette, false, true), light);
+        }
     }
 }

@@ -216,8 +216,10 @@ fn color_tool(contents: Contents) -> Option<&'static ColorTool> {
     })
 }
 
-pub fn swatches_for(contents: Contents, cx: &App) -> (&'static str, Vec<Swatch>) {
-    color_tool(contents).map_or(("", Vec::new()), |tool| (tool.title, swatches(tool, cx)))
+pub fn swatches_for(contents: Contents, has_pages: bool, cx: &App) -> (&'static str, Vec<Swatch>) {
+    color_tool(contents).map_or(("", Vec::new()), |tool| {
+        (tool.title, swatches(tool, has_pages, cx))
+    })
 }
 
 pub fn name_of_style(project: &Project, style: StyleRef) -> String {
@@ -244,15 +246,15 @@ fn shown_color(color: Color) -> Hsla {
     rgba(red << 24 | green << 16 | blue << 8 | 0xff).into()
 }
 
-pub fn color_on_page(contents: Contents, choice: ColorChoice, cx: &App) -> Hsla {
-    let palette = palette(&Theme::of(cx));
+pub fn color_on_page(contents: Contents, choice: ColorChoice, has_pages: bool, cx: &App) -> Hsla {
+    let palette = palette(&Theme::of(cx), has_pages);
     shown_color(match contents {
         Contents::Highlights => palette.highlight(choice),
         _ => palette.text_color(choice),
     })
 }
 
-fn swatches(tool: &ColorTool, cx: &App) -> Vec<Swatch> {
+fn swatches(tool: &ColorTool, has_pages: bool, cx: &App) -> Vec<Swatch> {
     let none = Swatch {
         choice: None,
         label: tool.no_color.to_owned(),
@@ -264,7 +266,7 @@ fn swatches(tool: &ColorTool, cx: &App) -> Vec<Swatch> {
         Swatch {
             choice: Some(choice),
             label: first.to_uppercase() + rest,
-            shown: Some(color_on_page(tool.contents, choice, cx)),
+            shown: Some(color_on_page(tool.contents, choice, has_pages, cx)),
         }
     });
     std::iter::once(none).chain(named).collect()
@@ -391,12 +393,7 @@ impl MainWindow {
             return true;
         };
         let holds = |condition: &Condition| match condition {
-            Condition::HasDarkPages => {
-                let project = self.project().read(cx);
-                Theme::of(cx).is_dark
-                    && project.current().is_some()
-                    && !project.page_setup().pageless
-            }
+            Condition::HasDarkPages => self.has_dark_pages(cx),
             _ => false,
         };
         match shown {
@@ -645,11 +642,12 @@ impl MainWindow {
     fn color_button(&self, tool: &'static ColorTool, cx: &mut Context<Self>) -> AnyElement {
         let theme = Theme::of(cx);
         let contents = tool.contents;
+        let has_pages = !self.project().read(cx).page_setup().pageless;
         let view = self.view(cx);
         let shown = view.as_ref().and_then(|view| {
             let formatting = self.tools.formatting(view.read(cx));
             match shared_color(&formatting, contents) {
-                Shared::Every(choice) => Some(color_on_page(contents, choice, cx)),
+                Shared::Every(choice) => Some(color_on_page(contents, choice, has_pages, cx)),
                 _ => None,
             }
         });
@@ -713,7 +711,8 @@ impl MainWindow {
                 Shared::Every(choice) => Some(choice),
                 _ => None,
             };
-            let swatches = swatches(tool, cx);
+            let has_pages = !self.project().read(cx).page_setup().pageless;
+            let swatches = swatches(tool, has_pages, cx);
             let colors = cx.new(|cx| ColorChooser::new(tool.title, swatches, current, window, cx));
             let answer = cx.subscribe_in(&colors, window, move |main, _, event, window, cx| {
                 main.hear_color(contents, event, window, cx);

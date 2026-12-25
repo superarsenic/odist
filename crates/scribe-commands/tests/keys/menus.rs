@@ -200,14 +200,19 @@ fn every_text_menu() -> Vec<((bool, bool, bool), Vec<Row>)> {
         .collect()
 }
 
-const ADDED_TO_THE_CPP_MENUS: &str = "view.footnotesOnPages.toggle";
+const ADDED_ENTRY: &str = "view.footnotesOnPages.toggle";
+const ADDED_SUBMENU: &str = "Colour scheme";
 
 fn is_added(row: &Row) -> bool {
-    matches!(row, Row::Entry { command, .. } if command == ADDED_TO_THE_CPP_MENUS)
+    match row {
+        Row::Entry { command, .. } => command == ADDED_ENTRY,
+        Row::Submenu(label, ..) => label == ADDED_SUBMENU,
+        Row::Separator => false,
+    }
 }
 
 #[test]
-fn the_menu_bar_has_the_menus_labels_and_order_of_the_cpp_version_and_the_named_addition() {
+fn the_menu_bar_has_the_menus_labels_and_order_of_the_cpp_version_and_the_named_additions() {
     let reference = reference();
     let expected = reference["menus"].as_array().unwrap();
     assert_eq!(MENUS.len(), expected.len());
@@ -216,7 +221,7 @@ fn the_menu_bar_has_the_menus_labels_and_order_of_the_cpp_version_and_the_named_
         let (added, shown): (Vec<Row>, Vec<Row>) =
             rows(menu.rows(|_| true)).into_iter().partition(is_added);
         assert_eq!(shown, rows_of_cpp(&expected["items"]));
-        assert_eq!(added.len(), usize::from(menu.title == "View"));
+        assert_eq!(added.len(), 2 * usize::from(menu.title == "View"));
     }
 }
 

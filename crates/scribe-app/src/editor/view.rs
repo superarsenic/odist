@@ -389,7 +389,7 @@ impl EditorView {
         let request = FrameRequest {
             origin: self.origin(),
             scale: window.scale_factor() * self.sight.zoom().scale(),
-            palette: &palette(&Theme::of(cx)),
+            palette: &palette(&Theme::of(cx), self.page.paper().is_some()),
             overlays: Overlays {
                 selection: Some(self.page.selection()),
                 caret,
@@ -553,12 +553,13 @@ fn color(color: Hsla) -> Color {
     }
 }
 
-pub(crate) fn palette(theme: &Theme) -> Palette {
+pub(crate) fn palette(theme: &Theme, has_pages: bool) -> Palette {
+    let page = theme.page_colors(has_pages);
     Palette {
-        page: color(theme.paper),
-        text: color(theme.editor_text),
-        caret: color(theme.accent),
-        selection: color(theme.selection),
+        page: color(page.paper),
+        text: color(page.text),
+        caret: color(page.accent),
+        selection: color(page.selection),
         matches: color(theme.accent_soft),
         line_numbers: color(theme.muted),
     }
@@ -629,7 +630,7 @@ impl Render for EditorView {
             .bg(if self.page.paper().is_some() {
                 Theme::of(cx).desk
             } else {
-                Theme::of(cx).paper
+                Theme::of(cx).page_colors(false).paper
             })
             .cursor(if self.grip.as_ref().is_some_and(Grip::is_moving) {
                 CursorStyle::ClosedHand

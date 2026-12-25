@@ -22,6 +22,7 @@ pub const LEADER_GROUPS: &[Group] = &[
     group("S", "Split window"),
     group("t", "table"),
     group("v", "view"),
+    group("vC", "Colour scheme"),
     group("fc", "colour of text"),
     group("fh", "highlight"),
     group("ft", "text style"),

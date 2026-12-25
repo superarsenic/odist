@@ -15,7 +15,7 @@ use crate::editor::{EditorCommand, EditorView, Notice, Zoom, ZoomStep};
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
-use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FONT_SIZE, Palette as ColorScheme, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
@@ -568,8 +568,14 @@ impl MainWindow {
                 if let Some(settings) = self.project.read(cx).settings() {
                     settings.turn(switch, !settings.is_on(switch));
                 }
+                self.wear_theme(cx);
                 self.settings_follow_text(window, cx);
-                cx.notify();
+            }
+            WindowCommand::ChoosePalette(id) => {
+                if let Some(settings) = self.project.read(cx).settings() {
+                    settings.set_palette(id);
+                }
+                self.wear_theme(cx);
             }
             WindowCommand::OpenMenus => self.open_menu(MenuPlace::Bar(0), window, cx),
             WindowCommand::Choose(contents) => self.open_tool(contents, window, cx),
@@ -639,6 +645,7 @@ impl MainWindow {
             (WindowCommand::SwitchSettings, _) => !self.is_start_shown(cx),
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
+            (_, Condition::HasDarkPages) => self.has_dark_pages(cx),
             (_, Condition::HasPages) => {
                 project.current().is_some() && !project.page_setup().pageless
             }
@@ -646,6 +653,11 @@ impl MainWindow {
             (_, Condition::HasChapters) => chapters > 0,
             _ => true,
         }
+    }
+
+    pub(super) fn has_dark_pages(&self, cx: &App) -> bool {
+        let project = self.project.read(cx);
+        Theme::of(cx).is_dark && project.current().is_some() && !project.page_setup().pageless
     }
 
     pub(super) fn style_at_caret(&self, cx: &App) -> StyleRef {
@@ -761,6 +773,9 @@ impl MainWindow {
             Some(WindowCommand::Turn(switch)) => self.is_shown(switch, cx),
             Some(WindowCommand::SwitchPageless) => setup.pageless,
             Some(WindowCommand::SwitchFootnotes) => setup.note_place == NotePlace::FootOfPage,
+            Some(WindowCommand::ChoosePalette(id)) => {
+                ColorScheme::chosen(project.settings()).id == id
+            }
             Some(WindowCommand::SwitchTheme) => Theme::of(cx).is_dark,
             Some(WindowCommand::ThemeOfSystem) => project
                 .settings()

@@ -464,7 +464,7 @@ impl Chooser {
             .rounded(RADIUS)
             .when(is_selected, |row| row.bg(theme.accent_soft))
             .when(!is_selected, |row| row.hover(|style| style.bg(theme.hover)))
-            .when(self.offered.is_current(line), |row| {
+            .when(self.offered.is_current(line) && !is_selected, |row| {
                 row.text_color(theme.accent)
             })
             .child(self.preview(line, label.clone()))
@@ -512,7 +512,7 @@ impl Chooser {
             .max_w(px(120.0))
             .truncate()
             .text_size(SMALL_FONT_SIZE)
-            .text_color(theme.muted)
+            .text_color(theme.detail(is_selected))
             .child(text);
         Some(aside.into_any_element())
     }

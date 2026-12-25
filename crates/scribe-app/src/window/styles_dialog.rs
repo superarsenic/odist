@@ -209,6 +209,7 @@ impl StylesDialog {
         let look = self.form.read(cx).shown_look(cx);
         let body = self.project.read(cx).resolved_styles();
         let is_large = look.font_size > LARGE_TEXT * body.paragraph(StyleRef::Body).font_size;
+        let has_pages = !self.project.read(cx).page_setup().pageless;
         let page = self.view.as_ref().map(|view| view.read(cx).page());
         let own = page.and_then(|page| page.sample_of(self.current));
         let usual = if is_large {
@@ -218,7 +219,7 @@ impl StylesDialog {
         };
         let sample = own.as_deref().unwrap_or(usual);
         self.preview
-            .update(cx, |preview, cx| preview.show(sample, &look, cx));
+            .update(cx, |preview, cx| preview.show(sample, &look, has_pages, cx));
     }
 
     fn change(&self, cx: &mut Context<Self>, change: impl FnOnce(&mut Styles)) {
@@ -438,7 +439,7 @@ impl StylesDialog {
                 })
                 .map(|row| {
                     if is_current {
-                        row.bg(theme.accent_soft).text_color(theme.accent)
+                        row.bg(theme.accent_soft)
                     } else {
                         row.hover(|style| style.bg(theme.hover))
                     }

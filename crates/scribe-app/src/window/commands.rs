@@ -22,6 +22,7 @@ pub enum WindowCommand {
     SaveCopy,
     SwitchTheme,
     ThemeOfSystem,
+    ChoosePalette(&'static str),
     Turn(Switch),
     OpenMenus,
     Choose(Contents),
@@ -42,7 +43,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 51] = [
+const COMMANDS: [(&str, WindowCommand); 57] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -70,6 +71,27 @@ const COMMANDS: [(&str, WindowCommand); 51] = [
     ("document.saveCopy", WindowCommand::SaveCopy),
     ("view.theme.toggle", WindowCommand::SwitchTheme),
     ("view.theme.system", WindowCommand::ThemeOfSystem),
+    (
+        "view.palette.scribe",
+        WindowCommand::ChoosePalette("scribe"),
+    ),
+    ("view.palette.nord", WindowCommand::ChoosePalette("nord")),
+    (
+        "view.palette.solarized",
+        WindowCommand::ChoosePalette("solarized"),
+    ),
+    (
+        "view.palette.gruvbox",
+        WindowCommand::ChoosePalette("gruvbox"),
+    ),
+    (
+        "view.palette.rosepine",
+        WindowCommand::ChoosePalette("rosepine"),
+    ),
+    (
+        "view.whitePages.toggle",
+        WindowCommand::Turn(Switch::WhitePages),
+    ),
     (
         "view.statusBar.toggle",
         WindowCommand::Turn(Switch::StatusBar),
@@ -129,6 +151,7 @@ impl WindowCommand {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::theme::PALETTES;
     use scribe_commands::{Command, LocalCommand, Place};
 
     #[test]
@@ -138,6 +161,10 @@ mod tests {
                 Command::find(id).or(LocalCommand::find(id)).is_some(),
                 "{id}"
             );
+        }
+        for palette in &PALETTES {
+            let command = WindowCommand::called(&format!("view.palette.{}", palette.id));
+            assert_eq!(command, Some(WindowCommand::ChoosePalette(palette.id)));
         }
         for command in LocalCommand::in_place(Place::Window) {
             assert!(WindowCommand::called(command.id).is_some());

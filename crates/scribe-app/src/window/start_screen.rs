@@ -156,7 +156,7 @@ impl StartScreen {
             .border_1()
             .border_color(transparent_black())
             .hover(|style| style.bg(theme.hover))
-            .focus(|style| style.border_color(theme.accent).bg(theme.accent_soft))
+            .focus(|style| style.border_color(theme.accent).bg(theme.hover))
             .child(div().truncate().child(name))
             .child(
                 div()

@@ -17,7 +17,7 @@ const SHARED_SHORTCUTS: [(&str, &str, &str); 3] = [
     ),
 ];
 const WITHOUT_LEADER_KEY_IN_CPP: usize = 76;
-const ADDED_TO_THE_CPP_LIST: [(&str, &str); 5] = [
+const ADDED_TO_THE_CPP_LIST: [(&str, &str); 10] = [
     ("editor.style.reset", "Reset the style to its defaults"),
     (
         "view.footnotesOnPages.toggle",
@@ -27,6 +27,11 @@ const ADDED_TO_THE_CPP_LIST: [(&str, &str); 5] = [
         "view.pageSetup.reset",
         "Reset the page setup to its defaults",
     ),
+    ("view.palette.scribe", "Colour scheme: scribe"),
+    ("view.palette.nord", "Colour scheme: Nord"),
+    ("view.palette.solarized", "Colour scheme: Solarized"),
+    ("view.palette.gruvbox", "Colour scheme: Gruvbox"),
+    ("view.palette.rosepine", "Colour scheme: Rosé Pine"),
     ("workspace.createProject", "Create project…"),
     ("workspace.openFolder", "Open a folder as a project…"),
 ];

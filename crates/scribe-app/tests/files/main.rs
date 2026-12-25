@@ -9,6 +9,7 @@ mod shelf;
 mod styles;
 mod styles_dialog;
 mod text_settings;
+mod themes;
 mod toolbar;
 mod trouble;
 mod window;

@@ -162,6 +162,16 @@ pub const MENUS: &[Menu] = &[
             entry("view.centerPages"),
             Separator,
             switch("view.distractionFree.toggle"),
+            submenu(
+                "Colour scheme",
+                &[
+                    switch("view.palette.scribe").named("scribe"),
+                    switch("view.palette.nord").named("Nord"),
+                    switch("view.palette.solarized").named("Solarized"),
+                    switch("view.palette.gruvbox").named("Gruvbox"),
+                    switch("view.palette.rosepine").named("Rosé Pine"),
+                ],
+            ),
             switch("view.theme.toggle").named("Dark theme"),
             switch("view.theme.system").named("Theme like the system"),
         ],

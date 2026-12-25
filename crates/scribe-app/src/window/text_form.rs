@@ -315,7 +315,8 @@ impl TextForm {
             Shared::Every(choice) => Some(choice),
             _ => None,
         };
-        let (title, swatches) = swatches_for(contents, cx);
+        let has_pages = !self.project.read(cx).page_setup().pageless;
+        let (title, swatches) = swatches_for(contents, has_pages, cx);
         let colors = cx.new(|cx| ColorChooser::new(title, swatches, current, window, cx));
         window.focus(&colors.focus_handle(cx), cx);
         let answer = cx.subscribe_in(&colors, window, move |form, _, event, window, cx| {
@@ -373,9 +374,10 @@ impl TextForm {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = Theme::of(cx);
+        let has_pages = !self.project.read(cx).page_setup().pageless;
         let (shown, text) = match self.color(contents) {
             Shared::Every(choice) => (
-                Some(color_on_page(contents, choice, cx)),
+                Some(color_on_page(contents, choice, has_pages, cx)),
                 choice.text().into_owned(),
             ),
             Shared::Mixed => (None, "Mixed".into()),

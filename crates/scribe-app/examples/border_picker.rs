@@ -53,7 +53,7 @@ impl Render for Page {
 }
 
 fn start(is_dark: bool, picture: Option<PathBuf>, commands: Vec<String>, cx: &mut App) {
-    Theme::new(&PALETTES[0], is_dark).apply(cx);
+    Theme::new(&PALETTES[0], is_dark, false).apply(cx);
     let extent = size(px(760.0), px(360.0));
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, extent, cx))),

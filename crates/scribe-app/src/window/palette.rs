@@ -121,7 +121,7 @@ impl Palette {
                 .border_color(theme.border)
                 .bg(theme.background)
                 .text_size(SMALL_FONT_SIZE)
-                .text_color(theme.muted)
+                .text_color(theme.detail(is_selected))
                 .child(SharedString::from(entry.badge.clone()))
         });
         let detail = div()
@@ -129,7 +129,7 @@ impl Palette {
             .max_w(px(220.0))
             .truncate()
             .text_size(SMALL_FONT_SIZE)
-            .text_color(theme.muted)
+            .text_color(theme.detail(is_selected))
             .child(SharedString::from(entry.detail.clone()));
         div()
             .id(("entry", index))

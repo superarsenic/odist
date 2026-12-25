@@ -22,6 +22,7 @@ pub struct StylePreview {
     fonts: Fonts,
     page: Option<Page>,
     look: ParagraphLook,
+    has_pages: bool,
     painter: Rc<RefCell<FramePainter>>,
 }
 
@@ -31,6 +32,7 @@ impl StylePreview {
             fonts,
             page: None,
             look: ParagraphLook::default(),
+            has_pages: true,
             painter: Rc::default(),
         }
     }
@@ -41,7 +43,14 @@ impl StylePreview {
             .unwrap_or_default()
     }
 
-    pub fn show(&mut self, sample: &str, look: &ParagraphLook, cx: &mut Context<Self>) {
+    pub fn show(
+        &mut self,
+        sample: &str,
+        look: &ParagraphLook,
+        has_pages: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.has_pages = has_pages;
         let look = ParagraphLook {
             starts_page: false,
             columns: 0,
@@ -87,7 +96,7 @@ impl StylePreview {
         Some(page.layout().frame(&FrameRequest {
             origin,
             scale: window.scale_factor(),
-            palette: &palette(&Theme::of(cx)),
+            palette: &palette(&Theme::of(cx), self.has_pages),
             overlays: Overlays {
                 selection: None,
                 caret: None,
@@ -111,7 +120,7 @@ impl Render for StylePreview {
             .aria_label(format!("Preview: {sample}"))
             .size_full()
             .overflow_hidden()
-            .bg(Theme::of(cx).paper)
+            .bg(Theme::of(cx).page_colors(self.has_pages).paper)
             .child(
                 canvas(
                     move |bounds, window, cx| {
