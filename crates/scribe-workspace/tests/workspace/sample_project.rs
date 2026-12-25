@@ -6,7 +6,7 @@ use scribe_core::style::Styles;
 use scribe_core::{Document, MarkRun, Node, StyleRef, StyleSheet, Text};
 use scribe_interchange::{Assets, assets_used_by, to_json};
 use scribe_search::{Options, Pattern};
-use scribe_store::{DocumentStore, ProjectFile, Settings, SettingsKind};
+use scribe_store::{DocumentStore, PROJECT_FILE_NAME, ProjectFile, Settings, SettingsKind};
 use scribe_workspace::{
     ProjectPath, ProjectPlace, SampleProject, chapters_in, decoded, write_sample_project,
 };
@@ -178,7 +178,7 @@ struct Sample {
 
 fn settings_of(project: &Path) -> Settings {
     let work = Folder::new();
-    let file = project.join("project.scribe-project");
+    let file = project.join(PROJECT_FILE_NAME);
     ProjectFile::open(&file, work.path(), SettingsKind::Project)
         .unwrap()
         .settings()
@@ -198,7 +198,7 @@ fn sample() -> Sample {
     let settings = settings_of(&project.folder);
     Sample {
         chapters: project.chapters.iter().map(read).collect(),
-        styles: Styles::from_json(&settings["styles"]),
+        styles: Styles::from_settings(&settings),
         settings,
         project,
         _folder: folder,
@@ -292,6 +292,12 @@ fn a_sample_that_cannot_be_written_leaves_nothing() {
 fn the_language_and_the_styles_come_with_it() {
     let sample = sample();
     assert_eq!(sample.settings["language"], "en");
+    assert!(!sample.settings.contains_key("styles"));
+    let mut settings = sample.styles.to_settings();
+    let own_styles = settings.keys().filter(|key| key.contains("Style/custom:"));
+    assert_eq!(own_styles.count(), 4);
+    settings.insert("language".to_owned(), "en".into());
+    assert_eq!(settings, sample.settings);
     let named = |names: Vec<Option<String>>, wanted: &str| {
         names.iter().any(|name| name.as_deref() == Some(wanted))
     };
