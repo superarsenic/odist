@@ -289,7 +289,11 @@ impl Shelf {
             if is_reached(self) {
                 return;
             }
-            assert!(start.elapsed() < PATIENCE, "it never happened: {what}");
+            assert!(
+                start.elapsed() < PATIENCE,
+                "it never happened: {what}; heard: {:?}",
+                self.events.borrow()
+            );
             std::thread::sleep(Duration::from_millis(2));
         }
     }

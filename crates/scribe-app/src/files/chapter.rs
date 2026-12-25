@@ -59,6 +59,7 @@ pub struct Chapter {
     is_shared: bool,
     is_gone: bool,
     holds_back: bool,
+    close_when_back: Option<Sender<Ended>>,
     closing: Option<Sender<Ended>>,
     bell: Sender<()>,
     showing_state: Option<Task<()>>,
@@ -125,6 +126,7 @@ impl Chapter {
             is_shared,
             is_gone: false,
             holds_back: false,
+            close_when_back: None,
             closing: None,
             bell,
             showing_state: None,
@@ -171,7 +173,7 @@ impl Chapter {
     }
 
     pub fn is_closing(&self) -> bool {
-        self.closing.is_some()
+        self.closing.is_some() || self.close_when_back.is_some()
     }
 
     pub fn is_saved(&self) -> bool {
@@ -268,8 +270,8 @@ impl Chapter {
         cx.spawn(async move |chapter, cx| {
             let (path, is_gone) = looking.await;
             let _ = chapter.update(cx, |chapter, cx| {
-                let is_news = is_gone && !chapter.is_gone && !chapter.holds_back;
-                if chapter.path != path || chapter.saver.is_none() {
+                let is_news = is_gone && !chapter.is_gone;
+                if chapter.path != path || chapter.saver.is_none() || chapter.holds_back {
                     return;
                 }
                 chapter.is_gone = is_gone;
@@ -285,8 +287,21 @@ impl Chapter {
     pub fn close(&mut self, cx: &mut Context<Self>) -> Task<Ended> {
         let view = self.view.clone();
         view.update(cx, |view, cx| view.finish_composing(cx));
-        self.hand_over(cx);
         let (sender, mut ended) = mailbox();
+        if self.holds_back {
+            self.close_when_back = Some(sender);
+        } else {
+            self.close_and_tell(sender, cx);
+        }
+        cx.spawn(async move |_, _| {
+            let stopped = || StoreError::Unreachable("saving has stopped".into());
+            let ended = ended.next().await;
+            ended.unwrap_or_else(|| Ended::NotSaved(stopped()))
+        })
+    }
+
+    fn close_and_tell(&mut self, sender: Sender<Ended>, cx: &mut Context<Self>) {
+        self.hand_over(cx);
         if !self.is_shared && is_gone(&self.path) {
             self.is_gone = true;
             sender.send(Ended::Gone);
@@ -294,16 +309,19 @@ impl Chapter {
             saver.start_closing();
             self.closing = Some(sender);
             self.bell.send(());
-        } else if self.left.is_none() && !view.read(cx).page().has_unsaved_changes() {
+        } else if self.left.is_none() && !self.view.read(cx).page().has_unsaved_changes() {
             sender.send(Ended::Saved);
         } else {
             self.close_after_reconnecting(sender, cx);
         }
-        cx.spawn(async move |_, _| {
-            let stopped = || StoreError::Unreachable("saving has stopped".into());
-            let ended = ended.next().await;
-            ended.unwrap_or_else(|| Ended::NotSaved(stopped()))
-        })
+    }
+
+    fn stop_holding_back(&mut self, cx: &mut Context<Self>) {
+        self.holds_back = false;
+        self.hand_over(cx);
+        if let Some(sender) = self.close_when_back.take() {
+            self.close_and_tell(sender, cx);
+        }
     }
 
     fn finish_closing(&mut self, cx: &mut Context<Self>) {
@@ -470,23 +488,18 @@ impl Chapter {
                 }
                 Err(error) => Err(error.clone()),
             };
-            match opened {
+            let is_back = match opened {
                 Ok(store) => {
                     let _ = chapter.update(cx, |chapter, _| {
                         chapter.left = None;
                         chapter.is_gone = false;
                     });
-                    adopt(&chapter, Ok(store), cx)?;
-                    copied
+                    adopt(&chapter, Ok(store), cx)
                 }
-                Err(error) => {
-                    let _ = chapter.update(cx, |chapter, cx| {
-                        chapter.holds_back = false;
-                        chapter.hand_over(cx);
-                    });
-                    Err(error)
-                }
-            }
+                Err(error) => Err(error),
+            };
+            let _ = chapter.update(cx, Self::stop_holding_back);
+            is_back.and(copied)
         })
     }
 

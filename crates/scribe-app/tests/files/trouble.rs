@@ -219,3 +219,21 @@ fn closing_never_forgets_a_chapter_whose_file_is_gone(cx: &mut TestAppContext) {
     shelf.wait_for("the window closes", |shelf| shelf.is_finished());
     assert_eq!(text_in(&copy), "Salt");
 }
+
+#[cfg(unix)]
+#[gpui::test]
+fn closing_waits_until_the_chapter_is_put_back(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "");
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.open_book(&folder);
+    shelf.write("Salt");
+    shelf.wait_until_saved();
+    fs::remove_dir_all(folder.book()).unwrap();
+    shelf.write(" and stone");
+    let problem = shelf.wait_for_problem();
+    shelf.choose(&problem, "Save it there again");
+    shelf.write_at_once(", again");
+    shelf.finish_and_wait();
+    assert_eq!(text_in(&folder.chapter("One")), "Salt and stone, again");
+}
