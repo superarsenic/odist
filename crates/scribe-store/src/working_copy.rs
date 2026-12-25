@@ -7,6 +7,7 @@ use crate::work_folder_lock::WorkFolderLock;
 use scribe_core::Id;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -19,7 +20,6 @@ const OUTGOING_SUFFIX: &str = ".outgoing";
 const CONFLICT: &str = "conflict";
 const NEVER_PUBLISHED: i64 = -1;
 const READING_ATTEMPTS: u32 = 3;
-const ATTEMPTS_TO_RESOLVE: u32 = 20;
 const VERBATIM: &str = r"\\?\";
 const VERBATIM_SHARE: &str = r"\\?\UNC\";
 
@@ -100,29 +100,27 @@ fn plain(path: PathBuf) -> PathBuf {
 }
 
 pub fn resolved_path(path: &Path) -> Result<PathBuf, StoreError> {
-    let mut resolved = resolved_now(path)?;
-    for _ in 0..ATTEMPTS_TO_RESOLVE {
-        let again = resolved_now(path)?;
-        if again == resolved {
-            break;
-        }
-        resolved = again;
+    let absolute = std::path::absolute(path)?;
+    let present = if_present(path.canonicalize())?.map(plain);
+    let (Some(folder), Some(name)) = (absolute.parent(), absolute.file_name()) else {
+        return present.ok_or(StoreError::Missing);
+    };
+    let is_link = path.symlink_metadata().is_ok_and(|file| file.is_symlink());
+    if let Some(present) = present.as_ref().filter(|_| is_link) {
+        return Ok(present.clone());
     }
-    Ok(resolved)
+    let Some(folder) = if_present(folder.canonicalize())? else {
+        return Ok(absolute);
+    };
+    let spelled = present.as_deref().and_then(Path::file_name);
+    let spelled = spelled.filter(|spelled| is_other_spelling(name, spelled));
+    Ok(plain(folder).join(spelled.unwrap_or(name)))
 }
 
-fn resolved_now(path: &Path) -> Result<PathBuf, StoreError> {
-    if let Some(found) = if_present(path.canonicalize())? {
-        return Ok(plain(found));
-    }
-    let absolute = std::path::absolute(path)?;
-    let (Some(folder), Some(name)) = (absolute.parent(), absolute.file_name()) else {
-        return Err(StoreError::Missing);
-    };
-    Ok(match if_present(folder.canonicalize())? {
-        Some(folder) => plain(folder).join(name),
-        None => absolute,
-    })
+fn is_other_spelling(name: &OsStr, spelled: &OsStr) -> bool {
+    let (name, spelled) = (name.to_string_lossy(), spelled.to_string_lossy());
+    let is_short_name = cfg!(windows) && name.contains('~');
+    is_short_name || name.to_lowercase() == spelled.to_lowercase()
 }
 
 fn fingerprint_with_journal(path: &Path) -> io::Result<Option<Fingerprint>> {

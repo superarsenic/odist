@@ -238,3 +238,35 @@ fn a_path_never_leads_to_the_new_name_of_a_renamed_file() {
         assert_eq!(wrong, 0);
     });
 }
+
+#[test]
+fn a_path_is_resolved_to_the_file_it_means() {
+    let computer = Computer::new();
+    let folder = resolved_path(&computer.folder.0).unwrap();
+    let path = folder.join("Büch.settings");
+    let elsewhere = folder.join("none").join("a");
+    assert_eq!(resolved_path(&path), Ok(path.clone()));
+    assert_eq!(resolved_path(&elsewhere), Ok(elsewhere.clone()));
+    fs::write(&path, "").unwrap();
+    assert_eq!(resolved_path(&path), Ok(path.clone()));
+    let indirect = folder.join("part").join("..").join("Büch.settings");
+    fs::create_dir(folder.join("part")).unwrap();
+    assert_eq!(resolved_path(&indirect), Ok(path.clone()));
+    let shouted = folder.join("BÜCH.SETTINGS");
+    let expected = match shouted.exists() {
+        true => path,
+        false => shouted.clone(),
+    };
+    assert_eq!(resolved_path(&shouted), Ok(expected));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_leads_to_its_file() {
+    let computer = Computer::new();
+    let folder = resolved_path(&computer.folder.0).unwrap();
+    let (path, link) = (folder.join("a"), folder.join("b"));
+    fs::write(&path, "").unwrap();
+    std::os::unix::fs::symlink(&path, &link).unwrap();
+    assert_eq!(resolved_path(&link), Ok(path));
+}
