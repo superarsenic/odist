@@ -20,7 +20,10 @@ On Windows, with [rustup](https://rustup.rs) and the Visual Studio build tools:
 ./check.ps1                         # format, lints and all tests
 ./check.ps1 -Package scribe-core    # the same for one crate
 cargo run --package scribe-app
+cargo xtask package                 # release program and licence texts in dist/windows
 ```
+
+On Linux itself, `cargo xtask package` makes the same package in `dist/linux`. The first run builds `cargo-about` inside the target folder.
 
 An older Rust that is installed without rustup ignores `rust-toolchain.toml`. If it comes first in `PATH`, call `%USERPROFILE%\.cargo\bin\cargo.exe`.
 
@@ -32,6 +35,6 @@ docker/linux.ps1 test -p scribe-core
 docker/linux.ps1 deny               # licences for Windows and Linux
 docker/linux.ps1 run                # opens the Linux app on the Windows desktop
 docker/linux.ps1 run -Display x11
-docker/linux.ps1 build              # release build in dist/linux/scribe
+docker/linux.ps1 build              # release program and licence texts in dist/linux
 docker/linux.ps1 shell
 ```

@@ -1,0 +1,104 @@
+use crate::crates::shipped_crates;
+use crate::fonts::fonts_below;
+use crate::licences::{Kind, Licences, Part};
+use crate::problem::{Problem, at};
+use crate::program::check_libraries;
+use crate::rust_library::rust_library;
+use crate::tools::{PROGRAM, Workspace, run};
+use std::env::consts::EXE_SUFFIX;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+const LICENCE_DATA: &str = "licences.json";
+const LICENCE_TEXTS: &str = "licences.txt";
+const LICENCE_VARIABLE: &str = "SCRIBE_LICENCES";
+const LAYOUT_LICENCE: &str = "xtask/licences/xkeyboard-config.txt";
+const LAYOUT_VERSION: &str = "2.49";
+const UNWINDING: &str = "profile.release.panic=\"unwind\"";
+const BYTES_PER_MEGABYTE: f64 = 1_000_000.0;
+
+pub fn package(out: Option<PathBuf>) -> Result<(), Problem> {
+    let workspace = Workspace::find()?;
+    let licences = licences_of(&workspace)?;
+    let data = workspace.target_folder.join("licences");
+    write(&data, &licences)?;
+    let mut building = workspace.cargo();
+    building
+        .args(["build", "--release", "--locked", "--package", PROGRAM])
+        .args(["--config", UNWINDING])
+        .env(LICENCE_VARIABLE, data.join(LICENCE_DATA));
+    run(building)?;
+    let built = workspace.target_folder.join("release");
+    let built = built.join(format!("{PROGRAM}{EXE_SUFFIX}"));
+    let program = fs::read(&built).map_err(at(&built))?;
+    let libraries = check_libraries(&program)?;
+    let out = out.unwrap_or_else(|| workspace.root.join("dist").join(std::env::consts::OS));
+    write(&out, &licences)?;
+    let target = out.join(format!("scribe{EXE_SUFFIX}"));
+    fs::copy(&built, &target).map_err(at(&target))?;
+    let size = program.len() as f64 / BYTES_PER_MEGABYTE;
+    println!("{}: {size:.1} MB", target.display());
+    println!("needs {}", libraries.join(", "));
+    Ok(())
+}
+
+pub fn write_licences(out: Option<PathBuf>) -> Result<(), Problem> {
+    let workspace = Workspace::find()?;
+    let out = out.unwrap_or_else(|| workspace.target_folder.join("licences"));
+    write(&out, &licences_of(&workspace)?)
+}
+
+fn licences_of(workspace: &Workspace) -> Result<Licences, Problem> {
+    let mut parts = shipped_crates(workspace)?;
+    parts.extend(fonts_below(&workspace.root.join("crates"))?);
+    parts.push(rust_library(workspace)?);
+    parts.push(keyboard_layouts(&workspace.root)?);
+    Licences::of(parts)
+}
+
+fn keyboard_layouts(root: &Path) -> Result<Part, Problem> {
+    let file = root.join(LAYOUT_LICENCE);
+    Ok(Part {
+        name: "Keyboard layouts from xkeyboard-config".to_owned(),
+        version: LAYOUT_VERSION.to_owned(),
+        kind: Kind::Data,
+        licence: "MIT and similar".to_owned(),
+        texts: vec![fs::read_to_string(&file).map_err(at(&file))?],
+    })
+}
+
+fn write(folder: &Path, licences: &Licences) -> Result<(), Problem> {
+    fs::create_dir_all(folder).map_err(at(folder))?;
+    for (name, content) in [
+        (LICENCE_DATA, licences.to_json()),
+        (LICENCE_TEXTS, licences.to_text()),
+    ] {
+        let file = folder.join(name);
+        fs::write(&file, content).map_err(at(&file))?;
+    }
+    let (parts, texts) = licences.count();
+    println!("{}: {parts} parts, {texts} texts", folder.display());
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tools::root;
+
+    #[test]
+    fn the_keyboard_layouts_have_a_text() {
+        let part = keyboard_layouts(&root()).unwrap();
+        assert!(part.texts[0].contains("Permission"));
+    }
+
+    #[test]
+    fn no_profile_ends_the_program_at_a_panic() {
+        for file in ["Cargo.toml", ".cargo/config.toml"] {
+            let text = fs::read_to_string(root().join(file)).unwrap();
+            let mut lines = text.lines().map(str::trim_start);
+            assert!(!lines.any(|line| line.starts_with("panic")), "{file}");
+            assert!(!text.contains("panic=abort"), "{file}");
+        }
+    }
+}
