@@ -27,6 +27,7 @@ scribe-text = { path = "crates/scribe-text" }
 scribe-layout = { path = "crates/scribe-layout" }
 scribe-pdf = { path = "crates/scribe-pdf" }
 scribe-scene = { path = "crates/scribe-scene" }
+scribe-workspace = { path = "crates/scribe-workspace" }
 scribe-render = { path = "crates/scribe-render" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }

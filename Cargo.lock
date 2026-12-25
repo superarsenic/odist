@@ -5843,6 +5843,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "scribe-workspace"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
 name = "seahash"
 version = "4.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
