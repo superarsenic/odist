@@ -5,6 +5,7 @@ mod damage;
 mod folder;
 mod history;
 mod import;
+mod import_project;
 mod leftovers;
 mod locking;
 mod project;

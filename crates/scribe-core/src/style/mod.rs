@@ -4,6 +4,7 @@ mod family;
 mod json;
 mod paragraph;
 mod resolved;
+mod settings;
 mod table;
 
 pub use boxes::{BoxChanges, BoxEdge, BoxLook, BoxStyleRef, BoxStyles};
@@ -15,6 +16,7 @@ pub use paragraph::{
     ParagraphStyles,
 };
 pub use resolved::{ResolvedBox, ResolvedStyles, StyleSheet, Styles};
+pub use settings::StyleSettings;
 pub(crate) use table::number_up_to;
 pub use table::{
     BorderLine, BuiltInTableStyle, LineStyle, MAX_BORDER_WIDTH, PartLines, PartLook, Shading,

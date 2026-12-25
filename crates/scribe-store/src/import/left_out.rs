@@ -16,6 +16,10 @@ pub enum LeftOut {
     Detail(String),
     #[error("the picture {0} is damaged")]
     Picture(String),
+    #[error("the setting \u{201c}{0}\u{201d} cannot be read")]
+    Setting(String),
+    #[error("{0} styles of the project cannot be read")]
+    Styles(usize),
     #[error("the part \u{201c}{0}\u{201d} of the file is damaged")]
     Table(&'static str),
     #[error("the file holds {0} more documents")]

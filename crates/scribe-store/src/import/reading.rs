@@ -26,7 +26,6 @@ pub(super) struct FormerDocument {
     pub(super) created_ms: i64,
     pub(super) assets: Vec<Asset>,
     pub(super) settings: Vec<Setting>,
-    pub(super) left_out: Vec<LeftOut>,
 }
 
 fn id_from(bytes: &[u8]) -> Result<Id, StoreError> {
@@ -204,7 +203,33 @@ impl Reading<'_> {
     }
 }
 
-pub(super) fn read_document(file: &FormerFile) -> Result<FormerDocument, StoreError> {
+pub(super) type SettingsOfFile = Vec<(String, String)>;
+
+pub(super) fn read_settings(
+    file: &FormerFile,
+) -> Result<(SettingsOfFile, Vec<LeftOut>), StoreError> {
+    let mut reading = Reading {
+        file,
+        document: &[],
+        left_out: Vec::new(),
+    };
+    let mut of_file = Vec::new();
+    for (scope, key, value) in reading.settings()? {
+        if scope.is_empty() {
+            of_file.push((key, value));
+        } else {
+            reading.left_out.push(LeftOut::Setting(key));
+        }
+    }
+    if file.has_unreadable_journal()? {
+        reading.left_out.push(LeftOut::Journal);
+    }
+    Ok((of_file, reading.left_out))
+}
+
+pub(super) fn read_document(
+    file: &FormerFile,
+) -> Result<(FormerDocument, Vec<LeftOut>), StoreError> {
     file.check("documents")?;
     let query = "SELECT doc_id, created_ms FROM documents ORDER BY created_ms, doc_id";
     let documents = file.rows(query, None, |row| Ok((bytes(row.get(0)?), row.get(1)?)))?;
@@ -248,11 +273,11 @@ pub(super) fn read_document(file: &FormerFile) -> Result<FormerDocument, StoreEr
     });
     let read = from_json(&serde_json::to_vec(&json)?);
     let read = read.map_err(|error| StoreError::Unreadable(error.to_string()))?;
-    Ok(FormerDocument {
+    let former = FormerDocument {
         document: read.document.with_id(id_from(document)?),
         created_ms: *created_ms,
         assets: reading.assets()?,
         settings: reading.settings()?,
-        left_out: reading.left_out,
-    })
+    };
+    Ok((former, reading.left_out))
 }

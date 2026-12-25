@@ -1,11 +1,12 @@
 use proptest::prelude::*;
 use scribe_core::style::{
     BorderLine, BoxChanges, BoxEdge, BoxStyleRef, CharacterChanges, LOOK_NAMES, LineSpacing,
-    LineSpacingRule, LineStyle, MAX_STYLES_READ, ParagraphChanges, PartLook, Shading, Styles,
-    TablePart, TableStyle,
+    LineSpacingRule, LineStyle, MAX_STYLES_READ, ParagraphChanges, PartLook, Shading,
+    StyleSettings, Styles, TablePart, TableStyle,
 };
 use scribe_core::{Alignment, CharacterStyleRef, ColorChoice, Id, Look, NamedColor, Rgb, StyleRef};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 const REMARK: &str = "32a987fe-26a6-5f73-82c1-7e0a1da877c1";
@@ -471,4 +472,63 @@ fn no_more_styles_are_read_than_the_limit() {
         .keys()
         .filter(|key| matches!(key, StyleRef::Custom(_)));
     assert_eq!(own.count(), MAX_STYLES_READ);
+}
+
+#[test]
+fn every_style_is_a_setting_of_its_own() {
+    let mut styles = Styles::from_json(&sample());
+    styles.paragraphs.remove(StyleRef::Quote);
+    let ledger = Id::parse(REMARK).unwrap();
+    styles.tables.add(ledger, "Ledger", TableStyle::default());
+    let settings = styles.to_settings();
+    let keys: Vec<&str> = settings.keys().map(String::as_str).collect();
+    let expected = [
+        format!("boxStyle/custom:{TRY_IT}"),
+        format!("characterStyle/custom:{KEY}"),
+        "paragraphStyle/Quote".to_owned(),
+        format!("paragraphStyle/custom:{REMARK}"),
+        format!("tableStyle/{REMARK}"),
+    ];
+    assert_eq!(keys, expected);
+    assert_eq!(
+        settings["paragraphStyle/Quote"],
+        json!({"changes": {}, "removed": true})
+    );
+    assert_eq!(Styles::from_settings(&settings), styles);
+    assert_eq!(Styles::default().to_settings(), BTreeMap::new());
+}
+
+#[test]
+fn styles_are_split_without_losing_what_is_unknown() {
+    let split = StyleSettings::of(&json!({
+        "styles": [
+            {"style": "Epigraph", "glow": [1, 2]},
+            {"name": "nameless"},
+            {"style": ""},
+            7,
+        ],
+        "boxStyles": "none",
+    }));
+    let expected = BTreeMap::from([(
+        "paragraphStyle/Epigraph".to_owned(),
+        json!({"glow": [1, 2]}),
+    )]);
+    assert_eq!(split.settings, expected);
+    assert_eq!(split.unreadable, 3);
+}
+
+#[test]
+fn only_changed_text_settings_of_a_page_setup_become_a_style() {
+    let usual = json!({"fontFamily": "Noto Serif", "fontSize": 12, "paragraphSpacing": 6,
+        "bodyAlignment": "start", "columns": 2, "spaceAfter": 40});
+    assert_eq!(Styles::from_text_of_page_setup(&usual), Styles::default());
+    assert_eq!(
+        Styles::from_text_of_page_setup(&json!(null)),
+        Styles::default()
+    );
+    let changed = Styles::from_text_of_page_setup(&json!({"paragraphSpacing": 9, "fontSize": 12}));
+    let settings = changed.to_settings();
+    let expected = json!({"changes": {"spaceAfter": 9.0}});
+    assert_eq!(settings["paragraphStyle/Body"], expected);
+    assert_eq!(settings.len(), 1);
 }

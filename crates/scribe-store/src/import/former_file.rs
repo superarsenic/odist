@@ -54,7 +54,11 @@ fn copy_once(path: &Path, copy: &Path, with_journal: bool) -> Result<bool, Store
     Ok(true)
 }
 
-fn copy_to(path: &Path, folder: &Path, with_journal: bool) -> Result<PathBuf, StoreError> {
+pub(super) fn copy_to(
+    path: &Path,
+    folder: &Path,
+    with_journal: bool,
+) -> Result<PathBuf, StoreError> {
     let copy = folder.join(COPY_NAME);
     for _ in 0..ATTEMPTS {
         if is_locked(path)? {

@@ -162,17 +162,16 @@ pub(crate) fn rename(from: &Path, to: &Path) -> io::Result<()> {
         renamed = fs::rename(from, to);
     }
     renamed?;
-    flush_folder_of(to)
+    to.parent().map_or(Ok(()), flush_folder)
 }
 
 #[cfg(unix)]
-fn flush_folder_of(path: &Path) -> io::Result<()> {
-    path.parent()
-        .map_or(Ok(()), |folder| File::open(folder)?.sync_all())
+pub(crate) fn flush_folder(folder: &Path) -> io::Result<()> {
+    File::open(folder)?.sync_all()
 }
 
 #[cfg(not(unix))]
-fn flush_folder_of(_: &Path) -> io::Result<()> {
+pub(crate) fn flush_folder(_: &Path) -> io::Result<()> {
     Ok(())
 }
 

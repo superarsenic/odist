@@ -102,13 +102,24 @@ impl ProjectFile {
         if file.path.symlink_metadata().is_ok() || !file.write(&bytes, None)? {
             return Err(StoreError::AlreadyExists);
         }
-        file.forget(&file.pending_files()?);
-        let kept = file.last_good();
+        file.start_afresh(&bytes)?;
+        Ok(file)
+    }
+
+    pub(crate) fn placed(path: &Path, work_folder: &Path) -> Result<(), StoreError> {
+        let file = Self::at(path, work_folder)?;
+        let _lock = file.lock()?;
+        file.start_afresh(&fs::read(&file.path)?)
+    }
+
+    fn start_afresh(&self, bytes: &[u8]) -> Result<(), StoreError> {
+        self.forget(&self.pending_files()?);
+        let kept = self.last_good();
         if kept.exists() {
             files::rename(&kept, &with_suffix(&kept, PREVIOUS_SUFFIX)).ok();
         }
-        file.keep_as_last_good(&bytes);
-        Ok(file)
+        self.keep_as_last_good(bytes);
+        Ok(())
     }
 
     pub fn open(path: &Path, work_folder: &Path) -> Result<Self, StoreError> {

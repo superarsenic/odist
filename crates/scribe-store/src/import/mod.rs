@@ -1,15 +1,22 @@
 mod element;
+#[cfg(test)]
+mod faults;
 mod former_file;
 mod journal;
 mod left_out;
 mod locks;
 mod marks;
+mod project;
+mod project_folder;
 mod reading;
 mod row;
+mod settings;
 mod tree;
 
 pub use left_out::LeftOut;
+pub use project::{ImportedProject, import_project};
 
+use crate::claim::Claim;
 use crate::document_store::{DocumentStore, NewFile};
 use crate::files::if_present;
 use crate::{Asset, StoreError};
@@ -64,27 +71,36 @@ fn remove_forgotten(work_folder: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn read(path: &Path, work_folder: &Path) -> Result<FormerDocument, StoreError> {
+fn read_with<T>(
+    path: &Path,
+    work_folder: &Path,
+    read: impl Fn(&FormerFile) -> Result<(T, Vec<LeftOut>), StoreError>,
+) -> Result<(T, Vec<LeftOut>), StoreError> {
+    let _claim = Claim::on(path)?.ok_or(StoreError::InUse)?;
     let folder = PrivateFolder::within(work_folder)?;
-    let read = |with_journal| read_document(&FormerFile::open(path, &folder.0, with_journal)?);
+    let read = |with_journal| read(&FormerFile::open(path, &folder.0, with_journal)?);
     match read(true) {
         Err(error @ (StoreError::Unreadable(_) | StoreError::NotAScribeFile))
             if journal::may_be_set_aside(path) =>
         {
-            let mut document = read(false).map_err(|_| error)?;
-            document.left_out.push(LeftOut::Journal);
-            Ok(document)
+            let (found, mut left_out) = read(false).map_err(|_| error)?;
+            left_out.push(LeftOut::Journal);
+            Ok((found, left_out))
         }
         read => read,
     }
 }
 
+fn read(path: &Path, work_folder: &Path) -> Result<(FormerDocument, Vec<LeftOut>), StoreError> {
+    read_with(path, work_folder, read_document)
+}
+
 pub fn read_former_document(path: &Path, work_folder: &Path) -> Result<FormerImport, StoreError> {
-    let former = read(path, work_folder)?;
+    let (former, left_out) = read(path, work_folder)?;
     Ok(FormerImport {
         document: former.document,
         assets: former.assets,
-        left_out: former.left_out,
+        left_out,
     })
 }
 
@@ -96,7 +112,7 @@ pub fn import_document(
     if if_present(to.metadata())?.is_some_and(|file| file.len() > 0) {
         return Err(StoreError::AlreadyExists);
     }
-    let former = read(from, work_folder)?;
+    let (former, left_out) = read(from, work_folder)?;
     let file = NewFile {
         document: &former.document,
         created_ms: former.created_ms,
@@ -104,5 +120,5 @@ pub fn import_document(
         settings: &former.settings,
     };
     DocumentStore::create_with(to, &file)?.close()?;
-    Ok(former.left_out)
+    Ok(left_out)
 }
