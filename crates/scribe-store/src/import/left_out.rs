@@ -26,4 +26,12 @@ pub enum LeftOut {
     OtherDocuments(usize),
     #[error("the last changes, in the journal beside the file, cannot be read")]
     Journal,
+    #[error("a part of the text lies in a damaged place of the file and is missing")]
+    Paragraphs,
+    #[error("{0} paragraphs lost their place and stand at the end of the text")]
+    Moved(usize),
+    #[error("the history of changes cannot be kept")]
+    History,
+    #[error("the text does not match its check value, so more of it may be wrong or outdated")]
+    Unverified,
 }

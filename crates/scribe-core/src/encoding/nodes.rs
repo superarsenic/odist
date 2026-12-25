@@ -1,15 +1,12 @@
+use super::Read;
 use super::fields::{Reader, Writer};
-use super::marks::{
-    annotations_from, annotations_value, marks_from, marks_value, runs_value, text_from,
-};
-use super::{Read, Unreadable};
+use super::marks::{annotations_value, marks_from, marks_value, runs_value, text_from};
 use crate::{Annotation, Content, Node, NodeKind, StyleRef, Text};
 use serde_json::Value;
 use std::sync::Arc;
 
 const NODE: &str = "a paragraph or container";
 const ANNOTATION: &str = "an annotation";
-const TEXT: &str = "a text";
 
 impl Writer {
     pub(super) fn with_text(self, text: &Text) -> Self {
@@ -22,8 +19,8 @@ impl Reader {
     pub(super) fn some_text(&mut self) -> Read<Option<Text>> {
         let runs = self.take("runs");
         match self.text("text")? {
-            Some(content) => text_from(&content, runs).map(Some),
-            None if runs.is_some() => Err(Unreadable(TEXT)),
+            Some(content) => self.within("runs", text_from(&content, runs)).map(Some),
+            None if runs.is_some() => Err(self.damaged("runs")),
             None => Ok(None),
         }
     }
@@ -62,7 +59,7 @@ pub fn node_from(value: Value) -> Read<Node> {
             .collect::<Option<Arc<[_]>>>()
     })?;
     let content = match (text, children) {
-        (Some(_), Some(_)) => return Err(Unreadable(NODE)),
+        (Some(_), Some(_)) => return Err(reader.damaged("children")),
         (Some(text), None) => Content::Text(text),
         (None, Some(children)) => Content::Children(children),
         (None, None) => Content::Leaf,
@@ -76,7 +73,7 @@ pub fn node_from(value: Value) -> Read<Node> {
             .unwrap_or_default(),
         attributes: reader.attributes("attributes")?,
         meta: reader.attributes("meta")?,
-        annotations: annotations_from(reader.take("annotations"))?,
+        annotations: reader.annotations("annotations")?,
         content,
     };
     reader.end()?;
@@ -110,10 +107,7 @@ pub fn annotation_from(value: Value) -> Read<Annotation> {
         created_ms: reader.one("created", Value::as_i64)?,
         parent: reader.some_id("parent")?,
         text: reader.text("text")?.unwrap_or_default().into(),
-        former_look: reader
-            .take("formerLook")
-            .map(|look| marks_from(look).map(Arc::new))
-            .transpose()?,
+        former_look: reader.nested("formerLook", marks_from)?.map(Arc::new),
         data: reader.take("data").unwrap_or_default(),
     };
     reader.end()?;

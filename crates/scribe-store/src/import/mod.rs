@@ -2,7 +2,7 @@ mod element;
 #[cfg(test)]
 mod faults;
 mod former_copies;
-mod former_file;
+pub(crate) mod former_file;
 mod journal;
 mod left_out;
 mod locks;
@@ -42,10 +42,10 @@ pub struct FormerImport {
     pub left_out: Vec<LeftOut>,
 }
 
-struct PrivateFolder(PathBuf);
+pub(crate) struct PrivateFolder(pub(crate) PathBuf);
 
 impl PrivateFolder {
-    fn within(work_folder: &Path) -> io::Result<Self> {
+    pub(crate) fn within(work_folder: &Path) -> io::Result<Self> {
         fs::create_dir_all(work_folder)?;
         remove_forgotten(work_folder)?;
         let folder = work_folder.join(format!("{FOLDER_PREFIX}{}", Id::generate()));
@@ -130,6 +130,7 @@ fn write(former: &FormerDocument, document: &Document, to: &Path) -> Result<(), 
         created_ms: former.created_ms,
         assets: &former.assets,
         settings: &former.settings,
+        log: &[],
     };
     DocumentStore::create_with(to, &file)?.close()?;
     Ok(())
@@ -160,15 +161,20 @@ fn write_versions(versions: &Versions, to: &Path) -> Result<Vec<PathBuf>, StoreE
     }
 }
 
+pub(crate) fn check_that_nothing_is_there(to: &Path) -> Result<(), StoreError> {
+    match if_present(to.metadata())? {
+        Some(file) if file.len() > 0 => Err(StoreError::AlreadyExists),
+        _ => Ok(()),
+    }
+}
+
 pub fn import_document(
     from: &Path,
     to: &Path,
     work_folder: &Path,
     former_copies: Option<&Path>,
 ) -> Result<ImportedDocument, StoreError> {
-    if if_present(to.metadata())?.is_some_and(|file| file.len() > 0) {
-        return Err(StoreError::AlreadyExists);
-    }
+    check_that_nothing_is_there(to)?;
     let copies = FormerCopies::read(former_copies)?;
     let mut versions = versions_of(&resolved_path(from)?, work_folder, &copies)?;
     let written = write_versions(&versions, to)?;

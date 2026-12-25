@@ -11,6 +11,7 @@ mod leftovers;
 mod locking;
 mod preferences;
 mod project;
+mod rescue;
 mod round_trip;
 mod sample;
 mod working_copy;
