@@ -513,15 +513,61 @@ pub const OUTLINE_MENU: Menu = menu(
     ],
 );
 
+const FOLLOW_THE_CURSOR: MenuItem =
+    switch("view.panelFollowsCursor.toggle").named("Tabs follow the cursor");
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SettingsTab {
+    Page,
+    Text,
+    Table,
+}
+
+const PAGE_TAB: Menu = menu(
+    "",
+    &[
+        entry("view.pageSetup.reset").named("Reset to defaults"),
+        Separator,
+        FOLLOW_THE_CURSOR,
+    ],
+);
+const TEXT_TAB: Menu = menu(
+    "",
+    &[
+        entry("editor.style.reset").named("Reset the style"),
+        Separator,
+        FOLLOW_THE_CURSOR,
+    ],
+);
+const TABLE_TAB: Menu = menu("", &[FOLLOW_THE_CURSOR]);
+
+impl SettingsTab {
+    pub const fn menu(self) -> Menu {
+        match self {
+            Self::Page => PAGE_TAB,
+            Self::Text => TEXT_TAB,
+            Self::Table => TABLE_TAB,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProjectEntry {
     RecentProjects,
-    CreateProject,
-    ChooseFolder,
+    Entry(MenuEntry),
+}
+
+const fn project_entry(command: &'static str, own_label: Option<&'static str>) -> ProjectEntry {
+    ProjectEntry::Entry(MenuEntry {
+        command,
+        own_label,
+        is_switch: false,
+        needs_switched_on: &[],
+    })
 }
 
 pub const PROJECT_MENU: &[ProjectEntry] = &[
     ProjectEntry::RecentProjects,
-    ProjectEntry::CreateProject,
-    ProjectEntry::ChooseFolder,
+    project_entry("workspace.createProject", None),
+    project_entry("workspace.openFolder", Some("Open folder…")),
 ];

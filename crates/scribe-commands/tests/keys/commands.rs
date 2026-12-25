@@ -17,6 +17,15 @@ const SHARED_SHORTCUTS: [(&str, &str, &str); 3] = [
     ),
 ];
 const WITHOUT_LEADER_KEY_IN_CPP: usize = 76;
+const ADDED_TO_THE_CPP_LIST: [(&str, &str); 4] = [
+    ("editor.style.reset", "Reset the style to its defaults"),
+    (
+        "view.pageSetup.reset",
+        "Reset the page setup to its defaults",
+    ),
+    ("workspace.createProject", "Create project…"),
+    ("workspace.openFolder", "Open a folder as a project…"),
+];
 
 fn cpp_defaults() -> Value {
     serde_json::from_str(DEFAULTS_OF_CPP).unwrap()
@@ -30,6 +39,12 @@ fn shortcuts_of(command: &Command) -> BTreeSet<Shortcut> {
         .collect()
 }
 
+fn is_added(command: &Command) -> bool {
+    ADDED_TO_THE_CPP_LIST
+        .iter()
+        .any(|(id, _)| *id == command.id)
+}
+
 fn commands_by_shortcut() -> BTreeMap<Shortcut, Vec<&'static str>> {
     let mut users: BTreeMap<Shortcut, Vec<&str>> = BTreeMap::new();
     for command in COMMANDS {
@@ -41,14 +56,17 @@ fn commands_by_shortcut() -> BTreeMap<Shortcut, Vec<&'static str>> {
 }
 
 #[test]
-fn the_list_has_the_commands_and_titles_of_the_cpp_version() {
+fn the_list_has_the_commands_and_titles_of_the_cpp_version_and_the_named_additions() {
     let reference = cpp_defaults();
-    let expected: BTreeMap<&str, &str> = reference["commands"]
+    let mut expected: BTreeMap<&str, &str> = reference["commands"]
         .as_object()
         .unwrap()
         .iter()
         .map(|(id, title)| (id.as_str(), title.as_str().unwrap()))
         .collect();
+    for (id, title) in ADDED_TO_THE_CPP_LIST {
+        assert_eq!(expected.insert(id, title), None, "{id}");
+    }
     let listed: BTreeMap<&str, &str> = COMMANDS
         .iter()
         .map(|command| (command.id, command.title))
@@ -61,6 +79,10 @@ fn the_list_has_the_commands_and_titles_of_the_cpp_version() {
 fn the_default_shortcuts_are_those_of_the_cpp_version() {
     let reference = cpp_defaults();
     for command in COMMANDS {
+        if is_added(command) {
+            assert!(command.shortcuts.is_empty(), "{}", command.id);
+            continue;
+        }
         let mut expected: BTreeSet<Shortcut> = reference["shortcuts"][command.id]
             .as_array()
             .unwrap()
@@ -111,7 +133,10 @@ fn leader_sequences_of_the_cpp_version_are_unchanged_and_every_command_has_one()
         assert_eq!(command.leader, sequence, "{}", command.id);
     }
     assert!(COMMANDS.iter().all(|command| !command.leader.is_empty()));
-    assert_eq!(COMMANDS.len() - expected.len(), WITHOUT_LEADER_KEY_IN_CPP);
+    assert_eq!(
+        COMMANDS.len() - expected.len(),
+        WITHOUT_LEADER_KEY_IN_CPP + ADDED_TO_THE_CPP_LIST.len()
+    );
 }
 
 #[test]

@@ -1,11 +1,13 @@
 use scribe_commands::{
     CHAPTER_MENU, COMMANDS, Command, Condition, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuItem,
-    MenuRow, OUTLINE_MENU, PROJECT_MENU, ProjectEntry, Shown, TEXT_MENU,
+    MenuRow, OUTLINE_MENU, PROJECT_MENU, ProjectEntry, SettingsTab, Shown, TEXT_MENU,
 };
 use serde_json::Value;
 use std::collections::BTreeSet;
 
 const MENUS_OF_CPP: &str = include_str!("reference/menus.json");
+
+const SETTINGS_TABS: [SettingsTab; 3] = [SettingsTab::Page, SettingsTab::Text, SettingsTab::Table];
 
 const IN_NO_MENU: [&str; 67] = [
     "editor.findNext",
@@ -158,6 +160,25 @@ fn all_menus() -> Vec<Menu> {
         .iter()
         .copied()
         .chain([EDITOR_OPTIONS, TEXT_MENU, CHAPTER_MENU, OUTLINE_MENU])
+        .chain(SETTINGS_TABS.map(SettingsTab::menu))
+        .collect()
+}
+
+fn project_entries() -> Vec<MenuEntry> {
+    PROJECT_MENU
+        .iter()
+        .filter_map(|entry| match entry {
+            ProjectEntry::Entry(entry) => Some(*entry),
+            ProjectEntry::RecentProjects => None,
+        })
+        .collect()
+}
+
+fn every_entry() -> Vec<MenuEntry> {
+    all_menus()
+        .iter()
+        .flat_map(|menu| entries(menu.items))
+        .chain(project_entries())
         .collect()
 }
 
@@ -275,37 +296,65 @@ fn chapters_and_headings_have_their_own_small_menus() {
 
 #[test]
 fn the_project_menu_lists_projects_before_ways_to_add_one() {
+    assert_eq!(PROJECT_MENU.first(), Some(&ProjectEntry::RecentProjects));
+    let labels: Vec<_> = project_entries()
+        .iter()
+        .map(|entry| (entry.command, entry.label()))
+        .collect();
     assert_eq!(
-        PROJECT_MENU,
+        labels,
         [
-            ProjectEntry::RecentProjects,
-            ProjectEntry::CreateProject,
-            ProjectEntry::ChooseFolder
+            ("workspace.createProject", "Create project…"),
+            ("workspace.openFolder", "Open folder…")
+        ]
+    );
+    assert_eq!(PROJECT_MENU.len(), 3);
+}
+
+#[test]
+fn the_settings_panel_resets_what_its_tab_shows() {
+    let follow = || Row::Entry {
+        command: "view.panelFollowsCursor.toggle".to_owned(),
+        label: "Tabs follow the cursor".to_owned(),
+        is_switch: true,
+    };
+    let reset = |command: &str, label: &str| {
+        vec![
+            Row::Entry {
+                command: command.to_owned(),
+                label: label.to_owned(),
+                is_switch: false,
+            },
+            Row::Separator,
+            follow(),
+        ]
+    };
+    let shown = SETTINGS_TABS.map(|tab| rows(tab.menu().rows(|_| true)));
+    assert_eq!(
+        shown,
+        [
+            reset("view.pageSetup.reset", "Reset to defaults"),
+            reset("editor.style.reset", "Reset the style"),
+            vec![follow()]
         ]
     );
 }
 
 #[test]
 fn every_entry_names_a_command_and_only_labels_that_differ_are_kept() {
-    for menu in all_menus() {
-        for entry in entries(menu.items) {
-            let command = Command::find(entry.command)
-                .unwrap_or_else(|| panic!("{} does not exist", entry.command));
-            assert_ne!(entry.own_label, Some(command.title), "{}", entry.command);
-            for switch in entry.needs_switched_on {
-                assert!(Command::find(switch).is_some(), "{switch}");
-            }
+    for entry in every_entry() {
+        let command = Command::find(entry.command)
+            .unwrap_or_else(|| panic!("{} does not exist", entry.command));
+        assert_ne!(entry.own_label, Some(command.title), "{}", entry.command);
+        for switch in entry.needs_switched_on {
+            assert!(Command::find(switch).is_some(), "{switch}");
         }
     }
 }
 
 #[test]
 fn every_command_is_in_a_menu_or_in_the_list_of_exceptions() {
-    let in_menus: BTreeSet<_> = all_menus()
-        .iter()
-        .flat_map(|menu| entries(menu.items))
-        .map(|entry| entry.command)
-        .collect();
+    let in_menus: BTreeSet<_> = every_entry().iter().map(|entry| entry.command).collect();
     let missing: BTreeSet<_> = COMMANDS
         .iter()
         .map(|command| command.id)
@@ -318,7 +367,10 @@ fn every_command_is_in_a_menu_or_in_the_list_of_exceptions() {
 fn no_command_appears_twice_in_one_menu() {
     let bar = MENUS.iter().map(|menu| rows(menu.rows(|_| true)));
     let text = every_text_menu().into_iter().map(|(_, menu)| menu);
-    let others = [EDITOR_OPTIONS, CHAPTER_MENU, OUTLINE_MENU].map(|menu| rows(menu.rows(|_| true)));
+    let others = [EDITOR_OPTIONS, CHAPTER_MENU, OUTLINE_MENU]
+        .into_iter()
+        .chain(SETTINGS_TABS.map(SettingsTab::menu))
+        .map(|menu| rows(menu.rows(|_| true)));
     for menu in bar.chain(text).chain(others) {
         let commands = commands_in(&menu);
         let different: BTreeSet<_> = commands.iter().collect();
