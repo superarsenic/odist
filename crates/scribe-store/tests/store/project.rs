@@ -1,4 +1,4 @@
-use crate::folder::Folder;
+use crate::folder::{Folder, assert_all_succeed};
 use crate::sample::{caret, commit, history_of, plain, save};
 use crate::working_copy::{first_text, text_in};
 use scribe_core::edit;
@@ -9,7 +9,7 @@ use scribe_store::{
 use serde_json::{Value, json};
 use std::fs;
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 const KIND: SettingsKind = SettingsKind::Project;
@@ -139,13 +139,12 @@ fn programs_that_write_at_the_same_moment_lose_nothing() {
             .arg("project::programs_that_write_at_the_same_moment_lose_nothing")
             .env(SHARED_BY_CHILD, &folder.0)
             .env(NAME_OF_CHILD, name)
-            .stdout(std::process::Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             .spawn()
             .unwrap()
     });
-    for mut program in programs {
-        assert!(program.wait().unwrap().success());
-    }
+    assert_all_succeed(programs);
     let file = ProjectFile::open(&path, &folder.file("work"), KIND).unwrap();
     let settings = file.settings();
     assert_eq!(settings.len(), names.len() * (CHANGES_OF_CHILD + 1));

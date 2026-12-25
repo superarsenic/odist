@@ -2,6 +2,7 @@ use scribe_core::Id;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
+use std::process::{Child, Output};
 
 pub struct Folder(pub PathBuf);
 
@@ -31,5 +32,15 @@ impl Folder {
 impl Drop for Folder {
     fn drop(&mut self) {
         fs::remove_dir_all(&self.0).ok();
+    }
+}
+
+pub fn assert_all_succeed(programs: impl IntoIterator<Item = Child>) {
+    let ended = programs.into_iter().map(Child::wait_with_output);
+    let ended: Vec<Output> = ended.map(Result::unwrap).collect();
+    for output in ended {
+        let report = [output.stdout, output.stderr].concat();
+        let report = String::from_utf8_lossy(&report);
+        assert!(output.status.success(), "{}\n{report}", output.status);
     }
 }

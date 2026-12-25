@@ -21,6 +21,7 @@ const PAUSE: Duration = Duration::from_millis(20);
 const CONFLICT: &str = "conflict";
 const NEVER_PUBLISHED: i64 = -1;
 const READING_ATTEMPTS: u32 = 3;
+const ATTEMPTS_TO_RESOLVE: u32 = 20;
 const VERBATIM: &str = r"\\?\";
 const VERBATIM_SHARE: &str = r"\\?\UNC\";
 
@@ -129,6 +130,18 @@ fn plain(path: PathBuf) -> PathBuf {
 }
 
 pub fn resolved_path(path: &Path) -> Result<PathBuf, StoreError> {
+    let mut resolved = resolved_now(path)?;
+    for _ in 0..ATTEMPTS_TO_RESOLVE {
+        let again = resolved_now(path)?;
+        if again == resolved {
+            break;
+        }
+        resolved = again;
+    }
+    Ok(resolved)
+}
+
+fn resolved_now(path: &Path) -> Result<PathBuf, StoreError> {
     if let Some(found) = if_present(path.canonicalize())? {
         return Ok(plain(found));
     }

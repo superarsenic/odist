@@ -1,13 +1,14 @@
-use crate::folder::Folder;
+use crate::folder::{Folder, assert_all_succeed};
 use scribe_store::{
     ProjectFile, SettingChanges, Settings, SettingsKind, StoreError, last_good_settings,
-    restore_last_good, set_settings_aside,
+    resolved_path, restore_last_good, set_settings_aside,
 };
 use serde_json::json;
 use std::fs;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::Barrier;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 const KINDS: [SettingsKind; 2] = [SettingsKind::Project, SettingsKind::Preferences];
@@ -16,6 +17,7 @@ const SHARED_BY_CHILD: &str = "SCRIBE_PREFERENCES_FOLDER";
 const NAME_OF_CHILD: &str = "SCRIBE_PREFERENCES_CHILD";
 const CHANGES_OF_CHILD: usize = 40;
 const ROUNDS: usize = 20;
+const LOOKS: usize = 2000;
 
 struct Computer {
     folder: Folder,
@@ -171,13 +173,12 @@ fn programs_that_write_preferences_at_the_same_moment_lose_nothing() {
             .arg("preferences::programs_that_write_preferences_at_the_same_moment_lose_nothing")
             .env(SHARED_BY_CHILD, &computer.folder.0)
             .env(NAME_OF_CHILD, name)
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             .spawn()
             .unwrap()
     });
-    for mut program in programs {
-        assert!(program.wait().unwrap().success());
-    }
+    assert_all_succeed(programs);
     let settings = computer.open(kind).unwrap().settings();
     assert_eq!(settings.len(), 2 * CHANGES_OF_CHILD);
 }
@@ -212,4 +213,28 @@ fn only_the_damaged_file_is_set_aside_while_another_window_writes() {
         assert!(refused.all(|error| refusals.contains(error)), "{results:?}");
         assert_eq!(computer.open(kind).unwrap().settings()["a"], json!(round));
     }
+}
+
+#[test]
+fn a_path_never_leads_to_the_new_name_of_a_renamed_file() {
+    let computer = Computer::new();
+    let folder = computer.folder.0.canonicalize().unwrap();
+    let path = resolved_path(&folder.join("settings")).unwrap();
+    let aside = path.with_file_name("aside");
+    let is_done = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while !is_done.load(Ordering::Relaxed) {
+                fs::write(&path, "a").ok();
+                fs::rename(&path, &aside).ok();
+            }
+        });
+        let wrong = (0..LOOKS).filter(|_| {
+            let found = resolved_path(&path);
+            found.is_ok_and(|found| found != path)
+        });
+        let wrong = wrong.count();
+        is_done.store(true, Ordering::Relaxed);
+        assert_eq!(wrong, 0);
+    });
 }
