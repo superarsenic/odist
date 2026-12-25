@@ -55,6 +55,9 @@ insta = "1.49.0"
 krilla = { version = "=0.8.2", default-features = false, features = ["raster-images"] }
 object = { version = "0.40.0", default-features = false, features = ["elf", "pe", "read_core", "std"] }
 
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.dev.package."*"]
 opt-level = 2
 debug = false
