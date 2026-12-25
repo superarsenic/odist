@@ -129,6 +129,28 @@ impl PageNumberPosition {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum NotePlace {
+    #[default]
+    EndOfChapter,
+    FootOfPage,
+}
+
+impl NotePlace {
+    pub const ALL: [Self; 2] = [Self::EndOfChapter, Self::FootOfPage];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::EndOfChapter => "chapter",
+            Self::FootOfPage => "page",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|place| place.name() == name)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Margins {
     pub top: f64,
@@ -181,6 +203,7 @@ pub struct PageSetup {
     pub page_number_format: PageNumberFormat,
     pub first_page_number: u32,
     pub number_first_page: bool,
+    pub note_place: NotePlace,
 }
 
 impl Default for PageSetup {
@@ -202,6 +225,7 @@ impl Default for PageSetup {
             page_number_format: PageNumberFormat::Arabic,
             first_page_number: 1,
             number_first_page: true,
+            note_place: NotePlace::EndOfChapter,
         }
     }
 }
@@ -288,6 +312,7 @@ impl PageSetup {
             "pageNumberFormat": self.page_number_format.name(),
             "firstPageNumber": self.first_page_number,
             "numberFirstPage": self.number_first_page,
+            "footnotes": self.note_place.name(),
         })
     }
 
@@ -324,6 +349,9 @@ impl PageSetup {
                 .unwrap_or_default(),
             first_page_number: count("firstPageNumber", usual.first_page_number),
             number_first_page: flag("numberFirstPage", usual.number_first_page),
+            note_place: name("footnotes")
+                .and_then(NotePlace::from_name)
+                .unwrap_or_default(),
         }
         .within_limits()
     }

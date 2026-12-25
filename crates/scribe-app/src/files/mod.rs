@@ -4,6 +4,7 @@ mod mailbox;
 mod older_project;
 mod problem;
 mod project;
+mod project_settings;
 mod saver;
 mod settings;
 

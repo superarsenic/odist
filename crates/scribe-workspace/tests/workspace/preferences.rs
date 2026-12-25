@@ -15,10 +15,11 @@ const ON_AT_FIRST: [Switch; 9] = [
     Switch::WelcomeScreen,
 ];
 
-const NOT_PREFERENCES: [&str; 7] = [
+const NOT_PREFERENCES: [&str; 8] = [
     "view.sidebar.toggle",
     "view.outline.toggle",
     "view.pageless.toggle",
+    "view.footnotesOnPages.toggle",
     "view.pageSetup.toggle",
     "view.distractionFree.toggle",
     "view.theme.toggle",

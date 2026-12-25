@@ -383,13 +383,14 @@ where
         let paper = Paper::new(&self.look.setup)
             .with_gap_between_pages(0.0)
             .after_pages(self.pages_before);
-        let layout = DocumentLayout::new(
+        let mut layout = DocumentLayout::new(
             document,
             self.look.styles.clone(),
             Sheet::Pages(paper),
             paper.height,
             self.look.typesetter.clone(),
         );
+        layout.set_note_place(self.look.setup.note_place);
         Ok(Some(OpenChapter {
             index,
             path,

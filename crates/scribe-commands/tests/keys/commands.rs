@@ -17,8 +17,12 @@ const SHARED_SHORTCUTS: [(&str, &str, &str); 3] = [
     ),
 ];
 const WITHOUT_LEADER_KEY_IN_CPP: usize = 76;
-const ADDED_TO_THE_CPP_LIST: [(&str, &str); 4] = [
+const ADDED_TO_THE_CPP_LIST: [(&str, &str); 5] = [
     ("editor.style.reset", "Reset the style to its defaults"),
+    (
+        "view.footnotesOnPages.toggle",
+        "Footnotes at the bottom of the page",
+    ),
     (
         "view.pageSetup.reset",
         "Reset the page setup to its defaults",

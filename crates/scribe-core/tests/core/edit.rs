@@ -352,6 +352,26 @@ fn a_paragraph_stores_only_an_alignment_that_differs_from_its_style() {
 }
 
 #[test]
+fn a_paragraph_stores_only_a_bond_with_the_next_one_that_differs_from_its_style() {
+    let page = page_of(vec![
+        paragraph("text"),
+        paragraph("title").styled(StyleRef::Title),
+    ]);
+    let styled = |style| style == StyleRef::Title;
+    let both = page.whole(0, 1);
+    let own = |page: &Page| {
+        [0, 1].map(|index| {
+            let attributes = &page.block(index).attributes;
+            attributes.get(attribute::KEEP_WITH_NEXT).cloned()
+        })
+    };
+    let kept = page.after(|document| edit::keep_with_next(document, both, true, &styled));
+    assert_eq!(own(&kept), [Some(json!(true)), None]);
+    let free = kept.after(|document| edit::keep_with_next(document, both, false, &styled));
+    assert_eq!(own(&free), [None, Some(json!(false))]);
+}
+
+#[test]
 fn clearing_the_format_of_paragraphs_removes_only_spacing_and_indents() {
     let formatted = attribute::PARAGRAPH_FORMAT
         .iter()

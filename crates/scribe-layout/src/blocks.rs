@@ -2,7 +2,7 @@ use crate::background::Finished;
 use crate::boxes::{Area, BOX_MARGIN, BOX_PADDING, Framing, Labels};
 use crate::changes::{Changes, Extent};
 use crate::flow::{Content, Edge, Flow, Key, Leaf, LineMark, Lines, Part, Unit, on_grid};
-use crate::footnotes::{Counted, NOTES_GAP, NotePlace, holds_marks};
+use crate::footnotes::{Counted, NOTES_GAP, holds_marks};
 use crate::grid::{CellFrame, Grid, share_above};
 use crate::picture::{Surroundings, has_pictures_in_text, is_picture, tallest_in_text};
 use crate::sheet::Columns;
@@ -12,8 +12,8 @@ use crate::units::layout_units;
 use crate::written::{Room, Shape, Source, WrittenParagraph, is_caption};
 use scribe_core::style::ParagraphLook;
 use scribe_core::{
-    CharOffset, Document, Id, IdMap, Look, Marks, Node, NodeKind, Numbers, ParagraphBreak,
-    ResolvedStyles, TextDirection,
+    CharOffset, Document, Id, IdMap, Look, Marks, Node, NodeKind, NotePlace, Numbers,
+    ParagraphBreak, ResolvedStyles, TextDirection,
 };
 use scribe_text::Typesetter;
 use std::cell::Cell;

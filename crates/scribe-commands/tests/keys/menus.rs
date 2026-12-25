@@ -200,14 +200,23 @@ fn every_text_menu() -> Vec<((bool, bool, bool), Vec<Row>)> {
         .collect()
 }
 
+const ADDED_TO_THE_CPP_MENUS: &str = "view.footnotesOnPages.toggle";
+
+fn is_added(row: &Row) -> bool {
+    matches!(row, Row::Entry { command, .. } if command == ADDED_TO_THE_CPP_MENUS)
+}
+
 #[test]
-fn the_menu_bar_has_the_menus_labels_and_order_of_the_cpp_version() {
+fn the_menu_bar_has_the_menus_labels_and_order_of_the_cpp_version_and_the_named_addition() {
     let reference = reference();
     let expected = reference["menus"].as_array().unwrap();
     assert_eq!(MENUS.len(), expected.len());
     for (menu, expected) in MENUS.iter().zip(expected) {
         assert_eq!(menu.title, expected["title"]);
-        assert_eq!(rows(menu.rows(|_| true)), rows_of_cpp(&expected["items"]));
+        let (added, shown): (Vec<Row>, Vec<Row>) =
+            rows(menu.rows(|_| true)).into_iter().partition(is_added);
+        assert_eq!(shown, rows_of_cpp(&expected["items"]));
+        assert_eq!(added.len(), usize::from(menu.title == "View"));
     }
 }
 

@@ -1,0 +1,109 @@
+use super::mailbox::Sender;
+use scribe_core::style::Styles;
+use scribe_core::{PageSetup, ResolvedStyles, StyleSheet};
+use scribe_store::{
+    PROJECT_FILE_NAME, ProjectFile, ProjectPace, ProjectStore, Settings, SettingsKind, StoreError,
+};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+const STYLES: &str = "styles";
+const PAGE_SETUP: &str = "pageSetup";
+
+#[derive(Clone)]
+pub struct ProjectLook {
+    written: Styles,
+    pub styles: Arc<ResolvedStyles>,
+    pub setup: PageSetup,
+}
+
+impl Default for ProjectLook {
+    fn default() -> Self {
+        Self::of(Styles::default(), PageSetup::default())
+    }
+}
+
+impl ProjectLook {
+    fn of(written: Styles, setup: PageSetup) -> Self {
+        Self {
+            styles: Arc::clone(StyleSheet::new(written.clone()).resolved()),
+            written,
+            setup,
+        }
+    }
+
+    pub fn follow(&mut self, settings: &Settings) -> bool {
+        let written = styles_in(settings);
+        let setup = settings
+            .get(PAGE_SETUP)
+            .map(PageSetup::from_json)
+            .unwrap_or_default();
+        let has_other_styles = written != self.written;
+        let is_changed = has_other_styles || setup != self.setup;
+        if has_other_styles {
+            *self = Self::of(written, setup);
+        }
+        self.setup = setup;
+        is_changed
+    }
+}
+
+fn styles_in(settings: &Settings) -> Styles {
+    match settings.get(STYLES) {
+        Some(styles) => Styles::from_json(styles),
+        None => Styles::from_settings(settings),
+    }
+}
+
+#[derive(Clone)]
+pub struct SettingsPlace {
+    pub folder: PathBuf,
+    pub work_folder: PathBuf,
+    pub bell: Sender<()>,
+}
+
+impl SettingsPlace {
+    fn path(&self) -> PathBuf {
+        self.folder.join(PROJECT_FILE_NAME)
+    }
+
+    fn keep(&self, file: ProjectFile) -> Result<ProjectStore, StoreError> {
+        let bell = self.bell.clone();
+        ProjectStore::new(file, ProjectPace::default(), move || bell.send(()))
+    }
+
+    pub fn open(&self) -> Result<Option<ProjectStore>, StoreError> {
+        match ProjectFile::open(&self.path(), &self.work_folder, SettingsKind::Project) {
+            Ok(file) => self.keep(file).map(Some),
+            Err(StoreError::Missing) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub fn create(&self) -> Result<ProjectStore, StoreError> {
+        let path = self.path();
+        let (work_folder, kind) = (&self.work_folder, SettingsKind::Project);
+        let file = match ProjectFile::create(&path, work_folder, &Settings::new(), kind) {
+            Err(StoreError::AlreadyExists) => ProjectFile::open(&path, work_folder, kind),
+            created => created,
+        };
+        self.keep(file?)
+    }
+}
+
+pub fn keep_setup(store: &ProjectStore, setup: &PageSetup) {
+    if *setup == PageSetup::default() {
+        store.remove(PAGE_SETUP);
+    } else {
+        store.set(PAGE_SETUP, setup.to_json());
+    }
+}
+
+pub fn close(store: ProjectStore, folder: &Path) {
+    if let Err(error) = store.close() {
+        eprintln!(
+            "The settings of {} are not in their file yet: {error}",
+            folder.display()
+        );
+    }
+}

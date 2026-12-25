@@ -7,8 +7,8 @@ use scribe_core::edit::{self, Outline};
 use scribe_core::style::{TENTHS_OF_A_POINT, within_text_sizes};
 use scribe_core::{
     CharOffset, ColorChoice, Document, EventRef, History, Id, LogEntry, Look, Marks, NamedColor,
-    Node, PageSetup, Position, ResolvedStyles, Selection, StyleRef, StyleSheet, TableExtent,
-    Transaction, UndoGrouping,
+    Node, NotePlace, PageSetup, Position, ResolvedStyles, Selection, StyleRef, StyleSheet,
+    TableExtent, Transaction, UndoGrouping,
 };
 use scribe_interchange::to_plain_text;
 use scribe_layout::{Changes, Composition, DocumentLayout, Movement, Paper, Sheet};
@@ -153,8 +153,17 @@ impl Page {
 
     #[must_use]
     pub fn on_paper(mut self, setup: &PageSetup) -> Self {
-        self.paper = Some(Paper::new(setup));
+        self.set_setup(setup);
         self
+    }
+
+    pub fn set_setup(&mut self, setup: &PageSetup) {
+        self.paper = (!setup.pageless).then(|| Paper::new(setup));
+        self.layout.set_note_place(setup.note_place);
+    }
+
+    pub fn note_place(&self) -> NotePlace {
+        self.layout.note_place()
     }
 
     pub fn paper(&self) -> Option<&Paper> {
@@ -285,6 +294,16 @@ impl Page {
                 let styled = |style| self.styles.paragraph(style).indent_start;
                 let edit = edit::change_indent(document, selection, steps.into(), &styled);
                 self.commit(edit)
+            }
+            EditorCommand::KeepWithNext => {
+                let node = document.node(selection.caret.node);
+                let keeps = node.is_some_and(|node| self.styles.paragraph_of(node).keep_with_next);
+                let styled = |style| self.styles.paragraph(style).keep_with_next;
+                let edit = edit::keep_with_next(document, selection, !keeps, &styled);
+                self.commit(edit)
+            }
+            EditorCommand::Columns(columns) => {
+                self.commit(edit::set_text_columns(document, selection, columns))
             }
             EditorCommand::ClearParagraphFormat => {
                 self.commit(edit::clear_paragraph_format(document, selection))

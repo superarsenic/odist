@@ -20,11 +20,14 @@ pub enum WindowCommand {
     SwitchTheme,
     ThemeOfSystem,
     SwitchStatusBar,
+    SwitchPageless,
+    SwitchFootnotes,
+    ResetPageSetup,
     Minimize,
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 30] = [
+const COMMANDS: [(&str, WindowCommand); 33] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -53,6 +56,12 @@ const COMMANDS: [(&str, WindowCommand); 30] = [
     ("view.theme.toggle", WindowCommand::SwitchTheme),
     ("view.theme.system", WindowCommand::ThemeOfSystem),
     ("view.statusBar.toggle", WindowCommand::SwitchStatusBar),
+    ("view.pageless.toggle", WindowCommand::SwitchPageless),
+    (
+        "view.footnotesOnPages.toggle",
+        WindowCommand::SwitchFootnotes,
+    ),
+    ("view.pageSetup.reset", WindowCommand::ResetPageSetup),
     ("window.minimize", WindowCommand::Minimize),
     ("window.toggleMaximized", WindowCommand::Maximize),
 ];

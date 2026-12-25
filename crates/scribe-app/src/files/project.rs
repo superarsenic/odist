@@ -6,17 +6,17 @@ use super::problem::{
     Problem, Remedy, in_plain_words, name_of, opening_problem, opening_text, publication_text,
     quoted,
 };
+use super::project_settings::{self, ProjectLook, SettingsPlace};
 use super::settings;
 use crate::platform::dialogs;
 use gpui::{
     App, AppContext, AsyncWindowContext, Context, Entity, EventEmitter, Focusable, SharedString,
     Subscription, Task, WeakEntity, Window,
 };
-use scribe_core::style::Styles;
-use scribe_core::{EventRef, Id, ResolvedStyles, StyleSheet};
+use scribe_core::{EventRef, Id, PageSetup};
 use scribe_store::{
-    DocumentStore, PROJECT_FILE_NAME, ProjectFile, RecoveredFile, Settings, SettingsKind,
-    StoreError, import_project, recover_working_copies, resolved_path, set_journals_aside,
+    DocumentStore, ProjectStore, RecoveredFile, StoreError, import_project, recover_working_copies,
+    resolved_path, set_journals_aside,
 };
 use scribe_text::{Fonts, Typesetter};
 use scribe_workspace::{
@@ -26,7 +26,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-const STYLES: &str = "styles";
 const NEW_CHAPTER: &str = "Untitled";
 const PROJECTS_FOLDER: &str = "Scribe";
 const NAME_RULE: &str =
@@ -59,7 +58,8 @@ struct OpenChapter {
 struct Contents {
     folder: PathBuf,
     panes: Panes,
-    styles: Arc<ResolvedStyles>,
+    look: ProjectLook,
+    kept: Option<ProjectStore>,
     listed: Vec<ProjectPath>,
     problem: Option<StoreError>,
 }
@@ -74,7 +74,13 @@ pub struct Project {
     _listening: Task<()>,
     fonts: Fonts,
     folder: Option<PathBuf>,
-    styles: Arc<ResolvedStyles>,
+    look: ProjectLook,
+    kept: Option<ProjectStore>,
+    creating: Option<Task<()>>,
+    is_settings_file_unreadable: bool,
+    is_save_problem_told: bool,
+    bell_of_project: Sender<()>,
+    _listening_to_project: Task<()>,
     listed: Vec<ProjectPath>,
     open: Vec<OpenChapter>,
     current: Option<Entity<Chapter>>,
@@ -87,38 +93,35 @@ fn listed_in(folder: &Path) -> Vec<ProjectPath> {
     chapters_in(folder).unwrap_or_default()
 }
 
-fn styles_in(settings: &Settings) -> StyleSheet {
-    StyleSheet::new(match settings.get(STYLES) {
-        Some(styles) => Styles::from_json(styles),
-        None => Styles::from_settings(settings),
-    })
-}
-
 fn contents_of(
     folder: &Path,
-    computer: &Computer,
+    place: &SettingsPlace,
     on_this_computer: &ComputerSettings,
 ) -> Result<Contents, StoreError> {
     let folder = &resolved_path(folder)?;
     let listed = chapters_in(folder)?;
-    let settings = ProjectFile::open(
-        &folder.join(PROJECT_FILE_NAME),
-        &computer.work_folder(),
-        SettingsKind::Project,
-    )
-    .map(|file| file.settings());
-    if let Err(StoreError::OlderFormat(version)) = settings {
-        return Err(StoreError::OlderFormat(version));
+    let place = SettingsPlace {
+        folder: folder.clone(),
+        ..place.clone()
+    };
+    let (kept, problem) = match place.open() {
+        Ok(kept) => (kept, None),
+        Err(StoreError::OlderFormat(version)) => return Err(StoreError::OlderFormat(version)),
+        Err(error) => (None, Some(error)),
+    };
+    let mut look = ProjectLook::default();
+    if let Some(kept) = &kept {
+        look.follow(&kept.settings());
     }
-    let sheet = settings.as_ref().map(styles_in).unwrap_or_default();
     Ok(Contents {
         folder: folder.clone(),
         panes: on_this_computer
             .view_of(folder)
             .unwrap_or_else(|| Panes::plain(None)),
-        styles: Arc::clone(sheet.resolved()),
+        look,
+        kept,
         listed,
-        problem: settings.err().filter(|error| *error != StoreError::Missing),
+        problem,
     })
 }
 
@@ -169,6 +172,20 @@ impl Project {
                 }
             }
         });
+        let (bell_of_project, mut rings) = mailbox();
+        let listening_to_project = cx.spawn(async move |project: WeakEntity<Self>, cx| {
+            while rings.next().await.is_some() {
+                if project.update(cx, Self::follow_settings).is_err() {
+                    return;
+                }
+            }
+        });
+        cx.observe_window_activation(window, |project, window, _| {
+            if let Some(kept) = project.kept.as_ref().filter(|_| window.is_window_active()) {
+                kept.read_again();
+            }
+        })
+        .detach();
         let project = Self {
             computer,
             settings: None,
@@ -179,7 +196,13 @@ impl Project {
             _listening: listening,
             fonts,
             folder: None,
-            styles: Arc::clone(StyleSheet::default().resolved()),
+            look: ProjectLook::default(),
+            kept: None,
+            creating: None,
+            is_settings_file_unreadable: false,
+            is_save_problem_told: false,
+            bell_of_project,
+            _listening_to_project: listening_to_project,
             listed: Vec::new(),
             open: Vec::new(),
             current: None,
@@ -394,13 +417,21 @@ impl Project {
 
     fn close_settings(&mut self, cx: &mut Context<Self>) {
         let settings = self.settings.take();
-        let closing = cx.background_spawn(async move {
-            if let Some(settings) = settings {
-                settings::close(settings);
-            }
-        });
+        let creating = self.creating.take();
         cx.spawn(async move |project, cx| {
-            closing.await;
+            if let Some(creating) = creating {
+                creating.await;
+            }
+            let kept = project.update(cx, |project, _| project.take_kept());
+            cx.background_spawn(async move {
+                if let Ok(Some((kept, folder))) = kept {
+                    project_settings::close(kept, &folder);
+                }
+                if let Some(settings) = settings {
+                    settings::close(settings);
+                }
+            })
+            .await;
             let _ = project.update(cx, |_, cx| cx.emit(ProjectEvent::Finished));
         })
         .detach();
@@ -413,18 +444,34 @@ impl Project {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let computer = self.computer.clone();
-        let reading = folder.clone();
+        let place = self.settings_place(folder.clone());
         let Some(settings) = self.settings.clone() else {
             return;
         };
         self.is_reading = true;
-        let reading =
-            cx.background_spawn(async move { contents_of(&reading, &computer, &settings) });
+        let creating = self.creating.take();
         cx.spawn_in(window, async move |project, cx| {
-            let contents = reading.await;
+            if let Some(creating) = creating {
+                creating.await;
+            }
+            let former = project.update(cx, |project, _| project.take_kept());
+            let reading = cx.background_spawn(async move {
+                let former = former.ok().flatten().map(|(kept, folder)| {
+                    project_settings::close(kept, &folder);
+                    folder
+                });
+                let contents = contents_of(&place.folder, &place, &settings);
+                let is_staying = contents.is_err();
+                let kept_again = former.filter(|_| is_staying).and_then(|folder| {
+                    let place = SettingsPlace { folder, ..place };
+                    place.open().ok().flatten()
+                });
+                (contents, kept_again)
+            });
+            let (contents, kept_again) = reading.await;
             let _ = project.update_in(cx, |project, window, cx| {
                 project.is_reading = false;
+                project.kept = kept_again;
                 cx.notify();
                 match contents {
                     Ok(contents) => project.enter(contents, wanted, window, cx),
@@ -455,7 +502,10 @@ impl Project {
         }
         self.read_recent_projects(cx);
         self.panes = contents.panes;
-        self.styles = contents.styles;
+        self.look = contents.look;
+        self.kept = contents.kept;
+        self.is_save_problem_told = false;
+        self.is_settings_file_unreadable = contents.problem.is_some();
         self.listed = contents.listed;
         if let Some(error) = contents.problem {
             let title = format!("The settings of “{}” can't be read", title(&folder));
@@ -566,7 +616,8 @@ impl Project {
         let settings = self.settings.as_ref();
         let author = settings.map_or_else(Id::generate, |settings| settings.author_id());
         let look = ChapterLook {
-            styles: self.styles.clone(),
+            styles: self.look.styles.clone(),
+            setup: self.look.setup,
             typesetter: Typesetter::new(self.fonts.clone()),
             author,
         };
@@ -1012,9 +1063,103 @@ impl Project {
             open.chapter
                 .update(cx, |chapter, cx| chapter.end_at_once(cx));
         }
+        if let Some((kept, folder)) = self.take_kept() {
+            project_settings::close(kept, &folder);
+        }
         if let Some(settings) = self.settings.take() {
             settings::close(settings);
         }
+    }
+
+    fn settings_place(&self, folder: PathBuf) -> SettingsPlace {
+        SettingsPlace {
+            folder,
+            work_folder: self.computer.work_folder(),
+            bell: self.bell_of_project.clone(),
+        }
+    }
+
+    fn take_kept(&mut self) -> Option<(ProjectStore, PathBuf)> {
+        self.kept.take().zip(self.folder.clone())
+    }
+
+    fn follow_settings(&mut self, cx: &mut Context<Self>) {
+        let Some(kept) = &self.kept else {
+            return;
+        };
+        let problem = kept.status().problem;
+        if self.look.follow(&kept.settings()) {
+            self.show_look(cx);
+        }
+        if let Some(error) = problem.as_ref().filter(|_| !self.is_save_problem_told) {
+            let text = format!(
+                "The settings of the project can't be saved yet. {}",
+                in_plain_words(error)
+            );
+            cx.emit(ProjectEvent::Message(text.into()));
+        }
+        self.is_save_problem_told = problem.is_some();
+    }
+
+    fn show_look(&self, cx: &mut Context<Self>) {
+        for open in &self.open {
+            let view = open.chapter.read(cx).view().clone();
+            view.update(cx, |view, cx| {
+                view.wear(&self.look.styles, &self.look.setup, cx);
+            });
+        }
+        cx.notify();
+    }
+
+    pub fn page_setup(&self) -> &PageSetup {
+        &self.look.setup
+    }
+
+    pub fn can_change_page_setup(&self) -> bool {
+        self.folder.is_some() && !self.is_settings_file_unreadable
+    }
+
+    pub fn change_page_setup(
+        &mut self,
+        change: impl FnOnce(&mut PageSetup),
+        cx: &mut Context<Self>,
+    ) {
+        let mut setup = self.look.setup;
+        change(&mut setup);
+        if setup != self.look.setup && self.can_change_page_setup() {
+            self.look.setup = setup;
+            self.show_look(cx);
+            self.keep_page_setup(cx);
+        }
+    }
+
+    fn keep_page_setup(&mut self, cx: &mut Context<Self>) {
+        if let Some(kept) = &self.kept {
+            project_settings::keep_setup(kept, &self.look.setup);
+            return;
+        }
+        let folder = self.folder.clone().filter(|_| self.creating.is_none());
+        let Some(folder) = folder else {
+            return;
+        };
+        let place = self.settings_place(folder);
+        let creating = cx.background_spawn(async move { place.create() });
+        self.creating = Some(cx.spawn(async move |project, cx| {
+            let created = creating.await;
+            let _ = project.update(cx, |project, cx| {
+                project.creating = None;
+                match created {
+                    Ok(kept) => {
+                        project.kept = Some(kept);
+                        project.keep_page_setup(cx);
+                    }
+                    Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(
+                        "The page setup was not saved",
+                        in_plain_words(&error),
+                    ))),
+                }
+            });
+        }));
     }
 }
 

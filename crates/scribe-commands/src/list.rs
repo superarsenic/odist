@@ -67,6 +67,7 @@ pub const COMMANDS: &[Command] = commands! {
         "view.theme.system", "Use the system's light or dark theme", Always, [], "vD";
         "view.whitePages.toggle", "White pages in the dark theme (print colours)", HasDarkPages, ["Mod+Alt+Shift+P"], "vw";
         "view.pageless.toggle", "Pageless layout", HasChapter, ["Mod+Alt+L"], "vp";
+        "view.footnotesOnPages.toggle", "Footnotes at the bottom of the page", HasPages, [], "vF";
         "view.centerPages", "Centre the pages", HasChapter, ["Mod+Alt+C"], "vc";
         "view.zoomIn", "Zoom in", CanZoomIn, ["Mod+=", "Mod++", "Mod+Shift++"], "v+";
         "view.zoomOut", "Zoom out", CanZoomOut, ["Mod+-", "Mod+_"], "v-";

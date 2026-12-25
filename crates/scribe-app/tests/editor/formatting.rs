@@ -245,3 +245,21 @@ fn paragraphs_are_indented_in_steps_and_cleared(cx: &mut TestAppContext) {
     desk.press("ctrl-z");
     assert_eq!(indent(&mut desk), Some(json!(36)));
 }
+
+#[gpui::test]
+fn paragraphs_choose_their_columns_and_stay_with_the_next_one(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(&["one", "two"], cx);
+    desk.run("editor.columns.2");
+    assert_eq!(desk.node(0).columns(), Some(2));
+    assert_eq!(desk.node(1).columns(), None);
+    desk.run("editor.columns.0");
+    assert_eq!(desk.node(0).columns(), None);
+    let own = |desk: &mut Desk| {
+        let node = desk.node(0);
+        node.attributes.get(attribute::KEEP_WITH_NEXT).cloned()
+    };
+    desk.run("editor.paragraph.keepWithNext");
+    assert_eq!(own(&mut desk), Some(json!(true)));
+    desk.run("editor.paragraph.keepWithNext");
+    assert_eq!(own(&mut desk), None);
+}

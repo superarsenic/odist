@@ -23,6 +23,8 @@ pub enum EditorCommand {
     Align(Alignment),
     Indent(i8),
     ClearParagraphFormat,
+    KeepWithNext,
+    Columns(Option<u8>),
     Copy,
     Cut,
     Paste,
@@ -55,7 +57,7 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 45] = [
+const EDITS: [(&str, EditorCommand); 50] = [
     ("editor.selectAll", EditorCommand::SelectAll),
     ("editor.break.paragraph", EditorCommand::BreakParagraph),
     ("editor.lineBreak", EditorCommand::BreakLine),
@@ -125,6 +127,11 @@ const EDITS: [(&str, EditorCommand); 45] = [
         "editor.paragraph.clear",
         EditorCommand::ClearParagraphFormat,
     ),
+    ("editor.paragraph.keepWithNext", EditorCommand::KeepWithNext),
+    ("editor.columns.0", EditorCommand::Columns(None)),
+    ("editor.columns.1", EditorCommand::Columns(Some(1))),
+    ("editor.columns.2", EditorCommand::Columns(Some(2))),
+    ("editor.columns.3", EditorCommand::Columns(Some(3))),
     ("editor.style.apply.body", apply(StyleRef::Body)),
     ("editor.style.apply.title", apply(StyleRef::Title)),
     ("editor.style.apply.subtitle", apply(StyleRef::Subtitle)),

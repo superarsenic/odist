@@ -1,4 +1,6 @@
-use scribe_core::{Margins, PageNumberFormat, PageNumberPosition, PageSetup, Paper, roman_numeral};
+use scribe_core::{
+    Margins, NotePlace, PageNumberFormat, PageNumberPosition, PageSetup, Paper, roman_numeral,
+};
 use serde_json::json;
 
 fn assert_near(one: f64, other: f64) {
@@ -103,6 +105,7 @@ fn a_page_setup_is_read_back_and_damage_falls_back_to_the_usual() {
         page_number_format: PageNumberFormat::LowerRoman,
         first_page_number: 7,
         number_first_page: false,
+        note_place: NotePlace::FootOfPage,
     };
     assert_eq!(PageSetup::from_json(&setup.to_json()), setup);
     let usual = PageSetup::default();

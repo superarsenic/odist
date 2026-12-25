@@ -3,13 +3,13 @@ use crate::background::{
 };
 use crate::blocks::{Blocks, LaidOut, Settings, written_by};
 use crate::changes::{Changes, Extent};
-use crate::footnotes::{NOTES_GAP, NotePlace, holds_marks};
+use crate::footnotes::{NOTES_GAP, holds_marks};
 use crate::marginalia::{BreakLabels, Marginalia};
 use crate::sheet::Sheet;
 use crate::turned::LONGEST_LINE_WITHOUT_PAGES;
 use crate::view::Anchor;
 use crate::written::{Insertion, Source, WrittenParagraph};
-use scribe_core::{Document, Id, Numbers, Position, ResolvedStyles, Transaction};
+use scribe_core::{Document, Id, NotePlace, Numbers, Position, ResolvedStyles, Transaction};
 use scribe_text::Typesetter;
 use std::collections::{HashSet, VecDeque};
 use std::ops::RangeInclusive;

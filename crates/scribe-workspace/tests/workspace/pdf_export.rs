@@ -2,10 +2,11 @@ use crate::folder::Folder;
 use crate::path;
 use crate::reader::{self, Reader};
 use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
+use scribe_core::edit;
 use scribe_core::style::Styles;
 use scribe_core::{
-    Document, DocumentParts, Id, MarkRun, Marks, Node, Operation, PageSetup, StyleRef, StyleSheet,
-    Text, Transaction,
+    Document, DocumentParts, Id, MarkRun, Marks, Node, NotePlace, Operation, PageSetup, Position,
+    Selection, StyleRef, StyleSheet, Text, Transaction,
 };
 use scribe_interchange::{Asset, Assets, Picture};
 use scribe_pdf::{Cancel, Compression, Details, ExportError, Filled, Progress};
@@ -254,6 +255,37 @@ fn a_project_is_one_pdf_in_chapter_order_with_page_numbers_that_go_on() {
     let chapter = pdf.with("/Title(b second)").pop().unwrap();
     let heading = reader::reference_after(&chapter, "/First ").unwrap();
     assert!(pdf.object(heading).contains("/Title(Next)"));
+}
+
+fn with_footnote(document: &Document, words: &str) -> Document {
+    let first = document.first_block().unwrap().id;
+    let mark = Selection::at(Position::new(first, 0));
+    let marking = edit::insert_footnote(document, mark, &Marks::default());
+    let marked = document.apply(&marking).unwrap();
+    let note = marking.selection_after.unwrap();
+    marked
+        .apply(&edit::insert_text(&marked, note, words))
+        .unwrap()
+}
+
+#[test]
+fn footnotes_stand_at_the_end_or_on_the_page_of_their_mark() {
+    let one = with_footnote(&document(long_text(1_200)), "zzremark");
+    let book = book(vec![("One", one)]);
+    for (note_place, is_on_first_page) in [
+        (NotePlace::EndOfChapter, false),
+        (NotePlace::FootOfPage, true),
+    ] {
+        let setup = PageSetup {
+            note_place,
+            ..PageSetup::default()
+        };
+        let pdf = read(&book, setup);
+        let last = pdf.pages().len() - 1;
+        assert!(last > 0);
+        assert_eq!(pdf.text(0).contains("zzremark"), is_on_first_page);
+        assert_eq!(pdf.text(last).contains("zzremark"), !is_on_first_page);
+    }
 }
 
 #[test]

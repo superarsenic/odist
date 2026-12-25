@@ -1,19 +1,12 @@
 use crate::document_layout::DocumentLayout;
 use crate::markers::{ink_end, without_underline};
 use crate::written::WrittenParagraph;
-use scribe_core::{CharOffset, Document, Id, Node, NodeKind, Numbers, Position};
+use scribe_core::{CharOffset, Document, Id, Node, NodeKind, NotePlace, Numbers, Position};
 use scribe_scene::{Point, Rectangle};
 use scribe_text::{
     LayoutStyle, LineSpacing, ObjectBox, ParagraphLayout, TextAlignment, Typesetter,
 };
 use std::sync::Arc;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum NotePlace {
-    #[default]
-    EndOfChapter,
-    FootOfPage,
-}
 
 pub(crate) const NOTES_GAP: f32 = 28.0;
 const RULE_SHARE: f32 = 0.3;

@@ -41,7 +41,8 @@ pub use numbers::Numbers;
 pub use offset::{ByteOffset, CharOffset, Position};
 pub use operation::{ApplyError, Bias, Operation};
 pub use page_setup::{
-    Margins, PageGeometry, PageNumberFormat, PageNumberPosition, PageSetup, Paper, roman_numeral,
+    Margins, NotePlace, PageGeometry, PageNumberFormat, PageNumberPosition, PageSetup, Paper,
+    roman_numeral,
 };
 pub use paragraph::{
     Alignment, LIST_LEVEL_COUNT, ListItem, ListKind, MAX_TEXT_COLUMNS, ParagraphBreak, attribute,

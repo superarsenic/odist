@@ -135,6 +135,7 @@ pub const MENUS: &[Menu] = &[
             switch("view.sidebar.toggle").named("Chapters sidebar"),
             switch("view.outline.toggle").named("Outline"),
             switch("view.pageless.toggle").named("Pageless"),
+            switch("view.footnotesOnPages.toggle"),
             switch("view.whitePages.toggle").named("White pages"),
             switch("view.pageSetup.toggle").named("Settings panel"),
             switch("view.panelFollowsCursor.toggle"),

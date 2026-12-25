@@ -17,7 +17,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, point, px, size,
 };
 use scribe_commands::{Command, Focus};
-use scribe_core::{LogEntry, Position, Selection};
+use scribe_core::{LogEntry, PageSetup, Position, ResolvedStyles, Selection};
 use scribe_layout::{Caret, CaretShape, FrameRequest, Overlays, Palette, PictureState};
 use scribe_render::FramePainter;
 use scribe_scene::{Color, Frame, Point, Rectangle};
@@ -80,6 +80,19 @@ impl EditorView {
 
     pub fn page(&self) -> &Page {
         &self.page
+    }
+
+    pub fn wear(
+        &mut self,
+        styles: &Arc<ResolvedStyles>,
+        setup: &PageSetup,
+        cx: &mut Context<Self>,
+    ) {
+        if self.page.styles().generation() != styles.generation() {
+            self.page.set_styles(Arc::clone(styles));
+        }
+        self.page.set_setup(setup);
+        cx.notify();
     }
 
     pub fn take_changes(&mut self) -> Vec<LogEntry> {

@@ -106,6 +106,20 @@ pub fn set_shown_alignment(
     })
 }
 
+pub fn keep_with_next(
+    document: &Document,
+    selection: Selection,
+    keeps: bool,
+    styled: &dyn Fn(StyleRef) -> bool,
+) -> Transaction {
+    change_blocks(document, selection, |builder, id| {
+        if let Some(node) = document.node(id) {
+            let own = (keeps != styled(node.style)).then(|| keeps.into());
+            builder.set_attribute(id, attribute::KEEP_WITH_NEXT, own);
+        }
+    })
+}
+
 pub fn clear_paragraph_format(document: &Document, selection: Selection) -> Transaction {
     change_blocks(document, selection, |builder, id| {
         for name in attribute::PARAGRAPH_FORMAT {

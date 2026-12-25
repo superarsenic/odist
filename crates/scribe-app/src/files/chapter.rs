@@ -45,6 +45,7 @@ pub enum ChapterEvent {
 
 pub struct ChapterLook {
     pub styles: Arc<ResolvedStyles>,
+    pub setup: PageSetup,
     pub typesetter: Typesetter,
     pub author: Id,
 }
@@ -85,8 +86,8 @@ impl Chapter {
             head: store.head(),
         };
         let document = store.document().clone();
-        let page = Page::resume(document, writing, look.styles, look.typesetter)
-            .on_paper(&PageSetup::default());
+        let page =
+            Page::resume(document, writing, look.styles, look.typesetter).on_paper(&look.setup);
         let is_shared = store.is_working_copy();
         let chapter = cx.new(|cx| Self::showing(page, path, is_shared, computer, window, cx));
         chapter.update(cx, |chapter, cx| chapter.start_saving(store, cx))?;

@@ -19,6 +19,7 @@ use gpui::{
 use gpui_component::TitleBar;
 use scribe_commands::{COMMANDS as KNOWN_COMMANDS, Command, Condition, Focus, LocalCommand, Place};
 use scribe_core::Position;
+use scribe_core::{NotePlace, PageSetup};
 use scribe_workspace::{LightOrDark, Switch};
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -506,7 +507,15 @@ impl MainWindow {
     fn can_run_in_window(&self, command: WindowCommand, needs: Condition, cx: &App) -> bool {
         let project = self.project.read(cx);
         let chapters = project.chapters().len();
+        let can_change_pages = project.can_change_page_setup() && project.current().is_some();
         match (command, needs) {
+            (WindowCommand::SwitchPageless, _) => can_change_pages,
+            (WindowCommand::SwitchFootnotes, _) => {
+                can_change_pages && !project.page_setup().pageless
+            }
+            (WindowCommand::ResetPageSetup, _) => {
+                can_change_pages && *project.page_setup() != PageSetup::default()
+            }
             (WindowCommand::NewChapter, _) => project.folder().is_some(),
             (WindowCommand::Chapter(number), _) => number < chapters,
             (_, Condition::HasChapter) => project.current().is_some(),
@@ -597,6 +606,21 @@ fn run_in_project(
         WindowCommand::LastChapter => project.open_number(usize::MAX, window, cx),
         WindowCommand::SaveNow => project.save_now(cx),
         WindowCommand::SaveCopy => project.save_copy(window, cx),
+        WindowCommand::SwitchPageless => {
+            project.change_page_setup(|setup| setup.pageless = !setup.pageless, cx);
+        }
+        WindowCommand::SwitchFootnotes => project.change_page_setup(
+            |setup| {
+                setup.note_place = match setup.note_place {
+                    NotePlace::EndOfChapter => NotePlace::FootOfPage,
+                    NotePlace::FootOfPage => NotePlace::EndOfChapter,
+                }
+            },
+            cx,
+        ),
+        WindowCommand::ResetPageSetup => {
+            project.change_page_setup(|setup| *setup = PageSetup::default(), cx);
+        }
         _ => {}
     }
 }

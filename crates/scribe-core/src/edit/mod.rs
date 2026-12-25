@@ -35,7 +35,7 @@ pub(crate) use footnotes::changes_footnotes;
 pub use footnotes::insert_footnote;
 pub use formatting::{
     INDENT_STEP, change_formatting, change_indent, clear_paragraph_format, common_marks,
-    set_alignment, set_attribute, set_shown_alignment, set_style, set_text_columns,
+    keep_with_next, set_alignment, set_attribute, set_shown_alignment, set_style, set_text_columns,
     text_columns_of, toggle_look,
 };
 pub use fragment::{copy_fragment, copy_table_part, paste_fragment, paste_nested};
