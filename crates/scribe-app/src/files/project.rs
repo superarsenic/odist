@@ -292,6 +292,11 @@ impl Project {
         self.place_of(self.current.as_ref()?.read(cx).path())
     }
 
+    pub fn is_open(&self, chapter: &ProjectPath, cx: &App) -> bool {
+        let path = self.path_of(chapter);
+        path.is_some_and(|path| self.chapter_at(&path, cx).is_some())
+    }
+
     fn position(&self, cx: &App) -> Option<usize> {
         let place = self.current_place(cx)?;
         self.listed.iter().position(|listed| *listed == place)

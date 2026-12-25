@@ -1,6 +1,9 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WindowCommand {
     Quit,
+    ShowCommands,
+    ShowHeadings,
+    ShowChapters,
     ShowStart,
     CreateProject,
     OpenFolder,
@@ -21,7 +24,10 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 27] = [
+const COMMANDS: [(&str, WindowCommand); 30] = [
+    ("palette.commands", WindowCommand::ShowCommands),
+    ("palette.headings", WindowCommand::ShowHeadings),
+    ("palette.navigate", WindowCommand::ShowChapters),
     ("app.quit", WindowCommand::Quit),
     ("app.welcome", WindowCommand::ShowStart),
     ("workspace.switchProject", WindowCommand::ShowStart),

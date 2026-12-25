@@ -1,6 +1,8 @@
 use super::button::button;
 use super::commands::WindowCommand;
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
+use super::palette::{Palette, PaletteEvent};
+use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
 use super::start_screen::{StartEvent, StartScreen};
 use super::status::status_bar;
 use super::word_count::WordCount;
@@ -8,24 +10,27 @@ use crate::editor::{EditorView, Notice};
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
-use crate::theme::{FONT_SIZE, Theme};
+use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
-    InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled,
-    Subscription, Task, Window, div, px,
+    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
+    StatefulInteractiveElement, Styled, Subscription, Task, Window, div, px,
 };
 use gpui_component::TitleBar;
-use scribe_commands::{Command, Condition, Focus};
+use scribe_commands::{COMMANDS as KNOWN_COMMANDS, Command, Condition, Focus, LocalCommand, Place};
+use scribe_core::Position;
 use scribe_workspace::{LightOrDark, Switch};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 
 pub const NAME: &str = "scribe";
+const SHOW_COMMANDS: &str = "palette.commands";
 const BETWEEN_TITLES: &str = " — ";
 
 enum Question {
     Problem(Entity<ProblemDialog>),
     Name(Entity<NameDialog>),
+    Palette(Entity<Palette>),
 }
 
 struct Dialog {
@@ -38,6 +43,7 @@ impl Dialog {
         match &self.question {
             Question::Problem(dialog) => dialog.focus_handle(cx),
             Question::Name(dialog) => dialog.focus_handle(cx),
+            Question::Palette(palette) => palette.focus_handle(cx),
         }
     }
 }
@@ -309,6 +315,83 @@ impl MainWindow {
         }));
     }
 
+    fn offered(&self, cx: &App) -> Offered {
+        let keymap = &cx.global::<Keys>().keymap;
+        let of_the_window = LocalCommand::in_place(Place::Window);
+        let commands = KNOWN_COMMANDS
+            .iter()
+            .chain(of_the_window)
+            .filter(|command| command.id != SHOW_COMMANDS && self.can_run(command, cx))
+            .map(|command| (command, keymap.keys_of(command.id, false)))
+            .collect();
+        let project = self.project.read(cx);
+        let current = project.current_place(cx);
+        let others = project.chapters().iter();
+        let others = others.filter(|chapter| Some(*chapter) != current.as_ref());
+        let chapters = others
+            .map(|chapter| (chapter.clone(), project.is_open(chapter, cx)))
+            .collect();
+        let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
+        let page = view.as_ref().map(|view| view.read(cx).page());
+        let headings = page.map(|page| {
+            let headings = page.headings();
+            let headings = headings.map(|(place, level)| Heading { place, level });
+            headings.collect()
+        });
+        Offered {
+            commands,
+            chapters,
+            document: page.map(|page| page.document().clone()),
+            headings: headings.unwrap_or_default(),
+        }
+    }
+
+    fn show_palette(&mut self, query: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog.is_some() {
+            return;
+        }
+        let offered = self.offered(cx);
+        let palette = cx.new(|cx| Palette::new(offered, query, window, cx));
+        let answer = cx.subscribe_in(&palette, window, |main, _, event, window, cx| {
+            main.close_dialog(window, cx);
+            if let PaletteEvent::Chosen(choice) = event {
+                main.follow_choice(choice.clone(), window, cx);
+            }
+        });
+        self.dialog = Some(Dialog {
+            question: Question::Palette(palette),
+            _answer: answer,
+        });
+        self.settle_focus(window, cx);
+    }
+
+    fn follow_choice(&mut self, choice: Choice, window: &mut Window, cx: &mut Context<Self>) {
+        match choice {
+            Choice::Command(command) => self.run_command(command, window, cx),
+            Choice::Place(place) => {
+                if let Some(view) = self.view(cx) {
+                    view.update(cx, |view, cx| {
+                        view.with_page(window, cx, |page| {
+                            page.put_caret(Position::new(place, 0), false);
+                        });
+                    });
+                }
+            }
+            Choice::Chapter(chapter) => {
+                self.is_start_wanted = false;
+                self.project
+                    .update(cx, |project, cx| project.open_chapter(&chapter, window, cx));
+            }
+        }
+    }
+
+    pub fn palette(&self) -> Option<&Entity<Palette>> {
+        match &self.dialog.as_ref()?.question {
+            Question::Palette(palette) => Some(palette),
+            _ => None,
+        }
+    }
+
     fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dialog = None;
         self.settle_focus(window, cx);
@@ -372,6 +455,9 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         match command {
+            WindowCommand::ShowCommands => self.show_palette(COMMANDS, window, cx),
+            WindowCommand::ShowHeadings => self.show_palette(HEADINGS, window, cx),
+            WindowCommand::ShowChapters => self.show_palette(CHAPTERS, window, cx),
             WindowCommand::ShowStart => self.show_start(window, cx),
             WindowCommand::CreateProject => {
                 self.show_start(window, cx);
@@ -555,14 +641,34 @@ impl CommandHost for MainWindow {
 impl Render for MainWindow {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(cx);
+        let keys = cx.global::<Keys>().keymap.keys_of(SHOW_COMMANDS, false);
+        let commands = div()
+            .id("commands")
+            .debug_selector(|| "commands".into())
+            .role(Role::Button)
+            .aria_label("Commands")
+            .aria_keyshortcuts(keys.clone())
+            .occlude()
+            .flex_none()
+            .mr(px(8.0))
+            .px(px(8.0))
+            .rounded(RADIUS)
+            .text_size(SMALL_FONT_SIZE)
+            .text_color(theme.muted)
+            .hover(|style| style.bg(theme.hover))
+            .child(format!("Commands  {keys}"))
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            .on_click(cx.listener(|main, _, window, cx| main.show_palette(COMMANDS, window, cx)));
         let bar = TitleBar::new()
             .on_close_window(cx.listener(|main, _, window, cx| {
                 main.may_close(window, cx);
             }))
-            .child(div().flex_1().min_w_0().truncate().child(self.title(cx)));
+            .child(div().flex_1().min_w_0().truncate().child(self.title(cx)))
+            .child(commands);
         let dialog = self.dialog.as_ref().map(|dialog| match &dialog.question {
             Question::Problem(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Name(dialog) => shaded(dialog.clone()).into_any_element(),
+            Question::Palette(palette) => palette.clone().into_any_element(),
         });
         let messages = div()
             .absolute()

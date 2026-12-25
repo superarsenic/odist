@@ -124,6 +124,12 @@ impl Page {
         &self.outline
     }
 
+    pub fn headings(&self) -> impl Iterator<Item = (Id, u8)> {
+        let blocks = self.document().body_blocks();
+        let headings = blocks.filter(|block| self.styles.is_heading(block.style));
+        headings.map(|block| (block.id, outline_level(&self.styles, block.style)))
+    }
+
     pub fn layout(&self) -> &DocumentLayout {
         &self.layout
     }

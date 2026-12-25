@@ -2,6 +2,8 @@ mod button;
 mod commands;
 mod dialogs;
 mod main_window;
+mod palette;
+mod palette_entries;
 mod start_screen;
 mod status;
 mod word_count;
@@ -27,6 +29,7 @@ const SMALLEST_HEIGHT: f32 = 320.0;
 
 pub fn bind_keys(cx: &mut App) {
     dialogs::bind_keys(cx);
+    palette::bind_keys(cx);
     start_screen::bind_keys(cx);
 }
 

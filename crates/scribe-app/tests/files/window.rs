@@ -213,3 +213,66 @@ fn the_status_bar_counts_words_and_tells_when_the_text_is_saved(cx: &mut TestApp
     shelf.type_text("x");
     shelf.wait_until_visible("Not saved");
 }
+
+#[gpui::test]
+fn commands_are_found_by_a_part_of_their_name_and_run(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.type_text("text");
+    shelf.press("ctrl-shift-p");
+    assert!(shelf.is_visible("palette"));
+    assert!(shelf.is_visible("entry-9"));
+    shelf.type_text("new chap");
+    assert!(!shelf.is_visible("entry-9"));
+    shelf.press("enter");
+    assert!(!shelf.is_visible("palette"));
+    shelf.wait_until_visible("Rename");
+    shelf.press("escape");
+    shelf.press("ctrl-shift-p");
+    shelf.type_text("bold");
+    shelf.press("escape");
+    assert!(!shelf.is_visible("palette"));
+    shelf.type_text("!");
+    assert_eq!(shelf.text(), "!");
+    shelf.click("commands");
+    assert!(shelf.is_visible("palette"));
+    shelf.cx.simulate_click(
+        gpui::point(gpui::px(5.0), gpui::px(500.0)),
+        Modifiers::none(),
+    );
+    assert!(!shelf.is_visible("palette"));
+}
+
+#[gpui::test]
+fn chapters_headings_and_paragraphs_are_reached_from_the_palette(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("Two", "second");
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.open("One");
+    shelf.type_text("Intro");
+    shelf.press("alt-t enter");
+    shelf.type_text("body");
+    shelf.press("enter");
+    shelf.type_text("Chapter two");
+    shelf.press("alt-2 enter");
+    shelf.type_text("end");
+    shelf.press("ctrl-shift-o down down up down enter");
+    shelf.type_text("a");
+    assert_eq!(shelf.text(), "Intro\nbody\naChapter two\nend");
+    shelf.press("ctrl-shift-o");
+    shelf.type_text("int");
+    shelf.press("enter");
+    shelf.type_text("b");
+    assert_eq!(shelf.text(), "bIntro\nbody\naChapter two\nend");
+    shelf.press("ctrl-p");
+    shelf.type_text(":2");
+    shelf.press("enter");
+    shelf.type_text("c");
+    assert_eq!(shelf.text(), "bIntro\ncbody\naChapter two\nend");
+    shelf.press("ctrl-p");
+    shelf.type_text("tw");
+    shelf.press("enter");
+    shelf.wait_for_title(Some("Two"));
+    shelf.type_text("d");
+    assert!(shelf.text().contains('d'));
+}
