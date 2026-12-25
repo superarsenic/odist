@@ -2,6 +2,7 @@ use crate::background::Finished;
 use crate::boxes::{Area, BOX_MARGIN, BOX_PADDING, Framing, Labels};
 use crate::changes::{Changes, Extent};
 use crate::flow::{Content, Edge, Flow, Key, Leaf, Lines, Part, Unit, on_grid};
+use crate::footnotes::Counted;
 use crate::grid::{CellFrame, Grid, share_above};
 use crate::picture::{Surroundings, has_pictures_in_text, is_picture, tallest_in_text};
 use crate::sheet::Columns;
@@ -25,6 +26,7 @@ pub(crate) struct Settings {
     pub(crate) styles: Arc<ResolvedStyles>,
     pub(crate) columns: Columns,
     pub(crate) break_height: f32,
+    pub(crate) gap_above_notes: f32,
     pub(crate) longest_turned_line: f32,
     pub(crate) column_height: Option<f32>,
     pub(crate) epoch: u64,
@@ -33,7 +35,7 @@ pub(crate) struct Settings {
 #[derive(Clone, Debug)]
 pub(crate) struct LaidOut {
     pub(crate) node: Arc<Node>,
-    pub(crate) number: Option<u32>,
+    pub(crate) counted: Counted,
     pub(crate) epoch: u64,
     pub(crate) room: Room,
     pub(crate) written: Arc<WrittenParagraph>,
@@ -77,7 +79,7 @@ impl Body {
 #[derive(Debug)]
 struct Block {
     node: Arc<Node>,
-    number: Option<u32>,
+    counted: Counted,
     parent: Option<Id>,
     depth: u32,
     shape: Shape,
@@ -96,7 +98,7 @@ impl Block {
         laid_out.epoch == settings.epoch
             && laid_out.room.lays_out_like(&self.area.room)
             && Arc::ptr_eq(&laid_out.node, &self.node)
-            && laid_out.number == self.number
+            && laid_out.counted == self.counted
             && matches!(self.body, Body::Text(_))
     }
 }
@@ -388,7 +390,7 @@ impl Blocks {
             let body = Body::empty(&node.kind, node.is_container());
             let block = Block {
                 node: node.clone(),
-                number: None,
+                counted: Counted::default(),
                 parent,
                 depth,
                 shape: Shape::default(),
@@ -496,8 +498,9 @@ impl Blocks {
         self.is_text(id) && self.node(id).is_some_and(|node| node.list().is_some())
     }
 
-    pub(crate) fn number_of(&self, id: Id) -> Option<u32> {
-        self.blocks.get(&id)?.number
+    pub(crate) fn counted(&self, id: Id) -> Counted {
+        let block = self.blocks.get(&id);
+        block.map_or_else(Counted::default, |block| block.counted.clone())
     }
 
     pub(crate) fn with_other_number(
@@ -510,34 +513,36 @@ impl Blocks {
             return None;
         };
         let numbered = LaidOut {
-            number: block.number,
+            counted: block.counted.clone(),
             ..laid_out.clone()
         };
-        let is_usable = laid_out.number != block.number
+        let is_usable = laid_out.counted != block.counted
+            && laid_out.counted.marks == block.counted.marks
             && block.area.room.turned.is_none()
             && laid_out.written.insertion().is_none()
             && block.fits(&numbered, settings);
         is_usable.then_some(numbered.written)
     }
 
-    pub(crate) fn renumber(&mut self, changed: Vec<Id>, numbers: &Numbers) {
+    pub(crate) fn renumber(&mut self, changed: Vec<Id>, document: &Document, numbers: &Numbers) {
         for id in changed {
-            let number = numbers.list_number(id);
+            let Some(node) = document.node(id) else {
+                continue;
+            };
+            let counted = Counted::of(document, numbers, node);
             let Some(block) = self.blocks.get_mut(&id) else {
                 continue;
             };
-            if block.number != number {
-                block.number = number;
+            if block.counted != counted {
+                block.counted = counted;
                 self.mark_stale(id);
             }
         }
     }
 
-    pub(crate) fn renumber_everything(&mut self, numbers: &Numbers) {
-        let is_other =
-            |(id, block): (&Id, &Block)| (block.number != numbers.list_number(*id)).then_some(*id);
-        let changed = self.blocks.iter().filter_map(is_other).collect();
-        self.renumber(changed, numbers);
+    pub(crate) fn renumber_everything(&mut self, document: &Document, numbers: &Numbers) {
+        let changed = self.blocks.keys().copied().collect();
+        self.renumber(changed, document, numbers);
     }
 
     fn replace_items(
@@ -582,6 +587,7 @@ impl Blocks {
             room: Room {
                 turned: None,
                 tallest_picture: None,
+                is_in_note: false,
                 width: settings.columns.width(columns),
                 text: self.plain.clone(),
             },
@@ -699,6 +705,7 @@ impl Blocks {
         if neighbours.hides_space_after {
             shape.space_after = 0.0;
         }
+        outer.room.is_in_note |= node.kind == NodeKind::Footnote;
         let (framing, area) = if node.kind == NodeKind::Callout {
             let (framing, inside) = Framing::around(styles, &node, &outer, &mut self.labels);
             (Some(Box::new(framing)), inside)
@@ -721,6 +728,7 @@ impl Blocks {
             None => match (&block.body, &block.cell) {
                 (Body::Table(_), _) => (break_height + BOX_MARGIN, BOX_MARGIN),
                 (_, Some(cell)) => (cell.padding.top, cell.padding.bottom),
+                _ if node.kind == NodeKind::Notes => (settings.gap_above_notes, 0.0),
                 _ => (break_height, 0.0),
             },
         };
@@ -741,7 +749,7 @@ impl Blocks {
             Body::Text(laid_out) => {
                 let is_current = laid_out.as_ref().is_some_and(|laid_out| {
                     Arc::ptr_eq(&laid_out.node, &block.node)
-                        && laid_out.number == block.number
+                        && laid_out.counted == block.counted
                         && laid_out.room.lays_out_like(&block.area.room)
                 });
                 if everything || !is_current {

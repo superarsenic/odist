@@ -9,6 +9,7 @@ mod custom_block;
 mod descent;
 mod document_layout;
 mod flow;
+mod footnotes;
 mod frame;
 mod grid;
 mod marginalia;

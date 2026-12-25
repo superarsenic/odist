@@ -6,7 +6,7 @@ mod support;
 use proptest::prelude::*;
 use scribe_core::edit::{self, Side, is_followed_by_body};
 use scribe_core::{
-    Alignment, CharOffset, Content, Document, History, Id, ListKind, LogEntry, Look, Node,
+    Alignment, CharOffset, Content, Document, History, Id, ListKind, LogEntry, Look, Marks, Node,
     NodeKind, Operation, PageSetup, Position, Selection, StyleRef, Text, Transaction, attribute,
 };
 use scribe_layout::{Changes, DocumentLayout, Sheet};
@@ -39,6 +39,7 @@ enum Step {
     List(u32, u32, u8),
     Picture(u32, usize, u8),
     Caption(u32, bool),
+    Footnote(u32, u32, u8),
     Background,
 }
 
@@ -152,6 +153,7 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         3 => (any::<u32>(), 0..PICTURES.len(), any::<u8>())
             .prop_map(|(a, size, width)| Step::Picture(a, size, width)),
         3 => (any::<u32>(), any::<bool>()).prop_map(|(a, long)| Step::Caption(a, long)),
+        6 => (place(), any::<u8>()).prop_map(|((a, b), words)| Step::Footnote(a, b, words)),
         2 => Just(Step::Background),
     ];
     proptest::collection::vec(step, 1..40)
@@ -389,6 +391,7 @@ fn transaction_of(document: &Document, step: Step) -> Option<Transaction> {
         ),
         Step::List(block, count, what) => list_edit(document, block, count % 4, what),
         Step::Picture(block, size, width) => picture_edit(document, block, size, width),
+        Step::Footnote(block, offset, words) => noted(document, at(block, offset), words)?,
         Step::Caption(block, long) => caption_edit(document, block, long)?,
         Step::MoveIntoBox(block) => return moved_into_box(document, block),
         _ => return None,
@@ -430,6 +433,19 @@ fn picture_edit(document: &Document, block: u32, size: usize, width: u8) -> Tran
         after: Some(beside.id),
         node: Arc::new(node),
     }])
+}
+
+fn noted(document: &Document, selection: Selection, words: u8) -> Option<Transaction> {
+    let insertion = edit::insert_footnote(document, selection, &Marks::default());
+    if insertion.is_empty() {
+        return None;
+    }
+    let caret = insertion.selection_after?;
+    let with_note = document.apply(&insertion).ok()?;
+    let words = "words of a note ".repeat(usize::from(words % 60) * usize::from(words % 7));
+    let typed = edit::insert_text(&with_note, caret, &words);
+    let operations = insertion.operations.into_iter().chain(typed.operations);
+    Some(Transaction::new(operations.collect()))
 }
 
 fn custom_block(size: usize) -> Node {

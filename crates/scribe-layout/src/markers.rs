@@ -37,6 +37,36 @@ pub(crate) struct Marker {
 }
 
 impl Marker {
+    pub(crate) fn of_note(
+        text: &ParagraphLayout,
+        typesetter: &mut Typesetter,
+        style: &LayoutStyle,
+        (number, further_out): (u32, f32),
+    ) -> Option<Self> {
+        let style = LayoutStyle {
+            alignment: TextAlignment::Start,
+            first_line_indent: 0.0,
+            look: without_underline(style.look),
+            ..style.clone()
+        };
+        let first = text.lines().first()?;
+        let label = typesetter.lay_out(&number.to_string(), &style, &[], None);
+        let line = label.lines().first()?;
+        let width = ink_end(line).unwrap_or(0.0);
+        let gap = GAP * style.size + further_out;
+        let x = if text.is_right_to_left() {
+            ink_end(first).unwrap_or(text.caret(first.start).x) + gap
+        } else {
+            let start = first.runs.first().map(|run| run.x);
+            start.unwrap_or(text.caret(first.start).x) - gap - width
+        };
+        let area = Rectangle::new(x, first.baseline - line.baseline, width, line.height);
+        Some(Self {
+            sign: Sign::Label(label),
+            area,
+        })
+    }
+
     pub(crate) fn beside(
         text: &ParagraphLayout,
         typesetter: &mut Typesetter,
@@ -113,11 +143,11 @@ impl Tick {
     }
 }
 
-fn ink_end(line: &LayoutLine) -> Option<f32> {
+pub(crate) fn ink_end(line: &LayoutLine) -> Option<f32> {
     line.runs.last().map(|run| run.x + run.width)
 }
 
-fn without_underline(look: Look) -> Look {
+pub(crate) fn without_underline(look: Look) -> Look {
     [Look::BOLD, Look::ITALIC, Look::ALL_CAPS, Look::SMALL_CAPS]
         .into_iter()
         .filter(|flag| look.contains(*flag))
@@ -125,16 +155,26 @@ fn without_underline(look: Look) -> Look {
 }
 
 impl Shown {
-    pub(crate) fn marker(&self) -> Option<(&Marker, Rectangle)> {
-        let marker = self.written.marker().filter(|_| self.lines.start == 0)?;
-        Some((marker, self.place(marker.area)))
+    pub(crate) fn markers(&self) -> impl Iterator<Item = (&Marker, Rectangle)> {
+        let markers = [self.written.marker(), self.written.note_number()];
+        let markers = markers.into_iter().flatten();
+        markers
+            .filter(|_| self.lines.start == 0)
+            .map(|marker| (marker, self.place(marker.area)))
     }
 }
 
 impl DocumentLayout {
     pub fn marker_area(&mut self, paragraph: Id) -> Option<Rectangle> {
         let written = self.paragraph(paragraph)?;
-        let inside = marker_in(&written)?;
+        self.area_beside_first_line(paragraph, marker_in(&written)?)
+    }
+
+    pub(crate) fn area_beside_first_line(
+        &self,
+        paragraph: Id,
+        inside: Rectangle,
+    ) -> Option<Rectangle> {
         let place = self.line_place(paragraph, 0)?;
         let top = place.text_top + f64::from(inside.y) - self.top;
         Some(Rectangle {
