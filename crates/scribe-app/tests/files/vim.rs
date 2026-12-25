@@ -77,7 +77,7 @@ impl Shelf {
         self.view(|view, _, _| view.page().document().block_count())
     }
 
-    fn top_and_left_of(&mut self, position: Position) -> (f64, f32) {
+    pub fn top_and_left_of(&mut self, position: Position) -> (f64, f32) {
         self.view(|view, _, cx| {
             view.step(cx, |page| {
                 let top = page.layout().top();

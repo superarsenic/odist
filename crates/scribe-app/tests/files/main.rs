@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
+mod column_jumps;
 mod counts;
 mod crash;
 mod find;

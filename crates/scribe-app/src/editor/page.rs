@@ -258,6 +258,11 @@ impl Page {
                 self.travel(step, true);
                 Ok(())
             }
+            EditorCommand::GoToColumn(columns) => {
+                let place = self.columns_away(selection.caret, columns);
+                self.select(Selection::at(place));
+                Ok(())
+            }
             EditorCommand::SelectAll => {
                 self.select_all();
                 Ok(())
