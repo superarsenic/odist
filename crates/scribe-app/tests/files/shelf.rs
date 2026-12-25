@@ -50,7 +50,13 @@ impl Folders for TestFolders {
     }
 }
 
-type Fault = Arc<Mutex<Option<StoreError>>>;
+type LatePicture = Box<dyn FnOnce() + Send>;
+
+#[derive(Clone, Default)]
+struct Fault {
+    error: Arc<Mutex<Option<StoreError>>>,
+    late_pictures: Arc<Mutex<Option<Vec<LatePicture>>>>,
+}
 
 struct FaultySaver {
     inner: Box<dyn Saver>,
@@ -62,7 +68,7 @@ struct FaultySaver {
 
 impl FaultySaver {
     fn fault(&self) -> Option<StoreError> {
-        self.fault.lock().unwrap().clone()
+        self.fault.error.lock().unwrap().clone()
     }
 
     fn keep(&self, next: Unsaved) {
@@ -101,6 +107,11 @@ impl Saver for FaultySaver {
     }
 
     fn request_asset(&self, id: &str, receive: Box<dyn FnOnce(AssetResult) + Send>) {
+        let late = self.fault.late_pictures.clone();
+        let receive = Box::new(move |found| match &mut *late.lock().unwrap() {
+            Some(late) => late.push(Box::new(move || receive(found))),
+            None => receive(found),
+        });
         self.inner.request_asset(id, receive);
     }
 
@@ -434,11 +445,22 @@ impl Shelf {
     }
 
     pub fn break_disk(&mut self, error: StoreError) {
-        *self.fault.lock().unwrap() = Some(error);
+        *self.fault.error.lock().unwrap() = Some(error);
     }
 
     pub fn repair_disk(&mut self) {
-        *self.fault.lock().unwrap() = None;
+        *self.fault.error.lock().unwrap() = None;
+    }
+
+    pub fn hold_pictures_back(&mut self) {
+        *self.fault.late_pictures.lock().unwrap() = Some(Vec::new());
+    }
+
+    pub fn let_pictures_arrive(&mut self) {
+        let late = self.fault.late_pictures.lock().unwrap().take();
+        for arrive in late.unwrap() {
+            arrive();
+        }
     }
 
     pub fn will_choose(&mut self, path: PathBuf) {

@@ -79,6 +79,7 @@ pub struct Registers {
     unnamed: Option<Register>,
     clipboard: Option<Register>,
     named: HashMap<char, Register>,
+    has_news: bool,
 }
 
 impl Registers {
@@ -89,6 +90,7 @@ impl Registers {
         value: Register,
         is_deleted: bool,
     ) {
+        self.has_news = true;
         match name {
             Some(BLACK_HOLE) => return,
             Some(name) if name.is_ascii_uppercase() => {
@@ -146,6 +148,10 @@ impl Registers {
                 held
             }
         }
+    }
+
+    pub fn take_news(&mut self) -> bool {
+        std::mem::take(&mut self.has_news)
     }
 
     pub fn fragments(&self) -> impl Iterator<Item = &Document> {

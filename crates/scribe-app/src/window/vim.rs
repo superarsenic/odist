@@ -1,3 +1,4 @@
+use super::carried_pictures::pictures_in;
 use super::main_window::MainWindow;
 use super::search::is_backward;
 use crate::editor::{EditorCommand, EditorView, InputMode, Page};
@@ -184,6 +185,10 @@ impl MainWindow {
         };
         let result = act(&mut engine, &mut lent);
         let hints = engine.hints(&lent);
+        if engine.has_new_fragments() {
+            let held = pictures_in(engine.held_fragments());
+            self.carry_pictures(&held, cx);
+        }
         self.vim.engine = engine;
         self.follow_key_hints(hints, window, cx);
         self.show_vim(cx);
@@ -289,7 +294,9 @@ impl Host for Lent<'_, '_> {
     }
 
     fn commit(&mut self, transaction: Transaction) -> Option<Arc<Transaction>> {
-        self.apply(|page| page.commit_as_given(transaction))
+        let edit = self.apply(|page| page.commit_as_given(transaction))?;
+        self.main.bring_pictures(&edit, self.cx);
+        Some(edit)
     }
 
     fn undo(&mut self) -> Option<Arc<Transaction>> {

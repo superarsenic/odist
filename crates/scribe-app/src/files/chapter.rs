@@ -1,13 +1,14 @@
 use super::computer::Computer;
 use super::mailbox::{Sender, mailbox};
 use super::problem::{publication_text, quoted};
-use super::saver::{Saver, unsaved};
+use super::saver::Saver;
 use crate::editor::{EditorView, Page, PictureWanted, Writing};
 use gpui::{
     App, AppContext, AsyncApp, Context, Entity, EventEmitter, SharedString, Subscription, Task,
     WeakEntity, Window,
 };
 use scribe_core::{EventRef, Id, PageSetup, ResolvedStyles};
+use scribe_interchange::{Asset, Assets};
 use scribe_layout::PictureState;
 use scribe_store::{
     AssetResult, Closed, CopyResult, DocumentStore, SaveStatus, StoreError, Unsaved,
@@ -56,6 +57,9 @@ pub struct Chapter {
     computer: Arc<Computer>,
     saver: Option<Box<dyn Saver>>,
     left: Option<Unsaved>,
+    brought: Assets,
+    brought_unsaved: Vec<Asset>,
+    pictures_on_their_way: usize,
     trouble: Option<StoreError>,
     is_shared: bool,
     is_gone: bool,
@@ -123,6 +127,9 @@ impl Chapter {
             computer,
             saver: None,
             left: None,
+            brought: Assets::new(),
+            brought_unsaved: Vec::new(),
+            pictures_on_their_way: 0,
             trouble: None,
             is_shared,
             is_gone: false,
@@ -219,7 +226,8 @@ impl Chapter {
 
     fn hand_over(&mut self, cx: &mut Context<Self>) {
         let has_changes = self.view.read(cx).page().has_unsaved_changes();
-        if !has_changes || self.holds_back || self.closing.is_some() {
+        let has_news = has_changes || !self.brought_unsaved.is_empty();
+        if !has_news || self.holds_back || self.closing.is_some() {
             return;
         }
         let Some(saver) = &self.saver else {
@@ -228,7 +236,12 @@ impl Chapter {
         };
         let changes = self.view.update(cx, |view, _| view.take_changes());
         let document = self.view.read(cx).page().document().clone();
-        saver.save(unsaved(document, changes));
+        let assets = std::mem::take(&mut self.brought_unsaved);
+        saver.save(Unsaved {
+            document,
+            entries: changes,
+            assets,
+        });
         self.showing_state.get_or_insert_with(|| {
             cx.spawn(async move |chapter, cx| {
                 cx.background_executor().timer(SAVING_SHOWN_AFTER).await;
@@ -289,7 +302,7 @@ impl Chapter {
         let view = self.view.clone();
         view.update(cx, |view, cx| view.finish_composing(cx));
         let (sender, mut ended) = mailbox();
-        if self.holds_back {
+        if self.holds_back || self.pictures_on_their_way > 0 {
             self.close_when_back = Some(sender);
         } else {
             self.close_and_tell(sender, cx);
@@ -320,6 +333,13 @@ impl Chapter {
     fn stop_holding_back(&mut self, cx: &mut Context<Self>) {
         self.holds_back = false;
         self.hand_over(cx);
+        self.close_when_ready(cx);
+    }
+
+    fn close_when_ready(&mut self, cx: &mut Context<Self>) {
+        if self.holds_back || self.pictures_on_their_way > 0 {
+            return;
+        }
         if let Some(sender) = self.close_when_back.take() {
             self.close_and_tell(sender, cx);
         }
@@ -504,17 +524,47 @@ impl Chapter {
         })
     }
 
-    fn load_picture(&mut self, asset: Arc<str>, cx: &mut Context<Self>) {
+    pub fn read_picture(&self, asset: &str, cx: &App) -> Task<Option<Asset>> {
+        if let Some(brought) = self.brought.get(asset) {
+            return Task::ready(Some(brought.clone()));
+        }
         let Some(saver) = &self.saver else {
-            return self.show_picture(&asset, PictureState::Missing, cx);
+            return Task::ready(None);
         };
         let (sender, mut answer) = mailbox::<AssetResult>();
-        saver.request_asset(&asset, Box::new(move |found| sender.send(found)));
+        saver.request_asset(asset, Box::new(move |found| sender.send(found)));
+        cx.spawn(async move |_| answer.next().await.and_then(Result::ok).flatten())
+    }
+
+    pub fn bring_picture(&mut self, id: &str, asset: &Asset, cx: &mut Context<Self>) {
+        if self.brought.contains_key(id) {
+            return;
+        }
+        self.brought.insert(id.to_owned(), asset.clone());
+        self.brought_unsaved.push(asset.clone());
+        self.view
+            .update(cx, |view, cx| view.load_missing_pictures_again(cx));
+        self.hand_over(cx);
+    }
+
+    pub fn expect_picture(&mut self) {
+        self.pictures_on_their_way += 1;
+    }
+
+    pub fn receive_picture(&mut self, id: &str, asset: Option<&Asset>, cx: &mut Context<Self>) {
+        self.pictures_on_their_way = self.pictures_on_their_way.saturating_sub(1);
+        if let Some(asset) = asset {
+            self.bring_picture(id, asset, cx);
+        }
+        self.close_when_ready(cx);
+    }
+
+    fn load_picture(&mut self, asset: Arc<str>, cx: &mut Context<Self>) {
+        let reading = self.read_picture(&asset, cx);
         cx.spawn(async move |chapter, cx| {
-            let found = answer.next().await;
+            let found = reading.await;
             let picture = cx.background_spawn(async move {
-                let asset = found.and_then(Result::ok).flatten();
-                let bitmap = asset.as_ref().and_then(decoded);
+                let bitmap = found.as_ref().and_then(decoded);
                 bitmap.map_or(PictureState::Missing, |bitmap| {
                     PictureState::Ready(Arc::new(bitmap))
                 })

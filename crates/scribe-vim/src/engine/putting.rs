@@ -12,6 +12,10 @@ impl Engine {
         self.registers.fragments()
     }
 
+    pub fn has_new_fragments(&mut self) -> bool {
+        self.registers.take_news()
+    }
+
     pub(super) fn keep(
         &mut self,
         view: &mut View<'_>,

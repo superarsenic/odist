@@ -1,4 +1,5 @@
 use super::button::button;
+use super::carried_pictures::CarriedPictures;
 use super::commands::WindowCommand;
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
 use super::key_hints::KeyHints;
@@ -84,6 +85,7 @@ pub struct MainWindow {
     pub(super) side: Sidebar,
     pub(super) vim: Vim,
     pub(super) search: Search,
+    pub(super) carried: CarriedPictures,
     pub(super) key_hints: KeyHints,
     problems: VecDeque<Problem>,
     watched: Option<Watched>,
@@ -144,6 +146,7 @@ impl MainWindow {
             side: Sidebar::new(cx),
             vim: Vim::default(),
             search: Search::default(),
+            carried: CarriedPictures::default(),
             key_hints: KeyHints::default(),
             problems: VecDeque::new(),
             watched: None,

@@ -1,4 +1,5 @@
 mod button;
+mod carried_pictures;
 mod chooser;
 mod color_chooser;
 mod commands;
