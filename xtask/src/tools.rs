@@ -104,6 +104,16 @@ pub fn run(mut command: Command) -> Result<(), Problem> {
     status.success().then_some(()).ok_or(Problem::Command(name))
 }
 
+fn writing_to(mut command: Command, file: &Path) -> Command {
+    command.arg("--output-file").arg(file);
+    command
+}
+
+pub fn output_through_a_file(command: Command, file: &Path) -> Result<String, Problem> {
+    run(writing_to(command, file))?;
+    fs::read_to_string(file).map_err(at(file))
+}
+
 pub fn output(mut command: Command) -> Result<String, Problem> {
     let name = name_of(&command);
     command.stderr(std::process::Stdio::inherit());
@@ -115,4 +125,16 @@ pub fn output(mut command: Command) -> Result<String, Problem> {
         return Err(Problem::Command(name));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_result_goes_into_a_file_because_powershell_must_not_pass_it_on() {
+        let command = writing_to(Command::new("cargo-about"), Path::new("found.json"));
+        let words: Vec<_> = command.get_args().collect();
+        assert_eq!(words, ["--output-file", "found.json"]);
+    }
 }

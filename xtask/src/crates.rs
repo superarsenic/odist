@@ -1,6 +1,6 @@
 use crate::licences::{Kind, Part};
 use crate::problem::{Problem, at};
-use crate::tools::{PROGRAM, Workspace, output, run};
+use crate::tools::{PROGRAM, Workspace, output, output_through_a_file, run};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -19,6 +19,8 @@ const NAMES: [&str; 7] = [
     "third",
 ];
 const BLANKS: [&str; 3] = ["<year>", "<owner>", "<copyright holders>"];
+
+const FOUND: &str = "tools/found-licences.json";
 
 type Name = (String, String);
 
@@ -40,7 +42,8 @@ pub fn shipped_crates(workspace: &Workspace) -> Result<Vec<Part>, Problem> {
         .arg(workspace.root.join(CONFIGURATION))
         .arg("--manifest-path")
         .arg(workspace.root.join(MANIFEST));
-    let about = serde_json::from_str(&output(reading)?).map_err(|_| UNREADABLE)?;
+    let found = output_through_a_file(reading, &workspace.target_folder.join(FOUND))?;
+    let about = serde_json::from_str(&found).map_err(|_| UNREADABLE)?;
     let parts = parts_of(&about, files_of_crate)?;
     all_named(parts, &shipped)
 }
