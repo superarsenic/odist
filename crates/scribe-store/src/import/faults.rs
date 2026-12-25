@@ -1,7 +1,7 @@
 use super::import_project;
 use crate::faults::{CHILD_STEP, ENDED_ON_PURPOSE, Folder, child, child_file};
 use crate::files::interruption::{Effect, plan, was_reached};
-use crate::{DocumentStore, ProjectFile, Settings};
+use crate::{DocumentStore, ProjectFile, Settings, SettingsKind};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -28,7 +28,7 @@ fn is_whole(folder: &Folder) -> bool {
         DocumentStore::open(&project.join(chapter)).unwrap();
     }
     let file = project.join("project.scribe-project");
-    let file = ProjectFile::open(&file, &folder.file("work")).unwrap();
+    let file = ProjectFile::open(&file, &folder.file("work"), SettingsKind::Project).unwrap();
     assert_ne!(file.settings(), Settings::new());
     true
 }

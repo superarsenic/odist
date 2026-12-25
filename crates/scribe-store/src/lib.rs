@@ -37,10 +37,10 @@ pub use error::StoreError;
 pub use import::{
     FormerImport, ImportedProject, LeftOut, import_document, import_project, read_former_document,
 };
-pub use project_file::{ProjectFile, last_good_settings, restore_last_good};
+pub use project_file::{ProjectFile, last_good_settings, restore_last_good, set_settings_aside};
 pub use project_folder::{EntryKind, FolderEntry, entries_of, move_document};
 pub use project_store::{ProjectPace, ProjectStatus, ProjectStore};
-pub use project_text::{PROJECT_VERSION, SettingChanges, Settings};
+pub use project_text::{PROJECT_VERSION, SettingChanges, Settings, SettingsKind};
 pub use schema::{APPLICATION_ID, SCHEMA_VERSION};
 pub use scribe_interchange::Asset;
 pub use shared_folders::{

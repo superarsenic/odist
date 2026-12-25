@@ -8,6 +8,7 @@ mod import;
 mod import_project;
 mod leftovers;
 mod locking;
+mod preferences;
 mod project;
 mod round_trip;
 mod sample;

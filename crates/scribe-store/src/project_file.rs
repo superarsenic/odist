@@ -1,6 +1,6 @@
 use crate::StoreError;
 use crate::files::{self, draft_beside, free_name, if_present, with_suffix};
-use crate::project_text::{ProjectText, SettingChanges, Settings};
+use crate::project_text::{ProjectText, SettingChanges, Settings, SettingsKind};
 use crate::sidecars::place;
 use crate::working_copy::{WorkFolderLock, key_of, resolved_path};
 use scribe_core::Id;
@@ -22,6 +22,7 @@ pub struct ProjectFile {
     work_folder: PathBuf,
     key: String,
     instance: Id,
+    kind: SettingsKind,
     text: ProjectText,
 }
 
@@ -44,40 +45,49 @@ fn read_pending(path: &Path) -> Option<SettingChanges> {
     )
 }
 
-pub fn last_good_settings(path: &Path, work_folder: &Path) -> Result<Option<Settings>, StoreError> {
-    let file = ProjectFile::at(path, work_folder)?;
+pub fn last_good_settings(
+    path: &Path,
+    work_folder: &Path,
+    kind: SettingsKind,
+) -> Result<Option<Settings>, StoreError> {
+    let file = ProjectFile::at(path, work_folder, kind)?;
     let kept = if_present(fs::read(file.last_good()))?;
-    let kept = kept.map(|bytes| ProjectText::parse(&bytes)).transpose()?;
+    let kept = kept
+        .map(|bytes| ProjectText::parse(&bytes, kind))
+        .transpose()?;
     Ok(kept.map(|text| text.settings()))
 }
 
 pub fn restore_last_good(
     path: &Path,
     work_folder: &Path,
+    kind: SettingsKind,
 ) -> Result<(ProjectFile, Option<PathBuf>), StoreError> {
-    let mut file = ProjectFile::at(path, work_folder)?;
+    let mut file = ProjectFile::at(path, work_folder, kind)?;
     let _lock = file.lock()?;
-    file.text = ProjectText::parse(&fs::read(file.last_good())?)?;
-    let present = if_present(fs::read(&file.path))?;
-    let mut set_aside = None;
-    if let Some(bytes) = present {
-        match ProjectText::parse(&bytes) {
-            Ok(_) => return Err(StoreError::AlreadyExists),
-            Err(StoreError::Unreadable(_) | StoreError::NotAScribeFile) => {}
-            Err(error) => return Err(error),
-        }
-        let aside = free_name(&file.path, DAMAGED);
-        files::rename(&file.path, &aside)?;
-        set_aside = Some(aside);
-    }
+    file.text = ProjectText::parse(&fs::read(file.last_good())?, kind)?;
+    let set_aside = match file.set_aside() {
+        Err(StoreError::Missing) => None,
+        set_aside => Some(set_aside?),
+    };
     if !file.write(&file.text.to_bytes()?, None)? {
         return Err(StoreError::AlreadyExists);
     }
     Ok((file, set_aside))
 }
 
+pub fn set_settings_aside(
+    path: &Path,
+    work_folder: &Path,
+    kind: SettingsKind,
+) -> Result<PathBuf, StoreError> {
+    let file = ProjectFile::at(path, work_folder, kind)?;
+    let _lock = file.lock()?;
+    file.set_aside()
+}
+
 impl ProjectFile {
-    fn at(path: &Path, work_folder: &Path) -> Result<Self, StoreError> {
+    fn at(path: &Path, work_folder: &Path, kind: SettingsKind) -> Result<Self, StoreError> {
         let path = resolved_path(path)?;
         let name = path.to_str();
         let name = name.ok_or_else(|| StoreError::Unreachable("its name".to_owned()))?;
@@ -85,7 +95,8 @@ impl ProjectFile {
             key: key_of(name),
             work_folder: std::path::absolute(work_folder)?,
             instance: Id::generate(),
-            text: ProjectText::default(),
+            kind,
+            text: ProjectText::empty(kind),
             path,
         })
     }
@@ -94,9 +105,10 @@ impl ProjectFile {
         path: &Path,
         work_folder: &Path,
         settings: &Settings,
+        kind: SettingsKind,
     ) -> Result<Self, StoreError> {
-        let mut file = Self::at(path, work_folder)?;
-        file.text = ProjectText::with(settings)?;
+        let mut file = Self::at(path, work_folder, kind)?;
+        file.text = ProjectText::with(settings, kind)?;
         let _lock = file.lock()?;
         let bytes = file.text.to_bytes()?;
         if file.path.symlink_metadata().is_ok() || !file.write(&bytes, None)? {
@@ -106,10 +118,27 @@ impl ProjectFile {
         Ok(file)
     }
 
-    pub(crate) fn placed(path: &Path, work_folder: &Path) -> Result<(), StoreError> {
-        let file = Self::at(path, work_folder)?;
+    pub(crate) fn placed(
+        path: &Path,
+        work_folder: &Path,
+        kind: SettingsKind,
+    ) -> Result<(), StoreError> {
+        let file = Self::at(path, work_folder, kind)?;
         let _lock = file.lock()?;
         file.start_afresh(&fs::read(&file.path)?)
+    }
+
+    fn set_aside(&self) -> Result<PathBuf, StoreError> {
+        let bytes = fs::read(&self.path)?;
+        match ProjectText::parse(&bytes, self.kind) {
+            Ok(_) => return Err(StoreError::AlreadyExists),
+            Err(StoreError::Unreadable(_)) => {}
+            Err(StoreError::NotAScribeFile) if SettingsKind::named_in(&bytes).is_none() => {}
+            Err(error) => return Err(error),
+        }
+        let aside = free_name(&self.path, DAMAGED);
+        files::rename(&self.path, &aside)?;
+        Ok(aside)
     }
 
     fn start_afresh(&self, bytes: &[u8]) -> Result<(), StoreError> {
@@ -122,10 +151,10 @@ impl ProjectFile {
         Ok(())
     }
 
-    pub fn open(path: &Path, work_folder: &Path) -> Result<Self, StoreError> {
-        let mut file = Self::at(path, work_folder)?;
+    pub fn open(path: &Path, work_folder: &Path, kind: SettingsKind) -> Result<Self, StoreError> {
+        let mut file = Self::at(path, work_folder, kind)?;
         let bytes = fs::read(&file.path)?;
-        file.text = ProjectText::parse(&bytes)?;
+        file.text = ProjectText::parse(&bytes, kind)?;
         if file.exchange(&SettingChanges::new()).is_err() {
             file.keep_as_last_good(&bytes);
         }
@@ -167,7 +196,7 @@ impl ProjectFile {
         for _ in 0..ATTEMPTS {
             let present = if_present(fs::read(&self.path))?;
             let text = match &present {
-                Some(bytes) => ProjectText::parse(bytes)?,
+                Some(bytes) => ProjectText::parse(bytes, self.kind)?,
                 None => self.text.clone(),
             };
             let mut merged = text.clone();
@@ -206,8 +235,8 @@ impl ProjectFile {
     }
 
     fn keep_as_last_good(&self, bytes: &[u8]) {
-        let is_sound =
-            ProjectText::parse(bytes).is_ok_and(|text| text.unreadable_settings().is_empty());
+        let is_sound = ProjectText::parse(bytes, self.kind)
+            .is_ok_and(|text| text.unreadable_settings().is_empty());
         let file = self.last_good();
         if is_sound && fs::read(&file).ok().as_deref() != Some(bytes) {
             let kept = fs::create_dir_all(&self.work_folder)

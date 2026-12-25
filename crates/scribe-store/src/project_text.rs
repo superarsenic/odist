@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 
 pub const PROJECT_VERSION: u32 = 1;
 
-const FORMAT_NAME: &str = "\"scribe-project\"";
 const FORMAT: &str = "format";
 const VERSION: &str = "version";
 const SETTINGS: &str = "settings";
@@ -19,14 +18,45 @@ pub type Settings = BTreeMap<String, Value>;
 pub type SettingChanges = BTreeMap<String, Option<Value>>;
 type RawMembers = BTreeMap<String, Box<RawValue>>;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SettingsKind {
+    Project,
+    Preferences,
+}
+
+impl SettingsKind {
+    const ALL: [Self; 2] = [Self::Project, Self::Preferences];
+
+    const fn format_name(self) -> &'static str {
+        match self {
+            Self::Project => "\"scribe-project\"",
+            Self::Preferences => "\"scribe-preferences\"",
+        }
+    }
+
+    pub(crate) fn named_in(bytes: &[u8]) -> Option<Self> {
+        let members = members_of(bytes).ok()?;
+        let format = members.get(FORMAT)?.get();
+        Self::ALL
+            .into_iter()
+            .find(|kind| kind.format_name() == format)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ProjectText {
+    kind: SettingsKind,
     settings: BTreeMap<String, String>,
     unknown: BTreeMap<String, String>,
 }
 
 fn unreadable(problem: &str) -> StoreError {
     StoreError::Unreadable(problem.to_owned())
+}
+
+fn members_of(bytes: &[u8]) -> Result<RawMembers, StoreError> {
+    let text = bytes.strip_prefix(BYTE_ORDER_MARK).unwrap_or(bytes);
+    Ok(serde_json::from_slice(text)?)
 }
 
 fn number_at(bytes: &[u8], at: usize) -> Option<u32> {
@@ -55,8 +85,16 @@ fn indented(value: &Value) -> Result<String, StoreError> {
 }
 
 impl ProjectText {
-    pub(crate) fn with(settings: &Settings) -> Result<Self, StoreError> {
-        let mut text = Self::default();
+    pub(crate) const fn empty(kind: SettingsKind) -> Self {
+        Self {
+            kind,
+            settings: BTreeMap::new(),
+            unknown: BTreeMap::new(),
+        }
+    }
+
+    pub(crate) fn with(settings: &Settings, kind: SettingsKind) -> Result<Self, StoreError> {
+        let mut text = Self::empty(kind);
         let settings = settings.iter();
         text.change(
             &settings
@@ -66,22 +104,22 @@ impl ProjectText {
         Ok(text)
     }
 
-    pub(crate) fn parse(bytes: &[u8]) -> Result<Self, StoreError> {
+    pub(crate) fn parse(bytes: &[u8], kind: SettingsKind) -> Result<Self, StoreError> {
         if bytes.starts_with(SQLITE_START) {
             let is_ours = number_at(bytes, SQLITE_APPLICATION_AT) == Some(APPLICATION_ID);
             let version = number_at(bytes, SQLITE_VERSION_AT).filter(|_| is_ours);
             return Err(version.map_or(StoreError::NotAScribeFile, StoreError::OlderFormat));
         }
-        let text = bytes.strip_prefix(BYTE_ORDER_MARK).unwrap_or(bytes);
-        let mut members: RawMembers = serde_json::from_slice(text)?;
+        let mut members = members_of(bytes)?;
         let format = members.remove(FORMAT);
-        if format.is_none_or(|format| format.get() != FORMAT_NAME) {
+        if format.is_none_or(|format| format.get() != kind.format_name()) {
             return Err(StoreError::NotAScribeFile);
         }
         check_version(members.remove(VERSION))?;
         let settings = members.remove(SETTINGS);
         let settings = settings.ok_or_else(|| unreadable("the settings of the project"))?;
         Ok(Self {
+            kind,
             settings: texts(serde_json::from_str(settings.get())?),
             unknown: texts(members),
         })
@@ -132,7 +170,7 @@ impl ProjectText {
             false => format!("{{\n    {}\n  }}", settings.join(",\n    ")),
         };
         let mut members = vec![
-            entry(FORMAT, FORMAT_NAME)?,
+            entry(FORMAT, self.kind.format_name())?,
             entry(VERSION, &PROJECT_VERSION.to_string())?,
             entry(SETTINGS, &settings)?,
         ];
@@ -145,7 +183,7 @@ impl ProjectText {
 
 #[cfg(test)]
 mod tests {
-    use super::{ProjectText, SettingChanges, Settings};
+    use super::{ProjectText, SettingChanges, Settings, SettingsKind};
     use serde_json::json;
 
     const TEXT: &str = r#"{
@@ -173,22 +211,27 @@ mod tests {
                 json!({"paper": "A4", "margins": [10, 12.5]}),
             ),
         ]);
-        let text = ProjectText::with(&settings).unwrap();
+        let text = ProjectText::with(&settings, SettingsKind::Project).unwrap();
         assert_eq!(String::from_utf8(text.to_bytes().unwrap()).unwrap(), TEXT);
-        let again = ProjectText::parse(TEXT.as_bytes()).unwrap();
+        let again = ProjectText::parse(TEXT.as_bytes(), SettingsKind::Project).unwrap();
         assert_eq!(again, text);
         assert_eq!(again.settings(), settings);
-        let empty = ProjectText::default().to_bytes().unwrap();
-        assert_eq!(ProjectText::parse(&empty).unwrap(), ProjectText::default());
+        let empty = ProjectText::empty(SettingsKind::Project)
+            .to_bytes()
+            .unwrap();
+        assert_eq!(
+            ProjectText::parse(&empty, SettingsKind::Project).unwrap(),
+            ProjectText::empty(SettingsKind::Project)
+        );
     }
 
     #[test]
     fn a_byte_order_mark_is_accepted_and_not_written() {
         let marked = format!("\u{feff}{TEXT}");
-        let text = ProjectText::parse(marked.as_bytes()).unwrap();
+        let text = ProjectText::parse(marked.as_bytes(), SettingsKind::Project).unwrap();
         assert_eq!(text.to_bytes().unwrap(), TEXT.as_bytes());
         let twice = format!("\u{feff}{marked}");
-        assert!(ProjectText::parse(twice.as_bytes()).is_err());
+        assert!(ProjectText::parse(twice.as_bytes(), SettingsKind::Project).is_err());
     }
 
     #[test]
@@ -203,7 +246,7 @@ mod tests {
             "settings":{{{}, "page": "A4"}}}}"#,
             odd.join(",")
         );
-        let mut text = ProjectText::parse(written.as_bytes()).unwrap();
+        let mut text = ProjectText::parse(written.as_bytes(), SettingsKind::Project).unwrap();
         assert_eq!(text.unreadable_settings(), ["half", "huge"]);
         assert_eq!(text.settings()["page"], json!("A4"));
         let changes = SettingChanges::from([("page".to_owned(), Some(json!("A5")))]);
@@ -213,6 +256,9 @@ mod tests {
             assert!(after.contains(kept), "{after}");
         }
         assert!(after.contains(r#""page": "A5""#));
-        assert_eq!(ProjectText::parse(after.as_bytes()).unwrap(), text);
+        assert_eq!(
+            ProjectText::parse(after.as_bytes(), SettingsKind::Project).unwrap(),
+            text
+        );
     }
 }

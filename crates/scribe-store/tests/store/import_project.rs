@@ -4,8 +4,8 @@ use rusqlite::Connection;
 use scribe_core::style::{BoxStyleRef, LineSpacing, LineSpacingRule, Styles};
 use scribe_core::{Alignment, Document, Id, PageSetup, StyleRef, Text};
 use scribe_store::{
-    DocumentStore, ImportedProject, LeftOut, ProjectFile, Settings, StoreError, entries_of,
-    import_project,
+    DocumentStore, ImportedProject, LeftOut, ProjectFile, Settings, SettingsKind, StoreError,
+    entries_of, import_project,
 };
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -86,7 +86,7 @@ impl Former {
 
     fn settings(&self) -> Settings {
         let path = self.new_path().join(PROJECT_FILE);
-        let file = ProjectFile::open(&path, &self.work()).unwrap();
+        let file = ProjectFile::open(&path, &self.work(), SettingsKind::Project).unwrap();
         assert!(file.unreadable_settings().is_empty());
         file.settings()
     }
@@ -317,7 +317,7 @@ fn a_new_project_file_beside_old_chapters_is_taken_as_it_is() {
     let path = former.path().join(PROJECT_FILE);
     fs::remove_file(&path).unwrap();
     let settings = Settings::from([("language".to_owned(), json!("sv"))]);
-    ProjectFile::create(&path, &former.work(), &settings).unwrap();
+    ProjectFile::create(&path, &former.work(), &settings, SettingsKind::Project).unwrap();
     former.import().unwrap();
     assert_eq!(former.settings(), settings);
 }
@@ -349,7 +349,8 @@ fn settings_left_from_an_earlier_project_of_that_name_do_not_come_back() {
     let path = former.new_path().join(PROJECT_FILE);
     fs::create_dir(former.new_path()).unwrap();
     let earlier = Settings::from([("language".to_owned(), json!("de"))]);
-    let mut file = ProjectFile::create(&path, &former.work(), &earlier).unwrap();
+    let mut file =
+        ProjectFile::create(&path, &former.work(), &earlier, SettingsKind::Project).unwrap();
     fs::write(&path, "damaged").unwrap();
     let change = BTreeMap::from([("language".to_owned(), Some(json!("sv")))]);
     assert!(file.exchange(&change).is_err());

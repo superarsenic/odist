@@ -3,7 +3,7 @@ use crate::faults::{
 };
 use crate::files::interruption::{Effect, plan, was_reached};
 use crate::{
-    DocumentStore, ProjectFile, Publication, SettingChanges, Settings, StoreError,
+    DocumentStore, ProjectFile, Publication, SettingChanges, Settings, SettingsKind, StoreError,
     recover_working_copies,
 };
 use scribe_core::{Document, History, Id};
@@ -198,7 +198,7 @@ fn a_project_file_that_fails_at_any_step_holds_the_old_or_the_new_settings() {
         let folder = Folder::new();
         let (path, work) = (folder.file("p.scribe-project"), folder.file("work"));
         let old = Settings::from([("a".to_owned(), json!(1))]);
-        let mut file = ProjectFile::create(&path, &work, &old).unwrap();
+        let mut file = ProjectFile::create(&path, &work, &old, SettingsKind::Project).unwrap();
         plan(step, Effect::Failure);
         let changes = SettingChanges::from([("a".to_owned(), Some(json!(2)))]);
         let changed = file.exchange(&changes);
@@ -207,7 +207,7 @@ fn a_project_file_that_fails_at_any_step_holds_the_old_or_the_new_settings() {
         let held = held["settings"]["a"].as_i64().unwrap();
         assert!(held == 2 || (held == 1 && changed.is_err()));
         file.exchange(&changes).unwrap();
-        let again = ProjectFile::open(&path, &work).unwrap();
+        let again = ProjectFile::open(&path, &work, SettingsKind::Project).unwrap();
         assert_eq!(again.settings()["a"], json!(2));
         assert_eq!(fs::read_dir(&folder.0).unwrap().count(), 2);
         if is_done {

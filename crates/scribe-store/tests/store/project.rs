@@ -4,7 +4,7 @@ use crate::working_copy::{first_text, text_in};
 use scribe_core::edit;
 use scribe_store::{
     DocumentStore, EntryKind, ProjectFile, ProjectPace, ProjectStore, SettingChanges, Settings,
-    StoreError, entries_of, last_good_settings, move_document, restore_last_good,
+    SettingsKind, StoreError, entries_of, last_good_settings, move_document, restore_last_good,
 };
 use serde_json::{Value, json};
 use std::fs;
@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+const KIND: SettingsKind = SettingsKind::Project;
 const PATIENCE: Duration = Duration::from_secs(20);
 const SHARED_BY_CHILD: &str = "SCRIBE_PROJECT_FOLDER";
 const NAME_OF_CHILD: &str = "SCRIBE_PROJECT_CHILD";
@@ -26,7 +27,7 @@ impl Project {
         let folder = Folder::new();
         fs::create_dir(folder.file("Büch 日本")).unwrap();
         let project = Self { folder };
-        ProjectFile::create(&project.path(), &project.work(), &Settings::new()).unwrap();
+        ProjectFile::create(&project.path(), &project.work(), &Settings::new(), KIND).unwrap();
         project
     }
 
@@ -43,7 +44,7 @@ impl Project {
     }
 
     fn open(&self) -> ProjectFile {
-        ProjectFile::open(&self.path(), &self.work()).unwrap()
+        ProjectFile::open(&self.path(), &self.work(), KIND).unwrap()
     }
 
     fn store(&self) -> ProjectStore {
@@ -120,7 +121,7 @@ fn programs_that_write_at_the_same_moment_lose_nothing() {
     if let Some(folder) = std::env::var_os(SHARED_BY_CHILD).map(PathBuf::from) {
         let name = std::env::var(NAME_OF_CHILD).unwrap();
         let path = folder.join("project.scribe-project");
-        let mut file = ProjectFile::open(&path, &folder.join("work")).unwrap();
+        let mut file = ProjectFile::open(&path, &folder.join("work"), KIND).unwrap();
         for number in 0..CHANGES_OF_CHILD {
             let key = format!("{name}{number}");
             let change = changes(&[(&key, Some(json!(number))), (&name, Some(json!(number)))]);
@@ -130,7 +131,7 @@ fn programs_that_write_at_the_same_moment_lose_nothing() {
     }
     let folder = Folder::new();
     let path = folder.file("project.scribe-project");
-    ProjectFile::create(&path, &folder.file("work"), &Settings::new()).unwrap();
+    ProjectFile::create(&path, &folder.file("work"), &Settings::new(), KIND).unwrap();
     let names = ["one", "two", "three"];
     let programs = names.map(|name| {
         Command::new(std::env::current_exe().unwrap())
@@ -145,7 +146,7 @@ fn programs_that_write_at_the_same_moment_lose_nothing() {
     for mut program in programs {
         assert!(program.wait().unwrap().success());
     }
-    let file = ProjectFile::open(&path, &folder.file("work")).unwrap();
+    let file = ProjectFile::open(&path, &folder.file("work"), KIND).unwrap();
     let settings = file.settings();
     assert_eq!(settings.len(), names.len() * (CHANGES_OF_CHILD + 1));
     for name in names {
@@ -198,7 +199,7 @@ fn a_setting_that_cannot_be_read_is_named_and_kept() {
     store.close().unwrap();
     let after = fs::read_to_string(project.path()).unwrap();
     assert!(after.contains(r#""odd": 1e999"#) && after.contains(r#""page": "A5""#));
-    let kept = last_good_settings(&project.path(), &project.work()).unwrap();
+    let kept = last_good_settings(&project.path(), &project.work(), KIND).unwrap();
     assert_eq!(kept, Some(Settings::new()));
 }
 
@@ -242,7 +243,7 @@ fn a_missing_project_file_is_not_a_damaged_one() {
     let mut file = project.open();
     file.exchange(&changes(&[("old", Some(json!(1)))])).unwrap();
     fs::remove_file(project.path()).unwrap();
-    let opened = ProjectFile::open(&project.path(), &project.work());
+    let opened = ProjectFile::open(&project.path(), &project.work(), KIND);
     assert_eq!(opened.err(), Some(StoreError::Missing));
     file.exchange(&changes(&[("new", Some(json!(2)))])).unwrap();
     assert_eq!(project.open().settings().len(), 2);
@@ -284,18 +285,18 @@ fn files_that_cannot_be_read_are_never_overwritten_and_the_last_good_version_com
     ];
     for (bytes, kind) in cases {
         fs::write(project.path(), &bytes).unwrap();
-        let opened = ProjectFile::open(&project.path(), &project.work());
+        let opened = ProjectFile::open(&project.path(), &project.work(), KIND);
         assert_eq!(kind_of(&opened.err().unwrap()), kind);
         let exchanged = open_before.exchange(&changes(&[("x", Some(json!(1)))]));
         assert_eq!(kind_of(&exchanged.err().unwrap()), kind);
-        let created = ProjectFile::create(&project.path(), &project.work(), &Settings::new());
+        let created = ProjectFile::create(&project.path(), &project.work(), &Settings::new(), KIND);
         assert_eq!(created.err(), Some(StoreError::AlreadyExists));
         assert!(fs::read(project.path()).unwrap() == bytes);
 
-        let offered = last_good_settings(&project.path(), &project.work());
+        let offered = last_good_settings(&project.path(), &project.work(), KIND);
         let offered = offered.unwrap().unwrap();
         assert_eq!(offered["styles"], json!({"mine": [1, 2]}));
-        let restored = restore_last_good(&project.path(), &project.work());
+        let restored = restore_last_good(&project.path(), &project.work(), KIND);
         if ["newer", "older"].contains(&kind) {
             assert_eq!(kind_of(&restored.err().unwrap()), kind);
             assert!(fs::read(project.path()).unwrap() == bytes);
@@ -304,7 +305,7 @@ fn files_that_cannot_be_read_are_never_overwritten_and_the_last_good_version_com
         let (file, aside) = restored.unwrap();
         assert_eq!(file.settings(), offered);
         assert!(fs::read(aside.unwrap()).unwrap() == bytes);
-        let again = restore_last_good(&project.path(), &project.work());
+        let again = restore_last_good(&project.path(), &project.work(), KIND);
         assert_eq!(again.err(), Some(StoreError::AlreadyExists));
     }
 }
@@ -315,7 +316,8 @@ fn a_new_project_under_an_old_name_keeps_the_old_last_good_version() {
     let styles = changes(&[("styles", Some(json!("work")))]);
     project.open().exchange(&styles).unwrap();
     fs::remove_file(project.path()).unwrap();
-    let new = ProjectFile::create(&project.path(), &project.work(), &Settings::new()).unwrap();
+    let new =
+        ProjectFile::create(&project.path(), &project.work(), &Settings::new(), KIND).unwrap();
     assert!(new.settings().is_empty());
     let files = fs::read_dir(project.work()).unwrap();
     let mut texts = files.map(|file| fs::read_to_string(file.unwrap().path()).unwrap());
