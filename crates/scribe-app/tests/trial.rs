@@ -2,7 +2,7 @@
 
 use gpui::{AppContext, Focusable, TestAppContext, VisualTestContext, px, size};
 use gpui_component::Root;
-use scribe_app::editor::{EditorCommand, Page};
+use scribe_app::editor::{EditorCommand, Notice, Page, Step};
 use scribe_app::start::{after_first_frame, prepare};
 use scribe_app::trial::{LAST_SENTENCE, Trial, sample_chapter};
 use scribe_core::{Id, PageSetup, Position, Selection};
@@ -10,6 +10,7 @@ use scribe_layout::Movement;
 use scribe_text::Typesetter;
 use std::cell::Cell;
 use std::rc::Rc;
+use std::time::Duration;
 
 #[gpui::test]
 fn the_trial_starts_in_the_text_and_tab_leads_to_the_picker_and_back(cx: &mut TestAppContext) {
@@ -34,6 +35,32 @@ fn the_trial_starts_in_the_text_and_tab_leads_to_the_picker_and_back(cx: &mut Te
     assert!(is_in_text(&mut cx));
     let text = cx.read(|cx| editor.read(cx).page().document().plain_text());
     assert!(text.starts_with("acThe Bridge of Salt\nLong ago"));
+}
+
+#[gpui::test]
+fn a_notice_of_the_editor_is_shown_read_aloud_and_goes_away(cx: &mut TestAppContext) {
+    cx.update(prepare).unwrap();
+    let window = cx.open_window(size(px(1100.0), px(700.0)), |window, cx| {
+        let typesetter = Typesetter::with_bundled_fonts();
+        Trial::new(sample_chapter().unwrap(), typesetter, window, cx)
+    });
+    let trial = window.root(cx).unwrap();
+    let mut cx = VisualTestContext::from_window(window.into(), cx);
+    cx.simulate_accessibility_activation();
+    let shown = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            window.debug_a11y_tree_json().unwrap()
+        })
+    };
+    let text = Notice::TableTooLarge.text();
+    assert!(!shown(&mut cx).contains(text));
+    let editor = cx.read(|cx| trial.read(cx).editor().clone());
+    editor.update(&mut cx, |_, cx| cx.emit(Notice::TableTooLarge));
+    assert!(shown(&mut cx).contains(text));
+    cx.executor().advance_clock(Duration::from_secs(11));
+    assert!(!shown(&mut cx).contains(text));
 }
 
 fn trial_page() -> Page {
@@ -73,12 +100,14 @@ fn up_and_down_walk_through_the_cells_of_a_column() {
     page.select(Selection::at(Position::new(start, 1)));
     let mut below = Vec::new();
     while below.last().is_none_or(|text| text != "Together") {
-        page.run(EditorCommand::Move(Movement::Down)).unwrap();
+        page.run(EditorCommand::Move(Step::Layout(Movement::Down)))
+            .unwrap();
         below.push(text_at_caret(&page));
     }
     assert_eq!(below.len(), 21);
     assert_eq!(below[..3], ["12", "9", "4"]);
-    page.run(EditorCommand::Move(Movement::Up)).unwrap();
+    page.run(EditorCommand::Move(Step::Layout(Movement::Up)))
+        .unwrap();
     assert_eq!(text_at_caret(&page), "20");
 }
 

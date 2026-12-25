@@ -41,6 +41,8 @@ pub const LOCAL_COMMANDS: &[LocalCommand] = local_commands! {
         "editor.move.word.right", "Move a word right", ["Ctrl+Right"];
         "editor.move.up", "Move up", ["Up"];
         "editor.move.down", "Move down", ["Down"];
+        "editor.move.paragraph.up", "Move a paragraph up", ["Ctrl+Up"];
+        "editor.move.paragraph.down", "Move a paragraph down", ["Ctrl+Down"];
         "editor.move.page.up", "Move a page up", ["PgUp"];
         "editor.move.page.down", "Move a page down", ["PgDown"];
         "editor.move.line.start", "Move to the start of the line", ["Home"];
@@ -53,6 +55,8 @@ pub const LOCAL_COMMANDS: &[LocalCommand] = local_commands! {
         "editor.select.word.right", "Select a word right", ["Ctrl+Shift+Right"];
         "editor.select.up", "Select up", ["Shift+Up"];
         "editor.select.down", "Select down", ["Shift+Down"];
+        "editor.select.paragraph.up", "Select a paragraph up", ["Ctrl+Shift+Up"];
+        "editor.select.paragraph.down", "Select a paragraph down", ["Ctrl+Shift+Down"];
         "editor.select.page.up", "Select a page up", ["Shift+PgUp"];
         "editor.select.page.down", "Select a page down", ["Shift+PgDown"];
         "editor.select.line.start", "Select to the start of the line", ["Shift+Home"];
