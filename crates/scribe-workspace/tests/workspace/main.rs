@@ -1,12 +1,15 @@
 #![forbid(unsafe_code)]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+mod computer_settings;
 mod export_plan;
 mod file_export;
 mod folder;
+mod known_projects;
 mod panes;
 mod pdf_export;
 mod pictures;
+mod preferences;
 mod project_path;
 mod project_place;
 #[path = "../../../scribe-pdf/tests/pdf/reader.rs"]

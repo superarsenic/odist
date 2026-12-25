@@ -1,0 +1,118 @@
+use crate::computer_settings::Computer;
+use scribe_commands::{Command, EDITOR_OPTIONS, MENUS, Menu, MenuItem};
+use scribe_workspace::{LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch};
+use std::collections::BTreeSet;
+
+const ON_AT_FIRST: [Switch; 9] = [
+    Switch::MenuBar,
+    Switch::StatusBar,
+    Switch::LineNumbers,
+    Switch::RelativeLineNumbers,
+    Switch::ParagraphBars,
+    Switch::PanelFollowsCursor,
+    Switch::VimKeyHints,
+    Switch::VimDisplayLines,
+    Switch::WelcomeScreen,
+];
+
+const NOT_PREFERENCES: [&str; 7] = [
+    "view.sidebar.toggle",
+    "view.outline.toggle",
+    "view.pageless.toggle",
+    "view.pageSetup.toggle",
+    "view.distractionFree.toggle",
+    "view.theme.toggle",
+    "view.theme.system",
+];
+
+fn switches_in(menu: &Menu) -> Vec<&'static str> {
+    let entries = menu.items.iter().filter_map(|item| match item {
+        MenuItem::Entry(entry) if entry.is_switch => Some(entry.command),
+        _ => None,
+    });
+    entries.collect()
+}
+
+#[test]
+fn switches_start_as_in_the_cpp_version_and_vim_is_off() {
+    let window = Computer::new().window();
+    for switch in Switch::ALL {
+        let expected = ON_AT_FIRST.contains(&switch);
+        assert_eq!(window.is_on(switch), expected, "{switch:?}");
+    }
+}
+
+#[test]
+fn each_switch_is_kept_by_itself() {
+    let computer = Computer::new();
+    for turned in Switch::ALL {
+        let window = computer.window();
+        let before = Switch::ALL.map(|switch| window.is_on(switch));
+        window.turn(turned, !window.is_on(turned));
+        window.close().unwrap();
+        let window = computer.window();
+        for (switch, was_on) in Switch::ALL.into_iter().zip(before) {
+            let expected = was_on != (switch == turned);
+            assert_eq!(window.is_on(switch), expected, "{turned:?} {switch:?}");
+        }
+    }
+}
+
+#[test]
+fn switches_name_the_commands_that_turn_them() {
+    let commands: Vec<_> = Switch::ALL
+        .into_iter()
+        .filter_map(|switch| Some((switch, switch.command()?)))
+        .collect();
+    for (switch, id) in &commands {
+        assert!(Command::find(id).is_some(), "{id}");
+        assert_eq!(Switch::of_command(id), Some(*switch));
+    }
+    assert_eq!(Switch::of_command("editor.undo"), None);
+    let in_menus: BTreeSet<_> = MENUS
+        .iter()
+        .filter(|menu| ["View", "Tools"].contains(&menu.title))
+        .chain([&EDITOR_OPTIONS])
+        .flat_map(switches_in)
+        .filter(|id| !NOT_PREFERENCES.contains(id))
+        .collect();
+    for id in in_menus {
+        assert!(Switch::of_command(id).is_some(), "{id}");
+    }
+}
+
+#[test]
+fn colours_zoom_and_the_author_are_kept() {
+    let computer = Computer::new();
+    let window = computer.window();
+    assert_eq!(window.light_or_dark(), LightOrDark::System);
+    assert_eq!(window.palette(), None);
+    assert_eq!(window.zoom(), 1.0);
+    assert_eq!(window.author_name(), "");
+    window.set_light_or_dark(LightOrDark::Dark);
+    window.set_palette("nord");
+    window.set_zoom(1.25);
+    window.set_author_name("  Ada \t Lovelace\n");
+    let id = window.author_id();
+    window.close().unwrap();
+    let window = computer.window();
+    assert_eq!(window.light_or_dark(), LightOrDark::Dark);
+    assert_eq!(window.palette().as_deref(), Some("nord"));
+    assert_eq!(window.zoom(), 1.25);
+    assert_eq!(window.author_name(), "Ada Lovelace");
+    assert_eq!(window.author_id(), id);
+}
+
+#[test]
+fn zoom_stays_within_its_limits() {
+    let window = Computer::new().window();
+    for (wanted, expected) in [
+        (0.0, SMALLEST_ZOOM),
+        (99.0, LARGEST_ZOOM),
+        (f64::NAN, 1.0),
+        (f64::INFINITY, LARGEST_ZOOM),
+    ] {
+        window.set_zoom(wanted);
+        assert_eq!(window.zoom(), expected, "{wanted}");
+    }
+}

@@ -1,19 +1,23 @@
 #![forbid(unsafe_code)]
 
 mod chapters;
+mod computer_settings;
 mod contents;
 mod export_plan;
 mod export_text;
 mod file_export;
+mod known_projects;
 mod panes;
 mod panes_json;
 mod pdf_export;
 mod pictures;
+mod preferences;
 mod project_path;
 mod project_place;
 mod sample_project;
 
 pub use chapters::chapters_in;
+pub use computer_settings::{ChangedElsewhere, ComputerSettings, PreferencesNotice};
 pub use contents::{ChapterContents, MissingPicture};
 pub use export_plan::{
     CannotExport, ExportPlan, ExportScope, ExportTarget, FileExport, Format, PdfPlan,
@@ -27,6 +31,7 @@ pub use panes::{
 };
 pub use pdf_export::{PdfExport, PdfExportError, PdfLook, WrittenPdf, export_pdf};
 pub use pictures::decoded;
+pub use preferences::{LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch};
 pub use project_path::ProjectPath;
 pub use project_place::ProjectPlace;
 pub use sample_project::{SampleError, SampleProject, write_sample_project};
