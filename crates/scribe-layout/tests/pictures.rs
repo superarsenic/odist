@@ -582,9 +582,10 @@ fn a_large_picture_in_the_text_stays_within_the_line_and_the_page() {
     let area = in_text(&mut layout, 1, 5);
     assert!(area.height > 300.0);
     assert!(page_holding(&layout, area).is_some());
-    let mut setup = PageSetup::default();
-    setup.landscape = true;
-    layout.set_sheet(Sheet::pages(&setup));
+    layout.set_sheet(Sheet::pages(&PageSetup {
+        landscape: true,
+        ..PageSetup::default()
+    }));
     finish(&mut layout);
     let turned = in_text(&mut layout, 1, 5);
     assert!(turned.height < area.height);
