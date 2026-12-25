@@ -6,4 +6,5 @@ mod file;
 mod fuzzy;
 mod input;
 mod leader;
+mod local;
 mod shortcuts;

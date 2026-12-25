@@ -9,6 +9,7 @@ mod key;
 mod keymap;
 mod leader;
 mod list;
+mod local;
 mod press;
 mod shortcut;
 
@@ -22,5 +23,6 @@ pub use key::{Key, Named};
 pub use keymap::{CannotAssign, Keymap, default_shortcuts};
 pub use leader::{DEFAULT_LEADER, Leader, LeaderStep, spelled};
 pub use list::COMMANDS;
+pub use local::{LOCAL_COMMANDS, LocalCommand, Place};
 pub use press::{KeyPress, Typed};
 pub use shortcut::{MAX_STROKES, Modifiers, NotAKey, Shortcut, Stroke};
