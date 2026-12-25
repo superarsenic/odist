@@ -23,11 +23,6 @@ if ($Display -notin 'wayland', 'x11') {
     throw "Unknown display: $Display (use wayland or x11)"
 }
 
-$image = docker build --quiet --tag scribe-rust-linux --file "$PSScriptRoot/Dockerfile" $root | Select-Object -Last 1
-if ($LASTEXITCODE -ne 0) {
-    throw 'The image could not be built. Is Docker Desktop running?'
-}
-
 $options = @(
     '--rm', '--init',
     '--volume', "${root}:/source:ro",
@@ -68,6 +63,10 @@ try {
             $isWaiting = $true
             Write-Host 'Waiting until another Linux build is finished'
         }
+    }
+    $image = docker build --quiet --tag scribe-rust-linux --file "$PSScriptRoot/Dockerfile" $root | Select-Object -Last 1
+    if ($LASTEXITCODE -ne 0) {
+        throw 'The image could not be built. Is Docker Desktop running?'
     }
     docker run @options $image $Command @Rest
     $result = $LASTEXITCODE
