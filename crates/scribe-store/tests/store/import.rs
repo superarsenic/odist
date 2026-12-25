@@ -15,7 +15,7 @@ use std::sync::Arc;
 const FORMER_VERSIONS: std::ops::RangeInclusive<u32> = 1..=20;
 const LEFT_OPEN: [u32; 2] = [6, 20];
 const HELD_BY_CHILD: &str = "SCRIBE_HELD_BY_CHILD";
-const HELD: &str = "the file is held";
+pub const HELD: &str = "the file is held";
 
 fn former(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -179,7 +179,7 @@ fn the_original_keeps_its_bytes_and_its_time() {
     };
     let before = state();
     let new = folder.file("new.scribe");
-    import_document(&path, &new, &folder.file("work")).unwrap();
+    import_document(&path, &new, &folder.file("work"), None).unwrap();
     assert!(state() == before);
     assert!(!beside(&path, "-shm").exists());
 }
@@ -190,8 +190,9 @@ fn an_imported_file_opens_and_keeps_its_id_time_and_pictures() {
     let statements = "INSERT INTO settings VALUES (x'', 'language', 'fi')";
     let path = changed(&folder, 20, statements);
     let new = folder.file("new.scribe");
-    let left_out = import_document(&path, &new, &folder.file("work")).unwrap();
-    assert_eq!(left_out, []);
+    let imported = import_document(&path, &new, &folder.file("work"), None).unwrap();
+    assert_eq!(imported.left_out, []);
+    assert_eq!(imported.later_text, None);
     let store = DocumentStore::open(&new).unwrap();
     let import = read(&folder, &path).unwrap();
     assert_eq!(parts(store.document()), parts(&import.document));
@@ -222,13 +223,13 @@ fn a_present_file_is_never_replaced() {
             std::fs::write(target, "mine").unwrap();
         }
         let before = std::fs::read(target).unwrap();
-        let refused = import_document(&path, target, &work);
+        let refused = import_document(&path, target, &work, None);
         assert_eq!(refused, Err(StoreError::AlreadyExists));
         assert!(std::fs::read(target).unwrap() == before);
     }
 }
 
-fn hold_as_the_older_program_does(path: &Path) {
+pub fn hold_as_the_older_program_does(path: &Path) {
     let connection = Connection::open(path).unwrap();
     connection
         .execute_batch(
@@ -411,7 +412,13 @@ fn what_cannot_be_read_is_named_and_the_text_stays() {
             false => "Chapter one typed",
         };
         assert_eq!(text, wanted, "{name}");
-        import_document(&path, &folder.file("new.scribe"), &folder.file("work")).unwrap();
+        import_document(
+            &path,
+            &folder.file("new.scribe"),
+            &folder.file("work"),
+            None,
+        )
+        .unwrap();
     }
 }
 

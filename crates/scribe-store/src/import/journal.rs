@@ -26,9 +26,11 @@ fn written_pages(journal: &[u8]) -> Option<usize> {
     if !MAGIC.contains(magic) {
         return None;
     }
+    let holds_frames = !frames.is_empty();
     let frames = frames.chunks(size.checked_add(FRAME_HEADER_LENGTH)?);
     let current = frames.take_while(|frame| frame.get(SALT_IN_FRAME) == Some(salt));
-    Some(current.count())
+    let count = current.count();
+    (count > 0 || !holds_frames).then_some(count)
 }
 
 pub(super) fn holds_more_than(path: &Path, readable_pages: usize) -> io::Result<bool> {

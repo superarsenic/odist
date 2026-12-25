@@ -3,6 +3,7 @@
 
 mod damage;
 mod folder;
+mod former_copies;
 mod history;
 mod import;
 mod import_project;
