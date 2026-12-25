@@ -5,12 +5,37 @@ use gpui::{
     LineLayout, NoopTextSystem, Pixels, PlatformTextSystem, RenderGlyphParams, Result, Size,
     TextRenderingMode, font,
 };
-use scribe_app::start::{FALLBACK_FONT, prepare};
+use scribe_app::start::{FALLBACK_FONT, give_up, prepare, run};
 use std::borrow::Cow;
+use std::process::{Command, ExitCode, Output, Stdio};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 const REGULAR: FontId = FontId(1);
 const BOLD: FontId = FontId(2);
+
+const IS_CHILD: &str = "SCRIBE_START_IS_CHILD";
+const CHILD: &str = "gives_up_as_a_child";
+const PATIENCE: Duration = Duration::from_secs(60);
+const PAUSE_BETWEEN_LOOKS: Duration = Duration::from_millis(20);
+
+fn end_of(program: &mut Command) -> Output {
+    let mut child = program
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let start = Instant::now();
+    while child.try_wait().unwrap().is_none() {
+        if start.elapsed() > PATIENCE {
+            child.kill().unwrap();
+            let output = child.wait_with_output().unwrap();
+            panic!("the program did not end: {output:?}");
+        }
+        std::thread::sleep(PAUSE_BETWEEN_LOOKS);
+    }
+    child.wait_with_output().unwrap()
+}
 
 #[derive(Default)]
 struct ComputerWithoutFonts {
@@ -94,4 +119,40 @@ fn the_interface_has_text_on_a_computer_without_fonts() {
         assert_eq!(fonts.resolve_font(&font(FALLBACK_FONT)), REGULAR);
         assert_eq!(fonts.resolve_font(&font(FALLBACK_FONT).bold()), BOLD);
     });
+}
+
+#[test]
+fn gives_up_as_a_child() {
+    if std::env::var_os(IS_CHILD).is_some() {
+        let end = run(gpui_platform::headless(), |cx| give_up("no paper", cx));
+        assert_eq!(end, ExitCode::FAILURE);
+    }
+}
+
+#[test]
+fn giving_up_before_the_first_window_ends_the_program() {
+    let end = end_of(
+        Command::new(std::env::current_exe().unwrap())
+            .args([CHILD, "--exact", "--nocapture"])
+            .env(IS_CHILD, "yes"),
+    );
+    assert!(end.status.success(), "{end:?}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn the_program_says_that_it_needs_a_desktop_and_ends() {
+    for empty_or_missing in [None, Some("")] {
+        let mut program = Command::new(env!("CARGO_BIN_EXE_scribe-app"));
+        for name in ["WAYLAND_DISPLAY", "DISPLAY"] {
+            match empty_or_missing {
+                Some(empty) => program.env(name, empty),
+                None => program.env_remove(name),
+            };
+        }
+        let end = end_of(&mut program);
+        let said = String::from_utf8_lossy(&end.stderr);
+        assert_eq!(end.status.code(), Some(1), "{end:?}");
+        assert!(said.contains("scribe needs a graphical desktop"), "{said}");
+    }
 }

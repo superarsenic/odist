@@ -10,6 +10,7 @@ use scribe_app::start::run;
 use scribe_app::theme::{PALETTES, Theme};
 use scribe_app::trial::{SampleTable, SampleTarget, table_drawing};
 use std::path::PathBuf;
+use std::process::ExitCode;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -114,12 +115,12 @@ async fn photograph(
     })?
 }
 
-fn main() {
+fn main() -> ExitCode {
     let mut arguments = std::env::args().skip(1);
     let is_dark = arguments.next().is_none_or(|mode| mode != "light");
     let picture = arguments.next().map(PathBuf::from);
     let commands = arguments.collect();
     run(gpui_platform::application(), move |cx| {
         start(is_dark, picture, commands, cx);
-    });
+    })
 }
