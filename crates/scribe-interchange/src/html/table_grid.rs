@@ -1,5 +1,5 @@
-use super::budget::Budget;
 use crate::ImportError;
+use crate::budget::Budget;
 use scribe_core::MAX_TABLE_SPAN;
 
 const MOST_CELLS: usize = 50_000;
@@ -124,7 +124,7 @@ fn fill_gaps(slots: &mut Vec<Slot>, rows: usize, columns: usize) {
 mod tests {
     use super::{Grid, SourceCell};
     use crate::ImportError;
-    use crate::html::budget::Budget;
+    use crate::budget::Budget;
     use proptest::prelude::*;
 
     type Spans = Vec<Vec<(usize, usize)>>;

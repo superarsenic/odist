@@ -1,5 +1,6 @@
 mod asset;
 mod base64;
+mod budget;
 mod error;
 mod export;
 mod file_name;
@@ -8,11 +9,13 @@ mod image_path;
 mod json;
 mod link;
 mod markdown;
+mod paste;
 mod picture;
 mod print_colors;
 mod scene_break;
 
 pub use asset::{Asset, Assets, IMAGE_OBJECT, MAX_ASSET_BYTES, assets_used_by};
+pub use budget::Cancel;
 pub use error::ImportError;
 pub use export::{DEFAULT_IMAGE_FOLDER, to_html, to_markdown, to_plain_text};
 pub use file_name::portable_name;
@@ -23,4 +26,8 @@ pub use image_path::ImagePath;
 pub use json::{Import, JSON_VERSION, MAX_JSON_BYTES, from_json, to_json};
 pub use link::is_external;
 pub use markdown::{MAX_MARKDOWN_BYTES, MarkdownImport, from_markdown};
+pub use paste::{
+    ClipboardContents, MAX_PASTED_TEXT_BYTES, Paste, PasteContent, PasteLook, PasteTarget,
+    read_paste,
+};
 pub use picture::Picture;

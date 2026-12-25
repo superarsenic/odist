@@ -1,7 +1,7 @@
-use super::budget::Budget;
 use super::css::{Declaration, declarations, without_comments};
 use super::tree::Element;
 use crate::ImportError;
+use crate::budget::Budget;
 use std::collections::HashMap;
 
 struct Rule {
@@ -161,7 +161,7 @@ fn block_and_rest(text: &str) -> (&str, &str) {
 #[cfg(test)]
 mod tests {
     use super::{Selector, Sheet};
-    use crate::html::budget::Budget;
+    use crate::budget::Budget;
     use crate::html::tree::Tree;
 
     fn colors_of(sheet: &str, html: &str) -> Vec<String> {

@@ -10,4 +10,5 @@ mod html_import;
 mod json;
 mod legacy;
 mod markdown;
+mod paste;
 mod sample;

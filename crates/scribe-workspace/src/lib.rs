@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod chapter_import;
 mod chapters;
 mod computer_settings;
 mod contents;
@@ -16,6 +17,7 @@ mod project_path;
 mod project_place;
 mod sample_project;
 
+pub use chapter_import::{ChapterNotImported, ImportProblem, ImportedChapter, import_chapter};
 pub use chapters::chapters_in;
 pub use computer_settings::{ChangedElsewhere, ComputerSettings, PreferencesNotice};
 pub use contents::{ChapterContents, MissingPicture};
@@ -30,7 +32,7 @@ pub use panes::{
     SplitDirection,
 };
 pub use pdf_export::{PdfExport, PdfExportError, PdfLook, WrittenPdf, export_pdf};
-pub use pictures::decoded;
+pub use pictures::{ImportedPicture, decoded, imported_picture};
 pub use preferences::{LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch};
 pub use project_path::ProjectPath;
 pub use project_place::ProjectPlace;

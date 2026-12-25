@@ -1,6 +1,6 @@
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
-use scribe_interchange::{Asset, Assets};
+use scribe_interchange::{Asset, Assets, MAX_ASSET_BYTES, Picture};
 use scribe_layout::PictureState;
 use scribe_pdf::Photo;
 use scribe_scene::Bitmap;
@@ -14,22 +14,56 @@ const LONGEST_DRAWN_SIDE: u32 = 2560;
 const LONGEST_SIDE: u32 = 65_535;
 const MOST_MEMORY_TO_DECODE: u64 = 1 << 30;
 const MOST_MEMORY_KEPT: usize = 128 << 20;
+const KEPT_FORMATS: [ImageFormat; 4] = [
+    ImageFormat::Png,
+    ImageFormat::Jpeg,
+    ImageFormat::Gif,
+    ImageFormat::WebP,
+];
+const CONVERTED_FORMATS: [ImageFormat; 3] = [ImageFormat::Bmp, ImageFormat::Ico, ImageFormat::Tiff];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportedPicture {
+    pub asset: Asset,
+    pub picture: Picture,
+}
+
+pub fn imported_picture(bytes: &[u8]) -> Option<ImportedPicture> {
+    if bytes.len() > MAX_ASSET_BYTES {
+        return None;
+    }
+    let (format, image) = shown(bytes)?;
+    let asset = if KEPT_FORMATS.contains(&format) {
+        Asset::image(format.to_mime_type(), bytes)?
+    } else if CONVERTED_FORMATS.contains(&format) {
+        Asset::image(ImageFormat::Png.to_mime_type(), &as_png(&image)?)?
+    } else {
+        return None;
+    };
+    let picture = Picture {
+        asset: asset.id(),
+        pixel_width: image.width(),
+        pixel_height: image.height(),
+        description: String::new(),
+    };
+    let imported = ImportedPicture { asset, picture };
+    Some(imported).filter(|imported| imported.picture.is_valid())
+}
+
+fn as_png(image: &DynamicImage) -> Option<Vec<u8>> {
+    let write = |image: &DynamicImage| {
+        let mut bytes = Cursor::new(Vec::new());
+        image.write_to(&mut bytes, ImageFormat::Png).ok()?;
+        Some(bytes.into_inner())
+    };
+    write(image).or_else(|| write(&image.to_rgba8().into()))
+}
 
 pub fn decoded(asset: &Asset) -> Option<Bitmap> {
-    let reader = ImageReader::new(Cursor::new(&asset.bytes[..]));
-    let mut reader = reader.with_guessed_format().ok()?;
-    let is_known = matches!(
-        reader.format()?,
-        ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::Gif | ImageFormat::WebP
-    );
-    let mut limits = Limits::default();
-    limits.max_image_width = Some(LONGEST_SIDE);
-    limits.max_image_height = Some(LONGEST_SIDE);
-    limits.max_alloc = Some(MOST_MEMORY_TO_DECODE);
-    reader.limits(limits);
-    let mut decoder = reader.into_decoder().ok().filter(|_| is_known)?;
-    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
-    let mut image = DynamicImage::from_decoder(decoder).ok()?;
+    let (format, mut image, orientation) = opened(&asset.bytes)?;
+    if !KEPT_FORMATS.contains(&format) {
+        return None;
+    }
     if image.width().max(image.height()) > LONGEST_DRAWN_SIDE {
         image = image.thumbnail(LONGEST_DRAWN_SIDE, LONGEST_DRAWN_SIDE);
     }
@@ -40,6 +74,30 @@ pub fn decoded(asset: &Asset) -> Option<Bitmap> {
         height: image.height(),
         rgba: image.into_raw(),
     })
+}
+
+fn shown(bytes: &[u8]) -> Option<(ImageFormat, DynamicImage)> {
+    let (format, mut image, orientation) = opened(bytes)?;
+    image.apply_orientation(orientation);
+    Some((format, image))
+}
+
+fn opened(bytes: &[u8]) -> Option<(ImageFormat, DynamicImage, Orientation)> {
+    let reader = ImageReader::new(Cursor::new(bytes));
+    let mut reader = reader.with_guessed_format().ok()?;
+    let format = reader.format()?;
+    if !KEPT_FORMATS.contains(&format) && !CONVERTED_FORMATS.contains(&format) {
+        return None;
+    }
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(LONGEST_SIDE);
+    limits.max_image_height = Some(LONGEST_SIDE);
+    limits.max_alloc = Some(MOST_MEMORY_TO_DECODE);
+    reader.limits(limits);
+    let mut decoder = reader.into_decoder().ok()?;
+    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
+    let image = DynamicImage::from_decoder(decoder).ok()?;
+    Some((format, image, orientation))
 }
 
 struct Kept {

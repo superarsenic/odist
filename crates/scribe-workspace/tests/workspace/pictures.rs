@@ -1,6 +1,6 @@
 use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
 use scribe_interchange::Asset;
-use scribe_workspace::decoded;
+use scribe_workspace::{decoded, imported_picture};
 use std::io::Cursor;
 
 const EXIF_TURNED: [u8; 36] =
@@ -60,4 +60,48 @@ fn photos_are_turned_as_the_camera_says() {
     let photo = written(30, 20, ImageFormat::Jpeg);
     let turned = [&photo[..2], &EXIF_TURNED, &photo[2..]].concat();
     assert_eq!(size_of(&turned), Some((20, 30)));
+}
+
+#[test]
+fn a_picture_keeps_its_bytes_or_becomes_a_png() {
+    for (format, media_type) in [
+        (ImageFormat::Png, "image/png"),
+        (ImageFormat::Jpeg, "image/jpeg"),
+        (ImageFormat::Gif, "image/gif"),
+        (ImageFormat::WebP, "image/webp"),
+    ] {
+        let bytes = written(6, 4, format);
+        let imported = imported_picture(&bytes).unwrap();
+        assert_eq!(imported.asset.media_type, media_type);
+        assert_eq!(imported.asset.bytes[..], bytes);
+        assert_eq!(imported.picture.asset, imported.asset.id());
+        let size = (imported.picture.pixel_width, imported.picture.pixel_height);
+        assert_eq!(size, (6, 4));
+    }
+    for format in [ImageFormat::Bmp, ImageFormat::Ico, ImageFormat::Tiff] {
+        let imported = imported_picture(&written(6, 4, format)).unwrap();
+        assert_eq!(imported.asset.media_type, "image/png", "{format:?}");
+        let shown = decoded(&imported.asset).unwrap();
+        assert_eq!((shown.width, shown.height), (6, 4));
+        assert_eq!(shown.rgba[..4], [10, 200, 30, 255]);
+    }
+}
+
+#[test]
+fn a_picture_has_the_size_it_is_shown_with() {
+    let mut photo = written(30, 20, ImageFormat::Jpeg);
+    photo.splice(2..2, EXIF_TURNED);
+    let picture = imported_picture(&photo).unwrap().picture;
+    assert_eq!((picture.pixel_width, picture.pixel_height), (20, 30));
+    let large = imported_picture(&written(5120, 10, ImageFormat::Png)).unwrap();
+    assert_eq!(large.picture.pixel_width, 5120);
+}
+
+#[test]
+fn damaged_and_unknown_pictures_are_refused() {
+    let whole = written(60, 40, ImageFormat::Png);
+    for bytes in [&whole[..40], b"", b"text", b"<svg/>"] {
+        assert_eq!(imported_picture(bytes), None);
+    }
+    assert_eq!(imported_picture(&written(6, 4, ImageFormat::Qoi)), None);
 }
