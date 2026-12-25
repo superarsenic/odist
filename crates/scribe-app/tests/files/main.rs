@@ -1,6 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
+mod counts;
 mod crash;
+mod find;
 mod gutter;
 mod key_file;
 mod menus;

@@ -20,13 +20,17 @@ use gpui::{
     StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, point, px, size,
 };
 use scribe_commands::{Command, Condition, Focus};
-use scribe_core::{LogEntry, PageSetup, Position, ResolvedStyles, Selection, Transaction};
+use scribe_core::{
+    CharOffset, Id, LogEntry, PageSetup, Position, ResolvedStyles, Selection, Transaction,
+};
 use scribe_layout::{
-    Caret, FrameRequest, LineNumbers, Overlays, Palette, PictureState, RoomBeside,
+    Caret, FrameRequest, LineNumbers, MatchesIn, Overlays, Palette, PictureState, RoomBeside,
 };
 use scribe_render::FramePainter;
 use scribe_scene::{Color, Frame, Point, Rectangle};
+use scribe_search::DocumentSearcher;
 use std::cell::RefCell;
+use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -61,6 +65,8 @@ pub struct EditorView {
     accepted: Option<Accepted>,
     is_caret_shown: bool,
     input_mode: InputMode,
+    matches: Option<Arc<DocumentSearcher>>,
+    covered_above: f32,
     shows_numbers: bool,
     blinking: Option<Task<()>>,
     reader: Reader,
@@ -93,6 +99,8 @@ impl EditorView {
             accepted: None,
             is_caret_shown: true,
             input_mode: InputMode::default(),
+            matches: None,
+            covered_above: 0.0,
             shows_numbers: Gutter::of(cx).shows_numbers,
             blinking: None,
             reader: Reader::new(Places::OF_THIS_SYSTEM),
@@ -164,6 +172,45 @@ impl EditorView {
             self.input_mode = mode;
             self.restart_blinking(cx);
         }
+    }
+
+    pub fn set_matches(
+        &mut self,
+        matches: Option<Arc<DocumentSearcher>>,
+        covered_above: f32,
+        cx: &mut Context<Self>,
+    ) {
+        let are_same = match (&self.matches, &matches) {
+            (Some(shown), Some(wanted)) => Arc::ptr_eq(shown, wanted),
+            (None, None) => true,
+            _ => false,
+        };
+        if !are_same || covered_above != self.covered_above {
+            self.matches = matches;
+            self.covered_above = covered_above;
+            self.keep_room_above();
+            cx.notify();
+        }
+    }
+
+    fn keep_room_above(&mut self) {
+        let height = self.covered_above / self.sight.zoom().scale();
+        self.page.cover_above(height);
+    }
+
+    pub fn matches_in(&self, node: Id) -> Vec<Range<CharOffset>> {
+        let ranges = self.matches.iter().flat_map(|found| found.matches_in(node));
+        ranges.map(|range| range.start..range.end).collect()
+    }
+
+    pub fn commit(&mut self, edit: Transaction, window: &mut Window, cx: &mut Context<Self>) {
+        self.change(window, cx, |page| page.commit_as_given(edit));
+    }
+
+    pub fn scroll_to(&mut self, top: f64, cx: &mut Context<Self>) {
+        self.sight.return_to_ends();
+        self.page.layout_mut().scroll_to(top);
+        cx.notify();
     }
 
     pub fn step<R>(&mut self, cx: &mut Context<Self>, step: impl FnOnce(&mut Page) -> R) -> R {
@@ -269,12 +316,14 @@ impl EditorView {
     fn apply_zoom(&mut self, zoom: Zoom) {
         if self.sight.is_empty() {
             self.sight.set_zoom(zoom);
+            self.keep_room_above();
             return;
         }
         let caret = self.shown_caret();
         let was_caret_shown =
             caret.is_some_and(|caret| self.sight.shows_lines_from(caret.y, caret.bottom()));
         self.sight.set_zoom(zoom);
+        self.keep_room_above();
         self.fit_page();
         if was_caret_shown {
             self.page.show_caret();
@@ -406,7 +455,7 @@ impl EditorView {
         }
     }
 
-    pub(super) fn in_window(&self, area: Rectangle) -> Bounds<Pixels> {
+    pub fn in_window(&self, area: Rectangle) -> Bounds<Pixels> {
         let (origin, scale) = (self.origin(), self.sight.zoom().scale());
         let corner = point(
             px((area.x + origin.x) * scale),
@@ -461,6 +510,7 @@ impl EditorView {
             cx.emit(PictureWanted(asset));
         }
         let theme = Theme::of(cx);
+        let matches_in = |node| self.matches_in(node);
         let request = FrameRequest {
             origin: self.origin(),
             scale: window.scale_factor() * self.sight.zoom().scale(),
@@ -469,7 +519,7 @@ impl EditorView {
                 selection: Some(self.page.selection()),
                 whole_cells: self.input_mode.selects_whole_cells(),
                 caret,
-                matches: None,
+                matches: self.matches.as_ref().map(|_| &matches_in as MatchesIn<'_>),
                 table_guides: false,
             },
         };
@@ -496,7 +546,7 @@ impl EditorView {
         for (node, position) in reading.iter().flat_map(Reading::starts) {
             let view = cx.weak_entity();
             window.on_a11y_action(node, AccessibleAction::ScrollIntoView, move |_, _, cx| {
-                let _ = view.update(cx, |view, cx| view.scroll_to(position, cx));
+                let _ = view.update(cx, |view, cx| view.scroll_to_place(position, cx));
             });
         }
         if reading.as_ref().is_some_and(Reading::is_unfinished) {
@@ -519,7 +569,7 @@ impl EditorView {
         }
     }
 
-    fn scroll_to(&mut self, position: Position, cx: &mut Context<Self>) {
+    fn scroll_to_place(&mut self, position: Position, cx: &mut Context<Self>) {
         self.sight.return_to_ends();
         self.page.layout_mut().reveal(position, 0.0, 0.0);
         cx.notify();

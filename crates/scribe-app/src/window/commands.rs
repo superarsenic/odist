@@ -1,3 +1,4 @@
+use super::search::SearchCommand;
 use scribe_commands::Contents;
 use scribe_workspace::Switch;
 
@@ -26,6 +27,7 @@ pub enum WindowCommand {
     ThemeOfSystem,
     ChoosePalette(&'static str),
     Turn(Switch),
+    Search(SearchCommand),
     OpenMenus,
     Choose(Contents),
     SwitchMoreTools,
@@ -48,7 +50,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 67] = [
+const COMMANDS: [(&str, WindowCommand); 77] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -101,6 +103,43 @@ const COMMANDS: [(&str, WindowCommand); 67] = [
     (
         "view.whitePages.toggle",
         WindowCommand::Turn(Switch::WhitePages),
+    ),
+    ("editor.find", WindowCommand::Search(SearchCommand::Find)),
+    (
+        "editor.replace",
+        WindowCommand::Search(SearchCommand::Replace),
+    ),
+    (
+        "editor.findNext",
+        WindowCommand::Search(SearchCommand::Next),
+    ),
+    (
+        "editor.findPrevious",
+        WindowCommand::Search(SearchCommand::Previous),
+    ),
+    (
+        "editor.find.matchCase",
+        WindowCommand::Search(SearchCommand::SwitchMatchCase),
+    ),
+    (
+        "editor.find.wholeWord",
+        WindowCommand::Search(SearchCommand::SwitchWholeWord),
+    ),
+    (
+        "editor.find.expression",
+        WindowCommand::Search(SearchCommand::SwitchExpression),
+    ),
+    (
+        "editor.find.replaceMatch",
+        WindowCommand::Search(SearchCommand::ReplaceMatch),
+    ),
+    (
+        "editor.find.replaceAll",
+        WindowCommand::Search(SearchCommand::ReplaceAll),
+    ),
+    (
+        "editor.find.close",
+        WindowCommand::Search(SearchCommand::Close),
     ),
     ("editor.vim.toggle", WindowCommand::Turn(Switch::Vim)),
     (

@@ -134,11 +134,11 @@ fn only_lines_wholly_in_view_are_listed() {
             .collect(),
     );
     let mut layout = lay_out_all(&document);
-    let all = layout.whole_lines_in_view(0.0);
+    let all = layout.whole_lines_in_view(0.0, 0.0);
     assert_eq!(all[0], at(&document, 0, 0));
     let first = layout.caret_rectangle(all[0]).unwrap();
     layout.scroll_by(f64::from(first.y + first.height / 2.0));
-    let shown = layout.whole_lines_in_view(0.0);
+    let shown = layout.whole_lines_in_view(0.0, 0.0);
     assert_eq!(shown[0], at(&document, 1, 0));
     for place in &shown {
         let caret = layout.caret_rectangle(*place).unwrap();
@@ -155,7 +155,7 @@ fn only_lines_wholly_in_view_are_listed() {
 fn every_line_of_a_wrapped_paragraph_is_listed_by_its_start() {
     let document = document_of(vec![plain(&"some words ".repeat(40))]);
     let layout = lay_out_all(&document);
-    let shown = layout.whole_lines_in_view(0.0);
+    let shown = layout.whole_lines_in_view(0.0, 0.0);
     assert!(shown.len() > 2);
     assert_eq!(shown[0], at(&document, 0, 0));
     assert!(shown.is_sorted_by_key(|place| place.offset));
@@ -166,8 +166,8 @@ fn room_at_an_edge_is_kept_only_while_there_is_more_to_scroll() {
     const ROOM: f32 = 60.0;
     let lines = (0..60).map(|index| plain(&format!("line {index}")));
     let mut layout = lay_out_all(&document_of(lines.collect()));
-    let near = |layout: &DocumentLayout| layout.whole_lines_in_view(ROOM);
-    let all = layout.whole_lines_in_view(0.0);
+    let near = |layout: &DocumentLayout| layout.whole_lines_in_view(ROOM, ROOM);
+    let all = layout.whole_lines_in_view(0.0, 0.0);
     assert_eq!(near(&layout)[0], all[0]);
     assert!(near(&layout).len() < all.len());
     for distance in [200.0, f64::MAX] {
@@ -179,6 +179,6 @@ fn room_at_an_edge_is_kept_only_while_there_is_more_to_scroll() {
             assert!((layout.top() - top).abs() < f64::EPSILON);
         }
     }
-    let end = layout.whole_lines_in_view(0.0);
+    let end = layout.whole_lines_in_view(0.0, 0.0);
     assert_eq!(near(&layout).last(), end.last());
 }

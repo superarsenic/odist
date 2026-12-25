@@ -1,4 +1,5 @@
 use super::main_window::MainWindow;
+use super::search::is_backward;
 use crate::editor::{EditorCommand, EditorView, InputMode, Page};
 use crate::keys::{CommandHost, Keys};
 use crate::platform::clipboard;
@@ -8,12 +9,11 @@ use scribe_core::{
     Document, DocumentParts, Id, Node, Position, Selection, StyleRef, Text, Transaction,
 };
 use scribe_interchange::to_plain_text;
-use scribe_search::{CharRange, DocumentSearcher, Options, Pattern, SearchError};
+use scribe_search::{CharRange, Options};
 use scribe_vim::{Direction, Engine, Host, Mode, ScreenPlace, SearchQuery};
 use scribe_workspace::Switch;
 use std::sync::Arc;
 
-const FIND: &str = "editor.find";
 const FIRST_PRINTED: char = ' ';
 const CONTROL_NAMES_FROM: u32 = '@' as u32;
 
@@ -21,9 +21,6 @@ const CONTROL_NAMES_FROM: u32 = '@' as u32;
 pub struct Vim {
     engine: Engine,
     message: String,
-    query: SearchQuery,
-    searches_backward: bool,
-    options: Options,
     copied: Option<(String, Document)>,
 }
 
@@ -34,6 +31,10 @@ pub struct VimStatus {
 }
 
 impl Vim {
+    pub fn say(&mut self, message: String) {
+        self.message = message;
+    }
+
     fn input_mode(&self) -> InputMode {
         match self.engine.mode() {
             Mode::Insert => InputMode::Typing,
@@ -230,36 +231,6 @@ impl Lent<'_, '_> {
             settings.turn(switch, is_on);
         }
     }
-
-    fn found(
-        &self,
-        from: Position,
-        backward: bool,
-        count: u32,
-    ) -> Result<Option<Position>, SearchError> {
-        let query = &self.main.vim.query;
-        let mut searcher = DocumentSearcher::default();
-        searcher.set_pattern(Some(Pattern::compile(&query.pattern, query.options)?));
-        searcher.update(self.page().document())?;
-        let first = if backward {
-            searcher.previous(&Selection::at(from))
-        } else {
-            let after = Position::new(from.node, from.offset.0 + 1);
-            searcher.next(&Selection::at(after))
-        };
-        let Some(first) = first else {
-            return Ok(None);
-        };
-        let all = searcher.count();
-        let further = count.saturating_sub(1) as usize % all;
-        let index = if backward {
-            first.index + all - further
-        } else {
-            first.index + further
-        };
-        let found = searcher.match_at(index % all);
-        Ok(found.map(|found| found.selection().anchor))
-    }
 }
 
 impl Host for Lent<'_, '_> {
@@ -356,39 +327,32 @@ impl Host for Lent<'_, '_> {
         Document::from_parts(parts).ok()
     }
 
-    fn open_search(&mut self, _: Direction) {
-        self.run_command(FIND);
+    fn open_search(&mut self, direction: Direction) {
+        self.main
+            .open_jump(is_backward(direction), self.window, self.cx);
     }
 
     fn repeat_search(&mut self, from: Position, reversed: bool, count: u32) -> Option<Position> {
-        let pattern = self.main.vim.query.pattern.clone();
-        if pattern.is_empty() {
-            self.show_message("No previous search");
-            return None;
-        }
-        let backward = self.main.vim.searches_backward != reversed;
-        match self.found(from, backward, count) {
-            Ok(Some(place)) => return Some(place),
-            Ok(None) => self.show_message(&format!("Not found: {pattern}")),
-            Err(error) => self.show_message(&error.to_string()),
-        }
-        None
+        let found = self.main.match_from(from, reversed, count, self.cx);
+        found.map_err(|message| self.main.vim.say(message)).ok()
     }
 
     fn last_search(&self) -> SearchQuery {
-        self.main.vim.query.clone()
+        self.main.search.query()
     }
 
     fn search_options(&self) -> Options {
-        self.main.vim.options
+        self.main.search.chosen_options()
     }
 
     fn set_last_search(&mut self, query: SearchQuery, direction: Direction) {
-        self.main.vim.query = query;
-        self.main.vim.searches_backward = direction == Direction::Backward;
+        let backward = is_backward(direction);
+        self.main.search_once(query, backward, self.window, self.cx);
     }
 
-    fn clear_search_highlight(&mut self) {}
+    fn clear_search_highlight(&mut self) {
+        self.main.clear_highlight(self.cx);
+    }
 
     fn run_command(&mut self, id: &str) -> bool {
         let Some(command) = Command::find(id) else {
@@ -431,7 +395,7 @@ impl Host for Lent<'_, '_> {
 
     fn option(&self, name: &str) -> Option<bool> {
         if name == "ignorecase" {
-            return Some(!self.main.vim.options.match_case);
+            return Some(!self.main.search.chosen_options().match_case);
         }
         let switch = Self::switch_of(name)?;
         Some(self.main.is_shown(switch, self.cx))
@@ -439,7 +403,8 @@ impl Host for Lent<'_, '_> {
 
     fn set_option(&mut self, name: &str, enabled: bool) {
         if name == "ignorecase" {
-            self.main.vim.options.match_case = !enabled;
+            let set = |options: &mut Options| options.match_case = !enabled;
+            self.main.set_search_option(set, self.window, self.cx);
             return;
         }
         let Some(switch) = Self::switch_of(name) else {

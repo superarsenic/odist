@@ -16,7 +16,7 @@ const PATIENCE: Duration = Duration::from_millis(300);
 const TOLERANCE: f32 = 1.0;
 
 impl Shelf {
-    fn feed(&mut self, keys: &str) {
+    pub fn feed(&mut self, keys: &str) {
         for key in keys.chars() {
             match key {
                 '\u{1b}' => self.strike("escape"),
@@ -30,7 +30,7 @@ impl Shelf {
         }
     }
 
-    fn view<R>(
+    pub fn view<R>(
         &mut self,
         act: impl FnOnce(&mut EditorView, &mut gpui::Window, &mut gpui::Context<EditorView>) -> R,
     ) -> R {
@@ -43,7 +43,7 @@ impl Shelf {
         answer
     }
 
-    fn insert(&mut self, text: &str) {
+    pub fn insert(&mut self, text: &str) {
         self.view(|view, window, cx| view.replace_text_in_range(None, text, window, cx));
     }
 
@@ -55,17 +55,17 @@ impl Shelf {
         self.view(|view, window, cx| view.accepts_text_input(window, cx))
     }
 
-    fn selection(&mut self) -> Selection {
+    pub fn selection(&mut self) -> Selection {
         self.view(|view, _, _| view.page().selection())
     }
 
-    fn caret(&mut self) -> (usize, u32) {
+    pub fn caret(&mut self) -> (usize, u32) {
         let caret = self.selection().caret;
         let block = self.view(|view, _, _| view.page().document().block_index(caret.node));
         (block.unwrap(), caret.offset.0)
     }
 
-    fn block(&mut self, index: usize) -> String {
+    pub fn block(&mut self, index: usize) -> String {
         self.view(|view, _, _| {
             let document = view.page().document();
             let node = document.block_at(index).unwrap();
@@ -92,7 +92,7 @@ impl Shelf {
         self.top_and_left_of(caret).0
     }
 
-    fn scrolled(&mut self) -> f64 {
+    pub fn scrolled(&mut self) -> f64 {
         self.view(|view, _, _| view.page().layout().top())
     }
 
@@ -124,7 +124,7 @@ impl Shelf {
     }
 }
 
-fn in_vim(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
+pub fn in_vim(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
     let mut shelf = in_a_chapter(folder, cx);
     shelf.strike(SWITCH);
     shelf.feed("dd");

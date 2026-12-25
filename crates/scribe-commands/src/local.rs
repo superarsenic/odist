@@ -8,6 +8,7 @@ pub enum Place {
     Text,
     BorderEdges,
     BorderLine,
+    FindBar,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +47,14 @@ pub const LOCAL_COMMANDS: &[LocalCommand] = local_commands! {
         "editor.style.choose", "Choose a paragraph style…", [];
         "editor.format.color.choose", "Choose a text colour…", [];
         "editor.format.highlight.choose", "Choose a highlight…", [];
+    }
+    FindBar, Edit, HasChapter {
+        "editor.find.matchCase", "Match case", ["Alt+C"];
+        "editor.find.wholeWord", "Match whole words", ["Alt+W"];
+        "editor.find.expression", "Regular expression", ["Alt+R"];
+        "editor.find.replaceMatch", "Replace this match and go to the next", [];
+        "editor.find.replaceAll", "Replace every match in the chapter", ["Alt+A"];
+        "editor.find.close", "Close the find bar", ["Esc"];
     }
     Text, Navigation, HasChapter {
         "editor.move.left", "Move left", ["Left"];

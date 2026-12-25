@@ -5,6 +5,7 @@ use super::key_hints::KeyHints;
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
+use super::search::Search;
 use super::settings_panel::SettingsPanel;
 use super::sidebar::Sidebar;
 use super::start_screen::{StartEvent, StartScreen};
@@ -82,6 +83,7 @@ pub struct MainWindow {
     pub(super) settings: Option<SettingsPanel>,
     pub(super) side: Sidebar,
     pub(super) vim: Vim,
+    pub(super) search: Search,
     pub(super) key_hints: KeyHints,
     problems: VecDeque<Problem>,
     watched: Option<Watched>,
@@ -141,6 +143,7 @@ impl MainWindow {
             settings: None,
             side: Sidebar::new(cx),
             vim: Vim::default(),
+            search: Search::default(),
             key_hints: KeyHints::default(),
             problems: VecDeque::new(),
             watched: None,
@@ -210,6 +213,7 @@ impl MainWindow {
             self.watched = current.map(|chapter| self.watch(chapter, window, cx));
             self.cover_view(window, cx);
             self.reveal_chapter(cx);
+            self.search_follows_chapter(window, cx);
             self.restart_vim(window, cx);
         }
         self.show_recent(cx);
@@ -249,6 +253,7 @@ impl MainWindow {
                 cx.observe_in(&view, window, |main, view, window, cx| {
                     main.words.update(cx, |words, cx| words.follow(&view, cx));
                     main.settings_follow_text(window, cx);
+                    main.search_follows_text(window, cx);
                     main.vim_follows_text(window, cx);
                 }),
                 cx.subscribe_in(&view, window, |main, _, typed: &TypedOver, window, cx| {
@@ -608,6 +613,7 @@ impl MainWindow {
             WindowCommand::ShowChapters => self.show_palette(CHAPTERS, window, cx),
             WindowCommand::ShowStart => self.show_start(window, cx),
             WindowCommand::EditKeys => self.edit_keys(window, cx),
+            WindowCommand::Search(command) => self.run_search_command(command, window, cx),
             WindowCommand::CreateProject => {
                 self.show_start(window, cx);
                 self.start
@@ -698,6 +704,7 @@ impl MainWindow {
         let chapters = project.chapters().len();
         let can_change_pages = project.can_change_look() && project.current().is_some();
         match (command, needs) {
+            (WindowCommand::Search(command), _) => self.can_search(command, cx),
             (WindowCommand::SwitchPageless, _) => can_change_pages,
             (WindowCommand::SwitchFootnotes, _) => {
                 can_change_pages && !project.page_setup().pageless
@@ -857,6 +864,7 @@ impl MainWindow {
         let setup = project.page_setup();
         match WindowCommand::called(command.id) {
             Some(WindowCommand::Turn(switch)) => self.is_shown(switch, cx),
+            Some(WindowCommand::Search(command)) => self.is_search_option_on(command),
             Some(WindowCommand::SwitchPageless) => setup.pageless,
             Some(WindowCommand::SwitchFootnotes) => setup.note_place == NotePlace::FootOfPage,
             Some(WindowCommand::ChoosePalette(id)) => {
@@ -947,6 +955,8 @@ impl CommandHost for MainWindow {
             Focus::Dialog
         } else if self.is_text_focused(window, cx) {
             Focus::Document
+        } else if self.is_find_bar_focused(window, cx) {
+            Focus::FindBar
         } else if is_in_text_field(window) {
             Focus::TextField
         } else {
@@ -1042,6 +1052,7 @@ impl Render for MainWindow {
             .child(messages)
             .children(self.sidebar(side_width, cx))
             .children(self.settings_panel(cx))
+            .children(self.find_bar(window, cx))
             .children(self.key_hints(window, cx));
         div()
             .id("window")

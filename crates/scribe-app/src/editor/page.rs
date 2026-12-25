@@ -34,6 +34,7 @@ pub struct Page {
     outline: Outline,
     is_caret_wanted: bool,
     unfollowed: Vec<Arc<Transaction>>,
+    covered_above: f32,
     pub(super) stepping: Stepping,
 }
 
@@ -91,6 +92,7 @@ impl Page {
             selection: Selection::at(start),
             is_caret_wanted: false,
             unfollowed: Vec::new(),
+            covered_above: 0.0,
             stepping: Stepping::default(),
             wished_x: None,
             pending_marks: None,
@@ -586,12 +588,17 @@ impl Page {
     pub fn show_caret(&mut self) {
         self.is_caret_wanted = true;
         let caret = self.selection.caret;
-        self.layout
-            .reveal(caret, ROOM_AROUND_CARET, ROOM_AROUND_CARET);
+        let above = self.covered_above + ROOM_AROUND_CARET;
+        self.layout.reveal(caret, above, ROOM_AROUND_CARET);
+    }
+
+    pub fn cover_above(&mut self, height: f32) {
+        self.covered_above = height;
     }
 
     pub fn lines_in_reach(&self) -> Vec<Position> {
-        self.layout.whole_lines_in_view(ROOM_AROUND_CARET)
+        let above = self.covered_above + ROOM_AROUND_CARET;
+        self.layout.whole_lines_in_view(above, ROOM_AROUND_CARET)
     }
 
     pub fn input_text(&self) -> InputText {

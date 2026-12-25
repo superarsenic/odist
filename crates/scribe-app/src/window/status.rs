@@ -1,13 +1,14 @@
 use super::commands::WindowCommand;
 use super::main_window::MainWindow;
 use super::vim::VimStatus;
+use super::word_count::CountText;
 use crate::editor::Zoom;
 use crate::files::{Chapter, SaveState};
 use crate::keys::Keys;
 use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
-    MouseButton, ParentElement, Role, StatefulInteractiveElement, Styled, div, px, svg,
+    MouseButton, ParentElement, Role, Stateful, StatefulInteractiveElement, Styled, div, px, svg,
 };
 use gpui_component::tooltip::Tooltip;
 use scribe_commands::Command;
@@ -21,14 +22,13 @@ const DISABLED_OPACITY: f32 = 0.4;
 
 pub fn status_bar(
     chapter: &Entity<Chapter>,
-    words: Option<String>,
+    words: Option<CountText>,
     vim: Option<VimStatus>,
     cx: &mut Context<MainWindow>,
 ) -> impl IntoElement + use<> {
     let theme = Theme::of(cx);
     let has_pages = chapter.read(cx).view().read(cx).page().paper().is_some();
     let state = state_text(&chapter.read(cx).state());
-    let words = words.unwrap_or_default();
     div()
         .id("status-bar")
         .role(Role::Group)
@@ -50,7 +50,7 @@ pub fn status_bar(
                 .items_center()
                 .gap(px(10.0))
                 .children(vim.into_iter().flat_map(|vim| vim_part(vim, cx)))
-                .child(label("words", words)),
+                .children(words.map(counts)),
         )
         .child(zoom_controls(has_pages, cx))
         .child(
@@ -83,6 +83,24 @@ fn vim_part(vim: VimStatus, cx: &App) -> Vec<AnyElement> {
             .into_any_element()
     });
     [mode.into_any_element()].into_iter().chain(text).collect()
+}
+
+fn counts(words: CountText) -> impl IntoElement {
+    let details = words.details;
+    let described = format!("{}. {}", words.summary, details.join(". "));
+    label("words", words.summary)
+        .aria_label(described)
+        .tooltip(move |window, cx| shown_details(details.clone()).build(window, cx))
+}
+
+fn shown_details(details: Vec<String>) -> Tooltip {
+    Tooltip::element(move |_, _| {
+        let lines = details.iter().cloned().map(|line| {
+            let selector = line.clone();
+            div().debug_selector(move || selector).child(line)
+        });
+        div().flex().flex_col().children(lines)
+    })
 }
 
 fn side() -> Div {
@@ -184,7 +202,7 @@ fn control(
         .into_any_element()
 }
 
-fn label(id: &'static str, text: String) -> impl IntoElement {
+fn label(id: &'static str, text: String) -> Stateful<Div> {
     let selector = text.clone();
     div()
         .id(id)

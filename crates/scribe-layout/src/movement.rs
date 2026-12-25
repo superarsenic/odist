@@ -107,11 +107,11 @@ impl DocumentLayout {
         })
     }
 
-    pub fn whole_lines_in_view(&self, room: f32) -> Vec<Position> {
-        let (above, below) = (self.top(), self.furthest_top() - self.top());
-        let room = |left_to_scroll: f64| f64::from(room).min(left_to_scroll.max(0.0));
-        let top = self.top() + room(above);
-        let bottom = self.top() + self.view_height() - room(below);
+    pub fn whole_lines_in_view(&self, above: f32, below: f32) -> Vec<Position> {
+        let room = |wanted: f32, left: f64| f64::from(wanted).min(left.max(0.0));
+        let top = self.top() + room(above, self.top());
+        let bottom =
+            self.top() + self.view_height() - room(below, self.furthest_top() - self.top());
         let pieces = self.things_in_view().own.pieces;
         let shown = self.shown(&pieces);
         let lines = shown.iter().flat_map(|shown| {

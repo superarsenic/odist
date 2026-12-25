@@ -16,6 +16,12 @@ struct Counted {
 
 type Counts = (TextCounts, Option<TextCounts>);
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CountText {
+    pub summary: String,
+    pub details: Vec<String>,
+}
+
 #[derive(Default)]
 pub struct WordCount {
     counter: TextCounter,
@@ -70,17 +76,34 @@ impl WordCount {
         }));
     }
 
-    pub fn text(&self) -> Option<String> {
-        let (all, selected) = self.shown?;
-        Some(match selected {
-            Some(selected) => format!(
-                "{} of {} words",
-                grouped(selected.words),
-                grouped(all.words)
-            ),
-            None if all.words == 1 => "1 word".into(),
-            None => format!("{} words", grouped(all.words)),
+    pub fn text(&self) -> Option<CountText> {
+        self.shown.map(|(all, selected)| CountText {
+            summary: summary(all, selected),
+            details: details(all, selected),
         })
+    }
+}
+
+fn details(all: TextCounts, selected: Option<TextCounts>) -> Vec<String> {
+    let counts = selected.unwrap_or(all);
+    let heading = selected.map(|_| "Selected text".to_owned());
+    let lines = [
+        format!("Words: {}", grouped(counts.words)),
+        format!("Characters: {}", grouped(counts.characters)),
+        format!("Paragraphs: {}", grouped(counts.paragraphs)),
+    ];
+    heading.into_iter().chain(lines).collect()
+}
+
+fn summary(all: TextCounts, selected: Option<TextCounts>) -> String {
+    match selected {
+        Some(selected) => format!(
+            "{} of {} words",
+            grouped(selected.words),
+            grouped(all.words)
+        ),
+        None if all.words == 1 => "1 word".into(),
+        None => format!("{} words", grouped(all.words)),
     }
 }
 
