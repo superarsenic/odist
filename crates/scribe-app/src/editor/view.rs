@@ -1,8 +1,9 @@
-use super::commands::{EDITOR_CONTEXT, command_called};
+use super::commands::EditorCommand;
 use super::layout_pool::LayoutPool;
 use super::page::Page;
 use super::reading::{OnScreen, Places, Reader, Reading};
 use crate::commands::Run;
+use crate::keys::CommandHost;
 use crate::theme::Theme;
 use gpui::accesskit::{ActionData, TextSelection};
 use gpui::{
@@ -11,6 +12,7 @@ use gpui::{
     MouseUpEvent, ParentElement, Pixels, Render, Rgba, Role, ScrollEvent,
     StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, point, px, size,
 };
+use scribe_commands::{Command, Focus};
 use scribe_core::{ApplyError, Position, Selection};
 use scribe_layout::{Caret, CaretShape, FrameRequest, Overlays, Palette};
 use scribe_render::FramePainter;
@@ -284,7 +286,7 @@ impl EditorView {
     }
 
     fn run(&mut self, action: &Run, window: &mut Window, cx: &mut Context<Self>) {
-        match command_called(&action.command) {
+        match EditorCommand::called(&action.command) {
             Some(command) => self.change(window, cx, |page| page.run(command)),
             None => cx.propagate(),
         }
@@ -378,6 +380,31 @@ fn palette(theme: &Theme) -> Palette {
     }
 }
 
+impl CommandHost for EditorView {
+    fn key_focus(&self, window: &Window, _: &App) -> Focus {
+        if self.focus.is_focused(window) {
+            Focus::Document
+        } else {
+            Focus::Dialog
+        }
+    }
+
+    fn can_run(&self, command: &Command, _: &App) -> bool {
+        EditorCommand::called(command.id).is_some() && self.page.meets(command.needs)
+    }
+
+    fn run_command(
+        &mut self,
+        command: &'static Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(command) = EditorCommand::called(command.id) {
+            self.change(window, cx, |page| page.run(command));
+        }
+    }
+}
+
 impl Focusable for EditorView {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
@@ -411,7 +438,6 @@ impl Render for EditorView {
                     reading.describe(*on_screen, tree);
                 }
             })
-            .key_context(EDITOR_CONTEXT)
             .track_focus(&self.focus)
             .size_full()
             .overflow_hidden()

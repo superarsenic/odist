@@ -25,3 +25,4 @@ pub use fonts::{DrawnFont, WhyDrawn};
 pub use outline::Bookmark;
 pub use page::{Link, LinkTarget, Page, PageSize, Photo, Place};
 pub use print_colors::{PRINTED_LINES, PRINTED_PAGE, PRINTED_TEXT};
+pub use saving::replace;

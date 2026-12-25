@@ -1,6 +1,6 @@
 use crate::assets::Assets;
 use crate::borders;
-use crate::editor;
+use crate::keys;
 use crate::theme::{PALETTES, Theme};
 use gpui::{App, Application, Result, Window};
 use std::borrow::Cow;
@@ -27,8 +27,8 @@ pub fn prepare(cx: &mut App) -> Result<()> {
     cx.text_system().add_fonts(files.into())?;
     gpui_component::init(cx);
     Theme::new(&PALETTES[0], true).apply(cx);
-    borders::bind_keys(cx);
-    editor::bind_keys(cx);
+    keys::prepare(cx);
+    borders::bind_keys(cx)?;
     Ok(())
 }
 
