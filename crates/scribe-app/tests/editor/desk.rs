@@ -8,7 +8,7 @@ use scribe_app::keys::Keyboard;
 use scribe_app::platform::{Clipboard, clipboard, use_clipboard};
 use scribe_app::start::prepare;
 use scribe_core::{
-    Document, DocumentParts, Id, Look, Marks, Node, Position, Selection, StyleRef, Text,
+    Document, DocumentParts, Id, Look, Marks, Node, PageSetup, Position, Selection, StyleRef, Text,
 };
 use scribe_text::Typesetter;
 use std::cell::RefCell;
@@ -31,11 +31,26 @@ impl Desk {
     }
 
     pub fn of_nodes(nodes: Vec<Node>, cx: &mut TestAppContext) -> Self {
+        Self::laid_out(
+            nodes,
+            &PageSetup {
+                pageless: true,
+                ..PageSetup::default()
+            },
+            cx,
+        )
+    }
+
+    pub fn on_pages(nodes: Vec<Node>, cx: &mut TestAppContext) -> Self {
+        Self::laid_out(nodes, &PageSetup::default(), cx)
+    }
+
+    fn laid_out(nodes: Vec<Node>, setup: &PageSetup, cx: &mut TestAppContext) -> Self {
         cx.update(prepare).unwrap();
         cx.update(|cx| use_clipboard(MemoryClipboard::default(), cx));
         let parts = DocumentParts::in_order(Id::generate(), nodes);
         let document = Document::from_parts(parts).unwrap();
-        let page = Page::new(document, Typesetter::with_bundled_fonts());
+        let page = Page::new(document, Typesetter::with_bundled_fonts()).on_paper(setup);
         let window = cx.open_window(size(px(800.0), px(600.0)), |window, cx| {
             EditorView::new(page, window, cx)
         });

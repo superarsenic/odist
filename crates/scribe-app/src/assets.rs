@@ -1,7 +1,7 @@
 use gpui::{AssetSource, Result, SharedString};
 use std::borrow::Cow;
 
-const FILES: [(&str, &[u8]); 8] = [
+const FILES: [(&str, &[u8]); 9] = [
     (
         "icons/check.svg",
         include_bytes!("../assets/icons/check.svg"),
@@ -9,6 +9,10 @@ const FILES: [(&str, &[u8]); 8] = [
     (
         "icons/chevron-down.svg",
         include_bytes!("../assets/icons/chevron-down.svg"),
+    ),
+    (
+        "icons/fit-width.svg",
+        include_bytes!("../assets/icons/fit-width.svg"),
     ),
     (
         "icons/minus.svg",

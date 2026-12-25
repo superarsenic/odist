@@ -1,21 +1,32 @@
-use super::word_count::WordCount;
+use super::commands::WindowCommand;
+use super::main_window::MainWindow;
+use crate::editor::Zoom;
 use crate::files::{Chapter, SaveState};
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::keys::Keys;
+use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
-    App, Entity, InteractiveElement, IntoElement, ParentElement, Role, StatefulInteractiveElement,
-    Styled, div, px,
+    AnyElement, App, ClickEvent, Context, Div, Entity, InteractiveElement, IntoElement,
+    MouseButton, ParentElement, Role, StatefulInteractiveElement, Styled, div, px, svg,
 };
+use gpui_component::tooltip::Tooltip;
+use scribe_commands::Command;
+use scribe_workspace::{LARGEST_ZOOM, SMALLEST_ZOOM};
 
 const HEIGHT: f32 = 28.0;
+const CONTROL_SIZE: f32 = 22.0;
+const PERCENTAGE_WIDTH: f32 = 38.0;
+const ICON_SIZE: f32 = 14.0;
+const DISABLED_OPACITY: f32 = 0.4;
 
 pub fn status_bar(
     chapter: &Entity<Chapter>,
-    words: &WordCount,
-    cx: &App,
+    words: Option<String>,
+    cx: &mut Context<MainWindow>,
 ) -> impl IntoElement + use<> {
     let theme = Theme::of(cx);
+    let has_pages = chapter.read(cx).view().read(cx).page().paper().is_some();
     let state = state_text(&chapter.read(cx).state());
-    let words = words.text().unwrap_or_default();
+    let words = words.unwrap_or_default();
     div()
         .id("status-bar")
         .role(Role::Group)
@@ -25,15 +36,119 @@ pub fn status_bar(
         .px(px(12.0))
         .flex()
         .items_center()
-        .justify_between()
         .gap(px(12.0))
         .border_t_1()
         .border_color(theme.border)
         .bg(theme.surface)
         .text_size(SMALL_FONT_SIZE)
         .text_color(theme.muted)
-        .child(label("words", words))
-        .child(label("save-state", state.to_owned()))
+        .child(side().child(label("words", words)))
+        .child(zoom_controls(has_pages, cx))
+        .child(
+            side()
+                .flex()
+                .justify_end()
+                .child(label("save-state", state.to_owned())),
+        )
+}
+
+fn side() -> Div {
+    div().flex_1().min_w_0().truncate()
+}
+
+fn zoom_controls(has_pages: bool, cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
+    let zoom = Zoom::of(cx).0;
+    let percentage = format!("{:.0}%", zoom * 100.0);
+    let shown = percentage.clone();
+    let steps = [
+        control(
+            "view.zoomOut",
+            WindowCommand::ZoomOut,
+            zoom > SMALLEST_ZOOM,
+            icon("icons/minus.svg", cx),
+            cx,
+        ),
+        control(
+            "view.zoomReset",
+            WindowCommand::ActualSize,
+            true,
+            div()
+                .debug_selector(move || shown)
+                .w(px(PERCENTAGE_WIDTH))
+                .text_center()
+                .child(percentage)
+                .into_any_element(),
+            cx,
+        ),
+        control(
+            "view.zoomIn",
+            WindowCommand::ZoomIn,
+            zoom < LARGEST_ZOOM,
+            icon("icons/plus.svg", cx),
+            cx,
+        ),
+    ];
+    let fit = has_pages.then(|| {
+        control(
+            "view.zoomFitWidth",
+            WindowCommand::FitWidth,
+            true,
+            icon("icons/fit-width.svg", cx),
+            cx,
+        )
+    });
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .children(steps)
+        .children(fit)
+}
+
+fn icon(path: &'static str, cx: &App) -> AnyElement {
+    svg()
+        .path(path)
+        .size(px(ICON_SIZE))
+        .text_color(Theme::of(cx).muted)
+        .into_any_element()
+}
+
+fn control(
+    id: &'static str,
+    command: WindowCommand,
+    is_enabled: bool,
+    content: AnyElement,
+    cx: &mut Context<MainWindow>,
+) -> AnyElement {
+    let theme = Theme::of(cx);
+    let title = Command::find(id).map_or(id, |command| command.title);
+    let keys = cx.global::<Keys>().keymap.keys_of(id, false);
+    let described = format!("{title}  {keys}").trim_end().to_owned();
+    let button = div()
+        .id(id)
+        .debug_selector(move || id.into())
+        .role(Role::Button)
+        .aria_label(title)
+        .aria_keyshortcuts(keys)
+        .h(px(CONTROL_SIZE))
+        .min_w(px(CONTROL_SIZE))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(RADIUS)
+        .child(content)
+        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default());
+    if !is_enabled {
+        return button.opacity(DISABLED_OPACITY).into_any_element();
+    }
+    button
+        .hover(|style| style.bg(theme.hover))
+        .active(|style| style.bg(theme.pressed))
+        .tooltip(move |window, cx| Tooltip::new(described.clone()).build(window, cx))
+        .on_click(cx.listener(move |main, _: &ClickEvent, window, cx| {
+            main.run_in_window(command, window, cx);
+        }))
+        .into_any_element()
 }
 
 fn label(id: &'static str, text: String) -> impl IntoElement {

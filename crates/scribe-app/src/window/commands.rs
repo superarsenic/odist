@@ -23,11 +23,16 @@ pub enum WindowCommand {
     SwitchPageless,
     SwitchFootnotes,
     ResetPageSetup,
+    ZoomIn,
+    ZoomOut,
+    ActualSize,
+    FitWidth,
+    CentrePages,
     Minimize,
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 33] = [
+const COMMANDS: [(&str, WindowCommand); 38] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -62,6 +67,11 @@ const COMMANDS: [(&str, WindowCommand); 33] = [
         WindowCommand::SwitchFootnotes,
     ),
     ("view.pageSetup.reset", WindowCommand::ResetPageSetup),
+    ("view.zoomIn", WindowCommand::ZoomIn),
+    ("view.zoomOut", WindowCommand::ZoomOut),
+    ("view.zoomReset", WindowCommand::ActualSize),
+    ("view.zoomFitWidth", WindowCommand::FitWidth),
+    ("view.centerPages", WindowCommand::CentrePages),
     ("window.minimize", WindowCommand::Minimize),
     ("window.toggleMaximized", WindowCommand::Maximize),
 ];

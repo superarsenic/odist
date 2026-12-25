@@ -1,6 +1,8 @@
 use crate::computer_settings::Computer;
 use scribe_commands::{Command, EDITOR_OPTIONS, MENUS, Menu, MenuItem};
-use scribe_workspace::{LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch};
+use scribe_workspace::{
+    LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
+};
 use std::collections::BTreeSet;
 
 const ON_AT_FIRST: [Switch; 9] = [
@@ -115,5 +117,23 @@ fn zoom_stays_within_its_limits() {
     ] {
         window.set_zoom(wanted);
         assert_eq!(window.zoom(), expected, "{wanted}");
+    }
+}
+
+#[test]
+fn zoom_moves_in_steps_also_from_between_them() {
+    let ups = [(1.0, 1.1), (0.93, 1.0), (1.1, 1.25), (3.0, 4.0), (4.0, 4.0)];
+    let downs = [
+        (1.0, 0.9),
+        (0.93, 0.9),
+        (1.25, 1.1),
+        (0.33, 0.25),
+        (0.25, 0.25),
+    ];
+    for (from, to) in ups {
+        assert_eq!(larger_zoom(from), to, "{from}");
+    }
+    for (from, to) in downs {
+        assert_eq!(smaller_zoom(from), to, "{from}");
     }
 }

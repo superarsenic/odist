@@ -6,7 +6,7 @@ use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offe
 use super::start_screen::{StartEvent, StartScreen};
 use super::status::status_bar;
 use super::word_count::WordCount;
-use crate::editor::{EditorView, Notice};
+use crate::editor::{EditorView, Notice, Zoom, ZoomStep};
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
@@ -20,7 +20,9 @@ use gpui_component::TitleBar;
 use scribe_commands::{COMMANDS as KNOWN_COMMANDS, Command, Condition, Focus, LocalCommand, Place};
 use scribe_core::Position;
 use scribe_core::{NotePlace, PageSetup};
-use scribe_workspace::{LightOrDark, Switch};
+use scribe_workspace::{
+    LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
+};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 
@@ -51,7 +53,7 @@ impl Dialog {
 
 struct Watched {
     chapter: Entity<Chapter>,
-    _changes: [Subscription; 2],
+    _changes: [Subscription; 3],
 }
 
 pub struct MainWindow {
@@ -165,7 +167,7 @@ impl MainWindow {
         let is_other = self.watched.as_ref().map(|watched| &watched.chapter) != current.as_ref();
         if is_other {
             self.is_start_wanted &= current.is_none();
-            self.watched = current.map(|chapter| self.watch(chapter, cx));
+            self.watched = current.map(|chapter| self.watch(chapter, window, cx));
         }
         self.show_recent(cx);
         let is_covered = self.dialog.is_some() || self.is_start_shown(cx);
@@ -189,7 +191,12 @@ impl MainWindow {
             .update(cx, |start, cx| start.show(&recent, at_start, cx));
     }
 
-    fn watch(&self, chapter: Entity<Chapter>, cx: &mut Context<Self>) -> Watched {
+    fn watch(
+        &self,
+        chapter: Entity<Chapter>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Watched {
         let view = chapter.read(cx).view().clone();
         self.words.update(cx, |words, cx| words.follow(&view, cx));
         Watched {
@@ -201,6 +208,9 @@ impl MainWindow {
                 cx.subscribe(&view, |main, _, notice: &Notice, cx| {
                     let text = notice.text();
                     main.messages.update(cx, |bar, cx| bar.show(text, cx));
+                }),
+                cx.subscribe_in(&view, window, |main, _, step: &ZoomStep, window, cx| {
+                    main.step_zoom(*step, window, cx);
                 }),
             ],
         }
@@ -233,7 +243,10 @@ impl MainWindow {
             }
             ProjectEvent::Entered => self.leave_start(window, cx),
             ProjectEvent::Named(path) => self.ask_for_name(path.clone(), window, cx),
-            ProjectEvent::SettingsReady | ProjectEvent::SettingsChanged => self.wear_theme(cx),
+            ProjectEvent::SettingsReady | ProjectEvent::SettingsChanged => {
+                self.wear_theme(cx);
+                self.wear_zoom(window, cx);
+            }
             ProjectEvent::Finished => {
                 self.is_finished = true;
                 window.remove_window();
@@ -248,6 +261,36 @@ impl MainWindow {
             theme.apply(cx);
         }
         cx.notify();
+    }
+
+    fn wear_zoom(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(zoom) = self.project.read(cx).settings().map(|kept| kept.zoom()) {
+            self.show_zoom(Zoom(zoom), window, cx);
+        }
+    }
+
+    fn show_zoom(&self, zoom: Zoom, window: &mut Window, cx: &mut Context<Self>) {
+        cx.set_global(zoom);
+        if let Some(view) = self.view(cx) {
+            view.update(cx, |view, cx| view.set_zoom(zoom, window, cx));
+        }
+        cx.notify();
+    }
+
+    fn choose_zoom(&self, zoom: f64, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(settings) = self.project.read(cx).settings() {
+            settings.set_zoom(zoom);
+        }
+        self.show_zoom(Zoom(zoom), window, cx);
+    }
+
+    fn step_zoom(&self, step: ZoomStep, window: &mut Window, cx: &mut Context<Self>) {
+        let zoom = Zoom::of(cx).0;
+        let next = match step {
+            ZoomStep::In => larger_zoom(zoom),
+            ZoomStep::Out => smaller_zoom(zoom),
+        };
+        self.choose_zoom(next, window, cx);
     }
 
     fn show_next_problem(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -449,7 +492,7 @@ impl MainWindow {
         }
     }
 
-    fn run_in_window(
+    pub(super) fn run_in_window(
         &mut self,
         command: WindowCommand,
         window: &mut Window,
@@ -489,6 +532,20 @@ impl MainWindow {
                 }
                 cx.notify();
             }
+            WindowCommand::ZoomIn => self.step_zoom(ZoomStep::In, window, cx),
+            WindowCommand::ZoomOut => self.step_zoom(ZoomStep::Out, window, cx),
+            WindowCommand::ActualSize => self.choose_zoom(1.0, window, cx),
+            WindowCommand::FitWidth => {
+                if let Some(view) = self.view(cx) {
+                    let zoom = view.update(cx, |view, cx| view.fit_width_or_go_back(window, cx));
+                    self.choose_zoom(zoom.0, window, cx);
+                }
+            }
+            WindowCommand::CentrePages => {
+                if let Some(view) = self.view(cx) {
+                    view.update(cx, |view, cx| view.centre_pages(window, cx));
+                }
+            }
             WindowCommand::Minimize => window.minimize_window(),
             WindowCommand::Maximize => window.zoom_window(),
             _ => self.project.update(cx, |project, cx| {
@@ -518,6 +575,11 @@ impl MainWindow {
             }
             (WindowCommand::NewChapter, _) => project.folder().is_some(),
             (WindowCommand::Chapter(number), _) => number < chapters,
+            (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
+            (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
+            (_, Condition::HasPages) => {
+                project.current().is_some() && !project.page_setup().pageless
+            }
             (_, Condition::HasChapter) => project.current().is_some(),
             (_, Condition::HasChapters) => chapters > 0,
             _ => true,
@@ -577,14 +639,14 @@ impl MainWindow {
         }
     }
 
-    fn status(&self, cx: &App) -> Option<AnyElement> {
+    fn status(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let project = self.project.read(cx);
         let is_wanted = project
             .settings()
             .is_none_or(|settings| settings.is_on(Switch::StatusBar));
-        let chapter = project.current().filter(|_| is_wanted)?;
-        (!self.is_start_shown(cx))
-            .then(|| status_bar(chapter, self.words.read(cx), cx).into_any_element())
+        let chapter = project.current().filter(|_| is_wanted)?.clone();
+        let words = self.words.read(cx).text();
+        (!self.is_start_shown(cx)).then(|| status_bar(&chapter, words, cx).into_any_element())
     }
 }
 

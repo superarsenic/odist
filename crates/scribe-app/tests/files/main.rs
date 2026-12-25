@@ -7,3 +7,4 @@ mod shelf;
 mod trouble;
 mod window;
 mod writing;
+mod zoom;

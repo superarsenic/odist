@@ -7,3 +7,4 @@ mod mouse;
 mod moving;
 mod text_input;
 mod writing;
+mod zoom;

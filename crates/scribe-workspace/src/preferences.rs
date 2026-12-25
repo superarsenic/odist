@@ -6,11 +6,44 @@ pub const SMALLEST_ZOOM: f64 = 0.25;
 pub const LARGEST_ZOOM: f64 = 4.0;
 
 const USUAL_ZOOM: f64 = 1.0;
+const ZOOM_STEPS: [f64; 16] = [
+    SMALLEST_ZOOM,
+    0.33,
+    0.5,
+    0.67,
+    0.75,
+    0.8,
+    0.9,
+    USUAL_ZOOM,
+    1.1,
+    1.25,
+    1.5,
+    1.75,
+    2.0,
+    2.5,
+    3.0,
+    LARGEST_ZOOM,
+];
+const ON_A_STEP: f64 = 0.005;
 const ZOOM: &str = "editor/zoom";
 const LIGHT_OR_DARK: &str = "interface/colorScheme";
 const PALETTE: &str = "interface/palette";
 const AUTHOR_NAME: &str = "author/name";
 const AUTHOR_ID: &str = "author/agentId";
+
+pub fn larger_zoom(zoom: f64) -> f64 {
+    let mut steps = ZOOM_STEPS.into_iter();
+    steps
+        .find(|step| *step > zoom + ON_A_STEP)
+        .unwrap_or(LARGEST_ZOOM)
+}
+
+pub fn smaller_zoom(zoom: f64) -> f64 {
+    let mut steps = ZOOM_STEPS.into_iter().rev();
+    steps
+        .find(|step| *step < zoom - ON_A_STEP)
+        .unwrap_or(SMALLEST_ZOOM)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Switch {

@@ -32,6 +32,7 @@ pub struct Page {
     wished_x: Option<f32>,
     pending_marks: Option<Marks>,
     outline: Outline,
+    is_caret_wanted: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,6 +87,7 @@ impl Page {
             styles,
             paper: None,
             selection: Selection::at(start),
+            is_caret_wanted: false,
             wished_x: None,
             pending_marks: None,
         }
@@ -168,6 +170,10 @@ impl Page {
 
     pub fn paper(&self) -> Option<&Paper> {
         self.paper.as_ref()
+    }
+
+    pub fn set_gap_between_pages(&mut self, gap: f32) {
+        self.paper = self.paper.map(|paper| paper.with_gap_between_pages(gap));
     }
 
     pub fn fit(&mut self, width: f32, height: f32) {
@@ -572,7 +578,12 @@ impl Page {
             .unwrap_or(self.selection)
     }
 
-    fn show_caret(&mut self) {
+    pub fn take_wish_to_show_caret(&mut self) -> bool {
+        std::mem::take(&mut self.is_caret_wanted)
+    }
+
+    pub fn show_caret(&mut self) {
+        self.is_caret_wanted = true;
         let caret = self.selection.caret;
         self.layout
             .reveal(caret, ROOM_AROUND_CARET, ROOM_AROUND_CARET);

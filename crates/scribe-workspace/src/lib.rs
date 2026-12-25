@@ -33,7 +33,9 @@ pub use panes::{
 };
 pub use pdf_export::{PdfExport, PdfExportError, PdfLook, WrittenPdf, export_pdf};
 pub use pictures::{ImportedPicture, decoded, imported_picture};
-pub use preferences::{LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch};
+pub use preferences::{
+    LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
+};
 pub use project_path::ProjectPath;
 pub use project_place::ProjectPlace;
 pub use sample_project::{SampleError, SampleProject, write_sample_project};

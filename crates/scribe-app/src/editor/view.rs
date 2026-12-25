@@ -1,10 +1,11 @@
 use super::commands::EditorCommand;
 use super::layout_pool::LayoutPool;
-use super::mouse::Drag;
+use super::mouse::{Drag, Grip};
 use super::notice::{Notice, Refusal};
 use super::page::{Page, with_plain_line_ends};
 use super::pictures::{PictureWanted, Pictures};
 use super::reading::{OnScreen, Places, Reader, Reading};
+use super::sight::{Sight, Zoom};
 use crate::commands::Run;
 use crate::keys::CommandHost;
 use crate::platform::clipboard;
@@ -26,10 +27,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-const WIDEST_COLUMN: f32 = 700.0;
-const SIDE_MARGIN: f32 = 32.0;
 const FRAMES_WITHOUT_INPUT: u8 = 1;
 const BLINK_TIME: Duration = Duration::from_millis(530);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ZoomStep {
+    In,
+    Out,
+}
 
 struct Accepted {
     text: String,
@@ -42,7 +47,10 @@ pub struct EditorView {
     pictures: Pictures,
     pub(super) focus: FocusHandle,
     bounds: Bounds<Pixels>,
+    pub(super) sight: Sight,
     pub(super) drag: Option<Drag>,
+    pub(super) grip: Option<Grip>,
+    pub(super) wheel_towards_zoom: f32,
     accepted: Option<Accepted>,
     is_caret_shown: bool,
     blinking: Option<Task<()>>,
@@ -59,6 +67,7 @@ impl EditorView {
             cx.on_blur(&focus, window, |view, _, cx| {
                 view.blinking = None;
                 view.drag = None;
+                view.grip = None;
                 cx.notify();
             }),
         ];
@@ -68,7 +77,10 @@ impl EditorView {
             pictures: Pictures::default(),
             focus,
             bounds: Bounds::default(),
+            sight: Sight::with_zoom(Zoom::of(cx)),
             drag: None,
+            grip: None,
+            wheel_towards_zoom: 0.0,
             accepted: None,
             is_caret_shown: true,
             blinking: None,
@@ -158,8 +170,76 @@ impl EditorView {
             }
             cx.emit(Notice::from(&refusal));
         }
+        self.follow_caret();
         window.invalidate_character_coordinates();
         self.restart_blinking(cx);
+    }
+
+    fn follow_caret(&mut self) {
+        if !self.page.take_wish_to_show_caret() || self.sight.is_empty() {
+            return;
+        }
+        let Some(caret) = self.shown_caret() else {
+            return;
+        };
+        self.sight
+            .bring_sideways(caret.x, caret.right(), caret.height, self.page.paper());
+        if !self.sight.shows_lines_from(caret.y, caret.bottom()) {
+            self.sight.return_to_ends();
+        }
+    }
+
+    fn shown_caret(&mut self) -> Option<Rectangle> {
+        let caret = self.page.selection().caret;
+        self.page.layout_mut().caret_rectangle(caret)
+    }
+
+    pub fn set_zoom(&mut self, zoom: Zoom, window: &mut Window, cx: &mut Context<Self>) {
+        if !zoom.is_same(self.sight.zoom()) {
+            self.apply_zoom(zoom);
+            window.invalidate_character_coordinates();
+            cx.notify();
+        }
+    }
+
+    fn apply_zoom(&mut self, zoom: Zoom) {
+        if self.sight.is_empty() {
+            self.sight.set_zoom(zoom);
+            return;
+        }
+        let caret = self.shown_caret();
+        let was_caret_shown =
+            caret.is_some_and(|caret| self.sight.shows_lines_from(caret.y, caret.bottom()));
+        self.sight.set_zoom(zoom);
+        self.fit_page();
+        if was_caret_shown {
+            self.page.show_caret();
+            self.follow_caret();
+        }
+    }
+
+    pub fn fit_width_or_go_back(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Zoom {
+        let (zoom, side) = self.sight.fit_width_or_go_back(self.page.paper());
+        self.apply_zoom(zoom);
+        self.sight.put_side(side, self.page.paper());
+        window.invalidate_character_coordinates();
+        cx.notify();
+        zoom
+    }
+
+    pub fn centre_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.sight.centre(self.page.paper());
+        window.invalidate_character_coordinates();
+        cx.notify();
+    }
+
+    fn fit_page(&mut self) {
+        self.sight.settle(self.page.paper());
+        self.page
+            .set_gap_between_pages(self.sight.gap_between_pages());
+        self.page
+            .fit(self.sight.column_width(), self.sight.layout_height());
+        self.sight.keep_place_beyond_ends(self.page.layout_mut());
     }
 
     fn restart_blinking(&mut self, cx: &mut Context<Self>) {
@@ -204,35 +284,35 @@ impl EditorView {
     }
 
     fn origin(&self) -> Point {
-        let width = f32::from(self.bounds.size.width);
-        let margin = match self.page.paper() {
-            Some(paper) => (width - paper.width) / 2.0 + paper.margin_left,
-            None => (width - self.column_width()) / 2.0,
-        };
-        Point { x: margin, y: 0.0 }
+        self.sight.origin(self.page.paper())
     }
 
     pub(super) fn view_height(&self) -> f32 {
         self.bounds.size.height.into()
     }
 
-    fn column_width(&self) -> f32 {
-        (f32::from(self.bounds.size.width) - 2.0 * SIDE_MARGIN).min(WIDEST_COLUMN)
+    pub(super) fn below_top(&self, place: gpui::Point<Pixels>) -> f32 {
+        (place.y - self.bounds.origin.y).into()
     }
 
     pub(super) fn on_page(&self, place: gpui::Point<Pixels>) -> Point {
         let inside = place - self.bounds.origin;
+        let (origin, scale) = (self.origin(), self.sight.zoom().scale());
         Point {
-            x: f32::from(inside.x) - self.origin().x,
-            y: f32::from(inside.y),
+            x: f32::from(inside.x) / scale - origin.x,
+            y: f32::from(inside.y) / scale - origin.y,
         }
     }
 
     pub(super) fn in_window(&self, area: Rectangle) -> Bounds<Pixels> {
-        let corner = point(px(area.x + self.origin().x), px(area.y));
+        let (origin, scale) = (self.origin(), self.sight.zoom().scale());
+        let corner = point(
+            px((area.x + origin.x) * scale),
+            px((area.y + origin.y) * scale),
+        );
         Bounds::new(
             self.bounds.origin + corner,
-            size(px(area.width), px(area.height)),
+            size(px(area.width * scale), px(area.height * scale)),
         )
     }
 
@@ -250,8 +330,15 @@ impl EditorView {
     ) -> Frame {
         self.count_frame_without_input(window, cx);
         self.bounds = bounds;
-        let height = f32::from(bounds.size.height);
-        self.page.fit(self.column_width(), height);
+        self.sight
+            .resize(bounds.size.width.into(), bounds.size.height.into());
+        let zoom = Zoom::of(cx);
+        if zoom.is_same(self.sight.zoom()) {
+            self.fit_page();
+        } else {
+            self.apply_zoom(zoom);
+            self.fit_page();
+        }
         let pool = LayoutPool {
             background: cx.background_executor().clone(),
             app: cx.to_async(),
@@ -271,7 +358,7 @@ impl EditorView {
         }
         let request = FrameRequest {
             origin: self.origin(),
-            scale: window.scale_factor(),
+            scale: window.scale_factor() * self.sight.zoom().scale(),
             palette: &palette(&Theme::of(cx)),
             overlays: Overlays {
                 selection: Some(self.page.selection()),
@@ -303,16 +390,18 @@ impl EditorView {
 
     fn on_screen(&self, window: &Window) -> OnScreen {
         let corner = self.in_window(Rectangle::new(0.0, 0.0, 0.0, 0.0)).origin;
+        let zoom = self.sight.zoom().scale();
         OnScreen {
             origin: Point {
-                x: corner.x.into(),
-                y: corner.y.into(),
+                x: f32::from(corner.x) / zoom,
+                y: f32::from(corner.y) / zoom,
             },
-            scale: window.scale_factor(),
+            scale: window.scale_factor() * zoom,
         }
     }
 
     fn scroll_to(&mut self, position: Position, cx: &mut Context<Self>) {
+        self.sight.return_to_ends();
         self.page.layout_mut().reveal(position, 0.0, 0.0);
         cx.notify();
     }
@@ -407,6 +496,7 @@ impl EditorView {
 
 impl EventEmitter<Notice> for EditorView {}
 impl EventEmitter<PictureWanted> for EditorView {}
+impl EventEmitter<ZoomStep> for EditorView {}
 
 fn follow_drag(view: &Entity<EditorView>, window: &mut Window) {
     let moved = view.clone();
@@ -416,9 +506,9 @@ fn follow_drag(view: &Entity<EditorView>, window: &mut Window) {
         }
     });
     let released = view.clone();
-    window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+    window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
         if phase == DispatchPhase::Capture {
-            released.update(cx, |view, _| view.release(event));
+            released.update(cx, |view, cx| view.release(event, window, cx));
         }
     });
 }
@@ -506,10 +596,19 @@ impl Render for EditorView {
             .track_focus(&self.focus)
             .size_full()
             .overflow_hidden()
-            .bg(Theme::of(cx).paper)
-            .cursor(CursorStyle::IBeam)
+            .bg(if self.page.paper().is_some() {
+                Theme::of(cx).desk
+            } else {
+                Theme::of(cx).paper
+            })
+            .cursor(if self.grip.as_ref().is_some_and(Grip::is_moving) {
+                CursorStyle::ClosedHand
+            } else {
+                CursorStyle::IBeam
+            })
             .on_action(cx.listener(Self::run))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::press))
+            .on_mouse_down(MouseButton::Middle, cx.listener(Self::press))
             .on_scroll(cx.listener(Self::scroll))
             .child(
                 canvas(
