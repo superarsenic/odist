@@ -1,9 +1,9 @@
+use crate::borders::draw_borders;
 use crate::boxes::ShownBox;
 use crate::document_layout::DocumentLayout;
 use crate::markers::Sign;
 use crate::palette::{Backdrop, Palette};
 use crate::places::{Shown, Things};
-use crate::tables::draw_borders;
 use crate::turned::TurnedText;
 use crate::view::CARET_WIDTH;
 use crate::written::PaintChoice;

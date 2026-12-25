@@ -4,7 +4,7 @@
 mod support;
 
 use scribe_core::{
-    Document, Node, NodeKind, PageSetup, Selection, StyleRef, Text, attribute, edit,
+    CellSide, Document, Node, NodeKind, PageSetup, Selection, StyleRef, Text, attribute, edit,
 };
 use scribe_layout::{DocumentLayout, Overlays, Sheet};
 use scribe_scene::{Layer, Point, Rectangle};
@@ -754,4 +754,35 @@ fn rows_below_a_high_empty_one_stay_above_the_text_below_their_columns() {
         let area = areas(&layout, &format!("{row}b"))[0];
         assert!(area.bottom() <= after.y);
     }
+}
+
+#[test]
+fn a_table_with_double_borders_is_closed_at_the_end_of_a_page() {
+    let mut nodes = table_nodes(None, named_rows(60));
+    let borders = "double 1.50 #c00000";
+    nodes[0] = with(nodes[0].clone(), attribute::TABLE_BORDERS, "none");
+    for node in nodes.iter_mut().filter(|node| node.kind == NodeKind::Cell) {
+        for side in CellSide::ALL {
+            *node = with(node.clone(), side.border_attribute(), borders);
+        }
+    }
+    let mut layout = on_pages(&between(nodes));
+    let page = page_of(&mut layout, "59a");
+    let first_below = (0..60).find(|row| page_of(&mut layout, &format!("{row}a")) == page);
+    let row = first_below.unwrap();
+    layout.scroll_to(0.0);
+    layout.centre(at(layout.document(), 2 * row + 1, 0));
+    let next = areas(&layout, &format!("{row}b"))[0];
+    let last = areas(&layout, &format!("{}b", row - 1))[0];
+    let shown = frame(&layout);
+    let red = &shown.layer(Layer::Borders).fills;
+    let is_covered = |y: f32| {
+        let (x, y) = (next.x.round() + 100.5, y.round() + 20.5);
+        red.iter().any(|fill| {
+            let area = fill.area;
+            (area.x..area.right()).contains(&x) && (area.y..area.bottom()).contains(&y)
+        })
+    };
+    assert!(is_covered(next.y - 2.0) && !is_covered(next.y));
+    assert!(is_covered(last.bottom() + 2.0) && !is_covered(last.bottom()));
 }

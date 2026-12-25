@@ -2,6 +2,7 @@
 
 mod background;
 mod blocks;
+mod borders;
 mod boxes;
 mod changes;
 mod contents;
