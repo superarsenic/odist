@@ -5,12 +5,19 @@ use std::fmt;
 pub struct ImagePath(String);
 
 impl ImagePath {
-    pub fn from_address(address: &str) -> Option<Self> {
-        let decoded = without_percent_signs(address)?.replace('\\', "/");
-        if decoded.starts_with('/') {
+    pub fn from_address(address: &str) -> impl Iterator<Item = Self> {
+        let written = Self::of_name(address);
+        let decoded = without_percent_signs(address).and_then(|name| Self::of_name(&name));
+        let decoded = decoded.filter(|decoded| written.as_ref() != Some(decoded));
+        written.into_iter().chain(decoded)
+    }
+
+    fn of_name(name: &str) -> Option<Self> {
+        let name = name.replace('\\', "/");
+        if name.starts_with('/') {
             return None;
         }
-        let parts = decoded.split('/');
+        let parts = name.split('/');
         let parts: Vec<&str> = parts.filter(|part| !matches!(*part, "" | ".")).collect();
         let is_at_home = parts.first().is_none_or(|first| first.starts_with('~'));
         let is_usable = !is_at_home && parts.iter().all(|part| is_portable(part));
@@ -55,8 +62,30 @@ mod tests {
     use proptest::prelude::*;
     use std::path::{Component, Path};
 
+    fn paths(address: &str) -> Vec<String> {
+        let paths = ImagePath::from_address(address);
+        paths.map(|path| path.to_string()).collect()
+    }
+
     fn path(address: &str) -> Option<String> {
-        ImagePath::from_address(address).map(|path| path.to_string())
+        super::without_percent_signs(address)
+            .and_then(|name| ImagePath::of_name(&name))
+            .map(|path| path.to_string())
+    }
+
+    #[test]
+    fn the_name_as_written_comes_before_the_decoded_one() {
+        for (address, expected) in [
+            ("map.png", &["map.png"][..]),
+            ("a%20b.png", &["a%20b.png", "a b.png"]),
+            ("%2e%2e/a.png", &["%2e%2e/a.png"]),
+            ("a%FF.png", &["a%FF.png"]),
+            ("../a%20b.png", &[]),
+            ("/a%20b.png", &[]),
+            ("C:/a%20b.png", &[]),
+        ] {
+            assert_eq!(paths(address), expected, "{address}");
+        }
     }
 
     #[test]
@@ -125,7 +154,7 @@ mod tests {
     proptest! {
         #[test]
         fn every_path_stays_below_its_folder(address in "([a.~:/\\\\ %]|%2e|%2F|%5c|%3a|\\.\\.|é){0,12}") {
-            if let Some(path) = path(&address) {
+            for path in paths(&address) {
                 let is_normal = |part: Component<'_>| matches!(part, Component::Normal(_));
                 prop_assert!(Path::new(&path).components().all(is_normal), "{}", path);
                 let is_unusual = |letter| matches!(letter, '\\' | ':');

@@ -3,7 +3,7 @@ use thiserror::Error;
 
 #[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum ImportError {
-    #[error("the file is too large")]
+    #[error("the content is too large")]
     TooLarge,
     #[error("the content is too complex to read")]
     TooComplex,

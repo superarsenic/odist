@@ -1,6 +1,6 @@
 use crate::folder::Folder;
 use image::{DynamicImage, ImageFormat};
-use scribe_core::{Document, DocumentParts, Id, Node, StyleRef, StyleSheet, Text};
+use scribe_core::{Document, DocumentParts, Id, Marks, Node, NodeKind, StyleRef, StyleSheet, Text};
 use scribe_interchange::{
     Asset, Assets, ImportError, MAX_JSON_BYTES, MAX_MARKDOWN_BYTES, Picture, to_json, to_plain_text,
 };
@@ -304,14 +304,15 @@ fn pictures_outside_the_folder_are_never_read() {
     let book = place.folder.path().join("book");
     link_folder(&book.join("out"), &place.folder.path().join("private"));
     link_folder(&book.join("same"), &book.join("inside"));
+    link_folder(&book.join("%6fut"), &place.folder.path().join("private"));
     let file = place.file(
         "book/a.md",
-        "![](../private/secret.png) ![](out/secret.png) ![](same/map.png)",
+        "![](../private/secret.png) ![](%6fut/secret.png) ![](same/map.png)",
     );
     let imported = place.import(&file);
     assert_eq!(
         imported.missing,
-        ["../private/secret.png", "out/secret.png"]
+        ["../private/secret.png", "%6fut/secret.png"]
     );
     let widths: Vec<u32> = imported
         .pictures()
@@ -360,4 +361,112 @@ fn json_brings_only_the_pictures_it_shows_and_names_missing_ones() {
     assert_eq!(store.asset(&used.asset.id()).unwrap(), Some(used.asset));
     assert_eq!(store.asset(&unused.id()).unwrap(), None);
     store.close().unwrap();
+}
+
+fn linked(address: &str) -> Node {
+    let link = Some(address.into());
+    let marks = Marks {
+        link,
+        ..Marks::default()
+    };
+    Node::paragraph(Text::marked("to", marks))
+}
+
+fn links(document: &Document) -> Vec<String> {
+    let texts = document.blocks().filter_map(|node| node.text());
+    let runs = texts.flat_map(|text| text.runs().to_vec());
+    let links = runs.filter_map(|run| Some(run.marks.link?.to_string()));
+    links.collect()
+}
+
+#[test]
+fn links_to_the_chapter_itself_follow_its_new_id() {
+    let place = Place::new();
+    let (own, other) = (Id::generate(), Id::generate());
+    let heading = Node::paragraph(Text::plain("Title"));
+    let to_heading = format!("scribe:{own}#{}", heading.id);
+    let elsewhere = format!("scribe:{other}#{}", heading.id);
+    let cell = Node::container(NodeKind::Cell);
+    let row = Node::container(NodeKind::Row);
+    let table = Node::container(NodeKind::Table);
+    let notes = Node::container(NodeKind::Notes);
+    let note = Node::container(NodeKind::Footnote);
+    let original = Document::from_parts(DocumentParts::in_order(
+        own,
+        vec![
+            heading.clone(),
+            linked(&to_heading),
+            table.clone(),
+            row.clone().inside(Some(table.id)),
+            cell.clone().inside(Some(row.id)),
+            linked(&format!("scribe:{own}")).inside(Some(cell.id)),
+            linked(&elsewhere),
+            linked("https://example.org"),
+            notes.clone(),
+            note.clone().inside(Some(notes.id)),
+            linked(&to_heading).inside(Some(note.id)),
+        ],
+    ))
+    .unwrap();
+    let file = place.file("a.json", to_json(&original, &Assets::new()));
+    let imported = place.import(&file).document;
+    let new = imported.id();
+    assert_ne!(new, own);
+    let moved = format!("scribe:{new}#{}", heading.id);
+    let expected = [
+        moved.clone(),
+        format!("scribe:{new}"),
+        elsewhere,
+        "https://example.org".to_owned(),
+        moved,
+    ];
+    assert_eq!(links(&imported), expected);
+}
+
+#[test]
+fn links_of_a_former_export_follow_when_their_paragraph_is_in_it() {
+    let place = Place::new();
+    let (paragraph, chapter) = (Id::generate(), Id::generate());
+    let own = format!("scribe:{chapter}#{paragraph}");
+    let others = [
+        format!("scribe:{chapter}"),
+        format!("scribe:{chapter}#{chapter}"),
+    ];
+    let block = |id: Id, link: &str| {
+        format!(
+            r#"{{"id":"{id}","style":"Body","text":"to","runs":[{{"length":2,"link":"{link}"}}]}}"#
+        )
+    };
+    let blocks = [
+        block(paragraph, &own),
+        block(Id::generate(), &others[0]),
+        block(Id::generate(), &others[1]),
+    ];
+    let json = format!(
+        r#"{{"format":"scribe-document","version":16,"blocks":[{}]}}"#,
+        blocks.join(",")
+    );
+    let imported = place.import(&place.file("a.json", json)).document;
+    let [first, second] = others;
+    let moved = format!("scribe:{}#{paragraph}", imported.id());
+    assert_eq!(links(&imported), [moved, first, second]);
+}
+
+#[test]
+fn a_picture_is_found_by_its_name_as_written_and_then_decoded() {
+    let place = Place::new();
+    place.file("a%20b.png", png(5, 5));
+    place.file("a b.png", png(6, 6));
+    place.file("c d.png", png(7, 7));
+    place.file("e%20f.png", b"damaged");
+    place.file("e f.png", png(8, 8));
+    let file = place.file("a.md", "![](a%20b.png) ![](c%20d.png) ![](e%20f.png)");
+    let imported = place.import(&file);
+    let widths: Vec<u32> = imported
+        .pictures()
+        .iter()
+        .map(|picture| picture.pixel_width)
+        .collect();
+    assert_eq!(widths, [5, 7, 8]);
+    assert_eq!(imported.missing, [""; 0]);
 }

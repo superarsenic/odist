@@ -1,3 +1,5 @@
+use crate::html::{changed, with_marks};
+use scribe_core::{Document, Marks};
 use std::sync::Arc;
 
 const EXTERNAL_SCHEMES: [&str; 3] = ["https://", "http://", "mailto:"];
@@ -7,6 +9,19 @@ pub fn is_external(address: &str) -> bool {
         let start = address.get(..scheme.len());
         address.len() > scheme.len()
             && start.is_some_and(|start| start.eq_ignore_ascii_case(scheme))
+    })
+}
+
+#[must_use]
+pub fn with_links(document: &Document, change: impl Fn(&str) -> Option<String>) -> Document {
+    changed(document, |node| {
+        with_marks(node, |marks| {
+            let link = marks.link.as_deref().and_then(&change);
+            Marks {
+                link: link.map(Arc::from).or_else(|| marks.link.clone()),
+                ..marks.clone()
+            }
+        })
     })
 }
 
