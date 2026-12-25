@@ -485,7 +485,7 @@ impl DocumentLayout {
         let (Some(shown), Some(place)) = (shown, self.caret_in_text(caret.position)) else {
             return;
         };
-        if shown.written.picture().is_some() {
+        if shown.written.is_picture() {
             return;
         }
         let x = place.x;

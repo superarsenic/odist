@@ -1,6 +1,6 @@
 use crate::blocks::Blocks;
 use crate::grid::share_above;
-use crate::picture::{Picture, line_of_body_text};
+use crate::picture::{Picture, is_picture, line_of_body_text, tallest_in_text};
 use crate::units::layout_units;
 use crate::written::{Room, Source, WrittenParagraph, text_look};
 use scribe_core::{
@@ -157,19 +157,33 @@ fn write_lines(
         ..around.clone()
     };
     let shortest = line_of_body_text(styles);
+    let in_text = Room {
+        tallest_picture: Some(tallest_in_text(styles, around.width)),
+        ..room.clone()
+    };
     room.tallest_picture = Some(shortest);
     let mut write = |source: &Source<'_>, room: &Room| {
         WrittenParagraph::new(typesetter, styles, source.clone(), room)
     };
-    let mut written: Vec<WrittenParagraph> =
-        sources.iter().map(|source| write(source, &room)).collect();
-    let is_picture = |text: &WrittenParagraph| text.picture().is_some();
-    let pictures = written.iter().filter(|text| is_picture(text)).count();
+    let mut written: Vec<WrittenParagraph> = sources
+        .iter()
+        .map(|source| {
+            write(
+                source,
+                if is_picture(source.node) {
+                    &room
+                } else {
+                    &in_text
+                },
+            )
+        })
+        .collect();
+    let pictures = written.iter().filter(|text| text.is_picture()).count();
     if pictures == 0 {
         return written;
     }
     let taken = std::iter::zip(&written, spaces).map(|(text, (before, after))| {
-        let height = if is_picture(text) {
+        let height = if text.is_picture() {
             0.0
         } else {
             text.layout().height()
@@ -179,7 +193,7 @@ fn write_lines(
     let left_over = around.width - taken.sum::<f32>();
     room.tallest_picture = Some((left_over / pictures as f32).max(shortest));
     for (text, source) in written.iter_mut().zip(sources) {
-        if is_picture(text) {
+        if text.is_picture() {
             *text = write(source, &room);
         }
     }

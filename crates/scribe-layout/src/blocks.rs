@@ -3,7 +3,7 @@ use crate::boxes::{Area, BOX_MARGIN, BOX_PADDING, Framing, Labels};
 use crate::changes::{Changes, Extent};
 use crate::flow::{Content, Edge, Flow, Key, Leaf, Lines, Part, Unit, on_grid};
 use crate::grid::{CellFrame, Grid, share_above};
-use crate::picture::{Surroundings, is_picture};
+use crate::picture::{Surroundings, has_pictures_in_text, is_picture, tallest_in_text};
 use crate::sheet::Columns;
 use crate::stack::Stack;
 use crate::turned::{TurnedText, Turning, write_turned};
@@ -673,14 +673,20 @@ impl Blocks {
             self.item_area(own.unwrap_or(settings.columns.usual), settings)
         };
         let mut outer = outer;
-        if is_picture(&node) {
+        let has_pictures = is_picture(&node) || has_pictures_in_text(&node);
+        if has_pictures {
             self.with_pictures.insert(id, ());
         } else {
             self.with_pictures.remove(&id);
         }
-        if let Some(look) = look.as_deref().filter(|_| is_picture(&node)) {
+        if let Some(look) = look.as_deref().filter(|_| has_pictures) {
             outer.room.tallest_picture =
                 self.tallest_picture(look, neighbours, (&outer, parent.is_some()), settings);
+            if !is_picture(&node) {
+                let tallest = outer.room.tallest_picture;
+                outer.room.tallest_picture =
+                    tallest.map(|tallest| tallest_in_text(styles, tallest));
+            }
         }
         let mut shape = look.map_or_else(Shape::default, |look| {
             Shape::of(styles, &look, &node, &outer.room)

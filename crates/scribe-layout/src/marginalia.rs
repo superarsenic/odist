@@ -33,21 +33,30 @@ impl Default for BreakLabels {
 #[derive(Debug, Default)]
 pub(crate) struct Marginalia {
     pub(crate) labels: BreakLabels,
-    pub(crate) missing_picture_text: Option<Arc<str>>,
-    pub(crate) missing_picture: Option<Arc<ParagraphLayout>>,
+    missing_picture_text: Option<Arc<str>>,
+    missing_pictures: HashMap<(u32, u32), Option<Arc<ParagraphLayout>>>,
     numbers: HashMap<u32, Arc<ParagraphLayout>>,
     written_labels: HashMap<Arc<str>, Arc<ParagraphLayout>>,
 }
 
 impl Marginalia {
     pub(crate) fn forget(&mut self) {
-        self.missing_picture = None;
+        self.missing_pictures.clear();
         self.numbers.clear();
         self.written_labels.clear();
     }
 
     pub(crate) fn number(&self, page: u32) -> Option<&Arc<ParagraphLayout>> {
         self.numbers.get(&page)
+    }
+
+    pub(crate) fn say_of_missing_pictures(&mut self, text: Arc<str>) {
+        self.missing_picture_text = Some(text);
+        self.missing_pictures.clear();
+    }
+
+    pub(crate) fn missing_picture(&self, area: Rectangle) -> Option<&Arc<ParagraphLayout>> {
+        self.missing_pictures.get(&whole_size(area))?.as_ref()
     }
 
     fn label(&self, text: &str) -> Option<&Arc<ParagraphLayout>> {
@@ -68,7 +77,7 @@ fn small_text(
     typesetter: &mut Typesetter,
     styles: &ResolvedStyles,
     text: &str,
-    share: f32,
+    (share, max_width): (f32, Option<f32>),
 ) -> Arc<ParagraphLayout> {
     let body = styles.paragraph(StyleRef::Body);
     let style = LayoutStyle {
@@ -76,7 +85,11 @@ fn small_text(
         family: body.font_family.clone(),
         ..LayoutStyle::default()
     };
-    Arc::new(typesetter.lay_out(text, &style, &[], None))
+    Arc::new(typesetter.lay_out(text, &style, &[], max_width))
+}
+
+fn whole_size(area: Rectangle) -> (u32, u32) {
+    (area.width as u32, area.height as u32)
 }
 
 pub(crate) struct BreakMark {
@@ -88,12 +101,7 @@ pub(crate) struct BreakMark {
 
 impl DocumentLayout {
     pub(crate) fn prepare_marginalia(&mut self) {
-        if self.marginalia.missing_picture.is_none() && self.blocks.holds_pictures() {
-            let text = self.marginalia.missing_picture_text.as_deref();
-            let text = text.unwrap_or(MISSING_PICTURE);
-            let label = small_text(&mut self.typesetter, &self.settings.styles, text, 1.0);
-            self.marginalia.missing_picture = Some(label);
-        }
+        self.prepare_missing_pictures();
         let pages = self.visible_pages();
         let marginalia = &mut self.marginalia;
         marginalia.numbers.retain(|page, _| pages.contains(page));
@@ -105,7 +113,12 @@ impl DocumentLayout {
             if let Some(text) = text {
                 marginalia.numbers.entry(page).or_insert_with(|| {
                     let styles = &self.settings.styles;
-                    small_text(&mut self.typesetter, styles, &text, PAGE_NUMBER_SIZE)
+                    small_text(
+                        &mut self.typesetter,
+                        styles,
+                        &text,
+                        (PAGE_NUMBER_SIZE, None),
+                    )
                 });
             }
         }
@@ -116,10 +129,42 @@ impl DocumentLayout {
             let styles = &self.settings.styles;
             let typesetter = &mut self.typesetter;
             let labels = &mut self.marginalia.written_labels;
-            labels
-                .entry(text)
-                .or_insert_with_key(|text| small_text(typesetter, styles, text, BREAK_LABEL_SIZE));
+            labels.entry(text).or_insert_with_key(|text| {
+                small_text(typesetter, styles, text, (BREAK_LABEL_SIZE, None))
+            });
         }
+    }
+
+    fn prepare_missing_pictures(&mut self) {
+        if !self.blocks.holds_pictures() {
+            self.marginalia.missing_pictures.clear();
+            return;
+        }
+        let sizes = self.sizes_of_visible_pictures();
+        let known = &mut self.marginalia.missing_pictures;
+        known.retain(|size, _| sizes.contains(size));
+        let text = self.marginalia.missing_picture_text.as_deref();
+        let text = text.unwrap_or(MISSING_PICTURE);
+        for size in sizes {
+            known.entry(size).or_insert_with(|| {
+                let (width, height) = (size.0 as f32, size.1 as f32);
+                let styles = &self.settings.styles;
+                let within = (1.0, Some(width));
+                let label = small_text(&mut self.typesetter, styles, text, within);
+                (label.lines().len() == 1 || label.height() <= height).then_some(label)
+            });
+        }
+    }
+
+    fn sizes_of_visible_pictures(&self) -> Vec<(u32, u32)> {
+        let things = self.things_in_view();
+        let mut shown = self.shown(&things.own.pieces);
+        shown.extend(self.shown(&things.repeated.pieces));
+        let pictures = shown.iter().filter(|shown| shown.written.is_picture());
+        let areas = pictures.flat_map(|shown| shown.objects().map(move |object| (shown, object)));
+        areas
+            .map(|(shown, object)| whole_size(shown.place(object.area)))
+            .collect()
     }
 
     pub fn page_number_area(&self, page: u32) -> Option<Rectangle> {

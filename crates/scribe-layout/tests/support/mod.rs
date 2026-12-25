@@ -3,7 +3,8 @@
 pub mod tables;
 
 use scribe_core::{
-    Content, Document, DocumentParts, Id, Node, NodeKind, Position, StyleSheet, Text,
+    Content, Document, DocumentParts, Id, InlineObject, MarkRun, Marks, Node, NodeKind, Position,
+    StyleSheet, Text,
 };
 use scribe_layout::{Caret, DocumentLayout, FrameRequest, Overlays, Palette, Pool, Sheet, Wake};
 use scribe_scene::{Color, Frame, Point};
@@ -77,6 +78,31 @@ pub fn picture((width, height): (u32, u32)) -> Node {
     let node = Node::new(NodeKind::Image, Content::Leaf);
     let node = with(node, "asset", ASSET);
     with(with(node, "pixelWidth", width), "pixelHeight", height)
+}
+
+pub fn picture_mark((width, height): (u32, u32), more: &[(&str, serde_json::Value)]) -> Marks {
+    let mut data = serde_json::json!({
+        "asset": ASSET, "pixelWidth": width, "pixelHeight": height,
+    });
+    for (name, value) in more {
+        data[*name] = value.clone();
+    }
+    Marks {
+        object: Some(Arc::new(InlineObject {
+            kind: "scribe.core/image".into(),
+            data,
+        })),
+        ..Marks::default()
+    }
+}
+
+pub fn text_of(parts: &[(&str, Marks)]) -> Text {
+    let runs = parts.iter().map(|(text, marks)| MarkRun {
+        length: u32::try_from(text.chars().count()).unwrap(),
+        marks: marks.clone(),
+    });
+    let text: String = parts.iter().map(|(text, _)| *text).collect();
+    Text::from_runs(&text, runs.collect()).unwrap()
 }
 
 pub fn chapter(words: usize) -> Document {

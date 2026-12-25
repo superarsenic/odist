@@ -4,8 +4,8 @@
 mod support;
 
 use scribe_core::{
-    Alignment, Document, Id, Node, NodeKind, PageSetup, Position, Selection, StyleRef, attribute,
-    edit,
+    Alignment, Document, Id, Marks, Node, NodeKind, PageSetup, Position, Selection, StyleRef,
+    attribute, edit,
 };
 use scribe_layout::{
     Changes, DocumentLayout, FrameRequest, Movement, Overlays, PictureState, Sheet,
@@ -42,7 +42,7 @@ fn id_at(layout: &DocumentLayout, block: usize) -> Id {
 
 fn area_at(layout: &mut DocumentLayout, block: usize) -> Rectangle {
     let id = id_at(layout, block);
-    layout.picture_area(id).unwrap()
+    layout.picture_area(Position::new(id, 0)).unwrap()
 }
 
 fn page_holding(layout: &DocumentLayout, area: Rectangle) -> Option<u32> {
@@ -390,7 +390,10 @@ fn a_picture_is_found_by_a_point_and_passed_by_the_caret() {
     let id = id_at(&layout, 1);
     let area = area_at(&mut layout, 1);
     let y = area.y + 50.0;
-    assert_eq!(layout.picture_at(Point { x: 390.0, y }), Some(id));
+    assert_eq!(
+        layout.picture_at(Point { x: 390.0, y }),
+        Some(Position::new(id, 0))
+    );
     assert_eq!(layout.picture_at(Point { x: 410.0, y }), None);
     let before = at(layout.document(), 0, 6);
     let on_picture = Position::new(id, 0);
@@ -439,7 +442,7 @@ fn a_picture_without_a_size_takes_one_line() {
     let broken = Node::new(NodeKind::Image, scribe_core::Content::Leaf);
     let mut layout = finished(vec![broken, plain("after")], pages());
     let id = id_at(&layout, 0);
-    assert_eq!(layout.picture_area(id), None);
+    assert_eq!(layout.picture_area(Position::new(id, 0)), None);
     assert!(layout.visible_pictures().is_empty());
 }
 
@@ -491,4 +494,422 @@ fn a_finished_layout_is_the_same_whether_the_picture_or_the_caption_came_first()
     in_steps.scroll_to(0.0);
     at_once.scroll_to(0.0);
     assert_eq!(area_at(&mut in_steps, 1), area_at(&mut at_once, 1));
+}
+
+const OBJECT: &str = "\u{FFFC}";
+
+fn with_a_picture_in_the_text(mark: Marks) -> Node {
+    let parts = [
+        ("take ", Marks::default()),
+        (OBJECT, mark),
+        (" sword", Marks::default()),
+    ];
+    Node::paragraph(text_of(&parts))
+}
+
+fn in_text(layout: &mut DocumentLayout, block: usize, offset: u32) -> Rectangle {
+    let position = at(layout.document(), block, offset);
+    layout.picture_area(position).unwrap()
+}
+
+#[test]
+fn a_picture_in_the_text_is_as_high_as_the_text_and_stands_on_its_line() {
+    let node = with_a_picture_in_the_text(picture_mark((200, 100), &[]));
+    let mut layout = finished(vec![node], Sheet::endless(WIDTH));
+    let area = in_text(&mut layout, 0, 5);
+    assert_near(f64::from(area.width), f64::from(area.height) * 2.0, 0.01);
+    let line = caret(&mut layout, 0, 0);
+    assert!(area.height < line.height && area.height * 2.0 > line.height);
+    assert_near(
+        f64::from(caret(&mut layout, 0, 5).x),
+        f64::from(area.x),
+        0.5,
+    );
+    assert_near(
+        f64::from(caret(&mut layout, 0, 6).x),
+        f64::from(area.right()),
+        0.5,
+    );
+    let ready = bitmap();
+    let shown = frame_showing(&layout, &|_| PictureState::Ready(ready.clone()), 1.0);
+    let drawn = &shown.layer(Layer::Text).pictures;
+    assert_eq!(drawn.len(), 1);
+    let baseline = shown.layer(Layer::Text).glyphs[0].origin.y;
+    assert_near(f64::from(drawn[0].area.bottom()), f64::from(baseline), 1.0);
+}
+
+fn caret(layout: &mut DocumentLayout, block: usize, offset: u32) -> Rectangle {
+    let position = at(layout.document(), block, offset);
+    layout.caret_rectangle(position).unwrap()
+}
+
+#[test]
+fn a_picture_in_the_text_follows_the_text_size_its_height_and_its_position() {
+    let area_with = |mark: Marks| {
+        let node = with_a_picture_in_the_text(mark);
+        let mut layout = finished(vec![node], Sheet::endless(WIDTH));
+        in_text(&mut layout, 0, 5)
+    };
+    let usual = area_with(picture_mark((100, 100), &[]));
+    let in_large_text = area_with(Marks {
+        size_tenths: Some(400),
+        ..picture_mark((100, 100), &[])
+    });
+    assert_near(f64::from(in_large_text.height), 400.0 / 7.5, 0.01);
+    let higher = area_with(picture_mark((100, 100), &[("height", 250.into())]));
+    assert_near(
+        f64::from(higher.height),
+        f64::from(usual.height) * 2.5,
+        0.01,
+    );
+    let small = [("height", 50.into())];
+    let on_the_line = area_with(picture_mark((100, 100), &small));
+    let small = [("height", 50.into()), ("position", "center".into())];
+    let centered = area_with(picture_mark((100, 100), &small));
+    let raised = f64::from(on_the_line.y - centered.y);
+    assert_near(raised, f64::from(usual.height) * (0.35 - 0.25), 0.01);
+}
+
+#[test]
+fn a_large_picture_in_the_text_stays_within_the_line_and_the_page() {
+    let huge = [("height", 4_000.into())];
+    let wide = with_a_picture_in_the_text(picture_mark((1_000, 100), &huge));
+    let mut layout = finished(vec![wide], Sheet::endless(WIDTH));
+    let area = in_text(&mut layout, 0, 5);
+    assert_near(f64::from(area.width), f64::from(WIDTH), 0.01);
+    let tall = with_a_picture_in_the_text(picture_mark((10, 1_000), &huge));
+    let mut layout = finished(vec![plain("before"), tall], pages());
+    let area = in_text(&mut layout, 1, 5);
+    assert!(area.height > 300.0);
+    assert!(page_holding(&layout, area).is_some());
+    let mut setup = PageSetup::default();
+    setup.landscape = true;
+    layout.set_sheet(Sheet::pages(&setup));
+    finish(&mut layout);
+    let turned = in_text(&mut layout, 1, 5);
+    assert!(turned.height < area.height);
+    assert!(page_holding(&layout, turned).is_some());
+}
+
+#[test]
+fn a_picture_in_turned_text_stays_within_the_width_of_the_cell() {
+    let mut rows = cells(&LETTERS);
+    rows[0][1].attributes = vec![(attribute::TEXT_DIRECTION, "up")];
+    let mut nodes = table_nodes(None, rows);
+    let index = nodes
+        .iter()
+        .position(|node| node.text().is_some_and(|text| text.as_str() == "bbb"))
+        .unwrap();
+    let cell = nodes[index].parent.unwrap();
+    let huge = [("height", 4_000.into())];
+    nodes[index] = with_a_picture_in_the_text(picture_mark((100, 100), &huge)).inside(cell);
+    let mut layout = finished(nodes, pages());
+    let area = in_text(&mut layout, 1, 5);
+    let cell = layout.cell_areas(cell)[0];
+    assert!(area.width > 40.0);
+    assert!(area.x >= cell.x && area.right() <= cell.right());
+}
+
+#[test]
+fn pictures_beside_each_other_with_the_same_marks_are_drawn_each() {
+    let mark = picture_mark((100, 100), &[]);
+    let two = Node::paragraph(text_of(&[("\u{FFFC}\u{FFFC}", mark)]));
+    let mut layout = finished(vec![two], Sheet::endless(WIDTH));
+    let (first, second) = (in_text(&mut layout, 0, 0), in_text(&mut layout, 0, 1));
+    assert_near(f64::from(second.x), f64::from(first.right()), 0.01);
+    let middle = Point {
+        x: second.x + 5.0,
+        y: second.y + 5.0,
+    };
+    assert_eq!(layout.picture_at(middle), Some(at(layout.document(), 0, 1)));
+    assert_eq!(layout.visible_pictures(), [ASSET.into()]);
+}
+
+#[test]
+fn a_selected_picture_in_the_text_has_an_outline_and_others_are_tinted() {
+    let node = with_a_picture_in_the_text(picture_mark((100, 100), &[("height", 400.into())]));
+    let mut layout = finished(vec![node], Sheet::endless(WIDTH));
+    let area = in_text(&mut layout, 0, 5);
+    let select = |from: u32, to: u32| Selection {
+        anchor: at(layout.document(), 0, from),
+        caret: at(layout.document(), 0, to),
+    };
+    let input_of = |selection: Selection| {
+        let overlays = Overlays {
+            selection: Some(selection),
+            ..Overlays::default()
+        };
+        let shown = frame_with(&layout, overlays, 1.0);
+        shown.layer(Layer::Input).fills.clone()
+    };
+    let alone = input_of(select(6, 5));
+    assert_eq!(alone.len(), 8);
+    assert!(alone.iter().all(|fill| fill.color == PALETTE.caret));
+    let around = input_of(select(0, 8));
+    assert_eq!(around.len(), 1);
+    assert_near(f64::from(around[0].area.width), f64::from(area.width), 1.0);
+    assert!(input_of(select(0, 5)).is_empty());
+    assert!(input_of(select(6, 8)).is_empty());
+    let (only, text) = (select(5, 6), select(0, 2));
+    assert_eq!(layout.picture_handles(only).len(), 4);
+    assert!(layout.picture_handles(text).is_empty());
+}
+
+#[test]
+fn typed_letters_that_are_not_in_the_document_yet_push_the_picture_on() {
+    let node = with_a_picture_in_the_text(picture_mark((100, 100), &[]));
+    let mut layout = finished(vec![node], Sheet::endless(WIDTH));
+    let before = in_text(&mut layout, 0, 5);
+    layout.set_composition(Some(scribe_layout::Composition {
+        position: at(layout.document(), 0, 2),
+        text: "かな".into(),
+        caret: 2,
+    }));
+    let pushed = in_text(&mut layout, 0, 5);
+    assert!(pushed.x > before.x + 10.0);
+}
+
+#[test]
+fn an_unknown_object_is_a_grey_square_as_high_as_the_text() {
+    let mark = Marks {
+        object: Some(Arc::new(scribe_core::InlineObject {
+            kind: "someone.else/sticker".into(),
+            data: serde_json::Value::Null,
+        })),
+        ..Marks::default()
+    };
+    let mut layout = finished(
+        vec![with_a_picture_in_the_text(mark)],
+        Sheet::endless(WIDTH),
+    );
+    let position = at(layout.document(), 0, 5);
+    assert_eq!(layout.picture_area(position), None);
+    assert!(layout.visible_pictures().is_empty());
+    let shown = frame(&layout);
+    let [square] = &shown.layer(Layer::Shading).fills[..] else {
+        panic!("one square is expected");
+    };
+    assert_near(
+        f64::from(square.area.width),
+        f64::from(square.area.height),
+        1.0,
+    );
+}
+
+fn picture_only() -> Node {
+    Node::paragraph(text_of(&[(OBJECT, picture_mark((200, 100), &[]))]))
+}
+
+#[test]
+fn a_paragraph_that_holds_only_a_picture_follows_its_alignment_and_has_two_places() {
+    for sheet in [Sheet::endless(WIDTH), pages()] {
+        for alignment in ["start", "center", "end"] {
+            let node = with(picture_only(), attribute::ALIGNMENT, alignment);
+            let mut layout = finished(vec![node, plain("after")], sheet);
+            let area = in_text(&mut layout, 0, 0);
+            let (before, after) = (caret(&mut layout, 0, 0), caret(&mut layout, 0, 1));
+            assert_near(f64::from(before.x), f64::from(area.x), 0.5);
+            assert_near(f64::from(after.x), f64::from(area.right()), 0.5);
+            let line = layout.line_area(id_at(&layout, 0), 0).unwrap().area;
+            let spare = match alignment {
+                "center" => (line.width - area.width) / 2.0,
+                "end" => line.width - area.width,
+                _ => 0.0,
+            };
+            assert_near(f64::from(area.x - line.x), f64::from(spare), 0.5);
+            assert!(area.y >= line.y && area.bottom() <= line.bottom());
+            assert!(caret(&mut layout, 1, 0).y >= line.bottom());
+            for (x, offset) in [(area.x + 2.0, 0), (area.right() - 2.0, 1)] {
+                let y = area.y + 2.0;
+                let hit = layout.hit_test(Point { x, y });
+                assert_eq!(hit, Some(at(layout.document(), 0, offset)));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_picture_in_right_to_left_text_stands_between_its_neighbours() {
+    let mark = picture_mark((200, 100), &[]);
+    let words = text_of(&[
+        ("שלום ", Marks::default()),
+        (OBJECT, mark),
+        (" עולם", Marks::default()),
+    ]);
+    let mut layout = finished(vec![Node::paragraph(words)], Sheet::endless(WIDTH));
+    let area = in_text(&mut layout, 0, 5);
+    assert!(area.x > WIDTH / 2.0 && area.right() < WIDTH);
+    let edge = |layout: &mut DocumentLayout, offset| f64::from(caret(layout, 0, offset).x);
+    assert_near(edge(&mut layout, 5), f64::from(area.right()), 0.5);
+    assert_near(edge(&mut layout, 6), f64::from(area.x), 0.5);
+    assert!(edge(&mut layout, 0) > f64::from(area.right()));
+    assert!(edge(&mut layout, 11) < f64::from(area.x));
+    let middle = Point {
+        x: area.x + area.width / 2.0,
+        y: area.y + area.height / 2.0,
+    };
+    assert_eq!(layout.picture_at(middle), Some(at(layout.document(), 0, 5)));
+}
+
+#[test]
+fn a_picture_in_a_list_stands_behind_the_marker() {
+    let item = |node: Node| with(node, attribute::LIST, serde_json::json!({"kind": "number"}));
+    let large = picture_mark((100, 100), &[("height", 400.into())]);
+    let alone = Node::paragraph(text_of(&[(OBJECT, large)]));
+    let nodes = vec![item(plain("text")), item(alone), item(plain("after"))];
+    let mut layout = finished(nodes, pages());
+    let area = in_text(&mut layout, 1, 0);
+    let text = caret(&mut layout, 0, 0);
+    assert_near(f64::from(area.x), f64::from(text.x), 0.5);
+    let shown = frame(&layout);
+    let runs = &shown.layer(Layer::Text).glyphs;
+    let markers: Vec<_> = runs.iter().filter(|run| run.text.ends_with('.')).collect();
+    assert_eq!(markers.len(), 3);
+    let baseline = f64::from(markers[1].origin.y);
+    assert_near(baseline, f64::from(VIEW_TOP + area.bottom()), 1.0);
+    assert!(markers[1].origin.x < VIEW_LEFT + area.x);
+    assert!(caret(&mut layout, 2, 0).y >= area.bottom());
+}
+
+#[test]
+fn a_picture_in_the_text_of_a_box_or_a_cell_stays_inside_it() {
+    let huge = [("height", 4_000.into())];
+    let large = || with_a_picture_in_the_text(picture_mark((300, 100), &huge));
+    for sheet in [Sheet::endless(WIDTH), pages()] {
+        let around = Node::container(NodeKind::Callout);
+        let inside = large().inside(around.id);
+        let mut layout = finished(vec![around, inside], sheet);
+        let area = in_text(&mut layout, 0, 5);
+        let boxed = layout.box_areas(layout.document().roots()[0]);
+        assert_eq!(boxed.len(), 1);
+        assert!(area.x > boxed[0].x && area.right() < boxed[0].right());
+        assert!(area.y > boxed[0].y && area.bottom() < boxed[0].bottom());
+
+        let (mut nodes, _) = picture_in_cell(&[]);
+        let index = nodes
+            .iter()
+            .position(|node| node.kind == NodeKind::Image)
+            .unwrap();
+        let cell = nodes[index].parent.unwrap();
+        nodes[index] = large().inside(cell);
+        let mut layout = finished(nodes, sheet);
+        let area = in_text(&mut layout, 1, 5);
+        let cell = layout.cell_areas(cell)[0];
+        assert!(area.x > cell.x && area.right() < cell.right());
+        assert!(area.y > cell.y && area.bottom() < cell.bottom());
+    }
+}
+
+fn hostile_values() -> Vec<serde_json::Value> {
+    vec![
+        0.into(),
+        (-5).into(),
+        0.000_001.into(),
+        1e300.into(),
+        (-1e300).into(),
+        u64::MAX.into(),
+        i64::MIN.into(),
+        "40".into(),
+        "".into(),
+        true.into(),
+        serde_json::Value::Null,
+        serde_json::json!([1, 2]),
+        serde_json::json!({"a": 1}),
+    ]
+}
+
+fn assert_is_sound(layout: &mut DocumentLayout, offset: u32, what: &str) {
+    let on_pages = layout.page_count().is_some();
+    let position = at(layout.document(), 0, offset);
+    if let Some(area) = layout.picture_area(position) {
+        assert!(area.width >= 1.0 && area.height >= 1.0, "{what}: {area:?}");
+        assert!(area.right() <= WIDTH + 200.0, "{what}: {area:?}");
+        assert!(
+            !on_pages || page_holding(layout, area).is_some(),
+            "{what}: {area:?}"
+        );
+    }
+    let height = layout.content_height();
+    assert!(height.is_finite() && height < 100_000.0, "{what}");
+    let after = layout.caret_rectangle(at(layout.document(), 1, 0)).unwrap();
+    let own = layout.caret_rectangle(position).unwrap();
+    assert!(after.y >= own.y || on_pages, "{what}");
+    frame(layout);
+}
+
+#[test]
+fn hostile_values_give_a_picture_of_a_possible_size_or_none() {
+    let names = [
+        "asset",
+        "pixelWidth",
+        "pixelHeight",
+        "width",
+        "height",
+        "position",
+    ];
+    for sheet in [Sheet::endless(WIDTH), pages()] {
+        for name in names {
+            for value in hostile_values() {
+                let what = format!("{name}: {value}");
+                let own_line = with(picture((300, 200)), name, value.clone());
+                let mut layout = finished(vec![own_line, plain("after")], sheet);
+                assert_is_sound(&mut layout, 0, &what);
+                let mark = picture_mark((300, 200), &[(name, value)]);
+                let nodes = vec![with_a_picture_in_the_text(mark), plain("after")];
+                assert_is_sound(&mut finished(nodes, sheet), 5, &what);
+            }
+        }
+    }
+}
+
+#[test]
+fn pictures_of_extreme_shapes_stay_within_the_line_and_the_page() {
+    let most = 65_535;
+    for (width, height) in [(most, 1), (1, most), (1, 1), (most, most)] {
+        let what = format!("{width} × {height}");
+        for sheet in [Sheet::endless(WIDTH), pages()] {
+            let nodes = vec![picture((width, height)), plain("after")];
+            let mut layout = finished(nodes, sheet);
+            assert_is_sound(&mut layout, 0, &what);
+            let widest = layout.line_area(id_at(&layout, 0), 0).unwrap().area.width;
+            for share in [25, 100, 4_000] {
+                let mark = picture_mark((width, height), &[("height", share.into())]);
+                let nodes = vec![with_a_picture_in_the_text(mark), plain("after")];
+                let mut layout = finished(nodes, sheet);
+                assert_is_sound(&mut layout, 5, &what);
+                assert!(in_text(&mut layout, 0, 5).width <= widest + 0.01, "{what}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_empty_picture_object_without_a_size_is_a_grey_square() {
+    let mark = picture_mark((0, 0), &[]);
+    let layout = finished(
+        vec![with_a_picture_in_the_text(mark)],
+        Sheet::endless(WIDTH),
+    );
+    assert!(layout.visible_pictures().is_empty());
+    assert_eq!(frame(&layout).layer(Layer::Shading).fills.len(), 1);
+}
+
+#[test]
+fn the_words_for_a_missing_picture_stay_inside_it() {
+    let missing = |_: &str| PictureState::Missing;
+    for (width, most_lines) in [(100, 1), (30, 2), (8, 0)] {
+        let node = with(picture((300, 200)), "width", width);
+        let mut layout = finished(vec![node], Sheet::endless(WIDTH));
+        let area = area_at(&mut layout, 0);
+        let shown = frame_showing(&layout, &missing, 1.0);
+        let runs = &shown.layer(Layer::Text).glyphs;
+        let mut lines: Vec<f32> = runs.iter().map(|run| run.origin.y).collect();
+        lines.dedup();
+        assert_eq!(lines.len(), most_lines, "{width}");
+        for run in runs {
+            let end = run.glyphs.iter().map(|glyph| glyph.x).fold(0.0, f32::max);
+            assert!(run.origin.x + end < VIEW_LEFT + area.right());
+            assert!(run.origin.y < VIEW_TOP + area.bottom());
+        }
+    }
 }

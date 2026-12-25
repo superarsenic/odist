@@ -6,8 +6,8 @@ mod support;
 use proptest::prelude::*;
 use scribe_core::edit::{self, Side, is_followed_by_body};
 use scribe_core::{
-    Alignment, Document, History, Id, ListKind, LogEntry, Look, Node, NodeKind, Operation,
-    PageSetup, Position, Selection, StyleRef, Transaction, attribute,
+    Alignment, CharOffset, Document, History, Id, ListKind, LogEntry, Look, Node, NodeKind,
+    Operation, PageSetup, Position, Selection, StyleRef, Text, Transaction, attribute,
 };
 use scribe_layout::{Changes, DocumentLayout, Sheet};
 use scribe_scene::{Point, Rectangle};
@@ -397,6 +397,17 @@ fn transaction_of(document: &Document, step: Step) -> Option<Transaction> {
 fn picture_edit(document: &Document, block: u32, size: usize, width: u8) -> Transaction {
     let beside = document.node(place(document, block, 0).node).unwrap();
     let width = width % 120;
+    if width < 40 && beside.text().is_some() {
+        let height = u32::from(width) * 40;
+        let mark = picture_mark(PICTURES[size], &[("height", height.into())]);
+        let text = beside.text().unwrap();
+        let offset = CharOffset(text.len().0 / 2);
+        return Transaction::new(vec![Operation::InsertText {
+            node: beside.id,
+            offset,
+            text: Text::marked("\u{FFFC}", mark),
+        }]);
+    }
     if beside.kind == NodeKind::Image {
         return Transaction::new(vec![Operation::SetAttribute {
             node: beside.id,
