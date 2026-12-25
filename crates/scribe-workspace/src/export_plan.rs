@@ -1,4 +1,5 @@
 use crate::ProjectPath;
+use scribe_interchange::portable_name;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
@@ -30,8 +31,10 @@ pub struct PdfPlan {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileExport {
     pub chapter: ProjectPath,
+    pub format: Format,
     pub file: PathBuf,
     pub image_folder: Option<String>,
+    pub may_replace: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -215,11 +218,11 @@ impl ExportPlan {
     }
 
     pub fn folder_name(&self) -> String {
-        self.format.folder_name(&self.name())
+        portable_name(&self.format.folder_name(&self.name()))
     }
 
     pub fn file_name(&self) -> String {
-        format!("{}.{}", self.name(), self.format.extension())
+        portable_name(&format!("{}.{}", self.name(), self.format.extension()))
     }
 
     pub fn suggested_folder(&self) -> PathBuf {
@@ -232,13 +235,24 @@ impl ExportPlan {
         last.map_or(usual, PathBuf::as_path).to_owned()
     }
 
-    pub fn target(&mut self, place: &Path) -> Result<ExportTarget, CannotExport> {
+    pub fn target(
+        &mut self,
+        place: &Path,
+        confirmed: &[PathBuf],
+    ) -> Result<ExportTarget, CannotExport> {
         if self.included.is_empty() {
             return Err(CannotExport::NothingChosen);
         }
         if self.makes_several_files() {
             self.last_folder = Some(place.to_owned());
-            return Ok(ExportTarget::Files(self.files_in(place)));
+            let folder = place.join(self.folder_name());
+            let mut files = self.files_in(place);
+            for export in &mut files {
+                export.may_replace = confirmed
+                    .iter()
+                    .any(|file| folder.join(file) == export.file);
+            }
+            return Ok(ExportTarget::Files(files));
         }
         if Format::of_file(place) != Some(self.format) {
             return Err(CannotExport::OtherExtension(self.format));
@@ -250,7 +264,10 @@ impl ExportPlan {
             return Ok(ExportTarget::Pdf { file, plan });
         }
         let only = self.included().next().cloned().into_iter();
-        let files = only.map(|chapter| self.file_export(chapter, file.clone()));
+        let files = only.map(|chapter| FileExport {
+            may_replace: true,
+            ..self.file_export(chapter, file.clone())
+        });
         Ok(ExportTarget::Files(files.collect()))
     }
 
@@ -279,17 +296,24 @@ impl ExportPlan {
         for chapter in self.included() {
             let inside = chapter.folder().filter(|_| !is_alone);
             let mut target = folder.clone();
-            target.extend(inside.into_iter().flat_map(|inside| inside.split('/')));
+            target.extend(
+                inside
+                    .into_iter()
+                    .flat_map(|inside| inside.split('/').map(portable_name)),
+            );
             let mut numbered = (1..).map(|number: u32| {
                 let number = match number {
                     1 => String::new(),
                     number => format!(" {number}"),
                 };
                 let extension = self.format.extension();
-                target.join(format!("{}{number}.{extension}", chapter.title()))
+                target.join(portable_name(&format!(
+                    "{}{number}.{extension}",
+                    chapter.title()
+                )))
             });
-            if let Some(file) = numbered.find(|file| !taken.contains(file)) {
-                taken.insert(file.clone());
+            let without_case = |file: &Path| file.to_string_lossy().to_lowercase();
+            if let Some(file) = numbered.find(|file| taken.insert(without_case(file))) {
                 files.push(self.file_export(chapter.clone(), file));
             }
         }
@@ -303,6 +327,8 @@ impl ExportPlan {
             image_folder: title
                 .filter(|_| has_images)
                 .map(|title| image_folder_for(&title)),
+            format: self.format,
+            may_replace: false,
             chapter,
             file,
         }

@@ -87,7 +87,7 @@ fn without_an_open_chapter_the_first_one_is_shown() {
     assert_eq!(names(plan.included()), ["deep/below.scribe"]);
     plan.begin(Path::new("docs"), Vec::new(), None, ExportScope::Project);
     assert_eq!(plan.shown(), None);
-    let target = plan.target(Path::new("docs.pdf"));
+    let target = plan.target(Path::new("docs.pdf"), &[]);
     assert_eq!(target, Err(CannotExport::NothingChosen));
 }
 
@@ -113,7 +113,7 @@ fn a_pdf_holds_the_ticked_chapters_in_order() {
     let mut plan = plan(ExportScope::Project);
     plan.with_outline = false;
     let file = Path::new("out/Book.PDF");
-    let Ok(ExportTarget::Pdf { file: into, plan }) = plan.target(file) else {
+    let Ok(ExportTarget::Pdf { file: into, plan }) = plan.target(file, &[]) else {
         panic!("no PDF");
     };
     assert_eq!(into, file);
@@ -126,7 +126,7 @@ fn a_pdf_holds_the_ticked_chapters_in_order() {
 fn a_file_with_another_ending_is_refused() {
     let mut plan = plan(ExportScope::Chapter);
     for name in ["book.md", "book", "book.pdf.txt"] {
-        let problem = plan.target(Path::new(name)).unwrap_err();
+        let problem = plan.target(Path::new(name), &[]).unwrap_err();
         assert_eq!(problem, CannotExport::OtherExtension(Format::Pdf));
         assert_eq!(problem.to_string(), "the file name must end in .pdf");
     }
@@ -140,7 +140,7 @@ fn several_chapters_go_into_a_folder_with_the_folders_of_the_project() {
     plan.format = Format::Markdown;
     assert!(plan.makes_several_files());
     assert_eq!(plan.suggested_folder(), Path::new("work"));
-    let files = files(plan.target(Path::new("out")));
+    let files = files(plan.target(Path::new("out"), &[]));
     let folder = Path::new("out").join("docs Markdown");
     let expected = [
         folder.join("part").join("end.md"),
@@ -162,7 +162,7 @@ fn a_markdown_chapter_with_pictures_gets_a_folder_unless_they_are_left_out() {
     assert_eq!(plan.suggested_folder(), Path::new("work/docs"));
     plan.set_has_pictures(&path("part/end.scribe"), true);
     assert!(plan.makes_several_files());
-    let inside = files(plan.target(Path::new("out")));
+    let inside = files(plan.target(Path::new("out"), &[]));
     let expected = Path::new("out").join("end Markdown").join("end.md");
     assert_eq!(paths(&inside), [expected]);
     plan.format = Format::Json;
@@ -170,12 +170,12 @@ fn a_markdown_chapter_with_pictures_gets_a_folder_unless_they_are_left_out() {
     plan.format = Format::Markdown;
     plan.with_images = false;
     assert!(!plan.makes_several_files());
-    let single = files(plan.target(Path::new("out/The end.md")));
+    let single = files(plan.target(Path::new("out/The end.md"), &[]));
     assert_eq!(paths(&single), [Path::new("out/The end.md")]);
     assert_eq!(single[0].image_folder, None);
     plan.with_images = true;
     plan.set_has_pictures(&path("part/end.scribe"), false);
-    let single = files(plan.target(Path::new("out/The end.md")));
+    let single = files(plan.target(Path::new("out/The end.md"), &[]));
     assert_eq!(single[0].image_folder.as_deref(), Some("The end-images"));
 }
 
@@ -191,7 +191,7 @@ fn chapters_with_the_same_title_do_not_overwrite_each_other() {
         folder.join("a 2.txt"),
         folder.join("part").join("a.txt"),
     ];
-    assert_eq!(paths(&files(plan.target(Path::new("")))), expected);
+    assert_eq!(paths(&files(plan.target(Path::new(""), &[]))), expected);
 }
 
 #[test]
@@ -203,18 +203,58 @@ fn files_that_would_be_replaced_are_named() {
     folder.write("docs text/part/end.txt");
     folder.write("docs text/other.txt");
     folder.write("two.txt");
-    let expected = [Path::new("part").join("end.txt")];
-    assert_eq!(plan.files_to_replace(folder.path()), expected);
+    let named = plan.files_to_replace(folder.path());
+    assert_eq!(named, [Path::new("part").join("end.txt")]);
+    let may_replace = |files: Vec<FileExport>| files.iter().map(|one| one.may_replace).collect();
+    let confirmed: Vec<bool> = may_replace(files(plan.target(folder.path(), &named)));
+    assert_eq!(confirmed, [true, false, false]);
+    let unconfirmed: Vec<bool> = may_replace(files(plan.target(folder.path(), &[])));
+    assert_eq!(unconfirmed, [false; 3]);
+}
+
+#[test]
+fn names_that_differ_only_in_case_do_not_overwrite_each_other() {
+    let mut plan = ExportPlan::default();
+    let chapters = ["Part/Ä.scribe", "part/ä.scribe"].map(path).to_vec();
+    plan.begin(Path::new("docs"), chapters, None, ExportScope::Project);
+    plan.format = Format::Markdown;
+    let files = files(plan.target(Path::new(""), &[]));
+    let folder = Path::new("docs Markdown");
+    let expected = [
+        folder.join("Part").join("Ä.md"),
+        folder.join("part").join("ä 2.md"),
+    ];
+    assert_eq!(paths(&files), expected);
+    assert_eq!(files[1].image_folder.as_deref(), Some("ä 2-images"));
+}
+
+#[test]
+fn names_windows_refuses_are_changed() {
+    let mut plan = ExportPlan::default();
+    let names = ["con/Why?.scribe", "con/Why_.scribe", "aux.scribe"];
+    let chapters = names.map(|name| ProjectPath::new(name).unwrap()).to_vec();
+    plan.begin(Path::new("a?b"), chapters, None, ExportScope::Project);
+    plan.format = Format::Text;
+    let folder = Path::new("a_b text");
+    let expected = [
+        folder.join("con_").join("Why_.txt"),
+        folder.join("con_").join("Why_ 2.txt"),
+        folder.join("aux_.txt"),
+    ];
+    assert_eq!(paths(&files(plan.target(Path::new(""), &[]))), expected);
+    plan.show(&path("aux.scribe"));
+    plan.include_only_shown();
+    assert_eq!(plan.file_name(), "aux_.txt");
 }
 
 #[test]
 fn the_last_folder_is_suggested_while_it_exists() {
     let folder = Folder::new();
     let mut plan = plan(ExportScope::Chapter);
-    let wrong = plan.target(&folder.path().join("a.txt"));
+    let wrong = plan.target(&folder.path().join("a.txt"), &[]);
     assert!(wrong.is_err());
     assert_eq!(plan.suggested_folder(), Path::new("work/docs"));
-    plan.target(&folder.path().join("a.pdf")).unwrap();
+    plan.target(&folder.path().join("a.pdf"), &[]).unwrap();
     assert_eq!(plan.suggested_folder(), folder.path());
     let current = path("doc.scribe");
     let scope = ExportScope::Project;

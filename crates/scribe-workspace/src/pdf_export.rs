@@ -1,6 +1,12 @@
-use crate::{PdfPlan, ProjectPath};
+use crate::contents::description_of;
+use crate::pictures::ChapterPictures;
+use crate::{ChapterContents, MissingPicture, PdfPlan, ProjectPath, ProjectPlace};
 use scribe_core::edit::{Outline, heading_title};
-use scribe_core::{Document, PageSetup, Position, ResolvedStyles, Selection};
+use scribe_core::{
+    CharOffset, Document, Id, Marks, Operation, PageSetup, Position, ResolvedStyles, Selection,
+    Transaction,
+};
+use scribe_interchange::{Assets, assets_used_by, is_external};
 use scribe_layout::{DocumentLayout, FrameRequest, Overlays, Palette, Paper, Pool, Sheet, Wake};
 use scribe_pdf::{
     Bookmark, Cancel, Date, Details, ExportError, Exported, Filled, Link, LinkTarget,
@@ -9,7 +15,7 @@ use scribe_pdf::{
 use scribe_scene::Point;
 use scribe_text::Typesetter;
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::RangeInclusive;
 use std::path::Path;
 use std::sync::Arc;
@@ -58,34 +64,67 @@ pub struct PdfLook {
     pub created: Option<Date>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WrittenPdf {
+    pub exported: Exported,
+    pub missing_pictures: Vec<MissingPicture>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct Target {
+    chapter: usize,
+    paragraph: Option<Id>,
+}
+
+struct Chapter {
+    path: ProjectPath,
+    document: Document,
+    assets: Option<Assets>,
+}
+
+enum Stage {
+    Reading,
+    FindingPlaces { last: usize },
+    Writing,
+}
+
 pub struct PdfExport<R> {
     look: PdfLook,
     read: R,
+    stage: Stage,
     waiting: VecDeque<ProjectPath>,
+    chapters: Vec<Chapter>,
+    next: usize,
     open: Option<OpenChapter>,
     details: Details,
+    wanted: HashSet<Target>,
+    places: HashMap<Target, Place>,
     pages_before: u32,
     has_several_chapters: bool,
     with_outline: bool,
+    missing_pictures: Vec<MissingPicture>,
 }
 
 struct OpenChapter {
+    index: usize,
     path: ProjectPath,
     layout: DocumentLayout,
     jobs: VecDeque<Job>,
-    laid_out: Option<LaidOut>,
-}
-
-struct LaidOut {
-    pages: u32,
+    pages: Option<u32>,
     next_page: u32,
     links: Vec<PlacedLink>,
+    pictures: ChapterPictures,
 }
 
 struct PlacedLink {
-    address: String,
+    target: LinkTarget,
     selection: Selection,
     pages: RangeInclusive<u32>,
+}
+
+struct LinkedText {
+    address: Arc<str>,
+    selection: Selection,
 }
 
 #[derive(Default)]
@@ -102,19 +141,23 @@ pub fn export_pdf<R>(
     mut pdf: PdfExport<R>,
     cancel: &Cancel,
     progress: impl FnMut(Progress),
-) -> Result<Exported, PdfExportError>
+) -> Result<WrittenPdf, PdfExportError>
 where
-    R: FnMut(&ProjectPath) -> Result<Document, String>,
+    R: FnMut(&ProjectPath) -> Result<ChapterContents, String>,
 {
     let details = pdf.details.clone();
-    export(file, &details, cancel, progress, |document| {
+    let exported = export(file, &details, cancel, progress, |document| {
         pdf.fill(document)
+    })?;
+    Ok(WrittenPdf {
+        exported,
+        missing_pictures: pdf.missing_pictures,
     })
 }
 
 impl<R> PdfExport<R>
 where
-    R: FnMut(&ProjectPath) -> Result<Document, String>,
+    R: FnMut(&ProjectPath) -> Result<ChapterContents, String>,
 {
     pub fn new(plan: PdfPlan, look: PdfLook, read: R) -> Self {
         Self {
@@ -124,68 +167,81 @@ where
                 language: look.language.clone(),
                 created: look.created,
             },
+            stage: Stage::Reading,
             has_several_chapters: plan.chapters.len() > 1,
             with_outline: plan.with_outline,
             waiting: plan.chapters.into(),
+            chapters: Vec::new(),
+            next: 0,
             open: None,
+            wanted: HashSet::new(),
+            places: HashMap::new(),
             pages_before: 0,
+            missing_pictures: Vec::new(),
             look,
             read,
         }
     }
 
+    pub fn missing_pictures(&self) -> &[MissingPicture] {
+        &self.missing_pictures
+    }
+
     pub fn fill(&mut self, pdf: &mut scribe_pdf::Document) -> Result<Filled, PdfExportError> {
-        let Some(mut open) = self.open.take() else {
-            let Some(next) = self.waiting.pop_front() else {
-                return Ok(Filled::Completely);
-            };
-            self.open = Some(self.opened(next, pdf)?);
-            return Ok(Filled::Partly);
-        };
-        let Some(laid_out) = &mut open.laid_out else {
-            open.lay_out()?;
-            self.open = Some(open);
-            return Ok(Filled::Partly);
-        };
-        if laid_out.next_page < laid_out.pages {
-            write_page(&mut open.layout, laid_out, &self.look.setup, pdf)?;
-            self.open = Some(open);
-        } else {
-            let pages = laid_out.pages;
-            if self.with_outline {
-                self.add_bookmarks(&mut open, pdf);
+        match self.stage {
+            Stage::Reading => match self.waiting.pop_front() {
+                Some(path) => self.take_chapter(path)?,
+                None => {
+                    pdf.set_details(&self.details);
+                    self.find_targets();
+                }
+            },
+            Stage::FindingPlaces { last } => {
+                if let Some(open) = self.laid_out_chapter()? {
+                    self.leave(open);
+                    if self.next > last {
+                        self.start_writing();
+                    }
+                }
             }
-            self.pages_before += pages;
+            Stage::Writing => {
+                if self.open.is_none() && self.next == self.chapters.len() {
+                    return Ok(Filled::Completely);
+                }
+                if let Some(mut open) = self.laid_out_chapter()? {
+                    if self.write_page(&mut open, pdf)? {
+                        self.open = Some(open);
+                    } else {
+                        self.add_bookmarks(&mut open, pdf);
+                        self.leave(open);
+                    }
+                }
+            }
         }
         Ok(Filled::Partly)
     }
 
-    fn opened(
-        &mut self,
-        path: ProjectPath,
-        pdf: &mut scribe_pdf::Document,
-    ) -> Result<OpenChapter, PdfExportError> {
-        let document = (self.read)(&path).map_err(|problem| PdfExportError::Chapter {
+    fn take_chapter(&mut self, path: ProjectPath) -> Result<(), PdfExportError> {
+        let ChapterContents { document, assets } = self.contents_of(&path)?;
+        self.take_details_of(&document);
+        let has_no_pictures = assets_used_by(&document).is_empty();
+        let assets = match (has_no_pictures, self.has_several_chapters) {
+            (true, _) => Some(Assets::new()),
+            (false, true) => None,
+            (false, false) => Some(assets),
+        };
+        self.chapters.push(Chapter {
+            path,
+            document,
+            assets,
+        });
+        Ok(())
+    }
+
+    fn contents_of(&mut self, path: &ProjectPath) -> Result<ChapterContents, PdfExportError> {
+        (self.read)(path).map_err(|problem| PdfExportError::Chapter {
             chapter: path.clone(),
             problem,
-        })?;
-        self.take_details_of(&document);
-        pdf.set_details(&self.details);
-        let paper = Paper::new(&self.look.setup)
-            .with_gap_between_pages(0.0)
-            .after_pages(self.pages_before);
-        let layout = DocumentLayout::new(
-            document,
-            self.look.styles.clone(),
-            Sheet::Pages(paper),
-            paper.height,
-            self.look.typesetter.clone(),
-        );
-        Ok(OpenChapter {
-            path,
-            layout,
-            jobs: VecDeque::new(),
-            laid_out: None,
         })
     }
 
@@ -204,16 +260,271 @@ where
         }
     }
 
-    fn add_bookmarks(&self, open: &mut OpenChapter, pdf: &mut scribe_pdf::Document) {
+    fn find_targets(&mut self) {
+        for index in 0..self.chapters.len() {
+            if let Some(plain) = self.without_dead_links(index)
+                && let Some(chapter) = self.chapters.get_mut(index)
+            {
+                chapter.document = plain;
+            }
+        }
+        let mut last = None;
+        for index in 0..self.chapters.len() {
+            let Some(chapter) = self.chapters.get(index) else {
+                continue;
+            };
+            for link in links_in(&chapter.document) {
+                let Some(target) = self.target_of(&link.address, index) else {
+                    continue;
+                };
+                self.wanted.insert(target);
+                if target.chapter > index {
+                    last = last.max(Some(target.chapter));
+                }
+            }
+        }
+        match last {
+            Some(last) => self.stage = Stage::FindingPlaces { last },
+            None => self.start_writing(),
+        }
+    }
+
+    fn without_dead_links(&self, index: usize) -> Option<Document> {
+        let document = &self.chapters.get(index)?.document;
+        let is_dead = |marks: &Marks| {
+            let address = marks.link.as_deref();
+            address.is_some_and(|address| {
+                !is_external(address) && self.target_of(address, index).is_none()
+            })
+        };
+        let mut changes = Vec::new();
+        for node in document.paragraphs() {
+            let runs = node.text().map_or(&[][..], |text| text.runs());
+            if !runs.iter().any(|run| is_dead(&run.marks)) {
+                continue;
+            }
+            let mut plain = runs.to_vec();
+            for run in plain.iter_mut().filter(|run| is_dead(&run.marks)) {
+                run.marks.link = None;
+            }
+            changes.push(Operation::FormatText {
+                node: node.id,
+                offset: CharOffset(0),
+                from: runs.into(),
+                to: plain.into(),
+            });
+        }
+        if changes.is_empty() {
+            return None;
+        }
+        document.apply(&Transaction::new(changes)).ok()
+    }
+
+    fn target_of(&self, address: &str, from: usize) -> Option<Target> {
+        let place = ProjectPlace::of_link(address)?;
+        let is_meant = |index: &usize| {
+            let chapter = self.chapters.get(*index);
+            chapter.is_some_and(|chapter| {
+                let document = &chapter.document;
+                let has = |paragraph| document.node(paragraph).is_some();
+                document.id() == place.document && place.paragraph.is_none_or(has)
+            })
+        };
+        let chapter = std::iter::once(from)
+            .chain(0..self.chapters.len())
+            .find(is_meant)?;
+        Some(Target {
+            chapter,
+            paragraph: place.paragraph,
+        })
+    }
+
+    fn start_writing(&mut self) {
+        self.stage = Stage::Writing;
+        self.next = 0;
+        self.pages_before = 0;
+    }
+
+    fn leave(&mut self, open: OpenChapter) {
+        self.pages_before += open.pages.unwrap_or(0);
+        self.next = open.index + 1;
+    }
+
+    fn laid_out_chapter(&mut self) -> Result<Option<OpenChapter>, PdfExportError> {
+        let Some(mut open) = self.open.take() else {
+            self.open = self.opened()?;
+            return Ok(None);
+        };
+        if open.pages.is_some() {
+            return Ok(Some(open));
+        }
+        if open.lay_out()? {
+            self.find_places(&mut open);
+            open.links = self.links_of(&mut open);
+        }
+        self.open = Some(open);
+        Ok(None)
+    }
+
+    fn opened(&mut self) -> Result<Option<OpenChapter>, PdfExportError> {
+        let index = self.next;
+        let Some(chapter) = self.chapters.get_mut(index) else {
+            return Ok(None);
+        };
+        let path = chapter.path.clone();
+        let document = chapter.document.clone();
+        let is_written = matches!(self.stage, Stage::Writing);
+        let known = chapter.assets.take_if(|_| is_written);
+        let assets = match known {
+            Some(assets) => assets,
+            None if is_written => self.contents_of(&path)?.assets,
+            None => Assets::new(),
+        };
+        let paper = Paper::new(&self.look.setup)
+            .with_gap_between_pages(0.0)
+            .after_pages(self.pages_before);
+        let layout = DocumentLayout::new(
+            document,
+            self.look.styles.clone(),
+            Sheet::Pages(paper),
+            paper.height,
+            self.look.typesetter.clone(),
+        );
+        Ok(Some(OpenChapter {
+            index,
+            path,
+            layout,
+            jobs: VecDeque::new(),
+            pages: None,
+            next_page: 0,
+            links: Vec::new(),
+            pictures: ChapterPictures::new(assets),
+        }))
+    }
+
+    fn place_in(&self, open: &mut OpenChapter, paragraph: Option<Id>) -> Option<Place> {
         let pages_before = self.pages_before as usize;
+        let Some(paragraph) = paragraph else {
+            return Some(Place {
+                page: pages_before,
+                points_from_top: 0.0,
+            });
+        };
+        let position = Position::new(paragraph, 0);
+        let page = open.layout.page_of(position)?;
+        let area = open.layout.page_area(page)?;
+        let points_wide = self.look.setup.in_points().width as f32;
+        let caret = open.layout.caret_rectangle(position);
+        let from_top = caret.map_or(0.0, |caret| (caret.y - area.y) * points_wide / area.width);
+        Some(Place {
+            page: pages_before + page as usize,
+            points_from_top: from_top,
+        })
+    }
+
+    fn find_places(&mut self, open: &mut OpenChapter) {
+        let wanted = self.wanted.iter().copied();
+        let wanted: Vec<Target> = wanted
+            .filter(|target| target.chapter == open.index)
+            .collect();
+        for target in wanted {
+            if let Some(place) = self.place_in(open, target.paragraph) {
+                self.places.insert(target, place);
+            }
+        }
+    }
+
+    fn links_of(&self, open: &mut OpenChapter) -> Vec<PlacedLink> {
+        let mut links = Vec::new();
+        for LinkedText { address, selection } in links_in(open.layout.document()) {
+            let target = if is_external(&address) {
+                Some(LinkTarget::Address(address.to_string()))
+            } else {
+                let target = self.target_of(&address, open.index);
+                let place = target.and_then(|target| self.places.get(&target));
+                place.copied().map(LinkTarget::Place)
+            };
+            let first = open.layout.page_of(selection.anchor);
+            let last = open.layout.page_of(selection.caret);
+            if let (Some(target), Some(first)) = (target, first) {
+                links.push(PlacedLink {
+                    target,
+                    selection,
+                    pages: first..=last.unwrap_or(first),
+                });
+            }
+        }
+        links
+    }
+
+    fn write_page(
+        &mut self,
+        open: &mut OpenChapter,
+        pdf: &mut scribe_pdf::Document,
+    ) -> Result<bool, PdfExportError> {
+        let page = open.next_page;
+        let pages = open.pages.unwrap_or(0);
+        if page >= pages {
+            return Ok(false);
+        }
+        open.next_page += 1;
+        let missing = || PdfError::NoSuchPage {
+            page: page as usize + 1,
+            pages: pages as usize,
+        };
+        let layout = &mut open.layout;
+        let from_view = layout.page_area(page).ok_or_else(missing)?;
+        layout.scroll_to(layout.top() + f64::from(from_view.y));
+        let area = layout.page_area(page).ok_or_else(missing)?;
+        let request = FrameRequest {
+            origin: Point::default(),
+            scale: PIXELS_PER_UNIT,
+            palette: &PRINTED,
+            overlays: Overlays::default(),
+        };
+        let frame = layout.frame_with_pictures(&request, &|asset| open.pictures.state_of(asset));
+        let on_page = open.links.iter().filter(|link| link.pages.contains(&page));
+        let links: Vec<Link> = on_page
+            .map(|placed| Link {
+                areas: layout.selection_rectangles(placed.selection),
+                target: placed.target.clone(),
+            })
+            .collect();
+        let geometry = self.look.setup.in_points();
+        pdf.add_page(&Page {
+            frame: &frame,
+            area,
+            size: PageSize {
+                width: geometry.width,
+                height: geometry.height,
+            },
+            photos: &open.pictures.photos_on_page(),
+            links: &links,
+        })?;
+        drop(frame);
+        for asset in open.pictures.finish_page() {
+            self.missing_pictures.push(MissingPicture {
+                chapter: open.path.clone(),
+                description: description_of(open.layout.document(), &asset),
+                page: Some((self.pages_before + page) as usize + 1),
+            });
+        }
+        Ok(true)
+    }
+
+    fn add_bookmarks(&self, open: &mut OpenChapter, pdf: &mut scribe_pdf::Document) {
+        if !self.with_outline {
+            return;
+        }
+        let start = Place {
+            page: self.pages_before as usize,
+            points_from_top: 0.0,
+        };
         if self.has_several_chapters {
             pdf.add_bookmark(Bookmark {
                 title: open.path.title().to_owned(),
                 level: 0,
-                place: Place {
-                    page: pages_before,
-                    points_from_top: 0.0,
-                },
+                place: start,
             });
         }
         let document = open.layout.document().clone();
@@ -225,12 +536,6 @@ where
             let Some(heading) = document.node(section.heading) else {
                 continue;
             };
-            let position = Position::new(section.heading, 0);
-            let place = place_of(
-                &mut open.layout,
-                position,
-                self.look.setup.in_points().width,
-            );
             let title = heading_title(heading);
             pdf.add_bookmark(Bookmark {
                 title: if title.is_empty() {
@@ -239,108 +544,40 @@ where
                     title
                 },
                 level: usize::from(section.level) + usize::from(self.has_several_chapters),
-                place: Place {
-                    page: pages_before + place.page,
-                    ..place
-                },
+                place: self.place_in(open, Some(section.heading)).unwrap_or(start),
             });
         }
     }
 }
 
 impl OpenChapter {
-    fn lay_out(&mut self) -> Result<(), PdfExportError> {
+    fn lay_out(&mut self) -> Result<bool, PdfExportError> {
         if let Some(job) = self.jobs.pop_front() {
             job();
-            return Ok(());
+            return Ok(false);
         }
         self.layout.take_finished();
+        let unfinished = || PdfExportError::Layout {
+            chapter: self.path.clone(),
+        };
         if self.layout.is_finished() {
-            let pages = self.layout.page_count().map(|count| count.pages);
-            self.laid_out = Some(LaidOut {
-                pages: pages.ok_or_else(|| self.unfinished())?,
-                next_page: 0,
-                links: links_in(&mut self.layout),
-            });
-            return Ok(());
+            let count = self.layout.page_count().ok_or_else(unfinished)?;
+            self.pages = Some(count.pages);
+            return Ok(true);
         }
         let queue = Queue::default();
         let wake: Wake = Arc::new(|| {});
         self.layout.continue_in_background(&queue, &wake);
         self.jobs = queue.0.into_inner();
         if self.jobs.is_empty() {
-            return Err(self.unfinished());
+            return Err(unfinished());
         }
-        Ok(())
-    }
-
-    fn unfinished(&self) -> PdfExportError {
-        PdfExportError::Layout {
-            chapter: self.path.clone(),
-        }
+        Ok(false)
     }
 }
 
-fn place_of(layout: &mut DocumentLayout, position: Position, points_wide: f64) -> Place {
-    let page = layout.page_of(position).unwrap_or(0);
-    let from_top = layout
-        .caret_rectangle(position)
-        .zip(layout.page_area(page))
-        .map(|(caret, area)| (caret.y - area.y) * points_wide as f32 / area.width);
-    Place {
-        page: page as usize,
-        points_from_top: from_top.unwrap_or(0.0),
-    }
-}
-
-fn write_page(
-    layout: &mut DocumentLayout,
-    laid_out: &mut LaidOut,
-    setup: &PageSetup,
-    pdf: &mut scribe_pdf::Document,
-) -> Result<(), PdfExportError> {
-    let page = laid_out.next_page;
-    laid_out.next_page += 1;
-    let missing = || PdfError::NoSuchPage {
-        page: page as usize + 1,
-        pages: laid_out.pages as usize,
-    };
-    let from_view = layout.page_area(page).ok_or_else(missing)?;
-    layout.scroll_to(layout.top() + f64::from(from_view.y));
-    let area = layout.page_area(page).ok_or_else(missing)?;
-    let frame = layout.frame(&FrameRequest {
-        origin: Point::default(),
-        scale: PIXELS_PER_UNIT,
-        palette: &PRINTED,
-        overlays: Overlays::default(),
-    });
-    let on_page = laid_out
-        .links
-        .iter()
-        .filter(|link| link.pages.contains(&page));
-    let links: Vec<Link> = on_page
-        .map(|link| Link {
-            areas: layout.selection_rectangles(link.selection),
-            target: LinkTarget::Address(link.address.clone()),
-        })
-        .collect();
-    let geometry = setup.in_points();
-    pdf.add_page(&Page {
-        frame: &frame,
-        area,
-        size: PageSize {
-            width: geometry.width,
-            height: geometry.height,
-        },
-        photos: &[],
-        links: &links,
-    })?;
-    Ok(())
-}
-
-fn links_in(layout: &mut DocumentLayout) -> Vec<PlacedLink> {
-    let document = layout.document().clone();
-    let mut links = Vec::new();
+fn links_in(document: &Document) -> Vec<LinkedText> {
+    let mut links: Vec<LinkedText> = Vec::new();
     for node in document.paragraphs() {
         let mut start = 0;
         for run in node.text().map_or(&[][..], |text| text.runs()) {
@@ -348,13 +585,16 @@ fn links_in(layout: &mut DocumentLayout) -> Vec<PlacedLink> {
             if let Some(address) = &run.marks.link {
                 let anchor = Position::new(node.id, start);
                 let caret = Position::new(node.id, end);
-                let first = layout.page_of(anchor).unwrap_or(0);
-                let last = layout.page_of(caret).unwrap_or(first);
-                links.push(PlacedLink {
-                    address: address.to_string(),
-                    selection: Selection { anchor, caret },
-                    pages: first..=last,
-                });
+                let before = links.last_mut();
+                match before.filter(|link| {
+                    link.selection.caret == anchor && link.address.as_ref() == &**address
+                }) {
+                    Some(link) => link.selection.caret = caret,
+                    None => links.push(LinkedText {
+                        address: address.to_string().into(),
+                        selection: Selection { anchor, caret },
+                    }),
+                }
             }
             start = end;
         }

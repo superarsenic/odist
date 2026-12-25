@@ -1,20 +1,27 @@
 use crate::folder::Folder;
 use crate::path;
 use crate::reader::{self, Reader};
+use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
 use scribe_core::style::Styles;
 use scribe_core::{
     Document, DocumentParts, Id, MarkRun, Marks, Node, Operation, PageSetup, StyleRef, StyleSheet,
     Text, Transaction,
 };
+use scribe_interchange::{Asset, Assets, Picture};
 use scribe_pdf::{Cancel, Compression, Details, ExportError, Filled, Progress};
 use scribe_text::{Typesetter, synthetic_novel};
 use scribe_workspace::{
-    ExportPlan, ExportScope, PdfExport, PdfExportError, PdfLook, PdfPlan, ProjectPath, export_pdf,
+    ChapterContents, ExportPlan, ExportScope, MissingPicture, PdfExport, PdfExportError, PdfLook,
+    PdfPlan, ProjectPath, ProjectPlace, export_pdf,
 };
 use serde_json::json;
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::Cursor;
 use std::path::Path;
+use std::rc::Rc;
+use std::sync::{Arc, Weak};
 
 type Book = BTreeMap<ProjectPath, Document>;
 
@@ -65,17 +72,48 @@ fn look(setup: PageSetup) -> PdfLook {
     }
 }
 
-fn reading(book: &Book) -> impl FnMut(&ProjectPath) -> Result<Document, String> + use<> {
+fn reading(book: &Book) -> impl FnMut(&ProjectPath) -> Result<ChapterContents, String> + use<> {
+    reading_with(book, Assets::new())
+}
+
+fn reading_with(
+    book: &Book,
+    assets: Assets,
+) -> impl FnMut(&ProjectPath) -> Result<ChapterContents, String> + use<> {
     let book = book.clone();
-    move |chapter| book.get(chapter).cloned().ok_or_else(|| "gone".to_owned())
+    move |chapter| {
+        let document = book.get(chapter).cloned();
+        document
+            .map(|document| ChapterContents {
+                document,
+                assets: assets.clone(),
+            })
+            .ok_or_else(|| "gone".to_owned())
+    }
 }
 
 fn read_with(plan: PdfPlan, look: PdfLook, book: &Book) -> Reader {
+    filled(PdfExport::new(plan, look, reading(book))).0
+}
+
+fn filled<R>(mut export: PdfExport<R>) -> (Reader, Vec<MissingPicture>)
+where
+    R: FnMut(&ProjectPath) -> Result<ChapterContents, String>,
+{
     let mut pdf =
         scribe_pdf::Document::with_compression(&Details::default(), Compression::Readable);
-    let mut export = PdfExport::new(plan, look, reading(book));
     while export.fill(&mut pdf).unwrap() == Filled::Partly {}
-    Reader::new(&pdf.finish().unwrap().bytes)
+    let missing = export.missing_pictures().to_vec();
+    (Reader::new(&pdf.finish().unwrap().bytes), missing)
+}
+
+fn read_with_assets(book: &Book, assets: Assets) -> (Reader, Vec<MissingPicture>) {
+    let look = look(PageSetup::default());
+    filled(PdfExport::new(
+        plan_of(book),
+        look,
+        reading_with(book, assets),
+    ))
 }
 
 fn read(book: &Book, setup: PageSetup) -> Reader {
@@ -88,6 +126,73 @@ fn page_of(pdf: &Reader, title: &str) -> usize {
     let pages = pdf.pages();
     let is_target = |page: &usize| target.contains(&format!("[{page} 0 R"));
     pages.iter().position(is_target).unwrap()
+}
+
+fn linked(address: &str) -> Node {
+    let marks = Marks {
+        link: Some(address.into()),
+        ..Marks::default()
+    };
+    Node::paragraph(Text::from_runs("here", vec![MarkRun { length: 4, marks }]).unwrap())
+}
+
+fn link_places(pdf: &Reader) -> Vec<(usize, usize, f32)> {
+    let pages = pdf.pages();
+    let mut places = Vec::new();
+    for (from, page) in pages.iter().enumerate() {
+        let Some(annotations) = pdf
+            .object(*page)
+            .split_once("/Annots[")
+            .map(|(_, rest)| rest.split_once(']').unwrap().0.to_owned())
+        else {
+            continue;
+        };
+        for id in annotations
+            .split(" 0 R")
+            .filter_map(|id| id.trim().parse().ok())
+        {
+            let link = pdf.object(id);
+            let target = pdf.object(reader::reference_after(&link, "/Dest ").unwrap());
+            let to = pages
+                .iter()
+                .position(|page| target.contains(&format!("[{page} 0 R")))
+                .unwrap();
+            let height = reader::after(&target, "/XYZ ").split(' ').nth(1).unwrap();
+            places.push((from, to, 841.8898 - height.parse::<f32>().unwrap()));
+        }
+    }
+    places
+}
+
+fn picture(asset: &Asset, description: &str) -> Node {
+    let picture = Picture {
+        asset: asset.id(),
+        pixel_width: 40,
+        pixel_height: 30,
+        description: description.into(),
+    };
+    picture.to_block()
+}
+
+fn image(format: ImageFormat, media_type: &str, shade: u8) -> Asset {
+    let mut bytes = Cursor::new(Vec::new());
+    let pixels = RgbImage::from_pixel(40, 30, Rgb([shade, 90, 30]));
+    DynamicImage::from(pixels)
+        .write_to(&mut bytes, format)
+        .unwrap();
+    Asset::image(media_type, &bytes.into_inner()).unwrap()
+}
+
+fn png(shade: u8) -> Asset {
+    image(ImageFormat::Png, "image/png", shade)
+}
+
+fn jpeg(shade: u8) -> Asset {
+    image(ImageFormat::Jpeg, "image/jpeg", shade)
+}
+
+fn assets<const COUNT: usize>(list: [&Asset; COUNT]) -> Assets {
+    list.map(|asset| (asset.id(), asset.clone())).into()
 }
 
 fn long_text(words: usize) -> Vec<Node> {
@@ -248,7 +353,7 @@ fn an_export_writes_the_file_and_counts_pages() {
     let book = book(vec![("One", document(long_text(1_200)))]);
     let export = PdfExport::new(plan_of(&book), look(PageSetup::default()), reading(&book));
     let mut pages = 0;
-    let exported = export_pdf(&file, export, &Cancel::default(), |step| {
+    let written = export_pdf(&file, export, &Cancel::default(), |step| {
         if let Progress::Pages(count) = step {
             assert_eq!(count, pages + 1);
             pages = count;
@@ -256,7 +361,8 @@ fn an_export_writes_the_file_and_counts_pages() {
     })
     .unwrap();
     assert!(pages > 2);
-    assert_eq!(exported.pages, pages);
+    assert_eq!(written.exported.pages, pages);
+    assert!(written.missing_pictures.is_empty());
     assert!(fs::read(&file).unwrap().starts_with(b"%PDF-"));
 }
 
@@ -305,4 +411,173 @@ fn a_long_chapter_can_be_cancelled_before_its_first_page() {
         steps += 1;
     }
     assert!(steps > 5, "{steps}");
+}
+
+#[test]
+fn links_jump_to_chapters_and_paragraphs_before_and_after_them() {
+    let target = heading("Target", 2);
+    let mut later = long_text(1_200);
+    later.insert(later.len() / 2, target.clone());
+    let later = document(later);
+    let to = |document: &Document, paragraph| {
+        let place = ProjectPlace {
+            document: document.id(),
+            paragraph,
+        };
+        linked(&place.to_string())
+    };
+    let first = document(vec![
+        text("start"),
+        to(&later, Some(target.id)),
+        to(&later, None),
+    ]);
+    let last = document(vec![to(&first, None), to(&later, Some(target.id))]);
+    let book = book(vec![("a", first), ("b", later), ("c", last)]);
+    let pdf = read(&book, PageSetup::default());
+    let heading = page_of(&pdf, "Target");
+    let end = pdf.pages().len() - 1;
+    assert!(heading > 1 && heading < end);
+    let places = link_places(&pdf);
+    let pages: Vec<(usize, usize)> = places.iter().map(|(from, to, _)| (*from, *to)).collect();
+    assert_eq!(pages, [(0, heading), (0, 1), (end, 0), (end, heading)]);
+    assert_eq!(places[1].2, 0.0);
+    assert!(places[0].2 > 50.0, "{places:?}");
+    assert_eq!(places[0].2, places[3].2);
+}
+
+#[test]
+fn a_link_in_a_copied_chapter_stays_in_that_chapter() {
+    let target = heading("Target", 1);
+    let id = Id::generate();
+    let place = ProjectPlace {
+        document: id,
+        paragraph: Some(target.id),
+    };
+    let nodes = vec![linked(&place.to_string()), target];
+    let one = Document::from_parts(DocumentParts::in_order(id, nodes)).unwrap();
+    let pdf = read(
+        &book(vec![("a", one.clone()), ("b", one)]),
+        PageSetup::default(),
+    );
+    let places = link_places(&pdf);
+    assert_eq!(
+        [(places[0].0, places[0].1), (places[1].0, places[1].1)],
+        [(0, 0), (1, 1)]
+    );
+}
+
+#[test]
+fn links_that_lead_nowhere_are_only_text() {
+    let one = document(vec![text("x")]);
+    let known = one.id();
+    let unknown = Id::generate();
+    let nodes = [
+        format!("scribe:{unknown}"),
+        format!("scribe:{known}#{unknown}"),
+        format!("scribe:{known}#"),
+        "scribe:notes".to_owned(),
+        "file:///etc/passwd".to_owned(),
+        "javascript:alert(1)".to_owned(),
+        "chapter.md".to_owned(),
+        "mailto:".to_owned(),
+    ];
+    let linking = document(nodes.iter().map(|address| linked(address)).collect());
+    let pdf = read(
+        &book(vec![("a", one), ("b", linking)]),
+        PageSetup::default(),
+    );
+    assert!(pdf.with("/Subtype/Link").is_empty());
+    assert!(pdf.text(1).starts_with("herehere"));
+    let plain = document(vec![text("here")]);
+    let alone = read(&book(vec![("a", plain)]), PageSetup::default());
+    let one_dead = document(vec![linked("scribe:notes")]);
+    let dead = read(&book(vec![("a", one_dead)]), PageSetup::default());
+    assert_eq!(dead.operators(0), alone.operators(0));
+    let live = document(vec![linked("https://example.org")]);
+    let live = read(&book(vec![("a", live)]), PageSetup::default());
+    assert_ne!(live.operators(0), alone.operators(0));
+}
+
+#[test]
+fn images_reach_a_pdf_photos_as_they_are() {
+    let (drawing, photo) = (png(200), jpeg(100));
+    let nodes = vec![
+        picture(&drawing, ""),
+        picture(&photo, ""),
+        picture(&photo, ""),
+    ];
+    let book = book(vec![("One", document(nodes))]);
+    let (pdf, missing) = read_with_assets(&book, assets([&drawing, &photo]));
+    assert_eq!(pdf.with("/Subtype/Image").len(), 2);
+    assert_eq!(pdf.with("/DCTDecode").len(), 1);
+    assert!(missing.is_empty());
+}
+
+#[test]
+fn a_pdf_with_a_lost_image_is_still_finished() {
+    let (lost, good) = (png(1), png(2));
+    let damaged = Asset::image("image/png", b"\x89PNG\r\n\x1a\nrest").unwrap();
+    let second = document(vec![picture(&lost, "map of the town"), picture(&good, "")]);
+    let third = document(vec![picture(&damaged, "broken")]);
+    let book = book(vec![
+        ("a", document(vec![text("x")])),
+        ("b", second),
+        ("c", third),
+    ]);
+    let (pdf, missing) = read_with_assets(&book, assets([&good, &damaged]));
+    assert_eq!(pdf.pages().len(), 3);
+    assert_eq!(pdf.with("/Subtype/Image").len(), 1);
+    let named = |chapter: &str, description: &str, page| MissingPicture {
+        chapter: path(chapter),
+        description: description.into(),
+        page: Some(page),
+    };
+    let expected = [
+        named("b.scribe", "map of the town", 2),
+        named("c.scribe", "broken", 3),
+    ];
+    assert_eq!(missing, expected);
+}
+
+#[test]
+fn only_the_last_page_and_the_open_chapter_hold_pictures() {
+    let count = 6;
+    let photos: Vec<Asset> = (0..count).map(|number| jpeg(number * 20)).collect();
+    let chapters = photos.iter().enumerate();
+    let book: Book = chapters
+        .map(|(number, photo)| {
+            let nodes = vec![picture(photo, "")];
+            (path(&format!("{number}.scribe")), document(nodes))
+        })
+        .collect();
+    let handed_out: Rc<RefCell<Vec<Weak<[u8]>>>> = Rc::default();
+    let given = handed_out.clone();
+    let documents = book.clone();
+    let mut most = 0;
+    let read = move |chapter: &ProjectPath| {
+        let document = documents[chapter].clone();
+        let number: usize = chapter.title().parse().unwrap();
+        let original = &photos[number];
+        let bytes: Arc<[u8]> = original.bytes.to_vec().into();
+        given.borrow_mut().push(Arc::downgrade(&bytes));
+        let asset = Asset {
+            media_type: original.media_type.clone(),
+            bytes,
+        };
+        let assets = Assets::from([(original.id(), asset)]);
+        Ok(ChapterContents { document, assets })
+    };
+    let mut export = PdfExport::new(plan_of(&book), look(PageSetup::default()), read);
+    let mut pdf = scribe_pdf::Document::new(&Details::default());
+    while export.fill(&mut pdf).unwrap() == Filled::Partly {
+        let alive = handed_out.borrow();
+        most = most.max(
+            alive
+                .iter()
+                .filter(|bytes| bytes.strong_count() > 0)
+                .count(),
+        );
+    }
+    assert_eq!(pdf.page_count(), usize::from(count));
+    assert!(most <= 2, "{most}");
 }

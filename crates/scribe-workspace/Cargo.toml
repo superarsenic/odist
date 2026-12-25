@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+image.workspace = true
 scribe-core.workspace = true
 scribe-interchange.workspace = true
 scribe-layout.workspace = true
