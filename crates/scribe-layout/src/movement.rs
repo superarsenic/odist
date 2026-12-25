@@ -1,8 +1,10 @@
 use crate::document_layout::DocumentLayout;
 use crate::written::WrittenParagraph;
-use scribe_core::{CharOffset, Id, Position};
-use scribe_scene::Point;
+use scribe_core::{CellPlace, CharOffset, Id, Position};
+use scribe_scene::{Point, Rectangle};
 use std::sync::Arc;
+
+const JUST_INSIDE: f32 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Movement {
@@ -63,6 +65,71 @@ impl DocumentLayout {
                 .map(|node| Position::new(node.id, node.text_length())),
         };
         to.unwrap_or(from)
+    }
+
+    pub fn column_beside(&mut self, from: Position, right: bool, y: f64) -> Option<Position> {
+        self.paragraph(from.node)?;
+        let place = self.line_place(from.node, self.line_of_caret(from)?)?;
+        let y = (y - self.top()) as f32;
+        if let Some(cell) = self.cell_beside(from.node, right) {
+            let leaf = self.blocks.first_leaf(cell)?;
+            self.paragraph(leaf)?;
+            let x = place.x + self.blocks.left_of(leaf) + JUST_INSIDE;
+            return self.hit_test(Point { x, y });
+        }
+        let page = place.page?;
+        let columns = self.blocks.area_of(from.node)?.columns;
+        let column = if right {
+            Some(place.column + 1).filter(|column| *column < columns)
+        } else {
+            place.column.checked_sub(1)
+        }?;
+        let stride = self.sheet.paper()?.column_stride(columns);
+        let x = f32::from(column) * stride + JUST_INSIDE;
+        let found = self.hit_test(Point { x, y })?;
+        let reached = self.line_place(found.node, self.line_of_caret(found)?)?;
+        (reached.column == column && reached.page == Some(page)).then_some(found)
+    }
+
+    fn cell_beside(&self, node: Id, right: bool) -> Option<Id> {
+        self.blocks.ancestors(node).find_map(|id| {
+            let cell = self.blocks.cell_frame(id)?.cell;
+            let table = self.document.table_at(id)?;
+            let column = if right {
+                Some(cell.end_column()).filter(|next| *next < table.column_count())
+            } else {
+                cell.place.column.checked_sub(1)
+            }?;
+            let row = cell.place.row;
+            table
+                .nearest_cell(CellPlace { row, column })
+                .map(|cell| cell.id)
+        })
+    }
+
+    pub fn whole_lines_in_view(&self, room: f32) -> Vec<Position> {
+        let (above, below) = (self.top(), self.furthest_top() - self.top());
+        let room = |left_to_scroll: f64| f64::from(room).min(left_to_scroll.max(0.0));
+        let top = self.top() + room(above);
+        let bottom = self.top() + self.view_height() - room(below);
+        let pieces = self.things_in_view().own.pieces;
+        let shown = self.shown(&pieces);
+        let lines = shown.iter().flat_map(|shown| {
+            let layout = shown.written.layout();
+            let is_turned = shown.written.turned().is_some();
+            let lines = shown
+                .lines
+                .clone()
+                .take(if is_turned { 1 } else { usize::MAX });
+            lines.filter_map(move |line| {
+                let area = layout.lines().get(line)?;
+                let area = shown.place(Rectangle::new(0.0, area.top, area.width, area.height));
+                let from = shown.text_top + f64::from(area.y);
+                let is_whole = from >= top && from + f64::from(area.height) <= bottom;
+                is_whole.then(|| at(&shown.written, shown.node, layout.line_start(line)))
+            })
+        });
+        lines.collect()
     }
 
     fn beside(&mut self, from: Position, right: bool) -> Option<Position> {

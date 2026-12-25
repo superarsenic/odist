@@ -118,6 +118,7 @@ fn caret_selection_matches_and_guides_are_not_printed() {
     let plain = read(document.clone(), &PageSetup::default(), Overlays::default());
     let matches = |_| vec![scribe_core::CharOffset(0)..scribe_core::CharOffset(2)];
     let busy = Overlays {
+        whole_cells: true,
         selection: Some(Selection {
             anchor: start,
             caret: end,

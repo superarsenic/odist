@@ -324,6 +324,27 @@ impl Project {
         &self.listed
     }
 
+    pub fn chapter_named(&self, name: &str) -> Option<ProjectPath> {
+        let without_ending = |name: &str| {
+            let ending = name.strip_suffix(EXTENSION);
+            let name = ending
+                .and_then(|name| name.strip_suffix('.'))
+                .unwrap_or(name);
+            name.to_owned()
+        };
+        let wanted = without_ending(name);
+        let find = |is_same: &dyn Fn(&str) -> bool| {
+            let mut chapters = self.listed.iter();
+            chapters.find(|chapter| {
+                is_same(chapter.title()) || is_same(&without_ending(chapter.as_str()))
+            })
+        };
+        let lower = wanted.to_lowercase();
+        find(&|name| name == wanted)
+            .or_else(|| find(&|name| name.to_lowercase() == lower))
+            .cloned()
+    }
+
     pub fn path_of(&self, chapter: &ProjectPath) -> Option<PathBuf> {
         Some(chapter.inside(self.folder.as_deref()?))
     }

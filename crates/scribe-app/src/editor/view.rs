@@ -1,5 +1,6 @@
 use super::commands::EditorCommand;
 use super::gutter::Gutter;
+use super::input_mode::InputMode;
 use super::layout_pool::LayoutPool;
 use super::mouse::{Drag, Grip};
 use super::notice::{Notice, Refusal};
@@ -18,10 +19,10 @@ use gpui::{
     MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, Rgba, Role,
     StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, point, px, size,
 };
-use scribe_commands::{Command, Focus};
-use scribe_core::{LogEntry, PageSetup, Position, ResolvedStyles, Selection};
+use scribe_commands::{Command, Condition, Focus};
+use scribe_core::{LogEntry, PageSetup, Position, ResolvedStyles, Selection, Transaction};
 use scribe_layout::{
-    Caret, CaretShape, FrameRequest, LineNumbers, Overlays, Palette, PictureState, RoomBeside,
+    Caret, FrameRequest, LineNumbers, Overlays, Palette, PictureState, RoomBeside,
 };
 use scribe_render::FramePainter;
 use scribe_scene::{Color, Frame, Point, Rectangle};
@@ -38,6 +39,9 @@ pub enum ZoomStep {
     In,
     Out,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TypedOver(pub String);
 
 struct Accepted {
     text: String,
@@ -56,6 +60,7 @@ pub struct EditorView {
     pub(super) wheel_towards_zoom: f32,
     accepted: Option<Accepted>,
     is_caret_shown: bool,
+    input_mode: InputMode,
     shows_numbers: bool,
     blinking: Option<Task<()>>,
     reader: Reader,
@@ -87,6 +92,7 @@ impl EditorView {
             wheel_towards_zoom: 0.0,
             accepted: None,
             is_caret_shown: true,
+            input_mode: InputMode::default(),
             shows_numbers: Gutter::of(cx).shows_numbers,
             blinking: None,
             reader: Reader::new(Places::OF_THIS_SYSTEM),
@@ -147,6 +153,49 @@ impl EditorView {
             change(page);
             Ok(())
         });
+    }
+
+    pub fn input_mode(&self) -> InputMode {
+        self.input_mode
+    }
+
+    pub fn set_input_mode(&mut self, mode: InputMode, cx: &mut Context<Self>) {
+        if self.input_mode != mode {
+            self.input_mode = mode;
+            self.restart_blinking(cx);
+        }
+    }
+
+    pub fn step<R>(&mut self, cx: &mut Context<Self>, step: impl FnOnce(&mut Page) -> R) -> R {
+        cx.notify();
+        step(&mut self.page)
+    }
+
+    pub fn take_edits(&mut self) -> Vec<Arc<Transaction>> {
+        self.page.take_edits()
+    }
+
+    pub fn apply_for_engine(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&mut Page) -> Result<(), Refusal>,
+    ) -> Option<Arc<Transaction>> {
+        let earlier = self.page.edit_count();
+        self.change(window, cx, change);
+        self.page.take_edit_since(earlier)
+    }
+
+    pub(super) fn type_over(&mut self, text: Option<String>, cx: &mut Context<Self>) -> bool {
+        let types_over = self.input_mode == InputMode::TypingOver;
+        if types_over {
+            let composed = self.page.take_composition();
+            if let Some(text) = text.or(composed).filter(|text| !text.is_empty()) {
+                cx.emit(TypedOver(text));
+            }
+            cx.notify();
+        }
+        types_over
     }
 
     pub fn format(
@@ -405,7 +454,7 @@ impl EditorView {
         let is_focused = self.focus.is_focused(window);
         let caret = (is_focused && self.is_caret_shown).then(|| Caret {
             position: self.page.selection().caret,
-            shape: CaretShape::Bar,
+            shape: self.input_mode.caret(),
         });
         let layout = self.page.layout();
         for asset in self.pictures.start_loading(layout.visible_pictures()) {
@@ -418,6 +467,7 @@ impl EditorView {
             palette: &palette(&theme, self.page.paper().is_some()),
             overlays: Overlays {
                 selection: Some(self.page.selection()),
+                whole_cells: self.input_mode.selects_whole_cells(),
                 caret,
                 matches: None,
                 table_guides: false,
@@ -518,7 +568,8 @@ impl EditorView {
     }
 
     fn copy(&mut self, cx: &mut Context<Self>) -> bool {
-        let copied = clipboard(cx).zip(self.page.copied_text());
+        let copied =
+            clipboard(cx).zip(self.page.copied_text(self.input_mode.selects_whole_cells()));
         if let Some((clipboard, text)) = &copied {
             clipboard.write_text(text.clone(), cx);
         }
@@ -528,7 +579,13 @@ impl EditorView {
     fn erase_what_was_copied(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let kept = clipboard(cx).and_then(|clipboard| clipboard.read_text(cx));
         let kept = kept.as_deref().map(with_plain_line_ends);
-        if kept == self.page.copied_text().as_deref().map(with_plain_line_ends) {
+        if kept
+            == self
+                .page
+                .copied_text(self.input_mode.selects_whole_cells())
+                .as_deref()
+                .map(with_plain_line_ends)
+        {
             self.change(window, cx, Page::erase_selection);
         } else {
             cx.emit(Notice::NotCut);
@@ -566,6 +623,7 @@ impl EditorView {
 impl EventEmitter<Notice> for EditorView {}
 impl EventEmitter<PictureWanted> for EditorView {}
 impl EventEmitter<ZoomStep> for EditorView {}
+impl EventEmitter<TypedOver> for EditorView {}
 
 fn follow_drag(view: &Entity<EditorView>, window: &mut Window) {
     let moved = view.clone();
@@ -615,6 +673,7 @@ impl CommandHost for EditorView {
 
     fn can_run(&self, command: &Command, _: &App) -> bool {
         EditorCommand::called(command.id)
+            .filter(|_| command.needs != Condition::CanType || self.input_mode.takes_text())
             .is_some_and(|known| self.page.can_run(known, command.needs))
     }
 

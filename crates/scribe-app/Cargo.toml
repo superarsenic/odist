@@ -23,6 +23,7 @@ scribe-scene.workspace = true
 scribe-search.workspace = true
 scribe-store.workspace = true
 scribe-text.workspace = true
+scribe-vim.workspace = true
 scribe-workspace.workspace = true
 serde_json.workspace = true
 trash.workspace = true

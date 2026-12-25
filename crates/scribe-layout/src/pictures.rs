@@ -163,7 +163,11 @@ impl DocumentLayout {
         let Some(selection) = selection else {
             return;
         };
-        if self.selected_cell_areas(things, selection).is_some() {
+        let whole_cells = request.overlays.whole_cells;
+        if self
+            .selected_cell_areas(things, selection, whole_cells)
+            .is_some()
+        {
             return;
         }
         if let Some(chosen) = self.chosen_picture(selection) {

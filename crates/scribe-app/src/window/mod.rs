@@ -18,6 +18,7 @@ mod style_form;
 mod styles_dialog;
 mod text_form;
 mod toolbar;
+mod vim;
 mod word_count;
 
 use crate::commands::bindings_in;

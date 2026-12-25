@@ -53,6 +53,7 @@ pub type MatchesIn<'a> = &'a dyn Fn(Id) -> Vec<Range<CharOffset>>;
 #[derive(Clone, Copy, Default)]
 pub struct Overlays<'a> {
     pub selection: Option<Selection>,
+    pub whole_cells: bool,
     pub caret: Option<Caret>,
     pub matches: Option<MatchesIn<'a>>,
     pub table_guides: bool,
@@ -418,7 +419,8 @@ impl DocumentLayout {
         let Some(selection) = request.overlays.selection else {
             return;
         };
-        if let Some(cells) = self.selected_cell_areas(things, selection) {
+        let whole_cells = request.overlays.whole_cells;
+        if let Some(cells) = self.selected_cell_areas(things, selection, whole_cells) {
             let fills = cells.iter().map(|area| Fill {
                 area: grid.area(area.seen_from(self.top), self.top),
                 color: request.palette.selection,

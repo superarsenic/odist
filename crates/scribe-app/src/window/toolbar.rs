@@ -204,7 +204,7 @@ fn separator(theme: &Theme) -> AnyElement {
 }
 
 pub fn described(title: &str, command: &str, cx: &App) -> String {
-    let keys = cx.global::<Keys>().keymap.keys_of(command, false);
+    let keys = cx.global::<Keys>().shown_for(command);
     format!("{title}  {keys}").trim_end().to_owned()
 }
 
@@ -794,7 +794,7 @@ impl MainWindow {
             style,
             name: self.style_name(style, cx),
             keys: command_of(style).map_or_else(String::new, |command| {
-                cx.global::<Keys>().keymap.keys_of(command.id, false)
+                cx.global::<Keys>().shown_for(command.id)
             }),
             look: project.resolved_styles().paragraph(style).clone(),
             can_match_text: can_change

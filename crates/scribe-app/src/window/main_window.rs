@@ -10,9 +10,10 @@ use super::start_screen::{StartEvent, StartScreen};
 use super::status::status_bar;
 use super::styles_dialog::{StylesClosed, StylesDialog};
 use super::toolbar::Toolbar;
+use super::vim::Vim;
 use super::word_count::WordCount;
 use crate::commands::Run;
-use crate::editor::{EditorCommand, EditorView, Gutter, Notice, Zoom, ZoomStep};
+use crate::editor::{EditorCommand, EditorView, Gutter, Notice, TypedOver, Zoom, ZoomStep};
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
@@ -23,7 +24,9 @@ use gpui::{
     StatefulInteractiveElement, Styled, Subscription, Task, Window, div, px,
 };
 use gpui_component::TitleBar;
-use scribe_commands::{COMMANDS as KNOWN_COMMANDS, Command, Condition, Focus, LocalCommand, Place};
+use scribe_commands::{
+    COMMANDS as KNOWN_COMMANDS, Command, Condition, Focus, KeyPress, LocalCommand, Place,
+};
 use scribe_core::style::ParagraphChanges;
 use scribe_core::{NotePlace, PageSetup, Position, StyleRef};
 use scribe_workspace::{
@@ -63,7 +66,7 @@ impl Dialog {
 
 struct Watched {
     chapter: Entity<Chapter>,
-    _changes: [Subscription; 3],
+    _changes: [Subscription; 4],
 }
 
 pub struct MainWindow {
@@ -77,6 +80,7 @@ pub struct MainWindow {
     pub(super) tools: Toolbar,
     pub(super) settings: Option<SettingsPanel>,
     pub(super) side: Sidebar,
+    pub(super) vim: Vim,
     problems: VecDeque<Problem>,
     watched: Option<Watched>,
     renaming: Option<Task<()>>,
@@ -132,6 +136,7 @@ impl MainWindow {
             tools: Toolbar::default(),
             settings: None,
             side: Sidebar::new(cx),
+            vim: Vim::default(),
             problems: VecDeque::new(),
             watched: None,
             renaming: None,
@@ -195,6 +200,7 @@ impl MainWindow {
             self.watched = current.map(|chapter| self.watch(chapter, window, cx));
             self.cover_view(window, cx);
             self.reveal_chapter(cx);
+            self.restart_vim(window, cx);
         }
         self.show_recent(cx);
         let is_covered = self.dialog.is_some() || self.is_start_shown(cx);
@@ -233,6 +239,10 @@ impl MainWindow {
                 cx.observe_in(&view, window, |main, view, window, cx| {
                     main.words.update(cx, |words, cx| words.follow(&view, cx));
                     main.settings_follow_text(window, cx);
+                    main.vim_follows_text(window, cx);
+                }),
+                cx.subscribe_in(&view, window, |main, _, typed: &TypedOver, window, cx| {
+                    main.type_over(&typed.0, window, cx);
                 }),
                 cx.subscribe(&view, |main, _, notice: &Notice, cx| {
                     let text = notice.text();
@@ -283,7 +293,7 @@ impl MainWindow {
         }
     }
 
-    fn wear_settings(&self, cx: &mut Context<Self>) {
+    pub(super) fn wear_settings(&self, cx: &mut Context<Self>) {
         let settings = self.project.read(cx).settings();
         let theme = Theme::chosen(settings, cx);
         if Theme::of(cx) != theme {
@@ -291,6 +301,8 @@ impl MainWindow {
         }
         let gutter = Gutter::chosen(self.project.read(cx).settings());
         cx.set_global(gutter);
+        cx.global_mut::<Keys>().uses_vim = self.has_vim(cx);
+        self.show_vim(cx);
         if let Some(view) = self.view(cx) {
             view.update(cx, |_, cx| cx.notify());
         }
@@ -485,6 +497,7 @@ impl MainWindow {
         match choice {
             Choice::Command(command) => self.run_command(command, window, cx),
             Choice::Place(place) => {
+                self.remember_place(window, cx);
                 if let Some(view) = self.view(cx) {
                     view.update(cx, |view, cx| {
                         view.with_page(window, cx, |page| {
@@ -608,6 +621,9 @@ impl MainWindow {
                 }
                 self.wear_settings(cx);
                 self.settings_follow_text(window, cx);
+                if switch == Switch::Vim {
+                    self.restart_vim(window, cx);
+                }
             }
             WindowCommand::ChoosePalette(id) => {
                 if let Some(settings) = self.project.read(cx).settings() {
@@ -761,7 +777,7 @@ impl MainWindow {
     fn empty_state(&self, folder: &str, cx: &mut Context<Self>) -> AnyElement {
         let theme = Theme::of(cx);
         let labelled = |text: &str, command: &str| {
-            let keys = cx.global::<Keys>().keymap.keys_of(command, false);
+            let keys = cx.global::<Keys>().shown_for(command);
             format!("{text}  {keys}").trim_end().to_owned()
         };
         let labels = [
@@ -853,7 +869,8 @@ impl MainWindow {
         let is_wanted = self.is_shown(Switch::StatusBar, cx);
         let chapter = project.current().filter(|_| is_wanted)?.clone();
         let words = self.words.read(cx).text();
-        (!self.is_start_shown(cx)).then(|| status_bar(&chapter, words, cx).into_any_element())
+        (!self.is_start_shown(cx))
+            .then(|| status_bar(&chapter, words, self.vim_status(cx), cx).into_any_element())
     }
 }
 
@@ -927,6 +944,15 @@ impl CommandHost for MainWindow {
         }
     }
 
+    fn press_in_vim(
+        &mut self,
+        press: &KeyPress,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.feed_vim(press, window, cx)
+    }
+
     fn run_command(
         &mut self,
         command: &'static Command,
@@ -947,7 +973,7 @@ impl Render for MainWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let tools = self.toolbar(window, cx);
         let theme = Theme::of(cx);
-        let keys = cx.global::<Keys>().keymap.keys_of(SHOW_COMMANDS, false);
+        let keys = cx.global::<Keys>().shown_for(SHOW_COMMANDS);
         let commands = div()
             .id("commands")
             .debug_selector(|| "commands".into())

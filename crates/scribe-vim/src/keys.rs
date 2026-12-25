@@ -30,7 +30,8 @@ pub fn key_of(press: &KeyPress, expects_text: bool) -> Option<char> {
         return press
             .strokes()
             .iter()
-            .find_map(|stroke| control_of(stroke.key));
+            .find_map(|stroke| control_of(stroke.key))
+            .filter(|key| !press.modifiers.shift || *key == ESCAPE);
     }
     if held != Modifiers::NONE && !press.is_alt_graph {
         return None;

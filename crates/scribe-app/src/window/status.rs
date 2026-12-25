@@ -1,11 +1,12 @@
 use super::commands::WindowCommand;
 use super::main_window::MainWindow;
+use super::vim::VimStatus;
 use crate::editor::Zoom;
 use crate::files::{Chapter, SaveState};
 use crate::keys::Keys;
 use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
-    AnyElement, App, ClickEvent, Context, Div, Entity, InteractiveElement, IntoElement,
+    AnyElement, App, ClickEvent, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Role, StatefulInteractiveElement, Styled, div, px, svg,
 };
 use gpui_component::tooltip::Tooltip;
@@ -21,6 +22,7 @@ const DISABLED_OPACITY: f32 = 0.4;
 pub fn status_bar(
     chapter: &Entity<Chapter>,
     words: Option<String>,
+    vim: Option<VimStatus>,
     cx: &mut Context<MainWindow>,
 ) -> impl IntoElement + use<> {
     let theme = Theme::of(cx);
@@ -42,7 +44,14 @@ pub fn status_bar(
         .bg(theme.surface)
         .text_size(SMALL_FONT_SIZE)
         .text_color(theme.muted)
-        .child(side().child(label("words", words)))
+        .child(
+            side()
+                .flex()
+                .items_center()
+                .gap(px(10.0))
+                .children(vim.into_iter().flat_map(|vim| vim_part(vim, cx)))
+                .child(label("words", words)),
+        )
         .child(zoom_controls(has_pages, cx))
         .child(
             side()
@@ -50,6 +59,30 @@ pub fn status_bar(
                 .justify_end()
                 .child(label("save-state", state.to_owned())),
         )
+}
+
+fn vim_part(vim: VimStatus, cx: &App) -> Vec<AnyElement> {
+    let theme = Theme::of(cx);
+    let (paper, ink) = if vim.is_typing {
+        (theme.accent, theme.accent_text)
+    } else {
+        (theme.accent_soft, theme.accent)
+    };
+    let mode = div()
+        .flex_none()
+        .px(px(7.0))
+        .rounded(RADIUS)
+        .bg(paper)
+        .text_color(ink)
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(label("vim-mode", vim.mode.to_owned()));
+    let text = (!vim.text.is_empty()).then(|| {
+        div()
+            .text_color(theme.text)
+            .child(label("vim-status", vim.text))
+            .into_any_element()
+    });
+    [mode.into_any_element()].into_iter().chain(text).collect()
 }
 
 fn side() -> Div {
@@ -122,7 +155,7 @@ fn control(
 ) -> AnyElement {
     let theme = Theme::of(cx);
     let title = Command::find(id).map_or(id, |command| command.title);
-    let keys = cx.global::<Keys>().keymap.keys_of(id, false);
+    let keys = cx.global::<Keys>().shown_for(id);
     let described = format!("{title}  {keys}").trim_end().to_owned();
     let button = div()
         .id(id)

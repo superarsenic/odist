@@ -77,7 +77,7 @@ impl DocumentLayout {
         self.show();
     }
 
-    fn furthest_top(&self) -> f64 {
+    pub(crate) fn furthest_top(&self) -> f64 {
         (self.content_height() - self.view_height).max(0.0)
     }
 
@@ -253,7 +253,7 @@ impl DocumentLayout {
 
     pub fn selection_rectangles(&self, selection: Selection) -> Vec<Rectangle> {
         let things = self.things_in_view().own;
-        if let Some(cells) = self.selected_cell_areas(&things, selection) {
+        if let Some(cells) = self.selected_cell_areas(&things, selection, false) {
             return cells.iter().map(|area| area.seen_from(self.top)).collect();
         }
         let shown = self.shown(&things.pieces);

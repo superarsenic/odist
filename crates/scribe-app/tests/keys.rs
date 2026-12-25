@@ -7,6 +7,7 @@ use gpui::{
 use scribe_app::keys::{CommandHost, KeyPlaces, Keyboard, Keys};
 use scribe_app::start::prepare;
 use scribe_commands::{Command, Condition, Focus};
+use std::sync::Arc;
 use std::time::Duration;
 
 struct Notebook {
@@ -90,7 +91,7 @@ impl Desk {
         let shortcut = shortcut.parse().unwrap();
         self.cx.update(|_, cx| {
             let keys = cx.global_mut::<Keys>();
-            keys.keymap.assign(command, vec![shortcut]);
+            Arc::make_mut(&mut keys.keymap).assign(command, vec![shortcut]);
         });
     }
 }

@@ -1,6 +1,7 @@
 use super::{Keys, key_press};
 use gpui::{App, AppContext, Context, Entity, Subscription, Task, WeakEntity, Window};
 use scribe_commands::{Command, Focus, KeyInput, KeyPress, LocalCommand, Outcome, Place};
+use std::sync::Arc;
 use std::time::Duration;
 
 const TIME_FOR_NEXT_KEY: Duration = Duration::from_secs(1);
@@ -14,6 +15,10 @@ pub trait CommandHost: Sized + 'static {
         window: &mut Window,
         cx: &mut Context<Self>,
     );
+
+    fn press_in_vim(&mut self, _: &KeyPress, _: &mut Window, _: &mut Context<Self>) -> bool {
+        false
+    }
 }
 
 pub struct Keyboard<H> {
@@ -63,8 +68,10 @@ impl<H: CommandHost> Keyboard<H> {
             return false;
         };
         let focus = host.read(cx).key_focus(window, cx);
-        let keymap = &cx.global::<Keys>().keymap;
-        let outcome = self.input.press(keymap, focus, press, None);
+        let keymap = Arc::clone(&cx.global::<Keys>().keymap);
+        let mut vim =
+            |press: &KeyPress| host.update(cx, |host, cx| host.press_in_vim(press, window, cx));
+        let outcome = self.input.press(&keymap, focus, press, Some(&mut vim));
         self.wait_for_next_key(window, cx);
         match outcome {
             Outcome::Unused if focus == Focus::Document => {

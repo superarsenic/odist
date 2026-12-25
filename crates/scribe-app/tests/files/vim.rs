@@ -1,0 +1,633 @@
+use crate::menus::{finish, in_a_chapter};
+use crate::shelf::{Shelf, TestFolder};
+use gpui::{ClipboardItem, EntityInputHandler, TestAppContext};
+use scribe_app::editor::{EditorView, Gutter, InputMode};
+use scribe_app::platform::{SystemClipboard, use_clipboard};
+use scribe_core::edit::table_from_tabs;
+use scribe_core::{Look, Position, Selection};
+use scribe_store::DocumentStore;
+use scribe_text::synthetic_novel;
+use scribe_workspace::Switch;
+
+const SWITCH: &str = "ctrl-alt-shift-v";
+const TOLERANCE: f32 = 1.0;
+
+impl Shelf {
+    fn feed(&mut self, keys: &str) {
+        for key in keys.chars() {
+            match key {
+                '\u{1b}' => self.strike("escape"),
+                '\n' => self.strike("enter"),
+                ' ' => self.strike("space"),
+                _ => {
+                    self.cx.simulate_input(&key.to_string());
+                    self.cx.run_until_parked();
+                }
+            }
+        }
+    }
+
+    fn view<R>(
+        &mut self,
+        act: impl FnOnce(&mut EditorView, &mut gpui::Window, &mut gpui::Context<EditorView>) -> R,
+    ) -> R {
+        let answer = self.cx.update(|window, cx| {
+            let chapter = self.project.read(cx).current().unwrap().clone();
+            let view = chapter.read(cx).view().clone();
+            view.update(cx, |view, cx| act(view, window, cx))
+        });
+        self.cx.run_until_parked();
+        answer
+    }
+
+    fn insert(&mut self, text: &str) {
+        self.view(|view, window, cx| view.replace_text_in_range(None, text, window, cx));
+    }
+
+    fn input_mode(&mut self) -> InputMode {
+        self.view(|view, _, _| view.input_mode())
+    }
+
+    fn takes_text(&mut self) -> bool {
+        self.view(|view, window, cx| view.accepts_text_input(window, cx))
+    }
+
+    fn selection(&mut self) -> Selection {
+        self.view(|view, _, _| view.page().selection())
+    }
+
+    fn caret(&mut self) -> (usize, u32) {
+        let caret = self.selection().caret;
+        let block = self.view(|view, _, _| view.page().document().block_index(caret.node));
+        (block.unwrap(), caret.offset.0)
+    }
+
+    fn block(&mut self, index: usize) -> String {
+        self.view(|view, _, _| {
+            let document = view.page().document();
+            let node = document.block_at(index).unwrap();
+            node.text().unwrap().as_str().to_owned()
+        })
+    }
+
+    fn block_count(&mut self) -> usize {
+        self.view(|view, _, _| view.page().document().block_count())
+    }
+
+    fn top_and_left_of(&mut self, position: Position) -> (f64, f32) {
+        self.view(|view, _, cx| {
+            view.step(cx, |page| {
+                let top = page.layout().top();
+                let caret = page.layout_mut().caret_rectangle(position).unwrap();
+                (top + f64::from(caret.y), caret.x)
+            })
+        })
+    }
+
+    fn caret_top(&mut self) -> f64 {
+        let caret = self.selection().caret;
+        self.top_and_left_of(caret).0
+    }
+
+    fn scrolled(&mut self) -> f64 {
+        self.view(|view, _, _| view.page().layout().top())
+    }
+
+    fn view_height(&mut self) -> f64 {
+        self.view(|view, _, _| view.page().layout().view_height())
+    }
+
+    fn line(&mut self) -> (usize, usize) {
+        let caret = self.selection().caret;
+        let line = self.view(|view, _, cx| view.step(cx, |page| page.layout_mut().line_of(caret)));
+        let (start, end) = line.unwrap();
+        (start.offset.0 as usize, end.offset.0 as usize)
+    }
+
+    fn copied(&mut self) -> Option<String> {
+        self.cx.read(gpui::App::read_from_clipboard)?.text()
+    }
+
+    fn copy_elsewhere(&mut self, text: &str) {
+        let item = ClipboardItem::new_string(text.to_owned());
+        self.cx.update(|_, cx| cx.write_to_clipboard(item));
+    }
+
+    fn is_set(&mut self, switch: Switch) -> bool {
+        self.cx.read(|cx| {
+            let settings = self.project.read(cx).settings();
+            settings.unwrap().is_on(switch)
+        })
+    }
+}
+
+fn in_vim(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
+    let mut shelf = in_a_chapter(folder, cx);
+    shelf.strike(SWITCH);
+    shelf.feed("dd");
+    shelf
+}
+
+#[gpui::test]
+fn vim_is_off_at_first_and_keys_type(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    assert!(!shelf.is_set(Switch::Vim));
+    assert_eq!(shelf.input_mode(), InputMode::Typing);
+    assert!(!shelf.has("NORMAL"));
+    shelf.feed("dd");
+    assert_eq!(shelf.block(0), "ddtext");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn keys_are_commands_until_insert_mode_types(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    assert_eq!(shelf.block(0), "");
+    assert!(shelf.has("NORMAL"));
+    assert_eq!(shelf.input_mode(), InputMode::Commands);
+    assert!(!shelf.takes_text());
+    shelf.insert("nothing");
+    assert_eq!(shelf.block(0), "");
+    shelf.feed("i");
+    assert!(shelf.has("INSERT") && !shelf.has("NORMAL"));
+    assert_eq!(shelf.input_mode(), InputMode::Typing);
+    assert!(shelf.takes_text());
+    shelf.feed("one\ntwo\u{1b}");
+    assert_eq!((shelf.block_count(), shelf.block(1)), (2, "two".to_owned()));
+    assert_eq!(shelf.caret(), (1, 2));
+    shelf.feed("kdd");
+    assert_eq!((shelf.block_count(), shelf.block(0)), (1, "two".to_owned()));
+    shelf.feed("u");
+    assert_eq!(shelf.block_count(), 2);
+    shelf.strike("ctrl-r");
+    assert_eq!(shelf.block_count(), 1);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn keys_that_change_text_do_nothing_in_normal_mode(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("ione two\u{1b}0");
+    let caret = shelf.caret();
+    for keys in [
+        "delete",
+        "tab",
+        "shift-tab",
+        "shift-enter",
+        "ctrl-backspace",
+        "ctrl-delete",
+    ] {
+        shelf.strike(keys);
+        assert_eq!(shelf.written().trim_end(), "one two", "{keys}");
+        assert_eq!(shelf.caret(), caret, "{keys}");
+    }
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn text_objects_and_repeating_work_through_keys(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("isay \"hello there\" and (more) ");
+    shelf.insert("été");
+    shelf.feed("\u{1b}0fhci\"bye\u{1b}");
+    assert_eq!(shelf.block(0), "say \"bye\" and (more) été");
+    shelf.feed("f(ldi($b~~");
+    assert_eq!(shelf.block(0), "say \"bye\" and () ÉTé");
+    shelf.feed("0daw.");
+    assert_eq!(shelf.block(0), "bye\" and () ÉTé");
+    shelf.feed("u");
+    assert_eq!(shelf.block(0), "\"bye\" and () ÉTé");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn whole_characters_are_deleted(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("i");
+    shelf.insert("👩\u{200d}👩\u{200d}👧\u{200d}👦e\u{301}x");
+    shelf.feed("\u{1b}0x");
+    assert_eq!(shelf.block(0), "e\u{301}x");
+    shelf.feed("x");
+    assert_eq!(shelf.block(0), "x");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn ordinary_shortcuts_keep_working(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("iTitle\u{1b}");
+    shelf.strike("alt-1");
+    let style = shelf.view(|view, _, _| view.page().document().block_at(0).unwrap().style);
+    assert_eq!(style, scribe_core::StyleRef::Heading(1));
+    shelf.strike("ctrl-s");
+    shelf.wait_until_saved();
+    assert_eq!(shelf.block(0), "Title");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_command_line_is_shown_and_saves(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("ihello\u{1b}:w");
+    assert!(shelf.has(":w"));
+    assert_eq!(shelf.input_mode(), InputMode::CommandLine);
+    shelf.feed("\n");
+    shelf.wait_until_saved();
+    shelf.feed(":nope\n");
+    assert!(shelf.has("Not an editor command: nope"));
+    shelf.feed("l");
+    assert!(!shelf.has("Not an editor command: nope"));
+    assert!(shelf.has("NORMAL"));
+    shelf.feed("2d");
+    assert!(shelf.has("2d"));
+    shelf.feed("\u{1b}");
+    assert!(!shelf.has("2d"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn vim_is_switched_by_a_shortcut_and_kept(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.strike(SWITCH);
+    assert!(shelf.is_set(Switch::Vim));
+    shelf.feed("x");
+    assert_eq!(shelf.block(0), "ext");
+    finish(&mut shelf);
+    let mut again = Shelf::in_main_window(&folder, cx);
+    again.open_book(&folder);
+    assert!(again.has("NORMAL"));
+    again.strike(SWITCH);
+    assert!(!again.is_set(Switch::Vim) && !again.has("NORMAL"));
+    assert!(again.takes_text());
+    again.feed("x");
+    assert_eq!(again.block(0), "xext");
+    finish(&mut again);
+}
+
+#[gpui::test]
+fn lines_are_steps_and_the_column_is_kept(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("i");
+    shelf.insert(&synthetic_novel(200, 3).join("\n"));
+    shelf.feed("\u{1b}gg05l");
+    let start = shelf.selection().caret;
+    let (top, left) = shelf.top_and_left_of(start);
+    shelf.feed("j");
+    let down = shelf.selection().caret;
+    assert!(shelf.caret_top() > top);
+    shelf.feed("jk");
+    assert_eq!(shelf.selection().caret, down);
+    shelf.feed("k");
+    let back = shelf.selection().caret;
+    assert!((shelf.top_and_left_of(back).1 - left).abs() < TOLERANCE);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn steps_never_stick_in_wrapped_text(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("i");
+    let closing = "closing words ".repeat(60);
+    shelf.insert(&format!(
+        "{}\n{closing}",
+        synthetic_novel(3000, 3).join("\n")
+    ));
+    shelf.feed("\u{1b}ggG");
+    let (block, offset) = shelf.caret();
+    assert_eq!(block + 1, shelf.block_count());
+    assert!(offset > 0);
+    for column in ["", "30l", "200l"] {
+        shelf.feed("gg0");
+        shelf.feed(column);
+        let mut top = shelf.caret_top();
+        for _ in 0..60 {
+            shelf.feed("j");
+            let next = shelf.caret_top();
+            assert!(next > top, "{column}");
+            top = next;
+        }
+        let scrolled = shelf.scrolled();
+        let quarter = shelf.view_height() / 4.0;
+        shelf.strike("ctrl-d");
+        assert!(shelf.caret_top() - top > quarter);
+        assert!(shelf.scrolled() > scrolled);
+        top = shelf.caret_top();
+        shelf.strike("ctrl-u");
+        assert!(top - shelf.caret_top() > quarter);
+        top = shelf.caret_top();
+        for _ in 0..40 {
+            shelf.feed("k");
+            let next = shelf.caret_top();
+            assert!(next < top, "{column}");
+            top = next;
+        }
+    }
+    let look = shelf.view(|view, _, _| view.page().look());
+    assert!(!look.contains(Look::UNDERLINE));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_shown_line_or_a_paragraph_is_removed_exactly(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("i");
+    shelf.insert(&format!("{}\nnext", "alpha beta gamma delta ".repeat(60)));
+    shelf.feed("\u{1b}ggjj");
+    let (start, end) = shelf.line();
+    assert!(start > 0);
+    let original = shelf.block(0);
+    let mut expected = original.clone();
+    expected.replace_range(start..end, "");
+    shelf.feed("dd");
+    assert_eq!(shelf.block(0), expected);
+    shelf.feed("u");
+    assert_eq!(shelf.block(0), original);
+    shelf.feed("ggjjVd");
+    assert_eq!(shelf.block(0), expected);
+    shelf.feed("dap");
+    assert_eq!(shelf.block_count(), 1);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn replace_mode_types_over_text(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("iabcdef\u{1b}0R");
+    assert!(shelf.has("REPLACE"));
+    assert_eq!(shelf.input_mode(), InputMode::TypingOver);
+    assert!(shelf.takes_text());
+    shelf.feed("XY");
+    assert_eq!(shelf.block(0), "XYcdef");
+    shelf.view(|view, window, cx| {
+        view.replace_and_mark_text_in_range(None, "e", None, window, cx);
+    });
+    shelf.insert("e\u{301}");
+    assert_eq!(shelf.block(0), "XYe\u{301}def");
+    shelf.strike("backspace");
+    assert_eq!(shelf.block(0), "XYcdef");
+    shelf.strike("backspace");
+    shelf.strike("backspace");
+    assert_eq!(shelf.block(0), "abcdef");
+    shelf.insert("- ");
+    assert_eq!(shelf.block(0), "- cdef");
+    shelf.feed("\u{1b}u");
+    assert_eq!(shelf.block(0), "abcdef");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn marks_follow_text_and_belong_to_their_chapter(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("Two", "other");
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("ione two\u{1b}ma");
+    let (_, marked) = shelf.caret();
+    shelf.feed("0iXX\n\u{1b}gg`a");
+    assert_eq!(shelf.caret(), (1, marked));
+    shelf.open("Two");
+    shelf.feed("`a");
+    assert!(shelf.has("Mark not set"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn jumps_are_stepped_through_and_a_selection_can_be_italic(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("ione\ntwo\nthree\u{1b}ggG");
+    shelf.strike("ctrl-o");
+    assert_eq!(shelf.caret().0, 0);
+    shelf.strike("ctrl-i");
+    assert_eq!(shelf.caret().0, 2);
+    let look = |shelf: &mut Shelf| shelf.view(|view, _, _| view.page().look());
+    assert!(!look(&mut shelf).contains(Look::ITALIC));
+    shelf.feed("V");
+    shelf.strike("ctrl-i");
+    assert!(look(&mut shelf).contains(Look::ITALIC));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_edges_of_the_screen_are_reached_without_scrolling(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.act(|project, _, cx| project.change_page_setup(|setup| setup.pageless = true, cx));
+    shelf.feed("i");
+    shelf.insert(&synthetic_novel(3000, 3).join("\n"));
+    shelf.feed("\u{1b}gg");
+    shelf.strike("ctrl-d ctrl-d ctrl-d");
+    let scrolled = shelf.scrolled();
+    assert!(scrolled > 0.0);
+    let mut tops = Vec::new();
+    for key in ["H", "M", "L"] {
+        shelf.feed(key);
+        assert!((shelf.scrolled() - scrolled).abs() < f64::EPSILON, "{key}");
+        tops.push(shelf.caret_top() - scrolled);
+    }
+    let height = shelf.view_height();
+    assert!(tops[0] >= 0.0 && tops[0] < height / 4.0);
+    assert!(tops[1] > tops[0] && tops[1] < tops[2]);
+    assert!(
+        tops[2] > height * 0.75 && tops[2] < height,
+        "{tops:?} {height}"
+    );
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_clipboard_register_exchanges_text_with_other_programs(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.cx.update(|_, cx| use_clipboard(SystemClipboard, cx));
+    shelf.feed("ione two\u{1b}0\"+yiw");
+    assert_eq!(shelf.copied().as_deref(), Some("one"));
+    shelf.copy_elsewhere("first\r\nsecond\r\n");
+    shelf.feed("$\"+p");
+    assert_eq!(shelf.block_count(), 2);
+    assert_eq!(shelf.block(0), "one twofirst");
+    assert_eq!(shelf.block(1), "second");
+    shelf.feed("u");
+    assert_eq!(shelf.block(0), "one two");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn one_command_can_be_run_while_typing(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("ione two");
+    shelf.strike("ctrl-o");
+    assert_eq!(shelf.input_mode(), InputMode::Commands);
+    shelf.feed("0");
+    assert_eq!(shelf.input_mode(), InputMode::Typing);
+    shelf.feed("X");
+    assert_eq!(shelf.block(0), "Xone two");
+    shelf.strike("end ctrl-w");
+    assert_eq!(shelf.block(0), "Xone ");
+    assert_eq!(shelf.title().as_deref(), Some("One"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn chapters_and_options_are_reached_by_name(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("Two", "other");
+    let mut shelf = in_vim(&folder, cx);
+    shelf.wait_for("both chapters are listed", |shelf| {
+        shelf
+            .cx
+            .read(|cx| shelf.project.read(cx).chapters().len() == 2)
+    });
+    shelf.feed(":e nowhere\n");
+    assert!(shelf.has("No chapter named nowhere"));
+    shelf.feed(":set nonu\n");
+    assert!(!shelf.is_set(Switch::LineNumbers));
+    shelf.feed(":set rnu\n");
+    assert!(shelf.is_set(Switch::RelativeLineNumbers) && shelf.is_set(Switch::LineNumbers));
+    let counts = |shelf: &mut Shelf| shelf.cx.read(|cx| Gutter::of(cx).counts_from_caret);
+    assert!(counts(&mut shelf));
+    shelf.feed(":set noic nodl\n");
+    assert!(!shelf.is_set(Switch::VimDisplayLines));
+    shelf.feed(":set dl?\n");
+    assert!(shelf.has("nodisplaylines"));
+    shelf.feed(":e TWO\n");
+    shelf.wait_for_title(Some("Two"));
+    assert!(shelf.has("NORMAL"));
+    shelf.feed("x");
+    assert_eq!(shelf.block(0), "ther");
+    shelf.strike(SWITCH);
+    assert!(!counts(&mut shelf));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn words_are_searched_and_repeated(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("n");
+    assert!(shelf.has("No previous search"));
+    shelf.feed("ione two one twos one\u{1b}0*");
+    assert_eq!(shelf.caret(), (0, 8));
+    shelf.feed("n");
+    assert_eq!(shelf.caret(), (0, 17));
+    shelf.feed("N");
+    assert_eq!(shelf.caret(), (0, 8));
+    shelf.feed("n#");
+    assert_eq!(shelf.caret(), (0, 8));
+    shelf.feed(":%s/one/1/g\n");
+    assert_eq!(shelf.block(0), "1 two 1 twos 1");
+    shelf.feed("u");
+    assert_eq!(shelf.block(0), "one two one twos one");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_caret_put_elsewhere_ends_visual_mode(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("ione two three\u{1b}0vl");
+    assert!(shelf.has("VISUAL"));
+    let start = shelf.selection().anchor;
+    shelf.view(|view, window, cx| {
+        view.with_page(window, cx, |page| {
+            page.put_caret(Position::new(start.node, 4), false);
+        });
+    });
+    assert!(shelf.has("NORMAL"));
+    shelf.feed("x");
+    assert_eq!(shelf.block(0), "one wo three");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn keys_move_through_a_table_and_choose_whole_cells(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let cells = table_from_tabs("ab\tcd\tef\nx\ty\tz").unwrap();
+    let store = DocumentStore::create(&folder.chapter("One"), &cells, &[]).unwrap();
+    store.close().unwrap();
+    let mut shelf = Shelf::in_main_window(&folder, cx);
+    shelf.cx.update(|_, cx| use_clipboard(SystemClipboard, cx));
+    shelf.open_book(&folder);
+    shelf.strike(SWITCH);
+    shelf.feed("gg0ll");
+    assert_eq!(shelf.caret(), (1, 0));
+    shelf.feed("h");
+    assert_eq!(shelf.caret(), (0, 1));
+    shelf.feed("j");
+    assert_eq!(shelf.caret().0, 3);
+    shelf.feed("k0gl");
+    assert_eq!(shelf.caret().0, 1);
+    shelf.feed("gh");
+    assert_eq!(shelf.caret().0, 0);
+    shelf.strike("ctrl-v");
+    assert!(shelf.has("CELLS"));
+    assert_eq!(shelf.input_mode(), InputMode::Cells);
+    shelf.strike("ctrl-c");
+    assert_eq!(shelf.copied().as_deref(), Some("ab"));
+    shelf.feed("v");
+    assert!(shelf.has("VISUAL"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_leader_key_runs_commands(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("iword\u{1b}viw f");
+    assert!(shelf.has("Space f"));
+    shelf.feed("b");
+    let look = shelf.view(|view, _, _| view.page().look());
+    assert!(look.contains(Look::BOLD));
+    assert_eq!(shelf.block(0), "word");
+    shelf.feed("\u{1b} vl");
+    assert!(!shelf.is_set(Switch::LineNumbers));
+    shelf.feed(" vv");
+    assert!(!shelf.is_set(Switch::Vim) && !shelf.has("NORMAL"));
+    assert!(shelf.takes_text());
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_place_before_a_heading_chosen_in_the_list_is_remembered(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("iOne\ntwo\nthree\u{1b}gg");
+    shelf.strike("alt-1");
+    shelf.feed("G");
+    shelf.strike("ctrl-shift-o");
+    shelf.strike("enter");
+    assert_eq!(shelf.caret().0, 0);
+    shelf.strike("ctrl-o");
+    assert_eq!(shelf.caret().0, 2);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn shortcuts_with_shift_are_not_taken_for_keys_of_vim(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("iword\u{1b}u");
+    let attributes = |shelf: &mut Shelf| {
+        shelf.view(|view, _, _| {
+            let block = view.page().document().block_at(0).unwrap();
+            block.attributes.clone()
+        })
+    };
+    let before = attributes(&mut shelf);
+    shelf.strike("ctrl-shift-r");
+    assert_eq!(shelf.block(0), "");
+    assert_ne!(attributes(&mut shelf), before);
+    finish(&mut shelf);
+}

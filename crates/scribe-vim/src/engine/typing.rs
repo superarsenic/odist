@@ -1,5 +1,6 @@
 use super::{DELETE_WORD, Engine, ONE_COMMAND};
 use crate::command::{Action, Command, Extent, Operator, Verb};
+use crate::graphemes;
 use crate::host::Host;
 use crate::keys::{BACKSPACE, ENTER, ESCAPE};
 use crate::mode::Mode;
@@ -82,7 +83,9 @@ impl Engine {
         if self.mode == Mode::Replace
             && let Some(mut view) = View::of(host)
         {
-            self.write_over(&mut view, text);
+            for character in graphemes::split(text) {
+                self.write_over(&mut view, character);
+            }
         }
     }
 

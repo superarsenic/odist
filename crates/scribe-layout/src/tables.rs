@@ -263,8 +263,12 @@ impl DocumentLayout {
         after.or(below)
     }
 
-    fn selected_table_area(&self, selection: Selection) -> Option<(Id, CellArea)> {
-        if selection.anchor.node == selection.caret.node {
+    fn selected_table_area(
+        &self,
+        selection: Selection,
+        whole_cells: bool,
+    ) -> Option<(Id, CellArea)> {
+        if selection.anchor.node == selection.caret.node && !whole_cells {
             return None;
         }
         let table = self.document.table_around(selection)?;
@@ -272,7 +276,7 @@ impl DocumentLayout {
             let cell = self.document.cell_holding(&table, position.node);
             cell.map(|cell| cell.id)
         };
-        if cell_of(selection.anchor)? == cell_of(selection.caret)? {
+        if cell_of(selection.anchor)? == cell_of(selection.caret)? && !whole_cells {
             return None;
         }
         Some((table.id(), self.document.selected_area(&table, selection)))
@@ -282,11 +286,12 @@ impl DocumentLayout {
         &self,
         things: &Things<'_>,
         selection: Selection,
+        whole_cells: bool,
     ) -> Option<Vec<PlacedArea>> {
         if !self.document.holds_selection(selection) {
             return None;
         }
-        let (table, area) = self.selected_table_area(selection)?;
+        let (table, area) = self.selected_table_area(selection, whole_cells)?;
         let is_selected = |cell: &&TableCell| {
             (area.top..=area.bottom).contains(&cell.place.row)
                 && (area.left..=area.right).contains(&cell.place.column)

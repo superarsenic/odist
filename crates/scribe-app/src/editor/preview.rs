@@ -99,6 +99,7 @@ impl StylePreview {
             palette: &palette(&Theme::of(cx), self.has_pages),
             overlays: Overlays {
                 selection: None,
+                whole_cells: false,
                 caret: None,
                 matches: None,
                 table_guides: false,

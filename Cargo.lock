@@ -5727,6 +5727,7 @@ dependencies = [
  "scribe-search",
  "scribe-store",
  "scribe-text",
+ "scribe-vim",
  "scribe-workspace",
  "serde_json",
  "trash",

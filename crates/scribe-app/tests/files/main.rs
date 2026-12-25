@@ -14,6 +14,7 @@ mod text_settings;
 mod themes;
 mod toolbar;
 mod trouble;
+mod vim;
 mod window;
 mod writing;
 mod zoom;

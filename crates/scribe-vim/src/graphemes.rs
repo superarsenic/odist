@@ -8,6 +8,16 @@ pub fn next(text: &str, offset: u32) -> u32 {
         .unwrap_or(furthest)
 }
 
+pub fn split(text: &str) -> impl Iterator<Item = &str> {
+    let ends = GraphemeClusterSegmenter::new().segment_str(text);
+    let mut start = 0;
+    ends.filter_map(move |end| {
+        let part = text.get(start..end);
+        start = end;
+        part.filter(|part| !part.is_empty())
+    })
+}
+
 pub fn previous(text: &str, offset: u32) -> u32 {
     boundaries(text)
         .take_while(|boundary| *boundary < offset)
@@ -29,9 +39,17 @@ fn boundaries(text: &str) -> impl Iterator<Item = u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::{next, previous};
+    use super::{next, previous, split};
 
     const FAMILY: &str = "a\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}e\u{301}";
+
+    #[test]
+    fn a_text_is_split_into_whole_characters() {
+        let parts: Vec<&str> = split(FAMILY).collect();
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[2], "e\u{301}");
+        assert_eq!(split("").count(), 0);
+    }
 
     #[test]
     fn a_character_of_several_code_points_is_passed_as_a_whole() {

@@ -183,7 +183,7 @@ impl MainWindow {
         Some(Offer {
             command,
             label: entry.label(),
-            keys: cx.global::<Keys>().keymap.keys_of(command.id, false),
+            keys: cx.global::<Keys>().shown_for(command.id),
             is_possible: is_ready && self.can_run(command, cx),
             is_on: entry.is_switch && self.is_on(command, cx),
         })

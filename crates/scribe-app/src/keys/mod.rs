@@ -8,21 +8,30 @@ pub use press::key_press;
 
 use gpui::{App, Global, Subscription};
 use scribe_commands::Keymap;
+use std::sync::Arc;
 
 pub struct Keys {
-    pub keymap: Keymap,
+    pub keymap: Arc<Keymap>,
+    pub uses_vim: bool,
     pub places: KeyPlaces,
     _layout_changes: Subscription,
 }
 
 impl Global for Keys {}
 
+impl Keys {
+    pub fn shown_for(&self, command: &str) -> String {
+        self.keymap.keys_of(command, self.uses_vim)
+    }
+}
+
 pub fn prepare(cx: &mut App) {
     let layout_changes = cx.on_keyboard_layout_change(|cx| {
         cx.global_mut::<Keys>().places = current_places(cx);
     });
     let keys = Keys {
-        keymap: Keymap::default(),
+        keymap: Arc::new(Keymap::default()),
+        uses_vim: false,
         places: current_places(cx),
         _layout_changes: layout_changes,
     };

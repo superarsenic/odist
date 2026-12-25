@@ -37,7 +37,9 @@ impl EntityInputHandler for EditorView {
     }
 
     fn unmark_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.change(window, cx, |page| page.accept_composition().map(drop));
+        if !self.type_over(None, cx) {
+            self.change(window, cx, |page| page.accept_composition().map(drop));
+        }
     }
 
     fn replace_text_in_range(
@@ -47,7 +49,8 @@ impl EntityInputHandler for EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.was_accepted_already(text) {
+        let is_unwanted = !self.input_mode().takes_text() || self.was_accepted_already(text);
+        if is_unwanted || self.type_over(Some(text.to_owned()), cx) {
             return;
         }
         self.change(window, cx, |page| {
@@ -64,7 +67,7 @@ impl EntityInputHandler for EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.was_accepted_already(new_text) {
+        if !self.input_mode().takes_text() || self.was_accepted_already(new_text) {
             return;
         }
         let end = units_before(new_text, CharOffset(u32::MAX));
@@ -122,6 +125,6 @@ impl EntityInputHandler for EditorView {
     }
 
     fn accepts_text_input(&self, _: &mut Window, _: &mut Context<Self>) -> bool {
-        !self.is_ending_input()
+        !self.is_ending_input() && self.input_mode().takes_text()
     }
 }

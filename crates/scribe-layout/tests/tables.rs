@@ -442,6 +442,22 @@ fn a_selection_over_cells_marks_whole_cells() {
 }
 
 #[test]
+fn a_cell_chosen_as_a_whole_is_marked_without_a_selection_beyond_it() {
+    let layout = lay_out_all(&letters());
+    let caret = at(layout.document(), block_of(layout.document(), "bbb"), 1);
+    let marked = |whole_cells| {
+        let overlays = Overlays {
+            selection: Some(Selection::at(caret)),
+            whole_cells,
+            ..Overlays::default()
+        };
+        let frame = frame_with(&layout, overlays, 1.0);
+        frame.layer(Layer::Selection).fills.len()
+    };
+    assert_eq!((marked(false), marked(true)), (0, 1));
+}
+
+#[test]
 fn borders_are_found_near_the_mouse() {
     let layout = lay_out_all(&letters());
     let area = cell_area(&layout, "eee");

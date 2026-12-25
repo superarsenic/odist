@@ -2,6 +2,7 @@ use super::commands::{EditorCommand, Step};
 use super::input_text::InputText;
 use super::notice::Refusal;
 use super::selecting::paragraph_edge;
+use super::stepping::Stepping;
 use scribe_commands::Condition;
 use scribe_core::edit::{self, Outline};
 use scribe_core::{
@@ -32,6 +33,8 @@ pub struct Page {
     pending_marks: Option<Marks>,
     outline: Outline,
     is_caret_wanted: bool,
+    unfollowed: Vec<Arc<Transaction>>,
+    pub(super) stepping: Stepping,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,6 +90,8 @@ impl Page {
             paper: None,
             selection: Selection::at(start),
             is_caret_wanted: false,
+            unfollowed: Vec::new(),
+            stepping: Stepping::default(),
             wished_x: None,
             pending_marks: None,
         }
@@ -372,12 +377,12 @@ impl Page {
         Ok(())
     }
 
-    pub fn copied_text(&self) -> Option<String> {
-        if self.selection.is_empty() {
+    pub fn copied_text(&self, whole_cells: bool) -> Option<String> {
+        if self.selection.is_empty() && !whole_cells {
             return None;
         }
         let document = self.document();
-        let fragment = if document.selected_cells(self.selection).is_empty() {
+        let fragment = if document.selected_cells(self.selection).is_empty() && !whole_cells {
             edit::copy_fragment(document, self.selection)
         } else {
             edit::copy_table_part(document, self.selection, TableExtent::Cell)
@@ -528,6 +533,22 @@ impl Page {
         Ok(())
     }
 
+    pub fn commit_as_given(&mut self, edit: Transaction) -> Result<(), Refusal> {
+        self.commit(edit)
+    }
+
+    pub fn take_edits(&mut self) -> Vec<Arc<Transaction>> {
+        std::mem::take(&mut self.unfollowed)
+    }
+
+    pub fn take_edit_since(&mut self, earlier: usize) -> Option<Arc<Transaction>> {
+        self.unfollowed.drain(earlier..).next()
+    }
+
+    pub fn edit_count(&self) -> usize {
+        self.unfollowed.len()
+    }
+
     fn follow(&mut self, entry: Option<LogEntry>) {
         let Some(LogEntry { transaction, .. }) = entry else {
             return;
@@ -541,6 +562,7 @@ impl Page {
         self.pending_marks = None;
         self.wished_x = None;
         self.selection = self.selection_after(&transaction);
+        self.unfollowed.push(transaction);
         self.show_caret();
     }
 
@@ -566,6 +588,10 @@ impl Page {
         let caret = self.selection.caret;
         self.layout
             .reveal(caret, ROOM_AROUND_CARET, ROOM_AROUND_CARET);
+    }
+
+    pub fn lines_in_reach(&self) -> Vec<Position> {
+        self.layout.whole_lines_in_view(ROOM_AROUND_CARET)
     }
 
     pub fn input_text(&self) -> InputText {
@@ -687,6 +713,12 @@ impl Page {
         }));
         self.show_caret();
         Ok(())
+    }
+
+    pub fn take_composition(&mut self) -> Option<String> {
+        let text = self.composed_text().map(str::to_owned);
+        self.layout.set_composition(None);
+        text
     }
 
     pub fn accept_composition(&mut self) -> Result<Option<String>, Refusal> {
