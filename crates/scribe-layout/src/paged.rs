@@ -2,7 +2,7 @@ use crate::boxes::PlacedArea;
 use crate::document_layout::DocumentLayout;
 use crate::flow::{Content, Cursor, FlowArea, Frames, Key, Leaf, Part, Unit, areas_between};
 use crate::footnotes::NOTES_GAP;
-use crate::places::{LinePlace, Piece, PlacedBox, Things};
+use crate::places::{InColumn, LinePlace, Piece, PlacedBox, Things};
 use crate::row_group::{PlacedCell, PlacedRow, RowGroup, Split};
 use crate::sheet::Paper;
 use crate::stack::Stack;
@@ -155,7 +155,7 @@ impl<'a> Walk<'a> {
                     id: leaf.id,
                     index,
                     lines: leaf.lines_of(number),
-                    x: offset_of(self.paper, fragment.column, fragment.columns),
+                    column: column_of(self.paper, fragment.column, fragment.columns),
                     text_top: self.paper.text_top(page) + f64::from(y),
                 });
             }
@@ -178,7 +178,7 @@ impl<'a> Walk<'a> {
                 id,
                 index,
                 lines: 0..blocks.line_count(id),
-                x: offset_of(self.paper, fragment.column, fragment.columns),
+                column: column_of(self.paper, fragment.column, fragment.columns),
                 text_top: self.paper.text_top(page) + f64::from(y),
             });
         }
@@ -203,8 +203,8 @@ impl<'a> Walk<'a> {
             if self.pages.contains(&place.row.page) {
                 let top = y_of(paper, place);
                 let seen = self.layout.blocks.seen_in_rows(table, header.clone(), top);
-                let x = offset_of(paper, place.column, place.row.columns);
-                self.layout.add_seen(seen, x, &mut self.found.repeated);
+                let column = column_of(paper, place.column, place.row.columns);
+                self.layout.add_seen(seen, column, &mut self.found.repeated);
             }
         }
         let Some(split) = &group.split else {
@@ -213,8 +213,8 @@ impl<'a> Walk<'a> {
                 let top = y_of(paper, place);
                 let rows = group.rows.clone();
                 let seen = self.layout.blocks.seen_in_rows(table, rows, top);
-                let x = offset_of(paper, place.column, place.row.columns);
-                self.layout.add_seen(seen, x, &mut self.found.own);
+                let column = column_of(paper, place.column, place.row.columns);
+                self.layout.add_seen(seen, column, &mut self.found.own);
             }
             return;
         };
@@ -250,6 +250,14 @@ impl<'a> Walk<'a> {
                 split,
             },
         });
+    }
+}
+
+fn column_of(paper: &Paper, index: u8, columns: u8) -> InColumn {
+    InColumn {
+        x: offset_of(paper, index, columns),
+        index,
+        columns,
     }
 }
 

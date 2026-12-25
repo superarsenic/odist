@@ -6,7 +6,7 @@ use crate::footnotes::{Counted, NOTES_GAP, NotePlace};
 use crate::grid::{CellFrame, Grid, share_above};
 use crate::picture::{Surroundings, has_pictures_in_text, is_picture, tallest_in_text};
 use crate::sheet::Columns;
-use crate::stack::Stack;
+use crate::stack::{Count, Stack};
 use crate::turned::{TurnedText, Turning, write_turned};
 use crate::units::layout_units;
 use crate::written::{Room, Shape, Source, WrittenParagraph, is_caption};
@@ -90,6 +90,7 @@ struct Block {
     above: f32,
     below: f32,
     height: f32,
+    count: Count,
     body: Body,
 }
 
@@ -131,6 +132,7 @@ pub(crate) struct Blocks {
     has_notes_at_foot: bool,
     marked: IdMap<()>,
     marks_in_rows: IdMap<BTreeMap<usize, Vec<Id>>>,
+    most_columns: Cell<Option<u8>>,
 }
 
 impl Blocks {
@@ -154,6 +156,7 @@ impl Blocks {
             has_notes_at_foot: false,
             marked: IdMap::default(),
             marks_in_rows: IdMap::default(),
+            most_columns: Cell::new(None),
         }
     }
 
@@ -341,6 +344,7 @@ impl Blocks {
         let first = replaced.added.start;
         let after = replaced.added.end;
         if parent.is_none() {
+            self.most_columns.set(None);
             self.replace_items(
                 document,
                 &replaced.removed,
@@ -353,8 +357,10 @@ impl Blocks {
         }
         for index in replaced.added {
             let height = self.read_added(document, children[index], (depth, index), settings);
+            let count = self.count_of(children[index]);
             if let Some(stack) = self.stack_mut(parent) {
                 stack.set_height(index, height);
+                stack.set_count(index, count);
             }
         }
         for id in replaced.removed {
@@ -407,6 +413,7 @@ impl Blocks {
                 above: 0.0,
                 below: 0.0,
                 height: 0.0,
+                count: Count::default(),
                 body,
             };
             self.blocks.insert(id, block);
@@ -761,7 +768,14 @@ impl Blocks {
         if block.cell.is_some()
             && let Body::Stack(stack) = &mut block.body
         {
-            stack.lay_beside(area.room.turned.is_some());
+            let is_turned = area.room.turned.is_some();
+            if stack.is_beside() != is_turned {
+                stack.lay_beside(is_turned);
+                self.unsettled.insert((Reverse(block.depth + 1), Some(id)));
+            }
+        }
+        if block.area.columns != area.columns {
+            self.most_columns.set(None);
         }
         let was_below_picture = block.shape.is_below_picture;
         let former_height = block.height;
@@ -803,6 +817,7 @@ impl Blocks {
             self.set_height(id, height, likely_index);
             self.touch(id);
         }
+        self.count_lines(id, likely_index);
         for (index, child) in children.into_iter().enumerate() {
             self.measure_tree(child, index, settings, everything);
         }
@@ -1236,6 +1251,7 @@ impl Blocks {
         self.stale.remove(&id);
         let is_below_picture = block.shape.is_below_picture && block.height != height;
         self.set_height(id, height, likely_index);
+        self.count_lines(id, likely_index);
         self.touch(id);
         if is_below_picture {
             self.measure_picture_above(id, likely_index, settings);
@@ -1263,6 +1279,64 @@ impl Blocks {
             stack.set_height(index, height);
             self.unsettled.insert((Reverse(depth), parent));
         }
+    }
+
+    fn count_lines(&mut self, id: Id, likely_index: usize) {
+        if self.is_text(id) {
+            let count = Count {
+                paragraphs: 1,
+                lines: self.line_count(id),
+            };
+            self.set_count(id, count, likely_index);
+        }
+    }
+
+    fn set_count(&mut self, id: Id, count: Count, likely_index: usize) {
+        let Some(block) = self.blocks.get_mut(&id) else {
+            return;
+        };
+        if block.count == count {
+            return;
+        }
+        block.count = count;
+        let (parent, depth) = (block.parent, block.depth);
+        if let Some(stack) = self.stack_mut(parent)
+            && let Some(index) = stack.index_of(id, likely_index)
+        {
+            stack.set_count(index, count);
+            self.unsettled.insert((Reverse(depth), parent));
+        }
+    }
+
+    fn settle_count(&mut self, id: Option<Id>) {
+        let is_row = self.is_row(id);
+        let Some(stack) = self.stack_mut(id) else {
+            return;
+        };
+        stack.settle_counts();
+        let all = stack.count();
+        let lines = if is_row {
+            stack.count_of_first().lines
+        } else if stack.is_beside() {
+            all.lines.min(1)
+        } else {
+            all.lines
+        };
+        if let Some(id) = id {
+            let likely_index = self.row_index(id).unwrap_or(0);
+            self.set_count(id, Count { lines, ..all }, likely_index);
+        }
+    }
+
+    pub(crate) fn row_index(&self, row: Id) -> Option<usize> {
+        let cell = self.stack(Some(row))?.children().first()?;
+        Some(self.cell_frame(*cell)?.cell.place.row)
+    }
+
+    pub(crate) fn count_of(&self, id: Id) -> Count {
+        self.blocks
+            .get(&id)
+            .map_or_else(Count::default, |block| block.count)
     }
 
     fn unsettle_row(&mut self, holder: Option<Id>, row: usize) {
@@ -1340,6 +1414,7 @@ impl Blocks {
 
     pub(crate) fn settle(&mut self) {
         while let Some((_, id)) = self.unsettled.pop_first() {
+            self.settle_count(id);
             if self.is_row(id) {
                 continue;
             }
@@ -1409,6 +1484,17 @@ impl Blocks {
             leaf = *stack.children().first()?;
         }
         Some(leaf)
+    }
+
+    pub(crate) fn most_columns(&self) -> u8 {
+        if let Some(known) = self.most_columns.get() {
+            return known;
+        }
+        let items = self.root.children().iter();
+        let columns = items.filter_map(|id| Some(self.area_of(*id)?.columns));
+        let most = columns.max().unwrap_or(1);
+        self.most_columns.set(Some(most));
+        most
     }
 
     pub(crate) fn items(&self) -> &Stack {

@@ -9,8 +9,8 @@ use scribe_core::{
     Alignment, CharOffset, Content, Document, History, Id, ListKind, LogEntry, Look, Marks, Node,
     NodeKind, Operation, PageSetup, Position, Selection, StyleRef, Text, Transaction, attribute,
 };
-use scribe_layout::{Changes, DocumentLayout, NotePlace, Sheet};
-use scribe_scene::{Point, Rectangle};
+use scribe_layout::{Changes, DocumentLayout, LineNumbers, NotePlace, Sheet};
+use scribe_scene::{Layer, Point, Rectangle};
 use std::sync::Arc;
 use support::tables::{LETTERS, NewCell, apply, cells, table_nodes};
 use support::*;
@@ -571,6 +571,40 @@ fn places(layout: &mut DocumentLayout) -> Vec<(Id, i64)> {
         .collect()
 }
 
+fn has_turned_text(document: &Document, id: Id) -> bool {
+    let mut ancestors = document.ancestors(id);
+    ancestors.any(|node| node.attributes.get(attribute::TEXT_DIRECTION).is_some())
+}
+
+fn is_in_first_cells(document: &Document, id: Id) -> bool {
+    let mut cells = document
+        .ancestors(id)
+        .filter(|node| node.kind == NodeKind::Cell);
+    cells.all(|cell| document.siblings(cell.parent).first() == Some(&cell.id))
+}
+
+fn assert_numbered_in_order(layout: &mut DocumentLayout) {
+    layout.scroll_to(0.0);
+    layout.set_view_height(layout.content_height() as f32 + 1.0);
+    let document = layout.document();
+    let is_across = |number: &usize| {
+        let node = document.block_at(number - 1).unwrap();
+        !has_turned_text(document, node.id)
+    };
+    let expected = document.blocks().zip(1..);
+    let expected = expected.filter(|(node, _)| is_in_first_cells(document, node.id));
+    let expected: Vec<usize> = expected
+        .map(|(_, number)| number)
+        .filter(is_across)
+        .collect();
+    let frame = numbers_at(layout, 1.0, &NUMBERS);
+    let shown = frame.layer(Layer::LineNumbers).glyphs.iter();
+    let shown = shown.map(|run| run.text.parse().unwrap());
+    let mut shown: Vec<usize> = shown.filter(is_across).collect();
+    shown.sort_unstable();
+    assert_eq!(shown, expected);
+}
+
 fn assert_like_a_new_one(layout: &mut DocumentLayout, sheet: Sheet) {
     finish(layout);
     let mut fresh = lay_out_on(layout.document(), sheet);
@@ -578,13 +612,27 @@ fn assert_like_a_new_one(layout: &mut DocumentLayout, sheet: Sheet) {
     finish(&mut fresh);
     assert!((layout.content_height() - fresh.content_height()).abs() < 0.01);
     assert_eq!(layout.page_count(), fresh.page_count());
+    assert_eq!(
+        layout.room_beside_sheet(true),
+        fresh.room_beside_sheet(true)
+    );
     assert_eq!(places(layout), places(&mut fresh));
     assert_text_is_found_where_it_is_shown(&mut fresh);
     for top in [0.0, 500.0, 1_500.0] {
         layout.scroll_to(top);
         fresh.scroll_to(top);
         assert_eq!(frame(layout), frame(&fresh));
+        for counts_from_caret in [false, true] {
+            let numbers = LineNumbers {
+                caret: at(layout.document(), layout.document().block_count() / 2, 0),
+                counts_from_caret,
+                ..NUMBERS
+            };
+            let [kept, new] = [&*layout, &fresh].map(|layout| numbers_at(layout, 1.0, &numbers));
+            assert_eq!(kept, new);
+        }
     }
+    assert_numbered_in_order(layout);
 }
 
 const TYPED_IN_CELLS: [&str; 5] = [

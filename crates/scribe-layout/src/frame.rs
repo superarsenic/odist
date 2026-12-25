@@ -84,7 +84,7 @@ impl PixelGrid {
         (y * self.scale).round() - self.view_top + self.top
     }
 
-    fn baseline(&self, y: f64) -> f32 {
+    pub(crate) fn baseline(&self, y: f64) -> f32 {
         (self.y(y) / self.scale) as f32
     }
 
@@ -109,7 +109,7 @@ impl PixelGrid {
         }
     }
 
-    fn x(&self, x: f32) -> f32 {
+    pub(crate) fn x(&self, x: f32) -> f32 {
         (self.left / self.scale) as f32 + x
     }
 
@@ -159,6 +159,17 @@ impl DocumentLayout {
         self.frame_with_pictures(request, &|_| PictureState::Loading)
     }
 
+    pub(crate) fn pixel_grid(&self, request: &FrameRequest<'_>) -> PixelGrid {
+        let scale = f64::from(request.scale);
+        PixelGrid {
+            scale,
+            left: (f64::from(request.origin.x) * scale).round(),
+            top: (f64::from(request.origin.y) * scale).round(),
+            view_top: (self.top * scale).round(),
+            view_height: self.view_height * scale,
+        }
+    }
+
     pub fn frame_with_pictures(
         &self,
         request: &FrameRequest<'_>,
@@ -166,14 +177,7 @@ impl DocumentLayout {
     ) -> Frame {
         let pictures = (request.palette, picture_of);
         let mut frame = Frame::new(request.scale);
-        let scale = f64::from(request.scale);
-        let grid = PixelGrid {
-            scale,
-            left: (f64::from(request.origin.x) * scale).round(),
-            top: (f64::from(request.origin.y) * scale).round(),
-            view_top: (self.top * scale).round(),
-            view_height: self.view_height * scale,
-        };
+        let grid = self.pixel_grid(request);
         self.draw_pages(&mut frame, &grid, request.palette);
         self.draw_breaks(&mut frame, &grid, request.palette);
         self.draw_notes_rules(&mut frame, &grid, request.palette);
