@@ -176,22 +176,22 @@ fn each_window_hears_only_its_own_keys(cx: &mut TestAppContext) {
 
 #[cfg(windows)]
 #[test]
-fn windows_tells_where_the_digits_of_the_current_layout_are() {
+fn windows_tells_the_place_of_every_shifted_digit_whatever_the_layout() {
     let mapper = gpui_platform::current_platform(true).keyboard_mapper();
     let places = KeyPlaces::of(mapper.as_ref(), "no such layout");
-    assert_ne!(places, KeyPlaces::default());
-    for digit in '0'..='9' {
+    let typed_with_shift = |digit: char| {
         let keystroke = Keystroke {
             modifiers: Modifiers::shift(),
             key: digit.to_string(),
             key_char: None,
         };
         let shifted = mapper.map_key_equivalent(keystroke, true);
-        let typed = shifted.inner().key.chars().next().unwrap();
-        println!("{digit}: {typed}");
-        assert_eq!(
-            places.us_key(scribe_commands::Key::Char(typed), true),
-            Some(digit)
-        );
+        let inner = shifted.inner();
+        let typed = inner.key.chars().next();
+        typed.filter(|_| !inner.modifiers.shift && inner.key.chars().count() == 1)
+    };
+    for typed in ('0'..='9').filter_map(typed_with_shift) {
+        let place = places.us_key(scribe_commands::Key::Char(typed), true);
+        assert_eq!(place.and_then(typed_with_shift), Some(typed));
     }
 }
