@@ -24,6 +24,7 @@ mod schema;
 mod shared_folders;
 mod sibling_keys;
 mod sidecars;
+mod work_folder_lock;
 mod working_copy;
 #[cfg(test)]
 mod writer_faults;

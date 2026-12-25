@@ -2,7 +2,8 @@ use crate::StoreError;
 use crate::files::{self, draft_beside, free_name, if_present, with_suffix};
 use crate::project_text::{ProjectText, SettingChanges, Settings, SettingsKind};
 use crate::sidecars::place;
-use crate::working_copy::{WorkFolderLock, key_of, resolved_path};
+use crate::work_folder_lock::WorkFolderLock;
+use crate::working_copy::{key_of, resolved_path};
 use scribe_core::Id;
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -23,7 +24,8 @@ pub struct ProjectFile {
     path: PathBuf,
     work_folder: PathBuf,
     key: String,
-    instance: Id,
+    waiting: SettingChanges,
+    pending_file: Option<PathBuf>,
     kind: SettingsKind,
     text: ProjectText,
 }
@@ -96,7 +98,8 @@ impl ProjectFile {
         Ok(Self {
             key: key_of(name),
             work_folder: std::path::absolute(work_folder)?,
-            instance: Id::generate(),
+            waiting: SettingChanges::new(),
+            pending_file: None,
             kind,
             text: ProjectText::empty(kind),
             path,
@@ -172,26 +175,39 @@ impl ProjectFile {
     }
 
     pub fn exchange(&mut self, changes: &SettingChanges) -> Result<Settings, StoreError> {
+        self.keep_until_merged(changes)?;
         let _lock = self.lock()?;
-        let own = self.pending_file();
-        if !changes.is_empty() {
-            files::write_durably(&own, pending_text(changes).as_bytes())?;
-        }
-        let pending = self.pending_files()?;
-        let others = pending.iter().filter(|file| **file != own);
-        let left: Vec<(PathBuf, SettingChanges)> = others
-            .filter_map(|file| Some((file.clone(), read_pending(file)?)))
+        let left = self.pending_files()?.into_iter();
+        let left: Vec<(PathBuf, SettingChanges)> = left
+            .filter_map(|file| Some((file.clone(), read_pending(&file)?)))
             .collect();
         let mut all = SettingChanges::new();
         for (_, changes) in &left {
             all.extend(changes.clone());
         }
-        all.extend(changes.clone());
+        all.extend(self.waiting.clone());
         self.text = self.merge(&all)?;
         let mut done: Vec<PathBuf> = left.into_iter().map(|(file, _)| file).collect();
-        done.push(own);
+        done.extend(self.pending_file.take());
+        self.waiting.clear();
         self.forget(&done);
         Ok(self.settings())
+    }
+
+    fn keep_until_merged(&mut self, changes: &SettingChanges) -> Result<(), StoreError> {
+        let mut waiting = self.waiting.clone();
+        waiting.extend(changes.clone());
+        if waiting == self.waiting && (waiting.is_empty() || self.pending_file.is_some()) {
+            return Ok(());
+        }
+        let name = format!("{}.{}{PENDING_SUFFIX}", self.key, Id::generate());
+        let file = self.work_folder.join(name);
+        fs::create_dir_all(&self.work_folder)?;
+        files::write_durably(&file, pending_text(&waiting).as_bytes())?;
+        self.waiting = waiting;
+        let earlier = self.pending_file.replace(file);
+        self.forget(earlier.as_slice());
+        Ok(())
     }
 
     fn merge(&self, changes: &SettingChanges) -> Result<ProjectText, StoreError> {
@@ -256,11 +272,6 @@ impl ProjectFile {
     fn last_good(&self) -> PathBuf {
         self.work_folder
             .join(format!("{}{LAST_GOOD_SUFFIX}", self.key))
-    }
-
-    fn pending_file(&self) -> PathBuf {
-        let name = format!("{}.{}{PENDING_SUFFIX}", self.key, self.instance);
-        self.work_folder.join(name)
     }
 
     fn pending_files(&self) -> io::Result<Vec<PathBuf>> {

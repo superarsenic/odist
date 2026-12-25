@@ -223,6 +223,47 @@ fn changes_wait_on_this_computer_while_the_folder_is_missing() {
 }
 
 #[test]
+fn changes_that_wait_on_this_computer_are_added_up() {
+    let project = Project::new();
+    let away = project.folder.file("away");
+    let mut file = project.open();
+    fs::rename(project.shared(), &away).unwrap();
+    for (key, value) in [("a", 1), ("b", 2), ("a", 3)] {
+        let change = changes(&[(key, Some(json!(value)))]);
+        assert!(file.exchange(&change).is_err());
+        assert!(file.exchange(&change).is_err());
+        assert_eq!(project.pending(), 1);
+    }
+    drop(file);
+    fs::rename(&away, project.shared()).unwrap();
+    let settings = project.open().settings();
+    assert_eq!((&settings["a"], &settings["b"]), (&json!(3), &json!(2)));
+    assert_eq!(project.pending(), 0);
+}
+
+fn held_lock(project: &Project) -> fs::File {
+    let entries = fs::read_dir(project.work()).unwrap();
+    let mut files = entries.map(|entry| entry.unwrap().path());
+    let lock = files.find(|file| file.extension().is_some_and(|end| end == "lock"));
+    let lock = fs::File::options().write(true).open(lock.unwrap()).unwrap();
+    lock.lock().unwrap();
+    lock
+}
+
+#[test]
+fn a_window_that_closes_while_the_lock_is_held_loses_no_change() {
+    let project = Project::new();
+    let store = project.store();
+    let lock = held_lock(&project);
+    store.set("page", json!("A5"));
+    assert_eq!(store.close(), Err(StoreError::InUse));
+    assert_eq!(project.pending(), 1);
+    drop(lock);
+    assert_eq!(project.open().settings()["page"], json!("A5"));
+    assert_eq!(project.pending(), 0);
+}
+
+#[test]
 fn saving_is_repeated_until_the_folder_is_back() {
     let project = Project::new();
     let away = project.folder.file("away");

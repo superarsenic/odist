@@ -3,21 +3,19 @@ use crate::database::{Database, reachable};
 use crate::files::{self, Fingerprint, draft_beside, free_name_of_kind, if_present, with_suffix};
 use crate::schema::check_header;
 use crate::sidecars::{has_journal, journal_of, place, rollback_is_harmless, set_aside};
+use crate::work_folder_lock::WorkFolderLock;
 use scribe_core::Id;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::fs::{self, File, TryLockError};
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::SystemTime;
 
 const COPY_SUFFIX: &str = "scribe";
 const ORIGIN_SUFFIX: &str = "origin";
 const INCOMING_SUFFIX: &str = ".incoming";
 const OUTGOING_SUFFIX: &str = ".outgoing";
-const LOCK_NAME: &str = "working-copies.lock";
-const LONGEST_WAIT: Duration = Duration::from_secs(10);
-const PAUSE: Duration = Duration::from_millis(20);
 const CONFLICT: &str = "conflict";
 const NEVER_PUBLISHED: i64 = -1;
 const READING_ATTEMPTS: u32 = 3;
@@ -42,34 +40,6 @@ pub struct Leftover {
     pub published: Option<Publication>,
     pub is_still_unpublished: bool,
     pub damaged_copy: Option<PathBuf>,
-}
-
-pub(crate) struct WorkFolderLock {
-    _file: File,
-}
-
-impl WorkFolderLock {
-    pub(crate) fn take(folder: &Path) -> Result<Self, StoreError> {
-        Self::named(folder, LOCK_NAME)
-    }
-
-    pub(crate) fn named(folder: &Path, name: &str) -> Result<Self, StoreError> {
-        fs::create_dir_all(folder)?;
-        let mut options = File::options();
-        options.create(true).truncate(false).write(true);
-        let file = options.open(folder.join(name))?;
-        let start = Instant::now();
-        loop {
-            match file.try_lock() {
-                Ok(()) => return Ok(Self { _file: file }),
-                Err(TryLockError::WouldBlock) if start.elapsed() < LONGEST_WAIT => {
-                    std::thread::sleep(PAUSE);
-                }
-                Err(TryLockError::WouldBlock) => return Err(StoreError::InUse),
-                Err(TryLockError::Error(error)) => return Err(error.into()),
-            }
-        }
-    }
 }
 
 #[derive(Clone)]
