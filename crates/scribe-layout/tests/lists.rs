@@ -6,7 +6,7 @@ mod support;
 use scribe_core::{
     Document, Id, ListItem, ListKind, Node, PageSetup, Selection, Transaction, attribute, edit,
 };
-use scribe_layout::{Composition, DocumentLayout, Sheet};
+use scribe_layout::{Changes, Composition, DocumentLayout, Sheet};
 use scribe_scene::{Layer, Point, Rectangle};
 use support::tables::{NewCell, between, cells, set, table_nodes};
 use support::*;
@@ -486,4 +486,16 @@ fn the_bundled_fonts_hold_the_markers_of_every_level() {
         .map(|run| &run.text)
         .collect();
     assert!(missing.is_empty(), "{missing:?}");
+}
+
+#[test]
+fn an_entry_that_became_plain_text_in_an_unknown_change_loses_its_number() {
+    let nodes = vec![numbered("one"), numbered("two")];
+    let mut layout = lay_out_all(&document_of(nodes.clone()));
+    let mut plain_first = nodes;
+    plain_first[0].attributes = plain("one").attributes;
+    let document = document_of(plain_first);
+    layout.update(document, &Changes::unknown());
+    finish(&mut layout);
+    assert_eq!(labels(&layout), ["1."]);
 }
