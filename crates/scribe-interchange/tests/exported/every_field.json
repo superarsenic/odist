@@ -1,0 +1,48 @@
+{
+  "format": "scribe-document",
+  "version": 100,
+  "id": "01010101-0101-0101-0101-010101010101",
+  "details": {
+    "author": "ä",
+    "title": "A \"title\""
+  },
+  "assets": {
+    "c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2": {"type": "image/png", "data": "Zm9vYmFy"}
+  },
+  "annotations": [
+    {"id": "c8c8c8c8-c8c8-c8c8-c8c8-c8c8c8c8c8c8", "kind": "comment", "author": "28282828-2828-2828-2828-282828282828", "created": 1766448000000},
+    {"id": "c9c9c9c9-c9c9-c9c9-c9c9-c9c9c9c9c9c9", "kind": "example.org/poll", "author": "28282828-2828-2828-2828-282828282828", "created": -5, "parent": "c8c8c8c8-c8c8-c8c8-c8c8-c8c8c8c8c8c8", "text": "„why“\n\"text\"\u2028", "formerLook": {"font": "Noto \"Serif\"", "color": "blue", "highlight": "#0102ff", "style": "custom:1e1e1e1e-1e1e-1e1e-1e1e-1e1e1e1e1e1e", "language": "fi", "marks": ["bold","italic","underline","allCaps","smallCaps","strikethrough","superscript"], "size": 11.5}, "data": {"options":["a","b"],"votes":{"a":2}}}
+  ],
+  "nodes": [
+    {
+      "id": "02020202-0202-0202-0202-020202020202",
+      "kind": "paragraph",
+      "style": "custom:1f1f1f1f-1f1f-1f1f-1f1f-1f1f1f1f1f1f",
+      "attributes": {"alignment":"center","spaceAfter":7.25},
+      "meta": {"acme/note":{"a":[1,2.5]}},
+      "annotations": ["range:c8c8c8c8-c8c8-c8c8-c8c8-c8c8c8c8c8c8","insertion:c9c9c9c9-c9c9-c9c9-c9c9-c9c9c9c9c9c9","deletion:cacacaca-caca-caca-caca-cacacacacaca","formatting:cbcbcbcb-cbcb-cbcb-cbcb-cbcbcbcbcbcb"],
+      "text": "a\u2028b\u2029🐉\n\t\u0001￼￼large",
+      "runs": [
+        {"length": 8},
+        {"length": 1, "font": "Noto \"Serif\"", "color": "blue", "highlight": "#0102ff", "style": "custom:1e1e1e1e-1e1e-1e1e-1e1e-1e1e1e1e1e1e", "link": "https://example.org/ä?a=\"1\"", "language": "fi", "marks": ["bold","italic","underline","allCaps","smallCaps","strikethrough","superscript"], "size": 11.5, "object": {"type":"scribe.core/image","data":{"asset":"c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2","odds":1.0,"deep":[null,{"x":-3}]}}, "annotations": ["range:c8c8c8c8-c8c8-c8c8-c8c8-c8c8c8c8c8c8","insertion:c9c9c9c9-c9c9-c9c9-c9c9-c9c9c9c9c9c9","deletion:cacacaca-caca-caca-caca-cacacacacaca","formatting:cbcbcbcb-cbcb-cbcb-cbcb-cbcbcbcbcbcb"]},
+        {"length": 1, "object": {"type":"acme.ttrpg/dice"}},
+        {"length": 5, "style": "Strong", "marks": ["subscript"], "size": 24}
+      ]
+    },
+    {
+      "id": "03030303-0303-0303-0303-030303030303",
+      "kind": "callout"
+    },
+    {
+      "id": "04040404-0404-0404-0404-040404040404",
+      "kind": "acme.ttrpg/portrait",
+      "parent": "03030303-0303-0303-0303-030303030303"
+    },
+    {
+      "id": "05050505-0505-0505-0505-050505050505",
+      "kind": "paragraph",
+      "style": "Heading 3",
+      "text": ""
+    }
+  ]
+}

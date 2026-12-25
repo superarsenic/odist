@@ -355,3 +355,55 @@ fn whole_numbers_beyond_64_bits_become_the_nearest_decimal_number() {
         .cloned();
     assert_eq!(value, Some(json!(12345678901234567890123.0)));
 }
+
+#[test]
+fn errors_name_the_damaged_part() {
+    let json = written(&build(vec![marked("ab", Marks::of(Look::BOLD))]));
+    let kind = "\"kind\": \"paragraph\"";
+    for (from, to, problem) in [
+        (
+            "\"length\": 2",
+            "\"length\": 1",
+            "its formatting cannot be read",
+        ),
+        ("\"text\": \"ab\"", "\"text\": 5", "its text cannot be read"),
+        (
+            kind,
+            "\"parent\": \"nope\", \"kind\": \"paragraph\"",
+            "its parent cannot be read",
+        ),
+        (
+            kind,
+            "\"style\": \"Loud\", \"kind\": \"paragraph\"",
+            "its style is unknown",
+        ),
+        (kind, "\"glow\": 1", "its kind cannot be read"),
+        (
+            kind,
+            "\"author\": 1, \"kind\": \"paragraph\"",
+            "it has a field that this build does not know",
+        ),
+        (
+            kind,
+            "\"children\": [], \"kind\": \"paragraph\"",
+            "it has a field that this build does not know",
+        ),
+    ] {
+        let error = read(&changed(&json, from, to)).unwrap_err();
+        assert_eq!(error.to_string(), format!("paragraph 1: {problem}"));
+    }
+}
+
+#[test]
+fn children_are_told_by_their_parents_only() {
+    let callout = Node::container(NodeKind::Callout);
+    let inside = paragraph("inside").inside(callout.id);
+    let child = inside.id;
+    let json = written(&build(vec![paragraph("x"), callout, inside]));
+    let listed = format!("\"kind\": \"callout\", \"children\": [\"{child}\"]");
+    let error = read(&changed(&json, "\"kind\": \"callout\"", &listed)).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "paragraph 2: it has a field that this build does not know"
+    );
+}

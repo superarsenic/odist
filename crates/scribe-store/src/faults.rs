@@ -13,22 +13,22 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 const CHILD_FILE: &str = "SCRIBE_FAULT_FILE";
-const CHILD_STEP: &str = "SCRIBE_FAULT_STEP";
-const ENDED_ON_PURPOSE: i32 = 77;
+pub(crate) const CHILD_STEP: &str = "SCRIBE_FAULT_STEP";
+pub(crate) const ENDED_ON_PURPOSE: i32 = 77;
 const PAGE: usize = 4096;
 const WAL_HEADER: usize = 32;
 const WAL_FRAME: usize = PAGE + 24;
 
-struct Folder(PathBuf);
+pub(crate) struct Folder(pub(crate) PathBuf);
 
 impl Folder {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let folder = std::env::temp_dir().join(format!("scribe-faults-{}", Id::generate()));
         fs::create_dir(&folder).unwrap();
         Self(folder)
     }
 
-    fn file(&self, name: &str) -> PathBuf {
+    pub(crate) fn file(&self, name: &str) -> PathBuf {
         self.0.join(name)
     }
 }
@@ -39,13 +39,13 @@ impl Drop for Folder {
     }
 }
 
-fn start(path: &Path) -> (DocumentStore, History) {
+pub(crate) fn start(path: &Path) -> (DocumentStore, History) {
     let document = Document::with_one_paragraph(Id::generate());
     let store = DocumentStore::create(path, &document, &[]).unwrap();
     (store, History::new(document, Id::generate(), Id::NIL))
 }
 
-fn type_text(history: &mut History, text: &str) -> Vec<LogEntry> {
+pub(crate) fn type_text(history: &mut History, text: &str) -> Vec<LogEntry> {
     let document = history.document();
     let last = document.blocks().last().unwrap();
     let caret = Selection::at(scribe_core::Position::new(last.id, last.text_length()));
@@ -55,12 +55,12 @@ fn type_text(history: &mut History, text: &str) -> Vec<LogEntry> {
     history.take_log()
 }
 
-fn large_text(number: usize) -> String {
+pub(crate) fn large_text(number: usize) -> String {
     let line = format!("{number} {}\n", "word ".repeat(60));
     line.repeat(40)
 }
 
-fn replayed(document: &Document, log: &[LogEntry]) -> Document {
+pub(crate) fn replayed(document: &Document, log: &[LogEntry]) -> Document {
     let mut history = History::new(document.clone(), Id::generate(), Id::NIL);
     for entry in log {
         history.commit((*entry.transaction).clone()).unwrap();
@@ -123,7 +123,7 @@ fn a_save_that_fails_at_any_step_leaves_the_old_state() {
     );
 }
 
-fn connection_of(store: &mut DocumentStore) -> &rusqlite::Connection {
+pub(crate) fn connection_of(store: &mut DocumentStore) -> &rusqlite::Connection {
     store.connection_mut()
 }
 
@@ -216,7 +216,7 @@ fn a_file_updated_only_in_part_is_completed_from_its_journal() {
     }
 }
 
-fn end_process() -> ! {
+pub(crate) fn end_process() -> ! {
     std::process::exit(ENDED_ON_PURPOSE)
 }
 
@@ -229,11 +229,11 @@ fn end_at(step: usize) -> impl Fn() + Clone + Send + 'static {
     }
 }
 
-fn child_file() -> Option<PathBuf> {
+pub(crate) fn child_file() -> Option<PathBuf> {
     std::env::var_os(CHILD_FILE).map(PathBuf::from)
 }
 
-fn child(test: &str, path: &Path, step: usize) -> Command {
+pub(crate) fn child(test: &str, path: &Path, step: usize) -> Command {
     let mut command = Command::new(std::env::current_exe().unwrap());
     command
         .args(["--exact", test, "--nocapture", "--test-threads=1"])

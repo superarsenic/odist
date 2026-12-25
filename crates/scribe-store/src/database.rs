@@ -34,6 +34,7 @@ pub(crate) struct Database {
     mark_in_file: [u8; 16],
     is_sealed: bool,
     must_settle: bool,
+    merge_problem: Option<StoreError>,
     is_read_only: bool,
     was_left_open: bool,
     is_journal_missing: bool,
@@ -133,6 +134,7 @@ impl Database {
             mark_in_file: [0; 16],
             is_sealed: false,
             must_settle: has_journal(path),
+            merge_problem: None,
             was_left_open,
             is_journal_missing,
             _claim: claim,
@@ -217,6 +219,36 @@ impl Database {
         self.is_journal_missing
     }
 
+    pub(crate) fn merge_problem(&self) -> Option<&StoreError> {
+        self.merge_problem.as_ref()
+    }
+
+    pub(crate) fn merge_again(&mut self) -> Result<(), StoreError> {
+        let merged = self.settle();
+        self.merge_problem = merged.clone().err();
+        merged
+    }
+
+    pub(crate) fn end_of_log(&self) -> Result<i64, StoreError> {
+        let query = "SELECT coalesce(max(ord), 0) FROM log";
+        Ok(self.connection.query_row(query, [], |row| row.get(0))?)
+    }
+
+    pub(crate) fn write_whole_copy(&mut self, path: &Path) -> Result<(), StoreError> {
+        self.write(|transaction| {
+            let renamed = State {
+                current: random_mark(),
+                ..State::read(transaction)?
+            };
+            Ok(renamed.write(transaction)?)
+        })?;
+        let path = reachable(path);
+        let name = path.to_str();
+        let name = name.ok_or_else(|| StoreError::Unreachable("its name".to_owned()))?;
+        self.connection.execute("VACUUM INTO ?", [name])?;
+        Ok(())
+    }
+
     fn keeps_a_journal(&self) -> Result<bool, StoreError> {
         let mode: String = self
             .connection
@@ -234,7 +266,7 @@ impl Database {
         self.empty_journal.keep();
         self.leave_transaction()?;
         if self.must_settle {
-            self.settle()?;
+            self.merge_again()?;
         }
         if !self.keeps_a_journal()? {
             self.set("journal_mode", "WAL")?;
@@ -243,7 +275,7 @@ impl Database {
         if written.is_err() {
             self.leave_transaction()?;
         } else if journal_length(&self.path) > LONGEST_JOURNAL {
-            self.settle().ok();
+            self.merge_again().ok();
         }
         written
     }
@@ -330,7 +362,7 @@ pub fn set_journals_aside(path: &Path) -> Result<Vec<PathBuf>, StoreError> {
     Ok(set_aside(path)?)
 }
 
-fn reachable(path: &Path) -> PathBuf {
+pub(crate) fn reachable(path: &Path) -> PathBuf {
     let absolute = std::path::absolute(path).unwrap_or_else(|_| path.to_owned());
     let is_long = absolute.as_os_str().len() > LONGEST_PLAIN_PATH;
     match absolute.to_str() {
