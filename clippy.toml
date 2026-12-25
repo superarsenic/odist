@@ -1,2 +1,9 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+disallowed-methods = [
+    { path = "krilla::Document::start_page", reason = "use draw_on_page, which survives a panic" },
+    { path = "krilla::Document::start_page_with", reason = "use draw_on_page, which survives a panic" },
+    { path = "krilla::page::Page::surface", reason = "use draw_on_page, which survives a panic" },
+    { path = "krilla::surface::Surface::stream_builder", reason = "use draw_unseen, which survives a panic" },
+    { path = "krilla::surface::Surface::draw_glyphs", reason = "use Typeface::draw, which leaves out glyphs that could end the program" },
+]

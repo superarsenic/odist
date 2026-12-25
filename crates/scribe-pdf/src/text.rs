@@ -2,6 +2,7 @@ use crate::drawing::fill_of;
 use crate::fonts::{Typeface, Typefaces};
 use crate::page::Sheet;
 use crate::readings::Readings;
+use crate::surfaces::draw_unseen;
 use krilla::geom::{Point, Transform};
 use krilla::num::NormalizedF32;
 use krilla::paint::{Fill, LineJoin, Stroke};
@@ -38,8 +39,7 @@ pub(crate) fn write_run(
     let pieces = shown.chunk_by(|left, right| left.is_hidden == right.is_hidden);
     let size = sheet.length(run.size);
     let origin = sheet.place(run.origin);
-    let is_drawn = typeface.why_drawn.is_some();
-    if !is_drawn {
+    if typeface.why_drawn.is_none() {
         for piece in pieces.clone() {
             let glyphs = placed_after_each_other(piece, run.size);
             name_characters(surface, typeface, &readings.text, &glyphs);
@@ -78,8 +78,7 @@ pub(crate) fn write_run(
         surface.set_stroke(outline.clone().filter(|_| !is_hidden));
         let start = Point::from_xy(start.x + sheet.length(piece[0].x), start.y);
         let glyphs = placed_after_each_other(piece, run.size);
-        let font = typeface.font.clone();
-        surface.draw_glyphs(start, &glyphs, font, &readings.text, size, is_drawn);
+        typeface.draw(surface, start, &glyphs, &readings.text, size);
     }
     if !is_straight {
         surface.pop();
@@ -123,9 +122,7 @@ fn shown_glyphs(run: &GlyphRun, typeface: &mut Typeface, readings: &Readings) ->
         .glyphs
         .iter()
         .zip(&readings.of_glyphs)
-        .filter(|(glyph, reading)| {
-            !reading.is_empty() && glyph.glyph < u32::from(typeface.glyph_count)
-        })
+        .filter(|(glyph, reading)| !reading.is_empty() && typeface.shows(glyph.glyph))
         .map(|(glyph, reading)| ShownGlyph {
             glyph: glyph.glyph,
             x: glyph.x,
@@ -246,15 +243,12 @@ fn name_characters(
 
 fn name(
     surface: &mut Surface<'_>,
-    typeface: &Typeface,
+    typeface: &mut Typeface,
     (glyph, named): (u32, Range<usize>),
     text: &str,
 ) {
     let glyph = KrillaGlyph::new(GlyphId::new(glyph), 0.0, 0.0, 0.0, 0.0, named, None);
-    let mut unused = surface.stream_builder();
-    let mut elsewhere = unused.surface();
-    let font = typeface.font.clone();
-    elsewhere.draw_glyphs(Point::default(), &[glyph], font, text, 1.0, false);
-    elsewhere.finish();
-    unused.finish();
+    draw_unseen(surface, |elsewhere| {
+        typeface.draw(elsewhere, Point::default(), &[glyph], text, 1.0);
+    });
 }

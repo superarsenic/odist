@@ -103,3 +103,41 @@ pub fn read_runs(runs: Vec<GlyphRun>) -> Reader {
 pub fn read(text: &str) -> Reader {
     read_runs(runs(text))
 }
+
+pub fn table_place(font: &[u8], wanted: &[u8; 4]) -> (usize, usize) {
+    let long = |at: usize| u32::from_be_bytes(font[at..at + 4].try_into().unwrap()) as usize;
+    let count = u16::from_be_bytes([font[4], font[5]]);
+    let entries = (0..usize::from(count)).map(|index| 12 + 16 * index);
+    let mut entries = entries.filter(|&at| &font[at..at + 4] == wanted);
+    let entry = entries.next().unwrap();
+    (long(entry + 8), long(entry + 12))
+}
+
+pub fn with_table(font: &[u8], tag: &[u8; 4], table: &[u8]) -> Vec<u8> {
+    let count = usize::from(u16::from_be_bytes([font[4], font[5]]));
+    let (head, body) = font.split_at(12 + 16 * count);
+    let mut records: Vec<[u8; 16]> = head[12..]
+        .as_chunks::<16>()
+        .0
+        .iter()
+        .map(|record| {
+            let mut moved = *record;
+            let place = u32::from_be_bytes(moved[8..12].try_into().unwrap()) + 16;
+            moved[8..12].copy_from_slice(&place.to_be_bytes());
+            moved
+        })
+        .collect();
+    let mut added = [0; 16];
+    added[..4].copy_from_slice(tag);
+    added[8..12].copy_from_slice(&(font.len() as u32 + 16).to_be_bytes());
+    added[12..].copy_from_slice(&(table.len() as u32).to_be_bytes());
+    records.push(added);
+    records.sort_unstable();
+    let mut changed = head[..4].to_vec();
+    changed.extend((count as u16 + 1).to_be_bytes());
+    changed.extend(&head[6..12]);
+    changed.extend(records.concat());
+    changed.extend(body);
+    changed.extend(table);
+    changed
+}

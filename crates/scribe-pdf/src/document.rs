@@ -6,10 +6,12 @@ use crate::opening::{Opening, open_with};
 use crate::outline::{Bookmark, outline_of};
 use crate::page::{LinkTarget, Page};
 use crate::panics::unless_it_panics;
+use crate::surfaces::draw_on_page;
 use krilla::SerializeSettings;
 use krilla::annotation::LinkAnnotation;
 use krilla::error::KrillaError;
 use krilla::page::PageSettings;
+use krilla::surface::Surface;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Compression {
@@ -84,23 +86,10 @@ impl Document {
     }
 
     fn draw_page(&mut self, page: &Page<'_>, settings: PageSettings) {
-        let mut drawn = self.pdf.start_page_with(settings);
-        let mut surface = drawn.surface();
-        draw(&mut surface, page, &mut self.store);
-        surface.finish();
-        let sheet = page.sheet();
-        for link in page.links {
-            for area in &link.areas {
-                let Some((area, target)) = sheet.rectangle(*area).zip(link.target.target()) else {
-                    continue;
-                };
-                if let LinkTarget::Place(place) = link.target {
-                    self.furthest_link = self.furthest_link.max(Some(place.page));
-                }
-                drawn.add_annotation(LinkAnnotation::new(area, target).into());
-            }
-        }
-        drawn.finish();
+        let (store, furthest_link) = (&mut self.store, &mut self.furthest_link);
+        let draw = |surface: &mut Surface<'_>| draw(surface, page, store);
+        let add_links = |drawn: &mut krilla::page::Page<'_>| add_links(drawn, page, furthest_link);
+        draw_on_page(&mut self.pdf, settings, draw, add_links);
     }
 
     pub fn finish(mut self) -> Result<Finished, PdfError> {
@@ -135,5 +124,24 @@ impl Document {
         })?;
         open_with(opening, &mut bytes);
         Ok(Finished { bytes, drawn_fonts })
+    }
+}
+
+fn add_links(
+    drawn: &mut krilla::page::Page<'_>,
+    page: &Page<'_>,
+    furthest_link: &mut Option<usize>,
+) {
+    let sheet = page.sheet();
+    for link in page.links {
+        for area in &link.areas {
+            let Some((area, target)) = sheet.rectangle(*area).zip(link.target.target()) else {
+                continue;
+            };
+            if let LinkTarget::Place(place) = link.target {
+                *furthest_link = (*furthest_link).max(Some(place.page));
+            }
+            drawn.add_annotation(LinkAnnotation::new(area, target).into());
+        }
     }
 }
