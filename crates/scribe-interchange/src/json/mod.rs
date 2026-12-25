@@ -5,6 +5,7 @@ mod parts;
 mod writer;
 
 use crate::asset::{Asset, Assets};
+use crate::budget::Budget;
 use crate::{ImportError, base64};
 use fields::Fields;
 use scribe_core::Document;
@@ -25,26 +26,31 @@ pub struct Import {
 }
 
 pub fn from_json(json: &[u8]) -> Result<Import, ImportError> {
+    from_json_within(json, &Budget::without_end())
+}
+
+pub(crate) fn from_json_within(json: &[u8], budget: &Budget) -> Result<Import, ImportError> {
     if json.len() > MAX_JSON_BYTES {
         return Err(ImportError::TooLarge);
     }
     let value: Value = serde_json::from_slice(json).map_err(|_| ImportError::NotJson)?;
+    budget.check()?;
     let mut file = Fields::of(value).ok_or(ImportError::NotScribe)?;
     if file.take("format").as_ref().and_then(Value::as_str) != Some(FORMAT) {
         return Err(ImportError::NotScribe);
     }
     let version = file.take("version").as_ref().and_then(Value::as_u64);
-    let assets = read_assets(file.take("assets"))?;
+    let assets = read_assets(file.take("assets"), budget)?;
     let document = match version {
         None | Some(0) => return Err(ImportError::MissingVersion),
-        Some(1..=NEWEST_LEGACY_VERSION) => legacy::read(file)?,
-        Some(JSON_VERSION) => current::read(file)?,
+        Some(1..=NEWEST_LEGACY_VERSION) => legacy::read(file, budget)?,
+        Some(JSON_VERSION) => current::read(file, budget)?,
         Some(version) => return Err(ImportError::UnknownVersion(version)),
     };
     Ok(Import { document, assets })
 }
 
-fn read_assets(assets: Option<Value>) -> Result<Assets, ImportError> {
+fn read_assets(assets: Option<Value>, budget: &Budget) -> Result<Assets, ImportError> {
     let entries = match assets {
         None => return Ok(Assets::new()),
         Some(Value::Object(entries)) => entries,
@@ -58,6 +64,9 @@ fn read_assets(assets: Option<Value>) -> Result<Assets, ImportError> {
     };
     entries
         .into_iter()
-        .map(|entry| read(entry).ok_or(ImportError::Asset))
+        .map(|entry| {
+            budget.check()?;
+            read(entry).ok_or(ImportError::Asset)
+        })
         .collect()
 }

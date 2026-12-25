@@ -1,5 +1,7 @@
 use crate::document_layout::DocumentLayout;
-use crate::frame::{FrameRequest, PictureOf, PictureState, PixelGrid, outline_of, write_label};
+use crate::frame::{
+    FrameRequest, PictureOf, PictureState, PixelGrid, outline_of, write_in_text, write_label,
+};
 use crate::palette::Palette;
 use crate::places::{Shown, Things};
 use crate::turned::TurnedText;
@@ -119,6 +121,12 @@ impl DocumentLayout {
             let state = match &object.kind {
                 ObjectKind::Picture(asset) => picture_of(asset),
                 ObjectKind::Unknown => PictureState::Loading,
+                ObjectKind::Note { label, .. } => {
+                    let color = self.backdrop_of(shown.node, palette).plain().text;
+                    let label = (label.as_ref(), object.area);
+                    write_in_text(frame, grid, (layer, shown), label, color);
+                    continue;
+                }
             };
             let placed = shown.place(object.area);
             let area = grid.area(placed, shown.text_top);

@@ -3,7 +3,8 @@
 mod support;
 
 use scribe_text::{
-    FontSources, Fonts, LayoutStyle, ParagraphLayout, SpanStyle, StyledSpan, Typesetter,
+    BUNDLED_FIXED_WIDTH, BUNDLED_SERIF, FontSources, Fonts, LayoutStyle, LineSpacing,
+    LineSpacingMode, ParagraphLayout, SpanStyle, StyledSpan, Typesetter,
 };
 use std::sync::Arc;
 use support::tiny_font::text_font;
@@ -122,6 +123,94 @@ fn symbols_look_the_same_on_every_system() {
     assert!(!has_a_box(&paragraph));
     for offset in 0..paragraph.len().0 {
         assert!(!is_drawn_in(&paragraph, offset, &of_the_system), "{offset}");
+    }
+}
+
+fn is_drawn_in_the_math_font(paragraph: &ParagraphLayout, offset: u32) -> bool {
+    let sum = written(&mut Typesetter::with_bundled_fonts(), "∑", &[]);
+    run_at(paragraph, offset).font.key == run_at(&sum, 0).font.key
+}
+
+#[test]
+fn mathematical_signs_and_arrows_have_a_font_and_keep_the_height_of_lines() {
+    let ranges = [
+        '\u{2190}'..='\u{22FF}',
+        '\u{27C0}'..='\u{27FF}',
+        '\u{2900}'..='\u{2AFF}',
+    ];
+    let signs: String = ranges.into_iter().flatten().collect();
+    let mut typesetter = Typesetter::with_bundled_fonts();
+    for family in [BUNDLED_SERIF, BUNDLED_FIXED_WIDTH] {
+        for mode in [LineSpacingMode::Proportional, LineSpacingMode::Leading] {
+            let style = LayoutStyle {
+                family: family.into(),
+                line_spacing: LineSpacing { mode, value: 1.0 },
+                ..LayoutStyle::default()
+            };
+            let mut lay_out = |text: &str| typesetter.lay_out(text, &style, &[], None);
+            let plain = lay_out("word");
+            let shown = lay_out(&signs);
+            assert!(!has_a_box(&shown), "{family}");
+            for (offset, sign) in (0..).zip(signs.chars()) {
+                let run = run_at(&shown, offset);
+                let place = offset - run.start.0;
+                let drawn = run.clusters.iter().filter(|cluster| **cluster == place);
+                assert_eq!(drawn.count(), 1, "{family}: {sign}");
+            }
+            assert_eq!(shown.height(), plain.height(), "{family} {mode:?}");
+            assert_eq!(shown.lines()[0].baseline, plain.lines()[0].baseline);
+        }
+    }
+}
+
+#[test]
+fn signs_beside_a_text_font_come_from_the_math_font_and_not_from_the_fixed_width_one() {
+    const SIGNS: &str = "→⇒≤≠∑∞∈⟨⟩";
+    let mut typesetter = Typesetter::with_bundled_fonts();
+    let paragraph = written(&mut typesetter, SIGNS, &[]);
+    for offset in 0..paragraph.len().0 {
+        assert!(is_drawn_in_the_math_font(&paragraph, offset), "{offset}");
+    }
+    let fixed = LayoutStyle {
+        family: BUNDLED_FIXED_WIDTH.into(),
+        ..LayoutStyle::default()
+    };
+    let paragraph = typesetter.lay_out("→x≤", &fixed, &[], None);
+    let key = |offset| run_at(&paragraph, offset).font.key;
+    assert_eq!((key(0), key(2)), (key(1), key(1)));
+}
+
+#[test]
+fn letters_and_digits_never_come_from_the_math_font() {
+    let ranges = [
+        '0'..='z',
+        'À'..='ž',
+        'Α'..='ώ',
+        'А'..='я',
+        'א'..='ת',
+        'ء'..='ي',
+    ];
+    let mut typesetter = Typesetter::with_bundled_fonts();
+    for family in [
+        BUNDLED_SERIF,
+        BUNDLED_FIXED_WIDTH,
+        "Noto Naskh Arabic",
+        "None such",
+    ] {
+        let style = LayoutStyle {
+            family: family.into(),
+            ..LayoutStyle::default()
+        };
+        for letters in ranges.clone() {
+            for character in letters.filter(|character| character.is_alphanumeric()) {
+                let text = format!("∑{character}∞");
+                let paragraph = typesetter.lay_out(&text, &style, &[], None);
+                assert!(
+                    !is_drawn_in_the_math_font(&paragraph, 1),
+                    "{family}: {text}"
+                );
+            }
+        }
     }
 }
 

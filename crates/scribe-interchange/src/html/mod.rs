@@ -1,4 +1,3 @@
-mod budget;
 mod colors;
 mod css;
 mod line;
@@ -12,7 +11,7 @@ mod table_grid;
 mod tree;
 
 use crate::ImportError;
-use budget::Budget;
+use crate::budget::Budget;
 pub use looks::{has_own_look, without_look_of_styles, without_own_look};
 use reader::Reader;
 use scribe_core::Document;
@@ -33,7 +32,7 @@ pub fn from_html(html: &str) -> Result<HtmlImport, ImportError> {
     from_html_within(html, &Budget::usual())
 }
 
-fn from_html_within(html: &str, budget: &Budget) -> Result<HtmlImport, ImportError> {
+pub(crate) fn from_html_within(html: &str, budget: &Budget) -> Result<HtmlImport, ImportError> {
     if html.len() > MAX_HTML_BYTES {
         return Err(ImportError::TooLarge);
     }
@@ -56,9 +55,9 @@ fn without_clipboard_header(html: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::budget::Budget;
     use super::{MAX_HTML_BYTES, from_html, from_html_within};
     use crate::ImportError;
+    use crate::budget::Budget;
     use std::time::{Duration, Instant};
 
     #[test]

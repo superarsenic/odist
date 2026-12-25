@@ -1,4 +1,5 @@
 use crate::blocks::{LaidOut, Settings, written_by};
+use crate::footnotes::Counted;
 use crate::written::Room;
 use crate::written::{Source, WrittenParagraph};
 use scribe_core::{Id, Node};
@@ -34,7 +35,7 @@ pub(crate) struct Ordered {
     pub(crate) id: Id,
     pub(crate) index: usize,
     pub(crate) node: Arc<Node>,
-    pub(crate) number: Option<u32>,
+    pub(crate) counted: Counted,
     pub(crate) with_other_number: Option<Arc<WrittenParagraph>>,
 }
 
@@ -144,7 +145,7 @@ fn finish(order: Order, typesetter: &mut Typesetter, settings: &Settings) -> Vec
         .iter()
         .map(|paragraph| Source {
             node: &paragraph.node,
-            number: paragraph.number,
+            counted: &paragraph.counted,
             insertion: None,
             with_other_number: paragraph.with_other_number.clone(),
         })
@@ -156,7 +157,7 @@ fn finish(order: Order, typesetter: &mut Typesetter, settings: &Settings) -> Vec
             index: paragraph.index,
             laid_out: LaidOut {
                 node: paragraph.node,
-                number: paragraph.number,
+                counted: paragraph.counted,
                 epoch: settings.epoch,
                 room: order.room.clone(),
                 written: Arc::new(written),

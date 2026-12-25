@@ -1,6 +1,7 @@
 use super::current::numbered;
 use super::fields::{Fields, Problem, Read};
 use super::parts;
+use crate::budget::Budget;
 use crate::{IMAGE_OBJECT, ImportError};
 use scribe_core::encoding::text_from;
 use scribe_core::{
@@ -53,7 +54,7 @@ const ANNOTATION_FIELDS: [&str; 8] = [
     "data",
 ];
 
-pub fn read(file: Fields) -> Result<Document, ImportError> {
+pub fn read(file: Fields, budget: &Budget) -> Result<Document, ImportError> {
     let mut file = Fields::without_nulls(file.into_entries().into()).ok_or(PARAGRAPHS)?;
     let blocks = file
         .list("blocks", "")
@@ -61,17 +62,18 @@ pub fn read(file: Fields) -> Result<Document, ImportError> {
         .ok_or(PARAGRAPHS)?;
     let containers = file.list("containers", "").map_err(|_| CONTAINERS)?;
     let annotations = file.list("annotations", "").map_err(|_| ANNOTATIONS)?;
-    let blocks = numbered(blocks, read_block, |number, problem| ImportError::Block {
-        number,
-        problem,
+    let blocks = numbered(blocks, budget, read_block, |number, problem| {
+        ImportError::Block { number, problem }
     })?;
     let containers = numbered(
         containers.unwrap_or_default(),
+        budget,
         read_container,
         |number, problem| ImportError::Container { number, problem },
     )?;
     let annotations = numbered(
         annotations.unwrap_or_default(),
+        budget,
         read_annotation,
         |number, problem| ImportError::Annotation { number, problem },
     )?;

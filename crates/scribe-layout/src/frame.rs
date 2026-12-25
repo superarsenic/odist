@@ -1,15 +1,15 @@
+use crate::borders::draw_borders;
 use crate::boxes::ShownBox;
 use crate::document_layout::DocumentLayout;
 use crate::markers::Sign;
 use crate::palette::{Backdrop, Palette};
 use crate::places::{Shown, Things};
-use crate::tables::draw_borders;
 use crate::turned::TurnedText;
 use crate::view::CARET_WIDTH;
 use crate::written::PaintChoice;
 use scribe_core::{CharOffset, Id, Position, Selection};
 use scribe_scene::{
-    Bitmap, Color, Fill, Frame, Layer, LinePattern, PatternedLine, Point, Rectangle, Turn,
+    Bitmap, Color, Fill, Frame, GlyphRun, Layer, LinePattern, PatternedLine, Point, Rectangle, Turn,
 };
 use scribe_text::{Paint, ParagraphLayout};
 use std::cmp::Ordering;
@@ -84,7 +84,7 @@ impl PixelGrid {
         (y * self.scale).round() - self.view_top + self.top
     }
 
-    fn baseline(&self, y: f64) -> f32 {
+    pub(crate) fn baseline(&self, y: f64) -> f32 {
         (self.y(y) / self.scale) as f32
     }
 
@@ -109,7 +109,7 @@ impl PixelGrid {
         }
     }
 
-    fn x(&self, x: f32) -> f32 {
+    pub(crate) fn x(&self, x: f32) -> f32 {
         (self.left / self.scale) as f32 + x
     }
 
@@ -159,6 +159,17 @@ impl DocumentLayout {
         self.frame_with_pictures(request, &|_| PictureState::Loading)
     }
 
+    pub(crate) fn pixel_grid(&self, request: &FrameRequest<'_>) -> PixelGrid {
+        let scale = f64::from(request.scale);
+        PixelGrid {
+            scale,
+            left: (f64::from(request.origin.x) * scale).round(),
+            top: (f64::from(request.origin.y) * scale).round(),
+            view_top: (self.top * scale).round(),
+            view_height: self.view_height * scale,
+        }
+    }
+
     pub fn frame_with_pictures(
         &self,
         request: &FrameRequest<'_>,
@@ -166,16 +177,10 @@ impl DocumentLayout {
     ) -> Frame {
         let pictures = (request.palette, picture_of);
         let mut frame = Frame::new(request.scale);
-        let scale = f64::from(request.scale);
-        let grid = PixelGrid {
-            scale,
-            left: (f64::from(request.origin.x) * scale).round(),
-            top: (f64::from(request.origin.y) * scale).round(),
-            view_top: (self.top * scale).round(),
-            view_height: self.view_height * scale,
-        };
+        let grid = self.pixel_grid(request);
         self.draw_pages(&mut frame, &grid, request.palette);
         self.draw_breaks(&mut frame, &grid, request.palette);
+        self.draw_notes_rules(&mut frame, &grid, request.palette);
         let things = self.things_in_view();
         let mut shading = Vec::new();
         for (things, layer) in [
@@ -300,7 +305,21 @@ impl DocumentLayout {
         }
     }
 
-    fn backdrop_of(&self, node: Id, palette: &Palette) -> Backdrop {
+    fn draw_notes_rules(&self, frame: &mut Frame, grid: &PixelGrid, palette: &Palette) {
+        let color = palette.line_numbers;
+        for rule in self.notes_rules() {
+            let line = Rectangle::new(rule.left, 0.0, rule.width, 1.0);
+            let area = grid.line(line, rule.top);
+            if grid.shows(area) {
+                frame
+                    .layer_mut(Layer::Borders)
+                    .fills
+                    .push(Fill { area, color });
+            }
+        }
+    }
+
+    pub(crate) fn backdrop_of(&self, node: Id, palette: &Palette) -> Backdrop {
         let own = self.blocks.area_of(node);
         let own = own.and_then(|area| area.room.text.color);
         for id in self.blocks.ancestors(node) {
@@ -609,46 +628,71 @@ fn write_text(
         };
         let mut runs = layout.glyph_runs(index, from_text_top, paint_of);
         for run in &mut runs {
-            let origin = Rectangle::new(run.origin.x, run.origin.y, 0.0, 0.0);
-            let origin = shown.place(origin);
-            let y = shown.text_top + f64::from(origin.y);
-            run.origin = match shown.written.turned() {
-                None => Point {
-                    x: grid.x(origin.x),
-                    y: grid.baseline(y),
-                },
-                Some(turned) => {
-                    run.turn = turned.turn();
-                    Point {
-                        x: grid.turned_baseline(origin.x),
-                        y: grid.unrounded(y),
-                    }
-                }
-            };
+            place_run(grid, shown, run);
         }
         frame.layer_mut(layer).glyphs.extend(runs);
     }
 }
 
-fn write_marker(frame: &mut Frame, grid: &PixelGrid, color: Color, layer: Layer, shown: &Shown) {
-    let Some((marker, area)) = shown.marker() else {
-        return;
+fn place_run(grid: &PixelGrid, shown: &Shown, run: &mut GlyphRun) {
+    let origin = Rectangle::new(run.origin.x, run.origin.y, 0.0, 0.0);
+    let origin = shown.place(origin);
+    let y = shown.text_top + f64::from(origin.y);
+    run.origin = match shown.written.turned() {
+        None => Point {
+            x: grid.x(origin.x),
+            y: grid.baseline(y),
+        },
+        Some(turned) => {
+            run.turn = turned.turn();
+            Point {
+                x: grid.turned_baseline(origin.x),
+                y: grid.unrounded(y),
+            }
+        }
     };
+}
+
+pub(crate) fn write_in_text(
+    frame: &mut Frame,
+    grid: &PixelGrid,
+    (layer, shown): (Layer, &Shown),
+    (label, area): (&ParagraphLayout, Rectangle),
+    color: Color,
+) {
+    let paint_of = |_| Paint {
+        text: color,
+        highlight: None,
+    };
+    let origin = Point {
+        x: area.x,
+        y: area.y,
+    };
+    let mut runs = label.glyph_runs(0, origin, paint_of);
+    for run in &mut runs {
+        place_run(grid, shown, run);
+    }
+    frame.layer_mut(layer).glyphs.extend(runs);
+}
+
+fn write_marker(frame: &mut Frame, grid: &PixelGrid, color: Color, layer: Layer, shown: &Shown) {
     let write = |frame: &mut Frame, layout: &ParagraphLayout, x: f32, y: f32| {
         let top = shown.text_top + f64::from(y);
         write_label(frame, grid, layer, layout, (x, top), color);
     };
-    match &marker.sign {
-        Sign::Label(label) => write(frame, label, area.x, area.y),
-        Sign::TaskBox { line, tick } => {
-            let outline = grid.area(area, shown.text_top);
-            let line = grid.thickness(*line);
-            let edges = outline_of(outline, line);
-            let fills = edges.map(|area| Fill { area, color });
-            frame.layer_mut(Layer::Borders).fills.extend(fills);
-            if let Some(tick) = tick {
-                let inside = shown.place(Rectangle::new(tick.place.x, tick.place.y, 0.0, 0.0));
-                write(frame, &tick.layout, inside.x, inside.y);
+    for (marker, area) in shown.markers() {
+        match &marker.sign {
+            Sign::Label(label) => write(frame, label, area.x, area.y),
+            Sign::TaskBox { line, tick } => {
+                let outline = grid.area(area, shown.text_top);
+                let line = grid.thickness(*line);
+                let edges = outline_of(outline, line);
+                let fills = edges.map(|area| Fill { area, color });
+                frame.layer_mut(Layer::Borders).fills.extend(fills);
+                if let Some(tick) = tick {
+                    let inside = shown.place(Rectangle::new(tick.place.x, tick.place.y, 0.0, 0.0));
+                    write(frame, &tick.layout, inside.x, inside.y);
+                }
             }
         }
     }

@@ -1,23 +1,24 @@
 use crate::background::Finished;
 use crate::boxes::{Area, BOX_MARGIN, BOX_PADDING, Framing, Labels};
 use crate::changes::{Changes, Extent};
-use crate::flow::{Content, Edge, Flow, Key, Leaf, Lines, Part, Unit, on_grid};
+use crate::flow::{Content, Edge, Flow, Key, Leaf, LineMark, Lines, Part, Unit, on_grid};
+use crate::footnotes::{Counted, NOTES_GAP, NotePlace};
 use crate::grid::{CellFrame, Grid, share_above};
 use crate::picture::{Surroundings, has_pictures_in_text, is_picture, tallest_in_text};
 use crate::sheet::Columns;
-use crate::stack::Stack;
+use crate::stack::{Count, Stack};
 use crate::turned::{TurnedText, Turning, write_turned};
 use crate::units::layout_units;
 use crate::written::{Room, Shape, Source, WrittenParagraph, is_caption};
 use scribe_core::style::ParagraphLook;
 use scribe_core::{
-    Document, Id, IdMap, Look, Marks, Node, NodeKind, Numbers, ParagraphBreak, ResolvedStyles,
-    TextDirection,
+    CharOffset, Document, Id, IdMap, Look, Marks, Node, NodeKind, Numbers, ParagraphBreak,
+    ResolvedStyles, TextDirection,
 };
 use scribe_text::Typesetter;
 use std::cell::Cell;
 use std::cmp::Reverse;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 #[derive(Clone, Debug)]
@@ -25,6 +26,7 @@ pub(crate) struct Settings {
     pub(crate) styles: Arc<ResolvedStyles>,
     pub(crate) columns: Columns,
     pub(crate) break_height: f32,
+    pub(crate) gap_above_notes: f32,
     pub(crate) longest_turned_line: f32,
     pub(crate) column_height: Option<f32>,
     pub(crate) epoch: u64,
@@ -33,7 +35,7 @@ pub(crate) struct Settings {
 #[derive(Clone, Debug)]
 pub(crate) struct LaidOut {
     pub(crate) node: Arc<Node>,
-    pub(crate) number: Option<u32>,
+    pub(crate) counted: Counted,
     pub(crate) epoch: u64,
     pub(crate) room: Room,
     pub(crate) written: Arc<WrittenParagraph>,
@@ -77,7 +79,7 @@ impl Body {
 #[derive(Debug)]
 struct Block {
     node: Arc<Node>,
-    number: Option<u32>,
+    counted: Counted,
     parent: Option<Id>,
     depth: u32,
     shape: Shape,
@@ -88,6 +90,7 @@ struct Block {
     above: f32,
     below: f32,
     height: f32,
+    count: Count,
     body: Body,
 }
 
@@ -96,7 +99,7 @@ impl Block {
         laid_out.epoch == settings.epoch
             && laid_out.room.lays_out_like(&self.area.room)
             && Arc::ptr_eq(&laid_out.node, &self.node)
-            && laid_out.number == self.number
+            && laid_out.counted == self.counted
             && matches!(self.body, Body::Text(_))
     }
 }
@@ -126,6 +129,10 @@ pub(crate) struct Blocks {
     labels: Labels,
     plain: Arc<Marks>,
     rows_measured: u64,
+    has_notes_at_foot: bool,
+    marked: IdMap<()>,
+    marks_in_rows: IdMap<BTreeMap<usize, Vec<Id>>>,
+    most_columns: Cell<Option<u8>>,
 }
 
 impl Blocks {
@@ -146,6 +153,10 @@ impl Blocks {
             labels: Labels::new(typesetter),
             plain: Arc::default(),
             rows_measured: 0,
+            has_notes_at_foot: false,
+            marked: IdMap::default(),
+            marks_in_rows: IdMap::default(),
+            most_columns: Cell::new(None),
         }
     }
 
@@ -333,6 +344,7 @@ impl Blocks {
         let first = replaced.added.start;
         let after = replaced.added.end;
         if parent.is_none() {
+            self.most_columns.set(None);
             self.replace_items(
                 document,
                 &replaced.removed,
@@ -345,8 +357,10 @@ impl Blocks {
         }
         for index in replaced.added {
             let height = self.read_added(document, children[index], (depth, index), settings);
+            let count = self.count_of(children[index]);
             if let Some(stack) = self.stack_mut(parent) {
                 stack.set_height(index, height);
+                stack.set_count(index, count);
             }
         }
         for id in replaced.removed {
@@ -388,7 +402,7 @@ impl Blocks {
             let body = Body::empty(&node.kind, node.is_container());
             let block = Block {
                 node: node.clone(),
-                number: None,
+                counted: Counted::default(),
                 parent,
                 depth,
                 shape: Shape::default(),
@@ -399,6 +413,7 @@ impl Blocks {
                 above: 0.0,
                 below: 0.0,
                 height: 0.0,
+                count: Count::default(),
                 body,
             };
             self.blocks.insert(id, block);
@@ -453,6 +468,7 @@ impl Blocks {
         }
         self.stale.remove(&id);
         self.with_pictures.remove(&id);
+        self.marked.remove(&id);
         let removed = self.blocks.remove(&id);
         if let Some(stack) = removed.as_ref().and_then(|block| block.body.children()) {
             for child in stack.children() {
@@ -496,8 +512,9 @@ impl Blocks {
         self.is_text(id) && self.node(id).is_some_and(|node| node.list().is_some())
     }
 
-    pub(crate) fn number_of(&self, id: Id) -> Option<u32> {
-        self.blocks.get(&id)?.number
+    pub(crate) fn counted(&self, id: Id) -> Counted {
+        let block = self.blocks.get(&id);
+        block.map_or_else(Counted::default, |block| block.counted.clone())
     }
 
     pub(crate) fn with_other_number(
@@ -510,34 +527,46 @@ impl Blocks {
             return None;
         };
         let numbered = LaidOut {
-            number: block.number,
+            counted: block.counted.clone(),
             ..laid_out.clone()
         };
-        let is_usable = laid_out.number != block.number
+        let is_usable = laid_out.counted != block.counted
+            && laid_out.counted.marks == block.counted.marks
             && block.area.room.turned.is_none()
             && laid_out.written.insertion().is_none()
             && block.fits(&numbered, settings);
         is_usable.then_some(numbered.written)
     }
 
-    pub(crate) fn renumber(&mut self, changed: Vec<Id>, numbers: &Numbers) {
+    pub(crate) fn is_marked(&self, id: Id) -> bool {
+        self.marked.contains_key(&id)
+    }
+
+    pub(crate) fn renumber(&mut self, changed: Vec<Id>, document: &Document, numbers: &Numbers) {
         for id in changed {
-            let number = numbers.list_number(id);
+            let Some(node) = document.node(id) else {
+                continue;
+            };
+            let counted = Counted::of(document, numbers, node);
             let Some(block) = self.blocks.get_mut(&id) else {
                 continue;
             };
-            if block.number != number {
-                block.number = number;
+            if block.counted != counted {
+                if counted.marks.is_empty() {
+                    self.marked.remove(&id);
+                } else {
+                    self.marked.insert(id, ());
+                }
+                block.counted = counted;
                 self.mark_stale(id);
+                self.touch(id);
             }
         }
     }
 
-    pub(crate) fn renumber_everything(&mut self, numbers: &Numbers) {
-        let is_other =
-            |(id, block): (&Id, &Block)| (block.number != numbers.list_number(*id)).then_some(*id);
-        let changed = self.blocks.iter().filter_map(is_other).collect();
-        self.renumber(changed, numbers);
+    pub(crate) fn renumber_everything(&mut self, document: &Document, numbers: &Numbers) {
+        let changed = self.blocks.keys().copied().collect();
+        self.renumber(changed, document, numbers);
     }
 
     fn replace_items(
@@ -551,6 +580,9 @@ impl Blocks {
             return;
         };
         let start_of = |id: Id| {
+            if self.flow_leaves_out(document, id) {
+                return None;
+            }
             let is_container = self.stack(Some(id)).is_some();
             flow.position(start_key(id, is_container))
         };
@@ -561,6 +593,10 @@ impl Blocks {
         let start = removed.first().and_then(|id| start_of(*id)).unwrap_or(end);
         let mut keys = Vec::with_capacity(added);
         for &id in &from_first[..added] {
+            if self.flow_leaves_out(document, id) {
+                self.restructured.insert(id);
+                continue;
+            }
             let is_container = document.node(id).is_some_and(|node| node.is_container());
             keys.push(start_key(id, is_container));
             if is_container {
@@ -582,6 +618,7 @@ impl Blocks {
             room: Room {
                 turned: None,
                 tallest_picture: None,
+                is_in_note: false,
                 width: settings.columns.width(columns),
                 text: self.plain.clone(),
             },
@@ -668,6 +705,7 @@ impl Blocks {
         } else {
             let own = match &look {
                 Some(look) => Some(look.columns).filter(|&columns| columns > 0),
+                None if self.has_notes_at_foot && node.kind == NodeKind::Notes => Some(1),
                 None => node.columns(),
             };
             self.item_area(own.unwrap_or(settings.columns.usual), settings)
@@ -699,6 +737,7 @@ impl Blocks {
         if neighbours.hides_space_after {
             shape.space_after = 0.0;
         }
+        outer.room.is_in_note |= node.kind == NodeKind::Footnote;
         let (framing, area) = if node.kind == NodeKind::Callout {
             let (framing, inside) = Framing::around(styles, &node, &outer, &mut self.labels);
             (Some(Box::new(framing)), inside)
@@ -721,6 +760,7 @@ impl Blocks {
             None => match (&block.body, &block.cell) {
                 (Body::Table(_), _) => (break_height + BOX_MARGIN, BOX_MARGIN),
                 (_, Some(cell)) => (cell.padding.top, cell.padding.bottom),
+                _ if node.kind == NodeKind::Notes => (settings.gap_above_notes, 0.0),
                 _ => (break_height, 0.0),
             },
         };
@@ -728,7 +768,14 @@ impl Blocks {
         if block.cell.is_some()
             && let Body::Stack(stack) = &mut block.body
         {
-            stack.lay_beside(area.room.turned.is_some());
+            let is_turned = area.room.turned.is_some();
+            if stack.is_beside() != is_turned {
+                stack.lay_beside(is_turned);
+                self.unsettled.insert((Reverse(block.depth + 1), Some(id)));
+            }
+        }
+        if block.area.columns != area.columns {
+            self.most_columns.set(None);
         }
         let was_below_picture = block.shape.is_below_picture;
         let former_height = block.height;
@@ -741,7 +788,7 @@ impl Blocks {
             Body::Text(laid_out) => {
                 let is_current = laid_out.as_ref().is_some_and(|laid_out| {
                     Arc::ptr_eq(&laid_out.node, &block.node)
-                        && laid_out.number == block.number
+                        && laid_out.counted == block.counted
                         && laid_out.room.lays_out_like(&block.area.room)
                 });
                 if everything || !is_current {
@@ -770,6 +817,7 @@ impl Blocks {
             self.set_height(id, height, likely_index);
             self.touch(id);
         }
+        self.count_lines(id, likely_index);
         for (index, child) in children.into_iter().enumerate() {
             self.measure_tree(child, index, settings, everything);
         }
@@ -914,12 +962,18 @@ impl Blocks {
         }
     }
 
-    pub(crate) fn flow_in_pages(&mut self, in_pages: bool) {
+    pub(crate) fn flow_in_pages(&mut self, in_pages: bool, place: NotePlace) {
+        self.has_notes_at_foot = in_pages && place == NotePlace::FootOfPage;
+        self.marks_in_rows.clear();
         self.flow = in_pages.then(|| {
             let mut flow = Flow::default();
             let mut keys = Vec::with_capacity(self.root.len());
             for id in self.root.children() {
-                self.collect_keys(*id, &mut keys);
+                if self.has_notes_at_foot && self.is_kind(*id, &NodeKind::Notes) {
+                    self.restructured.insert(*id);
+                } else {
+                    self.collect_keys(*id, &mut keys);
+                }
             }
             flow.splice(0..0, &keys);
             flow
@@ -940,6 +994,7 @@ impl Blocks {
         let Some(mut flow) = self.flow.take() else {
             return;
         };
+        self.settle_notes(&mut flow);
         let changed = std::mem::take(&mut self.restructured).into_iter();
         let items: BTreeSet<Id> = changed.filter_map(|id| self.item_holding(id)).collect();
         for item in items {
@@ -966,6 +1021,101 @@ impl Blocks {
         }
         flow.settle(page_height, self);
         self.flow = Some(flow);
+    }
+
+    fn settle_notes(&mut self, flow: &mut Flow) {
+        if !self.has_notes_at_foot {
+            return;
+        }
+        let last = self.root.children().last();
+        let notes = last.filter(|id| self.is_kind(**id, &NodeKind::Notes));
+        let Some(notes) = notes.copied() else {
+            self.marks_in_rows.clear();
+            flow.keep_notes(|_| false);
+            flow.number_notes(IdMap::default());
+            flow.set_unmarked_notes(Vec::new());
+            return;
+        };
+        if self.touched.is_empty() && self.restructured.is_empty() && self.regridded.is_empty() {
+            return;
+        }
+        let mut changed: BTreeSet<Id> = BTreeSet::new();
+        for id in [&self.restructured, &self.regridded]
+            .into_iter()
+            .flatten()
+            .chain(&self.touched)
+        {
+            changed.extend(self.note_at_foot(*id));
+        }
+        let all = self.stack(Some(notes)).map_or(&[][..], Stack::children);
+        if self.restructured.contains(&notes) {
+            changed.extend(all.iter().copied());
+            flow.keep_notes(|id| self.parent_of(id) == Some(notes));
+        }
+        let mut holders: IdMap<Id> = IdMap::default();
+        let mut numbers: IdMap<u32> = IdMap::default();
+        let mut marks_in_rows: IdMap<BTreeMap<usize, Vec<Id>>> = IdMap::default();
+        for id in self.marked.keys() {
+            let marks = self.blocks.get(id).map(|block| &block.counted.marks);
+            for mark in marks.into_iter().flatten() {
+                holders.insert(mark.note, *id);
+                numbers.insert(mark.note, mark.number);
+                for cell in self.ancestors(*id) {
+                    let row = self.cell_frame(cell).map(|frame| frame.cell.place.row);
+                    let table = self.parent_of(cell).and_then(|row| self.parent_of(row));
+                    if let (Some(row), Some(table)) = (row, table) {
+                        let rows = marks_in_rows.entry(table).or_default();
+                        rows.entry(row).or_default().push(mark.note);
+                    }
+                }
+            }
+        }
+        let unmarked = all.iter().filter(|id| !holders.contains_key(id));
+        let unmarked: Vec<Id> = unmarked.copied().collect();
+        self.marks_in_rows = marks_in_rows;
+        flow.number_notes(numbers);
+        for note in changed {
+            if !self.blocks.contains_key(&note) {
+                continue;
+            }
+            let (keys, units) = self.units_of_note(note);
+            flow.set_note(note, keys, units);
+            match holders.get(&note) {
+                Some(holder) => self.touch_units(flow, *holder),
+                None => flow.touch(flow.len().saturating_sub(1)),
+            }
+        }
+        flow.set_unmarked_notes(unmarked);
+    }
+
+    fn flow_leaves_out(&self, document: &Document, item: Id) -> bool {
+        let node = document.node(item).filter(|_| self.has_notes_at_foot);
+        node.is_some_and(|node| node.kind == NodeKind::Notes)
+    }
+
+    pub(crate) fn is_kind(&self, id: Id, kind: &NodeKind) -> bool {
+        self.node(id).is_some_and(|node| node.kind == *kind)
+    }
+
+    pub(crate) fn note_at_foot(&self, id: Id) -> Option<Id> {
+        if !self.has_notes_at_foot {
+            return None;
+        }
+        let mut around = std::iter::once(id).chain(self.ancestors(id));
+        around.find(|id| self.is_kind(*id, &NodeKind::Footnote))
+    }
+
+    pub(crate) fn marks_in_rows(&self, table: Id, rows: std::ops::Range<usize>) -> Vec<Id> {
+        let marks = self.marks_in_rows.get(&table);
+        let marks = marks
+            .into_iter()
+            .flat_map(|marks| marks.range(rows.clone()));
+        marks.flat_map(|(_, marks)| marks).copied().collect()
+    }
+
+    pub(crate) fn marks_of(&self, id: Id) -> Vec<LineMark> {
+        let block = self.blocks.get(&id).filter(|_| self.has_notes_at_foot);
+        block.map_or_else(Vec::new, marks_in_lines)
     }
 
     fn touch_units(&self, flow: &mut Flow, id: Id) {
@@ -1021,7 +1171,15 @@ impl Blocks {
             kept_below: block.framing.as_ref().map(|_| BOX_PADDING),
         };
         let content = match key.part {
-            Part::Text | Part::Rows | Part::Turned => Content::Text(leaf_of(key.id, block)),
+            Part::Text | Part::Rows | Part::Turned => {
+                let marks = self.marks_of(key.id);
+                Content::Text(leaf_of(key.id, block, marks))
+            }
+            Part::Start if block.node.kind == NodeKind::Notes => Content::Start(Edge {
+                outside: 0.0,
+                inside: on_grid(NOTES_GAP),
+                kept_below: Some(0.0),
+            }),
             Part::Start => {
                 let above = block.framing.as_ref();
                 Content::Start(edge(
@@ -1093,6 +1251,7 @@ impl Blocks {
         self.stale.remove(&id);
         let is_below_picture = block.shape.is_below_picture && block.height != height;
         self.set_height(id, height, likely_index);
+        self.count_lines(id, likely_index);
         self.touch(id);
         if is_below_picture {
             self.measure_picture_above(id, likely_index, settings);
@@ -1120,6 +1279,64 @@ impl Blocks {
             stack.set_height(index, height);
             self.unsettled.insert((Reverse(depth), parent));
         }
+    }
+
+    fn count_lines(&mut self, id: Id, likely_index: usize) {
+        if self.is_text(id) {
+            let count = Count {
+                paragraphs: 1,
+                lines: self.line_count(id),
+            };
+            self.set_count(id, count, likely_index);
+        }
+    }
+
+    fn set_count(&mut self, id: Id, count: Count, likely_index: usize) {
+        let Some(block) = self.blocks.get_mut(&id) else {
+            return;
+        };
+        if block.count == count {
+            return;
+        }
+        block.count = count;
+        let (parent, depth) = (block.parent, block.depth);
+        if let Some(stack) = self.stack_mut(parent)
+            && let Some(index) = stack.index_of(id, likely_index)
+        {
+            stack.set_count(index, count);
+            self.unsettled.insert((Reverse(depth), parent));
+        }
+    }
+
+    fn settle_count(&mut self, id: Option<Id>) {
+        let is_row = self.is_row(id);
+        let Some(stack) = self.stack_mut(id) else {
+            return;
+        };
+        stack.settle_counts();
+        let all = stack.count();
+        let lines = if is_row {
+            stack.count_of_first().lines
+        } else if stack.is_beside() {
+            all.lines.min(1)
+        } else {
+            all.lines
+        };
+        if let Some(id) = id {
+            let likely_index = self.row_index(id).unwrap_or(0);
+            self.set_count(id, Count { lines, ..all }, likely_index);
+        }
+    }
+
+    pub(crate) fn row_index(&self, row: Id) -> Option<usize> {
+        let cell = self.stack(Some(row))?.children().first()?;
+        Some(self.cell_frame(*cell)?.cell.place.row)
+    }
+
+    pub(crate) fn count_of(&self, id: Id) -> Count {
+        self.blocks
+            .get(&id)
+            .map_or_else(Count::default, |block| block.count)
     }
 
     fn unsettle_row(&mut self, holder: Option<Id>, row: usize) {
@@ -1197,6 +1414,7 @@ impl Blocks {
 
     pub(crate) fn settle(&mut self) {
         while let Some((_, id)) = self.unsettled.pop_first() {
+            self.settle_count(id);
             if self.is_row(id) {
                 continue;
             }
@@ -1266,6 +1484,17 @@ impl Blocks {
             leaf = *stack.children().first()?;
         }
         Some(leaf)
+    }
+
+    pub(crate) fn most_columns(&self) -> u8 {
+        if let Some(known) = self.most_columns.get() {
+            return known;
+        }
+        let items = self.root.children().iter();
+        let columns = items.filter_map(|id| Some(self.area_of(*id)?.columns));
+        let most = columns.max().unwrap_or(1);
+        self.most_columns.set(Some(most));
+        most
     }
 
     pub(crate) fn items(&self) -> &Stack {
@@ -1442,7 +1671,27 @@ fn lines_of(block: &Block) -> Lines {
     }
 }
 
-fn leaf_of(id: Id, block: &Block) -> Leaf {
+fn marks_in_lines(block: &Block) -> Vec<LineMark> {
+    let written = match &block.body {
+        Body::Text(Some(laid_out)) => Some(&laid_out.written),
+        _ => None,
+    };
+    let line_of = |offset: CharOffset| match written {
+        Some(written) => written.object_at(offset).map_or(0, |object| object.line),
+        None => {
+            let share = offset.0 as usize * block.shape.lines;
+            share / (block.node.text_length() as usize).max(1)
+        }
+    };
+    let marks = block.counted.marks.iter();
+    let marks = marks.map(|mark| LineMark {
+        line: line_of(mark.offset),
+        note: mark.note,
+    });
+    marks.collect()
+}
+
+fn leaf_of(id: Id, block: &Block, marks: Vec<LineMark>) -> Leaf {
     let shape = &block.shape;
     let lines = lines_of(block);
     Leaf {
@@ -1453,6 +1702,7 @@ fn leaf_of(id: Id, block: &Block) -> Leaf {
         keeps_with_next: shape.keeps_with_next,
         is_caption: shape.is_caption && !shape.is_below_picture,
         has_caption: shape.has_caption,
+        marks,
         fragments: Vec::new(),
     }
 }

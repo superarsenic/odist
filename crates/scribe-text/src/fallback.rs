@@ -1,6 +1,6 @@
 use crate::fonts::{
-    BUNDLED_ARABIC, BUNDLED_EMOJI, BUNDLED_FIXED_WIDTH, BUNDLED_HEBREW, BUNDLED_SERIF,
-    BUNDLED_SYMBOLS, Fonts,
+    BUNDLED_ARABIC, BUNDLED_EMOJI, BUNDLED_FIXED_WIDTH, BUNDLED_HEBREW, BUNDLED_MATH,
+    BUNDLED_SERIF, BUNDLED_SYMBOLS, Fonts,
 };
 use crate::graphemes::{Graphemes, as_u32};
 use icu_properties::props::{DefaultIgnorableCodePoint, NamedEnumeratedProperty, Script};
@@ -12,12 +12,13 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
-pub(crate) const BUNDLED_FAMILIES: [&str; 5] = [
+pub(crate) const BUNDLED_FAMILIES: [&str; 6] = [
     BUNDLED_SERIF,
     BUNDLED_HEBREW,
     BUNDLED_ARABIC,
     BUNDLED_FIXED_WIDTH,
     BUNDLED_SYMBOLS,
+    BUNDLED_MATH,
 ];
 const SYMBOL_FAMILIES: [&str; 6] = [
     "Segoe UI Symbol",
@@ -112,10 +113,14 @@ impl Fallbacks {
                     .is_some_and(|font| !this.is_in_wanted(fonts, font.family, character))
         };
         let mut every = text.chars().enumerate();
-        if !every.any(|(index, character)| is_lacking(self, fonts, index, character)) {
+        let needs_a_choice = |this: &mut Self, fonts: &mut Fonts, index, character| {
+            is_sign(character) || is_lacking(this, fonts, index, character)
+        };
+        if !every.any(|(index, character)| needs_a_choice(self, fonts, index, character)) {
             return Vec::new();
         }
         let characters: Vec<char> = text.chars().collect();
+        let mut signs = Vec::new();
         let mut lacking = Vec::new();
         let mut start = 0;
         while start < characters.len() {
@@ -128,11 +133,21 @@ impl Fallbacks {
                     },
                     characters: start..end,
                 });
+            } else if is_sign(characters[start])
+                && let Some(font) = wanted(start)
+                && !self.is_in_wanted(fonts, font.family, characters[start])
+            {
+                signs.push(start..end);
             }
             start = end;
         }
         give_symbols_the_script_beside_them(&mut lacking);
-        self.choose(fonts, &characters, &lacking)
+        let mut chosen = self.choose(fonts, &characters, &lacking);
+        for sign in signs {
+            let family = self.family_for_sign(fonts, &characters[sign.clone()]);
+            chosen[sign].fill(family);
+        }
+        chosen
     }
 
     fn choose(
@@ -164,6 +179,18 @@ impl Fallbacks {
             }
         }
         chosen
+    }
+
+    fn family_for_sign(&mut self, fonts: &mut Fonts, grapheme: &[char]) -> Option<Arc<str>> {
+        let collection = &mut fonts.context.collection;
+        let families: Vec<FamilyId> = [BUNDLED_MATH]
+            .iter()
+            .chain(&BUNDLED_FAMILIES)
+            .filter_map(|name| collection.family_id(name))
+            .collect();
+        let mut families = families.into_iter();
+        let family = families.find(|family| self.covers_all(fonts, *family, grapheme))?;
+        self.name(fonts, family)
     }
 
     fn candidates(
@@ -382,6 +409,13 @@ fn fonts_by_name(collection: &mut Collection) -> Vec<FamilyId> {
         .iter()
         .filter_map(|name| collection.family_id(name))
         .collect()
+}
+
+fn is_sign(character: char) -> bool {
+    matches!(
+        character,
+        '\u{2190}'..='\u{22FF}' | '\u{27C0}'..='\u{27FF}' | '\u{2900}'..='\u{2AFF}'
+    )
 }
 
 fn needs_a_glyph(character: char) -> bool {

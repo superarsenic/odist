@@ -33,7 +33,7 @@ fn read_with_pictures(
     overlays: Overlays<'_>,
     assets: &[&str],
 ) -> Reader {
-    let mut chapter = Chapter::new(document, setup).unwrap();
+    let mut chapter = Chapter::new(document, setup, scribe_layout::NotePlace::default()).unwrap();
     for (shade, asset) in (0..).zip(assets) {
         let bitmap = Bitmap {
             width: 1,

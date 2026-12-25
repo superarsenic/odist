@@ -1,6 +1,6 @@
 use scribe_core::{Document, PageSetup, Position, Selection, StyleSheet};
 use scribe_layout::{
-    DocumentLayout, FrameRequest, Overlays, Palette, Paper, PictureState, Pool, Sheet,
+    DocumentLayout, FrameRequest, NotePlace, Overlays, Palette, Paper, PictureState, Pool, Sheet,
 };
 use scribe_pdf::{
     Bookmark, Link, LinkTarget, PRINTED_LINES, PRINTED_PAGE, PRINTED_TEXT, Page, PageSize,
@@ -36,7 +36,7 @@ pub struct Chapter {
 }
 
 impl Chapter {
-    pub fn new(document: Document, setup: &PageSetup) -> Option<Self> {
+    pub fn new(document: Document, setup: &PageSetup, notes: NotePlace) -> Option<Self> {
         let paper = Paper::new(setup).with_gap_between_pages(0.0);
         let geometry = setup.in_points();
         let mut layout = DocumentLayout::new(
@@ -46,6 +46,7 @@ impl Chapter {
             paper.height,
             Typesetter::with_bundled_fonts(),
         );
+        layout.set_note_place(notes);
         layout.continue_in_background(&AtOnce, &(Arc::new(|| {}) as _));
         layout.take_finished();
         let pages = layout.page_count()?.pages;

@@ -1,7 +1,8 @@
 use crate::blocks::Blocks;
-use crate::flow::{Content, Cursor, Key, Leaf, Lines, Part, Unit, on_grid};
+use crate::flow::{Content, Cursor, Key, Leaf, LineMark, Lines, Part, Unit, on_grid};
 use crate::grid::Grid;
 use crate::row_group::{PlacedCell, RowContent, RowGroup, RowSizes, RowSource};
+use crate::stack::Stack;
 use scribe_core::{Id, TableCell};
 use std::ops::Range;
 
@@ -24,7 +25,7 @@ impl Units {
         }
     }
 
-    fn add_turned(&mut self, cell: Id, length: f32) {
+    fn add_turned(&mut self, cell: Id, length: f32, marks: Vec<LineMark>) {
         let leaf = Leaf {
             id: cell,
             before: 0.0,
@@ -33,6 +34,7 @@ impl Units {
             keeps_with_next: false,
             is_caption: false,
             has_caption: false,
+            marks,
             fragments: Vec::new(),
         };
         let part = Part::Turned;
@@ -64,9 +66,9 @@ impl RowSource for Blocks {
 
 impl Blocks {
     pub(crate) fn header_rows(&self, table: Id) -> usize {
-        let is_nested = self
-            .ancestors(table)
-            .any(|around| self.cell_frame(around).is_some());
+        let mut around = self.ancestors(table);
+        let is_nested = self.note_at_foot(table).is_some()
+            || around.any(|around| self.cell_frame(around).is_some());
         match self.grid(table) {
             Some(grid) if !is_nested => grid.header_end(),
             _ => 0,
@@ -154,6 +156,7 @@ impl Blocks {
             header: on_grid(grid.height_of(header) as f32),
         };
         let group = RowGroup {
+            marks: self.marks_in_rows(table, rows.clone()),
             breaks: rows.clone().any(may_break),
             is_header,
             ..RowGroup::new(table, rows, &sizes)
@@ -194,7 +197,10 @@ impl Blocks {
             let mut inside = Units::default();
             if self.is_turned_cell(cell.id) {
                 let length = self.stack(Some(cell.id))?.height() as f32;
-                inside.add_turned(cell.id, length);
+                let marks = self.stack(Some(cell.id))?.children().iter();
+                let marks = marks.flat_map(|paragraph| self.marks_of(*paragraph));
+                let marks = marks.map(|mark| LineMark { line: 0, ..mark });
+                inside.add_turned(cell.id, length, marks.collect());
             } else {
                 for child in self.stack(Some(cell.id))?.children() {
                     self.collect_units(*child, &mut inside);
@@ -216,6 +222,15 @@ impl Blocks {
         let cells = grid.cells_starting_in(row).iter();
         self.count_cells(cells.len());
         cells.filter_map(content_of).collect()
+    }
+
+    pub(crate) fn units_of_note(&self, note: Id) -> (Vec<Key>, Vec<Unit>) {
+        let mut inside = Units::default();
+        let blocks = self.stack(Some(note)).map_or(&[][..], Stack::children);
+        for block in blocks {
+            self.collect_units(*block, &mut inside);
+        }
+        (inside.keys, inside.units)
     }
 
     fn collect_units(&self, id: Id, units: &mut Units) {

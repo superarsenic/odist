@@ -285,6 +285,51 @@ fn text_beside_a_picture_in_a_turned_cell_leaves_it_the_rest_of_the_width() {
 }
 
 #[test]
+fn a_row_with_a_turned_picture_is_as_high_as_the_picture_is_long() {
+    let huge = [("height", 4_000.into())];
+    let in_text = with_a_picture_in_the_text(picture_mark((420, 240), &huge));
+    let shapes = [picture((420, 240)), picture((420, 2_400)), in_text];
+    for direction in ["up", "down"] {
+        for (shape, share) in shapes.iter().zip([0, 0, 0]).chain([(&shapes[0], 50)]) {
+            let (mut nodes, _) = picture_in_cell(&[(attribute::TEXT_DIRECTION, direction)]);
+            let index = nodes
+                .iter()
+                .position(|node| node.kind == NodeKind::Image)
+                .unwrap();
+            let cell = nodes[index].parent.unwrap();
+            nodes[index] = with(shape.clone(), "width", share).inside(cell);
+            nodes.insert(index + 1, plain("beside it").inside(cell));
+            let is_in_text = shape.text().is_some();
+            let mut layout = finished(nodes, pages());
+            let area = in_text_or_alone(&mut layout, is_in_text);
+            let beside = at(layout.document(), 2, 0);
+            let end = layout.document().node(beside.node).unwrap().text_length();
+            let words = [0, end].map(|offset| {
+                let place = Position::new(beside.node, offset);
+                layout.caret_rectangle(place).unwrap().y
+            });
+            let longest = area.height.max((words[0] - words[1]).abs());
+            let wanted = if share == 50 {
+                area.height * 2.0
+            } else {
+                longest
+            };
+            let cell = layout.cell_areas(cell)[0];
+            let around = if is_in_text { 100.0 } else { 24.0 };
+            assert!(cell.height >= wanted, "{direction} {share}");
+            assert!(
+                cell.height < wanted + around,
+                "{direction} {share}: {cell:?} {area:?}"
+            );
+        }
+    }
+}
+
+fn in_text_or_alone(layout: &mut DocumentLayout, is_in_text: bool) -> Rectangle {
+    in_text(layout, 1, if is_in_text { 5 } else { 0 })
+}
+
+#[test]
 fn a_picture_is_drawn_with_its_bitmap_on_whole_pixels() {
     let layout = finished(vec![picture((401, 200))], Sheet::endless(WIDTH));
     let ready = bitmap();

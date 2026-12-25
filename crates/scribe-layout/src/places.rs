@@ -28,8 +28,21 @@ pub(crate) struct Piece {
     pub(crate) id: Id,
     pub(crate) index: usize,
     pub(crate) lines: Range<usize>,
-    pub(crate) x: f32,
+    pub(crate) column: InColumn,
     pub(crate) text_top: f64,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct InColumn {
+    pub(crate) x: f32,
+    pub(crate) index: u8,
+    pub(crate) columns: u8,
+}
+
+impl InColumn {
+    pub(crate) fn is_last_of_several(&self) -> bool {
+        self.index > 0 && self.index + 1 == self.columns
+    }
 }
 
 pub(crate) struct PlacedBox {
@@ -188,21 +201,22 @@ impl DocumentLayout {
             table.rows_top += margin;
         }
         let mut own = Things::default();
-        self.add_seen(seen, 0.0, &mut own);
+        self.add_seen(seen, InColumn::default(), &mut own);
         PageThings {
             own,
             repeated: Things::default(),
         }
     }
 
-    pub(crate) fn add_seen(&self, seen: Seen, x: f32, things: &mut Things<'_>) {
+    pub(crate) fn add_seen(&self, seen: Seen, column: InColumn, things: &mut Things<'_>) {
         things.pieces.extend(seen.leaves.iter().map(|leaf| Piece {
             id: leaf.id,
             index: leaf.index,
             lines: 0..self.blocks.line_count(leaf.id),
-            x,
+            column,
             text_top: leaf.top + f64::from(self.blocks.above_text(leaf.id)),
         }));
+        let x = column.x;
         for (id, top) in seen.boxes {
             let area = self.box_area_at(id, top, x);
             things.boxes.extend(area.map(|area| PlacedBox {
@@ -231,7 +245,7 @@ impl DocumentLayout {
                 Some(Shown {
                     node: piece.id,
                     written: self.blocks.written(piece.id)?.clone(),
-                    left: piece.x + self.blocks.left_of(piece.id),
+                    left: piece.column.x + self.blocks.left_of(piece.id),
                     text_top: piece.text_top,
                     lines: piece.lines.clone(),
                 })
