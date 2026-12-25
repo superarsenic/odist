@@ -1,7 +1,7 @@
 use crate::background::{Background, Finished, Order, Ordered, PageCount, Pool, Progress, Wake};
 use crate::blocks::{Blocks, LaidOut, Settings, written_by};
 use crate::changes::{Changes, Extent};
-use crate::footnotes::{NOTES_GAP, holds_marks};
+use crate::footnotes::{NOTES_GAP, NotePlace, holds_marks};
 use crate::marginalia::{BreakLabels, Marginalia};
 use crate::sheet::Sheet;
 use crate::turned::LONGEST_LINE_WITHOUT_PAGES;
@@ -37,6 +37,7 @@ pub struct DocumentLayout {
     pub(crate) typesetter: Typesetter,
     background: Background,
     laid_out: u64,
+    pub(crate) note_place: NotePlace,
 }
 
 impl DocumentLayout {
@@ -69,6 +70,7 @@ impl DocumentLayout {
             background: Background::new(&typesetter),
             typesetter,
             laid_out: 0,
+            note_place: NotePlace::default(),
         };
         let Self {
             blocks,
@@ -77,7 +79,7 @@ impl DocumentLayout {
             numbers,
             ..
         } = &mut layout;
-        blocks.flow_in_pages(sheet.paper().is_some());
+        blocks.flow_in_pages(sheet.paper().is_some(), NotePlace::default());
         blocks.update(document, &Changes::unknown(), settings);
         blocks.renumber_everything(document, numbers);
         layout.show();
@@ -150,7 +152,8 @@ impl DocumentLayout {
         }
         let changes_kind = former.paper().is_some() != sheet.paper().is_some();
         if changes_kind {
-            self.blocks.flow_in_pages(sheet.paper().is_some());
+            self.blocks
+                .flow_in_pages(sheet.paper().is_some(), self.note_place);
         }
         let had_other_lines = self.settings.longest_turned_line;
         self.settings.longest_turned_line = longest_turned_line(&sheet);
@@ -215,7 +218,7 @@ impl DocumentLayout {
         }
     }
 
-    fn lay_out_everything_again(&mut self) {
+    pub(crate) fn lay_out_everything_again(&mut self) {
         self.settings.epoch += 1;
         self.background.want(self.settings.epoch);
         self.marginalia.forget();

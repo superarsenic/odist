@@ -8,7 +8,7 @@ use scribe_core::{
     Content, Document, DocumentParts, Id, InlineObject, MarkRun, Marks, Node, NodeKind, PageSetup,
     StyleRef, Text, attribute,
 };
-use scribe_layout::Overlays;
+use scribe_layout::{NotePlace, Overlays};
 use scribe_pdf::Details;
 use scribe_scene::Bitmap;
 use serde_json::{Value, json};
@@ -16,6 +16,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 const PICTURE: &str = "picture";
+const NOTES_AT_FOOT: &str = "foot";
 const LOST: &str = "lost";
 const PIXELS: (u32, u32) = (420, 240);
 const ARROW_SLOPE: u32 = 2;
@@ -265,10 +266,18 @@ fn arrow_to_the_right() -> Bitmap {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let path = std::env::args().nth(1).ok_or("name the file to write")?;
+    let at_foot = std::env::args()
+        .nth(2)
+        .is_some_and(|word| word == NOTES_AT_FOOT);
+    let notes = if at_foot {
+        NotePlace::FootOfPage
+    } else {
+        NotePlace::EndOfChapter
+    };
     let document = Document::from_parts(DocumentParts::in_order(Id::generate(), nodes()?))
         .map_err(|error| format!("{error:?}"))?;
     let mut chapter =
-        Chapter::new(document, &PageSetup::default()).ok_or("the chapter has no pages")?;
+        Chapter::new(document, &PageSetup::default(), notes).ok_or("the chapter has no pages")?;
     let bitmap = Arc::new(arrow_to_the_right());
     chapter.pictures.insert(PICTURE.to_owned(), bitmap);
     let mut pdf = scribe_pdf::Document::new(&Details::default());

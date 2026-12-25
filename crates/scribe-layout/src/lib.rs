@@ -34,6 +34,7 @@ pub use background::{PageCount, Pool, Progress, Wake};
 pub use changes::Changes;
 pub use custom_block::custom_block_label;
 pub use document_layout::{Composition, DocumentLayout};
+pub use footnotes::NotePlace;
 pub use frame::{Caret, CaretShape, FrameRequest, MatchesIn, Overlays, PictureOf, PictureState};
 pub use marginalia::BreakLabels;
 pub use movement::Movement;

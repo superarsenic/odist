@@ -5,11 +5,13 @@ use scribe_core::{
     Document, DocumentParts, Id, InlineObject, MarkRun, Marks, Node, NodeKind, PageSetup, Position,
     Selection, StyleRef, StyleSheet, Text,
 };
-use scribe_layout::{Changes, DocumentLayout, Pool, Sheet, Wake};
+use scribe_layout::{Changes, DocumentLayout, NotePlace, Pool, Sheet, Wake};
 use scribe_text::{Typesetter, synthetic_novel};
 use std::error::Error;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+use NotePlace::{EndOfChapter, FootOfPage};
 
 const PARAGRAPHS: usize = 6_000;
 const PARAGRAPHS_PER_NOTE: usize = 6;
@@ -29,21 +31,30 @@ impl Pool for Here {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let sheets = [
-        ("without pages", Sheet::endless(WIDTH)),
-        ("in pages", Sheet::pages(&PageSetup::default())),
+        ("without pages", Sheet::endless(WIDTH), EndOfChapter),
+        (
+            "in pages, notes at the end",
+            Sheet::pages(&PageSetup::default()),
+            EndOfChapter,
+        ),
+        (
+            "in pages, notes at the foot",
+            Sheet::pages(&PageSetup::default()),
+            FootOfPage,
+        ),
     ];
     for has_notes in [false, true] {
         let document = long_chapter(has_notes)?;
-        for (name, sheet) in &sheets {
+        for (name, sheet, place) in &sheets {
             let notes = document.footnote_marks().len();
             println!("{PARAGRAPHS} paragraphs, {notes} notes, {name}");
-            measure_all(&document, *sheet)?;
+            measure_all(&document, *sheet, *place)?;
         }
     }
     Ok(())
 }
 
-fn measure_all(document: &Document, sheet: Sheet) -> Result<(), Box<dyn Error>> {
+fn measure_all(document: &Document, sheet: Sheet, place: NotePlace) -> Result<(), Box<dyn Error>> {
     let started = Instant::now();
     let mut layout = DocumentLayout::new(
         document.clone(),
@@ -52,6 +63,7 @@ fn measure_all(document: &Document, sheet: Sheet) -> Result<(), Box<dyn Error>> 
         VIEW,
         Typesetter::with_bundled_fonts(),
     );
+    layout.set_note_place(place);
     println!("  opening: {:?}", started.elapsed());
     println!("  the rest on one thread: {:?}", finish(&mut layout));
     let texts = [0, PARAGRAPHS / 2].into_iter();

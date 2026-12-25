@@ -164,8 +164,12 @@ fn rulebook() -> Vec<Node> {
 fn chapter(file: &Path, nodes: Vec<Node>) -> Result<(), Box<dyn Error>> {
     let document = Document::from_parts(DocumentParts::in_order(Id::generate(), nodes))?;
     let started = Instant::now();
-    let mut chapter =
-        Chapter::new(document, &PageSetup::default()).ok_or("the chapter has no pages")?;
+    let mut chapter = Chapter::new(
+        document,
+        &PageSetup::default(),
+        scribe_layout::NotePlace::default(),
+    )
+    .ok_or("the chapter has no pages")?;
     println!("laid out on one thread in {:?}", started.elapsed());
     let mut times = Times::new();
     let mut page = 0;

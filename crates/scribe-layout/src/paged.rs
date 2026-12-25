@@ -384,11 +384,23 @@ impl DocumentLayout {
         }
     }
 
+    pub(crate) fn start_on_paper(&self, id: Id) -> Option<PlacedArea> {
+        let flow = self.blocks.flow()?;
+        let at = flow.units().get(self.blocks.unit_index(id)?)?.at();
+        let paper = self.sheet.paper()?;
+        Some(PlacedArea {
+            x: offset_of(paper, at.column, at.row.columns),
+            top: y_of(paper, at),
+            width: paper.column_width(at.row.columns),
+            height: 0.0,
+        })
+    }
+
     pub(crate) fn find(&self, id: Id) -> Option<Found<'_>> {
         let around: Vec<Id> = std::iter::once(id)
             .chain(self.blocks.ancestors(id))
             .collect();
-        let note = self.blocks.note_holding(id);
+        let note = self.blocks.note_at_foot(id);
         let (mut level, mut index) = if let Some(note) = note {
             let level = self.level_of_note(note)?;
             (level, self.index_in(&level, id, &around)?)

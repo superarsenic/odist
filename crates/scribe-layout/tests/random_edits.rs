@@ -9,7 +9,7 @@ use scribe_core::{
     Alignment, CharOffset, Content, Document, History, Id, ListKind, LogEntry, Look, Marks, Node,
     NodeKind, Operation, PageSetup, Position, Selection, StyleRef, Text, Transaction, attribute,
 };
-use scribe_layout::{Changes, DocumentLayout, Sheet};
+use scribe_layout::{Changes, DocumentLayout, NotePlace, Sheet};
 use scribe_scene::{Point, Rectangle};
 use std::sync::Arc;
 use support::tables::{LETTERS, NewCell, apply, cells, table_nodes};
@@ -574,6 +574,7 @@ fn places(layout: &mut DocumentLayout) -> Vec<(Id, i64)> {
 fn assert_like_a_new_one(layout: &mut DocumentLayout, sheet: Sheet) {
     finish(layout);
     let mut fresh = lay_out_on(layout.document(), sheet);
+    fresh.set_note_place(layout.note_place());
     finish(&mut fresh);
     assert!((layout.content_height() - fresh.content_height()).abs() < 0.01);
     assert_eq!(layout.page_count(), fresh.page_count());
@@ -686,20 +687,23 @@ proptest! {
 
     #[test]
     fn a_layout_kept_up_to_date_equals_a_new_one(steps in steps()) {
-        let document = chapter_with_a_table();
-        let mut history = History::new(document.clone(), Id::generate(), Id::generate());
-        let mut layout = lay_out(&document);
-        let mut sheet = Sheet::endless(WIDTH);
-        for step in steps {
-            take(&mut history, &mut layout, step);
-            if let Some(new) = sheet_of(step) {
-                layout.set_sheet(new);
-                sheet = new;
+        for place in [NotePlace::EndOfChapter, NotePlace::FootOfPage] {
+            let document = chapter_with_a_table();
+            let mut history = History::new(document.clone(), Id::generate(), Id::generate());
+            let mut layout = lay_out(&document);
+            layout.set_note_place(place);
+            let mut sheet = Sheet::endless(WIDTH);
+            for &step in &steps {
+                take(&mut history, &mut layout, step);
+                if let Some(new) = sheet_of(step) {
+                    layout.set_sheet(new);
+                    sheet = new;
+                }
+                let known = layout.document();
+                prop_assert_eq!(known, history.document());
             }
-            let known = layout.document();
-            prop_assert_eq!(known, history.document());
+            assert_like_a_new_one(&mut layout, sheet);
         }
-        assert_like_a_new_one(&mut layout, sheet);
     }
 
     #[test]

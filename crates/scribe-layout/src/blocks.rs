@@ -2,7 +2,7 @@ use crate::background::Finished;
 use crate::boxes::{Area, BOX_MARGIN, BOX_PADDING, Framing, Labels};
 use crate::changes::{Changes, Extent};
 use crate::flow::{Content, Edge, Flow, Key, Leaf, LineMark, Lines, Part, Unit, on_grid};
-use crate::footnotes::Counted;
+use crate::footnotes::{Counted, NOTES_GAP, NotePlace};
 use crate::grid::{CellFrame, Grid, share_above};
 use crate::picture::{Surroundings, has_pictures_in_text, is_picture, tallest_in_text};
 use crate::sheet::Columns;
@@ -128,6 +128,7 @@ pub(crate) struct Blocks {
     labels: Labels,
     plain: Arc<Marks>,
     rows_measured: u64,
+    has_notes_at_foot: bool,
     marked: IdMap<()>,
     marks_in_rows: IdMap<BTreeMap<usize, Vec<Id>>>,
 }
@@ -150,6 +151,7 @@ impl Blocks {
             labels: Labels::new(typesetter),
             plain: Arc::default(),
             rows_measured: 0,
+            has_notes_at_foot: false,
             marked: IdMap::default(),
             marks_in_rows: IdMap::default(),
         }
@@ -571,7 +573,7 @@ impl Blocks {
             return;
         };
         let start_of = |id: Id| {
-            if flow_leaves_out(document, id) {
+            if self.flow_leaves_out(document, id) {
                 return None;
             }
             let is_container = self.stack(Some(id)).is_some();
@@ -584,7 +586,7 @@ impl Blocks {
         let start = removed.first().and_then(|id| start_of(*id)).unwrap_or(end);
         let mut keys = Vec::with_capacity(added);
         for &id in &from_first[..added] {
-            if flow_leaves_out(document, id) {
+            if self.flow_leaves_out(document, id) {
                 self.restructured.insert(id);
                 continue;
             }
@@ -696,7 +698,7 @@ impl Blocks {
         } else {
             let own = match &look {
                 Some(look) => Some(look.columns).filter(|&columns| columns > 0),
-                None if node.kind == NodeKind::Notes => Some(1),
+                None if self.has_notes_at_foot && node.kind == NodeKind::Notes => Some(1),
                 None => node.columns(),
             };
             self.item_area(own.unwrap_or(settings.columns.usual), settings)
@@ -945,12 +947,14 @@ impl Blocks {
         }
     }
 
-    pub(crate) fn flow_in_pages(&mut self, in_pages: bool) {
+    pub(crate) fn flow_in_pages(&mut self, in_pages: bool, place: NotePlace) {
+        self.has_notes_at_foot = in_pages && place == NotePlace::FootOfPage;
+        self.marks_in_rows.clear();
         self.flow = in_pages.then(|| {
             let mut flow = Flow::default();
             let mut keys = Vec::with_capacity(self.root.len());
             for id in self.root.children() {
-                if self.is_kind(*id, &NodeKind::Notes) {
+                if self.has_notes_at_foot && self.is_kind(*id, &NodeKind::Notes) {
                     self.restructured.insert(*id);
                 } else {
                     self.collect_keys(*id, &mut keys);
@@ -1005,6 +1009,9 @@ impl Blocks {
     }
 
     fn settle_notes(&mut self, flow: &mut Flow) {
+        if !self.has_notes_at_foot {
+            return;
+        }
         let last = self.root.children().last();
         let notes = last.filter(|id| self.is_kind(**id, &NodeKind::Notes));
         let Some(notes) = notes.copied() else {
@@ -1023,7 +1030,7 @@ impl Blocks {
             .flatten()
             .chain(&self.touched)
         {
-            changed.extend(self.note_holding(*id));
+            changed.extend(self.note_at_foot(*id));
         }
         let all = self.stack(Some(notes)).map_or(&[][..], Stack::children);
         if self.restructured.contains(&notes) {
@@ -1066,11 +1073,19 @@ impl Blocks {
         flow.set_unmarked_notes(unmarked);
     }
 
+    fn flow_leaves_out(&self, document: &Document, item: Id) -> bool {
+        let node = document.node(item).filter(|_| self.has_notes_at_foot);
+        node.is_some_and(|node| node.kind == NodeKind::Notes)
+    }
+
     pub(crate) fn is_kind(&self, id: Id, kind: &NodeKind) -> bool {
         self.node(id).is_some_and(|node| node.kind == *kind)
     }
 
-    pub(crate) fn note_holding(&self, id: Id) -> Option<Id> {
+    pub(crate) fn note_at_foot(&self, id: Id) -> Option<Id> {
+        if !self.has_notes_at_foot {
+            return None;
+        }
         let mut around = std::iter::once(id).chain(self.ancestors(id));
         around.find(|id| self.is_kind(*id, &NodeKind::Footnote))
     }
@@ -1084,7 +1099,8 @@ impl Blocks {
     }
 
     pub(crate) fn marks_of(&self, id: Id) -> Vec<LineMark> {
-        self.blocks.get(&id).map_or_else(Vec::new, marks_in_lines)
+        let block = self.blocks.get(&id).filter(|_| self.has_notes_at_foot);
+        block.map_or_else(Vec::new, marks_in_lines)
     }
 
     fn touch_units(&self, flow: &mut Flow, id: Id) {
@@ -1140,7 +1156,15 @@ impl Blocks {
             kept_below: block.framing.as_ref().map(|_| BOX_PADDING),
         };
         let content = match key.part {
-            Part::Text | Part::Rows | Part::Turned => Content::Text(leaf_of(key.id, block)),
+            Part::Text | Part::Rows | Part::Turned => {
+                let marks = self.marks_of(key.id);
+                Content::Text(leaf_of(key.id, block, marks))
+            }
+            Part::Start if block.node.kind == NodeKind::Notes => Content::Start(Edge {
+                outside: 0.0,
+                inside: on_grid(NOTES_GAP),
+                kept_below: Some(0.0),
+            }),
             Part::Start => {
                 let above = block.framing.as_ref();
                 Content::Start(edge(
@@ -1561,11 +1585,6 @@ fn lines_of(block: &Block) -> Lines {
     }
 }
 
-fn flow_leaves_out(document: &Document, item: Id) -> bool {
-    let node = document.node(item);
-    node.is_some_and(|node| node.kind == NodeKind::Notes)
-}
-
 fn marks_in_lines(block: &Block) -> Vec<LineMark> {
     let written = match &block.body {
         Body::Text(Some(laid_out)) => Some(&laid_out.written),
@@ -1586,7 +1605,7 @@ fn marks_in_lines(block: &Block) -> Vec<LineMark> {
     marks.collect()
 }
 
-fn leaf_of(id: Id, block: &Block) -> Leaf {
+fn leaf_of(id: Id, block: &Block, marks: Vec<LineMark>) -> Leaf {
     let shape = &block.shape;
     let lines = lines_of(block);
     Leaf {
@@ -1597,7 +1616,7 @@ fn leaf_of(id: Id, block: &Block) -> Leaf {
         keeps_with_next: shape.keeps_with_next,
         is_caption: shape.is_caption && !shape.is_below_picture,
         has_caption: shape.has_caption,
-        marks: marks_in_lines(block),
+        marks,
         fragments: Vec::new(),
     }
 }

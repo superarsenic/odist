@@ -5,7 +5,7 @@ mod support;
 
 use scribe_core::edit;
 use scribe_core::{Document, Id, Node, NodeKind, PageSetup, Position, Selection, attribute};
-use scribe_layout::{DocumentLayout, Movement, Sheet};
+use scribe_layout::{DocumentLayout, Movement, NotePlace, Sheet};
 use scribe_scene::{Point, Rectangle};
 use scribe_text::synthetic_novel;
 use support::notes::*;
@@ -16,11 +16,20 @@ const PAGE_MARGIN: f32 = 90.0;
 const LINES_ON_A_PAGE: usize = 28;
 
 fn in_columns(document: &Document, columns: u8) -> DocumentLayout {
+    placed(document, columns, NotePlace::FootOfPage)
+}
+
+fn at_the_end(document: &Document, columns: u8) -> DocumentLayout {
+    placed(document, columns, NotePlace::EndOfChapter)
+}
+
+fn placed(document: &Document, columns: u8, place: NotePlace) -> DocumentLayout {
     let setup = PageSetup {
         columns,
         ..PageSetup::default()
     };
     let mut layout = lay_out_on(document, Sheet::pages(&setup));
+    layout.set_note_place(place);
     finish(&mut layout);
     layout
 }
@@ -126,7 +135,7 @@ fn assert_found(layout: &mut DocumentLayout, place: Position) {
 }
 
 fn assert_like_new(layout: &mut DocumentLayout) {
-    let mut fresh = on_pages(layout.document());
+    let mut fresh = placed(layout.document(), 1, layout.note_place());
     assert_eq!(body_lines(layout), body_lines(&mut fresh));
 }
 
@@ -398,4 +407,124 @@ fn up_and_down_keep_to_the_text_or_the_notes() {
         layout.moved(first, Movement::Up, None).node,
         body[body.len() - 1]
     );
+}
+
+fn body_and_notes(document: &Document) -> [Vec<Id>; 2] {
+    let ids = document.blocks().map(|node| node.id);
+    let (notes, body) = ids.partition(|id| document.footnote_holding(*id).is_some());
+    [body, notes]
+}
+
+#[test]
+fn notes_stand_at_the_end_of_the_chapter_unless_another_place_is_chosen() {
+    let (document, _) = chapter_with_notes(60, 5, 200);
+    let mut layout = lay_out_on(&document, Sheet::pages(&PageSetup::default()));
+    finish(&mut layout);
+    assert_eq!(layout.note_place(), NotePlace::EndOfChapter);
+    let [body, notes] = body_and_notes(&document);
+    let last_of_text = *pages_of_lines(&mut layout, body[body.len() - 1])
+        .last()
+        .unwrap();
+    let pages: Vec<u32> = notes
+        .iter()
+        .flat_map(|note| pages_of_lines(&mut layout, *note))
+        .collect();
+    assert!(pages.is_sorted() && pages[0] >= last_of_text);
+    assert!(*pages.last().unwrap() > pages[0] + 1);
+    assert_that_nothing_overlaps(&mut layout);
+    for note in notes {
+        assert_found(&mut layout, Position::new(note, 6));
+    }
+}
+
+fn rules_on_all_pages(layout: &mut DocumentLayout) -> Vec<(u32, Rectangle)> {
+    let mut rules = Vec::new();
+    for page in 0..layout.page_count().unwrap().pages {
+        layout.scroll_to(0.0);
+        let sheet = layout.page_area(page).unwrap();
+        layout.scroll_to(f64::from(sheet.y));
+        let sheet = layout.page_area(page).unwrap();
+        let shown = layout.notes_rule_areas().into_iter();
+        let on_page = shown.filter(|rule| rule.y > sheet.y && rule.y < sheet.bottom());
+        rules.extend(on_page.map(|rule| (page, rule)));
+    }
+    rules
+}
+
+#[test]
+fn the_line_above_the_notes_at_the_end_stays_with_the_first_note() {
+    let mut pages = Vec::new();
+    for above in 0..LINES_ON_A_PAGE {
+        let note = ids(1);
+        let document = below_lines(above, vec![with_marks("mark", &note, "")], &note, 8);
+        let mut layout = at_the_end(&document, 1);
+        let rules = rules_on_all_pages(&mut layout);
+        assert_eq!(rules.len(), 1);
+        let text = Position::new(first_of(&document, note[0]), 0);
+        assert_eq!(layout.page_of(text), Some(rules[0].0));
+        layout.centre(text);
+        let rule = layout.notes_rule_areas()[0];
+        let caret = layout.caret_rectangle(text).unwrap();
+        assert!((10.0..20.0).contains(&(caret.y - rule.bottom())));
+        pages.push(rules[0].0);
+    }
+    assert!(pages.contains(&1) && pages.contains(&2));
+}
+
+#[test]
+fn notes_at_the_end_follow_the_columns_of_the_page() {
+    let (document, notes) = chapter_with_notes(12, 2, 60);
+    let mut layout = at_the_end(&document, 2);
+    let mut whole = at_the_end(&document, 1);
+    let text = first_of(&document, notes[0]);
+    let lines = pages_of_lines(&mut layout, text).len();
+    assert!(lines > pages_of_lines(&mut whole, text).len());
+    let start = layout.line_area(text, 0).unwrap();
+    layout.centre(Position::new(text, 0));
+    let rule = layout.notes_rule_areas()[0];
+    let caret = layout.caret_rectangle(Position::new(text, 0)).unwrap();
+    assert!(rule.x <= caret.x && caret.x < rule.right());
+    assert_eq!(rule.x > 100.0, start.column == 1);
+    let [wide] = whole.notes_rule_areas()[..] else {
+        panic!("one line above the notes")
+    };
+    assert!(rule.width < wide.width / 1.9);
+}
+
+#[test]
+fn another_place_for_the_notes_gives_the_same_as_a_new_layout() {
+    let (document, notes) = chapter_with_notes(40, 4, 60);
+    let mut layout = on_pages(&document);
+    for place in [NotePlace::EndOfChapter, NotePlace::FootOfPage] {
+        layout.set_note_place(place);
+        finish(&mut layout);
+        let mut fresh = placed(&document, 1, place);
+        assert_eq!(body_lines(&mut layout), body_lines(&mut fresh));
+        assert_eq!(layout.page_count(), fresh.page_count());
+    }
+    let mut pageless = lay_out_all(&document);
+    let before = frame(&pageless);
+    pageless.set_note_place(NotePlace::FootOfPage);
+    assert_eq!(frame(&pageless), before);
+    assert_eq!(notes.len(), 10);
+}
+
+#[test]
+fn a_letter_places_almost_nothing_again_when_the_notes_are_at_the_end() {
+    let (document, notes) = chapter_with_notes(600, 3, 24);
+    let mut layout = at_the_end(&document, 1);
+    let places = [
+        at(&document, 301, 4),
+        mark_of(&document, notes[90]),
+        Position::new(first_of(&document, notes[100]), 9),
+    ];
+    for place in places {
+        let before = (layout.paragraphs_laid_out(), layout.items_placed());
+        let typed = edit::insert_text(layout.document(), Selection::at(place), "i");
+        apply(&mut layout, &typed);
+        assert_eq!(layout.paragraphs_laid_out(), before.0 + 1);
+        let with_its_note = 2;
+        assert!(layout.items_placed() <= before.1 + with_its_note);
+    }
+    assert_like_new(&mut layout);
 }

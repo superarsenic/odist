@@ -3,7 +3,7 @@ use crate::flow::{Content, Cursor, Key, Leaf, LineMark, Lines, Part, Unit, on_gr
 use crate::grid::Grid;
 use crate::row_group::{PlacedCell, RowContent, RowGroup, RowSizes, RowSource};
 use crate::stack::Stack;
-use scribe_core::{Id, NodeKind, TableCell};
+use scribe_core::{Id, TableCell};
 use std::ops::Range;
 
 pub(crate) struct RowPlace {
@@ -66,11 +66,9 @@ impl RowSource for Blocks {
 
 impl Blocks {
     pub(crate) fn header_rows(&self, table: Id) -> usize {
-        let is_nested = self.ancestors(table).any(|around| {
-            let node = self.node(around);
-            self.cell_frame(around).is_some()
-                || node.is_some_and(|node| node.kind == NodeKind::Footnote)
-        });
+        let mut around = self.ancestors(table);
+        let is_nested = self.note_at_foot(table).is_some()
+            || around.any(|around| self.cell_frame(around).is_some());
         match self.grid(table) {
             Some(grid) if !is_nested => grid.header_end(),
             _ => 0,

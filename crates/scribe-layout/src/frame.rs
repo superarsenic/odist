@@ -304,7 +304,7 @@ impl DocumentLayout {
     fn draw_notes_rules(&self, frame: &mut Frame, grid: &PixelGrid, palette: &Palette) {
         let color = palette.line_numbers;
         for rule in self.notes_rules() {
-            let line = Rectangle::new(0.0, 0.0, rule.width, 1.0);
+            let line = Rectangle::new(rule.left, 0.0, rule.width, 1.0);
             let area = grid.line(line, rule.top);
             if grid.shows(area) {
                 frame

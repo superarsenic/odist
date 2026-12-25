@@ -8,6 +8,13 @@ use scribe_text::{
 };
 use std::sync::Arc;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NotePlace {
+    #[default]
+    EndOfChapter,
+    FootOfPage,
+}
+
 pub(crate) const NOTES_GAP: f32 = 28.0;
 const RULE_SHARE: f32 = 0.3;
 const RULE_THICKNESS: f32 = 1.0;
@@ -97,40 +104,66 @@ pub(crate) fn write_mark(
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct NotesRule {
+    pub(crate) left: f32,
     pub(crate) top: f64,
     pub(crate) width: f32,
 }
 
 impl DocumentLayout {
+    pub fn set_note_place(&mut self, place: NotePlace) {
+        if self.note_place == place {
+            return;
+        }
+        self.note_place = place;
+        if self.sheet.paper().is_some() {
+            self.blocks.flow_in_pages(true, place);
+            self.lay_out_everything_again();
+        }
+    }
+
+    pub fn note_place(&self) -> NotePlace {
+        self.note_place
+    }
+
     pub(crate) fn notes_rules(&self) -> Vec<NotesRule> {
+        let middle = f64::from(NOTES_GAP) / 2.0;
         let rule = |top: f64| NotesRule {
+            left: 0.0,
             top,
             width: self.settings.columns.width(1) * RULE_SHARE,
         };
-        let middle = f64::from(NOTES_GAP) / 2.0;
-        if let (Some(paper), Some(flow)) = (self.sheet.paper(), self.blocks.flow()) {
+        let (Some(paper), Some(flow)) = (self.sheet.paper(), self.blocks.flow()) else {
+            let top = self.notes().and_then(|notes| self.blocks.top_of(notes));
+            let top = top.map(|top| self.sheet.top_margin() + top + middle);
+            return top.map(rule).into_iter().collect();
+        };
+        if self.note_place == NotePlace::FootOfPage {
             let tops = self.visible_pages().filter_map(|page| {
                 let top = flow.top_of_notes(page)?;
                 (top >= NOTES_GAP).then(|| paper.text_top(page) + f64::from(top) - middle)
             });
             return tops.map(rule).collect();
         }
-        let notes = self.blocks.items().children().last();
-        let notes = notes.filter(|id| {
-            let node = self.blocks.node(**id);
-            node.is_some_and(|node| node.kind == NodeKind::Notes)
+        let place = self.notes().and_then(|notes| self.start_on_paper(notes));
+        let rule = place.map(|start| NotesRule {
+            left: start.x,
+            top: start.top + middle,
+            width: start.width * RULE_SHARE,
         });
-        let top = notes.and_then(|notes| self.blocks.top_of(*notes));
-        top.map(|top| rule(self.sheet.top_margin() + top + middle))
-            .into_iter()
-            .collect()
+        rule.into_iter().collect()
+    }
+
+    fn notes(&self) -> Option<Id> {
+        let last = self.blocks.items().children().last();
+        last.copied()
+            .filter(|id| self.blocks.is_kind(*id, &NodeKind::Notes))
     }
 
     pub fn notes_rule_areas(&self) -> Vec<Rectangle> {
         let rules = self.notes_rules().into_iter();
         let seen = rules.map(|rule| {
             let top = (rule.top - self.top) as f32;
-            Rectangle::new(0.0, top, rule.width, RULE_THICKNESS)
+            Rectangle::new(rule.left, top, rule.width, RULE_THICKNESS)
         });
         seen.collect()
     }
