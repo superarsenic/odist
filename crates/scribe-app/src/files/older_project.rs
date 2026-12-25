@@ -1,10 +1,8 @@
 use super::computer::free_path;
 use super::problem::{Choice, Problem, Remedy, in_plain_words, name_of};
-use scribe_store::{ImportedProject, StoreError};
-use scribe_workspace::ProjectPath;
+use scribe_store::{ImportedProject, LaterText, StoreError};
 use std::path::{Path, PathBuf};
 
-const CURRENT_CHAPTER: &str = "state.currentChapter";
 const MOST_NAMED: usize = 12;
 
 pub fn offer_to_copy(from: &Path) -> Problem {
@@ -63,8 +61,24 @@ pub fn not_copied(from: &Path, error: &StoreError) -> Problem {
     problem
 }
 
-pub fn chapter_open_before(imported: &ImportedProject) -> Option<ProjectPath> {
-    ProjectPath::new(imported.former_state.get(CURRENT_CHAPTER)?)
+fn newer_text(later: &LaterText) -> String {
+    let name = name_of(&later.chapter);
+    let mut text =
+        format!("“{name}” holds newer text that the earlier version had not put into its folder.");
+    for (older, left_out) in &later.older_versions {
+        text += &format!(" The older text is in “{}”.", name_of(older));
+        if !left_out.is_empty() {
+            let parts: Vec<String> = left_out.iter().map(ToString::to_string).collect();
+            text += &format!(" Missing there: {}.", parts.join("; "));
+        }
+    }
+    if let Some(error) = &later.original_problem {
+        text += &format!(
+            " The chapter in the folder was left out. {}",
+            in_plain_words(error)
+        );
+    }
+    text
 }
 
 pub fn what_was_left_out(to: &Path, imported: &ImportedProject) -> Option<Problem> {
@@ -79,6 +93,22 @@ pub fn what_was_left_out(to: &Path, imported: &ImportedProject) -> Option<Proble
     for (chapter, left_out) in &imported.incomplete_chapters {
         let parts: Vec<String> = left_out.iter().map(ToString::to_string).collect();
         lines.push(format!("“{}”: {}.", name_of(chapter), parts.join("; ")));
+    }
+    for (chapter, error) in &imported.copy_problems {
+        lines.push(format!(
+            "“{}” may lack its newest text: a copy that the earlier version kept can't be read. {}",
+            name_of(chapter),
+            in_plain_words(error)
+        ));
+    }
+    for later in &imported.later_texts {
+        lines.push(newer_text(later));
+    }
+    for copy in &imported.unknown_copies {
+        lines.push(format!(
+            "The earlier version kept a copy of a chapter that is not known: “{}”.",
+            copy.display()
+        ));
     }
     for (folder, _) in &imported.unreadable_folders {
         lines.push(format!("The folder “{}” can't be read.", folder.display()));
@@ -108,8 +138,8 @@ pub fn what_was_left_out(to: &Path, imported: &ImportedProject) -> Option<Proble
     }
     let count = imported.chapters;
     let chapters = if count == 1 { "chapter" } else { "chapters" };
-    let title = format!("“{}” has {count} {chapters}, but not everything", title(to));
-    lines.push("The old project still has all of it.".into());
+    let title = format!("“{}” has {count} {chapters}. Please read this", title(to));
+    lines.push("The old project is unchanged.".into());
     Some(Problem::plain(title, lines.join("\n")))
 }
 
@@ -129,10 +159,24 @@ mod tests {
         imported.missing_chapters =
             vec![("Büch.scribe".into(), StoreError::Unreadable("x".into()))];
         imported.incomplete_chapters = vec![("Two.scribe".into(), vec![LeftOut::Characters(4)])];
+        imported.later_texts = vec![LaterText {
+            chapter: "Three.scribe".into(),
+            older_versions: vec![("Three (conflict 1).scribe".into(), Vec::new())],
+            original_problem: None,
+        }];
+        imported.copy_problems = vec![("Four.scribe".into(), StoreError::Missing)];
         imported.other_files = (0..20).map(|n| format!("{n}.png").into()).collect();
         let problem = what_was_left_out(to, &imported).unwrap();
         assert!(problem.title.contains("3 chapters"));
-        for part in ["“Büch”", "“Two”: paragraph 4", "“0.png”", "And 10 more."] {
+        for part in [
+            "“Büch”",
+            "“Two”: paragraph 4",
+            "“Three” holds newer text",
+            "The older text is in “Three (conflict 1)”",
+            "“Four” may lack its newest text",
+            "“0.png”",
+            "And 12 more.",
+        ] {
             assert!(problem.text.contains(part), "{part}: {}", problem.text);
         }
     }

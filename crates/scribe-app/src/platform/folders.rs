@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 const OWN_FOLDER: [&str; 2] = ["scribe", "rust"];
+const FORMER_COPIES: [&str; 3] = ["scribe", "scribe", "WorkingCopies"];
 const ONE_DRIVE_VARIABLES: [&str; 3] = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
 const DROPBOX_FILE: &str = "info.json";
 const MOUNT_TABLE: &str = "/proc/self/mounts";
@@ -16,13 +17,19 @@ const MOUNT_TABLE: &str = "/proc/self/mounts";
 pub trait Folders: Send + Sync {
     fn data(&self) -> PathBuf;
     fn documents(&self) -> PathBuf;
+    fn former_copies(&self) -> PathBuf;
     fn is_shared(&self, file: &Path) -> bool;
 }
 
 pub struct FoldersOfThisComputer {
     home: PathBuf,
     data: PathBuf,
+    former_copies: PathBuf,
     system: OnceLock<SystemFolders>,
+}
+
+fn joined(folder: PathBuf, name: &&str) -> PathBuf {
+    folder.join(name)
 }
 
 impl FoldersOfThisComputer {
@@ -35,9 +42,8 @@ impl FoldersOfThisComputer {
         };
         Some(Self {
             home: base.home_dir().to_owned(),
-            data: OWN_FOLDER
-                .iter()
-                .fold(data, |folder, name| folder.join(name)),
+            former_copies: FORMER_COPIES.iter().fold(data.clone(), joined),
+            data: OWN_FOLDER.iter().fold(data, joined),
             system: OnceLock::new(),
         })
     }
@@ -62,6 +68,10 @@ impl Folders for FoldersOfThisComputer {
         } else {
             self.home.clone()
         }
+    }
+
+    fn former_copies(&self) -> PathBuf {
+        self.former_copies.clone()
     }
 
     fn is_shared(&self, file: &Path) -> bool {
@@ -139,6 +149,7 @@ mod tests {
         let folders = FoldersOfThisComputer {
             home: place.clone(),
             data: place.join("data"),
+            former_copies: place.join("former"),
             system: OnceLock::new(),
         };
         assert!(folders.is_shared(&synchronised.join("a.scribe")));

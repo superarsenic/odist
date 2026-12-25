@@ -38,6 +38,10 @@ impl Folders for TestFolders {
         self.root.clone()
     }
 
+    fn former_copies(&self) -> PathBuf {
+        self.root.join("former copies")
+    }
+
     fn is_shared(&self, _: &Path) -> bool {
         self.is_shared
     }
@@ -222,9 +226,9 @@ impl Shelf {
         cx.update(|cx| use_dialogs(answers.clone(), cx));
         let fault = Fault::default();
         let computer = Arc::new(faulty_computer(folder, is_shared, fault.clone()));
-        let window = cx.open_window(size(px(800.0), px(600.0)), |_, cx| {
+        let window = cx.open_window(size(px(800.0), px(600.0)), |window, cx| {
             let fonts = Fonts::new(FontSources::Bundled);
-            let project = cx.new(|cx| Project::new(computer, fonts, cx));
+            let project = cx.new(|cx| Project::new(computer, fonts, window, cx));
             Room {
                 _changes: cx.observe(&project, |_, _, cx| cx.notify()),
                 project,
@@ -464,7 +468,7 @@ fn path_with(book: &Path, id: Id) -> PathBuf {
     paths.find(holds).unwrap_or_default()
 }
 
-fn copy_folder(from: &Path, to: &Path) {
+pub fn copy_folder(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap() {
         let entry = entry.unwrap();

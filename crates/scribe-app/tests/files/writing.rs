@@ -82,7 +82,8 @@ fn chapters_stay_open_beside_each_other_and_the_last_one_comes_back(cx: &mut Tes
     shelf.finish_and_wait();
     assert_eq!(text_in(&folder.chapter("Two")), "2: Two");
     let mut again = Shelf::new(&folder, cx);
-    again.open_book(&folder);
+    again.act(Project::open_last);
+    again.wait_for("a chapter opens", |shelf| shelf.title().is_some());
     assert_eq!(again.title().as_deref(), Some("Three"));
     again.finish_and_wait();
 }
@@ -151,8 +152,12 @@ fn projects_are_created_opened_and_remembered(cx: &mut TestAppContext) {
     shelf.will_choose(folder.book());
     shelf.act(Project::choose_folder);
     shelf.wait_for_title(Some("One"));
-    let recent = shelf.cx.read(|cx| shelf.project.read(cx).recent_projects());
-    assert_eq!(recent, [folder.book(), novel]);
+    let expected = [folder.book(), novel];
+    shelf.wait_for("both projects are known", |shelf| {
+        shelf
+            .cx
+            .read(|cx| shelf.project.read(cx).recent_projects() == expected)
+    });
     shelf.finish_and_wait();
 }
 

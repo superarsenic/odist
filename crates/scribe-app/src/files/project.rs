@@ -1,26 +1,25 @@
 use super::chapter::{Chapter, ChapterEvent, ChapterLook, Ended, SaveState};
 use super::computer::{Computer, EXTENSION, Opened, OpeningNotes, blank_document, free_chapter};
-use super::memory::Memory;
-use super::older_project::{
-    chapter_open_before, not_copied, offer_to_copy, title, what_was_left_out,
-};
+use super::mailbox::{Sender, mailbox};
+use super::older_project::{not_copied, offer_to_copy, title, what_was_left_out};
 use super::problem::{
     Problem, Remedy, in_plain_words, name_of, opening_problem, opening_text, publication_text,
     quoted,
 };
+use super::settings;
 use crate::platform::dialogs;
 use gpui::{
     App, AppContext, AsyncWindowContext, Context, Entity, EventEmitter, Focusable, SharedString,
     Subscription, Task, WeakEntity, Window,
 };
 use scribe_core::style::Styles;
-use scribe_core::{EventRef, ResolvedStyles, StyleSheet};
+use scribe_core::{EventRef, Id, ResolvedStyles, StyleSheet};
 use scribe_store::{
     DocumentStore, PROJECT_FILE_NAME, ProjectFile, RecoveredFile, Settings, SettingsKind,
-    StoreError, import_project, recover_working_copies, set_journals_aside,
+    StoreError, import_project, recover_working_copies, resolved_path, set_journals_aside,
 };
 use scribe_text::{Fonts, Typesetter};
-use scribe_workspace::{ProjectPath, chapters_in, write_sample_project};
+use scribe_workspace::{ComputerSettings, Panes, ProjectPath, chapters_in, write_sample_project};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -34,12 +33,15 @@ pub enum ProjectEvent {
     Problem(Problem),
     Message(SharedString),
     Named(PathBuf),
+    SettingsReady,
+    SettingsChanged,
     Finished,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Plan {
-    Open(PathBuf),
+    Open(PathBuf, Option<ProjectPath>),
+    OpenLast,
     Finish,
 }
 
@@ -49,6 +51,8 @@ struct OpenChapter {
 }
 
 struct Contents {
+    folder: PathBuf,
+    panes: Panes,
     styles: Arc<ResolvedStyles>,
     listed: Vec<ProjectPath>,
     problem: Option<StoreError>,
@@ -56,7 +60,12 @@ struct Contents {
 
 pub struct Project {
     computer: Arc<Computer>,
-    memory: Memory,
+    settings: Option<Arc<ComputerSettings>>,
+    recent: Vec<PathBuf>,
+    panes: Panes,
+    is_reading: bool,
+    bell: Sender<()>,
+    _listening: Task<()>,
     fonts: Fonts,
     folder: Option<PathBuf>,
     styles: Arc<ResolvedStyles>,
@@ -79,7 +88,12 @@ fn styles_in(settings: &Settings) -> StyleSheet {
     })
 }
 
-fn contents_of(folder: &Path, computer: &Computer) -> Result<Contents, StoreError> {
+fn contents_of(
+    folder: &Path,
+    computer: &Computer,
+    on_this_computer: &ComputerSettings,
+) -> Result<Contents, StoreError> {
+    let folder = &resolved_path(folder)?;
     let listed = chapters_in(folder)?;
     let settings = ProjectFile::open(
         &folder.join(PROJECT_FILE_NAME),
@@ -92,6 +106,10 @@ fn contents_of(folder: &Path, computer: &Computer) -> Result<Contents, StoreErro
     }
     let sheet = settings.as_ref().map(styles_in).unwrap_or_default();
     Ok(Contents {
+        folder: folder.clone(),
+        panes: on_this_computer
+            .view_of(folder)
+            .unwrap_or_else(|| Panes::plain(None)),
         styles: Arc::clone(sheet.resolved()),
         listed,
         problem: settings.err().filter(|error| *error != StoreError::Missing),
@@ -122,16 +140,37 @@ fn recovered_text(file: &RecoveredFile) -> String {
 }
 
 impl Project {
-    pub fn new(computer: Arc<Computer>, fonts: Fonts, cx: &mut Context<Self>) -> Self {
-        let memory = Memory::open(&computer.folders.data(), &computer.work_folder());
+    pub fn new(
+        computer: Arc<Computer>,
+        fonts: Fonts,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         cx.on_app_quit(|project, cx| {
             project.end_at_once(cx);
             async {}
         })
         .detach();
-        Self {
+        let (bell, mut rings) = mailbox();
+        let listening = cx.spawn(async move |project: WeakEntity<Self>, cx| {
+            while rings.next().await.is_some() {
+                let heard = project.update(cx, |project, cx| {
+                    project.read_recent_projects(cx);
+                    cx.emit(ProjectEvent::SettingsChanged);
+                });
+                if heard.is_err() {
+                    return;
+                }
+            }
+        });
+        let project = Self {
             computer,
-            memory,
+            settings: None,
+            recent: Vec::new(),
+            panes: Panes::plain(None),
+            is_reading: false,
+            bell,
+            _listening: listening,
             fonts,
             folder: None,
             styles: Arc::clone(StyleSheet::default().resolved()),
@@ -139,7 +178,63 @@ impl Project {
             open: Vec::new(),
             current: None,
             plan: None,
-        }
+        };
+        project.open_settings(window, cx);
+        project
+    }
+
+    fn open_settings(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let (computer, bell) = (self.computer.clone(), self.bell.clone());
+        let opening = cx.background_spawn(async move {
+            let (settings, notice) = settings::open(&computer, move || bell.send(()));
+            let recent = settings.recent_projects();
+            (settings, notice, recent)
+        });
+        cx.spawn_in(window, async move |project, cx| {
+            let (settings, notice, recent) = opening.await;
+            let kept = settings.clone();
+            let used = project.update_in(cx, |project, window, cx| {
+                project.settings = Some(settings);
+                project.recent = recent;
+                if let Some(notice) = notice {
+                    let problem = Problem::plain("Preferences", notice.to_string());
+                    cx.emit(ProjectEvent::Problem(problem));
+                }
+                cx.emit(ProjectEvent::SettingsReady);
+                project.go_on(window, cx);
+                cx.notify();
+            });
+            if used.is_err() {
+                cx.background_spawn(async move { settings::close(kept) })
+                    .await;
+            }
+        })
+        .detach();
+    }
+
+    fn read_recent_projects(&self, cx: &mut Context<Self>) {
+        let Some(settings) = self.settings.clone() else {
+            return;
+        };
+        let reading = cx.background_spawn(async move { settings.recent_projects() });
+        cx.spawn(async move |project, cx| {
+            let recent = reading.await;
+            let _ = project.update(cx, |project, cx| {
+                if project.recent != recent {
+                    project.recent = recent;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub fn settings(&self) -> Option<&ComputerSettings> {
+        self.settings.as_deref()
+    }
+
+    pub fn is_busy(&self) -> bool {
+        self.settings.is_none() || self.plan.is_some() || self.is_reading
     }
 
     pub fn recover(&self, cx: &mut Context<Self>) {
@@ -160,8 +255,8 @@ impl Project {
         self.folder.as_deref()
     }
 
-    pub fn recent_projects(&self) -> Vec<PathBuf> {
-        self.memory.recent_projects()
+    pub fn recent_projects(&self) -> &[PathBuf] {
+        &self.recent
     }
 
     pub fn current(&self) -> Option<&Entity<Chapter>> {
@@ -218,15 +313,16 @@ impl Project {
         let Some(folder) = file.parent().map(Path::to_owned) else {
             return;
         };
-        if let Some(chapter) = ProjectPath::of(&folder, &file) {
-            self.memory.remember_project(&folder);
-            self.memory.remember_chapter(&folder, &chapter);
-        }
-        self.open_folder(folder, window, cx);
+        let chapter = ProjectPath::of(&folder, &file);
+        self.follow(Plan::Open(folder, chapter), window, cx);
     }
 
     pub fn open_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        self.follow(Plan::Open(folder), window, cx);
+        self.follow(Plan::Open(folder, None), window, cx);
+    }
+
+    pub fn open_last(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow(Plan::OpenLast, window, cx);
     }
 
     pub fn finish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -242,7 +338,7 @@ impl Project {
     }
 
     fn go_on(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.plan.is_none() {
+        if self.plan.is_none() || self.settings.is_none() {
             return;
         }
         if let Some(open) = self.open.last() {
@@ -252,29 +348,63 @@ impl Project {
         }
         match self.plan.take() {
             Some(Plan::Finish) => {
-                self.memory.close();
-                cx.emit(ProjectEvent::Finished);
+                self.close_settings(cx);
             }
-            Some(Plan::Open(folder)) => self.show_folder(folder, window, cx),
+            Some(Plan::Open(folder, chapter)) => self.show_folder(folder, chapter, window, cx),
+            Some(Plan::OpenLast) => {
+                if let Some(folder) = self.recent.first().cloned() {
+                    self.show_folder(folder, None, window, cx);
+                }
+                cx.notify();
+            }
             None => {}
         }
     }
 
-    fn show_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+    fn close_settings(&mut self, cx: &mut Context<Self>) {
+        let settings = self.settings.take();
+        let closing = cx.background_spawn(async move {
+            if let Some(settings) = settings {
+                settings::close(settings);
+            }
+        });
+        cx.spawn(async move |project, cx| {
+            closing.await;
+            let _ = project.update(cx, |_, cx| cx.emit(ProjectEvent::Finished));
+        })
+        .detach();
+    }
+
+    fn show_folder(
+        &mut self,
+        folder: PathBuf,
+        wanted: Option<ProjectPath>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let computer = self.computer.clone();
         let reading = folder.clone();
-        let reading = cx.background_spawn(async move { contents_of(&reading, &computer) });
+        let Some(settings) = self.settings.clone() else {
+            return;
+        };
+        self.is_reading = true;
+        let reading =
+            cx.background_spawn(async move { contents_of(&reading, &computer, &settings) });
         cx.spawn_in(window, async move |project, cx| {
             let contents = reading.await;
-            let _ = project.update_in(cx, |project, window, cx| match contents {
-                Ok(contents) => project.enter(folder, contents, window, cx),
-                Err(StoreError::OlderFormat(_)) => {
-                    cx.emit(ProjectEvent::Problem(offer_to_copy(&folder)));
-                }
-                Err(error) => {
-                    let title = format!("The project “{}” can't be opened", title(&folder));
-                    let problem = Problem::plain(title, in_plain_words(&error));
-                    cx.emit(ProjectEvent::Problem(problem));
+            let _ = project.update_in(cx, |project, window, cx| {
+                project.is_reading = false;
+                cx.notify();
+                match contents {
+                    Ok(contents) => project.enter(contents, wanted, window, cx),
+                    Err(StoreError::OlderFormat(_)) => {
+                        cx.emit(ProjectEvent::Problem(offer_to_copy(&folder)));
+                    }
+                    Err(error) => {
+                        let title = format!("The project “{}” can't be opened", title(&folder));
+                        let problem = Problem::plain(title, in_plain_words(&error));
+                        cx.emit(ProjectEvent::Problem(problem));
+                    }
                 }
             });
         })
@@ -283,12 +413,17 @@ impl Project {
 
     fn enter(
         &mut self,
-        folder: PathBuf,
         contents: Contents,
+        wanted: Option<ProjectPath>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.memory.remember_project(&folder);
+        let folder = contents.folder;
+        if let Some(settings) = &self.settings {
+            settings.remember_project(&folder);
+        }
+        self.read_recent_projects(cx);
+        self.panes = contents.panes;
         self.styles = contents.styles;
         self.listed = contents.listed;
         if let Some(error) = contents.problem {
@@ -299,8 +434,8 @@ impl Project {
             );
             cx.emit(ProjectEvent::Problem(Problem::plain(title, text)));
         }
-        let remembered = self.memory.open_chapter(&folder);
-        let chapter = remembered
+        let chapter = wanted
+            .or_else(|| self.panes.active_chapter().cloned())
             .filter(|chapter| self.listed.contains(chapter))
             .or_else(|| self.listed.first().cloned());
         self.folder = Some(folder);
@@ -396,10 +531,12 @@ impl Project {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<Entity<Chapter>, StoreError> {
+        let settings = self.settings.as_ref();
+        let author = settings.map_or_else(Id::generate, |settings| settings.author_id());
         let look = ChapterLook {
             styles: self.styles.clone(),
             typesetter: Typesetter::new(self.fonts.clone()),
-            author: self.memory.author(),
+            author,
         };
         let chapter = Chapter::open(path, store, look, self.computer.clone(), window, cx)?;
         let events = [
@@ -431,11 +568,17 @@ impl Project {
             window.focus(&focus, cx);
         }
         self.current = chapter;
-        let place = self.current_place(cx);
-        if let Some((folder, place)) = self.folder.as_deref().zip(place) {
-            self.memory.remember_chapter(folder, &place);
+        if let Some(place) = self.current_place(cx) {
+            self.panes.show(place);
+            self.keep_view();
         }
         cx.notify();
+    }
+
+    fn keep_view(&self) {
+        if let Some((folder, settings)) = self.folder.as_deref().zip(self.settings.as_ref()) {
+            settings.keep_view(folder, &self.panes);
+        }
     }
 
     pub fn step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -527,8 +670,17 @@ impl Project {
             let neighbour = self.neighbour_of(chapter.read(cx).path(), cx);
             let is_leaving = self.plan.is_some();
             self.current = None;
-            if let Some(neighbour) = neighbour.filter(|_| !is_leaving) {
-                self.show(Some(neighbour), window, cx);
+            if !is_leaving {
+                let next = neighbour
+                    .as_ref()
+                    .and_then(|next| self.place_of(next.read(cx).path()));
+                if let Some(closed) = self.place_of(chapter.read(cx).path()) {
+                    self.panes.close_chapter(&closed, next);
+                    self.keep_view();
+                }
+                if neighbour.is_some() {
+                    self.show(neighbour, window, cx);
+                }
             }
         }
         cx.notify();
@@ -563,18 +715,21 @@ impl Project {
 
     fn import(&mut self, from: PathBuf, to: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let work_folder = self.computer.work_folder();
+        let former_copies = self.computer.folders.former_copies();
         cx.emit(ProjectEvent::Message("Copying the project…".into()));
         let (source, target) = (from.clone(), to.clone());
-        let importing =
-            cx.background_spawn(async move { import_project(&source, &target, &work_folder) });
+        let settings = self.settings.clone();
+        let importing = cx.background_spawn(async move {
+            let imported = import_project(&source, &target, &work_folder, Some(&former_copies))?;
+            if let (Some(settings), Ok(target)) = (settings, resolved_path(&target)) {
+                settings.take_over_former_view(&target, &imported.former_state);
+            }
+            Ok::<_, StoreError>(imported)
+        });
         cx.spawn_in(window, async move |project, cx| {
             let imported = importing.await;
             let _ = project.update_in(cx, |project, window, cx| match imported {
                 Ok(imported) => {
-                    project.memory.remember_project(&to);
-                    if let Some(chapter) = chapter_open_before(&imported) {
-                        project.memory.remember_chapter(&to, &chapter);
-                    }
                     if let Some(problem) = what_was_left_out(&to, &imported) {
                         cx.emit(ProjectEvent::Problem(problem));
                     }
@@ -818,7 +973,9 @@ impl Project {
             open.chapter
                 .update(cx, |chapter, cx| chapter.end_at_once(cx));
         }
-        self.memory.close();
+        if let Some(settings) = self.settings.take() {
+            settings::close(settings);
+        }
     }
 }
 

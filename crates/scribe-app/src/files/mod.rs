@@ -1,11 +1,11 @@
 mod chapter;
 mod computer;
 mod mailbox;
-mod memory;
 mod older_project;
 mod problem;
 mod project;
 mod saver;
+mod settings;
 
 pub use chapter::{Chapter, ChapterEvent, SaveState};
 pub use computer::Computer;
