@@ -10,6 +10,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+pub const PROJECT_FILE_NAME: &str = "project.scribe-project";
+
 const PENDING_SUFFIX: &str = ".settings";
 const LAST_GOOD_SUFFIX: &str = ".last-good";
 const PREVIOUS_SUFFIX: &str = ".previous";

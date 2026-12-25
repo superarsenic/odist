@@ -1,10 +1,10 @@
 use crate::StoreError;
 use crate::files::with_suffix;
+use crate::project_file::PROJECT_FILE_NAME;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub(super) const PROJECT_FILE: &str = "project.scribe-project";
 const DOCUMENT_EXTENSION: &str = "scribe";
 const SIDECARS: [&str; 3] = ["-wal", "-shm", "-journal"];
 
@@ -64,7 +64,7 @@ impl FormerFolder {
             } else if kind.is_dir() {
                 self.folders.push(path.clone());
                 inside.push(path);
-            } else if path == Path::new(PROJECT_FILE) {
+            } else if path == Path::new(PROJECT_FILE_NAME) {
                 self.has_project_file = true;
             } else if kind.is_file() && is_chapter(&path) {
                 self.chapters.push(path);
@@ -76,7 +76,9 @@ impl FormerFolder {
     }
 
     fn forget_sidecars(&mut self) {
-        let project = self.has_project_file.then(|| PathBuf::from(PROJECT_FILE));
+        let project = self
+            .has_project_file
+            .then(|| PathBuf::from(PROJECT_FILE_NAME));
         let ours = self.chapters.iter().chain(&project);
         let sidecars: std::collections::HashSet<PathBuf> = ours
             .flat_map(|path| SIDECARS.map(|suffix| with_suffix(path, suffix)))

@@ -1,4 +1,4 @@
-use super::project_folder::{FormerFolder, PROJECT_FILE};
+use super::project_folder::FormerFolder;
 use super::reading::read_settings;
 use super::settings::{ConvertedSettings, converted};
 use super::{
@@ -8,7 +8,7 @@ use crate::StoreError;
 use crate::claim::Claim;
 use crate::document_store::DocumentStore;
 use crate::files;
-use crate::project_file::ProjectFile;
+use crate::project_file::{PROJECT_FILE_NAME, ProjectFile};
 use crate::project_text::{ProjectText, SettingsKind};
 use crate::schema::{SCHEMA_VERSION, numbers_in_header};
 use crate::working_copy::resolved_path;
@@ -142,7 +142,7 @@ impl Import<'_> {
     }
 
     fn former_settings(&self) -> Result<ConvertedSettings, StoreError> {
-        let path = self.from.join(PROJECT_FILE);
+        let path = self.from.join(PROJECT_FILE_NAME);
         match ProjectText::parse(&fs::read(&path)?, SettingsKind::Project) {
             Err(StoreError::OlderFormat(_)) => {
                 let (settings, left_out) = read_with(&path, self.work_folder, read_settings)?;
@@ -173,7 +173,7 @@ impl Import<'_> {
         self.done.left_out_settings = found.left_out;
         self.done.former_state = found.state;
         let text = ProjectText::with(&found.settings, SettingsKind::Project)?;
-        files::write_and_sync(&self.draft.join(PROJECT_FILE), &text.to_bytes()?)?;
+        files::write_and_sync(&self.draft.join(PROJECT_FILE_NAME), &text.to_bytes()?)?;
         Ok(())
     }
 }
@@ -221,6 +221,11 @@ pub fn import_project(
     }
     files::flush_folder(&import.draft)?;
     guard.place(to)?;
-    ProjectFile::placed(&to.join(PROJECT_FILE), work_folder, SettingsKind::Project).ok();
+    ProjectFile::placed(
+        &to.join(PROJECT_FILE_NAME),
+        work_folder,
+        SettingsKind::Project,
+    )
+    .ok();
     Ok(import.done)
 }

@@ -37,7 +37,9 @@ pub use error::StoreError;
 pub use import::{
     FormerImport, ImportedProject, LeftOut, import_document, import_project, read_former_document,
 };
-pub use project_file::{ProjectFile, last_good_settings, restore_last_good, set_settings_aside};
+pub use project_file::{
+    PROJECT_FILE_NAME, ProjectFile, last_good_settings, restore_last_good, set_settings_aside,
+};
 pub use project_folder::{EntryKind, FolderEntry, entries_of, move_document};
 pub use project_store::{ProjectPace, ProjectStatus, ProjectStore};
 pub use project_text::{PROJECT_VERSION, SettingChanges, Settings, SettingsKind};
