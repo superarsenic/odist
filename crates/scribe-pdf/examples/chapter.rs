@@ -123,6 +123,7 @@ fn nodes() -> Result<Vec<Node>, Box<dyn Error>> {
     let mut nodes = vec![
         plain("Pictures and signs").styled(StyleRef::Heading(1)),
         plain("Signs in the text: ◦ ✓ ★ ☐ ☑ → ⇒ ♠ ♥ and 😀."),
+        plain("Mathematics: a → b ⇒ c ≤ d ≠ e, ∑ ∞ ∈ ⟨x⟩ ∀ε ∂f ∫ √2 ⇔ ↦ ⊆ ∅."),
         item("A bullet", "bullet", 0, false),
         item("A bullet below it", "bullet", 1, false),
         item("Another below that", "bullet", 2, false),

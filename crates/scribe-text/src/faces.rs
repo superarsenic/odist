@@ -89,9 +89,9 @@ impl FaceRequest {
         emoji
             .into_iter()
             .filter(|_| self.emoji)
+            .chain(fallback)
             .chain([wanted])
             .chain(BUNDLED_FAMILIES.map(FontFamilyName::named))
-            .chain(fallback)
             .collect()
     }
 }
@@ -148,14 +148,18 @@ impl Faces {
     }
 
     pub(crate) fn metrics(&mut self, request: &FaceRequest) -> FaceMetrics {
-        if let Some(metrics) = self.metrics.get(request) {
+        let own = FaceRequest {
+            fallback: None,
+            ..request.clone()
+        };
+        if let Some(metrics) = self.metrics.get(&own) {
             return *metrics;
         }
-        let layout = self.probe(request, ShapingChoice::plain(PROBE_SIZE), PROBE_TEXT);
+        let layout = self.probe(&own, ShapingChoice::plain(PROBE_SIZE), PROBE_TEXT);
         let metrics = first_run(&layout).map_or(FaceMetrics::UNAVAILABLE, |run| {
             measured(&run, self.font_data(&run).key)
         });
-        self.metrics.insert(request.clone(), metrics);
+        self.metrics.insert(own, metrics);
         metrics
     }
 
