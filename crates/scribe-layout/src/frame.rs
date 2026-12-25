@@ -8,10 +8,13 @@ use crate::turned::TurnedText;
 use crate::view::CARET_WIDTH;
 use crate::written::PaintChoice;
 use scribe_core::{CharOffset, Id, Position, Selection};
-use scribe_scene::{Color, Fill, Frame, Layer, LinePattern, PatternedLine, Point, Rectangle, Turn};
+use scribe_scene::{
+    Bitmap, Color, Fill, Frame, Layer, LinePattern, PatternedLine, Point, Rectangle, Turn,
+};
 use scribe_text::{Paint, ParagraphLayout};
 use std::cmp::Ordering;
 use std::ops::Range;
+use std::sync::Arc;
 
 const BLOCK_CARET_OPACITY: f32 = 0.45;
 const EMPTY_BLOCK_CARET: f32 = 0.5;
@@ -34,6 +37,16 @@ pub struct Caret {
     pub position: Position,
     pub shape: CaretShape,
 }
+
+#[derive(Clone, Debug, Default)]
+pub enum PictureState {
+    #[default]
+    Loading,
+    Missing,
+    Ready(Arc<Bitmap>),
+}
+
+pub type PictureOf<'a> = &'a dyn Fn(&str) -> PictureState;
 
 pub type MatchesIn<'a> = &'a dyn Fn(Id) -> Vec<Range<CharOffset>>;
 
@@ -108,6 +121,10 @@ impl PixelGrid {
         (f64::from(length) * self.scale).round()
     }
 
+    pub(crate) fn thickness(&self, length: f32) -> f32 {
+        (self.whole(length).max(1.0) / self.scale) as f32
+    }
+
     pub(crate) fn area(&self, area: Rectangle, text_top: f64) -> Rectangle {
         let (left, right) = (self.column(area.x), self.column(area.right()));
         let top = self.y(text_top + f64::from(area.y));
@@ -139,6 +156,15 @@ impl PixelGrid {
 
 impl DocumentLayout {
     pub fn frame(&self, request: &FrameRequest<'_>) -> Frame {
+        self.frame_with_pictures(request, &|_| PictureState::Loading)
+    }
+
+    pub fn frame_with_pictures(
+        &self,
+        request: &FrameRequest<'_>,
+        picture_of: PictureOf<'_>,
+    ) -> Frame {
+        let pictures = (request.palette, picture_of);
         let mut frame = Frame::new(request.scale);
         let scale = f64::from(request.scale);
         let grid = PixelGrid {
@@ -182,6 +208,14 @@ impl DocumentLayout {
                 Layer::RepeatedRows,
                 shown,
             );
+            self.draw_pictures(&mut frame, &grid, pictures, (Layer::RepeatedRows, shown));
+            write_block_label(
+                &mut frame,
+                &grid,
+                request.palette,
+                Layer::RepeatedRows,
+                shown,
+            );
         }
         let visible = self.shown(&things.own.pieces);
         for shown in &visible {
@@ -189,11 +223,14 @@ impl DocumentLayout {
             let look = (request.palette, &backdrop);
             write_text(&mut frame, &grid, look, Layer::Text, shown);
             write_marker(&mut frame, &grid, backdrop.plain().text, Layer::Text, shown);
+            self.draw_pictures(&mut frame, &grid, pictures, (Layer::Text, shown));
+            write_block_label(&mut frame, &grid, request.palette, Layer::Text, shown);
         }
         if self.composition.is_none() {
             self.mark_matches(&mut frame, &grid, request, &visible);
             self.mark_selection(&mut frame, &grid, request, (&things.own, &visible));
         }
+        self.mark_pictures(&mut frame, &grid, request, (&things.own, &visible));
         self.mark_composition(&mut frame, &grid, request.palette, &visible);
         self.draw_caret(&mut frame, &grid, request, &visible);
         frame
@@ -456,6 +493,9 @@ impl DocumentLayout {
         let (Some(shown), Some(place)) = (shown, self.caret_in_text(caret.position)) else {
             return;
         };
+        if shown.written.is_picture() {
+            return;
+        }
         let x = place.x;
         let color = request.palette.caret;
         let fill = match caret.shape {
@@ -602,7 +642,7 @@ fn write_marker(frame: &mut Frame, grid: &PixelGrid, color: Color, layer: Layer,
         Sign::Label(label) => write(frame, label, area.x, area.y),
         Sign::TaskBox { line, tick } => {
             let outline = grid.area(area, shown.text_top);
-            let line = (grid.whole(*line).max(1.0) / grid.scale) as f32;
+            let line = grid.thickness(*line);
             let edges = outline_of(outline, line);
             let fills = edges.map(|area| Fill { area, color });
             frame.layer_mut(Layer::Borders).fills.extend(fills);
@@ -614,7 +654,21 @@ fn write_marker(frame: &mut Frame, grid: &PixelGrid, color: Color, layer: Layer,
     }
 }
 
-fn outline_of(area: Rectangle, line: f32) -> [Rectangle; 4] {
+fn write_block_label(
+    frame: &mut Frame,
+    grid: &PixelGrid,
+    palette: &Palette,
+    layer: Layer,
+    shown: &Shown,
+) {
+    if let Some(label) = shown.written.label() {
+        let start = shown.place(Rectangle::default());
+        let at = (start.x, shown.text_top + f64::from(start.y));
+        write_label(frame, grid, layer, label, at, palette.line_numbers);
+    }
+}
+
+pub(crate) fn outline_of(area: Rectangle, line: f32) -> [Rectangle; 4] {
     let between = area.height - 2.0 * line;
     [
         Rectangle::new(area.x, area.y, area.width, line),
@@ -624,7 +678,7 @@ fn outline_of(area: Rectangle, line: f32) -> [Rectangle; 4] {
     ]
 }
 
-fn write_label(
+pub(crate) fn write_label(
     frame: &mut Frame,
     grid: &PixelGrid,
     layer: Layer,

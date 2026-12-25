@@ -40,6 +40,7 @@ impl Area {
                 width,
                 text: emphasized(&boxed, self.emphasis),
                 turned: None,
+                tallest_picture: None,
             },
             boxed,
             emphasis: self.emphasis,

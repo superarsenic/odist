@@ -1,5 +1,6 @@
 use crate::blocks::Blocks;
 use crate::grid::share_above;
+use crate::picture::{Picture, is_picture, line_of_body_text, tallest_in_text};
 use crate::units::layout_units;
 use crate::written::{Room, Source, WrittenParagraph, text_look};
 use scribe_core::{
@@ -90,21 +91,16 @@ pub(crate) fn write_turned(
     sources: &[Source<'_>],
     (room, turning): (&Room, &Turning),
 ) -> Vec<WrittenParagraph> {
-    let mut write_all = |length: f32| -> Vec<WrittenParagraph> {
-        let room = Room {
-            width: length,
-            ..room.clone()
-        };
-        let written = sources
-            .iter()
-            .map(|source| WrittenParagraph::new(typesetter, styles, source.clone(), &room));
-        written.collect()
-    };
+    let spaces: Vec<(f32, f32)> = spaces_around(styles, sources, room);
+    let mut write_all =
+        |length: f32| write_lines(typesetter, styles, sources, (room, length), &spaces);
     let unwrapped = write_all(UNWRAPPED);
-    let needed = unwrapped.iter().map(WrittenParagraph::unwrapped_width);
+    let needed = std::iter::zip(sources, &unwrapped).map(|(source, written)| {
+        Picture::of(source.node)
+            .map_or_else(|| written.unwrapped_width(), |picture| picture.pixels.width)
+    });
     let needed = needed.fold(SHORTEST_LINE, f32::max) + LINE_SLACK;
     let longest = needed.min(turning.longest);
-    let spaces: Vec<(f32, f32)> = spaces_around(styles, sources, room);
     let mut length = turning
         .chosen_length
         .map_or(longest, |chosen| chosen.min(longest));
@@ -147,6 +143,61 @@ pub(crate) fn write_turned(
         }
         return written;
     }
+}
+
+fn write_lines(
+    typesetter: &mut Typesetter,
+    styles: &ResolvedStyles,
+    sources: &[Source<'_>],
+    (around, length): (&Room, f32),
+    spaces: &[(f32, f32)],
+) -> Vec<WrittenParagraph> {
+    let mut room = Room {
+        width: length,
+        ..around.clone()
+    };
+    let shortest = line_of_body_text(styles);
+    let in_text = Room {
+        tallest_picture: Some(tallest_in_text(styles, around.width)),
+        ..room.clone()
+    };
+    room.tallest_picture = Some(shortest);
+    let mut write = |source: &Source<'_>, room: &Room| {
+        WrittenParagraph::new(typesetter, styles, source.clone(), room)
+    };
+    let mut written: Vec<WrittenParagraph> = sources
+        .iter()
+        .map(|source| {
+            write(
+                source,
+                if is_picture(source.node) {
+                    &room
+                } else {
+                    &in_text
+                },
+            )
+        })
+        .collect();
+    let pictures = written.iter().filter(|text| text.is_picture()).count();
+    if pictures == 0 {
+        return written;
+    }
+    let taken = std::iter::zip(&written, spaces).map(|(text, (before, after))| {
+        let height = if text.is_picture() {
+            0.0
+        } else {
+            text.layout().height()
+        };
+        before + height + after
+    });
+    let left_over = around.width - taken.sum::<f32>();
+    room.tallest_picture = Some((left_over / pictures as f32).max(shortest));
+    for (text, source) in written.iter_mut().zip(sources) {
+        if text.is_picture() {
+            *text = write(source, &room);
+        }
+    }
+    written
 }
 
 fn spaces_around(styles: &ResolvedStyles, sources: &[Source<'_>], room: &Room) -> Vec<(f32, f32)> {

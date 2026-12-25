@@ -1,16 +1,19 @@
+use crate::custom_block::custom_block_label;
 use crate::markers::Marker;
+use crate::picture::{Picture, PictureInText, Size};
 use crate::turned::{TurnedText, Turning};
 use crate::units::layout_units;
 use scribe_core::style::{LineSpacingRule, ParagraphLook};
 use scribe_core::{
-    Alignment, CharOffset, ColorChoice, Look, Marks, Node, ResolvedStyles, StyleRef,
+    Alignment, CharOffset, ColorChoice, InlineObject, Look, Marks, Node, ResolvedStyles, StyleRef,
 };
 use scribe_scene::{Point, Rectangle};
 use scribe_text::{
-    LayoutStyle, LineSpacing, LineSpacingMode, ParagraphLayout, SpanStyle, StyledSpan,
+    LayoutStyle, LineSpacing, LineSpacingMode, ObjectBox, ParagraphLayout, SpanStyle, StyledSpan,
     TextAlignment, Typesetter,
 };
 use std::borrow::Cow;
+use std::ops::Range;
 use std::sync::Arc;
 
 const TENTHS_OF_A_POINT: f64 = 10.0;
@@ -48,6 +51,7 @@ pub(crate) struct Room {
     pub(crate) width: f32,
     pub(crate) text: Arc<Marks>,
     pub(crate) turned: Option<Turning>,
+    pub(crate) tallest_picture: Option<f32>,
 }
 
 impl Room {
@@ -55,6 +59,7 @@ impl Room {
         let shape = |marks: &Marks| (marks.look, marks.size_tenths);
         self.width == other.width
             && self.turned == other.turned
+            && self.tallest_picture == other.tallest_picture
             && (Arc::ptr_eq(&self.text, &other.text)
                 || (shape(&self.text) == shape(&other.text) && self.text.font == other.text.font))
     }
@@ -90,6 +95,52 @@ pub(crate) struct Source<'a> {
     pub(crate) with_other_number: Option<Arc<WrittenParagraph>>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum ObjectKind {
+    Picture(Arc<str>),
+    Unknown,
+}
+
+impl ObjectKind {
+    pub(crate) fn asset(&self) -> Option<&Arc<str>> {
+        match self {
+            Self::Picture(asset) => Some(asset),
+            Self::Unknown => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct WrittenObject {
+    pub(crate) offset: CharOffset,
+    pub(crate) line: usize,
+    pub(crate) area: Rectangle,
+    pub(crate) kind: ObjectKind,
+}
+
+impl WrittenObject {
+    fn on_its_own_line(
+        picture: Picture,
+        size: Size,
+        look: &ParagraphLook,
+        layout: &ParagraphLayout,
+    ) -> Self {
+        let spare = (layout.max_width().unwrap_or(size.width) - size.width).max(0.0);
+        let is_at_the_right = (look.alignment == Alignment::End) != layout.is_right_to_left();
+        let left = match look.alignment {
+            Alignment::Center => spare / 2.0,
+            _ if is_at_the_right => spare,
+            _ => 0.0,
+        };
+        Self {
+            offset: CharOffset(0),
+            line: 0,
+            kind: ObjectKind::Picture(picture.asset),
+            area: Rectangle::new(left, 0.0, size.width, size.height),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct WrittenParagraph {
     layout: Arc<ParagraphLayout>,
@@ -98,6 +149,9 @@ pub struct WrittenParagraph {
     turned: Option<TurnedText>,
     insertion: Option<Insertion>,
     paints: Vec<PaintChoice>,
+    objects: Vec<WrittenObject>,
+    is_picture: bool,
+    label: Option<Arc<ParagraphLayout>>,
 }
 
 impl WrittenParagraph {
@@ -116,6 +170,13 @@ impl WrittenParagraph {
         let look = &*text_look(styles, styles.paragraph_of(node), &room.text);
         let column = Column::of(styles, look, node, room);
         let style = layout_style(look, &column);
+        if let Some(picture) = Picture::of(node) {
+            return Self::of_picture(typesetter, picture, (look, style), (&column, room));
+        }
+        let may_be_labelled = node.list().is_none() && room.turned.is_none() && insertion.is_none();
+        if let Some(label) = custom_block_label(node).filter(|_| may_be_labelled) {
+            return Self::of_custom_block(typesetter, &label, style, &column);
+        }
         let item = node.list().filter(|_| room.turned.is_none());
         let marker_beside = |layout: &ParagraphLayout, typesetter: &mut Typesetter| {
             item.and_then(|item| Marker::beside(layout, typesetter, &style, (item, number)))
@@ -128,10 +189,24 @@ impl WrittenParagraph {
                 turned: None,
                 insertion: None,
                 paints: written.paints.clone(),
+                objects: written.objects.clone(),
+                is_picture: false,
+                label: None,
             };
         }
         let mut paints = Vec::new();
-        let spans = styled_spans(styles, node, insertion.as_ref(), &mut paints);
+        let mut kinds = Vec::new();
+        let objects = ObjectRoom {
+            text_size: style.size,
+            available: column.width,
+            tallest: room.tallest_picture,
+        };
+        let spans = styled_spans(
+            (styles, &objects),
+            node,
+            insertion.as_ref(),
+            (&mut paints, &mut kinds),
+        );
         let layout = typesetter.lay_out(
             &shown_text(node, insertion.as_ref()),
             &style,
@@ -145,13 +220,93 @@ impl WrittenParagraph {
         };
         let marker = marker_beside(&layout, typesetter);
         Self {
+            objects: placed_objects(&layout, &kinds),
             layout: Arc::new(layout),
             left,
             marker,
             turned: None,
             insertion,
             paints,
+            is_picture: false,
+            label: None,
         }
+    }
+
+    fn of_picture(
+        typesetter: &mut Typesetter,
+        picture: Picture,
+        (look, style): (&ParagraphLook, LayoutStyle),
+        (column, room): (&Column, &Room),
+    ) -> Self {
+        let size = picture.size(column.width, room.tallest_picture);
+        let style = LayoutStyle {
+            line_spacing: LineSpacing {
+                mode: LineSpacingMode::Exactly,
+                value: size.height,
+            },
+            first_line_indent: 0.0,
+            ..style
+        };
+        let layout = typesetter.lay_out("", &style, &[], Some(column.width));
+        Self {
+            objects: vec![WrittenObject::on_its_own_line(picture, size, look, &layout)],
+            is_picture: true,
+            left: column.start,
+            layout: Arc::new(layout),
+            marker: None,
+            turned: None,
+            insertion: None,
+            paints: Vec::new(),
+            label: None,
+        }
+    }
+
+    fn of_custom_block(
+        typesetter: &mut Typesetter,
+        text: &str,
+        style: LayoutStyle,
+        column: &Column,
+    ) -> Self {
+        let label = typesetter.lay_out(text, &style, &[], Some(column.width));
+        let style = if label.lines().len() > 1 {
+            LayoutStyle {
+                line_spacing: LineSpacing {
+                    mode: LineSpacingMode::Exactly,
+                    value: label.height(),
+                },
+                ..style
+            }
+        } else {
+            style
+        };
+        Self {
+            layout: Arc::new(typesetter.lay_out("", &style, &[], Some(column.width))),
+            left: column.start,
+            marker: None,
+            turned: None,
+            insertion: None,
+            paints: Vec::new(),
+            objects: Vec::new(),
+            is_picture: false,
+            label: Some(Arc::new(label)),
+        }
+    }
+
+    pub(crate) fn is_picture(&self) -> bool {
+        self.is_picture
+    }
+
+    pub(crate) fn label(&self) -> Option<&ParagraphLayout> {
+        self.label.as_deref()
+    }
+
+    pub(crate) fn objects(&self) -> &[WrittenObject] {
+        &self.objects
+    }
+
+    pub(crate) fn object_at(&self, offset: CharOffset) -> Option<&WrittenObject> {
+        let shown = self.shown_offset(offset);
+        self.objects.iter().find(|object| object.offset == shown)
     }
 
     pub fn layout(&self) -> &ParagraphLayout {
@@ -237,6 +392,8 @@ pub(crate) struct Shape {
     pub(crate) lines: usize,
     pub(crate) line_height: f32,
     pub(crate) turned_length: Option<f32>,
+    pub(crate) has_caption: bool,
+    pub(crate) is_below_picture: bool,
 }
 
 impl Shape {
@@ -248,26 +405,37 @@ impl Shape {
     ) -> Self {
         let look = &*text_look(styles, Cow::Borrowed(look), &room.text);
         let size = layout_units(look.font_size);
-        let written = node.text_length() as f32 * size * AVERAGE_ADVANCE;
+        let picture = Picture::of(node);
+        let written = picture.as_ref().map_or_else(
+            || node.text_length() as f32 * size * AVERAGE_ADVANCE,
+            |picture| picture.pixels.width,
+        );
         if let Some(turning) = &room.turned {
             return Self {
                 lines: 1,
-                line_height: line_spacing(look).line_height(size * NATURAL_LINE),
+                line_height: estimated_line_height(look, size),
                 turned_length: Some(turning.estimated_length(written, size)),
                 ..Self::default()
             };
         }
+        let width = Column::of(styles, look, node, room).width;
+        let (lines, line_height) = match picture {
+            Some(picture) => (1, picture.size(width, room.tallest_picture).height),
+            None => (
+                (written / width).ceil().max(1.0) as usize,
+                estimated_line_height(look, size),
+            ),
+        };
         Self {
             starts_page: look.starts_page,
             keeps_with_next: look.keep_with_next,
-            is_caption: styles.built_in_base(styles.displayed(node.style)) == StyleRef::Caption,
+            is_caption: is_caption(styles, node),
             space_before: layout_units(look.space_before),
             space_after: layout_units(look.space_after),
-            lines: (written / Column::of(styles, look, node, room).width)
-                .ceil()
-                .max(1.0) as usize,
-            line_height: line_spacing(look).line_height(size * NATURAL_LINE),
+            lines,
+            line_height,
             turned_length: None,
+            ..Self::default()
         }
     }
 
@@ -278,6 +446,14 @@ impl Shape {
     pub(crate) fn height_with(&self, text: f32) -> f32 {
         self.space_before + text + self.space_after
     }
+}
+
+pub(crate) fn is_caption(styles: &ResolvedStyles, node: &Node) -> bool {
+    styles.built_in_base(styles.displayed(node.style)) == StyleRef::Caption
+}
+
+pub(crate) fn estimated_line_height(look: &ParagraphLook, size: f32) -> f32 {
+    line_spacing(look).line_height(size * NATURAL_LINE)
 }
 
 struct Column {
@@ -373,19 +549,72 @@ fn shown_text(node: &Node, insertion: Option<&Insertion>) -> String {
     [&text[..byte], inserted, &text[byte..]].concat()
 }
 
+struct ObjectRoom {
+    text_size: f32,
+    available: f32,
+    tallest: Option<f32>,
+}
+
+impl ObjectRoom {
+    fn shown(&self, object: &InlineObject, style: &SpanStyle) -> (ObjectKind, ObjectBox) {
+        let text_size = style.size.unwrap_or(self.text_size);
+        match PictureInText::of(object) {
+            Some(picture) => {
+                let boxed = picture.object_box(text_size, self.available, self.tallest);
+                (ObjectKind::Picture(picture.asset), boxed)
+            }
+            None => {
+                let boxed = ObjectBox {
+                    width: text_size,
+                    ascent: text_size,
+                    descent: 0.0,
+                };
+                (ObjectKind::Unknown, boxed)
+            }
+        }
+    }
+}
+
+type KindOfObjects = (Range<CharOffset>, ObjectKind);
+
+fn placed_objects(layout: &ParagraphLayout, kinds: &[KindOfObjects]) -> Vec<WrittenObject> {
+    if kinds.is_empty() {
+        return Vec::new();
+    }
+    let lines = layout.lines().iter().enumerate();
+    let placed = lines.flat_map(|(line, shown)| {
+        shown.objects.iter().filter_map(move |object| {
+            let after = kinds.partition_point(|(range, _)| range.start <= object.offset);
+            let (_, kind) = kinds.get(after.checked_sub(1)?)?;
+            Some(WrittenObject {
+                offset: object.offset,
+                line,
+                area: object.area,
+                kind: kind.clone(),
+            })
+        })
+    });
+    placed.collect()
+}
+
 fn styled_spans(
-    styles: &ResolvedStyles,
+    (styles, objects): (&ResolvedStyles, &ObjectRoom),
     node: &Node,
     insertion: Option<&Insertion>,
-    paints: &mut Vec<PaintChoice>,
+    (paints, kinds): (&mut Vec<PaintChoice>, &mut Vec<KindOfObjects>),
 ) -> Vec<StyledSpan> {
     let mut spans = Vec::new();
     let mut start = 0;
     for run in node.text().map_or(&[][..], |text| text.runs()) {
         let end = start + run.length;
         if run.marks != Marks::default() {
-            let style = span_style(styles, &run.marks, paints);
+            let mut style = span_style(styles, &run.marks, paints);
+            let object = run.marks.object.as_ref();
+            let shown = object.map(|object| objects.shown(object, &style));
+            style.object = shown.as_ref().map(|(_, boxed)| *boxed);
             for (start, end) in around(start, end, insertion) {
+                let kind = shown.as_ref().map(|(kind, _)| kind.clone());
+                kinds.extend(kind.map(|kind| (CharOffset(start)..CharOffset(end), kind)));
                 spans.push(StyledSpan {
                     start: CharOffset(start),
                     end: CharOffset(end),

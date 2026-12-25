@@ -32,6 +32,7 @@ impl Units {
             lines: Lines::even(1, length),
             keeps_with_next: false,
             is_caption: false,
+            has_caption: false,
             fragments: Vec::new(),
         };
         let part = Part::Turned;

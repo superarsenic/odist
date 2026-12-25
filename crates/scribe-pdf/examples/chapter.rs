@@ -1,0 +1,206 @@
+#![forbid(unsafe_code)]
+
+#[path = "../tests/support/chapter.rs"]
+mod chapter;
+
+use chapter::Chapter;
+use scribe_core::{
+    Content, Document, DocumentParts, Id, InlineObject, MarkRun, Marks, Node, NodeKind, PageSetup,
+    StyleRef, Text, attribute,
+};
+use scribe_layout::Overlays;
+use scribe_pdf::Details;
+use scribe_scene::Bitmap;
+use serde_json::{Value, json};
+use std::error::Error;
+use std::sync::Arc;
+
+const PICTURE: &str = "picture";
+const LOST: &str = "lost";
+const PIXELS: (u32, u32) = (420, 240);
+const ARROW_SLOPE: u32 = 2;
+const OBJECT: &str = "\u{FFFC}";
+const WORDS: &str = "The road goes on past the old mill, over the bridge and up to the gate. ";
+
+fn with(node: Node, name: &str, value: impl Into<Value>) -> Node {
+    Node {
+        attributes: node.attributes.with(name, Some(value.into())),
+        ..node
+    }
+}
+
+fn plain(text: &str) -> Node {
+    Node::paragraph(Text::plain(text))
+}
+
+fn item(text: &str, kind: &str, level: u8, checked: bool) -> Node {
+    let list = json!({"kind": kind, "level": level, "checked": checked});
+    with(plain(text), attribute::LIST, list)
+}
+
+fn picture(asset: &str, width: u32) -> Node {
+    let node = Node::new(NodeKind::Image, Content::Leaf);
+    let node = with(with(node, "asset", asset), "width", width);
+    with(with(node, "pixelWidth", PIXELS.0), "pixelHeight", PIXELS.1)
+}
+
+fn small_picture(height: u32, position: &str) -> Marks {
+    let data = json!({
+        "asset": PICTURE, "pixelWidth": PIXELS.0, "pixelHeight": PIXELS.1,
+        "height": height, "position": position,
+    });
+    let kind = "scribe.core/image".into();
+    Marks {
+        object: Some(Arc::new(InlineObject { kind, data })),
+        ..Marks::default()
+    }
+}
+
+fn paragraph(parts: &[(&str, Marks)]) -> Result<Node, Box<dyn Error>> {
+    let runs = parts.iter().map(|(text, marks)| {
+        let length = u32::try_from(text.chars().count())?;
+        let marks = marks.clone();
+        Ok(MarkRun { length, marks })
+    });
+    let runs: Result<Vec<_>, Box<dyn Error>> = runs.collect();
+    let text: String = parts.iter().map(|(text, _)| *text).collect();
+    let text = Text::from_runs(&text, runs?).ok_or("the runs do not fit the text")?;
+    Ok(Node::paragraph(text))
+}
+
+fn beside(words: &str, height: u32, position: &str) -> Result<Node, Box<dyn Error>> {
+    paragraph(&[
+        (words, Marks::default()),
+        (OBJECT, small_picture(height, position)),
+        (" ", Marks::default()),
+        (words, Marks::default()),
+    ])
+}
+
+fn table() -> Result<Vec<Node>, Box<dyn Error>> {
+    let table = Node::container(NodeKind::Table);
+    let mut nodes = Vec::new();
+    let contents = [
+        [
+            ("across", vec![picture(PICTURE, 100), plain("below it")]),
+            ("up", vec![picture(PICTURE, 0), plain("beside it")]),
+            ("down", vec![beside("turned", 100, "")?]),
+        ],
+        [
+            ("across", vec![beside("in a cell", 200, "")?]),
+            ("across", vec![picture(LOST, 100)]),
+            ("across", vec![custom_block()]),
+        ],
+    ];
+    let table_id = table.id;
+    nodes.push(table);
+    for cells in contents {
+        let row = Node::container(NodeKind::Row).inside(table_id);
+        let row_id = row.id;
+        nodes.push(row);
+        for (direction, blocks) in cells {
+            let cell = Node::container(NodeKind::Cell).inside(row_id);
+            let cell = with(cell, attribute::TEXT_DIRECTION, direction);
+            let cell_id = cell.id;
+            nodes.push(cell);
+            nodes.extend(blocks.into_iter().map(|node| node.inside(cell_id)));
+        }
+    }
+    Ok(nodes)
+}
+
+fn custom_block() -> Node {
+    let kind = NodeKind::Unknown("acme.ttrpg/portrait".into());
+    with(
+        with(Node::new(kind, Content::Leaf), "width", 40),
+        "name",
+        "The miller",
+    )
+}
+
+fn nodes() -> Result<Vec<Node>, Box<dyn Error>> {
+    let caption = |text: &str| plain(text).styled(StyleRef::Caption);
+    let mut nodes = vec![
+        plain("Pictures and signs").styled(StyleRef::Heading(1)),
+        plain("Signs in the text: ◦ ✓ ★ ☐ ☑ → ⇒ ♠ ♥ and 😀."),
+        item("A bullet", "bullet", 0, false),
+        item("A bullet below it", "bullet", 1, false),
+        item("Another below that", "bullet", 2, false),
+        item("Done", "task", 0, true),
+        item("Not done", "task", 0, false),
+        plain(WORDS),
+        picture(PICTURE, 0),
+        caption("A picture of its own size"),
+        with(picture(PICTURE, 35), attribute::ALIGNMENT, "center"),
+        with(
+            caption("A third of the width, in the middle"),
+            attribute::ALIGNMENT,
+            "center",
+        ),
+        beside(WORDS, 100, "")?,
+        beside(WORDS, 400, "")?,
+        beside(WORDS, 400, "center")?,
+        beside("שלום עולם", 200, "")?,
+        paragraph(&[(OBJECT, small_picture(600, ""))])?,
+        custom_block(),
+        picture(LOST, 50),
+        caption("A picture that is lost"),
+    ];
+    let around = Node::container(NodeKind::Callout);
+    let inside = [
+        plain("In a box"),
+        picture(PICTURE, 40),
+        beside("in a box", 200, "")?,
+    ];
+    let around_id = around.id;
+    nodes.push(around);
+    nodes.extend(inside.into_iter().map(|node| node.inside(around_id)));
+    nodes.push(plain("A table:"));
+    nodes.extend(table()?);
+    nodes.push(plain(&WORDS.repeat(20)));
+    nodes.push(picture(PICTURE, 100));
+    nodes.push(caption(&WORDS.repeat(3)));
+    nodes.push(plain("The end."));
+    Ok(nodes)
+}
+
+fn arrow_to_the_right() -> Bitmap {
+    let (width, height) = PIXELS;
+    let mut rgba = Vec::with_capacity((width * height * 4) as usize);
+    for y in 0..height {
+        for x in 0..width {
+            let from_middle = y.abs_diff(height / 2);
+            let is_arrow = x + ARROW_SLOPE * from_middle < width * 3 / 4 && x > width / 4;
+            let pixel = match (is_arrow, y < height / 4) {
+                (true, _) => [200, 40, 40, 255],
+                (false, true) => [90, 160, 220, 255],
+                (false, false) => [210, 225, 190, 255],
+            };
+            rgba.extend(pixel);
+        }
+    }
+    Bitmap {
+        width,
+        height,
+        rgba,
+    }
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let path = std::env::args().nth(1).ok_or("name the file to write")?;
+    let document = Document::from_parts(DocumentParts::in_order(Id::generate(), nodes()?))
+        .map_err(|error| format!("{error:?}"))?;
+    let mut chapter =
+        Chapter::new(document, &PageSetup::default()).ok_or("the chapter has no pages")?;
+    let bitmap = Arc::new(arrow_to_the_right());
+    chapter.pictures.insert(PICTURE.to_owned(), bitmap);
+    let mut pdf = scribe_pdf::Document::new(&Details::default());
+    for page in 0..chapter.pages {
+        chapter.write_page(&mut pdf, page, Overlays::default(), |_, _| {})?;
+    }
+    for bookmark in chapter.bookmarks(0) {
+        pdf.add_bookmark(bookmark);
+    }
+    std::fs::write(path, pdf.finish()?.bytes)?;
+    Ok(())
+}

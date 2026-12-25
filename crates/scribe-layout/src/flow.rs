@@ -295,6 +295,7 @@ pub(crate) struct Leaf {
     pub(crate) lines: Lines,
     pub(crate) keeps_with_next: bool,
     pub(crate) is_caption: bool,
+    pub(crate) has_caption: bool,
     pub(crate) fragments: Vec<Fragment>,
 }
 
@@ -446,7 +447,7 @@ impl Unit {
 
     fn depends_on_next(&self) -> bool {
         match &self.content {
-            Content::Text(leaf) => leaf.keeps_with_next || leaf.is_caption,
+            Content::Text(leaf) => leaf.keeps_with_next || leaf.is_caption || leaf.has_caption,
             Content::Start(_) => true,
             Content::Rows(group) => group.is_header,
             Content::End(_) => false,
@@ -511,6 +512,15 @@ fn kept_height<'a>(leaves: impl Iterator<Item = &'a Leaf>, page_height: f32) -> 
     let mut leaves = leaves.peekable();
     let mut kept = 0.0;
     while let Some(leaf) = leaves.next() {
+        if leaf.has_caption
+            && let Some(caption) = leaves.next()
+        {
+            kept += leaf.height() + caption.height();
+            if !caption.keeps_with_next || leaves.peek().is_none() || kept > page_height {
+                return kept;
+            }
+            continue;
+        }
         let is_kept = leaf.keeps_with_next && leaves.peek().is_some();
         if is_kept && kept <= page_height {
             kept += leaf.height();
@@ -872,7 +882,7 @@ fn kept_with_next(units: &[Unit], index: usize, page_height: f32) -> f32 {
             } else {
                 0.0
             };
-            if kept > 0.0 || !leaf.keeps_with_next {
+            if kept > 0.0 || !(leaf.keeps_with_next || leaf.has_caption) {
                 return kept;
             }
             let is_joined =
@@ -1115,6 +1125,7 @@ mod tests {
             lines,
             keeps_with_next: paragraph.keeps,
             is_caption: false,
+            has_caption: false,
             fragments: Vec::new(),
         };
         let content = match paragraph.boxed {

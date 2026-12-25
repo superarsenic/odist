@@ -10,19 +10,40 @@ mod reader;
 use chapter::Chapter;
 use reader::Reader;
 use scribe_core::{
-    Document, DocumentParts, Id, MarkRun, Marks, Node, NodeKind, PageSetup, Position, Selection,
-    StyleRef, Text,
+    Content, Document, DocumentParts, Id, InlineObject, MarkRun, Marks, Node, NodeKind, PageSetup,
+    Position, Selection, StyleRef, Text,
 };
 use scribe_layout::{Caret, CaretShape, Overlays};
 use scribe_pdf::{Compression, Details};
+use scribe_scene::Bitmap;
 use scribe_text::synthetic_novel;
+use std::sync::Arc;
 
 fn document(nodes: Vec<Node>) -> Document {
     Document::from_parts(DocumentParts::in_order(Id::generate(), nodes)).unwrap()
 }
 
 fn read(document: Document, setup: &PageSetup, overlays: Overlays<'_>) -> Reader {
+    read_with_pictures(document, setup, overlays, &[])
+}
+
+fn read_with_pictures(
+    document: Document,
+    setup: &PageSetup,
+    overlays: Overlays<'_>,
+    assets: &[&str],
+) -> Reader {
     let mut chapter = Chapter::new(document, setup).unwrap();
+    for (shade, asset) in (0..).zip(assets) {
+        let bitmap = Bitmap {
+            width: 1,
+            height: 1,
+            rgba: vec![100, 50, shade, 255],
+        };
+        chapter
+            .pictures
+            .insert((*asset).to_owned(), Arc::new(bitmap));
+    }
     let mut pdf =
         scribe_pdf::Document::with_compression(&Details::default(), Compression::Readable);
     for page in 0..chapter.pages {
@@ -138,4 +159,43 @@ fn links_in_the_text_lead_to_their_addresses() {
     let left = reader::number_after(&links[0], "/Rect[");
     let margin = PageSetup::default().in_points().margins.left as f32;
     assert!((margin + 10.0..margin + 60.0).contains(&left), "{left}");
+}
+
+#[test]
+fn pictures_of_a_chapter_reach_its_pdf_and_a_lost_one_says_so() {
+    let fields = |asset: &str| {
+        serde_json::json!({
+            "asset": asset, "pixelWidth": 300, "pixelHeight": 200,
+        })
+    };
+    let own_line = |asset: &str| {
+        let node = Node::new(NodeKind::Image, Content::Leaf);
+        let entries = fields(asset).as_object().unwrap().clone();
+        Node {
+            attributes: entries.into_iter().collect(),
+            ..node
+        }
+    };
+    let mark = Marks {
+        object: Some(Arc::new(InlineObject {
+            kind: "scribe.core/image".into(),
+            data: fields("small"),
+        })),
+        ..Marks::default()
+    };
+    let in_text = Node::paragraph(Text::marked("\u{FFFC}", mark));
+    let nodes = vec![own_line("large"), in_text, own_line("lost")];
+    let setup = PageSetup {
+        page_numbers: false,
+        ..PageSetup::default()
+    };
+    let pdf = read_with_pictures(
+        document(nodes),
+        &setup,
+        Overlays::default(),
+        &["large", "small"],
+    );
+    assert_eq!(pdf.with("/Subtype/Image").len(), 2);
+    assert_eq!(pdf.operators(0).matches(" Do").count(), 2);
+    assert_eq!(pdf.text(0), "This image is missing or damaged");
 }

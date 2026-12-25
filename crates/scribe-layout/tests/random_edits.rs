@@ -6,8 +6,8 @@ mod support;
 use proptest::prelude::*;
 use scribe_core::edit::{self, Side, is_followed_by_body};
 use scribe_core::{
-    Alignment, Document, History, Id, ListKind, LogEntry, Look, Node, NodeKind, Operation,
-    PageSetup, Position, Selection, StyleRef, Transaction, attribute,
+    Alignment, CharOffset, Content, Document, History, Id, ListKind, LogEntry, Look, Node,
+    NodeKind, Operation, PageSetup, Position, Selection, StyleRef, Text, Transaction, attribute,
 };
 use scribe_layout::{Changes, DocumentLayout, Sheet};
 use scribe_scene::{Point, Rectangle};
@@ -37,9 +37,13 @@ enum Step {
     Break(u32, usize),
     KeepWithNext(u32, bool),
     List(u32, u32, u8),
+    Picture(u32, usize, u8),
+    Caption(u32, bool),
     Background,
 }
 
+const PICTURES: [(u32, u32); 4] = [(400, 200), (1_500, 300), (300, 3_000), (20, 10)];
+const CUSTOM_BLOCKS_FROM: u8 = 110;
 const BREAKS: [Option<&str>; 4] = [None, Some("page"), Some("section"), Some("page-section")];
 const BOX_CHANGES: [(&str, [&str; 3]); 3] = [
     (attribute::CALLOUT_KIND, ["note", "sidebar", "tip"]),
@@ -125,7 +129,7 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         4 => (place(), 0..TYPED.len()).prop_map(|((a, b), text)| Step::Type(a, b, text)),
         3 => place().prop_map(|(a, b)| Step::Backspace(a, b)),
         3 => place().prop_map(|(a, b)| Step::Enter(a, b)),
-        4 => (place(), place(), 0u8..5)
+        4 => (place(), place(), 0u8..6)
             .prop_map(|((a, b), (c, d), what)| Step::Select(a, b, c, d, what)),
         1 => place().prop_map(|(a, b)| Step::RemoveBlocks(a, b)),
         2 => any::<u32>().prop_map(Step::InsertBox),
@@ -145,6 +149,9 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         2 => (any::<u32>(), any::<bool>()).prop_map(|(a, keeps)| Step::KeepWithNext(a, keeps)),
         8 => (any::<u32>(), any::<u32>(), 0u8..8)
             .prop_map(|(a, count, what)| Step::List(a, count, what)),
+        3 => (any::<u32>(), 0..PICTURES.len(), any::<u8>())
+            .prop_map(|(a, size, width)| Step::Picture(a, size, width)),
+        3 => (any::<u32>(), any::<bool>()).prop_map(|(a, long)| Step::Caption(a, long)),
         2 => Just(Step::Background),
     ];
     proptest::collection::vec(step, 1..40)
@@ -301,6 +308,7 @@ fn transaction_of(document: &Document, step: Step) -> Option<Transaction> {
                 1 => edit::toggle_look(document, selection, Look::BOLD),
                 2 => edit::set_style(document, selection, StyleRef::Quote),
                 3 => edit::set_style(document, selection, StyleRef::Heading(1)),
+                4 => edit::set_style(document, selection, StyleRef::Caption),
                 _ => edit::set_alignment(document, selection, Alignment::Center),
             }
         }
@@ -380,9 +388,77 @@ fn transaction_of(document: &Document, step: Step) -> Option<Transaction> {
             Some(&keeps.into()),
         ),
         Step::List(block, count, what) => list_edit(document, block, count % 4, what),
+        Step::Picture(block, size, width) => picture_edit(document, block, size, width),
+        Step::Caption(block, long) => caption_edit(document, block, long)?,
         Step::MoveIntoBox(block) => return moved_into_box(document, block),
         _ => return None,
     })
+}
+
+fn picture_edit(document: &Document, block: u32, size: usize, width: u8) -> Transaction {
+    let beside = document.node(place(document, block, 0).node).unwrap();
+    let width = width % 120;
+    if width < 40 && beside.text().is_some() {
+        let height = u32::from(width) * 40;
+        let mark = picture_mark(PICTURES[size], &[("height", height.into())]);
+        let text = beside.text().unwrap();
+        let offset = CharOffset(text.len().0 / 2);
+        return Transaction::new(vec![Operation::InsertText {
+            node: beside.id,
+            offset,
+            text: Text::marked("\u{FFFC}", mark),
+        }]);
+    }
+    if beside.kind == NodeKind::Image {
+        return Transaction::new(vec![Operation::SetAttribute {
+            node: beside.id,
+            name: "width".into(),
+            from: beside.attributes.get("width").cloned(),
+            to: (width > 10).then(|| width.into()),
+        }]);
+    }
+    let node = if width >= CUSTOM_BLOCKS_FROM {
+        custom_block(size)
+    } else {
+        with(picture(PICTURES[size]), "width", width)
+    };
+    let node = match beside.parent {
+        Some(parent) => node.inside(parent),
+        None => node,
+    };
+    Transaction::new(vec![Operation::InsertNode {
+        after: Some(beside.id),
+        node: Arc::new(node),
+    }])
+}
+
+fn custom_block(size: usize) -> Node {
+    let kind = NodeKind::Unknown("acme.ttrpg/portrait".into());
+    let words = "several words ".repeat(size);
+    with(Node::new(kind, Content::Leaf), "name", words)
+}
+
+fn caption_edit(document: &Document, which: u32, long: bool) -> Option<Transaction> {
+    let is_picture = |node: &&Arc<Node>| node.kind == NodeKind::Image;
+    let pictures: Vec<_> = document.blocks().filter(is_picture).collect();
+    let picture = pictures[(which as usize).checked_rem(pictures.len())?];
+    let words = if long {
+        "a caption of several words ".repeat(20)
+    } else {
+        "caption".into()
+    };
+    let node = Node {
+        style: StyleRef::Caption,
+        ..plain(&words)
+    };
+    let node = match picture.parent {
+        Some(parent) => node.inside(parent),
+        None => node,
+    };
+    Some(Transaction::new(vec![Operation::InsertNode {
+        after: Some(picture.id),
+        node: Arc::new(node),
+    }]))
 }
 
 fn list_edit(document: &Document, block: u32, count: u32, what: u8) -> Transaction {
