@@ -1,21 +1,20 @@
 #![forbid(unsafe_code)]
 
+mod support;
+
 use scribe_core::edit::{self, is_followed_by_body};
 use scribe_core::{
     Document, DocumentParts, Id, Node, PageSetup, Position, Selection, StyleSheet, Text,
     Transaction,
 };
 use scribe_layout::{
-    Caret, CaretShape, Changes, DocumentLayout, FrameRequest, Overlays, Palette, Paper, Pool,
-    Sheet, Wake,
+    Caret, CaretShape, Changes, DocumentLayout, FrameRequest, Overlays, Palette, Paper, Sheet,
 };
 use scribe_scene::{Color, Frame, Layer, Point};
 use scribe_text::{Typesetter, synthetic_novel};
 use std::error::Error;
-use std::num::NonZero;
-use std::sync::mpsc::{Sender, channel};
-use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
+use support::{Threads, summary, waking};
 
 const PARAGRAPHS: usize = 10_000;
 const WORDS: usize = 800_000;
@@ -23,40 +22,6 @@ const WIDTH: f32 = 700.0;
 const VIEW: f32 = 1_400.0;
 const ROUNDS: usize = 200;
 const SCROLLED: f64 = 60.0;
-
-type Job = Box<dyn FnOnce() + Send>;
-
-struct Threads(Sender<Job>);
-
-impl Threads {
-    fn new() -> Self {
-        let (sender, receiver) = channel::<Job>();
-        let receiver = Arc::new(Mutex::new(receiver));
-        let count = std::thread::available_parallelism().map_or(1, NonZero::get);
-        for _ in 0..count {
-            let receiver = receiver.clone();
-            std::thread::spawn(move || {
-                loop {
-                    let job = receiver
-                        .lock()
-                        .unwrap_or_else(PoisonError::into_inner)
-                        .recv();
-                    match job {
-                        Ok(job) => job(),
-                        Err(_) => return,
-                    }
-                }
-            });
-        }
-        Self(sender)
-    }
-}
-
-impl Pool for Threads {
-    fn run(&self, job: Job) {
-        let _ = self.0.send(job);
-    }
-}
 
 fn main() -> Result<(), Box<dyn Error>> {
     let paragraphs = synthetic_novel(WORDS, 5);
@@ -159,10 +124,7 @@ fn open(
     sheet: Sheet,
 ) -> Result<DocumentLayout, Box<dyn Error>> {
     let pool = Threads::new();
-    let (sender, woken) = channel();
-    let wake: Wake = Arc::new(move || {
-        let _ = sender.send(());
-    });
+    let (wake, woken) = waking();
     let started = Instant::now();
     let mut layout = DocumentLayout::new(
         document.clone(),
@@ -305,13 +267,4 @@ fn zoom(layout: &mut DocumentLayout) -> Result<(), Box<dyn Error>> {
     require_text(&frame(layout, None))?;
     println!("a new width until the first frame: {:?}", started.elapsed());
     Ok(())
-}
-
-fn summary(mut times: Vec<Duration>) -> String {
-    times.sort();
-    format!(
-        "{:?} (slowest {:?})",
-        times[times.len() / 2],
-        times[times.len() - 1]
-    )
 }

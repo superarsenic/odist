@@ -1,4 +1,6 @@
-use crate::background::{Background, Finished, Order, Ordered, PageCount, Pool, Progress, Wake};
+use crate::background::{
+    Background, Finished, Order, Ordered, PARAGRAPHS_IN_A_JOB, PageCount, Pool, Progress, Wake,
+};
 use crate::blocks::{Blocks, LaidOut, Settings, written_by};
 use crate::changes::{Changes, Extent};
 use crate::footnotes::{NOTES_GAP, NotePlace, holds_marks};
@@ -9,9 +11,10 @@ use crate::view::Anchor;
 use crate::written::{Insertion, Source, WrittenParagraph};
 use scribe_core::{Document, Id, Numbers, Position, ResolvedStyles, Transaction};
 use scribe_text::Typesetter;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::ops::RangeInclusive;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 const BREAK_HEIGHT_WITHOUT_PAGES: f32 = 36.0;
 const PARAGRAPHS_LAID_OUT_AT_ONCE: usize = 16;
@@ -38,6 +41,9 @@ pub struct DocumentLayout {
     background: Background,
     laid_out: u64,
     pub(crate) note_place: NotePlace,
+    waiting: VecDeque<(usize, Id)>,
+    longest_step: Option<Duration>,
+    searches: u64,
 }
 
 impl DocumentLayout {
@@ -71,6 +77,9 @@ impl DocumentLayout {
             typesetter,
             laid_out: 0,
             note_place: NotePlace::default(),
+            waiting: VecDeque::new(),
+            longest_step: None,
+            searches: 0,
         };
         let Self {
             blocks,
@@ -255,6 +264,10 @@ impl DocumentLayout {
         self.laid_out
     }
 
+    pub fn searches_for_work(&self) -> u64 {
+        self.searches
+    }
+
     pub fn is_finished(&self) -> bool {
         self.blocks.stale_count() == 0
     }
@@ -354,52 +367,89 @@ impl DocumentLayout {
         changed
     }
 
+    pub fn work_in_steps_of(&mut self, longest: Option<Duration>) {
+        self.longest_step = longest;
+    }
+
     pub fn continue_in_background(&mut self, pool: &dyn Pool, wake: &Wake) {
         if self.is_finished() {
+            self.waiting.clear();
             return;
         }
+        let started = Instant::now();
+        if self.blocks.take_new_stale() {
+            self.waiting = self.blocks.stale_leaves().into();
+            self.searches += 1;
+        }
+        while !self.waiting.is_empty() {
+            let orders = self.next_orders();
+            self.background.order(orders, &self.settings, pool, wake);
+            if self.is_time_up(started) {
+                return;
+            }
+        }
+    }
+
+    fn next_orders(&mut self) -> Vec<Order> {
         let composed_in = self.composition.as_ref().map(|shown| shown.position.node);
-        let is_free =
-            |one: &Ordered| !self.background.is_ordered(one.id) && Some(one.id) != composed_in;
-        let mut turned_cells = HashSet::new();
-        let orders: Vec<Order> = self
-            .blocks
-            .stale_leaves()
-            .into_iter()
-            .filter(|(_, id, _)| {
-                let cell = self.blocks.turned_cell_of(*id);
-                cell.is_none_or(|cell| turned_cells.insert(cell))
+        let mut taken = HashSet::new();
+        let mut orders = Vec::new();
+        while orders.len() < PARAGRAPHS_IN_A_JOB
+            && let Some((index, id)) = self.waiting.pop_front()
+        {
+            let is_free = |id: Id| {
+                self.blocks.is_stale(id)
+                    && !self.background.is_ordered(id)
+                    && Some(id) != composed_in
+            };
+            let together = self.blocks.written_with(id, index);
+            if taken.contains(&id) || !together.iter().all(|(id, _)| is_free(*id)) {
+                continue;
+            }
+            taken.extend(together.iter().map(|(id, _)| *id));
+            orders.extend(self.order_of(&together));
+        }
+        orders
+    }
+
+    fn order_of(&self, together: &[(Id, usize)]) -> Option<Order> {
+        let (first, _) = together.first()?;
+        let paragraphs = together.iter().map(|&(id, index)| {
+            Some(Ordered {
+                id,
+                index,
+                node: self.blocks.node(id)?.clone(),
+                counted: self.blocks.counted(id),
+                with_other_number: self.blocks.with_other_number(id, &self.settings),
             })
-            .filter_map(|(index, id, _)| {
-                let together = self.blocks.written_with(id, index).into_iter();
-                let paragraphs = together.map(|(id, index)| {
-                    let node = self.blocks.node(id)?.clone();
-                    let counted = self.blocks.counted(id);
-                    Some(Ordered {
-                        id,
-                        index,
-                        node,
-                        counted,
-                        with_other_number: self.blocks.with_other_number(id, &self.settings),
-                    })
-                });
-                let paragraphs: Vec<Ordered> = paragraphs.collect::<Option<_>>()?;
-                paragraphs.iter().all(is_free).then_some(Order {
-                    room: self.blocks.area_of(id)?.room.clone(),
-                    paragraphs,
-                })
-            })
-            .collect();
-        self.background.order(orders, &self.settings, pool, wake);
+        });
+        Some(Order {
+            paragraphs: paragraphs.collect::<Option<_>>()?,
+            room: self.blocks.area_of(*first)?.room.clone(),
+        })
+    }
+
+    fn is_time_up(&self, started: Instant) -> bool {
+        self.longest_step
+            .is_some_and(|longest| started.elapsed() >= longest)
     }
 
     pub fn take_finished(&mut self) -> Progress {
+        let started = Instant::now();
         let composed_in = self.composition.as_ref().map(|shown| shown.position.node);
         let mut changed = false;
-        for together in self.background.take_finished() {
-            let is_composed = |one: &Finished| Some(one.id) == composed_in;
-            if !together.iter().any(is_composed) {
-                changed |= self.blocks.accept_together(together, &self.settings);
+        let mut was_rejected = false;
+        while let Some(job) = self.background.take_finished_job() {
+            for together in job {
+                let is_composed = |one: &Finished| Some(one.id) == composed_in;
+                if !together.iter().any(is_composed) {
+                    let is_accepted = self.blocks.accept_together(together, &self.settings);
+                    changed |= is_accepted;
+                    was_rejected |= !is_accepted;
+                }
+            }
+            if self.is_time_up(started) {
+                break;
             }
         }
         for id in self.blocks.stale_pictures_with_captions() {
@@ -409,7 +459,7 @@ impl DocumentLayout {
             self.show();
         }
         Progress {
-            changed,
+            changed: changed || was_rejected || !self.waiting.is_empty(),
             finished: self.is_finished(),
             pages: self.page_count(),
         }

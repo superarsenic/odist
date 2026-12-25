@@ -64,8 +64,7 @@ case "$command" in
         check_licences
         ;;
     build)
-        cargo build --release --locked --package scribe-app
-        cp /target/release/scribe-app /out/scribe
+        cargo xtask package --out /out
         ;;
     run)
         cargo build --locked --package scribe-app

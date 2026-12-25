@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 
-const PARAGRAPHS_IN_A_JOB: usize = 32;
+pub(crate) const PARAGRAPHS_IN_A_JOB: usize = 32;
 
 pub trait Pool {
     fn run(&self, job: Box<dyn FnOnce() + Send>);
@@ -130,12 +130,12 @@ impl Background {
         })
     }
 
-    pub(crate) fn take_finished(&mut self) -> Vec<Vec<Finished>> {
-        let finished: Vec<Vec<Finished>> = self.receiver.try_iter().flatten().collect();
+    pub(crate) fn take_finished_job(&mut self) -> Option<Vec<Vec<Finished>>> {
+        let finished = self.receiver.try_recv().ok()?;
         for paragraph in finished.iter().flatten() {
             self.ordered.remove(&paragraph.id);
         }
-        finished
+        Some(finished)
     }
 }
 

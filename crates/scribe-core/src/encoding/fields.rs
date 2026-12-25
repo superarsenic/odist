@@ -2,8 +2,6 @@ use super::{Read, Unreadable};
 use crate::{Attributes, Id};
 use serde_json::{Map, Value};
 
-const UNKNOWN_FIELD: Unreadable = Unreadable("a field that this build does not know");
-
 #[derive(Default)]
 pub(super) struct Writer(Map<String, Value>);
 
@@ -39,24 +37,40 @@ impl Writer {
 
 pub(super) struct Reader {
     entries: Map<String, Value>,
-    what: Unreadable,
+    what: &'static str,
 }
 
 impl Reader {
     pub(super) fn of(value: Value, what: &'static str) -> Read<Self> {
-        let what = Unreadable(what);
         match value {
             Value::Object(entries) => Ok(Self { entries, what }),
-            _ => Err(what),
+            _ => Err(Unreadable::whole(what)),
         }
+    }
+
+    pub(super) fn damaged(&self, name: &str) -> Unreadable {
+        Unreadable::field(self.what, name)
+    }
+
+    pub(super) fn within<T>(&self, name: &str, read: Read<T>) -> Read<T> {
+        read.map_err(|error| error.inside(self.what, name))
+    }
+
+    pub(super) fn nested<T>(
+        &mut self,
+        name: &str,
+        read: impl FnOnce(Value) -> Read<T>,
+    ) -> Read<Option<T>> {
+        let read = self.take(name).map(read).transpose();
+        self.within(name, read)
+    }
+
+    pub(super) fn needed<T>(&mut self, name: &str, read: impl FnOnce(Value) -> Read<T>) -> Read<T> {
+        self.nested(name, read)?.ok_or_else(|| self.damaged(name))
     }
 
     pub(super) fn take(&mut self, name: &str) -> Option<Value> {
         self.entries.swap_remove(name)
-    }
-
-    pub(super) fn needed(&mut self, name: &str) -> Read<Value> {
-        self.take(name).ok_or(self.what)
     }
 
     pub(super) fn some<T>(
@@ -65,12 +79,12 @@ impl Reader {
         read: impl FnOnce(&Value) -> Option<T>,
     ) -> Read<Option<T>> {
         let value = self.take(name);
-        let read = value.map(|value| read(&value).ok_or(self.what));
+        let read = value.map(|value| read(&value).ok_or_else(|| self.damaged(name)));
         read.transpose()
     }
 
     pub(super) fn one<T>(&mut self, name: &str, read: impl FnOnce(&Value) -> Option<T>) -> Read<T> {
-        self.some(name, read)?.ok_or(self.what)
+        self.some(name, read)?.ok_or_else(|| self.damaged(name))
     }
 
     pub(super) fn text(&mut self, name: &str) -> Read<Option<String>> {
@@ -90,19 +104,21 @@ impl Reader {
     }
 
     pub(super) fn id(&mut self, name: &str) -> Read<Id> {
-        self.some_id(name)?.ok_or(self.what)
+        self.some_id(name)?.ok_or_else(|| self.damaged(name))
     }
 
     pub(super) fn attributes(&mut self, name: &str) -> Read<Attributes> {
         match self.take(name) {
             None => Ok(Attributes::default()),
             Some(Value::Object(entries)) => Ok(entries.into_iter().collect()),
-            Some(_) => Err(self.what),
+            Some(_) => Err(self.damaged(name)),
         }
     }
 
     pub(super) fn end(self) -> Read<()> {
-        let is_empty = self.entries.is_empty();
-        is_empty.then_some(()).ok_or(UNKNOWN_FIELD)
+        match self.entries.keys().next() {
+            Some(name) => Err(Unreadable::unknown_field(self.what, name)),
+            None => Ok(()),
+        }
     }
 }

@@ -1,7 +1,7 @@
 use super::fields::{Problem, Read};
 use scribe_core::encoding::{self, Unreadable};
-use scribe_core::{Annotation, Id, Node, NodeKind};
-use serde_json::{Value, json};
+use scribe_core::{Annotation, Node};
+use serde_json::Value;
 
 const UNKNOWN_FIELD: Problem = "it has a field that this build does not know";
 const ID: (&str, Problem) = ("id", "its id cannot be read");
@@ -33,53 +33,18 @@ pub fn read_node(value: Value) -> Read<Node> {
     if value.get("children").is_some() {
         return Err(UNKNOWN_FIELD);
     }
-    let smallest = json!({ "id": Id::NIL.to_string(), "kind": NodeKind::Paragraph.name() });
-    read(value, &smallest, &NODE_PROBLEMS, encoding::node_from)
+    encoding::node_from(value).map_err(|error| problem_of(&error, &NODE_PROBLEMS))
 }
 
 pub fn read_annotation(value: Value) -> Read<Annotation> {
-    let id = Id::NIL.to_string();
-    let smallest = json!({ "id": id, "kind": "comment", "author": id, "created": 0 });
-    read(
-        value,
-        &smallest,
-        &ANNOTATION_PROBLEMS,
-        encoding::annotation_from,
-    )
+    let read = encoding::annotation_from(value);
+    read.map_err(|error| problem_of(&error, &ANNOTATION_PROBLEMS))
 }
 
-fn read<T>(
-    value: Value,
-    smallest: &Value,
-    problems: &[(&str, Problem)],
-    decode: impl Fn(Value) -> Result<T, Unreadable>,
-) -> Read<T> {
-    let kept = value.clone();
-    decode(value).map_err(|_| problem_of(&kept, smallest, problems, |part| decode(part).is_ok()))
-}
-
-fn problem_of(
-    value: &Value,
-    smallest: &Value,
-    problems: &[(&str, Problem)],
-    is_readable: impl Fn(Value) -> bool,
-) -> Problem {
-    if !value.is_object() {
+fn problem_of(error: &Unreadable, problems: &[(&str, Problem)]) -> Problem {
+    let Some(field) = error.path().first() else {
         return "it is not an object";
-    }
-    let is_damaged = |name: &str| {
-        let Some(field) = value.get(name) else {
-            return smallest.get(name).is_some();
-        };
-        let mut part = smallest.clone();
-        part[name] = field.clone();
-        if name == "runs"
-            && let Some(text) = value.get("text")
-        {
-            part["text"] = text.clone();
-        }
-        !is_readable(part)
     };
-    let found = problems.iter().find(|(name, _)| is_damaged(name));
+    let found = problems.iter().find(|(name, _)| name == field);
     found.map_or(UNKNOWN_FIELD, |(_, problem)| problem)
 }

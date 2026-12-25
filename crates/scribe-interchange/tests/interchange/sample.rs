@@ -62,7 +62,12 @@ fn the_sample_project_of_the_cpp_version_is_read_whole() {
             file["assets"].as_object().map_or(0, |assets| assets.len())
         );
         let again = to_json(document, &import.assets);
-        assert_eq!(from_json(again.as_bytes()), Ok(import));
+        let again = from_json(again.as_bytes()).unwrap();
+        assert_eq!(
+            (again.document, again.assets),
+            (import.document, import.assets)
+        );
+        assert!(again.names_its_document && !import.names_its_document);
     }
 }
 

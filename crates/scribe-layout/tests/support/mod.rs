@@ -53,6 +53,10 @@ impl Pool for Waiting {
 }
 
 impl Waiting {
+    pub fn len(&self) -> usize {
+        self.0.borrow().len()
+    }
+
     pub fn finish(&self) {
         let jobs = self.0.take();
         jobs.into_iter().for_each(|job| job());

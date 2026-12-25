@@ -603,3 +603,35 @@ fn a_point_between_columns_belongs_to_the_nearer_one() {
     assert!(!column_at(&mut layout, left.right() + gap * 0.4));
     assert!(column_at(&mut layout, left.right() + gap * 0.6));
 }
+
+#[test]
+fn many_boxes_changed_at_once_equal_a_new_layout() {
+    let mut nodes = Vec::new();
+    let mut longer = Vec::new();
+    for _ in 0..30 {
+        let callout = Node::container(NodeKind::Callout);
+        let first = plain("first").inside(callout.id);
+        let second = plain("second").inside(callout.id);
+        nodes.extend([callout.clone(), first.clone()]);
+        longer.extend([callout, first, second]);
+    }
+    let sheet = Sheet::pages(&PageSetup::default());
+    let mut layout = lay_out_on(&document_of(nodes), sheet);
+    finish(&mut layout);
+    let document = document_of(longer);
+    layout.update(document.clone(), &Changes::unknown());
+    finish(&mut layout);
+    let mut fresh = lay_out_on(&document, sheet);
+    finish(&mut fresh);
+    assert_eq!(layout.page_count(), fresh.page_count());
+    assert_eq!(frame(&layout), frame(&fresh));
+    for (index, node) in document
+        .blocks()
+        .enumerate()
+        .filter(|(index, _)| index % 2 == 1)
+    {
+        let above = layout.caret_rectangle(at(&document, index - 1, 0)).unwrap();
+        let caret = layout.caret_rectangle(Position::new(node.id, 0)).unwrap();
+        assert!(caret.y > above.y, "box {}", index / 2);
+    }
+}

@@ -14,11 +14,12 @@ use scribe_scene::{Point, Rectangle};
 use scribe_text::Typesetter;
 use std::ops::Range;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const FIRST_WIDTH: f32 = 700.0;
 const FIRST_HEIGHT: f32 = 600.0;
 const ROOM_AROUND_CARET: f32 = 24.0;
+const LONGEST_LAYOUT_STEP: Duration = Duration::from_millis(1);
 
 pub struct Page {
     history: History,
@@ -62,15 +63,17 @@ impl Page {
             .map_or(Position::new(Id::NIL, 0), |block| {
                 Position::new(block.id, 0)
             });
+        let mut layout = DocumentLayout::new(
+            document.clone(),
+            Arc::clone(&styles),
+            Sheet::endless(FIRST_WIDTH),
+            FIRST_HEIGHT,
+            typesetter,
+        );
+        layout.work_in_steps_of(Some(LONGEST_LAYOUT_STEP));
         Self {
             outline: Outline::of(&document, &|style| outline_level(&styles, style)),
-            layout: DocumentLayout::new(
-                document.clone(),
-                Arc::clone(&styles),
-                Sheet::endless(FIRST_WIDTH),
-                FIRST_HEIGHT,
-                typesetter,
-            ),
+            layout,
             history: History::resume(
                 document,
                 writing.agent,

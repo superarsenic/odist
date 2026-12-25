@@ -530,10 +530,11 @@ impl<'a> Reader<'a> {
         let found = match web.link {
             Some(_) => None,
             None => {
-                ImagePath::from_address(&image.address).and_then(|path| (self.find_image)(&path))
+                let mut paths = ImagePath::from_address(&image.address);
+                paths.find_map(|path| (self.find_image)(&path).filter(Picture::is_valid))
             }
         };
-        if let Some(picture) = found.filter(Picture::is_valid) {
+        if let Some(picture) = found {
             let description = image.description;
             let picture = Picture {
                 description,

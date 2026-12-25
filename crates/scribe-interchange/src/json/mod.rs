@@ -23,6 +23,7 @@ const NEWEST_LEGACY_VERSION: u64 = 18;
 pub struct Import {
     pub document: Document,
     pub assets: Assets,
+    pub names_its_document: bool,
 }
 
 pub fn from_json(json: &[u8]) -> Result<Import, ImportError> {
@@ -47,7 +48,11 @@ pub(crate) fn from_json_within(json: &[u8], budget: &Budget) -> Result<Import, I
         Some(JSON_VERSION) => current::read(file, budget)?,
         Some(version) => return Err(ImportError::UnknownVersion(version)),
     };
-    Ok(Import { document, assets })
+    Ok(Import {
+        document,
+        assets,
+        names_its_document: version == Some(JSON_VERSION),
+    })
 }
 
 fn read_assets(assets: Option<Value>, budget: &Budget) -> Result<Assets, ImportError> {
