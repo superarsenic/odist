@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 const LONGEST_PIECE: usize = 255;
 const LONGEST_CHARACTER: usize = 255;
+const WIDTH_OF_A_LETTER_IN_A_LABEL: f32 = 8.0;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Piece {
@@ -40,6 +41,30 @@ impl Piece {
             end: start,
             ..Self::default()
         }
+    }
+
+    pub fn of_label(label: &str, is_followed: bool) -> Self {
+        let start = CharOffset(0);
+        let mut piece = Self::new(0, false, start, 0.0);
+        let mut follows_a_word = false;
+        for (index, letter) in label.chars().take(LONGEST_PIECE - 1).enumerate() {
+            let left = index as f32 * WIDTH_OF_A_LETTER_IN_A_LABEL;
+            let is_in_word = !letter.is_whitespace();
+            piece.add(&Character {
+                start,
+                end: start,
+                is_right_to_left: false,
+                is_word_start: is_in_word && !follows_a_word,
+                text: letter.into(),
+                left,
+                right: left + WIDTH_OF_A_LETTER_IN_A_LABEL,
+            });
+            follows_a_word = is_in_word;
+        }
+        if is_followed {
+            piece.end_paragraph();
+        }
+        piece
     }
 
     fn accepts(&self, character: &Character) -> bool {
@@ -226,6 +251,17 @@ mod tests {
         assert_eq!(words(piece), ["Salt ", "and ", "ice\n"]);
         assert!(piece.positions.is_sorted());
         assert_measured(piece);
+    }
+
+    #[test]
+    fn a_label_is_read_in_words_and_stands_for_one_place() {
+        let piece = Piece::of_label("portrait (acme.ttrpg)", true);
+        assert_eq!(words(&piece), ["portrait ", "(acme.ttrpg)\n"]);
+        assert_measured(&piece);
+        for index in 0..=21 {
+            assert_eq!(piece.offset_at(index), CharOffset(0));
+        }
+        assert!(piece.is_behind_paragraph(22));
     }
 
     #[test]

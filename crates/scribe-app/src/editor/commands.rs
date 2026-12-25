@@ -1,9 +1,10 @@
+use scribe_core::{Look, StyleRef};
 use scribe_layout::Movement;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EditorCommand {
-    Move(Movement),
-    Select(Movement),
+    Move(Step),
+    Select(Step),
     SelectAll,
     BreakParagraph,
     BreakLine,
@@ -13,7 +14,24 @@ pub enum EditorCommand {
     DeleteWordForward,
     Undo,
     Redo,
+    Toggle(Look),
+    ApplyStyle(StyleRef),
+    Copy,
+    Cut,
+    Paste,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Layout(Movement),
+    ParagraphUp,
+    ParagraphDown,
+}
+
+const PARAGRAPH_STEPS: [(&str, Step); 2] = [
+    ("paragraph.up", Step::ParagraphUp),
+    ("paragraph.down", Step::ParagraphDown),
+];
 
 const MOVEMENTS: [(&str, Movement); 12] = [
     ("left", Movement::Left),
@@ -30,7 +48,7 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 9] = [
+const EDITS: [(&str, EditorCommand); 28] = [
     ("editor.selectAll", EditorCommand::SelectAll),
     ("editor.break.paragraph", EditorCommand::BreakParagraph),
     ("editor.lineBreak", EditorCommand::BreakLine),
@@ -46,26 +64,59 @@ const EDITS: [(&str, EditorCommand); 9] = [
     ),
     ("editor.undo", EditorCommand::Undo),
     ("editor.redo", EditorCommand::Redo),
+    ("editor.copy", EditorCommand::Copy),
+    ("editor.cut", EditorCommand::Cut),
+    ("editor.paste", EditorCommand::Paste),
+    ("editor.pastePlain", EditorCommand::Paste),
+    ("editor.format.bold", EditorCommand::Toggle(Look::BOLD)),
+    ("editor.format.italic", EditorCommand::Toggle(Look::ITALIC)),
+    (
+        "editor.format.underline",
+        EditorCommand::Toggle(Look::UNDERLINE),
+    ),
+    ("editor.style.apply.body", apply(StyleRef::Body)),
+    ("editor.style.apply.title", apply(StyleRef::Title)),
+    ("editor.style.apply.subtitle", apply(StyleRef::Subtitle)),
+    ("editor.style.apply.caption", apply(StyleRef::Caption)),
+    ("editor.style.apply.footnote", apply(StyleRef::Footnote)),
+    ("editor.style.apply.quote", apply(StyleRef::Quote)),
+    ("editor.style.apply.heading1", apply(StyleRef::Heading(1))),
+    ("editor.style.apply.heading2", apply(StyleRef::Heading(2))),
+    ("editor.style.apply.heading3", apply(StyleRef::Heading(3))),
+    ("editor.style.apply.heading4", apply(StyleRef::Heading(4))),
+    ("editor.style.apply.heading5", apply(StyleRef::Heading(5))),
+    ("editor.style.apply.heading6", apply(StyleRef::Heading(6))),
 ];
+
+const fn apply(style: StyleRef) -> EditorCommand {
+    EditorCommand::ApplyStyle(style)
+}
 
 impl EditorCommand {
     pub fn called(id: &str) -> Option<Self> {
-        let movement = |name: &str| {
-            let mut movements = MOVEMENTS.iter();
-            movements
-                .find(|(known, _)| *known == name)
-                .map(|(_, movement)| *movement)
-        };
         if let Some(name) = id.strip_prefix("editor.move.") {
-            return movement(name).map(Self::Move);
+            return Step::called(name).map(Self::Move);
         }
         if let Some(name) = id.strip_prefix("editor.select.") {
-            return movement(name).map(Self::Select);
+            return Step::called(name).map(Self::Select);
         }
         EDITS
             .iter()
             .find(|(known, _)| *known == id)
             .map(|(_, command)| *command)
+    }
+}
+
+impl Step {
+    fn every() -> impl Iterator<Item = (&'static str, Self)> {
+        let in_layout = MOVEMENTS.map(|(name, movement)| (name, Self::Layout(movement)));
+        in_layout.into_iter().chain(PARAGRAPH_STEPS)
+    }
+
+    fn called(name: &str) -> Option<Self> {
+        Self::every()
+            .find(|(known, _)| *known == name)
+            .map(|(_, step)| step)
     }
 }
 
@@ -87,7 +138,7 @@ mod tests {
 
     #[test]
     fn everything_that_can_run_is_in_the_list_of_commands() {
-        let movements = MOVEMENTS.iter().flat_map(|(name, _)| {
+        let movements = Step::every().flat_map(|(name, _)| {
             [
                 format!("editor.move.{name}"),
                 format!("editor.select.{name}"),

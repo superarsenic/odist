@@ -5,6 +5,8 @@ pub mod borders;
 pub mod commands;
 pub mod editor;
 pub mod keys;
+pub mod message_bar;
+pub mod platform;
 pub mod start;
 pub mod theme;
 pub mod trial;

@@ -1,134 +1,29 @@
-#![allow(clippy::unwrap_used)]
-
-use gpui::{
-    Bounds, ElementInputHandler, Entity, Focusable, Modifiers, MouseButton, Pixels,
-    PlatformInputHandler, Point, TestAppContext, VisualTestContext, point, px, size,
-};
-use scribe_app::editor::{EditorView, Page};
-use scribe_app::keys::Keyboard;
-use scribe_app::start::prepare;
-use scribe_core::{Document, DocumentParts, Id, Node, Selection, Text};
+use crate::desk::Desk;
+use gpui::{Modifiers, MouseButton, PlatformInputHandler, TestAppContext, px};
+use scribe_app::editor::Page;
+use scribe_core::Selection;
 use scribe_layout::{FrameRequest, Overlays, Palette};
 use scribe_scene::{Color, Fill, Layer};
-use scribe_text::Typesetter;
-use std::ops::Range;
 
-struct Desk {
-    view: Entity<EditorView>,
-    _keyboard: Entity<Keyboard<EditorView>>,
-    cx: VisualTestContext,
-}
-
-impl Desk {
-    fn new(paragraphs: &[&str], cx: &mut TestAppContext) -> Self {
-        cx.update(prepare).unwrap();
-        let nodes = paragraphs
-            .iter()
-            .map(|text| Node::paragraph(Text::plain(text)))
-            .collect();
-        let parts = DocumentParts::in_order(Id::generate(), nodes);
-        let document = Document::from_parts(parts).unwrap();
-        let page = Page::new(document, Typesetter::with_bundled_fonts());
-        let window = cx.open_window(size(px(800.0), px(600.0)), |window, cx| {
-            EditorView::new(page, window, cx)
-        });
-        let view = window.root(cx).unwrap();
-        let mut cx = VisualTestContext::from_window(window.into(), cx);
-        cx.update(|window, cx| {
-            window.activate_window();
-            let focus = view.focus_handle(cx);
-            window.focus(&focus, cx);
-        });
-        cx.run_until_parked();
-        let keyboard = cx.update(|window, cx| Keyboard::listen(&view, window, cx));
-        Self {
-            view,
-            _keyboard: keyboard,
-            cx,
-        }
-    }
-
-    fn platform<R>(&mut self, act: impl FnOnce(&mut PlatformInputHandler) -> R) -> R {
-        let view = self.view.clone();
-        let mut handler = self.cx.update(|window, cx| {
-            let bounds = Bounds::new(Point::default(), window.viewport_size());
-            let input = ElementInputHandler::new(bounds, view);
-            PlatformInputHandler::new(window.to_async(cx), Box::new(input))
-        });
-        act(&mut handler)
-    }
-
-    fn compose(&mut self, text: &str, cursor: usize) {
-        self.platform(|input| {
-            input.replace_and_mark_text_in_range(None, text, Some(cursor..cursor));
-        });
-    }
-
-    fn write(&mut self, text: &str) {
-        self.platform(|input| input.replace_text_in_range(None, text));
-    }
-
-    fn press(&mut self, keys: &str) {
-        self.cx.simulate_keystrokes(keys);
-    }
-
-    fn page<R>(&mut self, look: impl FnOnce(&Page) -> R) -> R {
-        self.cx.read(|cx| look(self.view.read(cx).page()))
-    }
-
-    fn text(&mut self) -> String {
-        self.page(|page| page.document().plain_text())
-    }
-
-    fn composed(&mut self) -> Option<String> {
-        self.page(|page| page.composed_text().map(str::to_owned))
-    }
-
-    fn selected(&mut self) -> Range<usize> {
-        self.platform(|input| input.selected_text_range(false).unwrap().range)
-    }
-
-    fn marked(&mut self) -> Option<Range<usize>> {
-        self.platform(PlatformInputHandler::marked_text_range)
-    }
-
-    fn accepts_input(&mut self) -> bool {
-        self.platform(PlatformInputHandler::query_accepts_text_input)
-    }
-
-    fn bounds(&mut self, range: Range<usize>) -> Bounds<Pixels> {
-        self.platform(|input| input.bounds_for_range(range).unwrap())
-    }
-
-    fn candidates(&mut self) -> Bounds<Pixels> {
-        self.platform(|input| input.ime_candidate_bounds().unwrap())
-    }
-
-    fn after(&mut self, unit: usize) -> Point<Pixels> {
-        let area = self.bounds(unit..unit);
-        point(area.left(), area.center().y)
-    }
-
-    fn input_lines(&mut self) -> Vec<Fill> {
-        let palette = Palette {
-            page: Color::WHITE,
-            text: Color::BLACK,
-            caret: Color::BLACK,
-            selection: Color::BLACK,
-            matches: Color::BLACK,
-            line_numbers: Color::BLACK,
-        };
-        let request = FrameRequest {
-            origin: scribe_scene::Point { x: 0.0, y: 0.0 },
-            scale: 1.0,
-            palette: &palette,
-            overlays: Overlays::default(),
-        };
-        self.page(|page| {
-            let frame = page.layout().frame(&request);
-            frame.layer(Layer::Input).fills.clone()
-        })
-    }
+fn input_lines(desk: &mut Desk) -> Vec<Fill> {
+    let palette = Palette {
+        page: Color::WHITE,
+        text: Color::BLACK,
+        caret: Color::BLACK,
+        selection: Color::BLACK,
+        matches: Color::BLACK,
+        line_numbers: Color::BLACK,
+    };
+    let request = FrameRequest {
+        origin: scribe_scene::Point { x: 0.0, y: 0.0 },
+        scale: 1.0,
+        palette: &palette,
+        overlays: Overlays::default(),
+    };
+    desk.page(|page| {
+        let frame = page.layout().frame(&request);
+        frame.layer(Layer::Input).fills.clone()
+    })
 }
 
 #[gpui::test]
@@ -247,17 +142,17 @@ fn the_candidate_window_stands_at_the_composed_text(cx: &mut TestAppContext) {
 #[gpui::test]
 fn composed_text_is_underlined(cx: &mut TestAppContext) {
     let mut desk = Desk::new(&["ab"], cx);
-    assert!(desk.input_lines().is_empty());
+    assert!(input_lines(&mut desk).is_empty());
     desk.compose("xyz", 3);
     let composed = desk.bounds(0..3);
-    let [line] = desk.input_lines()[..] else {
+    let [line] = input_lines(&mut desk)[..] else {
         panic!("the composed text has not one line");
     };
     let width = f32::from(composed.size.width);
     assert!((line.area.width - width).abs() < 3.0, "{line:?} {width}");
     assert!(line.area.height < 3.0);
     desk.write("xyz");
-    assert!(desk.input_lines().is_empty());
+    assert!(input_lines(&mut desk).is_empty());
 }
 
 #[gpui::test]

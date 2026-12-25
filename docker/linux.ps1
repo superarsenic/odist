@@ -53,5 +53,28 @@ if ($Command -eq 'shell') {
     $options += '--interactive', '--tty'
 }
 
-docker run @options scribe-rust-linux $Command @Rest
-exit $LASTEXITCODE
+$turn = [System.Threading.Mutex]::new($false, 'scribe-rust-linux')
+$takesTurns = $Command -notin 'run', 'shell'
+$hasTurn = $false
+try {
+    $isWaiting = $false
+    while ($takesTurns -and -not $hasTurn) {
+        try {
+            $hasTurn = $turn.WaitOne(1000)
+        } catch [System.Threading.AbandonedMutexException] {
+            $hasTurn = $true
+        }
+        if (-not $hasTurn -and -not $isWaiting) {
+            $isWaiting = $true
+            Write-Host 'Waiting until another Linux build is finished'
+        }
+    }
+    docker run @options scribe-rust-linux $Command @Rest
+    $result = $LASTEXITCODE
+} finally {
+    if ($hasTurn) {
+        $turn.ReleaseMutex()
+    }
+    $turn.Dispose()
+}
+exit $result
