@@ -1,0 +1,1955 @@
+{
+ "menus": [
+  {
+   "id": "file",
+   "title": "File",
+   "items": [
+    {
+     "command": "workspace.newChapter",
+     "label": "New chapter"
+    },
+    {
+     "command": "workspace.renameChapter",
+     "label": "Rename chapter…"
+    },
+    {
+     "command": "workspace.chapterDetails"
+    },
+    {
+     "command": "workspace.deleteChapter",
+     "label": "Delete chapter…"
+    },
+    {
+     "command": "workspace.closeChapter",
+     "label": "Close chapter"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "workspace.exportChapter"
+    },
+    {
+     "command": "workspace.exportProject"
+    },
+    {
+     "command": "workspace.importChapter"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "workspace.switchProject",
+     "label": "Open project…"
+    },
+    {
+     "command": "app.welcome"
+    },
+    {
+     "command": "document.checkpoint"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "app.preferences"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "app.quit"
+    }
+   ]
+  },
+  {
+   "id": "edit",
+   "title": "Edit",
+   "items": [
+    {
+     "command": "editor.undo"
+    },
+    {
+     "command": "editor.redo"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.cut"
+    },
+    {
+     "command": "editor.copy"
+    },
+    {
+     "command": "editor.paste"
+    },
+    {
+     "name": "pasteAs",
+     "label": "Paste as",
+     "submenu": [
+      {
+       "command": "editor.pasteOriginal",
+       "label": "Original look"
+      },
+      {
+       "command": "editor.pastePlain",
+       "label": "Text only"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.pasteKeepsLook.toggle",
+       "label": "Always keep the original look",
+       "toggle": true
+      }
+     ]
+    },
+    {
+     "command": "editor.selectAll"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.find",
+     "label": "Find…"
+    },
+    {
+     "command": "editor.replace",
+     "label": "Find and replace…"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "palette.commands",
+     "label": "Command palette…"
+    },
+    {
+     "command": "palette.navigate",
+     "label": "Go to chapter…"
+    },
+    {
+     "command": "palette.headings",
+     "label": "Go to heading…"
+    },
+    {
+     "command": "view.outline.focus",
+     "label": "Go to the outline"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.section.moveUp"
+    },
+    {
+     "command": "editor.section.moveDown"
+    }
+   ]
+  },
+  {
+   "id": "view",
+   "title": "View",
+   "items": [
+    {
+     "command": "view.sidebar.toggle",
+     "label": "Chapters sidebar",
+     "toggle": true
+    },
+    {
+     "command": "view.outline.toggle",
+     "label": "Outline",
+     "toggle": true
+    },
+    {
+     "command": "view.pageless.toggle",
+     "label": "Pageless",
+     "toggle": true
+    },
+    {
+     "command": "view.whitePages.toggle",
+     "label": "White pages",
+     "toggle": true
+    },
+    {
+     "command": "view.pageSetup.toggle",
+     "label": "Settings panel",
+     "toggle": true
+    },
+    {
+     "command": "view.panelFollowsCursor.toggle",
+     "toggle": true
+    },
+    {
+     "command": "view.tableSettings.automatic",
+     "label": "Table settings inside tables",
+     "toggle": true
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "view.lineNumbers.toggle",
+     "label": "Line numbers",
+     "toggle": true
+    },
+    {
+     "command": "view.paragraphBars.toggle",
+     "label": "Paragraph bars",
+     "toggle": true
+    },
+    {
+     "command": "view.tableGuides.toggle",
+     "label": "Table guides",
+     "toggle": true
+    },
+    {
+     "command": "view.menuBar.toggle",
+     "label": "Menu bar",
+     "toggle": true
+    },
+    {
+     "command": "view.statusBar.toggle",
+     "label": "Status bar",
+     "toggle": true
+    },
+    {
+     "command": "view.systemTitleBar.toggle",
+     "label": "System title bar",
+     "toggle": true
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "view.split.right"
+    },
+    {
+     "command": "view.split.down"
+    },
+    {
+     "command": "view.split.next"
+    },
+    {
+     "command": "view.split.equalize"
+    },
+    {
+     "command": "view.split.close"
+    },
+    {
+     "command": "view.split.only"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "view.zoomIn"
+    },
+    {
+     "command": "view.zoomOut"
+    },
+    {
+     "command": "view.zoomReset"
+    },
+    {
+     "command": "view.zoomFitWidth"
+    },
+    {
+     "command": "view.centerPages"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "view.distractionFree.toggle",
+     "toggle": true
+    },
+    {
+     "command": "view.theme.toggle",
+     "label": "Dark theme",
+     "toggle": true
+    },
+    {
+     "command": "view.theme.system",
+     "label": "Theme like the system",
+     "toggle": true
+    }
+   ]
+  },
+  {
+   "id": "insert",
+   "title": "Insert",
+   "items": [
+    {
+     "command": "editor.table.insertSized",
+     "label": "Table…"
+    },
+    {
+     "command": "editor.table.fromText",
+     "label": "Table from paragraphs"
+    },
+    {
+     "separator": true
+    },
+    {
+     "name": "link",
+     "label": "Link",
+     "submenu": [
+      {
+       "command": "editor.link.edit"
+      },
+      {
+       "command": "editor.link.open"
+      },
+      {
+       "command": "editor.link.remove"
+      }
+     ]
+    },
+    {
+     "command": "editor.footnote.insert"
+    },
+    {
+     "command": "editor.footnote.follow"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.insert"
+    },
+    {
+     "command": "editor.image.insertInText"
+    },
+    {
+     "name": "image",
+     "label": "Selected image",
+     "submenu": [
+      {
+       "command": "editor.image.caption"
+      },
+      {
+       "command": "editor.image.describe"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.image.wider"
+      },
+      {
+       "command": "editor.image.narrower"
+      },
+      {
+       "command": "editor.image.half"
+      },
+      {
+       "command": "editor.image.full"
+      },
+      {
+       "command": "editor.image.original"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.image.textHigh"
+      },
+      {
+       "command": "editor.image.centered",
+       "toggle": true
+      },
+      {
+       "command": "editor.image.move"
+      }
+     ]
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.callout.choose"
+    },
+    {
+     "name": "callout",
+     "label": "Selected box",
+     "submenu": [
+      {
+       "command": "editor.callout.color"
+      },
+      {
+       "command": "editor.callout.label"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.callout.paragraphBefore"
+      },
+      {
+       "command": "editor.callout.paragraphAfter"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.callout.remove"
+      },
+      {
+       "command": "editor.callout.styles"
+      }
+     ]
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.break.page"
+    },
+    {
+     "name": "section",
+     "label": "Section break",
+     "submenu": [
+      {
+       "command": "editor.break.section",
+       "label": "On a new page"
+      },
+      {
+       "command": "editor.break.continuous",
+       "label": "On the same page"
+      }
+     ]
+    },
+    {
+     "command": "editor.break.remove"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.rowAbove",
+     "label": "Row above"
+    },
+    {
+     "command": "editor.table.rowBelow",
+     "label": "Row below"
+    },
+    {
+     "command": "editor.table.columnBefore",
+     "label": "Column to the left"
+    },
+    {
+     "command": "editor.table.columnAfter",
+     "label": "Column to the right"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.lineBreak",
+     "label": "Line break"
+    }
+   ]
+  },
+  {
+   "id": "format",
+   "title": "Format",
+   "items": [
+    {
+     "command": "editor.style.apply.body",
+     "label": "Body text"
+    },
+    {
+     "command": "editor.style.apply.title"
+    },
+    {
+     "command": "editor.style.apply.subtitle"
+    },
+    {
+     "command": "editor.style.apply.caption"
+    },
+    {
+     "command": "editor.style.apply.quote",
+     "toggle": true
+    },
+    {
+     "command": "editor.style.apply.heading1"
+    },
+    {
+     "command": "editor.style.apply.heading2"
+    },
+    {
+     "command": "editor.style.apply.heading3"
+    },
+    {
+     "command": "editor.style.update"
+    },
+    {
+     "command": "editor.styles.edit",
+     "label": "Edit styles…"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.format.font",
+     "label": "Font…"
+    },
+    {
+     "command": "editor.format.bold",
+     "toggle": true
+    },
+    {
+     "command": "editor.format.italic",
+     "toggle": true
+    },
+    {
+     "command": "editor.format.underline",
+     "toggle": true
+    },
+    {
+     "name": "textFormat",
+     "label": "More text formatting",
+     "submenu": [
+      {
+       "command": "editor.format.strikethrough",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.superscript",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.subscript",
+       "toggle": true
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.format.allCaps",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.smallCaps",
+       "toggle": true
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.format.size",
+       "label": "Text size…"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.format.clear"
+      }
+     ]
+    },
+    {
+     "name": "characterStyle",
+     "label": "Character style",
+     "submenu": [
+      {
+       "command": "editor.character.apply.emphasis",
+       "toggle": true
+      },
+      {
+       "command": "editor.character.apply.strong",
+       "toggle": true
+      },
+      {
+       "command": "editor.character.apply.code",
+       "toggle": true
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.character.choose",
+       "label": "All character styles…"
+      },
+      {
+       "command": "editor.character.none"
+      }
+     ]
+    },
+    {
+     "name": "textColor",
+     "label": "Text colour and highlight",
+     "submenu": [
+      {
+       "command": "editor.format.color.grey",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.color.red",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.color.orange",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.color.yellow",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.color.green",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.color.blue",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.color.purple",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.color.none",
+       "toggle": true
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.format.highlight.grey",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.highlight.red",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.highlight.orange",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.highlight.yellow",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.highlight.green",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.highlight.blue",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.highlight.purple",
+       "toggle": true
+      },
+      {
+       "command": "editor.format.highlight.none",
+       "toggle": true
+      }
+     ]
+    },
+    {
+     "separator": true
+    },
+    {
+     "name": "alignment",
+     "label": "Alignment and indents",
+     "submenu": [
+      {
+       "command": "editor.align.start",
+       "toggle": true
+      },
+      {
+       "command": "editor.align.center",
+       "toggle": true
+      },
+      {
+       "command": "editor.align.end",
+       "toggle": true
+      },
+      {
+       "command": "editor.align.justify",
+       "toggle": true
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.paragraph.indent"
+      },
+      {
+       "command": "editor.paragraph.outdent"
+      },
+      {
+       "command": "editor.paragraph.keepWithNext",
+       "toggle": true
+      },
+      {
+       "command": "editor.paragraph.clear"
+      }
+     ]
+    },
+    {
+     "name": "lists",
+     "label": "Lists",
+     "submenu": [
+      {
+       "command": "editor.list.bullet",
+       "toggle": true
+      },
+      {
+       "command": "editor.list.number",
+       "toggle": true
+      },
+      {
+       "command": "editor.list.task",
+       "toggle": true
+      },
+      {
+       "command": "editor.list.continuation",
+       "toggle": true
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.list.indent"
+      },
+      {
+       "command": "editor.list.outdent"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.list.check"
+      },
+      {
+       "command": "editor.list.restart"
+      },
+      {
+       "command": "editor.list.continue"
+      }
+     ]
+    },
+    {
+     "name": "columns",
+     "label": "Columns",
+     "submenu": [
+      {
+       "command": "editor.columns.0",
+       "label": "Automatic",
+       "toggle": true
+      },
+      {
+       "command": "editor.columns.1",
+       "toggle": true
+      },
+      {
+       "command": "editor.columns.2",
+       "toggle": true
+      },
+      {
+       "command": "editor.columns.3",
+       "toggle": true
+      }
+     ]
+    },
+    {
+     "separator": true
+    },
+    {
+     "name": "table",
+     "label": "Table",
+     "submenu": [
+      {
+       "command": "editor.table.selectCell"
+      },
+      {
+       "command": "editor.table.selectRow"
+      },
+      {
+       "command": "editor.table.selectColumn"
+      },
+      {
+       "command": "editor.table.selectTable"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.moveRowUp"
+      },
+      {
+       "command": "editor.table.moveRowDown"
+      },
+      {
+       "command": "editor.table.moveColumnLeft"
+      },
+      {
+       "command": "editor.table.moveColumnRight"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.duplicateRow"
+      },
+      {
+       "command": "editor.table.duplicateColumn"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.merge"
+      },
+      {
+       "command": "editor.table.split"
+      },
+      {
+       "command": "editor.table.divide"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.deleteRow"
+      },
+      {
+       "command": "editor.table.deleteColumn"
+      },
+      {
+       "command": "editor.table.delete"
+      }
+     ]
+    },
+    {
+     "name": "tableSize",
+     "label": "Table size and position",
+     "submenu": [
+      {
+       "command": "editor.table.properties",
+       "label": "Exact sizes…"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.fitContent"
+      },
+      {
+       "command": "editor.table.fitPage"
+      },
+      {
+       "command": "editor.table.distributeColumns"
+      },
+      {
+       "command": "editor.table.distributeRows"
+      },
+      {
+       "command": "editor.table.resetSizes"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.placeLeft"
+      },
+      {
+       "command": "editor.table.placeCenter"
+      },
+      {
+       "command": "editor.table.placeRight"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.rowBreaks"
+      }
+     ]
+    },
+    {
+     "name": "tableTools",
+     "label": "Table tools",
+     "submenu": [
+      {
+       "command": "editor.table.caption"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.formula",
+       "label": "Formula…"
+      },
+      {
+       "command": "editor.table.sum"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.sortAscending"
+      },
+      {
+       "command": "editor.table.sortDescending"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.splitTable"
+      },
+      {
+       "command": "editor.table.joinTables"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.toText"
+      }
+     ]
+    },
+    {
+     "name": "tableLook",
+     "label": "Table appearance",
+     "submenu": [
+      {
+       "command": "editor.table.styles",
+       "label": "Table styles…"
+      },
+      {
+       "command": "editor.table.look",
+       "label": "Borders and shading…"
+      },
+      {
+       "command": "editor.table.headerRow"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.shade.none"
+      },
+      {
+       "command": "editor.table.shade.grey"
+      },
+      {
+       "command": "editor.table.shade.red"
+      },
+      {
+       "command": "editor.table.shade.orange"
+      },
+      {
+       "command": "editor.table.shade.yellow"
+      },
+      {
+       "command": "editor.table.shade.green"
+      },
+      {
+       "command": "editor.table.shade.blue"
+      },
+      {
+       "command": "editor.table.shade.purple"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.alignTop"
+      },
+      {
+       "command": "editor.table.alignMiddle"
+      },
+      {
+       "command": "editor.table.alignBottom"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.textAcross"
+      },
+      {
+       "command": "editor.table.textUp"
+      },
+      {
+       "command": "editor.table.textDown"
+      },
+      {
+       "separator": true
+      },
+      {
+       "command": "editor.table.borders.all"
+      },
+      {
+       "command": "editor.table.borders.outer"
+      },
+      {
+       "command": "editor.table.borders.horizontal"
+      },
+      {
+       "command": "editor.table.borders.none"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tools",
+   "title": "Tools",
+   "items": [
+    {
+     "command": "editor.vim.toggle",
+     "label": "Vim mode",
+     "toggle": true
+    },
+    {
+     "command": "view.whichKey.toggle",
+     "label": "Key hints (which-key)",
+     "toggle": true
+    },
+    {
+     "command": "view.relativeLineNumbers.toggle",
+     "label": "Relative line numbers",
+     "toggle": true
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "workspace.language"
+    },
+    {
+     "command": "app.keyBindings"
+    }
+   ]
+  }
+ ],
+ "editorOptions": [
+  {
+   "command": "editor.vim.toggle",
+   "label": "Vim mode"
+  },
+  {
+   "command": "view.whichKey.toggle",
+   "label": "Key hints (which-key)"
+  },
+  {
+   "command": "view.lineNumbers.toggle",
+   "label": "Line numbers"
+  },
+  {
+   "command": "view.paragraphBars.toggle",
+   "label": "Paragraph bars"
+  },
+  {
+   "command": "view.relativeLineNumbers.toggle",
+   "label": "Relative line numbers"
+  }
+ ],
+ "contextMenus": [
+  {
+   "onLink": false,
+   "onImage": false,
+   "inTable": false,
+   "items": [
+    {
+     "command": "editor.cut"
+    },
+    {
+     "command": "editor.copy"
+    },
+    {
+     "command": "editor.paste"
+    },
+    {
+     "command": "editor.pasteOriginal"
+    },
+    {
+     "command": "editor.pastePlain"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.link.edit"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.insert"
+    },
+    {
+     "command": "editor.image.insertInText"
+    },
+    {
+     "command": "editor.table.insertSized"
+    },
+    {
+     "command": "editor.table.fromText"
+    }
+   ]
+  },
+  {
+   "onLink": false,
+   "onImage": false,
+   "inTable": true,
+   "items": [
+    {
+     "command": "editor.cut"
+    },
+    {
+     "command": "editor.copy"
+    },
+    {
+     "command": "editor.paste"
+    },
+    {
+     "command": "editor.pasteOriginal"
+    },
+    {
+     "command": "editor.pastePlain"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.link.edit"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.insertSized"
+    },
+    {
+     "command": "editor.table.pasteNested"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.rowAbove"
+    },
+    {
+     "command": "editor.table.rowBelow"
+    },
+    {
+     "command": "editor.table.columnBefore"
+    },
+    {
+     "command": "editor.table.columnAfter"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.merge"
+    },
+    {
+     "command": "editor.table.split"
+    },
+    {
+     "command": "editor.table.divide"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.caption"
+    },
+    {
+     "command": "editor.table.formula"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.distributeColumns"
+    },
+    {
+     "command": "editor.table.distributeRows"
+    },
+    {
+     "command": "editor.table.resetSizes"
+    },
+    {
+     "command": "editor.table.properties"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.deleteRow"
+    },
+    {
+     "command": "editor.table.deleteColumn"
+    },
+    {
+     "command": "editor.table.delete"
+    }
+   ]
+  },
+  {
+   "onLink": false,
+   "onImage": true,
+   "inTable": false,
+   "items": [
+    {
+     "command": "editor.cut"
+    },
+    {
+     "command": "editor.copy"
+    },
+    {
+     "command": "editor.paste"
+    },
+    {
+     "command": "editor.pasteOriginal"
+    },
+    {
+     "command": "editor.pastePlain"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.link.edit"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.caption"
+    },
+    {
+     "command": "editor.image.describe"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.wider"
+    },
+    {
+     "command": "editor.image.narrower"
+    },
+    {
+     "command": "editor.image.half"
+    },
+    {
+     "command": "editor.image.full"
+    },
+    {
+     "command": "editor.image.original"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.textHigh"
+    },
+    {
+     "command": "editor.image.centered"
+    },
+    {
+     "command": "editor.image.move"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.insert"
+    },
+    {
+     "command": "editor.image.insertInText"
+    },
+    {
+     "command": "editor.table.insertSized"
+    },
+    {
+     "command": "editor.table.fromText"
+    }
+   ]
+  },
+  {
+   "onLink": false,
+   "onImage": true,
+   "inTable": true,
+   "items": [
+    {
+     "command": "editor.cut"
+    },
+    {
+     "command": "editor.copy"
+    },
+    {
+     "command": "editor.paste"
+    },
+    {
+     "command": "editor.pasteOriginal"
+    },
+    {
+     "command": "editor.pastePlain"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.link.edit"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.caption"
+    },
+    {
+     "command": "editor.image.describe"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.wider"
+    },
+    {
+     "command": "editor.image.narrower"
+    },
+    {
+     "command": "editor.image.half"
+    },
+    {
+     "command": "editor.image.full"
+    },
+    {
+     "command": "editor.image.original"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.textHigh"
+    },
+    {
+     "command": "editor.image.centered"
+    },
+    {
+     "command": "editor.image.move"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.insertSized"
+    },
+    {
+     "command": "editor.table.pasteNested"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.rowAbove"
+    },
+    {
+     "command": "editor.table.rowBelow"
+    },
+    {
+     "command": "editor.table.columnBefore"
+    },
+    {
+     "command": "editor.table.columnAfter"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.merge"
+    },
+    {
+     "command": "editor.table.split"
+    },
+    {
+     "command": "editor.table.divide"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.caption"
+    },
+    {
+     "command": "editor.table.formula"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.distributeColumns"
+    },
+    {
+     "command": "editor.table.distributeRows"
+    },
+    {
+     "command": "editor.table.resetSizes"
+    },
+    {
+     "command": "editor.table.properties"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.deleteRow"
+    },
+    {
+     "command": "editor.table.deleteColumn"
+    },
+    {
+     "command": "editor.table.delete"
+    }
+   ]
+  },
+  {
+   "onLink": true,
+   "onImage": false,
+   "inTable": false,
+   "items": [
+    {
+     "command": "editor.cut"
+    },
+    {
+     "command": "editor.copy"
+    },
+    {
+     "command": "editor.paste"
+    },
+    {
+     "command": "editor.pasteOriginal"
+    },
+    {
+     "command": "editor.pastePlain"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.link.edit"
+    },
+    {
+     "command": "editor.link.open"
+    },
+    {
+     "command": "editor.link.remove"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.insert"
+    },
+    {
+     "command": "editor.image.insertInText"
+    },
+    {
+     "command": "editor.table.insertSized"
+    },
+    {
+     "command": "editor.table.fromText"
+    }
+   ]
+  },
+  {
+   "onLink": true,
+   "onImage": false,
+   "inTable": true,
+   "items": [
+    {
+     "command": "editor.cut"
+    },
+    {
+     "command": "editor.copy"
+    },
+    {
+     "command": "editor.paste"
+    },
+    {
+     "command": "editor.pasteOriginal"
+    },
+    {
+     "command": "editor.pastePlain"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.link.edit"
+    },
+    {
+     "command": "editor.link.open"
+    },
+    {
+     "command": "editor.link.remove"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.insertSized"
+    },
+    {
+     "command": "editor.table.pasteNested"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.rowAbove"
+    },
+    {
+     "command": "editor.table.rowBelow"
+    },
+    {
+     "command": "editor.table.columnBefore"
+    },
+    {
+     "command": "editor.table.columnAfter"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.merge"
+    },
+    {
+     "command": "editor.table.split"
+    },
+    {
+     "command": "editor.table.divide"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.caption"
+    },
+    {
+     "command": "editor.table.formula"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.distributeColumns"
+    },
+    {
+     "command": "editor.table.distributeRows"
+    },
+    {
+     "command": "editor.table.resetSizes"
+    },
+    {
+     "command": "editor.table.properties"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.deleteRow"
+    },
+    {
+     "command": "editor.table.deleteColumn"
+    },
+    {
+     "command": "editor.table.delete"
+    }
+   ]
+  },
+  {
+   "onLink": true,
+   "onImage": true,
+   "inTable": false,
+   "items": [
+    {
+     "command": "editor.cut"
+    },
+    {
+     "command": "editor.copy"
+    },
+    {
+     "command": "editor.paste"
+    },
+    {
+     "command": "editor.pasteOriginal"
+    },
+    {
+     "command": "editor.pastePlain"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.link.edit"
+    },
+    {
+     "command": "editor.link.open"
+    },
+    {
+     "command": "editor.link.remove"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.caption"
+    },
+    {
+     "command": "editor.image.describe"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.wider"
+    },
+    {
+     "command": "editor.image.narrower"
+    },
+    {
+     "command": "editor.image.half"
+    },
+    {
+     "command": "editor.image.full"
+    },
+    {
+     "command": "editor.image.original"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.textHigh"
+    },
+    {
+     "command": "editor.image.centered"
+    },
+    {
+     "command": "editor.image.move"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.insert"
+    },
+    {
+     "command": "editor.image.insertInText"
+    },
+    {
+     "command": "editor.table.insertSized"
+    },
+    {
+     "command": "editor.table.fromText"
+    }
+   ]
+  },
+  {
+   "onLink": true,
+   "onImage": true,
+   "inTable": true,
+   "items": [
+    {
+     "command": "editor.cut"
+    },
+    {
+     "command": "editor.copy"
+    },
+    {
+     "command": "editor.paste"
+    },
+    {
+     "command": "editor.pasteOriginal"
+    },
+    {
+     "command": "editor.pastePlain"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.link.edit"
+    },
+    {
+     "command": "editor.link.open"
+    },
+    {
+     "command": "editor.link.remove"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.caption"
+    },
+    {
+     "command": "editor.image.describe"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.wider"
+    },
+    {
+     "command": "editor.image.narrower"
+    },
+    {
+     "command": "editor.image.half"
+    },
+    {
+     "command": "editor.image.full"
+    },
+    {
+     "command": "editor.image.original"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.image.textHigh"
+    },
+    {
+     "command": "editor.image.centered"
+    },
+    {
+     "command": "editor.image.move"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.insertSized"
+    },
+    {
+     "command": "editor.table.pasteNested"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.rowAbove"
+    },
+    {
+     "command": "editor.table.rowBelow"
+    },
+    {
+     "command": "editor.table.columnBefore"
+    },
+    {
+     "command": "editor.table.columnAfter"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.merge"
+    },
+    {
+     "command": "editor.table.split"
+    },
+    {
+     "command": "editor.table.divide"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.caption"
+    },
+    {
+     "command": "editor.table.formula"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.distributeColumns"
+    },
+    {
+     "command": "editor.table.distributeRows"
+    },
+    {
+     "command": "editor.table.resetSizes"
+    },
+    {
+     "command": "editor.table.properties"
+    },
+    {
+     "separator": true
+    },
+    {
+     "command": "editor.table.deleteRow"
+    },
+    {
+     "command": "editor.table.deleteColumn"
+    },
+    {
+     "command": "editor.table.delete"
+    }
+   ]
+  }
+ ],
+ "toolGroups": [
+  {
+   "name": "textTools",
+   "rank": 1,
+   "tools": [
+    {
+     "command": "editor.format.bold",
+     "letter": "B",
+     "bold": true
+    },
+    {
+     "command": "editor.format.italic",
+     "letter": "I",
+     "italic": true
+    },
+    {
+     "command": "editor.format.underline",
+     "icon": "underline"
+    }
+   ]
+  },
+  {
+   "name": "moreTextTools",
+   "rank": 6,
+   "tools": [
+    {
+     "command": "editor.format.strikethrough",
+     "icon": "strikethrough"
+    },
+    {
+     "command": "editor.format.superscript",
+     "letter": "x²"
+    },
+    {
+     "command": "editor.format.subscript",
+     "letter": "x₂"
+    },
+    {
+     "command": "editor.format.allCaps",
+     "letter": "AA"
+    },
+    {
+     "command": "editor.format.smallCaps",
+     "letter": "Aᴀ"
+    },
+    {
+     "command": "editor.format.clear",
+     "icon": "clearFormat"
+    }
+   ]
+  },
+  {
+   "name": "inkTools",
+   "rank": 3,
+   "tools": [
+    {
+     "title": "Text colour",
+     "automatic": "Automatic",
+     "letter": "A"
+    },
+    {
+     "title": "Highlight",
+     "automatic": "No highlight",
+     "letter": "H"
+    }
+   ]
+  },
+  {
+   "name": "alignTools",
+   "rank": 2,
+   "tools": [
+    {
+     "command": "editor.align.start",
+     "icon": "alignStart"
+    },
+    {
+     "command": "editor.align.center",
+     "icon": "alignCenter"
+    },
+    {
+     "command": "editor.align.end",
+     "icon": "alignEnd"
+    },
+    {
+     "command": "editor.align.justify",
+     "icon": "alignJustify"
+    }
+   ]
+  },
+  {
+   "name": "listTools",
+   "rank": 4,
+   "tools": [
+    {
+     "command": "editor.list.bullet",
+     "icon": "listBullet"
+    },
+    {
+     "command": "editor.list.number",
+     "icon": "listNumber"
+    },
+    {
+     "command": "editor.list.task",
+     "icon": "listTask"
+    },
+    {
+     "command": "editor.list.outdent",
+     "icon": "outdent"
+    },
+    {
+     "command": "editor.list.indent",
+     "icon": "indent"
+    }
+   ]
+  },
+  {
+   "name": "insertTools",
+   "rank": 5,
+   "tools": [
+    {
+     "command": "editor.style.apply.quote",
+     "icon": "quote"
+    },
+    {
+     "command": "editor.callout.choose",
+     "icon": "note"
+    },
+    {
+     "command": "editor.table.insertSized",
+     "icon": "table"
+    },
+    {
+     "command": "editor.image.insert",
+     "icon": "image"
+    },
+    {
+     "command": "editor.break.page",
+     "icon": "pageBreak"
+    }
+   ]
+  }
+ ]
+}
