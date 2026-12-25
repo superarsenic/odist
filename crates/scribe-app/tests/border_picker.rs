@@ -125,7 +125,7 @@ fn screen_readers_get_names_states_and_the_focus(cx: &mut TestAppContext) {
             _ => "False".into(),
         };
         assert_eq!(button["toggled"], state, "{button}");
-        assert_eq!(button["keyboard_shortcut"], edge.key.to_uppercase());
+        assert_eq!(button["keyboard_shortcut"], edge.shortcut());
     }
     for (index, color) in COLOR_COMMANDS.iter().enumerate() {
         let swatch = named(&nodes, "RadioButton", color.label);

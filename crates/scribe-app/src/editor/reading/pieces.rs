@@ -107,7 +107,7 @@ impl Piece {
 
 pub fn pieces_of(layout: &ParagraphLayout, is_followed: bool) -> Vec<Piece> {
     let letters: Vec<char> = layout.shown_text().chars().collect();
-    let words = word_starts(layout, &letters);
+    let words: BTreeSet<CharOffset> = layout.word_starts().collect();
     let mut pieces: Vec<Piece> = Vec::new();
     for (index, line) in layout.lines().iter().enumerate() {
         let x = layout.caret(line.start).x;
@@ -131,15 +131,6 @@ pub fn pieces_of(layout: &ParagraphLayout, is_followed: bool) -> Vec<Piece> {
         piece.measure_from_its_start();
     }
     pieces
-}
-
-fn word_starts(layout: &ParagraphLayout, letters: &[char]) -> BTreeSet<CharOffset> {
-    std::iter::successors(Some(CharOffset(0)), |offset| {
-        Some(layout.next_word(*offset)).filter(|next| next > offset)
-    })
-    .take_while(|offset| *offset < layout.len())
-    .filter(|offset| !letters[offset.0 as usize].is_whitespace())
-    .collect()
 }
 
 fn character_at(

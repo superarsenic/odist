@@ -5,6 +5,7 @@ use gpui::{
     PlatformInputHandler, Point, TestAppContext, VisualTestContext, point, px, size,
 };
 use scribe_app::editor::{EditorView, Page};
+use scribe_app::keys::Keyboard;
 use scribe_app::start::prepare;
 use scribe_core::{Document, DocumentParts, Id, Node, Selection, Text};
 use scribe_layout::{FrameRequest, Overlays, Palette};
@@ -14,6 +15,7 @@ use std::ops::Range;
 
 struct Desk {
     view: Entity<EditorView>,
+    _keyboard: Entity<Keyboard<EditorView>>,
     cx: VisualTestContext,
 }
 
@@ -38,7 +40,12 @@ impl Desk {
             window.focus(&focus, cx);
         });
         cx.run_until_parked();
-        Self { view, cx }
+        let keyboard = cx.update(|window, cx| Keyboard::listen(&view, window, cx));
+        Self {
+            view,
+            _keyboard: keyboard,
+            cx,
+        }
     }
 
     fn platform<R>(&mut self, act: impl FnOnce(&mut PlatformInputHandler) -> R) -> R {
