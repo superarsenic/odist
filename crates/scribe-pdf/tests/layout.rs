@@ -34,11 +34,11 @@ fn read_with_pictures(
     assets: &[&str],
 ) -> Reader {
     let mut chapter = Chapter::new(document, setup).unwrap();
-    for asset in assets {
+    for (shade, asset) in (0..).zip(assets) {
         let bitmap = Bitmap {
             width: 1,
             height: 1,
-            rgba: vec![100, 50, 0, 255],
+            rgba: vec![100, 50, shade, 255],
         };
         chapter
             .pictures
