@@ -62,7 +62,7 @@ fn edits_go_on_while_the_writer_saves() {
     }
     assert!(writer.wait_until_saved(PATIENCE));
     assert_eq!(writer.status(), scribe_store::SaveStatus::default());
-    assert!(calls.load(Ordering::Relaxed) > 0);
+    wait_for(|| calls.load(Ordering::Relaxed) > 0);
     assert_closed(writer.close());
     let store = DocumentStore::open(&path).unwrap();
     assert_eq!(store.document(), history.document());
