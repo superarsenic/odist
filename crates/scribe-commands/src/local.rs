@@ -4,6 +4,7 @@ use crate::shortcut::Shortcut;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Place {
+    Window,
     Text,
     BorderEdges,
     BorderLine,
@@ -34,6 +35,9 @@ macro_rules! local_commands {
 }
 
 pub const LOCAL_COMMANDS: &[LocalCommand] = local_commands! {
+    Window, Document, HasChapter {
+        "document.saveCopy", "Save a copy…", [];
+    }
     Text, Navigation, HasChapter {
         "editor.move.left", "Move left", ["Left"];
         "editor.move.right", "Move right", ["Right"];

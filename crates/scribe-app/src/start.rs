@@ -2,7 +2,8 @@ use crate::assets::Assets;
 use crate::borders;
 use crate::keys;
 use crate::platform::{SystemClipboard, use_clipboard};
-use crate::theme::{PALETTES, Theme};
+use crate::theme::Theme;
+use crate::window;
 use gpui::{App, Application, Result, Window};
 use std::borrow::Cow;
 
@@ -30,9 +31,10 @@ pub fn prepare(cx: &mut App) -> Result<()> {
     let files = FALLBACK_FONT_FILES.map(Cow::Borrowed);
     cx.text_system().add_fonts(files.into())?;
     gpui_component::init(cx);
-    Theme::new(&PALETTES[0], true).apply(cx);
+    Theme::chosen(None, cx).apply(cx);
     keys::prepare(cx);
     borders::bind_keys(cx)?;
+    window::bind_keys(cx);
     Ok(())
 }
 

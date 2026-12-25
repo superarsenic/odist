@@ -144,9 +144,13 @@ fn projects_are_created_opened_and_remembered(cx: &mut TestAppContext) {
     let mut shelf = Shelf::new(&folder, cx);
     shelf.open_book(&folder);
     shelf.write("kept");
-    let novel = folder.0.join("Novel");
-    shelf.will_choose(novel.clone());
-    shelf.act(Project::create_project);
+    let novel = folder.0.join("Scribe").join("Novel");
+    shelf.act(|project, window, cx| {
+        for refused in ["", "a/b", "."] {
+            assert!(project.create_project(refused, window, cx).is_err());
+        }
+        project.create_project(" Novel ", window, cx).unwrap();
+    });
     shelf.wait_for_title(Some("Untitled"));
     assert_eq!(text_in(&folder.chapter("One")), "kept");
     shelf.will_choose(folder.book());

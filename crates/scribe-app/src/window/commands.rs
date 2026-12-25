@@ -1,0 +1,80 @@
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowCommand {
+    Quit,
+    ShowStart,
+    CreateProject,
+    OpenFolder,
+    OpenSample,
+    NewChapter,
+    RenameChapter,
+    CloseChapter,
+    NextChapter,
+    PreviousChapter,
+    Chapter(usize),
+    LastChapter,
+    SaveNow,
+    SaveCopy,
+    SwitchTheme,
+    ThemeOfSystem,
+    SwitchStatusBar,
+    Minimize,
+    Maximize,
+}
+
+const COMMANDS: [(&str, WindowCommand); 27] = [
+    ("app.quit", WindowCommand::Quit),
+    ("app.welcome", WindowCommand::ShowStart),
+    ("workspace.switchProject", WindowCommand::ShowStart),
+    ("workspace.createProject", WindowCommand::CreateProject),
+    ("workspace.openFolder", WindowCommand::OpenFolder),
+    ("workspace.openSample", WindowCommand::OpenSample),
+    ("workspace.newChapter", WindowCommand::NewChapter),
+    ("workspace.renameChapter", WindowCommand::RenameChapter),
+    ("workspace.closeChapter", WindowCommand::CloseChapter),
+    ("workspace.nextChapter", WindowCommand::NextChapter),
+    ("workspace.previousChapter", WindowCommand::PreviousChapter),
+    ("workspace.chapter1", WindowCommand::Chapter(0)),
+    ("workspace.chapter2", WindowCommand::Chapter(1)),
+    ("workspace.chapter3", WindowCommand::Chapter(2)),
+    ("workspace.chapter4", WindowCommand::Chapter(3)),
+    ("workspace.chapter5", WindowCommand::Chapter(4)),
+    ("workspace.chapter6", WindowCommand::Chapter(5)),
+    ("workspace.chapter7", WindowCommand::Chapter(6)),
+    ("workspace.chapter8", WindowCommand::Chapter(7)),
+    ("workspace.lastChapter", WindowCommand::LastChapter),
+    ("document.checkpoint", WindowCommand::SaveNow),
+    ("document.saveCopy", WindowCommand::SaveCopy),
+    ("view.theme.toggle", WindowCommand::SwitchTheme),
+    ("view.theme.system", WindowCommand::ThemeOfSystem),
+    ("view.statusBar.toggle", WindowCommand::SwitchStatusBar),
+    ("window.minimize", WindowCommand::Minimize),
+    ("window.toggleMaximized", WindowCommand::Maximize),
+];
+
+impl WindowCommand {
+    pub fn called(id: &str) -> Option<Self> {
+        let mut commands = COMMANDS.iter();
+        commands
+            .find(|(known, _)| *known == id)
+            .map(|(_, command)| *command)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scribe_commands::{Command, LocalCommand, Place};
+
+    #[test]
+    fn every_command_of_the_window_is_in_the_list_of_commands() {
+        for (id, _) in COMMANDS {
+            assert!(
+                Command::find(id).or(LocalCommand::find(id)).is_some(),
+                "{id}"
+            );
+        }
+        for command in LocalCommand::in_place(Place::Window) {
+            assert!(WindowCommand::called(command.id).is_some());
+        }
+    }
+}

@@ -5723,6 +5723,7 @@ dependencies = [
  "scribe-layout",
  "scribe-render",
  "scribe-scene",
+ "scribe-search",
  "scribe-store",
  "scribe-text",
  "scribe-workspace",

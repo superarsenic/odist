@@ -2,12 +2,14 @@ use gpui::{
     AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Task,
     TestAppContext, VisualTestContext, Window, div, px, size,
 };
+use gpui_component::Root;
 use scribe_app::files::{
     Changed, Computer, Problem, Project, ProjectEvent, SaveState, Saver, name_of,
     save_with_a_writer,
 };
 use scribe_app::platform::{Chosen, FileDialogs, Folders, use_dialogs};
 use scribe_app::start::prepare;
+use scribe_app::window::MainWindow;
 use scribe_core::{Document, DocumentParts, Id, Node, Text};
 use scribe_store::{
     AssetResult, Closed, CopyResult, DocumentStore, Pace, Publication, SaveStatus, StoreError,
@@ -220,22 +222,40 @@ impl Shelf {
     }
 
     pub fn in_folders(folder: &TestFolder, is_shared: bool, cx: &mut TestAppContext) -> Self {
+        Self::shown_in(folder, is_shared, cx, |project, _, cx| Room {
+            _changes: cx.observe(&project, |_, _, cx| cx.notify()),
+            project,
+        })
+    }
+
+    pub fn in_main_window(folder: &TestFolder, cx: &mut TestAppContext) -> Self {
+        Self::shown_in(folder, false, cx, |project, window, cx| {
+            let main = cx.new(|cx| MainWindow::new(project, window, cx));
+            Root::new(main, window, cx)
+        })
+    }
+
+    fn shown_in<V: Render>(
+        folder: &TestFolder,
+        is_shared: bool,
+        cx: &mut TestAppContext,
+        show: impl FnOnce(Entity<Project>, &mut Window, &mut Context<V>) -> V,
+    ) -> Self {
         cx.executor().allow_parking();
         cx.update(prepare).unwrap();
         let answers = PlannedDialogs::default();
         cx.update(|cx| use_dialogs(answers.clone(), cx));
         let fault = Fault::default();
         let computer = Arc::new(faulty_computer(folder, is_shared, fault.clone()));
+        let made = Rc::new(RefCell::new(None));
+        let kept = made.clone();
         let window = cx.open_window(size(px(800.0), px(600.0)), |window, cx| {
             let fonts = Fonts::new(FontSources::Bundled);
             let project = cx.new(|cx| Project::new(computer, fonts, window, cx));
-            Room {
-                _changes: cx.observe(&project, |_, _, cx| cx.notify()),
-                project,
-            }
+            *kept.borrow_mut() = Some(project.clone());
+            show(project, window, cx)
         });
-        let room = window.root(cx).unwrap();
-        let project = cx.read(|cx| room.read(cx).project.clone());
+        let project = made.take().unwrap();
         let events = Rc::new(RefCell::new(Vec::new()));
         let heard = events.clone();
         let subscription = cx.update(|cx| {

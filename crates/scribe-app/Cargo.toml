@@ -19,6 +19,7 @@ scribe-interchange.workspace = true
 scribe-layout.workspace = true
 scribe-render.workspace = true
 scribe-scene.workspace = true
+scribe-search.workspace = true
 scribe-store.workspace = true
 scribe-text.workspace = true
 scribe-workspace.workspace = true

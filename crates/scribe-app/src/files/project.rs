@@ -19,13 +19,18 @@ use scribe_store::{
     StoreError, import_project, recover_working_copies, resolved_path, set_journals_aside,
 };
 use scribe_text::{Fonts, Typesetter};
-use scribe_workspace::{ComputerSettings, Panes, ProjectPath, chapters_in, write_sample_project};
+use scribe_workspace::{
+    ComputerSettings, Panes, ProjectPath, Switch, chapters_in, write_sample_project,
+};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 const STYLES: &str = "styles";
 const NEW_CHAPTER: &str = "Untitled";
-const SAMPLE_FOLDER: &str = "Scribe";
+const PROJECTS_FOLDER: &str = "Scribe";
+const NAME_RULE: &str =
+    "A name can't be empty, start or end with a dot or contain / \\ : * ? \" < > |";
 const NOT_IN_NAMES: [char; 9] = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,6 +38,7 @@ pub enum ProjectEvent {
     Problem(Problem),
     Message(SharedString),
     Named(PathBuf),
+    Entered,
     SettingsReady,
     SettingsChanged,
     Finished,
@@ -41,7 +47,7 @@ pub enum ProjectEvent {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Plan {
     Open(PathBuf, Option<ProjectPath>),
-    OpenLast,
+    OpenLast { only_if_wanted: bool },
     Finish,
 }
 
@@ -322,7 +328,23 @@ impl Project {
     }
 
     pub fn open_last(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.follow(Plan::OpenLast, window, cx);
+        self.follow(
+            Plan::OpenLast {
+                only_if_wanted: false,
+            },
+            window,
+            cx,
+        );
+    }
+
+    pub fn open_last_if_wanted(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow(
+            Plan::OpenLast {
+                only_if_wanted: true,
+            },
+            window,
+            cx,
+        );
     }
 
     pub fn finish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -351,8 +373,12 @@ impl Project {
                 self.close_settings(cx);
             }
             Some(Plan::Open(folder, chapter)) => self.show_folder(folder, chapter, window, cx),
-            Some(Plan::OpenLast) => {
-                if let Some(folder) = self.recent.first().cloned() {
+            Some(Plan::OpenLast { only_if_wanted }) => {
+                let shows_start = self
+                    .settings()
+                    .is_some_and(|settings| settings.is_on(Switch::WelcomeScreen));
+                let last = self.recent.first().cloned();
+                if let Some(folder) = last.filter(|_| !(only_if_wanted && shows_start)) {
                     self.show_folder(folder, None, window, cx);
                 }
                 cx.notify();
@@ -439,6 +465,7 @@ impl Project {
             .filter(|chapter| self.listed.contains(chapter))
             .or_else(|| self.listed.first().cloned());
         self.folder = Some(folder);
+        cx.emit(ProjectEvent::Entered);
         cx.notify();
         if let Some(chapter) = chapter {
             self.open_chapter(&chapter, window, cx);
@@ -877,10 +904,7 @@ impl Project {
             return Task::ready(Ok(()));
         }
         if !is_valid_name(name) {
-            return Task::ready(Err(
-                "A name can't be empty, start or end with a dot or contain / \\ : * ? \" < > |"
-                    .into(),
-            ));
+            return Task::ready(Err(NAME_RULE.into()));
         }
         let chapter = self.chapter_at(path, cx);
         let Some(chapter) = chapter.filter(|chapter| !chapter.read(cx).is_closing()) else {
@@ -921,39 +945,49 @@ impl Project {
         .detach();
     }
 
-    pub fn create_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let place = self.new_projects_folder();
-        let choosing = dialogs(cx).choose_new_path(&place, "New project", cx);
+    pub fn create_project(
+        &mut self,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("Type a name for the project.".into());
+        }
+        if !is_valid_name(name) {
+            return Err(NAME_RULE.into());
+        }
+        let folder = self.projects_folder().join(name);
+        if folder.symlink_metadata().is_ok() {
+            return Err(format!("A project called “{name}” already exists."));
+        }
+        let creating = folder.clone();
+        let created = cx.background_spawn(async move {
+            fs::create_dir_all(&creating)?;
+            let path = free_chapter(&creating, NEW_CHAPTER);
+            DocumentStore::create(&path, &blank_document()?, &[])?.close()
+        });
         cx.spawn_in(window, async move |project, cx| {
-            let folder = chosen(choosing.await, &project, cx)?;
-            let creating = folder.clone();
-            let created = cx
-                .background_spawn(async move {
-                    std::fs::create_dir(&creating)?;
-                    let path = free_chapter(&creating, NEW_CHAPTER);
-                    DocumentStore::create(&path, &blank_document()?, &[])?.close()
-                })
-                .await;
-            let opened = project.update_in(cx, |project, window, cx| match created {
+            let created = created.await;
+            let _ = project.update_in(cx, |project, window, cx| match created {
                 Ok(_) => project.open_folder(folder, window, cx),
                 Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(
                     "The project was not created",
                     in_plain_words(&error),
                 ))),
             });
-            opened.ok()
         })
         .detach();
+        Ok(())
     }
 
-    fn new_projects_folder(&self) -> PathBuf {
-        let documents = self.computer.folders.documents();
-        let usual = documents.join(SAMPLE_FOLDER);
-        if usual.is_dir() { usual } else { documents }
+    fn projects_folder(&self) -> PathBuf {
+        self.computer.folders.documents().join(PROJECTS_FOLDER)
     }
 
     pub fn open_sample(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let projects = self.computer.folders.documents().join(SAMPLE_FOLDER);
+        let projects = self.projects_folder();
         let writing = cx.background_spawn(async move { write_sample_project(&projects) });
         cx.spawn_in(window, async move |project, cx| {
             let written = writing.await;
