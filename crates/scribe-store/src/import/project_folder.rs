@@ -12,6 +12,7 @@ const SIDECARS: [&str; 3] = ["-wal", "-shm", "-journal"];
 pub(super) struct FormerFolder {
     pub(super) folders: Vec<PathBuf>,
     pub(super) chapters: Vec<PathBuf>,
+    pub(super) only_in_copies: Vec<PathBuf>,
     pub(super) other_files: Vec<PathBuf>,
     pub(super) links: Vec<PathBuf>,
     pub(super) unreadable_folders: Vec<(PathBuf, StoreError)>,
@@ -48,6 +49,15 @@ impl FormerFolder {
             list.sort();
         }
         Ok(found)
+    }
+
+    pub(super) fn add_unpublished(&mut self, root: &Path, originals: Vec<PathBuf>) {
+        let missing = originals.into_iter();
+        let missing = missing.filter(|original| {
+            let is_there = root.join(original).symlink_metadata().is_ok();
+            is_chapter(original) && !is_there
+        });
+        self.only_in_copies = missing.collect();
     }
 
     fn read_folder(&mut self, root: &Path, folder: &Path) -> std::io::Result<Vec<PathBuf>> {

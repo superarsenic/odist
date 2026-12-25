@@ -36,7 +36,8 @@ pub use document_writer::{
 };
 pub use error::StoreError;
 pub use import::{
-    FormerImport, ImportedProject, LeftOut, import_document, import_project, read_former_document,
+    FormerImport, ImportedDocument, ImportedProject, LaterText, LeftOut, import_document,
+    import_project, read_former_document,
 };
 pub use project_file::{
     PROJECT_FILE_NAME, ProjectFile, last_good_settings, restore_last_good, set_settings_aside,

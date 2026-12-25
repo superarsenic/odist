@@ -47,7 +47,7 @@ fn an_import_that_fails_anywhere_leaves_nothing_behind() {
         let folder = Folder::new();
         let project = former_project(&folder);
         plan(step, Effect::Failure);
-        let imported = import_project(&project, &folder.file("new"), &folder.file("work"));
+        let imported = import_project(&project, &folder.file("new"), &folder.file("work"), None);
         let was_reached = was_reached();
         let is_complete = imported.as_ref().is_ok_and(|imported| {
             imported.missing_chapters.is_empty() && imported.project_file_problem.is_none()
@@ -71,7 +71,7 @@ fn a_program_that_ends_while_importing_leaves_no_half_project() {
         let step = std::env::var(CHILD_STEP).unwrap().parse().unwrap();
         plan(step, Effect::ProcessEnd(ENDED_ON_PURPOSE));
         let folder = project.parent().unwrap();
-        import_project(&project, &folder.join("new"), &folder.join("work")).unwrap();
+        import_project(&project, &folder.join("new"), &folder.join("work"), None).unwrap();
         return;
     }
     let test = "import::faults::a_program_that_ends_while_importing_leaves_no_half_project";
@@ -86,7 +86,7 @@ fn a_program_that_ends_while_importing_leaves_no_half_project() {
         }
         assert_eq!(ended.code(), Some(ENDED_ON_PURPOSE), "step {step}");
         if !is_whole {
-            import_project(&project, &folder.file("new"), &folder.file("work")).unwrap();
+            import_project(&project, &folder.file("new"), &folder.file("work"), None).unwrap();
         }
     }
 }

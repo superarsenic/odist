@@ -17,11 +17,11 @@ const WRITING: &str = "2 Writing and formatting.scribe";
 const TABLES: &str = "Part 2/4 Tables.scribe";
 const PICTURES: &str = "5 Pictures, links and footnotes.scribe";
 
-fn samples() -> PathBuf {
+pub fn samples() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/former")
 }
 
-fn copy_folder(from: &Path, to: &Path) {
+pub fn copy_folder(from: &Path, to: &Path) {
     fs::create_dir_all(to).unwrap();
     for entry in fs::read_dir(from).unwrap() {
         let entry = entry.unwrap();
@@ -34,7 +34,7 @@ fn copy_folder(from: &Path, to: &Path) {
     }
 }
 
-fn state_of(folder: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
+pub fn state_of(folder: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
     let mut state = BTreeMap::new();
     for entry in fs::read_dir(folder).unwrap() {
         let path = entry.unwrap().path();
@@ -74,7 +74,7 @@ impl Former {
 
     fn import(&self) -> Result<ImportedProject, StoreError> {
         let before = state_of(&self.path());
-        let imported = import_project(&self.path(), &self.new_path(), &self.work());
+        let imported = import_project(&self.path(), &self.new_path(), &self.work(), None);
         assert!(state_of(&self.path()) == before, "the original changed");
         let left = fs::read_dir(&self.folder.0).unwrap();
         let drafts = left
@@ -326,7 +326,7 @@ fn a_new_project_file_beside_old_chapters_is_taken_as_it_is() {
 fn folders_that_cannot_be_imported_are_refused() {
     let former = Former::new();
     let work = former.work();
-    let import = |from: &Path, to: &Path| import_project(from, to, &work).err();
+    let import = |from: &Path, to: &Path| import_project(from, to, &work, None).err();
     let exists = Some(StoreError::AlreadyExists);
     assert_eq!(import(&former.path(), &former.path()), exists);
     let empty = former.folder.file("empty");
