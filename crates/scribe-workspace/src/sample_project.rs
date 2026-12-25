@@ -1,7 +1,7 @@
 use crate::ProjectPath;
 use scribe_core::{Id, StyleSheet, style::Styles};
 use scribe_interchange::{Asset, Import, ImportError, from_json};
-use scribe_store::{DocumentStore, ProjectFile, Settings, SettingsKind, StoreError};
+use scribe_store::{DocumentStore, PROJECT_FILE_NAME, ProjectFile, SettingsKind, StoreError};
 use serde_json::Value;
 use std::fs;
 use std::io;
@@ -10,8 +10,6 @@ use std::time::Duration;
 use thiserror::Error;
 
 const NAME: &str = "Sample project";
-const PROJECT_FILE: &str = "project.scribe-project";
-const STYLES: &str = "styles";
 const LANGUAGE: &str = "language";
 const SAMPLE_LANGUAGE: &str = "en";
 const WORK_FOLDER: &str = ".work";
@@ -108,13 +106,11 @@ fn write_chapters(folder: &Path) -> Result<Vec<ProjectPath>, SampleError> {
 fn write_settings(folder: &Path) -> Result<(), SampleError> {
     let styles: Value = serde_json::from_str(STYLE_SHEET)?;
     let styles = StyleSheet::new(Styles::from_json(&styles));
-    let settings = Settings::from([
-        (STYLES.to_owned(), styles.styles().to_json()),
-        (LANGUAGE.to_owned(), SAMPLE_LANGUAGE.into()),
-    ]);
+    let mut settings = styles.styles().to_settings();
+    settings.insert(LANGUAGE.to_owned(), SAMPLE_LANGUAGE.into());
     let work_folder = folder.join(WORK_FOLDER);
     ProjectFile::create(
-        &folder.join(PROJECT_FILE),
+        &folder.join(PROJECT_FILE_NAME),
         &work_folder,
         &settings,
         SettingsKind::Project,
