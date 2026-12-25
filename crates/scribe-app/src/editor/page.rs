@@ -5,8 +5,8 @@ use super::selecting::paragraph_edge;
 use scribe_commands::Condition;
 use scribe_core::edit::{self, Outline};
 use scribe_core::{
-    CharOffset, Document, History, Id, LogEntry, Look, Marks, PageSetup, Position, ResolvedStyles,
-    Selection, StyleRef, StyleSheet, TableExtent, Transaction, UndoGrouping,
+    CharOffset, Document, EventRef, History, Id, LogEntry, Look, Marks, PageSetup, Position,
+    ResolvedStyles, Selection, StyleRef, StyleSheet, TableExtent, Transaction, UndoGrouping,
 };
 use scribe_interchange::to_plain_text;
 use scribe_layout::{Changes, Composition, DocumentLayout, Movement, Paper, Sheet};
@@ -14,11 +14,12 @@ use scribe_scene::{Point, Rectangle};
 use scribe_text::Typesetter;
 use std::ops::Range;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const FIRST_WIDTH: f32 = 700.0;
 const FIRST_HEIGHT: f32 = 600.0;
 const ROOM_AROUND_CARET: f32 = 24.0;
+const LONGEST_LAYOUT_STEP: Duration = Duration::from_millis(1);
 
 pub struct Page {
     history: History,
@@ -31,24 +32,55 @@ pub struct Page {
     outline: Outline,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Writing {
+    pub agent: Id,
+    pub author: Id,
+    pub next_sequence: u64,
+    pub head: Option<EventRef>,
+}
+
 impl Page {
     pub fn new(document: Document, typesetter: Typesetter) -> Self {
+        let writing = Writing {
+            agent: Id::generate(),
+            author: Id::generate(),
+            next_sequence: 0,
+            head: None,
+        };
+        let styles = Arc::clone(StyleSheet::default().resolved());
+        Self::resume(document, writing, styles, typesetter)
+    }
+
+    pub fn resume(
+        document: Document,
+        writing: Writing,
+        styles: Arc<ResolvedStyles>,
+        typesetter: Typesetter,
+    ) -> Self {
         let start = document
             .first_block()
             .map_or(Position::new(Id::NIL, 0), |block| {
                 Position::new(block.id, 0)
             });
-        let styles = Arc::clone(StyleSheet::default().resolved());
+        let mut layout = DocumentLayout::new(
+            document.clone(),
+            Arc::clone(&styles),
+            Sheet::endless(FIRST_WIDTH),
+            FIRST_HEIGHT,
+            typesetter,
+        );
+        layout.work_in_steps_of(Some(LONGEST_LAYOUT_STEP));
         Self {
             outline: Outline::of(&document, &|style| outline_level(&styles, style)),
-            layout: DocumentLayout::new(
-                document.clone(),
-                Arc::clone(&styles),
-                Sheet::endless(FIRST_WIDTH),
-                FIRST_HEIGHT,
-                typesetter,
+            layout,
+            history: History::resume(
+                document,
+                writing.agent,
+                writing.author,
+                writing.next_sequence,
+                writing.head,
             ),
-            history: History::new(document, Id::generate(), Id::generate()),
             styles,
             paper: None,
             selection: Selection::at(start),
@@ -59,6 +91,22 @@ impl Page {
 
     pub fn document(&self) -> &Document {
         self.history.document()
+    }
+
+    pub fn head(&self) -> Option<EventRef> {
+        self.history.head()
+    }
+
+    pub fn has_unsaved_changes(&self) -> bool {
+        !self.history.log().is_empty()
+    }
+
+    pub fn changes(&self) -> &[LogEntry] {
+        self.history.log()
+    }
+
+    pub fn take_changes(&mut self) -> Vec<LogEntry> {
+        self.history.take_log()
     }
 
     pub fn revision(&self) -> u64 {
@@ -77,6 +125,12 @@ impl Page {
 
     pub fn outline(&self) -> &Outline {
         &self.outline
+    }
+
+    pub fn headings(&self) -> impl Iterator<Item = (Id, u8)> {
+        let blocks = self.document().body_blocks();
+        let headings = blocks.filter(|block| self.styles.is_heading(block.style));
+        headings.map(|block| (block.id, outline_level(&self.styles, block.style)))
     }
 
     pub fn layout(&self) -> &DocumentLayout {
@@ -594,7 +648,7 @@ fn outline_level(styles: &ResolvedStyles, style: StyleRef) -> u8 {
     styles.built_in_base(style).heading_level()
 }
 
-fn with_plain_line_ends(text: &str) -> String {
+pub(super) fn with_plain_line_ends(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\r', "\n")
 }
 

@@ -1,0 +1,72 @@
+mod button;
+mod commands;
+mod dialogs;
+mod main_window;
+mod palette;
+mod palette_entries;
+mod start_screen;
+mod status;
+mod word_count;
+
+use crate::files::{Computer, Project};
+use crate::start::after_first_frame;
+use gpui::{
+    App, AppContext, Bounds, Result, Task, WindowBounds, WindowDecorations, WindowHandle,
+    WindowOptions, px, size,
+};
+use gpui_component::{Root, TitleBar};
+use main_window::NAME;
+use scribe_text::Fonts;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+pub use main_window::MainWindow;
+
+const WIDTH: f32 = 1120.0;
+const HEIGHT: f32 = 800.0;
+const SMALLEST_WIDTH: f32 = 480.0;
+const SMALLEST_HEIGHT: f32 = 320.0;
+
+pub fn bind_keys(cx: &mut App) {
+    dialogs::bind_keys(cx);
+    palette::bind_keys(cx);
+    start_screen::bind_keys(cx);
+}
+
+fn options(cx: &App) -> WindowOptions {
+    let extent = size(px(WIDTH), px(HEIGHT));
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, extent, cx))),
+        window_min_size: Some(size(px(SMALLEST_WIDTH), px(SMALLEST_HEIGHT))),
+        window_decorations: Some(WindowDecorations::Client),
+        ..TitleBar::window_options()
+    }
+}
+
+pub fn open(
+    computer: Arc<Computer>,
+    fonts: Fonts,
+    wanted: Option<PathBuf>,
+    cx: &mut App,
+) -> Task<Result<WindowHandle<Root>>> {
+    let options = options(cx);
+    cx.open_window(options, |window, cx| {
+        window.set_window_title(NAME);
+        let families = fonts.clone();
+        after_first_frame(window, move |cx| {
+            let reading = cx.background_spawn(async { families.read_every_family() });
+            reading.detach();
+        });
+        let project = cx.new(|cx| Project::new(computer, fonts, window, cx));
+        project.update(cx, |project, cx| {
+            project.recover(cx);
+            match wanted {
+                Some(file) if file.is_file() => project.open_file(file, window, cx),
+                Some(folder) => project.open_folder(folder, window, cx),
+                None => project.open_last_if_wanted(window, cx),
+            }
+        });
+        let main = cx.new(|cx| MainWindow::new(project, window, cx));
+        cx.new(|cx| Root::new(main, window, cx))
+    })
+}

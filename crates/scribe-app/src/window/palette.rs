@@ -1,0 +1,253 @@
+use super::dialogs::field;
+use super::palette_entries::{Choice, Entry, Offered, nothing_found};
+use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use gpui::{
+    App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
+    HighlightStyle, InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role,
+    ScrollStrategy, SharedString, StatefulInteractiveElement, Styled, StyledText, Subscription,
+    UniformListScrollHandle, Window, actions, div, prelude::FluentBuilder, px, uniform_list,
+};
+use gpui_component::FocusTrapElement;
+use gpui_component::input::{Input, InputEvent, InputState, Position};
+
+actions!(palette, [Next, Previous, Dismiss]);
+
+const CONTEXT: &str = "ScribePalette";
+const SEARCH: &str = "Search chapters, > commands, @ headings, : paragraph";
+const WIDTH: f32 = 600.0;
+const TOP: f32 = 56.0;
+const ROW_HEIGHT: f32 = 34.0;
+const MOST_ROWS: usize = 10;
+const INDENT: f32 = 12.0;
+
+pub fn bind_keys(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("escape", Dismiss, Some(CONTEXT)),
+        KeyBinding::new("down", Next, Some(CONTEXT)),
+        KeyBinding::new("up", Previous, Some(CONTEXT)),
+    ]);
+}
+
+pub enum PaletteEvent {
+    Chosen(Choice),
+    Dismissed,
+}
+
+pub struct Palette {
+    offered: Offered,
+    query: Entity<InputState>,
+    entries: Vec<Entry>,
+    selected: usize,
+    scroll: UniformListScrollHandle,
+    container: FocusHandle,
+    _keys: Subscription,
+}
+
+impl EventEmitter<PaletteEvent> for Palette {}
+
+impl Palette {
+    pub fn new(
+        offered: Offered,
+        query: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let entries = offered.entries(query);
+        let prefix = u32::try_from(query.chars().count()).unwrap_or_default();
+        let query = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(SEARCH)
+                .default_value(query)
+        });
+        query.update(cx, |query, cx| {
+            query.set_cursor_position(Position::new(0, prefix), window, cx);
+        });
+        let keys = cx.subscribe(
+            &query,
+            |palette, query, event: &InputEvent, cx| match event {
+                InputEvent::PressEnter { .. } => palette.choose(palette.selected, cx),
+                InputEvent::Change => {
+                    palette.entries = palette.offered.entries(&query.read(cx).value());
+                    palette.select(0, cx);
+                }
+                _ => {}
+            },
+        );
+        Self {
+            offered,
+            query,
+            entries,
+            selected: 0,
+            scroll: UniformListScrollHandle::new(),
+            container: cx.focus_handle(),
+            _keys: keys,
+        }
+    }
+
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    fn select(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.selected = index.min(self.entries.len().saturating_sub(1));
+        self.scroll
+            .scroll_to_item(self.selected, ScrollStrategy::Nearest);
+        cx.notify();
+    }
+
+    fn choose(&self, index: usize, cx: &mut Context<Self>) {
+        let choice = self
+            .entries
+            .get(index)
+            .and_then(|entry| entry.choice.clone());
+        if let Some(choice) = choice {
+            cx.emit(PaletteEvent::Chosen(choice));
+        }
+    }
+
+    fn row(&self, index: usize, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let theme = Theme::of(cx);
+        let entry = &self.entries[index];
+        let bold = HighlightStyle::from(FontWeight::BOLD);
+        let marks = entry.matched.iter().map(|range| (range.clone(), bold));
+        let title = StyledText::new(entry.title.clone()).with_highlights(marks.collect::<Vec<_>>());
+        let is_selected = index == self.selected;
+        let badge = (!entry.badge.is_empty()).then(|| {
+            div()
+                .flex_none()
+                .px(px(6.0))
+                .rounded(px(4.0))
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.background)
+                .text_size(SMALL_FONT_SIZE)
+                .text_color(theme.muted)
+                .child(SharedString::from(entry.badge.clone()))
+        });
+        let detail = div()
+            .flex_none()
+            .max_w(px(220.0))
+            .truncate()
+            .text_size(SMALL_FONT_SIZE)
+            .text_color(theme.muted)
+            .child(SharedString::from(entry.detail.clone()));
+        div()
+            .id(("entry", index))
+            .debug_selector(move || format!("entry-{index}"))
+            .role(Role::ListBoxOption)
+            .aria_label(entry.title.clone())
+            .aria_description(format!("{} {}", entry.detail, entry.badge))
+            .aria_selected(is_selected)
+            .aria_position_in_set(index + 1)
+            .aria_size_of_set(self.entries.len())
+            .when(
+                is_selected,
+                StatefulInteractiveElement::aria_active_descendant,
+            )
+            .h(px(ROW_HEIGHT))
+            .w_full()
+            .pl(px(10.0 + INDENT * f32::from(entry.indent)))
+            .pr(px(10.0))
+            .flex()
+            .items_center()
+            .gap(px(10.0))
+            .rounded(RADIUS)
+            .map(|row| {
+                if is_selected {
+                    row.bg(theme.accent_soft)
+                } else {
+                    row.hover(|style| style.bg(theme.hover))
+                }
+            })
+            .child(div().flex_1().min_w_0().truncate().child(title))
+            .child(detail)
+            .children(badge)
+            .on_click(cx.listener(move |palette, _, _, cx| palette.choose(index, cx)))
+    }
+
+    fn list(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let count = self.entries.len();
+        let rows = cx.processor(|palette: &mut Self, range: std::ops::Range<usize>, _, cx| {
+            let mut rows = Vec::new();
+            for index in range {
+                rows.push(palette.row(index, cx));
+            }
+            rows
+        });
+        div()
+            .id("palette-results")
+            .role(Role::ListBox)
+            .aria_label("Results")
+            .h(px(ROW_HEIGHT * shown_rows(count)))
+            .child(
+                uniform_list("palette-list", count, rows)
+                    .track_scroll(&self.scroll)
+                    .size_full(),
+            )
+    }
+}
+
+fn shown_rows(count: usize) -> f32 {
+    u16::try_from(count.min(MOST_ROWS)).map_or(0.0, f32::from)
+}
+
+impl Focusable for Palette {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.query.focus_handle(cx)
+    }
+}
+
+impl Render for Palette {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::of(cx);
+        let input = Input::new(&self.query).aria_label("Search");
+        let nothing = self.entries.is_empty().then(|| {
+            div()
+                .p(px(8.0))
+                .text_color(theme.muted)
+                .child(nothing_found(&self.query.read(cx).value()))
+        });
+        let list = self.list(cx);
+        let panel = div()
+            .id("palette")
+            .debug_selector(|| "palette".into())
+            .role(Role::Dialog)
+            .aria_label("Command palette")
+            .key_context(CONTEXT)
+            .on_action(cx.listener(|_, _: &Dismiss, _, cx| cx.emit(PaletteEvent::Dismissed)))
+            .on_action(cx.listener(|palette, _: &Next, _, cx| {
+                palette.select(palette.selected + 1, cx);
+            }))
+            .on_action(cx.listener(|palette, _: &Previous, _, cx| {
+                palette.select(palette.selected.saturating_sub(1), cx);
+            }))
+            .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(PaletteEvent::Dismissed)))
+            .occlude()
+            .w(px(WIDTH))
+            .max_w_full()
+            .p(px(6.0))
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .rounded(px(9.0))
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.popup)
+            .shadow_lg()
+            .text_size(FONT_SIZE)
+            .text_color(theme.text)
+            .child(div().flex().child(field(&self.query, input, window, cx)))
+            .child(list)
+            .children(nothing)
+            .focus_trap("palette-focus", &self.container);
+        div()
+            .absolute()
+            .top(px(TOP))
+            .left_0()
+            .right_0()
+            .px(px(24.0))
+            .flex()
+            .justify_center()
+            .child(panel)
+    }
+}

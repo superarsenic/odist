@@ -1,9 +1,10 @@
 mod palettes;
 
-use gpui::{App, Global, Hsla, Pixels, px, rgb};
+use gpui::{App, Global, Hsla, Pixels, WindowAppearance, px, rgb};
 use gpui_component::theme::{Theme as WidgetTheme, ThemeMode};
 
 pub use palettes::PALETTES;
+use scribe_workspace::{ComputerSettings, LightOrDark};
 
 pub const RADIUS: Pixels = px(7.0);
 pub const FONT_SIZE: Pixels = px(13.0);
@@ -59,6 +60,13 @@ pub struct Theme {
 
 impl Global for Theme {}
 
+fn is_system_dark(cx: &App) -> bool {
+    matches!(
+        cx.window_appearance(),
+        WindowAppearance::Dark | WindowAppearance::VibrantDark
+    )
+}
+
 impl Theme {
     pub fn new(palette: &Palette, is_dark: bool) -> Self {
         let shades = if is_dark { palette.dark } else { palette.light };
@@ -82,6 +90,23 @@ impl Theme {
             paper: color(shades.paper),
             editor_text: color(shades.editor_text),
         }
+    }
+
+    pub fn chosen(settings: Option<&ComputerSettings>, cx: &App) -> Self {
+        let palette = settings.and_then(ComputerSettings::palette);
+        let palette = PALETTES
+            .iter()
+            .find(|known| Some(known.id) == palette.as_deref())
+            .unwrap_or(&PALETTES[0]);
+        let choice = settings.map(ComputerSettings::light_or_dark);
+        Self::new(
+            palette,
+            match choice.unwrap_or_default() {
+                LightOrDark::Dark => true,
+                LightOrDark::Light => false,
+                LightOrDark::System => is_system_dark(cx),
+            },
+        )
     }
 
     pub fn of(cx: &App) -> Self {
@@ -108,6 +133,8 @@ impl Theme {
         widgets.focus_ring = false;
         let colors = &mut widgets.colors;
         colors.background = self.background;
+        colors.title_bar = self.surface;
+        colors.title_bar_border = self.border;
         colors.foreground = self.text;
         colors.border = self.border;
         colors.input = self.border;

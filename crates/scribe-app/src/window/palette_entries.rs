@@ -1,0 +1,255 @@
+use scribe_commands::{Command, FuzzyMatch, best_matches};
+use scribe_core::{Document, Id, Text};
+use scribe_workspace::ProjectPath;
+use std::ops::Range;
+
+pub const COMMANDS: &str = ">";
+pub const HEADINGS: &str = "@";
+pub const CHAPTERS: &str = "";
+const PARAGRAPH: &str = ":";
+const SHOWN_OF_PARAGRAPH: usize = 60;
+const OPEN: &str = "open";
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Choice {
+    Command(&'static Command),
+    Place(Id),
+    Chapter(ProjectPath),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry {
+    pub title: String,
+    pub matched: Vec<Range<usize>>,
+    pub detail: String,
+    pub badge: String,
+    pub indent: u8,
+    pub choice: Option<Choice>,
+}
+
+#[derive(Clone)]
+pub struct Heading {
+    pub place: Id,
+    pub level: u8,
+}
+
+#[derive(Clone, Default)]
+pub struct Offered {
+    pub commands: Vec<(&'static Command, String)>,
+    pub chapters: Vec<(ProjectPath, bool)>,
+    pub document: Option<Document>,
+    pub headings: Vec<Heading>,
+}
+
+impl Offered {
+    pub fn entries(&self, query: &str) -> Vec<Entry> {
+        if let Some(filter) = query.strip_prefix(COMMANDS) {
+            filtered(filter, self.commands())
+        } else if let Some(filter) = query.strip_prefix(HEADINGS) {
+            filtered(filter, self.headings())
+        } else if let Some(number) = query.strip_prefix(PARAGRAPH) {
+            self.paragraph(number.trim()).into_iter().collect()
+        } else {
+            filtered(query, self.chapters())
+        }
+    }
+
+    fn commands(&self) -> Vec<Entry> {
+        let mut commands: Vec<_> = self.commands.iter().collect();
+        commands.sort_by_key(|(command, _)| (command.category.title(), command.title));
+        let entry = |(command, keys): &(&'static Command, String)| Entry {
+            detail: command.category.title().to_owned(),
+            badge: keys.clone(),
+            ..Entry::new(command.title.to_owned(), Choice::Command(command))
+        };
+        commands.into_iter().map(entry).collect()
+    }
+
+    fn headings(&self) -> Vec<Entry> {
+        let Some(document) = &self.document else {
+            return Vec::new();
+        };
+        let entry = |heading: &Heading| {
+            let node = document.node(heading.place)?;
+            let title = node.text().map_or("", Text::as_str).trim();
+            (!title.is_empty()).then(|| Entry {
+                detail: node.style.name().to_string(),
+                indent: heading.level,
+                ..Entry::new(title.to_owned(), Choice::Place(heading.place))
+            })
+        };
+        self.headings.iter().filter_map(entry).collect()
+    }
+
+    fn chapters(&self) -> Vec<Entry> {
+        let is_open = |(_, is_open): &&(ProjectPath, bool)| *is_open;
+        let open = self.chapters.iter().filter(is_open);
+        let closed = self.chapters.iter().filter(|chapter| !is_open(chapter));
+        let entry = |(path, is_open): &(ProjectPath, bool)| Entry {
+            detail: path.folder().unwrap_or_default().to_owned(),
+            badge: if *is_open { OPEN.into() } else { String::new() },
+            ..Entry::new(path.title().to_owned(), Choice::Chapter(path.clone()))
+        };
+        open.chain(closed).map(entry).collect()
+    }
+
+    fn paragraph(&self, number: &str) -> Option<Entry> {
+        let document = self.document.as_ref()?;
+        let last = document.block_count();
+        let Some(number) = number.parse::<usize>().ok().filter(|number| *number > 0) else {
+            return Some(Entry {
+                choice: None,
+                ..Entry::titled(format!("Type a paragraph number between 1 and {last}"))
+            });
+        };
+        let number = number.min(last);
+        let block = document.block_at(number - 1)?;
+        let text = block.text().map_or("", Text::as_str);
+        Some(Entry {
+            detail: text.chars().take(SHOWN_OF_PARAGRAPH).collect(),
+            ..Entry::new(format!("Go to paragraph {number}"), Choice::Place(block.id))
+        })
+    }
+}
+
+impl Entry {
+    fn titled(title: String) -> Self {
+        Self {
+            title,
+            matched: Vec::new(),
+            detail: String::new(),
+            badge: String::new(),
+            indent: 0,
+            choice: None,
+        }
+    }
+
+    fn new(title: String, choice: Choice) -> Self {
+        Self {
+            choice: Some(choice),
+            ..Self::titled(title)
+        }
+    }
+
+    fn with_match(mut self, found: &FuzzyMatch) -> Self {
+        let mut bytes: Vec<usize> = self.title.char_indices().map(|(at, _)| at).collect();
+        bytes.push(self.title.len());
+        let runs = found.runs().into_iter();
+        self.matched = runs.map(|run| bytes[run.start]..bytes[run.end]).collect();
+        self
+    }
+}
+
+pub fn nothing_found(query: &str) -> &'static str {
+    if query.starts_with(COMMANDS) {
+        "No commands match"
+    } else if query.starts_with(HEADINGS) {
+        "No headings match"
+    } else if query.starts_with(PARAGRAPH) {
+        "No chapter open"
+    } else {
+        "No chapters match"
+    }
+}
+
+fn filtered(filter: &str, entries: Vec<Entry>) -> Vec<Entry> {
+    let matches = best_matches(filter, entries, |entry| &entry.title);
+    let matches = matches.into_iter();
+    matches
+        .map(|(entry, found)| entry.with_match(&found))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scribe_core::{DocumentParts, Node, StyleRef};
+
+    fn titles(entries: &[Entry]) -> Vec<&str> {
+        entries.iter().map(|entry| entry.title.as_str()).collect()
+    }
+
+    fn offered() -> Offered {
+        let texts = [
+            "Intro",
+            "body",
+            "Chäpter one",
+            "more body",
+            "Chapter two",
+            "end",
+        ];
+        let nodes: Vec<Node> = texts
+            .iter()
+            .map(|text| Node::paragraph(Text::plain(text)))
+            .collect();
+        let mut nodes = nodes;
+        nodes[2].style = StyleRef::Heading(1);
+        nodes[4].style = StyleRef::Heading(2);
+        let headings = [(2, 1), (4, 2)].map(|(index, level)| Heading {
+            place: nodes[index].id,
+            level,
+        });
+        let document = Document::from_parts(DocumentParts::in_order(Id::generate(), nodes));
+        let chapter = |path: &str, is_open| (ProjectPath::new(path).unwrap(), is_open);
+        Offered {
+            commands: ["editor.undo", "workspace.newChapter", "app.quit"]
+                .map(|id| (Command::find(id).unwrap(), format!("keys of {id}")))
+                .into(),
+            chapters: vec![
+                chapter("One.scribe", false),
+                chapter("Part/Two.scribe", true),
+            ],
+            document: Some(document.unwrap()),
+            headings: headings.into(),
+        }
+    }
+
+    #[test]
+    fn commands_are_sorted_by_category_and_show_their_keys() {
+        let entries = offered().entries(">");
+        assert_eq!(titles(&entries), ["Quit", "New chapter", "Undo"]);
+        assert_eq!(entries[2].badge, "keys of editor.undo");
+        assert_eq!(entries[2].detail, "Edit");
+        assert_eq!(titles(&offered().entries("> newch")), ["New chapter"]);
+        assert!(offered().entries(">zzz").is_empty());
+    }
+
+    #[test]
+    fn open_chapters_come_first() {
+        let entries = offered().entries("");
+        assert_eq!(titles(&entries), ["Two", "One"]);
+        assert_eq!((&*entries[0].badge, &*entries[0].detail), ("open", "Part"));
+        assert_eq!((&*entries[1].badge, &*entries[1].detail), ("", ""));
+    }
+
+    #[test]
+    fn headings_are_found_and_matched_letters_are_marked_in_bytes() {
+        let entries = offered().entries("@");
+        assert_eq!(titles(&entries), ["Chäpter one", "Chapter two"]);
+        assert_eq!((entries[0].indent, entries[1].indent), (1, 2));
+        assert_eq!(entries[1].detail, "Heading 2");
+        let entries = offered().entries("@one");
+        let found = &entries[0].title[entries[0].matched[0].clone()];
+        assert_eq!(found, "one");
+    }
+
+    #[test]
+    fn a_number_goes_to_a_paragraph_and_stops_at_the_last() {
+        let offered = offered();
+        let place = |index| {
+            Some(Choice::Place(
+                offered.document.as_ref()?.block_at(index)?.id,
+            ))
+        };
+        let entry = |query| offered.entries(query).remove(0);
+        assert_eq!(entry(":4").title, "Go to paragraph 4");
+        assert_eq!(entry(":4").detail, "more body");
+        assert_eq!(entry(":4").choice, place(3));
+        assert_eq!(entry(":99").choice, place(5));
+        for wrong in [":", ":0", ":x"] {
+            let hint = "Type a paragraph number between 1 and 6";
+            assert_eq!((&*entry(wrong).title, entry(wrong).choice), (hint, None));
+        }
+        assert!(Offered::default().entries(":1").is_empty());
+    }
+}

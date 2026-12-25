@@ -1,0 +1,699 @@
+use super::button::button;
+use super::commands::WindowCommand;
+use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
+use super::palette::{Palette, PaletteEvent};
+use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
+use super::start_screen::{StartEvent, StartScreen};
+use super::status::status_bar;
+use super::word_count::WordCount;
+use crate::editor::{EditorView, Notice};
+use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
+use crate::keys::{CommandHost, Keyboard, Keys};
+use crate::message_bar::MessageBar;
+use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use gpui::{
+    AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
+    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
+    StatefulInteractiveElement, Styled, Subscription, Task, Window, div, px,
+};
+use gpui_component::TitleBar;
+use scribe_commands::{COMMANDS as KNOWN_COMMANDS, Command, Condition, Focus, LocalCommand, Place};
+use scribe_core::Position;
+use scribe_workspace::{LightOrDark, Switch};
+use std::collections::VecDeque;
+use std::path::PathBuf;
+
+pub const NAME: &str = "scribe";
+const SHOW_COMMANDS: &str = "palette.commands";
+const BETWEEN_TITLES: &str = " — ";
+
+enum Question {
+    Problem(Entity<ProblemDialog>),
+    Name(Entity<NameDialog>),
+    Palette(Entity<Palette>),
+}
+
+struct Dialog {
+    question: Question,
+    _answer: Subscription,
+}
+
+impl Dialog {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        match &self.question {
+            Question::Problem(dialog) => dialog.focus_handle(cx),
+            Question::Name(dialog) => dialog.focus_handle(cx),
+            Question::Palette(palette) => palette.focus_handle(cx),
+        }
+    }
+}
+
+struct Watched {
+    chapter: Entity<Chapter>,
+    _changes: [Subscription; 2],
+}
+
+pub struct MainWindow {
+    project: Entity<Project>,
+    messages: Entity<MessageBar>,
+    words: Entity<WordCount>,
+    start: Entity<StartScreen>,
+    is_start_wanted: bool,
+    dialog: Option<Dialog>,
+    problems: VecDeque<Problem>,
+    watched: Option<Watched>,
+    renaming: Option<Task<()>>,
+    empty_buttons: [FocusHandle; 2],
+    is_finished: bool,
+    keyboard: Option<Entity<Keyboard<Self>>>,
+    _changes: [Subscription; 6],
+}
+
+impl MainWindow {
+    pub fn new(project: Entity<Project>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let start = cx.new(|cx| StartScreen::new(window, cx));
+        let words = cx.new(|_| WordCount::default());
+        let changes = [
+            cx.observe_in(&project, window, |main, _, window, cx| {
+                main.project_changed(window, cx);
+            }),
+            cx.subscribe_in(&project, window, |main, _, event, window, cx| {
+                main.hear_project(event, window, cx);
+            }),
+            cx.subscribe_in(&start, window, Self::hear_start),
+            cx.observe(&words, |_, _, cx| cx.notify()),
+            cx.observe_window_appearance(window, |main, _, cx| main.wear_theme(cx)),
+            cx.observe_window_activation(window, |main, window, cx| {
+                let settings = main.project.read(cx).settings();
+                if let Some(settings) = settings.filter(|_| window.is_window_active()) {
+                    settings.read_again();
+                }
+            }),
+        ];
+        let main = cx.weak_entity();
+        window.on_window_should_close(cx, move |window, cx| {
+            let may_close = main.update(cx, |main, cx| main.may_close(window, cx));
+            may_close.unwrap_or(true)
+        });
+        let itself = cx.entity();
+        cx.defer_in(window, move |main, window, cx| {
+            main.keyboard = Some(Keyboard::listen(&itself, window, cx));
+        });
+        Self {
+            project,
+            messages: cx.new(|_| MessageBar::default()),
+            words,
+            start,
+            is_start_wanted: false,
+            dialog: None,
+            problems: VecDeque::new(),
+            watched: None,
+            renaming: None,
+            empty_buttons: [cx.focus_handle(), cx.focus_handle()],
+            is_finished: false,
+            keyboard: None,
+            _changes: changes,
+        }
+    }
+
+    pub fn project(&self) -> &Entity<Project> {
+        &self.project
+    }
+
+    fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let question = self.dialog.as_ref().map(|dialog| &dialog.question);
+        let is_asking = matches!(question, Some(Question::Problem(_)));
+        if !self.is_finished && !is_asking {
+            self.project
+                .update(cx, |project, cx| project.finish(window, cx));
+        }
+        self.is_finished
+    }
+
+    fn is_start_shown(&self, cx: &App) -> bool {
+        let project = self.project.read(cx);
+        self.is_start_wanted || (project.folder().is_none() && !project.is_busy())
+    }
+
+    fn view(&self, cx: &App) -> Option<Entity<EditorView>> {
+        let chapter = self.project.read(cx).current()?;
+        Some(chapter.read(cx).view().clone())
+    }
+
+    fn settle_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let focus = if let Some(dialog) = &self.dialog {
+            dialog.focus_handle(cx)
+        } else if self.is_start_shown(cx) {
+            self.start.focus_handle(cx)
+        } else if let Some(view) = self.view(cx) {
+            view.focus_handle(cx)
+        } else {
+            self.empty_buttons[0].clone()
+        };
+        window.focus(&focus, cx);
+        cx.notify();
+    }
+
+    fn is_text_focused(&self, window: &Window, cx: &App) -> bool {
+        self.view(cx)
+            .is_some_and(|view| view.focus_handle(cx).is_focused(window))
+    }
+
+    fn project_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let current = self.project.read(cx).current().cloned();
+        let is_other = self.watched.as_ref().map(|watched| &watched.chapter) != current.as_ref();
+        if is_other {
+            self.is_start_wanted &= current.is_none();
+            self.watched = current.map(|chapter| self.watch(chapter, cx));
+        }
+        self.show_recent(cx);
+        let is_covered = self.dialog.is_some() || self.is_start_shown(cx);
+        let nothing_typed = self.start.read(cx).is_name_empty(cx);
+        let is_astray = is_covered && self.is_text_focused(window, cx);
+        let is_lost = window.focused(cx).is_none() && nothing_typed;
+        if is_other || is_astray || is_lost {
+            self.settle_focus(window, cx);
+        }
+        window.set_window_title(&self.title(cx));
+        cx.notify();
+    }
+
+    fn show_recent(&self, cx: &mut Context<Self>) {
+        let project = self.project.read(cx);
+        let recent = project.recent_projects().to_vec();
+        let at_start = project
+            .settings()
+            .is_none_or(|settings| settings.is_on(Switch::WelcomeScreen));
+        self.start
+            .update(cx, |start, cx| start.show(&recent, at_start, cx));
+    }
+
+    fn watch(&self, chapter: Entity<Chapter>, cx: &mut Context<Self>) -> Watched {
+        let view = chapter.read(cx).view().clone();
+        self.words.update(cx, |words, cx| words.follow(&view, cx));
+        Watched {
+            chapter,
+            _changes: [
+                cx.observe(&view, |main, view, cx| {
+                    main.words.update(cx, |words, cx| words.follow(&view, cx));
+                }),
+                cx.subscribe(&view, |main, _, notice: &Notice, cx| {
+                    let text = notice.text();
+                    main.messages.update(cx, |bar, cx| bar.show(text, cx));
+                }),
+            ],
+        }
+    }
+
+    pub fn title(&self, cx: &App) -> String {
+        let project = self.project.read(cx);
+        let chapter = project.current();
+        let chapter = chapter.map(|chapter| name_of(chapter.read(cx).path()));
+        let parts: Vec<String> = chapter
+            .into_iter()
+            .chain(project.folder().map(title))
+            .collect();
+        if parts.is_empty() {
+            NAME.into()
+        } else {
+            parts.join(BETWEEN_TITLES)
+        }
+    }
+
+    fn hear_project(&mut self, event: &ProjectEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match event {
+            ProjectEvent::Problem(problem) => {
+                self.problems.push_back(problem.clone());
+                self.show_next_problem(window, cx);
+            }
+            ProjectEvent::Message(text) => {
+                self.messages
+                    .update(cx, |bar, cx| bar.show(text.clone(), cx));
+            }
+            ProjectEvent::Entered => self.leave_start(window, cx),
+            ProjectEvent::Named(path) => self.ask_for_name(path.clone(), window, cx),
+            ProjectEvent::SettingsReady | ProjectEvent::SettingsChanged => self.wear_theme(cx),
+            ProjectEvent::Finished => {
+                self.is_finished = true;
+                window.remove_window();
+            }
+        }
+    }
+
+    fn wear_theme(&self, cx: &mut Context<Self>) {
+        let settings = self.project.read(cx).settings();
+        let theme = Theme::chosen(settings, cx);
+        if Theme::of(cx) != theme {
+            theme.apply(cx);
+        }
+        cx.notify();
+    }
+
+    fn show_next_problem(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog.is_some() {
+            return;
+        }
+        let Some(problem) = self.problems.pop_front() else {
+            return;
+        };
+        let dialog = cx.new(|cx| ProblemDialog::new(problem, cx));
+        let choice = cx.subscribe_in(&dialog, window, |main, _, remedy: &Remedy, window, cx| {
+            main.close_dialog(window, cx);
+            let remedy = remedy.clone();
+            main.project
+                .update(cx, |project, cx| project.apply(remedy, window, cx));
+        });
+        self.dialog = Some(Dialog {
+            question: Question::Problem(dialog),
+            _answer: choice,
+        });
+        self.settle_focus(window, cx);
+    }
+
+    fn ask_for_name(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog.is_some() {
+            return;
+        }
+        let dialog = cx.new(|cx| NameDialog::new(path, window, cx));
+        let answer = cx.subscribe_in(&dialog, window, Self::hear_name);
+        self.dialog = Some(Dialog {
+            question: Question::Name(dialog),
+            _answer: answer,
+        });
+        self.settle_focus(window, cx);
+    }
+
+    fn hear_name(
+        &mut self,
+        dialog: &Entity<NameDialog>,
+        event: &NameEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.renaming.is_some() {
+            return;
+        }
+        let NameEvent::Chosen(path, name) = event else {
+            return self.close_dialog(window, cx);
+        };
+        let renaming = self
+            .project
+            .update(cx, |project, cx| project.rename(path, name, window, cx));
+        let dialog = dialog.clone();
+        self.renaming = Some(cx.spawn_in(window, async move |main, cx| {
+            let renamed = renaming.await;
+            let _ = main.update_in(cx, |main, window, cx| {
+                main.renaming = None;
+                match renamed {
+                    Ok(()) => main.close_dialog(window, cx),
+                    Err(error) => {
+                        dialog.update(cx, |dialog, cx| dialog.refuse(error, cx));
+                        main.settle_focus(window, cx);
+                    }
+                }
+            });
+        }));
+    }
+
+    fn offered(&self, cx: &App) -> Offered {
+        let keymap = &cx.global::<Keys>().keymap;
+        let of_the_window = LocalCommand::in_place(Place::Window);
+        let commands = KNOWN_COMMANDS
+            .iter()
+            .chain(of_the_window)
+            .filter(|command| command.id != SHOW_COMMANDS && self.can_run(command, cx))
+            .map(|command| (command, keymap.keys_of(command.id, false)))
+            .collect();
+        let project = self.project.read(cx);
+        let current = project.current_place(cx);
+        let others = project.chapters().iter();
+        let others = others.filter(|chapter| Some(*chapter) != current.as_ref());
+        let chapters = others
+            .map(|chapter| (chapter.clone(), project.is_open(chapter, cx)))
+            .collect();
+        let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
+        let page = view.as_ref().map(|view| view.read(cx).page());
+        let headings = page.map(|page| {
+            let headings = page.headings();
+            let headings = headings.map(|(place, level)| Heading { place, level });
+            headings.collect()
+        });
+        Offered {
+            commands,
+            chapters,
+            document: page.map(|page| page.document().clone()),
+            headings: headings.unwrap_or_default(),
+        }
+    }
+
+    fn show_palette(&mut self, query: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog.is_some() {
+            return;
+        }
+        let offered = self.offered(cx);
+        let palette = cx.new(|cx| Palette::new(offered, query, window, cx));
+        let answer = cx.subscribe_in(&palette, window, |main, _, event, window, cx| {
+            main.close_dialog(window, cx);
+            if let PaletteEvent::Chosen(choice) = event {
+                main.follow_choice(choice.clone(), window, cx);
+            }
+        });
+        self.dialog = Some(Dialog {
+            question: Question::Palette(palette),
+            _answer: answer,
+        });
+        self.settle_focus(window, cx);
+    }
+
+    fn follow_choice(&mut self, choice: Choice, window: &mut Window, cx: &mut Context<Self>) {
+        match choice {
+            Choice::Command(command) => self.run_command(command, window, cx),
+            Choice::Place(place) => {
+                if let Some(view) = self.view(cx) {
+                    view.update(cx, |view, cx| {
+                        view.with_page(window, cx, |page| {
+                            page.put_caret(Position::new(place, 0), false);
+                        });
+                    });
+                }
+            }
+            Choice::Chapter(chapter) => {
+                self.is_start_wanted = false;
+                self.project
+                    .update(cx, |project, cx| project.open_chapter(&chapter, window, cx));
+            }
+        }
+    }
+
+    pub fn palette(&self) -> Option<&Entity<Palette>> {
+        match &self.dialog.as_ref()?.question {
+            Question::Palette(palette) => Some(palette),
+            _ => None,
+        }
+    }
+
+    fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.dialog = None;
+        self.settle_focus(window, cx);
+        self.show_next_problem(window, cx);
+    }
+
+    fn show_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_recent(cx);
+        self.start.update(cx, |start, cx| start.clear(window, cx));
+        self.is_start_wanted = true;
+        self.settle_focus(window, cx);
+    }
+
+    fn leave_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.is_start_wanted = false;
+        self.settle_focus(window, cx);
+    }
+
+    fn hear_start(
+        &mut self,
+        start: &Entity<StartScreen>,
+        event: &StartEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match event {
+            StartEvent::Open(folder) if self.project.read(cx).folder() == Some(folder) => {
+                self.leave_start(window, cx);
+            }
+            StartEvent::Open(folder) => {
+                let folder = folder.clone();
+                self.project
+                    .update(cx, |project, cx| project.open_folder(folder, window, cx));
+            }
+            StartEvent::Create(name) => {
+                let created = self
+                    .project
+                    .update(cx, |project, cx| project.create_project(name, window, cx));
+                if let Err(error) = created {
+                    start.update(cx, |start, cx| {
+                        start.refuse(error, cx);
+                        start.focus_name(window, cx);
+                    });
+                }
+            }
+            StartEvent::ChooseFolder => self.run_in_window(WindowCommand::OpenFolder, window, cx),
+            StartEvent::OpenSample => self.run_in_window(WindowCommand::OpenSample, window, cx),
+            StartEvent::ShowAtStart(on) => {
+                if let Some(settings) = self.project.read(cx).settings() {
+                    settings.turn(Switch::WelcomeScreen, *on);
+                }
+            }
+            StartEvent::Dismissed => self.leave_start(window, cx),
+        }
+    }
+
+    fn run_in_window(
+        &mut self,
+        command: WindowCommand,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match command {
+            WindowCommand::ShowCommands => self.show_palette(COMMANDS, window, cx),
+            WindowCommand::ShowHeadings => self.show_palette(HEADINGS, window, cx),
+            WindowCommand::ShowChapters => self.show_palette(CHAPTERS, window, cx),
+            WindowCommand::ShowStart => self.show_start(window, cx),
+            WindowCommand::CreateProject => {
+                self.show_start(window, cx);
+                self.start
+                    .update(cx, |start, cx| start.focus_name(window, cx));
+            }
+            WindowCommand::RenameChapter => {
+                let chapter = self.project.read(cx).current();
+                if let Some(path) = chapter.map(|chapter| chapter.read(cx).path().to_owned()) {
+                    self.ask_for_name(path, window, cx);
+                }
+            }
+            WindowCommand::SwitchTheme => {
+                let is_dark = Theme::of(cx).is_dark;
+                self.choose_theme(
+                    if is_dark {
+                        LightOrDark::Light
+                    } else {
+                        LightOrDark::Dark
+                    },
+                    cx,
+                );
+            }
+            WindowCommand::ThemeOfSystem => self.choose_theme(LightOrDark::System, cx),
+            WindowCommand::SwitchStatusBar => {
+                if let Some(settings) = self.project.read(cx).settings() {
+                    settings.turn(Switch::StatusBar, !settings.is_on(Switch::StatusBar));
+                }
+                cx.notify();
+            }
+            WindowCommand::Minimize => window.minimize_window(),
+            WindowCommand::Maximize => window.zoom_window(),
+            _ => self.project.update(cx, |project, cx| {
+                run_in_project(project, command, window, cx)
+            }),
+        }
+    }
+
+    fn choose_theme(&self, choice: LightOrDark, cx: &mut Context<Self>) {
+        if let Some(settings) = self.project.read(cx).settings() {
+            settings.set_light_or_dark(choice);
+        }
+        self.wear_theme(cx);
+    }
+
+    fn can_run_in_window(&self, command: WindowCommand, needs: Condition, cx: &App) -> bool {
+        let project = self.project.read(cx);
+        let chapters = project.chapters().len();
+        match (command, needs) {
+            (WindowCommand::NewChapter, _) => project.folder().is_some(),
+            (WindowCommand::Chapter(number), _) => number < chapters,
+            (_, Condition::HasChapter) => project.current().is_some(),
+            (_, Condition::HasChapters) => chapters > 0,
+            _ => true,
+        }
+    }
+
+    fn empty_state(&self, folder: &str, cx: &mut Context<Self>) -> AnyElement {
+        let theme = Theme::of(cx);
+        let labelled = |text: &str, command: &str| {
+            let keys = cx.global::<Keys>().keymap.keys_of(command, false);
+            format!("{text}  {keys}").trim_end().to_owned()
+        };
+        let labels = [
+            labelled("New chapter", "workspace.newChapter"),
+            labelled("Projects", "workspace.switchProject"),
+        ];
+        let commands = [WindowCommand::NewChapter, WindowCommand::ShowStart];
+        let mut buttons = Vec::new();
+        for (index, label) in labels.into_iter().enumerate() {
+            let command = commands[index];
+            let run = cx.listener(move |main: &mut Self, _: &ClickEvent, window, cx| {
+                main.run_in_window(command, window, cx);
+            });
+            let focus = &self.empty_buttons[index];
+            buttons.push(button(("empty", index), label, focus, cx).on_click(run));
+        }
+        let advice = format!("Pick a chapter in {folder}, or start a new one.");
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(14.0))
+            .child(
+                div()
+                    .text_size(px(20.0))
+                    .font_weight(FontWeight::BOLD)
+                    .child("No chapter open"),
+            )
+            .child(div().text_color(theme.muted).child(advice))
+            .child(div().flex().gap(px(8.0)).children(buttons))
+            .into_any_element()
+    }
+
+    fn content(&self, cx: &mut Context<Self>) -> AnyElement {
+        if self.is_start_shown(cx) {
+            return self.start.clone().into_any_element();
+        }
+        if let Some(view) = self.view(cx) {
+            return view.into_any_element();
+        }
+        let project = self.project.read(cx);
+        match project.folder().map(title).filter(|_| !project.is_busy()) {
+            Some(folder) => self.empty_state(&folder, cx),
+            None => div().into_any_element(),
+        }
+    }
+
+    fn status(&self, cx: &App) -> Option<AnyElement> {
+        let project = self.project.read(cx);
+        let is_wanted = project
+            .settings()
+            .is_none_or(|settings| settings.is_on(Switch::StatusBar));
+        let chapter = project.current().filter(|_| is_wanted)?;
+        (!self.is_start_shown(cx))
+            .then(|| status_bar(chapter, self.words.read(cx), cx).into_any_element())
+    }
+}
+
+fn run_in_project(
+    project: &mut Project,
+    command: WindowCommand,
+    window: &mut Window,
+    cx: &mut Context<Project>,
+) {
+    match command {
+        WindowCommand::Quit => project.finish(window, cx),
+        WindowCommand::OpenFolder => project.choose_folder(window, cx),
+        WindowCommand::OpenSample => project.open_sample(window, cx),
+        WindowCommand::NewChapter => project.create_chapter(window, cx),
+        WindowCommand::CloseChapter => project.close_current(window, cx),
+        WindowCommand::NextChapter => project.step(true, window, cx),
+        WindowCommand::PreviousChapter => project.step(false, window, cx),
+        WindowCommand::Chapter(number) => project.open_number(number, window, cx),
+        WindowCommand::LastChapter => project.open_number(usize::MAX, window, cx),
+        WindowCommand::SaveNow => project.save_now(cx),
+        WindowCommand::SaveCopy => project.save_copy(window, cx),
+        _ => {}
+    }
+}
+
+impl CommandHost for MainWindow {
+    fn key_focus(&self, window: &Window, cx: &App) -> Focus {
+        if self.dialog.is_some() {
+            Focus::Dialog
+        } else if self.is_text_focused(window, cx) {
+            Focus::Document
+        } else {
+            Focus::Panel
+        }
+    }
+
+    fn can_run(&self, command: &Command, cx: &App) -> bool {
+        match WindowCommand::called(command.id) {
+            Some(known) => self.can_run_in_window(known, command.needs, cx),
+            None => {
+                let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
+                view.is_some_and(|view| view.read(cx).can_run(command, cx))
+            }
+        }
+    }
+
+    fn run_command(
+        &mut self,
+        command: &'static Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match (WindowCommand::called(command.id), self.view(cx)) {
+            (Some(known), _) => self.run_in_window(known, window, cx),
+            (None, Some(view)) => {
+                view.update(cx, |view, cx| view.run_command(command, window, cx));
+            }
+            (None, None) => {}
+        }
+    }
+}
+
+impl Render for MainWindow {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::of(cx);
+        let keys = cx.global::<Keys>().keymap.keys_of(SHOW_COMMANDS, false);
+        let commands = div()
+            .id("commands")
+            .debug_selector(|| "commands".into())
+            .role(Role::Button)
+            .aria_label("Commands")
+            .aria_keyshortcuts(keys.clone())
+            .occlude()
+            .flex_none()
+            .mr(px(8.0))
+            .px(px(8.0))
+            .rounded(RADIUS)
+            .text_size(SMALL_FONT_SIZE)
+            .text_color(theme.muted)
+            .hover(|style| style.bg(theme.hover))
+            .child(format!("Commands  {keys}"))
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            .on_click(cx.listener(|main, _, window, cx| main.show_palette(COMMANDS, window, cx)));
+        let bar = TitleBar::new()
+            .on_close_window(cx.listener(|main, _, window, cx| {
+                main.may_close(window, cx);
+            }))
+            .child(div().flex_1().min_w_0().truncate().child(self.title(cx)))
+            .child(commands);
+        let dialog = self.dialog.as_ref().map(|dialog| match &dialog.question {
+            Question::Problem(dialog) => shaded(dialog.clone()).into_any_element(),
+            Question::Name(dialog) => shaded(dialog.clone()).into_any_element(),
+            Question::Palette(palette) => palette.clone().into_any_element(),
+        });
+        let messages = div()
+            .absolute()
+            .bottom(px(16.0))
+            .left(px(16.0))
+            .max_w(px(560.0))
+            .child(self.messages.clone());
+        let content = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(self.content(cx))
+            .child(messages);
+        div()
+            .id("window")
+            .relative()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(theme.background)
+            .text_size(FONT_SIZE)
+            .text_color(theme.text)
+            .child(bar)
+            .child(content)
+            .children(self.status(cx))
+            .children(dialog)
+    }
+}

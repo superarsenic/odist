@@ -1559,6 +1559,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "etcetera"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "de48cc4d1c1d97a20fd819def54b890cadde72ed3ad0c614822a0a433361be96"
+dependencies = [
+ "cfg-if",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "euclid"
 version = "0.22.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5703,6 +5713,7 @@ checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 name = "scribe-app"
 version = "0.1.0"
 dependencies = [
+ "etcetera",
  "gpui",
  "gpui-component",
  "gpui_platform",
@@ -5712,7 +5723,10 @@ dependencies = [
  "scribe-layout",
  "scribe-render",
  "scribe-scene",
+ "scribe-search",
+ "scribe-store",
  "scribe-text",
+ "scribe-workspace",
  "serde_json",
 ]
 

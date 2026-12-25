@@ -2,7 +2,8 @@ use super::commands::EditorCommand;
 use super::layout_pool::LayoutPool;
 use super::mouse::Drag;
 use super::notice::{Notice, Refusal};
-use super::page::Page;
+use super::page::{Page, with_plain_line_ends};
+use super::pictures::{PictureWanted, Pictures};
 use super::reading::{OnScreen, Places, Reader, Reading};
 use crate::commands::Run;
 use crate::keys::CommandHost;
@@ -16,8 +17,8 @@ use gpui::{
     StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, point, px, size,
 };
 use scribe_commands::{Command, Focus};
-use scribe_core::{Position, Selection};
-use scribe_layout::{Caret, CaretShape, FrameRequest, Overlays, Palette};
+use scribe_core::{LogEntry, Position, Selection};
+use scribe_layout::{Caret, CaretShape, FrameRequest, Overlays, Palette, PictureState};
 use scribe_render::FramePainter;
 use scribe_scene::{Color, Frame, Point, Rectangle};
 use std::cell::RefCell;
@@ -38,6 +39,7 @@ struct Accepted {
 pub struct EditorView {
     pub(super) page: Page,
     painter: Rc<RefCell<FramePainter>>,
+    pictures: Pictures,
     pub(super) focus: FocusHandle,
     bounds: Bounds<Pixels>,
     pub(super) drag: Option<Drag>,
@@ -63,6 +65,7 @@ impl EditorView {
         Self {
             page,
             painter: Rc::default(),
+            pictures: Pictures::default(),
             focus,
             bounds: Bounds::default(),
             drag: None,
@@ -77,6 +80,31 @@ impl EditorView {
 
     pub fn page(&self) -> &Page {
         &self.page
+    }
+
+    pub fn take_changes(&mut self) -> Vec<LogEntry> {
+        self.page.take_changes()
+    }
+
+    pub fn finish_composing(&mut self, cx: &mut Context<Self>) {
+        if let Err(refusal) = self.page.accept_composition() {
+            cx.emit(Notice::from(&refusal));
+        }
+        cx.notify();
+    }
+
+    pub fn pictures_ready(&self) -> usize {
+        self.pictures.ready()
+    }
+
+    pub fn set_picture(&mut self, asset: &str, picture: PictureState, cx: &mut Context<Self>) {
+        self.pictures.set(asset, picture);
+        cx.notify();
+    }
+
+    pub fn load_missing_pictures_again(&mut self, cx: &mut Context<Self>) {
+        self.pictures.forget_missing();
+        cx.notify();
     }
 
     pub fn with_page(
@@ -224,7 +252,11 @@ impl EditorView {
             position: self.page.selection().caret,
             shape: CaretShape::Bar,
         });
-        self.page.layout().frame(&FrameRequest {
+        let layout = self.page.layout();
+        for asset in self.pictures.start_loading(layout.visible_pictures()) {
+            cx.emit(PictureWanted(asset));
+        }
+        let request = FrameRequest {
             origin: self.origin(),
             scale: window.scale_factor(),
             palette: &palette(&Theme::of(cx)),
@@ -234,7 +266,8 @@ impl EditorView {
                 matches: None,
                 table_guides: false,
             },
-        })
+        };
+        layout.frame_with_pictures(&request, &|asset| self.pictures.state_of(asset))
     }
 
     fn read_aloud(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -321,6 +354,16 @@ impl EditorView {
         copied.is_some()
     }
 
+    fn erase_what_was_copied(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let kept = clipboard(cx).and_then(|clipboard| clipboard.read_text(cx));
+        let kept = kept.as_deref().map(with_plain_line_ends);
+        if kept == self.page.copied_text().as_deref().map(with_plain_line_ends) {
+            self.change(window, cx, Page::erase_selection);
+        } else {
+            cx.emit(Notice::NotCut);
+        }
+    }
+
     fn run_command_of_text(
         &mut self,
         command: EditorCommand,
@@ -335,7 +378,7 @@ impl EditorView {
             }
             EditorCommand::Cut => {
                 if self.copy(cx) {
-                    self.change(window, cx, Page::erase_selection);
+                    self.erase_what_was_copied(window, cx);
                 }
             }
             EditorCommand::Paste => {
@@ -350,6 +393,7 @@ impl EditorView {
 }
 
 impl EventEmitter<Notice> for EditorView {}
+impl EventEmitter<PictureWanted> for EditorView {}
 
 fn follow_drag(view: &Entity<EditorView>, window: &mut Window) {
     let moved = view.clone();
