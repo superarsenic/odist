@@ -98,6 +98,10 @@ impl Document {
         Ok(document)
     }
 
+    pub fn with_id(&self, id: Id) -> Self {
+        Self { id, ..self.clone() }
+    }
+
     pub fn id(&self) -> Id {
         self.id
     }

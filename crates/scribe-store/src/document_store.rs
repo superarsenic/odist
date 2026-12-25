@@ -22,7 +22,25 @@ pub struct DocumentStore {
     leftover: Leftover,
 }
 
-type Setting = (Vec<u8>, String, String);
+pub(crate) type Setting = (Vec<u8>, String, String);
+
+pub(crate) struct NewFile<'a> {
+    pub(crate) document: &'a Document,
+    pub(crate) created_ms: i64,
+    pub(crate) assets: &'a [Asset],
+    pub(crate) settings: &'a [Setting],
+}
+
+impl<'a> NewFile<'a> {
+    fn of(document: &'a Document, assets: &'a [Asset], settings: &'a [Setting]) -> Self {
+        Self {
+            document,
+            created_ms: now_ms(),
+            assets,
+            settings,
+        }
+    }
+}
 
 fn now_ms() -> i64 {
     let passed = SystemTime::now().duration_since(UNIX_EPOCH);
@@ -38,23 +56,19 @@ fn settings(connection: &Connection) -> Result<Vec<Setting>, StoreError> {
 
 impl DocumentStore {
     pub fn create(path: &Path, document: &Document, assets: &[Asset]) -> Result<Self, StoreError> {
-        Self::create_with(path, document, assets, &[])
+        Self::create_with(path, &NewFile::of(document, assets, &[]))
     }
 
-    fn create_with(
-        path: &Path,
-        document: &Document,
-        assets: &[Asset],
-        settings: &[Setting],
-    ) -> Result<Self, StoreError> {
+    pub(crate) fn create_with(path: &Path, file: &NewFile) -> Result<Self, StoreError> {
+        let document = file.document;
         document.validate()?;
         let mut rows = SavedRows::default();
         let (database, set_aside) = Database::create(path, |transaction| {
             transaction.execute(
                 "INSERT INTO documents (doc_id, created_ms, check_value) VALUES (?, ?, zeroblob(16))",
-                params![document.id().to_bytes(), now_ms()],
+                params![document.id().to_bytes(), file.created_ms],
             )?;
-            write_assets(transaction, assets)?;
+            write_assets(transaction, file.assets)?;
             let changes = Changes {
                 saved: &Document::empty(document.id()),
                 rows: &SavedRows::default(),
@@ -63,7 +77,7 @@ impl DocumentStore {
             rows.apply(changes.write(transaction)?);
             let query = "INSERT INTO settings (scope, key, value) VALUES (?, ?, ?)";
             let mut write = transaction.prepare(query)?;
-            for (scope, key, value) in settings {
+            for (scope, key, value) in file.settings {
                 write.execute(params![scope, key, value])?;
             }
             Ok(())
@@ -307,7 +321,7 @@ impl DocumentStore {
         let used = assets_used_by(&self.saved).into_iter();
         let assets = used.filter_map(|id| self.asset(id).transpose());
         let assets: Vec<Asset> = assets.collect::<Result<_, _>>()?;
-        Self::create_with(path, &self.saved, &assets, &settings)?
+        Self::create_with(path, &NewFile::of(&self.saved, &assets, &settings))?
             .close()
             .map(|_| ())
     }
@@ -329,7 +343,7 @@ impl DocumentStore {
                 Ok(None) | Err(_) => missing.push(id.to_owned()),
             }
         }
-        Self::create_with(path, document, &assets, &settings)?.close()?;
+        Self::create_with(path, &NewFile::of(document, &assets, &settings))?.close()?;
         Ok(missing)
     }
 

@@ -103,7 +103,7 @@ pub(crate) fn check_format(application_id: u32, version: u32) -> Result<(), Stor
     }
 }
 
-pub(crate) fn check_header(path: &Path) -> Result<(), StoreError> {
+pub(crate) fn numbers_in_header(path: &Path) -> Result<(u32, u32), StoreError> {
     let mut header = [0; HEADER_LENGTH];
     let read = File::open(path)?.read_exact(&mut header);
     read.map_err(|error| match error.kind() {
@@ -115,7 +115,12 @@ pub(crate) fn check_header(path: &Path) -> Result<(), StoreError> {
         Some(u32::from_be_bytes(bytes.try_into().ok()?))
     };
     match (number_at(APPLICATION_ID_AT), number_at(VERSION_AT)) {
-        (Some(id), Some(version)) if header.starts_with(SQLITE_MAGIC) => check_format(id, version),
+        (Some(id), Some(version)) if header.starts_with(SQLITE_MAGIC) => Ok((id, version)),
         _ => Err(StoreError::NotAScribeFile),
     }
+}
+
+pub(crate) fn check_header(path: &Path) -> Result<(), StoreError> {
+    let (id, version) = numbers_in_header(path)?;
+    check_format(id, version)
 }

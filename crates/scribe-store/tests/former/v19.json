@@ -1,0 +1,332 @@
+{
+  "format": "scribe-document",
+  "version": 18,
+  "assets": {
+    "76e83984106c2b1605f1823a5805e3155cf62e01d5a84188eeb3163c219dfd15": {"type": "image/png", "data": "iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAAEElEQVR42mM4IScHRwzIHABvCggh7qR9+QAAAABJRU5ErkJggg=="},
+    "d1f00f9e2dfbacb1615fa5a582e14ebcc1e2b75fa0a0978e69ec07e4cd60a186": {"type": "image/png", "data": "iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLoAAAAEElEQVR42mMQqZCDIAYsLABZagX77CRi0gAAAABJRU5ErkJggg=="}
+  },
+  "containers": [
+    {"id": "22222222-3333-4444-8555-00000000000d", "type": "table", "attributes": {"columns": "2", "style": "custom:22222222-3333-4444-8555-000000000702", "widths": "100,120.5,80"}, "annotations": ["range:22222222-3333-4444-8555-000000000501"]},
+    {"id": "22222222-3333-4444-8555-00000000000e", "type": "row", "parent": "22222222-3333-4444-8555-00000000000d", "attributes": {"header": "true"}},
+    {"id": "22222222-3333-4444-8555-00000000000f", "type": "cell", "parent": "22222222-3333-4444-8555-00000000000e"},
+    {"id": "22222222-3333-4444-8555-000000000011", "type": "cell", "parent": "22222222-3333-4444-8555-00000000000e", "attributes": {"colspan": "2", "shading": "#ddeeff", "valign": "middle", "acme/number": 7}},
+    {"id": "22222222-3333-4444-8555-000000000013", "type": "row", "parent": "22222222-3333-4444-8555-00000000000d", "attributes": {"height": "30"}},
+    {"id": "22222222-3333-4444-8555-000000000014", "type": "cell", "parent": "22222222-3333-4444-8555-000000000013", "attributes": {"borders": "all", "direction": "up", "rowspan": "2"}},
+    {"id": "22222222-3333-4444-8555-000000000016", "type": "cell", "parent": "22222222-3333-4444-8555-000000000013"},
+    {"id": "22222222-3333-4444-8555-000000000018", "type": "cell", "parent": "22222222-3333-4444-8555-000000000013"},
+    {"id": "22222222-3333-4444-8555-00000000001a", "type": "row", "parent": "22222222-3333-4444-8555-00000000000d", "attributes": {"height": "30"}},
+    {"id": "22222222-3333-4444-8555-00000000001b", "type": "cell", "parent": "22222222-3333-4444-8555-00000000001a"},
+    {"id": "22222222-3333-4444-8555-00000000001d", "type": "cell", "parent": "22222222-3333-4444-8555-00000000001a"},
+    {"id": "22222222-3333-4444-8555-00000000001f", "type": "table", "parent": "22222222-3333-4444-8555-00000000001d", "attributes": {"align": "center"}},
+    {"id": "22222222-3333-4444-8555-000000000020", "type": "row", "parent": "22222222-3333-4444-8555-00000000001f", "attributes": {"header": "true"}},
+    {"id": "22222222-3333-4444-8555-000000000021", "type": "cell", "parent": "22222222-3333-4444-8555-000000000020"},
+    {"id": "22222222-3333-4444-8555-000000000023", "type": "row", "parent": "22222222-3333-4444-8555-00000000001f", "attributes": {"height": "30"}},
+    {"id": "22222222-3333-4444-8555-000000000024", "type": "cell", "parent": "22222222-3333-4444-8555-000000000023"},
+    {"id": "22222222-3333-4444-8555-000000000027", "type": "callout", "attributes": {"color": "blue", "kind": "tip", "title": "Tïp", "acme/odd": {"a":[1,2.5,null,true]}}},
+    {"id": "22222222-3333-4444-8555-000000000029", "type": "callout", "parent": "22222222-3333-4444-8555-000000000027", "attributes": {"kind": "custom:22222222-3333-4444-8555-000000000702"}},
+    {"id": "22222222-3333-4444-8555-000000000031", "type": "acme/stat-block", "attributes": {"name": "Troll", "level": 5}, "preserved": {"style":"Fancy","overrides":{"acme/o":2},"meta":{"acme/m":[1]}}},
+    {"id": "22222222-3333-4444-8555-000000000033", "type": "acme/actions", "parent": "22222222-3333-4444-8555-000000000031"},
+    {"id": "22222222-3333-4444-8555-000000000601", "type": "footnote"},
+    {"id": "22222222-3333-4444-8555-000000000602", "type": "footnote"}
+  ],
+  "annotations": [
+    {"id": "22222222-3333-4444-8555-000000000500", "kind": "comment", "author": "22222222-3333-4444-8555-000000000900", "created": 1700000000123, "text": "Is this right?\u000a😀"},
+    {"id": "22222222-3333-4444-8555-000000000501", "kind": "comment", "author": "22222222-3333-4444-8555-000000000900", "created": 1700000000125, "text": "t", "data": {"resolved":true,"acme/n":[1,"é"]}},
+    {"id": "22222222-3333-4444-8555-000000000502", "kind": "change", "author": "22222222-3333-4444-8555-000000000900", "created": 1700000000126},
+    {"id": "22222222-3333-4444-8555-000000000503", "kind": "change", "author": "22222222-3333-4444-8555-000000000900", "created": 1700000000127, "formerLook": {"length": 1, "marks": ["bold"], "font": "Inter", "size": 11.5, "color": "green"}},
+    {"id": "22222222-3333-4444-8555-000000000504", "kind": "comment", "author": "22222222-3333-4444-8555-000000000901", "created": 1700000000124, "parent": "22222222-3333-4444-8555-000000000500", "text": "Yes"}
+  ],
+  "blocks": [
+    {
+      "id": "22222222-3333-4444-8555-000000000001",
+      "style": "Title",
+      "alignment": "center",
+      "text": "Chapter one typed"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000002",
+      "style": "Heading 1",
+      "columns": 2,
+      "break": "page-section",
+      "text": "Überschrift – 見出し 😀"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000003",
+      "style": "Body",
+      "text": "Bold italic under caps small strike sup sub",
+      "runs": [
+        {"length": 4, "marks": ["bold"]},
+        {"length": 1},
+        {"length": 6, "marks": ["bold", "italic"]},
+        {"length": 1},
+        {"length": 5, "marks": ["underline"]},
+        {"length": 1},
+        {"length": 4, "marks": ["allCaps"]},
+        {"length": 1},
+        {"length": 5, "marks": ["smallCaps"]},
+        {"length": 1},
+        {"length": 6, "marks": ["strikethrough"]},
+        {"length": 1},
+        {"length": 3, "marks": ["superscript"]},
+        {"length": 1},
+        {"length": 3, "marks": ["subscript"]}
+      ]
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000004",
+      "style": "Quote",
+      "text": "Font size colour high link code 😀 style",
+      "runs": [
+        {"length": 4, "font": "Noto Serif"},
+        {"length": 1},
+        {"length": 4, "size": 14.5},
+        {"length": 1},
+        {"length": 6, "color": "red"},
+        {"length": 1},
+        {"length": 4, "highlight": "#12ab9f"},
+        {"length": 1},
+        {"length": 4, "link": "https://example.org/a?b=ü"},
+        {"length": 1},
+        {"length": 6, "style": "Code"},
+        {"length": 1},
+        {"length": 5, "marks": ["bold"], "font": "Inter", "size": 9, "color": "#010203", "highlight": "yellow", "style": "custom:22222222-3333-4444-8555-000000000701"}
+      ]
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000005",
+      "style": "Body",
+      "alignment": "justify",
+      "format": {"spaceBefore":6.5,"spaceAfter":0,"indentStart":12.25,"firstLineIndent":-6,"lineSpacingMode":"exactly","lineSpacing":18.5,"keepWithNext":true},
+      "text": "line one\u000aline two\u0009tab \"quotes\" \\ back\u2028slash"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000006",
+      "style": "custom:22222222-3333-4444-8555-000000000700",
+      "alignment": "end",
+      "format": {"indentEnd":3,"lineSpacingMode":"proportional","lineSpacing":1.15},
+      "text": ""
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000007",
+      "style": "Body",
+      "list": {"kind": "bullet"},
+      "text": "bullet"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000008",
+      "style": "Body",
+      "list": {"kind": "bullet", "level": 1},
+      "text": "deeper"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000009",
+      "style": "Body",
+      "list": {"kind": "continuation", "level": 1},
+      "text": "goes on"
+    },
+    {
+      "id": "22222222-3333-4444-8555-00000000000a",
+      "style": "Body",
+      "list": {"kind": "number", "start": 3},
+      "text": "three"
+    },
+    {
+      "id": "22222222-3333-4444-8555-00000000000b",
+      "style": "Body",
+      "list": {"kind": "task", "checked": true},
+      "text": "done"
+    },
+    {
+      "id": "22222222-3333-4444-8555-00000000000c",
+      "style": "Body",
+      "list": {"kind": "task"},
+      "text": "open"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000010",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-00000000000f",
+      "text": "Name"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000012",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-000000000011",
+      "text": "Wide"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000015",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-000000000014",
+      "text": "Tall"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000017",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-000000000016",
+      "text": "1"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000019",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-000000000018",
+      "text": "2"
+    },
+    {
+      "id": "22222222-3333-4444-8555-00000000001c",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-00000000001b",
+      "text": "3"
+    },
+    {
+      "id": "22222222-3333-4444-8555-00000000001e",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-00000000001d",
+      "text": "before"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000022",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-000000000021",
+      "text": "in"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000025",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-000000000024",
+      "text": "ner"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000026",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-00000000001d",
+      "text": "after"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000028",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-000000000027",
+      "text": "In the box"
+    },
+    {
+      "id": "22222222-3333-4444-8555-00000000002a",
+      "style": "Body",
+      "list": {"kind": "bullet"},
+      "parent": "22222222-3333-4444-8555-000000000029",
+      "text": "in a box"
+    },
+    {
+      "id": "22222222-3333-4444-8555-00000000002b",
+      "style": "Body",
+      "type": "scribe.core/image",
+      "attributes": {"asset":"76e83984106c2b1605f1823a5805e3155cf62e01d5a84188eeb3163c219dfd15","pixelWidth":4,"pixelHeight":2,"width":80,"description":"Ein Bild"},
+      "preserved": {"meta":{"acme/source":"camera"}},
+      "alignment": "center",
+      "text": ""
+    },
+    {
+      "id": "22222222-3333-4444-8555-00000000002c",
+      "style": "Caption",
+      "alignment": "center",
+      "text": "Figure 1: red"
+    },
+    {
+      "id": "22222222-3333-4444-8555-00000000002d",
+      "style": "Body",
+      "text": "a ￼ pic and note￼ and ￼ end",
+      "runs": [
+        {"length": 2},
+        {"length": 1, "size": 20, "object": {"type": "scribe.core/image", "data": {"asset":"d1f00f9e2dfbacb1615fa5a582e14ebcc1e2b75fa0a0978e69ec07e4cd60a186","pixelWidth":3,"pixelHeight":3,"height":140,"position":"center","description":"Klein"}}},
+        {"length": 13},
+        {"length": 1, "object": {"type": "footnote-mark", "data": {"note":"22222222-3333-4444-8555-000000000601"}}},
+        {"length": 5},
+        {"length": 1, "object": {"type": "acme/dice", "data": {"faces":[4,6],"é":"\"x\\"}}},
+        {"length": 4}
+      ]
+    },
+    {
+      "id": "22222222-3333-4444-8555-00000000002e",
+      "style": "Body",
+      "text": "second note￼",
+      "runs": [
+        {"length": 11},
+        {"length": 1, "object": {"type": "footnote-mark", "data": {"note":"22222222-3333-4444-8555-000000000602"}}}
+      ]
+    },
+    {
+      "id": "22222222-3333-4444-8555-00000000002f",
+      "style": "Body",
+      "type": "acme/map",
+      "attributes": {"zoom":3,"places":["a","b"],"name":"Welt"},
+      "preserved": {"meta":{"acme/x":{"y":1}}},
+      "text": ""
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000030",
+      "style": "Body",
+      "type": "acme/verse",
+      "attributes": {"meter":"iamb"},
+      "text": "own words",
+      "runs": [
+        {"length": 3, "marks": ["bold"]},
+        {"length": 6}
+      ]
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000032",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-000000000031",
+      "text": "Armour 15"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000034",
+      "style": "Body",
+      "parent": "22222222-3333-4444-8555-000000000033",
+      "text": "Bites"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000035",
+      "style": "Body",
+      "attributes": {"acme/tag":"x","acme/n":1.5},
+      "preserved": {"style":"Style of tomorrow","overrides":{"alignment":"diagonal","list":{"kind":"tree","depth":3},"acme/glow":true},"meta":{"acme/seen":"yes"}},
+      "text": "strange"
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000036",
+      "style": "Body",
+      "annotations": ["range:22222222-3333-4444-8555-000000000500"],
+      "text": "Reviewed words stay here",
+      "runs": [
+        {"length": 8, "annotations": ["range:22222222-3333-4444-8555-000000000501"]},
+        {"length": 1},
+        {"length": 5, "annotations": ["range:22222222-3333-4444-8555-000000000501", "insertion:22222222-3333-4444-8555-000000000502"]},
+        {"length": 1},
+        {"length": 4, "marks": ["italic"], "annotations": ["formatting:22222222-3333-4444-8555-000000000503"]},
+        {"length": 5}
+      ]
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000038",
+      "style": "Footnote",
+      "parent": "22222222-3333-4444-8555-000000000601",
+      "text": "The first note",
+      "runs": [
+        {"length": 4},
+        {"length": 5, "marks": ["italic"]},
+        {"length": 5}
+      ]
+    },
+    {
+      "id": "22222222-3333-4444-8555-000000000039",
+      "style": "Footnote",
+      "parent": "22222222-3333-4444-8555-000000000601",
+      "text": "goes on"
+    },
+    {
+      "id": "22222222-3333-4444-8555-00000000003b",
+      "style": "Footnote",
+      "parent": "22222222-3333-4444-8555-000000000602",
+      "text": "The second"
+    }
+  ]
+}
