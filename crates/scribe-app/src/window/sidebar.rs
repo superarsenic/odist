@@ -554,7 +554,7 @@ impl MainWindow {
         let project = frame(
             "project",
             format!("Project {folder}"),
-            hint,
+            Some(hint),
             true,
             false,
             cx,
@@ -581,7 +581,7 @@ impl MainWindow {
         }));
         let label = title_of(NEW_CHAPTER);
         let hint = described(label, NEW_CHAPTER, cx);
-        let new_chapter = frame("newChapter", label.to_owned(), hint, true, false, cx)
+        let new_chapter = frame("newChapter", label.to_owned(), Some(hint), true, false, cx)
             .tab_index(0)
             .w(px(HEADING_ROW))
             .h(px(HEADING_ROW))

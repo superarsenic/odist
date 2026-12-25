@@ -1,5 +1,6 @@
 mod commands;
 mod formatting;
+mod gutter;
 mod input_text;
 mod layout_pool;
 mod mouse;
@@ -15,6 +16,7 @@ mod view;
 
 pub use commands::{EditorCommand, Step};
 pub use formatting::{Formatting, FormattingPlace, Shared};
+pub use gutter::Gutter;
 pub use notice::{Notice, Refusal};
 pub use page::{Page, Writing};
 pub use pictures::PictureWanted;

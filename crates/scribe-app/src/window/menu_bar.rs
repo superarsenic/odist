@@ -6,6 +6,7 @@ use gpui::{
     KeyDownEvent, MouseButton, ParentElement, Pixels, Point, Role, StatefulInteractiveElement,
     Styled, Subscription, WeakEntity, Window, anchored, deferred, div, px,
 };
+use gpui_base::actions::SelectDown;
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
 use scribe_commands::{
     CHAPTER_MENU, Command, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow, SettingsTab,
@@ -84,7 +85,7 @@ impl MainWindow {
             )
         });
         let dismissal = cx.subscribe_in(&popup, window, |main, _, _: &DismissEvent, window, cx| {
-            main.close_menu(window, cx);
+            main.dismiss_menu(window, cx);
         });
         let focus = popup.focus_handle(cx);
         window.focus(&focus, cx);
@@ -95,6 +96,44 @@ impl MainWindow {
             _dismissal: dismissal,
         });
         cx.notify();
+    }
+
+    fn dismiss_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let kept = self.menu.as_mut().and_then(|open| {
+            let menu = open.place.menu().filter(|menu| menu.stays_open)?;
+            Some((menu, open.popup.clone(), open.chosen.take()?))
+        });
+        match kept {
+            Some((menu, popup, chosen)) => {
+                self.run_and_keep_open(menu, &popup, chosen, window, cx);
+            }
+            None => self.close_menu(window, cx),
+        }
+    }
+
+    fn run_and_keep_open(
+        &mut self,
+        menu: Menu,
+        popup: &Entity<PopupMenu>,
+        chosen: &'static Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.can_run(chosen, cx) {
+            self.run_command(chosen, window, cx);
+        }
+        let lines = self.lines_of(menu.rows(|_| false), cx);
+        let main = cx.weak_entity();
+        popup.update(cx, |popup, cx| {
+            popup.rebuild(window, cx, |popup, window, cx| {
+                filled(popup, &lines, &main, window, cx)
+            });
+        });
+        let focus = popup.focus_handle(cx);
+        window.focus(&focus, cx);
+        for _ in 0..steps_down_to(chosen, &lines) {
+            window.dispatch_action(Box::new(SelectDown), cx);
+        }
     }
 
     fn close_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -138,11 +177,14 @@ impl MainWindow {
 
     fn offer(&self, entry: &MenuEntry, cx: &App) -> Option<Offer> {
         let command = Command::find(entry.command)?;
+        let mut needed = entry.needs_switched_on.iter();
+        let is_ready =
+            needed.all(|switch| Command::find(switch).is_some_and(|known| self.is_on(known, cx)));
         Some(Offer {
             command,
             label: entry.label(),
             keys: cx.global::<Keys>().keymap.keys_of(command.id, false),
-            is_possible: self.can_run(command, cx),
+            is_possible: is_ready && self.can_run(command, cx),
             is_on: entry.is_switch && self.is_on(command, cx),
         })
     }
@@ -242,6 +284,18 @@ pub fn below(top: f32, content: impl IntoElement) -> AnyElement {
                 .child(content),
         ))
         .into_any_element()
+}
+
+fn steps_down_to(chosen: &Command, lines: &[Line]) -> usize {
+    let is_possible = |line: &&Line| match line {
+        Line::Separator => false,
+        Line::Offer(offer) => offer.is_possible,
+        Line::Submenu(..) => true,
+    };
+    let is_chosen =
+        |line: &Line| matches!(line, Line::Offer(offer) if offer.command.id == chosen.id);
+    let place = lines.iter().filter(is_possible).position(is_chosen);
+    place.map_or(0, |place| place + 1)
 }
 
 fn filled(

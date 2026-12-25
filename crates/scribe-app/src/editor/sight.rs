@@ -1,11 +1,10 @@
 use gpui::{App, Global};
-use scribe_layout::{DocumentLayout, Paper};
+use scribe_layout::{DocumentLayout, Paper, RoomBeside};
 use scribe_scene::Point;
 use scribe_workspace::{LARGEST_ZOOM, SMALLEST_ZOOM};
 
 const WIDEST_COLUMN: f32 = 700.0;
 const NARROWEST_COLUMN: f32 = 100.0;
-const SIDE_MARGIN: f32 = 32.0;
 const AROUND_PAGES: f32 = 28.0;
 const LEAST_IN_SIGHT: f32 = 120.0;
 const SAME_ZOOM: f64 = 0.0001;
@@ -54,7 +53,6 @@ impl Covered {
     }
 }
 
-#[derive(Default)]
 pub struct Sight {
     width: f32,
     height: f32,
@@ -65,14 +63,30 @@ pub struct Sight {
     covered: Covered,
     side_when_uncovered: Option<f32>,
     fitted: Option<Fitted>,
+    room: RoomBeside,
 }
 
 impl Sight {
     pub fn with_zoom(zoom: Zoom) -> Self {
         Self {
+            width: 0.0,
+            height: 0.0,
             zoom,
-            ..Self::default()
+            side: None,
+            furthest_side: 0.0,
+            beyond: 0.0,
+            covered: Covered::default(),
+            side_when_uncovered: None,
+            fitted: None,
+            room: RoomBeside {
+                left: AROUND_PAGES,
+                right: AROUND_PAGES,
+            },
         }
+    }
+
+    pub fn leave_room(&mut self, room: RoomBeside) {
+        self.room = room;
     }
 
     pub fn zoom(&self) -> Zoom {
@@ -110,7 +124,7 @@ impl Sight {
 
     fn shown_column_width(&self) -> f32 {
         let widest = (WIDEST_COLUMN * self.zoom.scale()).max(NARROWEST_COLUMN);
-        (self.width - 2.0 * SIDE_MARGIN).clamp(NARROWEST_COLUMN, widest)
+        (self.width - self.room.left - self.room.right).clamp(NARROWEST_COLUMN, widest)
     }
 
     fn sheet_width(&self, paper: Option<&Paper>) -> f32 {
@@ -124,16 +138,19 @@ impl Sight {
         let sheet = self.sheet_width(paper);
         let centred = ((self.width - sheet) / 2.0).floor();
         let around = self.around_sheet(paper);
-        let latest = self.width - self.covered.right - sheet - around;
-        centred.min(latest).max(self.covered.left + around)
+        let latest = self.width - self.covered.right - sheet - around.right;
+        centred.min(latest).max(self.covered.left + around.left)
     }
 
-    fn around_sheet(&self, paper: Option<&Paper>) -> f32 {
+    fn around_sheet(&self, paper: Option<&Paper>) -> RoomBeside {
         if paper.is_some() {
-            return AROUND_PAGES;
+            return self.room;
         }
-        let beside_column = (self.width - self.shown_column_width()) / 2.0;
-        beside_column.floor().clamp(0.0, SIDE_MARGIN)
+        let beside_column = ((self.width - self.shown_column_width()) / 2.0).floor();
+        RoomBeside {
+            left: beside_column.clamp(0.0, self.room.left),
+            right: beside_column.clamp(0.0, self.room.right),
+        }
     }
 
     fn widest_side(&self, paper: Option<&Paper>) -> f32 {
@@ -141,7 +158,8 @@ impl Sight {
             return 0.0;
         }
         let covered = self.covered.left + self.covered.right;
-        let wanted = self.sheet_width(paper) + 2.0 * self.around_sheet(paper) + covered;
+        let around = self.around_sheet(paper);
+        let wanted = self.sheet_width(paper) + around.left + around.right + covered;
         (wanted - self.width).max(0.0)
     }
 
@@ -190,7 +208,8 @@ impl Sight {
     fn zoom_to_width(&self, paper: Option<&Paper>) -> Zoom {
         let fitting = paper.map_or(1.0, |paper| {
             let covered = self.covered.left + self.covered.right;
-            f64::from((self.width - covered - 2.0 * AROUND_PAGES) / paper.width)
+            let around = self.room.left + self.room.right;
+            f64::from((self.width - covered - around) / paper.width)
         });
         Zoom(fitting.clamp(SMALLEST_ZOOM, LARGEST_ZOOM))
     }
@@ -435,8 +454,34 @@ mod tests {
     }
 
     #[test]
+    fn numbers_beside_the_page_have_room_when_it_is_fitted_or_the_window_is_tight() {
+        let paper = paper();
+        let numbers = RoomBeside {
+            left: 68.0,
+            right: 28.0,
+        };
+        let mut fitted = sight(900.0, 1.0);
+        fitted.leave_room(numbers);
+        fitted.settle(Some(&paper));
+        assert!((page_left(&fitted) - numbers.left).abs() < 10.0);
+        let (zoom, side) = fitted.fit_width_or_go_back(Some(&paper));
+        fitted.set_zoom(zoom);
+        fitted.put_side(side, Some(&paper));
+        fitted.settle(Some(&paper));
+        let left = page_left(&fitted);
+        let right = left + paper.width * zoom.scale();
+        assert!((left - numbers.left).abs() < 1.0);
+        assert!((900.0 - right - numbers.right).abs() < 1.0);
+    }
+
+    #[test]
     fn text_without_pages_grows_wider_only_as_far_as_the_window() {
+        const SIDE_MARGIN: f32 = 32.0;
         let mut sight = sight(2000.0, 1.0);
+        sight.leave_room(RoomBeside {
+            left: SIDE_MARGIN,
+            right: SIDE_MARGIN,
+        });
         assert_eq!(sight.column_width(), WIDEST_COLUMN);
         sight.set_zoom(Zoom(2.0));
         assert_eq!(sight.column_width(), WIDEST_COLUMN);

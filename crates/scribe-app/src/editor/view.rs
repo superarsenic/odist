@@ -1,4 +1,5 @@
 use super::commands::EditorCommand;
+use super::gutter::Gutter;
 use super::layout_pool::LayoutPool;
 use super::mouse::{Drag, Grip};
 use super::notice::{Notice, Refusal};
@@ -19,7 +20,9 @@ use gpui::{
 };
 use scribe_commands::{Command, Focus};
 use scribe_core::{LogEntry, PageSetup, Position, ResolvedStyles, Selection};
-use scribe_layout::{Caret, CaretShape, FrameRequest, Overlays, Palette, PictureState};
+use scribe_layout::{
+    Caret, CaretShape, FrameRequest, LineNumbers, Overlays, Palette, PictureState, RoomBeside,
+};
 use scribe_render::FramePainter;
 use scribe_scene::{Color, Frame, Point, Rectangle};
 use std::cell::RefCell;
@@ -53,6 +56,7 @@ pub struct EditorView {
     pub(super) wheel_towards_zoom: f32,
     accepted: Option<Accepted>,
     is_caret_shown: bool,
+    shows_numbers: bool,
     blinking: Option<Task<()>>,
     reader: Reader,
     reading: Rc<RefCell<Option<(Reading, OnScreen)>>>,
@@ -83,6 +87,7 @@ impl EditorView {
             wheel_towards_zoom: 0.0,
             accepted: None,
             is_caret_shown: true,
+            shows_numbers: Gutter::of(cx).shows_numbers,
             blinking: None,
             reader: Reader::new(Places::OF_THIS_SYSTEM),
             reading: Rc::default(),
@@ -268,6 +273,20 @@ impl EditorView {
     }
 
     fn fit_page(&mut self) {
+        let room = self.room_beside_sheet();
+        self.fit_page_with(room);
+        let room_now = self.room_beside_sheet();
+        if room_now != room {
+            self.fit_page_with(room_now);
+        }
+    }
+
+    fn room_beside_sheet(&self) -> RoomBeside {
+        self.page.layout().room_beside_sheet(self.shows_numbers)
+    }
+
+    fn fit_page_with(&mut self, room: RoomBeside) {
+        self.sight.leave_room(room);
         self.sight.settle(self.page.paper());
         self.page
             .set_gap_between_pages(self.sight.gap_between_pages());
@@ -356,7 +375,7 @@ impl EditorView {
         }
     }
 
-    fn frame(
+    pub(super) fn frame(
         &mut self,
         bounds: Bounds<Pixels>,
         window: &mut Window,
@@ -366,6 +385,8 @@ impl EditorView {
         self.bounds = bounds;
         self.sight
             .resize(bounds.size.width.into(), bounds.size.height.into());
+        let gutter = Gutter::of(cx);
+        self.shows_numbers = gutter.shows_numbers;
         let zoom = Zoom::of(cx);
         if zoom.is_same(self.sight.zoom()) {
             self.fit_page();
@@ -390,10 +411,11 @@ impl EditorView {
         for asset in self.pictures.start_loading(layout.visible_pictures()) {
             cx.emit(PictureWanted(asset));
         }
+        let theme = Theme::of(cx);
         let request = FrameRequest {
             origin: self.origin(),
             scale: window.scale_factor() * self.sight.zoom().scale(),
-            palette: &palette(&Theme::of(cx), self.page.paper().is_some()),
+            palette: &palette(&theme, self.page.paper().is_some()),
             overlays: Overlays {
                 selection: Some(self.page.selection()),
                 caret,
@@ -401,7 +423,20 @@ impl EditorView {
                 table_guides: false,
             },
         };
-        layout.frame_with_pictures(&request, &|asset| self.pictures.state_of(asset))
+        let mut frame =
+            layout.frame_with_pictures(&request, &|asset| self.pictures.state_of(asset));
+        if gutter.shows_numbers {
+            let numbers = LineNumbers {
+                caret: self.page.selection().caret,
+                counts_from_caret: gutter.counts_from_caret,
+                paragraph_bars: gutter.shows_bars,
+                color: color(theme.muted),
+                current: color(theme.text),
+                zoom: self.sight.zoom().scale(),
+            };
+            layout.draw_line_numbers(&mut frame, &request, &numbers);
+        }
+        frame
     }
 
     fn read_aloud(&mut self, window: &mut Window, cx: &mut Context<Self>) {

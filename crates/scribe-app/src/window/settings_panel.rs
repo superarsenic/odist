@@ -209,23 +209,30 @@ impl MainWindow {
         let place = MenuPlace::Settings(self.settings_tab());
         let popup = self.menu_popup(place, BELOW_A_TOOL);
         let is_open = popup.is_some();
-        frame("settingsMore", hint.into(), hint.into(), true, is_open, cx)
-            .aria_expanded(is_open)
-            .tab_index(0)
-            .w(px(BUTTON))
-            .child(icon("more", ICON, Theme::of(cx).text))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |main, _, window, cx| main.switch_menu(place, window, cx)),
-            )
-            .on_key_down(cx.listener(move |main, event: &KeyDownEvent, window, cx| {
-                if matches!(event.keystroke.key.as_str(), "enter" | "space" | "down") {
-                    cx.stop_propagation();
-                    main.switch_menu(place, window, cx);
-                }
-            }))
-            .children(popup)
-            .into_any_element()
+        frame(
+            "settingsMore",
+            hint.into(),
+            (!is_open).then(|| hint.into()),
+            true,
+            is_open,
+            cx,
+        )
+        .aria_expanded(is_open)
+        .tab_index(0)
+        .w(px(BUTTON))
+        .child(icon("more", ICON, Theme::of(cx).text))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |main, _, window, cx| main.switch_menu(place, window, cx)),
+        )
+        .on_key_down(cx.listener(move |main, event: &KeyDownEvent, window, cx| {
+            if matches!(event.keystroke.key.as_str(), "enter" | "space" | "down") {
+                cx.stop_propagation();
+                main.switch_menu(place, window, cx);
+            }
+        }))
+        .children(popup)
+        .into_any_element()
     }
 
     fn rail(&self, panel: &SettingsPanel, cx: &mut Context<Self>) -> AnyElement {
@@ -245,7 +252,7 @@ impl MainWindow {
                 SettingsTab::Table => "settingsTable",
             };
             let color = if is_shown { theme.accent } else { theme.text };
-            let button = frame(id, label.into(), hint, true, is_shown, cx)
+            let button = frame(id, label.into(), Some(hint), true, is_shown, cx)
                 .role(Role::Tab)
                 .aria_selected(is_shown)
                 .track_focus(&panel.rail[index])

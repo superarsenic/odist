@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod crash;
+mod gutter;
 mod menus;
 mod older_project;
 mod page_setup;

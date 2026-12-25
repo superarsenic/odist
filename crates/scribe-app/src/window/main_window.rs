@@ -12,7 +12,7 @@ use super::styles_dialog::{StylesClosed, StylesDialog};
 use super::toolbar::Toolbar;
 use super::word_count::WordCount;
 use crate::commands::Run;
-use crate::editor::{EditorCommand, EditorView, Notice, Zoom, ZoomStep};
+use crate::editor::{EditorCommand, EditorView, Gutter, Notice, Zoom, ZoomStep};
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
@@ -104,7 +104,7 @@ impl MainWindow {
                     main.cover_view(window, cx);
                 }
             }),
-            cx.observe_window_appearance(window, |main, _, cx| main.wear_theme(cx)),
+            cx.observe_window_appearance(window, |main, _, cx| main.wear_settings(cx)),
             cx.observe_window_activation(window, |main, window, cx| {
                 let settings = main.project.read(cx).settings();
                 if let Some(settings) = settings.filter(|_| window.is_window_active()) {
@@ -273,7 +273,7 @@ impl MainWindow {
             ProjectEvent::Entered => self.leave_start(window, cx),
             ProjectEvent::Named(path) => self.ask_for_name(path.clone(), window, cx),
             ProjectEvent::SettingsReady | ProjectEvent::SettingsChanged => {
-                self.wear_theme(cx);
+                self.wear_settings(cx);
                 self.wear_zoom(window, cx);
             }
             ProjectEvent::Finished => {
@@ -283,11 +283,16 @@ impl MainWindow {
         }
     }
 
-    fn wear_theme(&self, cx: &mut Context<Self>) {
+    fn wear_settings(&self, cx: &mut Context<Self>) {
         let settings = self.project.read(cx).settings();
         let theme = Theme::chosen(settings, cx);
         if Theme::of(cx) != theme {
             theme.apply(cx);
+        }
+        let gutter = Gutter::chosen(self.project.read(cx).settings());
+        cx.set_global(gutter);
+        if let Some(view) = self.view(cx) {
+            view.update(cx, |_, cx| cx.notify());
         }
         cx.notify();
     }
@@ -601,14 +606,14 @@ impl MainWindow {
                 if let Some(settings) = self.project.read(cx).settings() {
                     settings.turn(switch, !settings.is_on(switch));
                 }
-                self.wear_theme(cx);
+                self.wear_settings(cx);
                 self.settings_follow_text(window, cx);
             }
             WindowCommand::ChoosePalette(id) => {
                 if let Some(settings) = self.project.read(cx).settings() {
                     settings.set_palette(id);
                 }
-                self.wear_theme(cx);
+                self.wear_settings(cx);
             }
             WindowCommand::OpenMenus => self.open_menu(MenuPlace::Bar(0), window, cx),
             WindowCommand::Choose(contents) => self.open_tool(contents, window, cx),
@@ -649,7 +654,7 @@ impl MainWindow {
         if let Some(settings) = self.project.read(cx).settings() {
             settings.set_light_or_dark(choice);
         }
-        self.wear_theme(cx);
+        self.wear_settings(cx);
     }
 
     fn can_run_in_window(&self, command: WindowCommand, needs: Condition, cx: &App) -> bool {

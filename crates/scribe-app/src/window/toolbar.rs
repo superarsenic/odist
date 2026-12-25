@@ -275,7 +275,7 @@ fn swatches(tool: &ColorTool, has_pages: bool, cx: &App) -> Vec<Swatch> {
 pub fn frame(
     id: &'static str,
     label: String,
-    hint: String,
+    hint: Option<String>,
     is_enabled: bool,
     is_marked: bool,
     cx: &App,
@@ -305,7 +305,13 @@ pub fn frame(
             tool.hover(|style| style.bg(theme.hover))
                 .active(|style| style.bg(theme.pressed))
         })
-        .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+        .when_some(hint, |tool, hint| {
+            tool.tooltip(move |window, cx| shown_hint(hint.clone()).build(window, cx))
+        })
+}
+
+fn shown_hint(hint: String) -> Tooltip {
+    Tooltip::element(move |_, _| div().debug_selector(|| "hint".into()).child(hint.clone()))
 }
 
 impl MainWindow {
@@ -468,7 +474,7 @@ impl MainWindow {
         };
         let title = title_of(id);
         let hint = described(title, id, cx);
-        frame(id, title.to_owned(), hint, is_enabled, is_marked, cx)
+        frame(id, title.to_owned(), Some(hint), is_enabled, is_marked, cx)
             .when(button.is_switch, |tool| {
                 tool.aria_toggled(Toggled::from(is_on))
             })
@@ -491,7 +497,7 @@ impl MainWindow {
         frame(
             "editorOptions",
             hint.to_owned(),
-            hint.to_owned(),
+            (!is_open).then(|| hint.to_owned()),
             true,
             is_open,
             cx,
@@ -517,15 +523,22 @@ impl MainWindow {
         } else {
             ("chevronDown", "More tools")
         };
-        frame(MORE_TOOLS, hint.into(), hint.into(), true, is_open, cx)
-            .aria_expanded(is_open)
-            .w(px(BUTTON))
-            .child(icon(name, ICON, theme.text))
-            .on_click(cx.listener(|main, _, _, cx| {
-                main.tools.switch_more();
-                cx.notify();
-            }))
-            .into_any_element()
+        frame(
+            MORE_TOOLS,
+            hint.into(),
+            Some(hint.into()),
+            true,
+            is_open,
+            cx,
+        )
+        .aria_expanded(is_open)
+        .w(px(BUTTON))
+        .child(icon(name, ICON, theme.text))
+        .on_click(cx.listener(|main, _, _, cx| {
+            main.tools.switch_more();
+            cx.notify();
+        }))
+        .into_any_element()
     }
 
     fn popup_of(&self, contents: Contents) -> Option<AnyElement> {
@@ -540,6 +553,12 @@ impl MainWindow {
             Popup::Chooser(chooser) => below(top, chooser.clone()),
             Popup::Colors(colors) => below(top, colors.clone()),
         })
+    }
+
+    fn hint_while_closed(&self, contents: Contents, hint: String) -> Option<String> {
+        let open = self.tools.open.as_ref();
+        open.is_none_or(|open| open.contents != contents)
+            .then_some(hint)
     }
 
     fn opener(
@@ -607,35 +626,42 @@ impl MainWindow {
         let label = format!("{title}: {text}");
         let hint = described(title, command_for_opening(contents), cx);
         let selector = text.clone();
-        let tool = frame(id, label, hint, view.is_some(), false, cx)
-            .w(px(width))
-            .pl(px(9.0))
-            .pr(px(7.0))
-            .gap(px(4.0))
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.control)
-            .child(
+        let tool = frame(
+            id,
+            label,
+            self.hint_while_closed(contents, hint),
+            view.is_some(),
+            false,
+            cx,
+        )
+        .w(px(width))
+        .pl(px(9.0))
+        .pr(px(7.0))
+        .gap(px(4.0))
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.control)
+        .child(
+            div()
+                .debug_selector(move || format!("shown-{id}-{selector}"))
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(FONT_SIZE)
+                .when(is_size, Styled::text_right)
+                .when(is_mixed, |shown| shown.text_color(theme.muted))
+                .when_some(font, Styled::font_family)
+                .child(text),
+        )
+        .when(is_size, |tool| {
+            tool.child(
                 div()
-                    .debug_selector(move || format!("shown-{id}-{selector}"))
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_size(FONT_SIZE)
-                    .when(is_size, Styled::text_right)
-                    .when(is_mixed, |shown| shown.text_color(theme.muted))
-                    .when_some(font, Styled::font_family)
-                    .child(text),
+                    .text_size(SMALL_FONT_SIZE)
+                    .text_color(theme.muted)
+                    .child("pt"),
             )
-            .when(is_size, |tool| {
-                tool.child(
-                    div()
-                        .text_size(SMALL_FONT_SIZE)
-                        .text_color(theme.muted)
-                        .child("pt"),
-                )
-            })
-            .child(icon("chevronDown", SMALL_ICON, theme.muted));
+        })
+        .child(icon("chevronDown", SMALL_ICON, theme.muted));
         self.opener(tool, contents, cx)
     }
 
@@ -668,16 +694,23 @@ impl MainWindow {
                 None => bar.border_1().border_color(theme.muted),
             });
         let is_open = self.popup_of(contents).is_some();
-        let tool = frame(id, tool.title.into(), hint, view.is_some(), is_open, cx)
-            .w(px(BUTTON))
-            .child(
-                div()
-                    .pb(px(5.0))
-                    .font_family(BUNDLED_SERIF)
-                    .text_size(px(15.0))
-                    .child(tool.letter),
-            )
-            .child(bar);
+        let tool = frame(
+            id,
+            tool.title.into(),
+            self.hint_while_closed(contents, hint),
+            view.is_some(),
+            is_open,
+            cx,
+        )
+        .w(px(BUTTON))
+        .child(
+            div()
+                .pb(px(5.0))
+                .font_family(BUNDLED_SERIF)
+                .text_size(px(15.0))
+                .child(tool.letter),
+        )
+        .child(bar);
         self.opener(tool, contents, cx)
     }
 
