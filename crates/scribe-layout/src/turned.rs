@@ -104,6 +104,8 @@ pub(crate) fn write_turned(
     let mut length = turning
         .chosen_length
         .map_or(longest, |chosen| chosen.min(longest));
+    let shortest = turning.chosen_length.unwrap_or(SHORTEST_LINE);
+    let mut is_final = false;
     loop {
         let mut written = write_all(length);
         let heights = written.iter().map(|text| text.layout().height());
@@ -111,8 +113,14 @@ pub(crate) fn write_turned(
             .map(|(height, (before, after))| before + height + after)
             .collect();
         let thickness: f32 = thicknesses.iter().sum();
-        if thickness > room.width && length < longest {
+        if !is_final && thickness > room.width && length < longest {
             length = (length * LINE_GROWTH).min(longest);
+            continue;
+        }
+        let filled = length_filled_by(sources, &written, length).max(shortest);
+        if !is_final && filled < length {
+            length = filled;
+            is_final = true;
             continue;
         }
         let spare = (room.width - thickness).max(0.0);
@@ -143,6 +151,20 @@ pub(crate) fn write_turned(
         }
         return written;
     }
+}
+
+fn length_filled_by(sources: &[Source<'_>], written: &[WrittenParagraph], length: f32) -> f32 {
+    if !written.iter().any(|text| !text.objects().is_empty()) {
+        return length;
+    }
+    let filled = std::iter::zip(sources, written).map(|(source, text)| {
+        let picture = Picture::of(source.node).zip(text.objects().first());
+        picture.map_or_else(
+            || text.unwrapped_width() + LINE_SLACK,
+            |(picture, shown)| picture.column_for(shown.area.width),
+        )
+    });
+    filled.fold(SHORTEST_LINE, f32::max)
 }
 
 fn write_lines(
