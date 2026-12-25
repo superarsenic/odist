@@ -14,6 +14,7 @@ mod page_setup;
 mod random_edit;
 mod replacing;
 mod sample;
+mod sections;
 mod settling;
 mod structure;
 mod style;

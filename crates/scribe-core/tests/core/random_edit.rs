@@ -2,9 +2,12 @@ use crate::encoding::assert_encoded;
 use crate::formula::assert_calculated;
 use crate::numbers::assert_followed;
 use crate::sample::{at, comment, everything, paragraph};
+use crate::sections::{assert_outline_followed, assert_titles_followed};
 use crate::settling::assert_settled;
 use proptest::prelude::*;
-use scribe_core::edit::{self, BorderEdges, Side, SortOrder, TextReplacement, is_followed_by_body};
+use scribe_core::edit::{
+    self, BorderEdges, Outline, Side, SortOrder, TextReplacement, is_followed_by_body,
+};
 use scribe_core::style::TableStyles;
 use scribe_core::{
     Alignment, Annotation, AnnotationRole, Bias, BorderPreset, CharOffset, Document, History, Id,
@@ -40,7 +43,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 68 {
+    match kind % 70 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -108,6 +111,10 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         65 => edit::set_list_start(document, range, Some((detail % 9) as u16)),
         66 => edit::insert_text(document, caret, "1. "),
         67 => edit::start_typed_format(document, caret, &is_followed_by_body),
+        68 | 69 => {
+            let outline = Outline::of(document, &|style| style.heading_level());
+            edit::move_section(document, range, &outline, caret.caret.node, side_of(detail))
+        }
         35 | 36 => stretch_cell(document, caret, detail),
         30 => edit::insert_table_row(document, caret, side_of(detail)),
         31 => edit::insert_table_column(document, caret, side_of(detail)),
@@ -238,6 +245,7 @@ proptest! {
         let mut watched = Some(position(&original, place[0], place[1]));
         let mut history = History::new(original.clone(), Id::generate(), Id::generate());
         let mut numbers = Numbers::of(&original);
+        let mut outline = Outline::of(&original, &|style| style.heading_level());
         for choice in choices {
             let document = history.document();
             let before = document.clone();
@@ -248,6 +256,8 @@ proptest! {
             history.break_undo_group();
             let transaction = entry.transaction;
             assert_followed(&before, history.document(), &mut numbers, &transaction);
+            assert_outline_followed(&mut outline, history.document(), &transaction);
+            assert_titles_followed(&before, history.document(), &transaction);
             assert_captions_in_order(history.document());
             assert_calculated(history.document());
             watched = watched.and_then(|position| transaction.map_position(position, Bias::After));
@@ -266,6 +276,7 @@ proptest! {
             };
             let document = history.document();
             assert_followed(&before, document, &mut numbers, &entry.transaction);
+            assert_outline_followed(&mut outline, document, &entry.transaction);
         }
         prop_assert_eq!(history.document(), &original);
         while history.redo(0).unwrap().is_some() {}

@@ -19,7 +19,7 @@ pub(super) fn is_locked(path: &Path) -> io::Result<bool> {
     let file = File::open(path)?;
     let about = fs::read_to_string(format!("/proc/self/fdinfo/{}", file.as_raw_fd()));
     let about = about.unwrap_or_default();
-    let inode = kernel::field(&about, "ino").map_or(file.metadata()?.ino(), |inode| inode);
+    let inode = kernel::field(&about, "ino").unwrap_or(file.metadata()?.ino());
     let mounts = fs::read_to_string("/proc/self/mountinfo").unwrap_or_default();
     let device = kernel::field(&about, "mnt_id").and_then(|id| kernel::device_of(&mounts, id));
     let locks = fs::read_to_string("/proc/locks").unwrap_or_default();

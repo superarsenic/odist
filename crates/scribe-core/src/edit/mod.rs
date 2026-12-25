@@ -14,6 +14,7 @@ mod lists;
 mod paragraphs;
 mod removal;
 mod replacing;
+mod sections;
 mod settling;
 mod table_cells;
 mod table_converting;
@@ -43,6 +44,7 @@ pub use lists::{
 };
 pub use paragraphs::{break_paragraph, is_followed_by_body, split_paragraph};
 pub use replacing::replace_document;
+pub use sections::{Outline, OutlineChange, Section, heading_title, move_section};
 pub use settling::settled;
 pub use table_cells::{duplicate_table_part, insert_table_part};
 pub use table_converting::{
