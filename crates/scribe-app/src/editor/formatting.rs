@@ -1,7 +1,8 @@
 use super::commands::EditorCommand;
 use super::notice::Refusal;
 use super::page::Page;
-use scribe_core::style::{TENTHS_OF_A_POINT, within_text_sizes};
+use scribe_core::edit::{self, ParagraphValue};
+use scribe_core::style::{ParagraphLook, TENTHS_OF_A_POINT, within_text_sizes};
 use scribe_core::{Alignment, ColorChoice, Id, Look, Marks, NamedColor, Node, Selection, StyleRef};
 use std::sync::Arc;
 
@@ -165,6 +166,28 @@ impl Page {
             || self.styles().styled_text_size(self.document(), node, marks),
             |tenths| f64::from(tenths) / TENTHS_OF_A_POINT,
         )
+    }
+
+    pub fn displayed_style(&self) -> StyleRef {
+        let node = self.document().node(self.selection().caret.node);
+        node.map(|node| self.styles().displayed(node.style))
+            .unwrap_or_default()
+    }
+
+    pub fn selected_look(&self) -> Option<ParagraphLook> {
+        edit::selected_look(self.document(), self.selection(), self.styles())
+    }
+
+    pub fn adopt_style(&mut self, style: StyleRef) -> Result<(), Refusal> {
+        let look = self.styles().paragraph(style);
+        let edit = edit::adopt_style(self.document(), self.selection(), style, look);
+        self.commit(edit)
+    }
+
+    pub fn set_paragraph_value(&mut self, value: ParagraphValue) -> Result<(), Refusal> {
+        let edit =
+            edit::set_paragraph_value(self.document(), self.selection(), value, self.styles());
+        self.commit(edit)
     }
 
     pub fn fonts_in_chapter(&self) -> Vec<Arc<str>> {

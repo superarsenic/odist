@@ -22,8 +22,8 @@ use gpui::{
 };
 use gpui_component::TitleBar;
 use scribe_commands::{COMMANDS as KNOWN_COMMANDS, Command, Condition, Focus, LocalCommand, Place};
-use scribe_core::Position;
-use scribe_core::{NotePlace, PageSetup};
+use scribe_core::style::ParagraphChanges;
+use scribe_core::{NotePlace, PageSetup, Position, StyleRef};
 use scribe_workspace::{
     LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
 };
@@ -553,6 +553,8 @@ impl MainWindow {
                 self.tools.switch_more();
                 cx.notify();
             }
+            WindowCommand::UpdateStyle => self.update_style(self.style_at_caret(cx), window, cx),
+            WindowCommand::ResetStyle => self.reset_style(self.style_at_caret(cx), cx),
             WindowCommand::SwitchSettings => self.switch_settings(window, cx),
             WindowCommand::ZoomIn => self.step_zoom(ZoomStep::In, window, cx),
             WindowCommand::ZoomOut => self.step_zoom(ZoomStep::Out, window, cx),
@@ -586,7 +588,7 @@ impl MainWindow {
     fn can_run_in_window(&self, command: WindowCommand, needs: Condition, cx: &App) -> bool {
         let project = self.project.read(cx);
         let chapters = project.chapters().len();
-        let can_change_pages = project.can_change_page_setup() && project.current().is_some();
+        let can_change_pages = project.can_change_look() && project.current().is_some();
         match (command, needs) {
             (WindowCommand::SwitchPageless, _) => can_change_pages,
             (WindowCommand::SwitchFootnotes, _) => {
@@ -599,6 +601,15 @@ impl MainWindow {
             (WindowCommand::Chapter(number), _) => number < chapters,
             (WindowCommand::OpenMenus, _) => self.is_shown(Switch::MenuBar, cx),
             (WindowCommand::SwitchMoreTools, _) => self.tools.has_hidden_tools(),
+            (WindowCommand::UpdateStyle, _) => {
+                project.can_change_look() && project.current().is_some()
+            }
+            (WindowCommand::ResetStyle, _) => {
+                let style = self.style_at_caret(cx);
+                project.can_change_look()
+                    && project.current().is_some()
+                    && is_changed(project, style)
+            }
             (WindowCommand::SwitchSettings, _) => !self.is_start_shown(cx),
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
@@ -609,6 +620,54 @@ impl MainWindow {
             (_, Condition::HasChapters) => chapters > 0,
             _ => true,
         }
+    }
+
+    pub(super) fn style_at_caret(&self, cx: &App) -> StyleRef {
+        self.view(cx)
+            .map(|view| view.read(cx).page().displayed_style())
+            .unwrap_or_default()
+    }
+
+    pub(super) fn update_style(
+        &mut self,
+        style: StyleRef,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(view) = self.view(cx) else {
+            return;
+        };
+        let page = view.read(cx).page();
+        if page.composed_text().is_some() {
+            return;
+        }
+        let Some(look) = page.selected_look() else {
+            return;
+        };
+        self.project.update(cx, |project, cx| {
+            project.change_styles(
+                |styles| {
+                    styles.paragraphs.set_look(style, &look);
+                },
+                cx,
+            );
+        });
+        view.update(cx, |view, cx| {
+            view.format(window, cx, |page| page.adopt_style(style));
+        });
+    }
+
+    fn reset_style(&mut self, style: StyleRef, cx: &mut Context<Self>) {
+        self.project.update(cx, |project, cx| {
+            project.change_styles(
+                |styles| {
+                    styles
+                        .paragraphs
+                        .set_changes(style, ParagraphChanges::default());
+                },
+                cx,
+            );
+        });
     }
 
     fn empty_state(&self, folder: &str, cx: &mut Context<Self>) -> AnyElement {
@@ -740,6 +799,11 @@ fn run_in_project(
         }
         _ => {}
     }
+}
+
+fn is_changed(project: &Project, style: StyleRef) -> bool {
+    let changes = project.styles().paragraphs.changes(style);
+    changes.is_some_and(|changes| !changes.is_empty())
 }
 
 fn is_in_text_field(window: &Window) -> bool {

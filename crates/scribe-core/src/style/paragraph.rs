@@ -11,6 +11,9 @@ pub(super) const LETTER_SPACINGS: [f64; 2] = [-5.0, 20.0];
 const PROPORTIONS: [f64; 2] = [0.5, 4.0];
 const LINE_HEIGHTS: [f64; 2] = [1.0, 200.0];
 const LEADINGS: [f64; 2] = [0.0, 100.0];
+const STARTING_PROPORTION: f64 = 1.15;
+const STARTING_LEADING: f64 = 2.0;
+const STARTING_LINE_TO_FONT_SIZE: f64 = 1.5;
 const SPACES: [f64; 2] = [0.0, MAX_PARAGRAPH_SPACE];
 const INDENTS: [f64; 2] = [0.0, MAX_INDENT];
 const FIRST_LINE_INDENTS: [f64; 2] = [-MAX_INDENT, MAX_INDENT];
@@ -44,7 +47,7 @@ impl LineSpacingRule {
         Self::ALL.into_iter().find(|rule| rule.name() == name)
     }
 
-    fn limits(self) -> [f64; 2] {
+    pub const fn limits(self) -> [f64; 2] {
         match self {
             Self::Proportional => PROPORTIONS,
             Self::AtLeast | Self::Exactly => LINE_HEIGHTS,
@@ -93,7 +96,7 @@ impl Default for ParagraphLook {
             letter_spacing: 0.0,
             line_spacing: LineSpacing {
                 rule: LineSpacingRule::Proportional,
-                value: 1.15,
+                value: STARTING_PROPORTION,
             },
             space_before: 0.0,
             space_after: 6.0,
@@ -207,6 +210,28 @@ fn followed(below: ParagraphLook, changes: &ParagraphChanges) -> ParagraphLook {
 }
 
 impl LineSpacing {
+    pub fn starting(rule: LineSpacingRule, font_size: f64) -> Self {
+        let value = match rule {
+            LineSpacingRule::Proportional => STARTING_PROPORTION,
+            LineSpacingRule::Leading => STARTING_LEADING,
+            LineSpacingRule::AtLeast | LineSpacingRule::Exactly => {
+                (font_size * STARTING_LINE_TO_FONT_SIZE * 2.0).round() / 2.0
+            }
+        };
+        Self { rule, value }
+    }
+
+    #[must_use]
+    pub fn under(self, rule: LineSpacingRule, styled: &ParagraphLook) -> Self {
+        if rule == self.rule {
+            self
+        } else if rule == styled.line_spacing.rule {
+            styled.line_spacing
+        } else {
+            Self::starting(rule, styled.font_size)
+        }
+    }
+
     fn scaled(self, factor: f64) -> Self {
         match self.rule {
             LineSpacingRule::Proportional => self,
@@ -279,7 +304,7 @@ fn shape_of(style: StyleRef) -> Option<Shape> {
 }
 
 impl Node {
-    pub(super) fn own_paragraph_changes(&self) -> ParagraphChanges {
+    pub(crate) fn own_paragraph_changes(&self) -> ParagraphChanges {
         let get = |name| self.attributes.get(name);
         let number = |name| get(name).and_then(Value::as_f64);
         let rule = get(attribute::LINE_SPACING_MODE).and_then(Value::as_str);

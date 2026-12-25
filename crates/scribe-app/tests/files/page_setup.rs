@@ -111,11 +111,7 @@ fn a_damaged_project_file_is_left_alone(cx: &mut TestAppContext) {
     std::fs::write(file_of(&folder), "damaged").unwrap();
     let mut shelf = opened(&folder, cx);
     shelf.wait_for_problem();
-    assert!(
-        !shelf
-            .cx
-            .read(|cx| shelf.project.read(cx).can_change_page_setup())
-    );
+    assert!(!shelf.cx.read(|cx| shelf.project.read(cx).can_change_look()));
     change(&mut shelf, |setup| setup.pageless = true);
     assert!(shown(&mut shelf).0);
     shelf.finish_and_wait();

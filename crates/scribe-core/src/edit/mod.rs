@@ -11,6 +11,7 @@ mod footnotes;
 mod formatting;
 mod fragment;
 mod lists;
+mod matching;
 mod paragraphs;
 mod removal;
 mod replacing;
@@ -43,6 +44,7 @@ pub use lists::{
     can_change_list_level, change_list_level, is_list, remove_list, set_list_start,
     start_typed_format, toggle_checked, toggle_list,
 };
+pub use matching::{ParagraphValue, adopt_style, selected_look, set_paragraph_value};
 pub use paragraphs::{break_paragraph, is_followed_by_body, split_paragraph};
 pub use replacing::replace_document;
 pub use sections::{Outline, OutlineChange, Section, heading_title, move_section};

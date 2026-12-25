@@ -519,7 +519,7 @@ impl Page {
         })
     }
 
-    fn commit(&mut self, edit: Transaction) -> Result<(), Refusal> {
+    pub(super) fn commit(&mut self, edit: Transaction) -> Result<(), Refusal> {
         let entry = self.history.commit(Transaction {
             timestamp_ms: now(),
             ..edit

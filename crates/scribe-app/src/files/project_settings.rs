@@ -32,6 +32,16 @@ impl ProjectLook {
         }
     }
 
+    pub fn change_styles(&mut self, change: impl FnOnce(&mut Styles)) -> Option<Styles> {
+        let mut changed = self.written.clone();
+        change(&mut changed);
+        (changed != self.written).then(|| {
+            let former = std::mem::take(self);
+            *self = Self::of(changed, former.setup);
+            former.written
+        })
+    }
+
     pub fn written(&self) -> &Styles {
         &self.written
     }
@@ -100,6 +110,27 @@ pub fn keep_setup(store: &ProjectStore, setup: &PageSetup) {
         store.remove(PAGE_SETUP);
     } else {
         store.set(PAGE_SETUP, setup.to_json());
+    }
+}
+
+pub fn keep_styles(store: &ProjectStore, former: &Styles, styles: &Styles) {
+    let is_in_one_piece = store.setting(STYLES).is_some();
+    let former = if is_in_one_piece {
+        Styles::default().to_settings()
+    } else {
+        former.to_settings()
+    };
+    let wanted = styles.to_settings();
+    for key in former.keys().filter(|key| !wanted.contains_key(*key)) {
+        store.remove(key);
+    }
+    for (key, value) in wanted {
+        if former.get(&key) != Some(&value) {
+            store.set(&key, value);
+        }
+    }
+    if is_in_one_piece {
+        store.remove(STYLES);
     }
 }
 

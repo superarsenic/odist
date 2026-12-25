@@ -7,6 +7,7 @@ mod formula;
 mod fragment;
 mod history;
 mod list;
+mod matching;
 mod numbers;
 mod operation;
 mod page;

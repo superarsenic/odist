@@ -1128,7 +1128,7 @@ impl Project {
         self.fonts.clone().families()
     }
 
-    pub fn can_change_page_setup(&self) -> bool {
+    pub fn can_change_look(&self) -> bool {
         self.folder.is_some() && !self.is_settings_file_unreadable
     }
 
@@ -1139,18 +1139,31 @@ impl Project {
     ) {
         let mut setup = self.look.setup;
         change(&mut setup);
-        if setup != self.look.setup && self.can_change_page_setup() {
+        if setup != self.look.setup && self.can_change_look() {
             self.look.setup = setup;
             self.show_look(cx);
-            self.keep_page_setup(cx);
+            match &self.kept {
+                Some(kept) => project_settings::keep_setup(kept, &setup),
+                None => self.create_settings(cx),
+            }
         }
     }
 
-    fn keep_page_setup(&mut self, cx: &mut Context<Self>) {
-        if let Some(kept) = &self.kept {
-            project_settings::keep_setup(kept, &self.look.setup);
+    pub fn change_styles(&mut self, change: impl FnOnce(&mut Styles), cx: &mut Context<Self>) {
+        if !self.can_change_look() {
             return;
         }
+        let Some(former) = self.look.change_styles(change) else {
+            return;
+        };
+        self.show_look(cx);
+        match &self.kept {
+            Some(kept) => project_settings::keep_styles(kept, &former, self.look.written()),
+            None => self.create_settings(cx),
+        }
+    }
+
+    fn create_settings(&mut self, cx: &mut Context<Self>) {
         let folder = self.folder.clone().filter(|_| self.creating.is_none());
         let Some(folder) = folder else {
             return;
@@ -1163,11 +1176,13 @@ impl Project {
                 project.creating = None;
                 match created {
                     Ok(kept) => {
+                        let look = &project.look;
+                        project_settings::keep_setup(&kept, &look.setup);
+                        project_settings::keep_styles(&kept, &Styles::default(), look.written());
                         project.kept = Some(kept);
-                        project.keep_page_setup(cx);
                     }
                     Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(
-                        "The page setup was not saved",
+                        "The settings of the project were not saved",
                         in_plain_words(&error),
                     ))),
                 }

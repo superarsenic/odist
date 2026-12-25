@@ -262,7 +262,7 @@ impl PageForm {
     }
 
     fn can_change(&self, cx: &App) -> bool {
-        self.project.read(cx).can_change_page_setup()
+        self.project.read(cx).can_change_look()
     }
 
     fn show(&self, window: &mut Window, cx: &mut Context<Self>) {
