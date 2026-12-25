@@ -3,7 +3,7 @@ use crate::descent::Seen;
 use crate::document_layout::DocumentLayout;
 use crate::paged::PageThings;
 use crate::tables::{PlacedRows, RowsPlace};
-use crate::written::WrittenParagraph;
+use crate::written::{WrittenObject, WrittenParagraph};
 use scribe_core::{CharOffset, Id, Position};
 use scribe_scene::{Point, Rectangle};
 use std::ops::{Range, RangeInclusive};
@@ -72,6 +72,11 @@ impl Shown {
             x: inside.x + self.left,
             ..inside
         }
+    }
+
+    pub(crate) fn objects(&self) -> impl Iterator<Item = &WrittenObject> {
+        let objects = self.written.objects().iter();
+        objects.filter(|object| self.lines.contains(&object.line))
     }
 
     fn clipped(mut self, top: f64, bottom: f64) -> Self {

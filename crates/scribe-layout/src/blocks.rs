@@ -3,10 +3,13 @@ use crate::boxes::{Area, BOX_MARGIN, BOX_PADDING, Framing, Labels};
 use crate::changes::{Changes, Extent};
 use crate::flow::{Content, Edge, Flow, Key, Leaf, Lines, Part, Unit, on_grid};
 use crate::grid::{CellFrame, Grid, share_above};
+use crate::picture::{Surroundings, has_pictures_in_text, is_picture, tallest_in_text};
 use crate::sheet::Columns;
 use crate::stack::Stack;
 use crate::turned::{TurnedText, Turning, write_turned};
-use crate::written::{Room, Shape, Source, WrittenParagraph};
+use crate::units::layout_units;
+use crate::written::{Room, Shape, Source, WrittenParagraph, is_caption};
+use scribe_core::style::ParagraphLook;
 use scribe_core::{
     Document, Id, IdMap, Look, Marks, Node, NodeKind, Numbers, ParagraphBreak, ResolvedStyles,
     TextDirection,
@@ -23,6 +26,7 @@ pub(crate) struct Settings {
     pub(crate) columns: Columns,
     pub(crate) break_height: f32,
     pub(crate) longest_turned_line: f32,
+    pub(crate) column_height: Option<f32>,
     pub(crate) epoch: u64,
 }
 
@@ -102,6 +106,8 @@ struct Neighbours {
     hides_space_before: bool,
     hides_space_after: bool,
     is_first_item: bool,
+    caption: Option<Id>,
+    is_below_picture: bool,
 }
 
 pub(crate) struct Blocks {
@@ -109,6 +115,7 @@ pub(crate) struct Blocks {
     root: Stack,
     unsettled: BTreeSet<(Reverse<u32>, Option<Id>)>,
     stale: IdMap<()>,
+    with_pictures: IdMap<()>,
     flow: Option<Flow>,
     restructured: BTreeSet<Id>,
     touched: Vec<Id>,
@@ -128,6 +135,7 @@ impl Blocks {
             root: Stack::default(),
             unsettled: BTreeSet::new(),
             stale: IdMap::default(),
+            with_pictures: IdMap::default(),
             flow: None,
             restructured: BTreeSet::new(),
             touched: Vec::new(),
@@ -444,6 +452,7 @@ impl Blocks {
             return;
         }
         self.stale.remove(&id);
+        self.with_pictures.remove(&id);
         let removed = self.blocks.remove(&id);
         if let Some(stack) = removed.as_ref().and_then(|block| block.body.children()) {
             for child in stack.children() {
@@ -460,10 +469,11 @@ impl Blocks {
             return;
         }
         let was_in_list = block.node.list().is_some();
+        let was_picture = is_picture(&block.node);
         let parent = block.parent;
         block.node = node.clone();
         self.measure(id, usize::MAX, settings);
-        if was_in_list != node.list().is_some() {
+        if was_in_list != node.list().is_some() || was_picture != is_picture(node) {
             for (index, beside) in self.beside(id, parent, usize::MAX) {
                 self.measure(beside, index, settings);
             }
@@ -571,6 +581,7 @@ impl Blocks {
             columns,
             room: Room {
                 turned: None,
+                tallest_picture: None,
                 width: settings.columns.width(columns),
                 text: self.plain.clone(),
             },
@@ -579,7 +590,13 @@ impl Blocks {
         }
     }
 
-    fn neighbours(&self, id: Id, likely_index: usize, parent: Option<&Block>) -> Neighbours {
+    fn neighbours(
+        &self,
+        id: Id,
+        likely_index: usize,
+        parent: Option<&Block>,
+        styles: &ResolvedStyles,
+    ) -> Neighbours {
         let is_first = |stack: &Stack| stack.children().first() == Some(&id);
         let mut neighbours = match parent.map(|parent| (parent, &parent.body)) {
             None => Neighbours {
@@ -592,7 +609,7 @@ impl Blocks {
                 Neighbours {
                     hides_space_before: is_first(stack),
                     hides_space_after: stack.children().last() == Some(&id),
-                    is_first_item: false,
+                    ..Neighbours::default()
                 }
             }
             Some(_) => Neighbours::default(),
@@ -613,6 +630,21 @@ impl Blocks {
                 }
             }
         }
+        let is_shown_picture = self.is_picture(id);
+        if is_shown_picture || self.is_joined_caption(id, styles) {
+            let holder = self.parent_of(id);
+            let index = self
+                .stack(holder)
+                .and_then(|stack| stack.index_of(id, likely_index));
+            for (beside_index, beside) in self.beside(id, holder, index.unwrap_or(usize::MAX)) {
+                let is_above = Some(beside_index) < index;
+                if is_shown_picture && !is_above && self.is_joined_caption(beside, styles) {
+                    neighbours.caption = Some(beside);
+                }
+                neighbours.is_below_picture |=
+                    !is_shown_picture && is_above && self.is_picture(beside);
+            }
+        }
         neighbours
     }
 
@@ -625,7 +657,7 @@ impl Blocks {
             return;
         };
         let parent = block.parent.and_then(|parent| self.blocks.get(&parent));
-        let neighbours = self.neighbours(id, likely_index, parent);
+        let neighbours = self.neighbours(id, likely_index, parent, &settings.styles);
         let styles = &settings.styles;
         let node = block.node.clone();
         let look = (!node.is_container()).then(|| styles.paragraph_of(&node));
@@ -640,9 +672,27 @@ impl Blocks {
             };
             self.item_area(own.unwrap_or(settings.columns.usual), settings)
         };
+        let mut outer = outer;
+        let has_pictures = is_picture(&node) || has_pictures_in_text(&node);
+        if has_pictures {
+            self.with_pictures.insert(id, ());
+        } else {
+            self.with_pictures.remove(&id);
+        }
+        if let Some(look) = look.as_deref().filter(|_| has_pictures) {
+            outer.room.tallest_picture =
+                self.tallest_picture(look, neighbours, (&outer, parent.is_some()), settings);
+            if !is_picture(&node) {
+                let tallest = outer.room.tallest_picture;
+                outer.room.tallest_picture =
+                    tallest.map(|tallest| tallest_in_text(styles, tallest));
+            }
+        }
         let mut shape = look.map_or_else(Shape::default, |look| {
             Shape::of(styles, &look, &node, &outer.room)
         });
+        shape.has_caption = neighbours.caption.is_some();
+        shape.is_below_picture = neighbours.is_below_picture;
         if neighbours.hides_space_before {
             shape.space_before = 0.0;
         }
@@ -680,6 +730,8 @@ impl Blocks {
         {
             stack.lay_beside(area.room.turned.is_some());
         }
+        let was_below_picture = block.shape.is_below_picture;
+        let former_height = block.height;
         block.shape = shape;
         block.area = area;
         block.framing = framing;
@@ -720,6 +772,80 @@ impl Blocks {
         }
         for (index, child) in children.into_iter().enumerate() {
             self.measure_tree(child, index, settings, everything);
+        }
+        let has_changed = height != former_height || was_below_picture != shape.is_below_picture;
+        if has_changed && (was_below_picture || shape.is_below_picture) {
+            self.measure_picture_above(id, likely_index, settings);
+        }
+    }
+
+    fn is_picture(&self, id: Id) -> bool {
+        self.node(id).is_some_and(|node| is_picture(node))
+    }
+
+    fn is_joined_caption(&self, id: Id, styles: &ResolvedStyles) -> bool {
+        let Some(block) = self.blocks.get(&id) else {
+            return false;
+        };
+        let node = &block.node;
+        let starts_part = || {
+            block.parent.is_none()
+                && (node.own_break().is_some() || styles.paragraph_of(node).starts_page)
+        };
+        matches!(block.body, Body::Text(_))
+            && is_caption(styles, node)
+            && !is_picture(node)
+            && !starts_part()
+    }
+
+    fn measure_picture_above(&mut self, caption: Id, likely_index: usize, settings: &Settings) {
+        let beside = self.beside(caption, self.parent_of(caption), likely_index);
+        let above = beside.first().copied();
+        let above = above.filter(|(_, id)| self.is_picture(*id));
+        if let Some((index, id)) = above {
+            self.measure(id, index, settings);
+        }
+    }
+
+    fn tallest_picture(
+        &self,
+        look: &ParagraphLook,
+        neighbours: Neighbours,
+        (area, is_inside_a_frame): (&Area, bool),
+        settings: &Settings,
+    ) -> Option<f32> {
+        let column_height = settings
+            .column_height
+            .filter(|_| area.room.turned.is_none())?;
+        let space = |length: f64, is_hidden: bool| {
+            if is_hidden { 0.0 } else { layout_units(length) }
+        };
+        let surroundings = Surroundings {
+            spaces: space(look.space_before, neighbours.hides_space_before)
+                + space(look.space_after, neighbours.hides_space_after),
+            caption: neighbours.caption.map_or(0.0, |id| self.height_of(id)),
+            is_inside_a_frame,
+        };
+        Some(surroundings.tallest_picture(&settings.styles, column_height))
+    }
+
+    pub(crate) fn holds_pictures(&self) -> bool {
+        !self.with_pictures.is_empty()
+    }
+
+    pub(crate) fn stale_pictures_with_captions(&self) -> Vec<Id> {
+        let has_caption = |id: &Id| {
+            let block = self.blocks.get(id);
+            self.is_stale(*id) && block.is_some_and(|block| block.shape.has_caption)
+        };
+        let pictures = self.with_pictures.keys().copied();
+        pictures.filter(has_caption).collect()
+    }
+
+    pub(crate) fn measure_pictures(&mut self, settings: &Settings) {
+        let pictures: Vec<Id> = self.with_pictures.keys().copied().collect();
+        for picture in pictures {
+            self.measure(picture, usize::MAX, settings);
         }
     }
 
@@ -965,8 +1091,12 @@ impl Blocks {
         let height = block.above + text_height(&block.shape, Some(&laid_out));
         block.body = Body::Text(Some(laid_out));
         self.stale.remove(&id);
+        let is_below_picture = block.shape.is_below_picture && block.height != height;
         self.set_height(id, height, likely_index);
         self.touch(id);
+        if is_below_picture {
+            self.measure_picture_above(id, likely_index, settings);
+        }
         true
     }
 
@@ -1321,7 +1451,8 @@ fn leaf_of(id: Id, block: &Block) -> Leaf {
         after: on_grid(shape.space_after),
         lines,
         keeps_with_next: shape.keeps_with_next,
-        is_caption: shape.is_caption,
+        is_caption: shape.is_caption && !shape.is_below_picture,
+        has_caption: shape.has_caption,
         fragments: Vec::new(),
     }
 }

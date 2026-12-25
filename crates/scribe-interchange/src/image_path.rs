@@ -1,9 +1,5 @@
+use crate::file_name::is_portable;
 use std::fmt;
-
-const FORBIDDEN: &str = "<>:\"|?*";
-const DEVICES: [&str; 6] = ["con", "prn", "aux", "nul", "conin$", "conout$"];
-const NUMBERED_DEVICES: [&str; 2] = ["com", "lpt"];
-const DEVICE_NUMBERS: &str = "0123456789¹²³";
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ImagePath(String);
@@ -17,7 +13,7 @@ impl ImagePath {
         let parts = decoded.split('/');
         let parts: Vec<&str> = parts.filter(|part| !matches!(*part, "" | ".")).collect();
         let is_at_home = parts.first().is_none_or(|first| first.starts_with('~'));
-        let is_usable = !is_at_home && parts.iter().all(|part| is_plain_name(part));
+        let is_usable = !is_at_home && parts.iter().all(|part| is_portable(part));
         is_usable.then(|| Self(parts.join("/")))
     }
 
@@ -30,25 +26,6 @@ impl fmt::Display for ImagePath {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
-}
-
-fn is_plain_name(part: &str) -> bool {
-    let is_allowed = |letter: char| !letter.is_control() && !FORBIDDEN.contains(letter);
-    part.chars().all(is_allowed) && !part.ends_with(['.', ' ']) && !names_a_device(part)
-}
-
-fn names_a_device(part: &str) -> bool {
-    let stem = part.split('.').next().unwrap_or(part);
-    let stem = stem.trim_end().to_ascii_lowercase();
-    let is_numbered = |device: &str| {
-        let number = stem.strip_prefix(device);
-        let mut number = number.unwrap_or_default().chars();
-        let is_digit = number
-            .next()
-            .is_some_and(|digit| DEVICE_NUMBERS.contains(digit));
-        is_digit && number.next().is_none()
-    };
-    DEVICES.contains(&stem.as_str()) || NUMBERED_DEVICES.iter().any(|device| is_numbered(device))
 }
 
 fn without_percent_signs(address: &str) -> Option<String> {

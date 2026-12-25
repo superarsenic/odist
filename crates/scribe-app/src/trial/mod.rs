@@ -3,7 +3,9 @@ mod table_drawing;
 mod words;
 
 use crate::borders::{BorderLine, BorderPicker, LineKind};
-use crate::editor::{EditorView, Page};
+use crate::editor::{EditorView, Notice, Page};
+use crate::keys::Keyboard;
+use crate::message_bar::MessageBar;
 use crate::start::after_first_frame;
 use crate::theme::Theme;
 use gpui::{
@@ -31,7 +33,10 @@ pub struct Trial {
     editor: Entity<EditorView>,
     table: Entity<SampleTable>,
     picker: Entity<BorderPicker>,
+    _keyboard: Entity<Keyboard<EditorView>>,
+    messages: Entity<MessageBar>,
     _redraw: Subscription,
+    _notices: Subscription,
 }
 
 impl Trial {
@@ -52,7 +57,14 @@ impl Trial {
         let editor = cx.new(|cx| EditorView::new(page, window, cx));
         let focus = editor.focus_handle(cx);
         window.focus(&focus, cx);
+        let messages = cx.new(|_| MessageBar::default());
         Self {
+            _notices: cx.subscribe(&editor, |trial, _, notice: &Notice, cx| {
+                let text = notice.text();
+                trial.messages.update(cx, |bar, cx| bar.show(text, cx));
+            }),
+            messages,
+            _keyboard: Keyboard::listen(&editor, window, cx),
             editor,
             picker: cx.new(|cx| BorderPicker::new(target, window, cx)),
             _redraw: cx.observe(&table, |_, _, cx| cx.notify()),
@@ -62,6 +74,10 @@ impl Trial {
 
     pub fn editor(&self) -> &Entity<EditorView> {
         &self.editor
+    }
+
+    pub fn messages(&self) -> &Entity<MessageBar> {
+        &self.messages
     }
 }
 
@@ -90,7 +106,21 @@ impl Render for Trial {
             .size_full()
             .flex()
             .bg(theme.background)
-            .child(div().flex_1().h_full().min_w_0().child(self.editor.clone()))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .h_full()
+                    .min_w_0()
+                    .child(self.editor.clone())
+                    .child(
+                        div()
+                            .absolute()
+                            .bottom(px(16.0))
+                            .left(px(16.0))
+                            .child(self.messages.clone()),
+                    ),
+            )
             .child(side)
     }
 }

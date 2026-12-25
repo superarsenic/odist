@@ -211,8 +211,32 @@ fn markers_are_drawn_on_the_baseline_of_their_text() {
         run.origin
     };
     assert_eq!(origin("4.").y, origin("four").y);
-    assert_eq!(origin("◦").y, origin("inner").y);
+    let ring_is_lower_by = origin("◦").y - origin("inner").y;
+    assert!((1.0..3.0).contains(&ring_is_lower_by), "{ring_is_lower_by}");
     assert!(origin("5.").x < origin("five").x);
+}
+
+#[test]
+fn a_ring_is_as_large_as_a_bullet_and_stands_at_the_same_height() {
+    const OF_BULLET: (f32, f32) = (0.211, 0.501);
+    const OF_RING: (f32, f32) = (0.241, 0.483);
+    let layout = lay_out(&document_of(vec![
+        entry("a", ListItem::new(ListKind::Bullet, 0)),
+        entry("b", ListItem::new(ListKind::Bullet, 1)),
+    ]));
+    let shown = frame(&layout);
+    let run = |text: &str| {
+        let glyphs = &shown.layer(Layer::Text).glyphs;
+        glyphs.iter().find(|run| &*run.text == text).unwrap()
+    };
+    let above_text = |marker: &str, text: &str, (bottom, top): (f32, f32)| {
+        let lowered = run(marker).origin.y - run(text).origin.y;
+        [bottom, top].map(|edge| f64::from(edge * run(marker).size - lowered))
+    };
+    let bullet = above_text("•", "a", OF_BULLET);
+    let ring = above_text("◦", "b", OF_RING);
+    assert_near(bullet[0], ring[0], 0.75);
+    assert_near(bullet[1], ring[1], 0.75);
 }
 
 #[test]
@@ -436,4 +460,30 @@ fn composed_text_out_of_view_appears_and_goes_while_numbers_change() {
     let item = ListItem::new(ListKind::Number, 0);
     set_list(&mut layout, first, Some(item));
     assert_eq!(shown_length(&mut layout), 5);
+}
+
+#[test]
+fn the_bundled_fonts_hold_the_markers_of_every_level() {
+    let done = ListItem {
+        checked: true,
+        ..ListItem::new(ListKind::Task, 0)
+    };
+    let levels = 0..scribe_core::LIST_LEVEL_COUNT;
+    let of_kind = |kind| levels.clone().map(move |level| ListItem::new(kind, level));
+    let items = of_kind(ListKind::Bullet).chain(of_kind(ListKind::Number));
+    let nodes = items.chain([done]).map(|item| entry("", item)).collect();
+    let layout = lay_out(&document_of(nodes));
+    let shown = frame(&layout);
+    let runs = &shown.layer(Layer::Text).glyphs;
+    assert_eq!(
+        runs.len(),
+        2 * usize::from(scribe_core::LIST_LEVEL_COUNT) + 1
+    );
+    let is_missing = |run: &&scribe_scene::GlyphRun| run.glyphs.iter().any(|at| at.glyph == 0);
+    let missing: Vec<_> = runs
+        .iter()
+        .filter(is_missing)
+        .map(|run| &run.text)
+        .collect();
+    assert!(missing.is_empty(), "{missing:?}");
 }

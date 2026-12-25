@@ -1,10 +1,14 @@
-use super::commands::EditorCommand;
+use super::commands::{EditorCommand, Step};
 use super::input_text::InputText;
-use scribe_core::edit::{self, is_followed_by_body};
+use super::notice::Refusal;
+use super::selecting::paragraph_edge;
+use scribe_commands::Condition;
+use scribe_core::edit::{self, Outline};
 use scribe_core::{
-    ApplyError, CharOffset, Document, History, Id, LogEntry, PageSetup, Position, ResolvedStyles,
-    Selection, StyleSheet, Transaction,
+    CharOffset, Document, History, Id, LogEntry, Look, Marks, PageSetup, Position, ResolvedStyles,
+    Selection, StyleRef, StyleSheet, TableExtent, Transaction, UndoGrouping,
 };
+use scribe_interchange::to_plain_text;
 use scribe_layout::{Changes, Composition, DocumentLayout, Movement, Paper, Sheet};
 use scribe_scene::{Point, Rectangle};
 use scribe_text::Typesetter;
@@ -23,6 +27,8 @@ pub struct Page {
     paper: Option<Paper>,
     selection: Selection,
     wished_x: Option<f32>,
+    pending_marks: Option<Marks>,
+    outline: Outline,
 }
 
 impl Page {
@@ -34,6 +40,7 @@ impl Page {
             });
         let styles = Arc::clone(StyleSheet::default().resolved());
         Self {
+            outline: Outline::of(&document, &|style| outline_level(&styles, style)),
             layout: DocumentLayout::new(
                 document.clone(),
                 Arc::clone(&styles),
@@ -46,6 +53,7 @@ impl Page {
             paper: None,
             selection: Selection::at(start),
             wished_x: None,
+            pending_marks: None,
         }
     }
 
@@ -59,6 +67,16 @@ impl Page {
 
     pub fn styles(&self) -> &ResolvedStyles {
         &self.styles
+    }
+
+    pub fn set_styles(&mut self, styles: Arc<ResolvedStyles>) {
+        self.layout.set_styles(Arc::clone(&styles));
+        self.outline = Outline::of(self.document(), &|style| outline_level(&styles, style));
+        self.styles = styles;
+    }
+
+    pub fn outline(&self) -> &Outline {
+        &self.outline
     }
 
     pub fn layout(&self) -> &DocumentLayout {
@@ -98,11 +116,22 @@ impl Page {
     }
 
     pub fn select(&mut self, selection: Selection) {
-        if self.document().holds_selection(selection) {
-            self.selection = selection;
-            self.wished_x = None;
+        if self.select_without_scrolling(selection) {
             self.show_caret();
         }
+    }
+
+    pub fn select_without_scrolling(&mut self, selection: Selection) -> bool {
+        let is_possible = self.document().holds_selection(selection);
+        if is_possible {
+            if selection.caret != self.selection.caret {
+                self.history.break_undo_group();
+                self.pending_marks = None;
+            }
+            self.selection = selection;
+            self.wished_x = None;
+        }
+        is_possible
     }
 
     pub fn put_caret(&mut self, position: Position, extend: bool) {
@@ -117,18 +146,35 @@ impl Page {
         });
     }
 
-    pub fn run(&mut self, command: EditorCommand) -> Result<(), ApplyError> {
+    pub fn meets(&self, condition: Condition) -> bool {
+        match condition {
+            Condition::Always | Condition::HasChapter | Condition::CanType => true,
+            Condition::CanUndo => self.history.can_undo(),
+            Condition::CanRedo => self.history.can_redo(),
+            Condition::HasSelection => !self.selection.is_empty(),
+            _ => false,
+        }
+    }
+
+    pub fn can_run(&self, command: EditorCommand, needs: Condition) -> bool {
+        match command {
+            EditorCommand::ApplyStyle(style) => self.styles.displayed(style) == style,
+            _ => self.meets(needs),
+        }
+    }
+
+    pub fn run(&mut self, command: EditorCommand) -> Result<(), Refusal> {
         if self.composed_text().is_some() {
             return Ok(());
         }
         let (document, selection) = (self.document(), self.selection);
         match command {
-            EditorCommand::Move(movement) => {
-                self.travel(movement, false);
+            EditorCommand::Move(step) => {
+                self.travel(step, false);
                 Ok(())
             }
-            EditorCommand::Select(movement) => {
-                self.travel(movement, true);
+            EditorCommand::Select(step) => {
+                self.travel(step, true);
                 Ok(())
             }
             EditorCommand::SelectAll => {
@@ -136,18 +182,20 @@ impl Page {
                 Ok(())
             }
             EditorCommand::BreakParagraph => {
-                let edit = edit::break_paragraph(document, selection, &is_followed_by_body);
+                let edit = edit::break_paragraph(document, selection, &|style| {
+                    self.styles.is_followed_by_body(style)
+                });
                 self.commit(edit)
             }
             EditorCommand::BreakLine => {
-                let marks = edit::typing_marks(document, selection);
+                let marks = self.typing_marks();
                 let edit = edit::insert_line_break(document, selection, &marks);
                 self.commit(edit)
             }
             EditorCommand::DeleteBackward => self.delete_character(false),
             EditorCommand::DeleteForward => self.delete_character(true),
-            EditorCommand::DeleteWordBackward => self.delete_word(Movement::WordLeft),
-            EditorCommand::DeleteWordForward => self.delete_word(Movement::WordRight),
+            EditorCommand::DeleteWordBackward => self.delete_word(false),
+            EditorCommand::DeleteWordForward => self.delete_word(true),
             EditorCommand::Undo => {
                 let entry = self.history.undo(now())?;
                 self.follow(entry);
@@ -158,10 +206,92 @@ impl Page {
                 self.follow(entry);
                 Ok(())
             }
+            EditorCommand::Toggle(look) => self.toggle(look),
+            EditorCommand::ApplyStyle(style) => {
+                self.commit(edit::set_style(document, selection, style))
+            }
+            EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste => Ok(()),
         }
     }
 
-    fn travel(&mut self, movement: Movement, extend: bool) {
+    pub fn typing_marks(&self) -> Marks {
+        self.pending_marks
+            .clone()
+            .unwrap_or_else(|| edit::typing_marks(self.document(), self.selection))
+    }
+
+    pub fn look(&self) -> Look {
+        if self.selection.is_empty() {
+            self.typing_marks().look
+        } else {
+            edit::common_marks(self.document(), self.selection).look
+        }
+    }
+
+    fn toggle(&mut self, look: Look) -> Result<(), Refusal> {
+        if !self.selection.is_empty() {
+            return self.commit(edit::toggle_look(self.document(), self.selection, look));
+        }
+        let marks = self.typing_marks();
+        self.pending_marks = Some(Marks {
+            look: if marks.look.contains(look) {
+                marks.look.without(look)
+            } else {
+                marks.look.with(look)
+            },
+            ..marks
+        });
+        Ok(())
+    }
+
+    pub fn copied_text(&self) -> Option<String> {
+        if self.selection.is_empty() {
+            return None;
+        }
+        let document = self.document();
+        let fragment = if document.selected_cells(self.selection).is_empty() {
+            edit::copy_fragment(document, self.selection)
+        } else {
+            edit::copy_table_part(document, self.selection, TableExtent::Cell)
+        };
+        let mut text = to_plain_text(&fragment);
+        text.pop();
+        Some(text)
+    }
+
+    pub fn paste(&mut self, text: &str) -> Result<(), Refusal> {
+        let text = with_plain_line_ends(text);
+        let (document, selection) = (self.document(), self.selection);
+        let cells = document
+            .table_at(selection.caret.node)
+            .and_then(|_| edit::table_from_tabs(&text));
+        if let Some(cells) = cells {
+            let edit = edit::paste_fragment(document, selection, &cells);
+            if edit.is_empty() {
+                return Err(Refusal::TableTooLarge);
+            }
+            return self.commit(edit);
+        }
+        if text.is_empty() {
+            return Ok(());
+        }
+        let edit = edit::insert_marked_text(document, selection, &text, &self.typing_marks());
+        self.commit(Transaction {
+            grouping: UndoGrouping::Separate,
+            ..edit
+        })
+    }
+
+    fn travel(&mut self, step: Step, extend: bool) {
+        let movement = match step {
+            Step::Layout(movement) => movement,
+            Step::ParagraphUp | Step::ParagraphDown => {
+                let is_down = step == Step::ParagraphDown;
+                let edge = paragraph_edge(self.document(), self.selection.caret, is_down);
+                self.put_caret(edge, extend);
+                return;
+            }
+        };
         let sideways = matches!(movement, Movement::Left | Movement::Right);
         if sideways && !extend && !self.selection.is_empty() {
             self.collapse(movement == Movement::Right);
@@ -176,15 +306,32 @@ impl Page {
             .then(|| self.wished_x.or_else(|| self.layout.caret_x(caret)))
             .flatten();
         let reached = self.layout.moved(caret, movement, x);
+        match movement {
+            Movement::PageUp => self.turn_page(-1.0),
+            Movement::PageDown => self.turn_page(1.0),
+            _ => {}
+        }
         self.put_caret(reached, extend);
         self.wished_x = x;
     }
 
-    fn collapse(&mut self, right: bool) {
-        let is_right_to_left = self
+    fn turn_page(&mut self, direction: f64) {
+        let line = self
             .layout
+            .caret_rectangle(self.selection.caret)
+            .map_or(0.0, |caret| f64::from(caret.height));
+        let page = (self.layout.view_height() - line).max(line);
+        self.layout.scroll_by(direction * page);
+    }
+
+    fn is_right_to_left_at_caret(&mut self) -> bool {
+        self.layout
             .paragraph(self.selection.caret.node)
-            .is_some_and(|paragraph| paragraph.layout().is_right_to_left());
+            .is_some_and(|paragraph| paragraph.layout().is_right_to_left())
+    }
+
+    fn collapse(&mut self, right: bool) {
+        let is_right_to_left = self.is_right_to_left_at_caret();
         let (start, end) = self.document().ordered(self.selection);
         let position = if right == is_right_to_left {
             start
@@ -198,15 +345,15 @@ impl Page {
         let document = self.document();
         let ends = document.first_block().zip(document.last_body_block());
         if let Some((first, last)) = ends {
-            self.selection = Selection {
+            let everything = Selection {
                 anchor: Position::new(first.id, 0),
                 caret: Position::new(last.id, last.text_length()),
             };
-            self.wished_x = None;
+            self.select_without_scrolling(everything);
         }
     }
 
-    fn delete_character(&mut self, forward: bool) -> Result<(), ApplyError> {
+    fn delete_character(&mut self, forward: bool) -> Result<(), Refusal> {
         let caret = self.selection.caret;
         let length = self.layout.paragraph(caret.node).map_or(1, |paragraph| {
             let layout = paragraph.layout();
@@ -224,7 +371,12 @@ impl Page {
         self.commit(delete(self.document(), self.selection, length.max(1)))
     }
 
-    fn delete_word(&mut self, movement: Movement) -> Result<(), ApplyError> {
+    fn delete_word(&mut self, forward: bool) -> Result<(), Refusal> {
+        let movement = if forward == self.is_right_to_left_at_caret() {
+            Movement::WordLeft
+        } else {
+            Movement::WordRight
+        };
         let selection = if self.selection.is_empty() {
             Selection {
                 caret: self.layout.moved(self.selection.caret, movement, None),
@@ -239,7 +391,7 @@ impl Page {
         })
     }
 
-    fn commit(&mut self, edit: Transaction) -> Result<(), ApplyError> {
+    fn commit(&mut self, edit: Transaction) -> Result<(), Refusal> {
         let entry = self.history.commit(Transaction {
             timestamp_ms: now(),
             ..edit
@@ -253,10 +405,28 @@ impl Page {
             return;
         };
         let document = self.history.document().clone();
+        let styles = &self.styles;
+        self.outline.follow(&document, &transaction, &|style| {
+            outline_level(styles, style)
+        });
         self.layout.update(document, &Changes::of(&transaction));
-        if let Some(selection) = transaction.selection_after {
-            self.select(selection);
-        }
+        self.pending_marks = None;
+        self.wished_x = None;
+        self.selection = self.selection_after(&transaction);
+        self.show_caret();
+    }
+
+    fn selection_after(&self, transaction: &Transaction) -> Selection {
+        let document = self.document();
+        [transaction.selection_after, Some(self.selection)]
+            .into_iter()
+            .flatten()
+            .find(|selection| document.holds_selection(*selection))
+            .or_else(|| {
+                let first = document.first_block()?;
+                Some(Selection::at(Position::new(first.id, 0)))
+            })
+            .unwrap_or(self.selection)
     }
 
     fn show_caret(&mut self) {
@@ -342,7 +512,7 @@ impl Page {
         &mut self,
         replaced: Option<Range<CharOffset>>,
         text: &str,
-    ) -> Result<(), ApplyError> {
+    ) -> Result<(), Refusal> {
         let was_composing = self.composed_text().is_some();
         self.take_input_place(replaced.as_ref());
         if text.is_empty() {
@@ -352,8 +522,14 @@ impl Page {
                 Ok(())
             };
         }
-        let text = text.replace("\r\n", "\n").replace('\r', "\n");
-        self.commit(edit::insert_text(self.document(), self.selection, &text))
+        let text = with_plain_line_ends(text);
+        let marks = self.typing_marks();
+        self.commit(edit::insert_marked_text(
+            self.document(),
+            self.selection,
+            &text,
+            &marks,
+        ))
     }
 
     pub fn compose(
@@ -361,12 +537,16 @@ impl Page {
         replaced: Option<Range<CharOffset>>,
         text: &str,
         caret: CharOffset,
-    ) -> Result<(), ApplyError> {
+    ) -> Result<(), Refusal> {
         self.take_input_place(replaced.as_ref());
         if text.is_empty() {
             return Ok(());
         }
-        self.erase_selection()?;
+        if !self.selection.is_empty() {
+            let marks = self.typing_marks();
+            self.erase_selection()?;
+            self.pending_marks = Some(marks);
+        }
         self.layout.set_composition(Some(Composition {
             position: self.selection.caret,
             text: text.into(),
@@ -376,7 +556,7 @@ impl Page {
         Ok(())
     }
 
-    pub fn accept_composition(&mut self) -> Result<Option<String>, ApplyError> {
+    pub fn accept_composition(&mut self) -> Result<Option<String>, Refusal> {
         let Some(text) = self.composed_text().map(str::to_owned) else {
             return Ok(None);
         };
@@ -384,7 +564,7 @@ impl Page {
         Ok(Some(text))
     }
 
-    fn erase_selection(&mut self) -> Result<(), ApplyError> {
+    pub fn erase_selection(&mut self) -> Result<(), Refusal> {
         if self.selection.is_empty() {
             return Ok(());
         }
@@ -408,6 +588,14 @@ impl Page {
             caret: Position::new(node, without_composition(range.end)),
         });
     }
+}
+
+fn outline_level(styles: &ResolvedStyles, style: StyleRef) -> u8 {
+    styles.built_in_base(style).heading_level()
+}
+
+fn with_plain_line_ends(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
 fn now() -> i64 {

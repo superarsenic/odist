@@ -7,7 +7,7 @@ use gpui::A11ySubtreeBuilder;
 use gpui::accesskit::{Node, NodeId, Rect, Role, TextDirection, TextPosition, TextSelection};
 use pieces::{Piece, pieces_of};
 use scribe_core::{CharOffset, Id, Position, ResolvedStyles, Selection, StyleRef};
-use scribe_layout::WrittenParagraph;
+use scribe_layout::{WrittenParagraph, custom_block_label};
 use scribe_scene::{Point, Rectangle};
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -347,8 +347,15 @@ fn read_paragraph(
     let known = known
         .filter(|read| read.is_followed == is_followed && Arc::ptr_eq(&read.written, &written));
     Some(known.unwrap_or_else(|| {
+        let label = page
+            .document()
+            .node(id)
+            .and_then(|node| custom_block_label(node));
         Arc::new(ReadParagraph {
-            pieces: pieces_of(written.layout(), is_followed),
+            pieces: match label {
+                Some(label) => vec![Piece::of_label(&label, is_followed)],
+                None => pieces_of(written.layout(), is_followed),
+            },
             written,
             is_followed,
         })
@@ -406,8 +413,8 @@ mod tests {
     use gpui::accesskit::{ActionData, TextPosition, TextSelection};
     use gpui::{Entity, TestAppContext, VisualTestContext, px, size};
     use scribe_core::{
-        CharOffset, Document, DocumentParts, Id, Node, Position, Selection, StyleRef, StyleSheet,
-        Text,
+        CharOffset, Content, Document, DocumentParts, Id, Node, NodeKind, Position, Selection,
+        StyleRef, StyleSheet, Text,
     };
     use scribe_text::Typesetter;
     use std::sync::Arc;
@@ -444,6 +451,28 @@ mod tests {
                 assert_eq!(reading.position(&shown.focus), Some(position));
             }
         }
+    }
+
+    #[test]
+    fn an_empty_block_of_an_unknown_kind_is_read_by_its_label() {
+        let unknown = NodeKind::Unknown("acme.ttrpg/portrait".into());
+        let nodes = vec![
+            Node::paragraph(Text::plain("one")),
+            Node::new(unknown, Content::Text(Text::plain(""))),
+        ];
+        let id = nodes[1].id;
+        let parts = DocumentParts::in_order(Id::generate(), nodes);
+        let document = Document::from_parts(parts).unwrap();
+        let mut page = Page::new(document, Typesetter::with_bundled_fonts());
+        let position = Position::new(id, 0);
+        page.select(Selection::at(position));
+        let reading = read(&mut page);
+        assert_eq!(
+            reading.paragraphs[1].read.pieces[0].text,
+            "portrait (acme.ttrpg)"
+        );
+        let shown = reading.selection.unwrap();
+        assert_eq!(reading.position(&shown.focus), Some(position));
     }
 
     #[test]

@@ -7,7 +7,7 @@ mod picker;
 pub use choice::{BorderAction, BorderChoice, BorderEdit, THICKEST, THINNEST, WIDTH_STEP};
 pub use commands::{
     COLOR_COMMANDS, EDGE_COMMANDS, EDGES_CONTEXT, EdgeCommand, LINE_COMMANDS, PenCommand,
-    WIDTH_COMMANDS, action_of, commands, shortcuts,
+    WIDTH_COMMANDS, action_of, commands,
 };
 pub use edges::Edges;
 pub use line::{BorderChange, BorderLine, LineKind, Rgb, SharedLook};

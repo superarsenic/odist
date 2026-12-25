@@ -60,6 +60,7 @@ impl DocumentLayout {
                 columns: sheet.columns(),
                 break_height: break_height(&sheet),
                 longest_turned_line: longest_turned_line(&sheet),
+                column_height: column_height(&sheet),
                 epoch: 0,
             },
             marginalia: Marginalia::default(),
@@ -141,6 +142,8 @@ impl DocumentLayout {
         }
         let had_other_lines = self.settings.longest_turned_line;
         self.settings.longest_turned_line = longest_turned_line(&sheet);
+        let had_column_height = self.settings.column_height;
+        self.settings.column_height = column_height(&sheet);
         let columns = sheet.columns();
         if changes_kind || columns != self.settings.columns {
             self.settings.columns = columns;
@@ -148,9 +151,9 @@ impl DocumentLayout {
             self.lay_out_everything_again();
             return;
         }
-        let column_height = |sheet: &Sheet| sheet.paper().map(|paper| paper.column_height());
-        if column_height(&former) != column_height(&sheet) {
+        if self.settings.column_height != had_column_height {
             self.blocks.touch_all_items();
+            self.blocks.measure_pictures(&self.settings);
         }
         if self.settings.longest_turned_line != had_other_lines {
             self.blocks.measure_turned_cells(&self.settings);
@@ -373,6 +376,9 @@ impl DocumentLayout {
                 changed |= self.blocks.accept_together(together, &self.settings);
             }
         }
+        for id in self.blocks.stale_pictures_with_captions() {
+            self.lay_out(id, usize::MAX);
+        }
         if changed {
             self.show();
         }
@@ -388,6 +394,10 @@ fn longest_turned_line(sheet: &Sheet) -> f32 {
     sheet
         .paper()
         .map_or(LONGEST_LINE_WITHOUT_PAGES, |paper| paper.column_height())
+}
+
+fn column_height(sheet: &Sheet) -> Option<f32> {
+    sheet.paper().map(|paper| paper.column_height())
 }
 
 fn break_height(sheet: &Sheet) -> f32 {

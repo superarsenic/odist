@@ -1,5 +1,6 @@
 use crate::fonts::{
-    BUNDLED_ARABIC, BUNDLED_EMOJI, BUNDLED_FIXED_WIDTH, BUNDLED_HEBREW, BUNDLED_SERIF, Fonts,
+    BUNDLED_ARABIC, BUNDLED_EMOJI, BUNDLED_FIXED_WIDTH, BUNDLED_HEBREW, BUNDLED_SERIF,
+    BUNDLED_SYMBOLS, Fonts,
 };
 use crate::graphemes::{Graphemes, as_u32};
 use icu_properties::props::{DefaultIgnorableCodePoint, NamedEnumeratedProperty, Script};
@@ -11,11 +12,12 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
-pub(crate) const BUNDLED_FAMILIES: [&str; 4] = [
+pub(crate) const BUNDLED_FAMILIES: [&str; 5] = [
     BUNDLED_SERIF,
     BUNDLED_HEBREW,
     BUNDLED_ARABIC,
     BUNDLED_FIXED_WIDTH,
+    BUNDLED_SYMBOLS,
 ];
 const SYMBOL_FAMILIES: [&str; 6] = [
     "Segoe UI Symbol",

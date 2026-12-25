@@ -1,15 +1,10 @@
-use crate::commands::{Command, Shortcut};
-use gpui::App;
+use scribe_core::{Look, StyleRef};
 use scribe_layout::Movement;
-
-pub const EDITOR_CONTEXT: &str = "Editor";
-
-const CATEGORY: &str = "Text";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EditorCommand {
-    Move(Movement),
-    Select(Movement),
+    Move(Step),
+    Select(Step),
     SelectAll,
     BreakParagraph,
     BreakLine,
@@ -19,218 +14,143 @@ pub enum EditorCommand {
     DeleteWordForward,
     Undo,
     Redo,
+    Toggle(Look),
+    ApplyStyle(StyleRef),
+    Copy,
+    Cut,
+    Paste,
 }
 
-pub const COMMANDS: [(EditorCommand, Command); 33] = {
-    use EditorCommand::{Move, Select};
-    use Movement as To;
-    [
-        entry(Move(To::Left), "editor.move.left", "Move left"),
-        entry(Move(To::Right), "editor.move.right", "Move right"),
-        entry(
-            Move(To::WordLeft),
-            "editor.move.word.left",
-            "Move a word left",
-        ),
-        entry(
-            Move(To::WordRight),
-            "editor.move.word.right",
-            "Move a word right",
-        ),
-        entry(Move(To::Up), "editor.move.up", "Move up"),
-        entry(Move(To::Down), "editor.move.down", "Move down"),
-        entry(Move(To::PageUp), "editor.move.page.up", "Move a page up"),
-        entry(
-            Move(To::PageDown),
-            "editor.move.page.down",
-            "Move a page down",
-        ),
-        entry(
-            Move(To::LineStart),
-            "editor.move.line.start",
-            "Move to the start of the line",
-        ),
-        entry(
-            Move(To::LineEnd),
-            "editor.move.line.end",
-            "Move to the end of the line",
-        ),
-        entry(
-            Move(To::DocumentStart),
-            "editor.move.document.start",
-            "Move to the start of the document",
-        ),
-        entry(
-            Move(To::DocumentEnd),
-            "editor.move.document.end",
-            "Move to the end of the document",
-        ),
-        entry(Select(To::Left), "editor.select.left", "Select left"),
-        entry(Select(To::Right), "editor.select.right", "Select right"),
-        entry(
-            Select(To::WordLeft),
-            "editor.select.word.left",
-            "Select a word left",
-        ),
-        entry(
-            Select(To::WordRight),
-            "editor.select.word.right",
-            "Select a word right",
-        ),
-        entry(Select(To::Up), "editor.select.up", "Select up"),
-        entry(Select(To::Down), "editor.select.down", "Select down"),
-        entry(
-            Select(To::PageUp),
-            "editor.select.page.up",
-            "Select a page up",
-        ),
-        entry(
-            Select(To::PageDown),
-            "editor.select.page.down",
-            "Select a page down",
-        ),
-        entry(
-            Select(To::LineStart),
-            "editor.select.line.start",
-            "Select to the start of the line",
-        ),
-        entry(
-            Select(To::LineEnd),
-            "editor.select.line.end",
-            "Select to the end of the line",
-        ),
-        entry(
-            Select(To::DocumentStart),
-            "editor.select.document.start",
-            "Select to the start of the document",
-        ),
-        entry(
-            Select(To::DocumentEnd),
-            "editor.select.document.end",
-            "Select to the end of the document",
-        ),
-        entry(EditorCommand::SelectAll, "editor.select.all", "Select all"),
-        entry(
-            EditorCommand::BreakParagraph,
-            "editor.break.paragraph",
-            "New paragraph",
-        ),
-        entry(EditorCommand::BreakLine, "editor.break.line", "New line"),
-        entry(
-            EditorCommand::DeleteBackward,
-            "editor.delete.backward",
-            "Delete backward",
-        ),
-        entry(
-            EditorCommand::DeleteForward,
-            "editor.delete.forward",
-            "Delete forward",
-        ),
-        entry(
-            EditorCommand::DeleteWordBackward,
-            "editor.delete.word.backward",
-            "Delete a word backward",
-        ),
-        entry(
-            EditorCommand::DeleteWordForward,
-            "editor.delete.word.forward",
-            "Delete a word forward",
-        ),
-        entry(EditorCommand::Undo, "editor.undo", "Undo"),
-        entry(EditorCommand::Redo, "editor.redo", "Redo"),
-    ]
-};
-
-const fn entry(
-    command: EditorCommand,
-    id: &'static str,
-    title: &'static str,
-) -> (EditorCommand, Command) {
-    let category = CATEGORY;
-    (
-        command,
-        Command {
-            id,
-            title,
-            category,
-        },
-    )
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Layout(Movement),
+    ParagraphUp,
+    ParagraphDown,
 }
 
-const KEYS: [(&str, &str); 36] = [
-    ("left", "editor.move.left"),
-    ("right", "editor.move.right"),
-    ("ctrl-left", "editor.move.word.left"),
-    ("ctrl-right", "editor.move.word.right"),
-    ("up", "editor.move.up"),
-    ("down", "editor.move.down"),
-    ("pageup", "editor.move.page.up"),
-    ("pagedown", "editor.move.page.down"),
-    ("home", "editor.move.line.start"),
-    ("end", "editor.move.line.end"),
-    ("ctrl-home", "editor.move.document.start"),
-    ("ctrl-end", "editor.move.document.end"),
-    ("shift-left", "editor.select.left"),
-    ("shift-right", "editor.select.right"),
-    ("ctrl-shift-left", "editor.select.word.left"),
-    ("ctrl-shift-right", "editor.select.word.right"),
-    ("shift-up", "editor.select.up"),
-    ("shift-down", "editor.select.down"),
-    ("shift-pageup", "editor.select.page.up"),
-    ("shift-pagedown", "editor.select.page.down"),
-    ("shift-home", "editor.select.line.start"),
-    ("shift-end", "editor.select.line.end"),
-    ("ctrl-shift-home", "editor.select.document.start"),
-    ("ctrl-shift-end", "editor.select.document.end"),
-    ("ctrl-a", "editor.select.all"),
-    ("enter", "editor.break.paragraph"),
-    ("shift-enter", "editor.break.line"),
-    ("backspace", "editor.delete.backward"),
-    ("shift-backspace", "editor.delete.backward"),
-    ("delete", "editor.delete.forward"),
-    ("ctrl-backspace", "editor.delete.word.backward"),
-    ("ctrl-delete", "editor.delete.word.forward"),
-    ("ctrl-z", "editor.undo"),
-    ("ctrl-y", "editor.redo"),
-    ("ctrl-shift-z", "editor.redo"),
-    ("alt-backspace", "editor.undo"),
+const PARAGRAPH_STEPS: [(&str, Step); 2] = [
+    ("paragraph.up", Step::ParagraphUp),
+    ("paragraph.down", Step::ParagraphDown),
 ];
 
-pub fn shortcuts() -> impl Iterator<Item = Shortcut> {
-    KEYS.into_iter().map(|(keys, command)| Shortcut {
-        keys,
-        command,
-        context: EDITOR_CONTEXT,
-    })
+const MOVEMENTS: [(&str, Movement); 12] = [
+    ("left", Movement::Left),
+    ("right", Movement::Right),
+    ("word.left", Movement::WordLeft),
+    ("word.right", Movement::WordRight),
+    ("up", Movement::Up),
+    ("down", Movement::Down),
+    ("page.up", Movement::PageUp),
+    ("page.down", Movement::PageDown),
+    ("line.start", Movement::LineStart),
+    ("line.end", Movement::LineEnd),
+    ("document.start", Movement::DocumentStart),
+    ("document.end", Movement::DocumentEnd),
+];
+
+const EDITS: [(&str, EditorCommand); 28] = [
+    ("editor.selectAll", EditorCommand::SelectAll),
+    ("editor.break.paragraph", EditorCommand::BreakParagraph),
+    ("editor.lineBreak", EditorCommand::BreakLine),
+    ("editor.delete.backward", EditorCommand::DeleteBackward),
+    ("editor.delete.forward", EditorCommand::DeleteForward),
+    (
+        "editor.delete.word.backward",
+        EditorCommand::DeleteWordBackward,
+    ),
+    (
+        "editor.delete.word.forward",
+        EditorCommand::DeleteWordForward,
+    ),
+    ("editor.undo", EditorCommand::Undo),
+    ("editor.redo", EditorCommand::Redo),
+    ("editor.copy", EditorCommand::Copy),
+    ("editor.cut", EditorCommand::Cut),
+    ("editor.paste", EditorCommand::Paste),
+    ("editor.pastePlain", EditorCommand::Paste),
+    ("editor.format.bold", EditorCommand::Toggle(Look::BOLD)),
+    ("editor.format.italic", EditorCommand::Toggle(Look::ITALIC)),
+    (
+        "editor.format.underline",
+        EditorCommand::Toggle(Look::UNDERLINE),
+    ),
+    ("editor.style.apply.body", apply(StyleRef::Body)),
+    ("editor.style.apply.title", apply(StyleRef::Title)),
+    ("editor.style.apply.subtitle", apply(StyleRef::Subtitle)),
+    ("editor.style.apply.caption", apply(StyleRef::Caption)),
+    ("editor.style.apply.footnote", apply(StyleRef::Footnote)),
+    ("editor.style.apply.quote", apply(StyleRef::Quote)),
+    ("editor.style.apply.heading1", apply(StyleRef::Heading(1))),
+    ("editor.style.apply.heading2", apply(StyleRef::Heading(2))),
+    ("editor.style.apply.heading3", apply(StyleRef::Heading(3))),
+    ("editor.style.apply.heading4", apply(StyleRef::Heading(4))),
+    ("editor.style.apply.heading5", apply(StyleRef::Heading(5))),
+    ("editor.style.apply.heading6", apply(StyleRef::Heading(6))),
+];
+
+const fn apply(style: StyleRef) -> EditorCommand {
+    EditorCommand::ApplyStyle(style)
 }
 
-pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys(shortcuts().map(|shortcut| shortcut.binding()));
+impl EditorCommand {
+    pub fn called(id: &str) -> Option<Self> {
+        if let Some(name) = id.strip_prefix("editor.move.") {
+            return Step::called(name).map(Self::Move);
+        }
+        if let Some(name) = id.strip_prefix("editor.select.") {
+            return Step::called(name).map(Self::Select);
+        }
+        EDITS
+            .iter()
+            .find(|(known, _)| *known == id)
+            .map(|(_, command)| *command)
+    }
 }
 
-pub fn command_called(id: &str) -> Option<EditorCommand> {
-    COMMANDS
-        .iter()
-        .find(|(_, command)| command.id == id)
-        .map(|(command, _)| *command)
+impl Step {
+    fn every() -> impl Iterator<Item = (&'static str, Self)> {
+        let in_layout = MOVEMENTS.map(|(name, movement)| (name, Self::Layout(movement)));
+        in_layout.into_iter().chain(PARAGRAPH_STEPS)
+    }
+
+    fn called(name: &str) -> Option<Self> {
+        Self::every()
+            .find(|(known, _)| *known == name)
+            .map(|(_, step)| step)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashSet;
+    use scribe_commands::{Command, LocalCommand, Place};
 
     #[test]
-    fn every_command_has_a_key_and_every_key_a_command() {
-        let commands: HashSet<_> = COMMANDS.iter().map(|(_, command)| command.id).collect();
-        let with_keys: HashSet<_> = shortcuts().map(|shortcut| shortcut.command).collect();
-        assert_eq!(commands.len(), COMMANDS.len());
-        assert_eq!(commands, with_keys);
+    fn every_command_of_the_text_can_run() {
+        for command in LocalCommand::in_place(Place::Text) {
+            assert!(
+                EditorCommand::called(command.id).is_some(),
+                "{}",
+                command.id
+            );
+        }
     }
 
     #[test]
-    fn no_key_is_given_twice() {
-        let keys: HashSet<_> = shortcuts().map(|shortcut| shortcut.keys).collect();
-        assert_eq!(keys.len(), KEYS.len());
+    fn everything_that_can_run_is_in_the_list_of_commands() {
+        let movements = Step::every().flat_map(|(name, _)| {
+            [
+                format!("editor.move.{name}"),
+                format!("editor.select.{name}"),
+            ]
+        });
+        let edits = EDITS.iter().map(|(id, _)| (*id).to_owned());
+        for id in movements.chain(edits) {
+            assert!(
+                Command::find(&id).is_some() || LocalCommand::find(&id).is_some(),
+                "{id}"
+            );
+            assert!(EditorCommand::called(&id).is_some(), "{id}");
+        }
     }
 }

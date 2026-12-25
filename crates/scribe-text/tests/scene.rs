@@ -2,7 +2,9 @@ mod support;
 
 use scribe_core::{CharOffset, Look};
 use scribe_scene::{Color, Point, Rectangle};
-use scribe_text::{Paint, SpanStyle, TextAlignment};
+use scribe_text::{
+    BUNDLED_FIXED_WIDTH, BUNDLED_SERIF, LayoutStyle, Paint, SpanStyle, TextAlignment,
+};
 use support::*;
 
 const ORIGIN: Point = Point { x: 100.0, y: 50.0 };
@@ -32,6 +34,38 @@ fn a_glyph_run_carries_font_bytes_text_and_clusters() {
         assert_eq!(run.glyphs.len(), run.clusters.len());
         let characters = char_len(&run.text);
         assert!(run.clusters.iter().all(|&cluster| cluster < characters));
+    }
+}
+
+#[test]
+fn small_capitals_carry_the_typed_letters_and_all_capitals_those_on_the_page() {
+    for (family, look) in [
+        (BUNDLED_SERIF, Look::SMALL_CAPS),
+        (BUNDLED_FIXED_WIDTH, Look::SMALL_CAPS),
+        ("Noto Naskh Arabic", Look::SMALL_CAPS),
+        (BUNDLED_FIXED_WIDTH, Look::ALL_CAPS),
+        (BUNDLED_SERIF, Look::ALL_CAPS),
+        (BUNDLED_SERIF, Look::ALL_CAPS | Look::SMALL_CAPS),
+    ] {
+        let style = LayoutStyle {
+            family: family.into(),
+            look,
+            ..LayoutStyle::default()
+        };
+        for (typed, capitals) in [("Small ı ß words", "SMALL I ß WORDS"), ("Ünï ⱥb", "ÜNÏ ȺB")]
+        {
+            let paragraph = build(typed, &style, &[], None);
+            let runs = paragraph.glyph_runs(0, Point::default(), colours);
+            let text: String = runs.iter().map(|run| &*run.text).collect();
+            let all_capitals = look.contains(Look::ALL_CAPS);
+            let expected = if all_capitals { capitals } else { typed };
+            assert_eq!(text, expected, "{family} {look:?}");
+            for (run, laid_out) in runs.iter().zip(&paragraph.lines()[0].runs) {
+                let length = laid_out.end.0 - laid_out.start.0;
+                assert_eq!(run.text.chars().count(), length as usize);
+                assert!(run.clusters.iter().all(|cluster| *cluster < length));
+            }
+        }
     }
 }
 

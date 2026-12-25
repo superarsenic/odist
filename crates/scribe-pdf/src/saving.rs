@@ -47,11 +47,7 @@ pub(crate) fn check_target(target: &Path) -> io::Result<PathBuf> {
     Ok(real)
 }
 
-pub(crate) fn replace(
-    target: &Path,
-    bytes: &[u8],
-    is_cancelled: impl Fn() -> bool,
-) -> io::Result<bool> {
+pub fn replace(target: &Path, bytes: &[u8], is_cancelled: impl Fn() -> bool) -> io::Result<bool> {
     let target = check_target(target)?;
     let (mut file, mut unfinished) = create_beside(&target)?;
     for piece in bytes.chunks(PIECE) {

@@ -108,6 +108,7 @@ impl Segment {
 
 pub(crate) struct StyledText {
     pub(crate) text: String,
+    readable: Vec<char>,
     pub(crate) chars: CharMap,
     pub(crate) graphemes: Graphemes,
     pub(crate) segments: Vec<Segment>,
@@ -144,11 +145,13 @@ impl StyledText {
         let emoji = emoji_characters(source, &graphemes, faces);
 
         let mut text = String::with_capacity(source.len());
+        let mut readable = Vec::with_capacity(source_chars.len() as usize);
         let mut is_reduced = Vec::with_capacity(source_chars.len() as usize);
         for (index, character) in source.chars().enumerate() {
             let style = style_of.get(index).copied().unwrap_or(0);
             let (shown, reduced) = shown_character(character, &styles[style], faces);
             text.push(shown);
+            readable.push(if reduced { character } else { shown });
             is_reduced.push(reduced);
         }
         let mut fallbacks = fallback_fonts(&text, &graphemes, faces, |index| {
@@ -180,13 +183,27 @@ impl StyledText {
             }
             previous = Some(choice);
         }
+        let is_read_as_shown = text.chars().eq(readable.iter().copied());
         Self {
             chars: CharMap::of(&text),
+            readable: if is_read_as_shown {
+                Vec::new()
+            } else {
+                readable
+            },
             text,
             graphemes,
             segments,
             paragraph: own,
         }
+    }
+
+    pub(crate) fn readable_text(&self, start: u32, end: u32) -> Arc<str> {
+        let readable = self.readable.get(start as usize..end as usize);
+        readable.map_or_else(
+            || self.text[self.chars.byte_at(start)..self.chars.byte_at(end)].into(),
+            |characters| characters.iter().collect::<String>().into(),
+        )
     }
 
     pub(crate) fn segment_at(&self, offset: u32) -> usize {

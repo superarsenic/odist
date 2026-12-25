@@ -1,11 +1,14 @@
 use scribe_core::{Document, PageSetup, Position, Selection, StyleSheet};
-use scribe_layout::{DocumentLayout, FrameRequest, Overlays, Palette, Paper, Pool, Sheet};
+use scribe_layout::{
+    DocumentLayout, FrameRequest, Overlays, Palette, Paper, PictureState, Pool, Sheet,
+};
 use scribe_pdf::{
     Bookmark, Link, LinkTarget, PRINTED_LINES, PRINTED_PAGE, PRINTED_TEXT, Page, PageSize,
     PdfError, Place,
 };
-use scribe_scene::{Frame, Point, Rectangle};
+use scribe_scene::{Bitmap, Frame, Point, Rectangle};
 use scribe_text::Typesetter;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 const PIXELS_PER_UNIT: f32 = 12.5;
@@ -29,6 +32,7 @@ pub struct Chapter {
     size: PageSize,
     links: Vec<PlacedLink>,
     pub pages: u32,
+    pub pictures: HashMap<String, Arc<Bitmap>>,
 }
 
 impl Chapter {
@@ -54,6 +58,7 @@ impl Chapter {
             },
             links,
             pages,
+            pictures: HashMap::new(),
         })
     }
 
@@ -94,12 +99,17 @@ impl Chapter {
             matches: PRINTED_LINES,
             line_numbers: PRINTED_LINES,
         };
-        let frame = self.layout.frame(&FrameRequest {
+        let request = FrameRequest {
             origin: Point::default(),
             scale: PIXELS_PER_UNIT,
             palette: &palette,
             overlays,
-        });
+        };
+        let picture_of = |asset: &str| match self.pictures.get(asset) {
+            Some(bitmap) => PictureState::Ready(bitmap.clone()),
+            None => PictureState::Missing,
+        };
+        let frame = self.layout.frame_with_pictures(&request, &picture_of);
         Some((frame, area))
     }
 

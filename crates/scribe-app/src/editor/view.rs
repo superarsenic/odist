@@ -1,17 +1,22 @@
-use super::commands::{EDITOR_CONTEXT, command_called};
+use super::commands::EditorCommand;
 use super::layout_pool::LayoutPool;
+use super::mouse::Drag;
+use super::notice::{Notice, Refusal};
 use super::page::Page;
 use super::reading::{OnScreen, Places, Reader, Reading};
 use crate::commands::Run;
+use crate::keys::CommandHost;
+use crate::platform::clipboard;
 use crate::theme::Theme;
 use gpui::accesskit::{ActionData, TextSelection};
 use gpui::{
-    AccessibleAction, App, Bounds, Context, CursorStyle, ElementInputHandler, Entity, FocusHandle,
-    Focusable, Hsla, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, ParentElement, Pixels, Render, Rgba, Role, ScrollEvent,
+    AccessibleAction, App, Bounds, Context, CursorStyle, DispatchPhase, ElementInputHandler,
+    Entity, EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement,
+    MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, Rgba, Role,
     StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, point, px, size,
 };
-use scribe_core::{ApplyError, Position, Selection};
+use scribe_commands::{Command, Focus};
+use scribe_core::{Position, Selection};
 use scribe_layout::{Caret, CaretShape, FrameRequest, Overlays, Palette};
 use scribe_render::FramePainter;
 use scribe_scene::{Color, Frame, Point, Rectangle};
@@ -22,7 +27,6 @@ use std::time::Duration;
 
 const WIDEST_COLUMN: f32 = 700.0;
 const SIDE_MARGIN: f32 = 32.0;
-const WHEEL_LINE: Pixels = px(24.0);
 const FRAMES_WITHOUT_INPUT: u8 = 1;
 const BLINK_TIME: Duration = Duration::from_millis(530);
 
@@ -32,11 +36,11 @@ struct Accepted {
 }
 
 pub struct EditorView {
-    page: Page,
+    pub(super) page: Page,
     painter: Rc<RefCell<FramePainter>>,
-    focus: FocusHandle,
+    pub(super) focus: FocusHandle,
     bounds: Bounds<Pixels>,
-    is_selecting: bool,
+    pub(super) drag: Option<Drag>,
     accepted: Option<Accepted>,
     is_caret_shown: bool,
     blinking: Option<Task<()>>,
@@ -52,7 +56,7 @@ impl EditorView {
             cx.on_focus(&focus, window, |view, _, cx| view.restart_blinking(cx)),
             cx.on_blur(&focus, window, |view, _, cx| {
                 view.blinking = None;
-                view.is_selecting = false;
+                view.drag = None;
                 cx.notify();
             }),
         ];
@@ -61,7 +65,7 @@ impl EditorView {
             painter: Rc::default(),
             focus,
             bounds: Bounds::default(),
-            is_selecting: false,
+            drag: None,
             accepted: None,
             is_caret_shown: true,
             blinking: None,
@@ -73,6 +77,18 @@ impl EditorView {
 
     pub fn page(&self) -> &Page {
         &self.page
+    }
+
+    pub fn with_page(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&mut Page),
+    ) {
+        self.change(window, cx, |page| {
+            change(page);
+            Ok(())
+        });
     }
 
     pub(super) fn page_mut(&mut self) -> &mut Page {
@@ -93,10 +109,13 @@ impl EditorView {
         &mut self,
         window: &mut Window,
         cx: &mut Context<Self>,
-        change: impl FnOnce(&mut Page) -> Result<(), ApplyError>,
+        change: impl FnOnce(&mut Page) -> Result<(), Refusal>,
     ) {
-        if let Err(error) = change(&mut self.page) {
-            eprintln!("The text could not be changed: {error}");
+        if let Err(refusal) = change(&mut self.page) {
+            if let Refusal::Damaged(error) = &refusal {
+                eprintln!("The text could not be changed: {error}");
+            }
+            cx.emit(Notice::from(&refusal));
         }
         window.invalidate_character_coordinates();
         self.restart_blinking(cx);
@@ -119,7 +138,7 @@ impl EditorView {
         cx.notify();
     }
 
-    fn accept_composition(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn accept_composition(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut accepted = None;
         self.change(window, cx, |page| {
             accepted = page.accept_composition()?;
@@ -150,6 +169,10 @@ impl EditorView {
             None => (width - self.column_width()) / 2.0,
         };
         Point { x: margin, y: 0.0 }
+    }
+
+    pub(super) fn view_height(&self) -> f32 {
+        self.bounds.size.height.into()
     }
 
     fn column_width(&self) -> f32 {
@@ -284,76 +307,62 @@ impl EditorView {
     }
 
     fn run(&mut self, action: &Run, window: &mut Window, cx: &mut Context<Self>) {
-        match command_called(&action.command) {
-            Some(command) => self.change(window, cx, |page| page.run(command)),
+        match EditorCommand::called(&action.command) {
+            Some(command) => self.run_command_of_text(command, window, cx),
             None => cx.propagate(),
         }
     }
 
-    fn press(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        window.focus(&self.focus, cx);
-        self.accept_composition(window, cx);
-        let place = self.on_page(event.position);
-        let Some(hit) = self.page.layout_mut().hit_test(place) else {
-            return;
-        };
-        self.is_selecting = event.click_count < 2;
-        self.change(window, cx, |page| {
-            match event.click_count {
-                0 | 1 => page.put_caret(hit, event.modifiers.shift),
-                2 => select_word(page, hit),
-                _ => select_paragraph(page, hit),
+    fn copy(&mut self, cx: &mut Context<Self>) -> bool {
+        let copied = clipboard(cx).zip(self.page.copied_text());
+        if let Some((clipboard, text)) = &copied {
+            clipboard.write_text(text.clone(), cx);
+        }
+        copied.is_some()
+    }
+
+    fn run_command_of_text(
+        &mut self,
+        command: EditorCommand,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let is_composing = self.page.composed_text().is_some();
+        match command {
+            EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste if is_composing => {}
+            EditorCommand::Copy => {
+                self.copy(cx);
             }
-            Ok(())
-        });
-    }
-
-    fn drag(&mut self, event: &MouseMoveEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.is_selecting || event.pressed_button != Some(MouseButton::Left) {
-            return;
+            EditorCommand::Cut => {
+                if self.copy(cx) {
+                    self.change(window, cx, Page::erase_selection);
+                }
+            }
+            EditorCommand::Paste => {
+                let text = clipboard(cx).and_then(|clipboard| clipboard.read_text(cx));
+                if let Some(text) = text {
+                    self.change(window, cx, |page| page.paste(&text));
+                }
+            }
+            _ => self.change(window, cx, |page| page.run(command)),
         }
-        let place = self.on_page(event.position);
-        if let Some(hit) = self.page.layout_mut().hit_test(place) {
-            self.change(window, cx, |page| {
-                page.put_caret(hit, true);
-                Ok(())
-            });
-        }
-    }
-
-    fn release(&mut self, _: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
-        self.is_selecting = false;
-    }
-
-    fn scroll(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let distance = -f64::from(f32::from(event.delta.pixel_delta(WHEEL_LINE).y));
-        self.page.layout_mut().scroll_by(distance);
-        window.invalidate_character_coordinates();
-        cx.notify();
     }
 }
 
-fn select_word(page: &mut Page, hit: Position) {
-    let Some(paragraph) = page.layout_mut().paragraph(hit.node) else {
-        return;
-    };
-    let layout = paragraph.layout();
-    let start = layout.previous_word(layout.next_grapheme(hit.offset));
-    let end = layout.next_word(start);
-    page.select(Selection {
-        anchor: Position::new(hit.node, start.0),
-        caret: Position::new(hit.node, end.0),
+impl EventEmitter<Notice> for EditorView {}
+
+fn follow_drag(view: &Entity<EditorView>, window: &mut Window) {
+    let moved = view.clone();
+    window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+        if phase == DispatchPhase::Bubble {
+            moved.update(cx, |view, cx| view.move_mouse(event, window, cx));
+        }
     });
-}
-
-fn select_paragraph(page: &mut Page, hit: Position) {
-    let length = page
-        .document()
-        .node(hit.node)
-        .map_or(0, |node| node.text_length());
-    page.select(Selection {
-        anchor: Position::new(hit.node, 0),
-        caret: Position::new(hit.node, length),
+    let released = view.clone();
+    window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+        if phase == DispatchPhase::Capture {
+            released.update(cx, |view, _| view.release(event));
+        }
     });
 }
 
@@ -375,6 +384,32 @@ fn palette(theme: &Theme) -> Palette {
         selection: color(theme.selection),
         matches: color(theme.accent_soft),
         line_numbers: color(theme.muted),
+    }
+}
+
+impl CommandHost for EditorView {
+    fn key_focus(&self, window: &Window, _: &App) -> Focus {
+        if self.focus.is_focused(window) {
+            Focus::Document
+        } else {
+            Focus::Dialog
+        }
+    }
+
+    fn can_run(&self, command: &Command, _: &App) -> bool {
+        EditorCommand::called(command.id)
+            .is_some_and(|known| self.page.can_run(known, command.needs))
+    }
+
+    fn run_command(
+        &mut self,
+        command: &'static Command,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(command) = EditorCommand::called(command.id) {
+            self.run_command_of_text(command, window, cx);
+        }
     }
 }
 
@@ -411,7 +446,6 @@ impl Render for EditorView {
                     reading.describe(*on_screen, tree);
                 }
             })
-            .key_context(EDITOR_CONTEXT)
             .track_focus(&self.focus)
             .size_full()
             .overflow_hidden()
@@ -419,9 +453,6 @@ impl Render for EditorView {
             .cursor(CursorStyle::IBeam)
             .on_action(cx.listener(Self::run))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::press))
-            .on_mouse_move(cx.listener(Self::drag))
-            .on_mouse_up(MouseButton::Left, cx.listener(Self::release))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::release))
             .on_scroll(cx.listener(Self::scroll))
             .child(
                 canvas(
@@ -429,6 +460,7 @@ impl Render for EditorView {
                         view.update(cx, |view, cx| view.frame(bounds, window, cx))
                     },
                     move |bounds, frame, window, cx| {
+                        follow_drag(&painted, window);
                         let input = ElementInputHandler::new(bounds, painted);
                         window.handle_input(&focus, input, cx);
                         let result = painter.borrow_mut().paint(&frame, bounds.origin, window);
