@@ -34,7 +34,6 @@ pub use document_writer::{
     AssetResult, Closed, CopyResult, DocumentWriter, Pace, SaveStatus, Unsaved,
 };
 pub use error::StoreError;
-pub use files::write_durably;
 pub use import::{FormerImport, LeftOut, import_document, read_former_document};
 pub use project_file::{ProjectFile, last_good_settings, restore_last_good};
 pub use project_folder::{EntryKind, FolderEntry, entries_of, move_document};

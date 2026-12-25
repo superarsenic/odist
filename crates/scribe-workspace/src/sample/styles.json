@@ -1,0 +1,43 @@
+{
+  "styles": [
+    {
+      "style": "custom:32a987fe-26a6-5f73-82c1-7e0a1da877c1",
+      "name": "Remark",
+      "basedOn": "Body",
+      "changes": {
+        "italic": true,
+        "alignment": "center",
+        "spaceBefore": 6,
+        "spaceAfter": 12
+      }
+    }
+  ],
+  "characterStyles": [
+    {
+      "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863",
+      "name": "Key",
+      "basedOn": "",
+      "changes": {
+        "highlight": "grey"
+      }
+    },
+    {
+      "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6",
+      "name": "Command",
+      "basedOn": "",
+      "changes": {
+        "bold": true
+      }
+    }
+  ],
+  "boxStyles": [
+    {
+      "style": "custom:d4f1cf95-54c9-57a3-82e4-afb27aaf869a",
+      "name": "Try it",
+      "basedOn": "tip",
+      "changes": {
+        "label": "Try it"
+      }
+    }
+  ]
+}

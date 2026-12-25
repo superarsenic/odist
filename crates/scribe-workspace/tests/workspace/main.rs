@@ -12,6 +12,7 @@ mod project_place;
 #[path = "../../../scribe-pdf/tests/pdf/reader.rs"]
 #[allow(dead_code)]
 mod reader;
+mod sample_project;
 
 use scribe_workspace::ProjectPath;
 
