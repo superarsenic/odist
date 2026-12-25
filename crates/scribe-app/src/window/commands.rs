@@ -26,6 +26,7 @@ pub enum WindowCommand {
     OpenMenus,
     Choose(Contents),
     SwitchMoreTools,
+    SwitchSettings,
     SwitchPageless,
     SwitchFootnotes,
     ResetPageSetup,
@@ -38,7 +39,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 46] = [
+const COMMANDS: [(&str, WindowCommand); 47] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -95,6 +96,7 @@ const COMMANDS: [(&str, WindowCommand); 46] = [
         "view.footnotesOnPages.toggle",
         WindowCommand::SwitchFootnotes,
     ),
+    ("view.pageSetup.toggle", WindowCommand::SwitchSettings),
     ("view.pageSetup.reset", WindowCommand::ResetPageSetup),
     ("view.zoomIn", WindowCommand::ZoomIn),
     ("view.zoomOut", WindowCommand::ZoomOut),

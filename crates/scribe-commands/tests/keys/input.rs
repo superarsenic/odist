@@ -349,3 +349,14 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_text_field_keeps_its_editing_keys_and_leaves_the_other_shortcuts() {
+    let keymap = Keymap::default();
+    let outcome = |focus, text: &str| KeyInput::default().press(&keymap, focus, &press(text), None);
+    for keys in ["Ctrl+A", "Ctrl+C", "Ctrl+X", "Ctrl+V", "Ctrl+Z", "Ctrl+Y"] {
+        assert_eq!(outcome(Focus::TextField, keys), Outcome::Unused, "{keys}");
+        assert_ne!(outcome(Focus::Panel, keys), Outcome::Unused, "{keys}");
+    }
+    assert_eq!(outcome(Focus::TextField, "Ctrl+F"), run(&[FIND]));
+}

@@ -11,10 +11,46 @@ const COMMANDS_OF_FIND_BAR: [&str; 4] = [
     "editor.findPrevious",
 ];
 
+const KEYS_OF_TEXT_FIELDS: [&str; 24] = [
+    "Mod+A",
+    "Mod+C",
+    "Mod+X",
+    "Mod+V",
+    "Mod+Z",
+    "Mod+Y",
+    "Mod+Shift+Z",
+    "Undo",
+    "Redo",
+    "Alt+Backspace",
+    "Alt+Shift+Backspace",
+    "Mod+Ins",
+    "Shift+Ins",
+    "Shift+Del",
+    "Mod+Backspace",
+    "Mod+Del",
+    "Mod+Left",
+    "Mod+Right",
+    "Mod+Shift+Left",
+    "Mod+Shift+Right",
+    "Mod+Home",
+    "Mod+End",
+    "Mod+Shift+Home",
+    "Mod+Shift+End",
+];
+
+fn edits_a_field(press: &KeyPress) -> bool {
+    let strokes = press.strokes();
+    KEYS_OF_TEXT_FIELDS
+        .iter()
+        .filter_map(|text| text.parse::<Stroke>().ok())
+        .any(|stroke| strokes.contains(&stroke))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Focus {
     Document,
     Panel,
+    TextField,
     FindBar,
     Dialog,
 }
@@ -52,6 +88,9 @@ impl KeyInput {
         }
         if focus == Focus::Document && vim.is_some_and(|takes| takes(press)) {
             return Outcome::Taken;
+        }
+        if focus == Focus::TextField && edits_a_field(press) {
+            return Outcome::Unused;
         }
         self.pressed.push(press.strokes());
         let mut found = keymap.find(&self.pressed);
@@ -125,6 +164,18 @@ impl KeyInput {
             Outcome::Taken
         } else {
             Outcome::RunAndPressAgain(before)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_key_of_text_fields_can_be_read() {
+        for text in KEYS_OF_TEXT_FIELDS {
+            assert!(text.parse::<Stroke>().is_ok(), "{text}");
         }
     }
 }

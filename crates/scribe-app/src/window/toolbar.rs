@@ -36,7 +36,7 @@ const WIDEST_PICKER: f32 = 150.0;
 const LEAST_PICKER: f32 = 40.0;
 const ICON: f32 = 18.0;
 const SMALL_ICON: f32 = 14.0;
-const BELOW_A_TOOL: f32 = BUTTON + 4.0;
+pub const BELOW_A_TOOL: f32 = BUTTON + 4.0;
 const DISABLED_OPACITY: f32 = 0.35;
 const APPLIES_STYLE: &str = "editor.style.apply.";
 const MORE_TOOLS: &str = "view.moreTools.toggle";
@@ -177,7 +177,7 @@ fn group_width(group: &ToolGroup) -> f32 {
     SEPARATOR + GAP + width_of(group.tools)
 }
 
-fn icon(name: &str, size: f32, color: Hsla) -> impl IntoElement {
+pub fn icon(name: &str, size: f32, color: Hsla) -> impl IntoElement {
     svg().path(icon_path(name)).size(px(size)).text_color(color)
 }
 
@@ -250,7 +250,7 @@ fn swatches(tool: &ColorTool, cx: &App) -> Vec<Swatch> {
     std::iter::once(none).chain(named).collect()
 }
 
-fn frame(
+pub fn frame(
     id: &'static str,
     label: String,
     hint: String,

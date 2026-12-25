@@ -5,7 +5,7 @@ use super::notice::{Notice, Refusal};
 use super::page::{Page, with_plain_line_ends};
 use super::pictures::{PictureWanted, Pictures};
 use super::reading::{OnScreen, Places, Reader, Reading};
-use super::sight::{Sight, Zoom};
+use super::sight::{Covered, Sight, Zoom};
 use crate::commands::Run;
 use crate::keys::CommandHost;
 use crate::platform::clipboard;
@@ -193,8 +193,7 @@ impl EditorView {
         let Some(caret) = self.shown_caret() else {
             return;
         };
-        self.sight
-            .bring_sideways(caret.x, caret.right(), caret.height, self.page.paper());
+        self.bring_sideways(caret);
         if !self.sight.shows_lines_from(caret.y, caret.bottom()) {
             self.sight.return_to_ends();
         }
@@ -236,6 +235,26 @@ impl EditorView {
         window.invalidate_character_coordinates();
         cx.notify();
         zoom
+    }
+
+    pub fn cover(&mut self, covered: Covered, window: &mut Window, cx: &mut Context<Self>) {
+        if covered == self.sight.covered() {
+            return;
+        }
+        let caret = self.shown_caret();
+        let was_caret_shown =
+            caret.is_some_and(|caret| self.sight.shows_lines_from(caret.y, caret.bottom()));
+        self.sight.cover(covered, self.page.paper());
+        if let Some(caret) = caret.filter(|_| was_caret_shown && !self.sight.is_empty()) {
+            self.bring_sideways(caret);
+        }
+        window.invalidate_character_coordinates();
+        cx.notify();
+    }
+
+    fn bring_sideways(&mut self, caret: Rectangle) {
+        self.sight
+            .bring_sideways(caret.x, caret.right(), caret.height, self.page.paper());
     }
 
     pub fn centre_pages(&mut self, window: &mut Window, cx: &mut Context<Self>) {

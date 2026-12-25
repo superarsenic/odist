@@ -3,10 +3,13 @@ mod chooser;
 mod color_chooser;
 mod commands;
 mod dialogs;
+mod fields;
 mod main_window;
 mod menu_bar;
+mod page_form;
 mod palette;
 mod palette_entries;
+mod settings_panel;
 mod start_screen;
 mod status;
 mod toolbar;
@@ -39,7 +42,9 @@ pub fn bind_keys(cx: &mut App) -> Result<()> {
     chooser::bind_keys(cx);
     color_chooser::bind_keys(cx);
     dialogs::bind_keys(cx);
+    fields::bind_keys(cx);
     palette::bind_keys(cx);
+    settings_panel::bind_keys(cx);
     start_screen::bind_keys(cx);
     Ok(())
 }

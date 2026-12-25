@@ -42,6 +42,18 @@ struct Fitted {
     former_side: Option<f32>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Covered {
+    pub left: f32,
+    pub right: f32,
+}
+
+impl Covered {
+    fn is_nothing(self) -> bool {
+        self.left + self.right == 0.0
+    }
+}
+
 #[derive(Default)]
 pub struct Sight {
     width: f32,
@@ -50,6 +62,8 @@ pub struct Sight {
     side: Option<f32>,
     furthest_side: f32,
     beyond: f64,
+    covered: Covered,
+    side_when_uncovered: Option<f32>,
     fitted: Option<Fitted>,
 }
 
@@ -109,16 +123,26 @@ impl Sight {
     fn resting_left(&self, paper: Option<&Paper>) -> f32 {
         let sheet = self.sheet_width(paper);
         let centred = ((self.width - sheet) / 2.0).floor();
-        match paper {
-            Some(_) => centred.max(AROUND_PAGES),
-            None => centred.max(0.0),
+        let around = self.around_sheet(paper);
+        let latest = self.width - self.covered.right - sheet - around;
+        centred.min(latest).max(self.covered.left + around)
+    }
+
+    fn around_sheet(&self, paper: Option<&Paper>) -> f32 {
+        if paper.is_some() {
+            return AROUND_PAGES;
         }
+        let beside_column = (self.width - self.shown_column_width()) / 2.0;
+        beside_column.floor().clamp(0.0, SIDE_MARGIN)
     }
 
     fn widest_side(&self, paper: Option<&Paper>) -> f32 {
-        paper.map_or(0.0, |_| {
-            (self.sheet_width(paper) + 2.0 * AROUND_PAGES - self.width).max(0.0)
-        })
+        if paper.is_none() && self.covered.is_nothing() {
+            return 0.0;
+        }
+        let covered = self.covered.left + self.covered.right;
+        let wanted = self.sheet_width(paper) + 2.0 * self.around_sheet(paper) + covered;
+        (wanted - self.width).max(0.0)
     }
 
     fn usual_side(&self, paper: Option<&Paper>) -> f32 {
@@ -132,10 +156,11 @@ impl Sight {
 
     fn move_to_side(&mut self, side: f32, paper: Option<&Paper>) {
         let resting = self.resting_left(paper);
-        let furthest_right = (resting - self.width + LEAST_IN_SIGHT).min(0.0);
-        let furthest_left = (resting + self.sheet_width(paper) - LEAST_IN_SIGHT)
-            .max(self.widest_side(paper))
-            .max(furthest_right);
+        let furthest_right = (resting - self.width + self.covered.right + LEAST_IN_SIGHT).min(0.0);
+        let furthest_left =
+            (resting + self.sheet_width(paper) - self.covered.left - LEAST_IN_SIGHT)
+                .max(self.widest_side(paper))
+                .max(furthest_right);
         self.side = Some(side.clamp(furthest_right, furthest_left));
     }
 
@@ -164,7 +189,8 @@ impl Sight {
 
     fn zoom_to_width(&self, paper: Option<&Paper>) -> Zoom {
         let fitting = paper.map_or(1.0, |paper| {
-            f64::from((self.width - 2.0 * AROUND_PAGES) / paper.width)
+            let covered = self.covered.left + self.covered.right;
+            f64::from((self.width - covered - 2.0 * AROUND_PAGES) / paper.width)
         });
         Zoom(fitting.clamp(SMALLEST_ZOOM, LARGEST_ZOOM))
     }
@@ -191,7 +217,26 @@ impl Sight {
         }
     }
 
+    pub fn cover(&mut self, covered: Covered, paper: Option<&Paper>) {
+        if self.covered.is_nothing() {
+            self.side_when_uncovered = self.side;
+        }
+        self.covered = covered;
+        if covered.is_nothing() {
+            self.side = self.side_when_uncovered.take();
+        }
+        if let Some(side) = self.side {
+            self.move_to_side(side, paper);
+        }
+        self.furthest_side = self.widest_side(paper);
+    }
+
+    pub fn covered(&self) -> Covered {
+        self.covered
+    }
+
     pub fn centre(&mut self, paper: Option<&Paper>) {
+        self.side_when_uncovered = None;
         let furthest = self.widest_side(paper);
         self.side = (furthest > 0.0).then_some(furthest / 2.0);
         self.beyond = 0.0;
@@ -245,11 +290,13 @@ impl Sight {
     pub fn bring_sideways(&mut self, left: f32, right: f32, room: f32, paper: Option<&Paper>) {
         let scale = self.zoom.scale();
         let origin = self.origin(paper).x;
-        let room = (room * scale).min(self.width / 4.0);
+        let free = self.width - self.covered.left - self.covered.right;
+        let room = (room * scale).min(free / 4.0).max(0.0);
+        let furthest_left = self.covered.left + room;
         let (left, right) = ((origin + left) * scale, (origin + right) * scale);
-        let furthest_right = self.width - room;
-        if left < room {
-            self.move_to_side(self.side(paper) + left - room, paper);
+        let furthest_right = self.width - self.covered.right - room;
+        if left < furthest_left {
+            self.move_to_side(self.side(paper) + left - furthest_left, paper);
         } else if right > furthest_right {
             self.move_to_side(self.side(paper) + right - furthest_right, paper);
         }
@@ -311,6 +358,54 @@ mod tests {
         let right = left + paper.width * zoom.scale();
         assert!((left - AROUND_PAGES).abs() < 1.0);
         assert!((500.0 - right - AROUND_PAGES).abs() < 1.0);
+    }
+
+    #[test]
+    fn a_page_moves_only_while_something_covers_it_and_comes_back() {
+        let paper = paper();
+        let mut roomy = sight(2000.0, 1.0);
+        let alone = page_left(&roomy);
+        let right = Covered {
+            left: 0.0,
+            right: 380.0,
+        };
+        roomy.cover(right, Some(&paper));
+        assert_eq!(page_left(&roomy), alone);
+
+        let mut tight = sight(1200.0, 1.0);
+        let alone = page_left(&tight);
+        tight.cover(right, Some(&paper));
+        let end = page_left(&tight) + paper.width;
+        assert!(end <= 1200.0 - 380.0 && page_left(&tight) < alone);
+        tight.cover(Covered::default(), Some(&paper));
+        assert_eq!(page_left(&tight), alone);
+
+        let mut moved = sight(800.0, 2.0);
+        moved.put_side(Some(100.0), Some(&paper));
+        let before = page_left(&moved);
+        moved.cover(right, Some(&paper));
+        moved.put_side(Some(400.0), Some(&paper));
+        moved.cover(Covered::default(), Some(&paper));
+        assert_eq!(page_left(&moved), before);
+    }
+
+    #[test]
+    fn a_page_is_fitted_between_what_covers_the_view() {
+        let paper = paper();
+        let mut fitted = sight(1200.0, 1.0);
+        let covered = Covered {
+            left: 200.0,
+            right: 380.0,
+        };
+        fitted.cover(covered, Some(&paper));
+        let (zoom, side) = fitted.fit_width_or_go_back(Some(&paper));
+        fitted.set_zoom(zoom);
+        fitted.put_side(side, Some(&paper));
+        fitted.settle(Some(&paper));
+        let left = page_left(&fitted);
+        let right = left + paper.width * zoom.scale();
+        assert!((left - 200.0 - AROUND_PAGES).abs() < 1.0);
+        assert!((1200.0 - 380.0 - right - AROUND_PAGES).abs() < 1.0);
     }
 
     #[test]

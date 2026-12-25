@@ -17,6 +17,6 @@ pub use formatting::{Formatting, FormattingPlace, Shared};
 pub use notice::{Notice, Refusal};
 pub use page::{Page, Writing};
 pub use pictures::PictureWanted;
-pub use sight::Zoom;
+pub use sight::{Covered, Zoom};
 pub(crate) use view::palette;
 pub use view::{EditorView, ZoomStep};

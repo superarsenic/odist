@@ -7,7 +7,7 @@ use gpui::{
     Subscription, WeakEntity, Window, anchored, deferred, div, px,
 };
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
-use scribe_commands::{Command, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow};
+use scribe_commands::{Command, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow, SettingsTab};
 
 const TITLE_HEIGHT: f32 = 24.0;
 const WIDTH: f32 = 300.0;
@@ -18,6 +18,7 @@ const ROOM_FOR_THE_BAR: f32 = 48.0;
 pub enum MenuPlace {
     Bar(usize),
     EditorOptions,
+    PageSettings,
 }
 
 impl MenuPlace {
@@ -25,6 +26,7 @@ impl MenuPlace {
         match self {
             Self::Bar(index) => MENUS.get(index).copied(),
             Self::EditorOptions => Some(EDITOR_OPTIONS),
+            Self::PageSettings => Some(SettingsTab::Page.menu()),
         }
     }
 }

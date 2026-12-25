@@ -4,6 +4,7 @@ use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
+use super::settings_panel::SettingsPanel;
 use super::start_screen::{StartEvent, StartScreen};
 use super::status::status_bar;
 use super::toolbar::Toolbar;
@@ -31,6 +32,7 @@ use std::path::PathBuf;
 
 pub const NAME: &str = "scribe";
 pub const KEYS: &str = "MainWindow";
+const TEXT_FIELD: &str = "Input";
 const SHOW_COMMANDS: &str = "palette.commands";
 const BETWEEN_TITLES: &str = " — ";
 
@@ -69,6 +71,7 @@ pub struct MainWindow {
     dialog: Option<Dialog>,
     pub(super) menu: Option<OpenMenu>,
     pub(super) tools: Toolbar,
+    pub(super) settings: Option<SettingsPanel>,
     problems: VecDeque<Problem>,
     watched: Option<Watched>,
     renaming: Option<Task<()>>,
@@ -117,6 +120,7 @@ impl MainWindow {
             dialog: None,
             menu: None,
             tools: Toolbar::default(),
+            settings: None,
             problems: VecDeque::new(),
             watched: None,
             renaming: None,
@@ -178,6 +182,7 @@ impl MainWindow {
         if is_other {
             self.is_start_wanted &= current.is_none();
             self.watched = current.map(|chapter| self.watch(chapter, window, cx));
+            self.cover_view(window, cx);
         }
         self.show_recent(cx);
         let is_covered = self.dialog.is_some() || self.is_start_shown(cx);
@@ -548,6 +553,7 @@ impl MainWindow {
                 self.tools.switch_more();
                 cx.notify();
             }
+            WindowCommand::SwitchSettings => self.switch_settings(window, cx),
             WindowCommand::ZoomIn => self.step_zoom(ZoomStep::In, window, cx),
             WindowCommand::ZoomOut => self.step_zoom(ZoomStep::Out, window, cx),
             WindowCommand::ActualSize => self.choose_zoom(1.0, window, cx),
@@ -593,6 +599,7 @@ impl MainWindow {
             (WindowCommand::Chapter(number), _) => number < chapters,
             (WindowCommand::OpenMenus, _) => self.is_shown(Switch::MenuBar, cx),
             (WindowCommand::SwitchMoreTools, _) => self.tools.has_hidden_tools(),
+            (WindowCommand::SwitchSettings, _) => !self.is_start_shown(cx),
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
             (_, Condition::HasPages) => {
@@ -674,6 +681,7 @@ impl MainWindow {
                 .settings()
                 .is_none_or(|settings| settings.light_or_dark() == LightOrDark::System),
             Some(WindowCommand::SwitchMoreTools) => self.tools.shows_more(),
+            Some(WindowCommand::SwitchSettings) => self.settings.is_some(),
             Some(_) => false,
             None => EditorCommand::called(command.id)
                 .zip(self.view(cx))
@@ -734,12 +742,19 @@ fn run_in_project(
     }
 }
 
+fn is_in_text_field(window: &Window) -> bool {
+    let places = window.context_stack();
+    places.iter().any(|place| place.contains(TEXT_FIELD))
+}
+
 impl CommandHost for MainWindow {
     fn key_focus(&self, window: &Window, cx: &App) -> Focus {
         if self.dialog.is_some() || self.menu.is_some() || self.tools.is_open() {
             Focus::Dialog
         } else if self.is_text_focused(window, cx) {
             Focus::Document
+        } else if is_in_text_field(window) {
+            Focus::TextField
         } else {
             Focus::Panel
         }
@@ -819,7 +834,8 @@ impl Render for MainWindow {
             .flex_1()
             .min_h_0()
             .child(self.content(cx))
-            .child(messages);
+            .child(messages)
+            .children(self.settings_panel(cx));
         div()
             .id("window")
             .key_context(KEYS)

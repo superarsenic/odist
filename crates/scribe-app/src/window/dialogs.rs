@@ -168,12 +168,7 @@ impl Render for NameDialog {
     }
 }
 
-pub fn field(
-    state: &Entity<InputState>,
-    input: Input,
-    window: &Window,
-    cx: &App,
-) -> impl IntoElement + use<> {
+pub fn field(state: &Entity<InputState>, input: Input, window: &Window, cx: &App) -> Div {
     let theme = Theme::of(cx);
     let is_focused = state.focus_handle(cx).is_focused(window);
     let edge = if is_focused {

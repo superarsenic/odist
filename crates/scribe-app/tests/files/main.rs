@@ -4,6 +4,7 @@ mod crash;
 mod menus;
 mod older_project;
 mod page_setup;
+mod settings_panel;
 mod shelf;
 mod toolbar;
 mod trouble;
