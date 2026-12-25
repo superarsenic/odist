@@ -29,7 +29,8 @@ pub use list::COMMANDS;
 pub use local::{LOCAL_COMMANDS, LocalCommand, Place};
 pub use menu::{Menu, MenuEntry, MenuItem, MenuRow, Shown, Submenu};
 pub use menus::{
-    CHAPTER_MENU, EDITOR_OPTIONS, MENUS, OUTLINE_MENU, PROJECT_MENU, ProjectEntry, TEXT_MENU,
+    CHAPTER_MENU, EDITOR_OPTIONS, MENUS, OUTLINE_MENU, PROJECT_MENU, ProjectEntry, SettingsTab,
+    TEXT_MENU,
 };
 pub use press::{KeyPress, Typed};
 pub use shortcut::{MAX_STROKES, Modifiers, NotAKey, Shortcut, Stroke};
