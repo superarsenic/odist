@@ -638,6 +638,49 @@ fn text_takes_the_look_of_the_boxes_around_it_the_inner_one_first() {
 }
 
 #[test]
+fn the_size_of_text_comes_from_its_character_style_or_its_box_and_paragraph() {
+    let mut sheet = StyleSheet::default();
+    sheet.change(|styles| {
+        let small = BoxChanges {
+            size_tenths: Some(Some(90)),
+            ..BoxChanges::default()
+        };
+        assert!(styles.boxes.set_changes(BoxStyleRef::Tip, small));
+        let large = CharacterChanges {
+            size_tenths: Some(Some(300)),
+            ..CharacterChanges::default()
+        };
+        assert!(
+            styles
+                .characters
+                .set_changes(CharacterStyleRef::Strong, large)
+        );
+    });
+    let styles = sheet.resolved();
+    let tip = with(
+        container(NodeKind::Callout),
+        &[(attribute::CALLOUT_KIND, json!("tip"))],
+    );
+    let boxed = paragraph("boxed").inside(tip.id);
+    let heading = paragraph("heading")
+        .styled(StyleRef::Heading(1))
+        .inside(tip.id);
+    let free = paragraph("free");
+    let document = build(vec![tip, boxed.clone(), heading.clone(), free.clone()]).unwrap();
+    let size = |node: &Node, marks: &Marks| styles.styled_text_size(&document, node, marks);
+    let plain = Marks::default();
+    let of_heading = styles.paragraph(StyleRef::Heading(1)).font_size;
+    assert_eq!(size(&free, &plain), 12.0);
+    assert_eq!(size(&boxed, &plain), 9.0);
+    assert_eq!(size(&heading, &plain), of_heading * 9.0 / 12.0);
+    let strong = Marks {
+        style: Some(CharacterStyleRef::Strong),
+        ..Marks::default()
+    };
+    assert_eq!(size(&boxed, &strong), 30.0);
+}
+
+#[test]
 fn the_ready_made_table_styles_all_differ() {
     let styles = built_in_table_styles();
     assert_eq!(styles.len(), 27);

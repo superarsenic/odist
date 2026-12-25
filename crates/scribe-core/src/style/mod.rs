@@ -8,7 +8,10 @@ mod settings;
 mod table;
 
 pub use boxes::{BoxChanges, BoxEdge, BoxLook, BoxStyleRef, BoxStyles};
-pub use character::{CharacterChanges, CharacterLook, CharacterStyles, FIXED_WIDTH_FONT};
+pub use character::{
+    CharacterChanges, CharacterLook, CharacterStyles, FIXED_WIDTH_FONT, TENTHS_OF_A_POINT,
+    within_text_sizes,
+};
 pub use family::{StyleFamily, StyleKind};
 pub use json::{LOOK_NAMES, MAX_STYLES_READ};
 pub use paragraph::{

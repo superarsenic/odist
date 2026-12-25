@@ -85,6 +85,35 @@ pub fn set_alignment(
     set_attribute(document, selection, attribute::ALIGNMENT, value.as_ref())
 }
 
+pub fn set_shown_alignment(
+    document: &Document,
+    selection: Selection,
+    alignment: Alignment,
+    styled_alignment: &dyn Fn(StyleRef) -> Alignment,
+) -> Transaction {
+    change_blocks(document, selection, |builder, id| {
+        let Some(node) = document.node(id) else {
+            return;
+        };
+        let own = if alignment.shown() == styled_alignment(node.style).shown() {
+            Alignment::Start
+        } else if alignment == Alignment::Start {
+            Alignment::ExplicitStart
+        } else {
+            alignment
+        };
+        builder.set_attribute(id, attribute::ALIGNMENT, own.to_attribute());
+    })
+}
+
+pub fn clear_paragraph_format(document: &Document, selection: Selection) -> Transaction {
+    change_blocks(document, selection, |builder, id| {
+        for name in attribute::PARAGRAPH_FORMAT {
+            builder.set_attribute(id, name, None);
+        }
+    })
+}
+
 pub fn change_indent(
     document: &Document,
     selection: Selection,

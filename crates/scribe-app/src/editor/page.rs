@@ -4,9 +4,11 @@ use super::notice::Refusal;
 use super::selecting::paragraph_edge;
 use scribe_commands::Condition;
 use scribe_core::edit::{self, Outline};
+use scribe_core::style::{TENTHS_OF_A_POINT, within_text_sizes};
 use scribe_core::{
-    CharOffset, Document, EventRef, History, Id, LogEntry, Look, Marks, PageSetup, Position,
-    ResolvedStyles, Selection, StyleRef, StyleSheet, TableExtent, Transaction, UndoGrouping,
+    CharOffset, ColorChoice, Document, EventRef, History, Id, LogEntry, Look, Marks, NamedColor,
+    Node, PageSetup, Position, ResolvedStyles, Selection, StyleRef, StyleSheet, TableExtent,
+    Transaction, UndoGrouping,
 };
 use scribe_interchange::to_plain_text;
 use scribe_layout::{Changes, Composition, DocumentLayout, Movement, Paper, Sheet};
@@ -264,7 +266,79 @@ impl Page {
             EditorCommand::ApplyStyle(style) => {
                 self.commit(edit::set_style(document, selection, style))
             }
+            EditorCommand::StepTextSize(points) => self.step_text_size(f64::from(points)),
+            EditorCommand::ClearFormatting => self.change_formatting(&|_, _| Marks::default()),
+            EditorCommand::Color(color) => {
+                let color = color.map(ColorChoice::Named);
+                self.change_formatting(&|_, marks| Marks {
+                    color,
+                    ..marks.clone()
+                })
+            }
+            EditorCommand::Highlight(color) => self.toggle_highlight(color),
+            EditorCommand::Align(alignment) => {
+                let styled = |style| self.styles.paragraph(style).alignment;
+                let edit = edit::set_shown_alignment(document, selection, alignment, &styled);
+                self.commit(edit)
+            }
+            EditorCommand::Indent(steps) => {
+                let styled = |style| self.styles.paragraph(style).indent_start;
+                let edit = edit::change_indent(document, selection, steps.into(), &styled);
+                self.commit(edit)
+            }
+            EditorCommand::ClearParagraphFormat => {
+                self.commit(edit::clear_paragraph_format(document, selection))
+            }
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste => Ok(()),
+        }
+    }
+
+    fn change_formatting(
+        &mut self,
+        change: &dyn Fn(&Node, &Marks) -> Marks,
+    ) -> Result<(), Refusal> {
+        let (document, selection) = (self.document(), self.selection);
+        if !selection.is_empty() {
+            return self.commit(edit::change_formatting(document, selection, change));
+        }
+        if let Some(node) = document.node(selection.caret.node) {
+            let marks = self.typing_marks();
+            let changed = change(node, &marks.look_only()).with_content_of(&marks);
+            self.pending_marks = Some(changed);
+        }
+        Ok(())
+    }
+
+    fn step_text_size(&mut self, points: f64) -> Result<(), Refusal> {
+        let document = self.document().clone();
+        let styles = Arc::clone(&self.styles);
+        self.change_formatting(&|node, marks| {
+            let styled = styles.styled_text_size(&document, node, marks);
+            let own = marks.size_tenths;
+            let size = own.map_or(styled, |tenths| f64::from(tenths) / TENTHS_OF_A_POINT);
+            let tenths = |points: f64| (points * TENTHS_OF_A_POINT).round() as u16;
+            let wanted = tenths(within_text_sizes(size + points));
+            Marks {
+                size_tenths: (wanted != tenths(styled)).then_some(wanted),
+                ..marks.clone()
+            }
+        })
+    }
+
+    fn toggle_highlight(&mut self, color: Option<NamedColor>) -> Result<(), Refusal> {
+        let wanted = color.map(ColorChoice::Named);
+        let highlight = wanted.filter(|_| self.marks().highlight != wanted);
+        self.change_formatting(&|_, marks| Marks {
+            highlight,
+            ..marks.clone()
+        })
+    }
+
+    pub fn marks(&self) -> Marks {
+        if self.selection.is_empty() {
+            self.typing_marks()
+        } else {
+            edit::common_marks(self.document(), self.selection)
         }
     }
 
@@ -275,11 +349,7 @@ impl Page {
     }
 
     pub fn look(&self) -> Look {
-        if self.selection.is_empty() {
-            self.typing_marks().look
-        } else {
-            edit::common_marks(self.document(), self.selection).look
-        }
+        self.marks().look
     }
 
     fn toggle(&mut self, look: Look) -> Result<(), Refusal> {

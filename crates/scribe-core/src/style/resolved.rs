@@ -1,4 +1,5 @@
 use super::boxes::readable;
+use super::character::TENTHS_OF_A_POINT;
 use super::family::{StyleFamily, StyleKind};
 use super::{
     BoxEdge, BoxLook, BoxStyleRef, BoxStyles, CharacterLook, CharacterStyles, ParagraphLook,
@@ -220,6 +221,22 @@ impl ResolvedStyles {
             .fold(Marks::default(), |outer, callout| {
                 self.callout(callout).look.text_within(outer)
             })
+    }
+
+    pub fn styled_text_size(&self, document: &Document, node: &Node, own: &Marks) -> f64 {
+        let points = |tenths: u16| f64::from(tenths) / TENTHS_OF_A_POINT;
+        let of_character_style = own
+            .style
+            .and_then(|style| self.character(style))
+            .and_then(|look| look.size_tenths);
+        if let Some(tenths) = of_character_style {
+            return points(tenths);
+        }
+        let size = self.paragraph(node.style).font_size;
+        match self.box_text_at(document, node.id).size_tenths {
+            Some(tenths) => size * points(tenths) / self.body.font_size,
+            None => size,
+        }
     }
 
     pub fn tables(&self) -> &TableStyles {

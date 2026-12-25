@@ -2,14 +2,18 @@ use gpui::{
     App, Bounds, ElementInputHandler, Entity, Focusable, Pixels, PlatformInputHandler, Point,
     TestAppContext, VisualTestContext, point, px, size,
 };
+use scribe_app::commands::Run;
 use scribe_app::editor::{EditorView, Page};
 use scribe_app::keys::Keyboard;
 use scribe_app::platform::{Clipboard, clipboard, use_clipboard};
 use scribe_app::start::prepare;
-use scribe_core::{Document, DocumentParts, Id, Look, Node, Position, Selection, StyleRef, Text};
+use scribe_core::{
+    Document, DocumentParts, Id, Look, Marks, Node, Position, Selection, StyleRef, Text,
+};
 use scribe_text::Typesetter;
 use std::cell::RefCell;
 use std::ops::Range;
+use std::sync::Arc;
 
 pub struct Desk {
     pub view: Entity<EditorView>,
@@ -166,14 +170,23 @@ impl Desk {
         self.page(|page| page.document().blocks().map(|node| node.style).collect())
     }
 
+    pub fn run(&mut self, command: &'static str) {
+        self.cx.dispatch_action(Run::new(command));
+    }
+
+    pub fn node(&mut self, paragraph: usize) -> Arc<Node> {
+        self.page(|page| page.document().block_at(paragraph).unwrap().clone())
+    }
+
+    pub fn marks(&mut self, paragraph: usize) -> Vec<(u32, Marks)> {
+        let node = self.node(paragraph);
+        let runs = node.text().unwrap().runs().iter();
+        runs.map(|run| (run.length, run.marks.clone())).collect()
+    }
+
     pub fn looks(&mut self, paragraph: usize) -> Vec<(u32, Look)> {
-        self.page(|page| {
-            let node = page.document().block_at(paragraph).unwrap();
-            let runs = node.text().unwrap().runs();
-            runs.iter()
-                .map(|run| (run.length, run.marks.look))
-                .collect()
-        })
+        let marks = self.marks(paragraph).into_iter();
+        marks.map(|(length, marks)| (length, marks.look)).collect()
     }
 }
 

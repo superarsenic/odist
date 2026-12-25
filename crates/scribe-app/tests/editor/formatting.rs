@@ -2,7 +2,10 @@ use crate::desk::Desk;
 use gpui::TestAppContext;
 use scribe_app::editor::Page;
 use scribe_commands::Condition;
-use scribe_core::{Look, StyleRef};
+use scribe_core::{
+    Alignment, ColorChoice, Look, Marks, NamedColor, Node, StyleRef, Text, attribute,
+};
+use serde_json::json;
 
 const PLAIN: Look = Look::BOLD.without(Look::BOLD);
 
@@ -37,11 +40,16 @@ fn a_style_covers_every_selected_paragraph(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn bold_italic_and_underline_change_the_selection_and_back(cx: &mut TestAppContext) {
+fn every_look_changes_the_selection_and_back(cx: &mut TestAppContext) {
     for (keys, look) in [
         ("ctrl-b", Look::BOLD),
         ("ctrl-i", Look::ITALIC),
         ("ctrl-u", Look::UNDERLINE),
+        ("ctrl-shift-a", Look::ALL_CAPS),
+        ("ctrl-shift-k", Look::SMALL_CAPS),
+        ("ctrl-shift-x", Look::STRIKETHROUGH),
+        ("ctrl-.", Look::SUPERSCRIPT),
+        ("ctrl-,", Look::SUBSCRIPT),
     ] {
         let mut desk = Desk::new(&["abcd"], cx);
         desk.select((0, 1), (0, 3));
@@ -94,4 +102,146 @@ fn text_composed_over_a_selection_keeps_its_look(cx: &mut TestAppContext) {
     desk.write("é");
     assert_eq!(desk.text(), "aéd");
     assert_eq!(desk.looks(0), [(1, PLAIN), (1, Look::BOLD), (1, PLAIN)]);
+}
+
+fn sizes(desk: &mut Desk, paragraph: usize) -> Vec<(u32, Option<u16>)> {
+    let marks = desk.marks(paragraph).into_iter();
+    marks
+        .map(|(length, marks)| (length, marks.size_tenths))
+        .collect()
+}
+
+#[gpui::test]
+fn superscript_takes_the_place_of_subscript(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(&["ab"], cx);
+    desk.press("ctrl-a ctrl-, ctrl-.");
+    assert_eq!(desk.looks(0), [(2, Look::SUPERSCRIPT)]);
+}
+
+#[gpui::test]
+fn text_grows_and_shrinks_by_a_point_from_the_size_of_its_style(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(&["body", "Title"], cx);
+    desk.put_caret(1, 0);
+    desk.press("alt-1");
+    let of_heading = desk.page(|page| page.styles().paragraph(StyleRef::Heading(1)).font_size);
+    desk.press("ctrl-a");
+    desk.run("editor.format.larger");
+    assert_eq!(sizes(&mut desk, 0), [(4, Some(130))]);
+    let larger = Some(((of_heading + 1.0) * 10.0) as u16);
+    assert_eq!(sizes(&mut desk, 1), [(5, larger)]);
+    desk.run("editor.format.smaller");
+    assert_eq!(sizes(&mut desk, 0), [(4, None)]);
+    assert_eq!(sizes(&mut desk, 1), [(5, None)]);
+}
+
+#[gpui::test]
+fn the_size_of_text_has_a_smallest_and_a_largest_value(cx: &mut TestAppContext) {
+    for (command, size, limit) in [
+        ("editor.format.smaller", 45, 40),
+        ("editor.format.larger", 3995, 4000),
+    ] {
+        let marks = Marks {
+            size_tenths: Some(size),
+            ..Marks::default()
+        };
+        let node = Node::paragraph(Text::marked("a", marks));
+        let mut desk = Desk::of_nodes(vec![node], cx);
+        desk.press("ctrl-a");
+        for _ in 0..2 {
+            desk.run(command);
+            assert_eq!(sizes(&mut desk, 0), [(1, Some(limit))]);
+        }
+    }
+}
+
+#[gpui::test]
+fn text_takes_colours_and_a_highlight_goes_away_when_chosen_again(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(&["abcd"], cx);
+    desk.select((0, 1), (0, 3));
+    let yellow = Some(ColorChoice::Named(NamedColor::Yellow));
+    let red = Some(ColorChoice::Named(NamedColor::Red));
+    let marks = |desk: &mut Desk| {
+        let marks = desk.marks(0).swap_remove(1).1;
+        (marks.color, marks.highlight)
+    };
+    desk.run("editor.format.color.red");
+    desk.press("ctrl-shift-h");
+    assert_eq!(marks(&mut desk), (red, yellow));
+    desk.run("editor.format.highlight.red");
+    assert_eq!(marks(&mut desk), (red, red));
+    desk.run("editor.format.highlight.red");
+    assert_eq!(marks(&mut desk), (red, None));
+    desk.run("editor.format.color.red");
+    assert_eq!(marks(&mut desk), (red, None));
+    desk.run("editor.format.color.none");
+    assert_eq!(desk.marks(0), [(4, Marks::default())]);
+}
+
+#[gpui::test]
+fn a_highlight_on_a_part_of_the_selection_spreads_to_all_of_it(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(&["abcd"], cx);
+    desk.select((0, 0), (0, 2));
+    desk.press("ctrl-shift-h ctrl-a ctrl-shift-h");
+    let yellow = Marks {
+        highlight: Some(ColorChoice::Named(NamedColor::Yellow)),
+        ..Marks::default()
+    };
+    assert_eq!(desk.marks(0), [(4, yellow)]);
+}
+
+#[gpui::test]
+fn clearing_the_formatting_of_what_is_typed_next_stays_inside_the_link(cx: &mut TestAppContext) {
+    let linked = Marks {
+        link: Some("https://example.org/a".into()),
+        ..Marks::default()
+    };
+    let node = Node::paragraph(Text::marked("the map", linked.clone()));
+    let mut desk = Desk::of_nodes(vec![node], cx);
+    desk.put_caret(0, 3);
+    desk.press("ctrl-b");
+    desk.run("editor.format.larger");
+    desk.press("ctrl-\\ x");
+    assert_eq!(desk.text(), "thex map");
+    assert_eq!(desk.marks(0), [(8, linked)]);
+}
+
+#[gpui::test]
+fn clearing_the_formatting_of_a_selection_keeps_its_style(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(&["abcd"], cx);
+    desk.press("alt-1 ctrl-a ctrl-b ctrl-shift-h ctrl-\\");
+    assert_eq!(desk.marks(0), [(4, Marks::default())]);
+    assert_eq!(desk.styles(), [StyleRef::Heading(1)]);
+}
+
+#[gpui::test]
+fn paragraphs_are_aligned_by_their_shortcuts(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(&["one", "two", "three"], cx);
+    desk.select((0, 1), (1, 1));
+    for (keys, alignment) in [
+        ("ctrl-shift-e", Alignment::Center),
+        ("ctrl-shift-r", Alignment::End),
+        ("ctrl-shift-j", Alignment::Justify),
+        ("ctrl-shift-l", Alignment::Start),
+    ] {
+        desk.press(keys);
+        let own = [0, 1, 2].map(|paragraph| desk.node(paragraph).alignment());
+        assert_eq!(own, [alignment, alignment, Alignment::Start]);
+    }
+}
+
+#[gpui::test]
+fn paragraphs_are_indented_in_steps_and_cleared(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(&["one"], cx);
+    let indent = |desk: &mut Desk| {
+        let node = desk.node(0);
+        node.attributes.get(attribute::INDENT_START).cloned()
+    };
+    desk.press("ctrl-m ctrl-m");
+    assert_eq!(indent(&mut desk), Some(json!(72)));
+    desk.press("ctrl-alt-m");
+    assert_eq!(indent(&mut desk), Some(json!(36)));
+    desk.run("editor.paragraph.clear");
+    assert_eq!(indent(&mut desk), None);
+    desk.press("ctrl-z");
+    assert_eq!(indent(&mut desk), Some(json!(36)));
 }

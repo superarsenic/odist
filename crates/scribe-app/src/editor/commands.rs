@@ -1,4 +1,4 @@
-use scribe_core::{Look, StyleRef};
+use scribe_core::{Alignment, Look, NamedColor, StyleRef};
 use scribe_layout::Movement;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,6 +16,13 @@ pub enum EditorCommand {
     Redo,
     Toggle(Look),
     ApplyStyle(StyleRef),
+    StepTextSize(i8),
+    ClearFormatting,
+    Color(Option<NamedColor>),
+    Highlight(Option<NamedColor>),
+    Align(Alignment),
+    Indent(i8),
+    ClearParagraphFormat,
     Copy,
     Cut,
     Paste,
@@ -48,7 +55,7 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 28] = [
+const EDITS: [(&str, EditorCommand); 45] = [
     ("editor.selectAll", EditorCommand::SelectAll),
     ("editor.break.paragraph", EditorCommand::BreakParagraph),
     ("editor.lineBreak", EditorCommand::BreakLine),
@@ -74,6 +81,50 @@ const EDITS: [(&str, EditorCommand); 28] = [
         "editor.format.underline",
         EditorCommand::Toggle(Look::UNDERLINE),
     ),
+    (
+        "editor.format.allCaps",
+        EditorCommand::Toggle(Look::ALL_CAPS),
+    ),
+    (
+        "editor.format.smallCaps",
+        EditorCommand::Toggle(Look::SMALL_CAPS),
+    ),
+    (
+        "editor.format.strikethrough",
+        EditorCommand::Toggle(Look::STRIKETHROUGH),
+    ),
+    (
+        "editor.format.superscript",
+        EditorCommand::Toggle(Look::SUPERSCRIPT),
+    ),
+    (
+        "editor.format.subscript",
+        EditorCommand::Toggle(Look::SUBSCRIPT),
+    ),
+    ("editor.format.larger", EditorCommand::StepTextSize(1)),
+    ("editor.format.smaller", EditorCommand::StepTextSize(-1)),
+    ("editor.format.clear", EditorCommand::ClearFormatting),
+    ("editor.format.color.none", EditorCommand::Color(None)),
+    (
+        "editor.format.highlight.none",
+        EditorCommand::Highlight(None),
+    ),
+    ("editor.align.start", EditorCommand::Align(Alignment::Start)),
+    (
+        "editor.align.center",
+        EditorCommand::Align(Alignment::Center),
+    ),
+    ("editor.align.end", EditorCommand::Align(Alignment::End)),
+    (
+        "editor.align.justify",
+        EditorCommand::Align(Alignment::Justify),
+    ),
+    ("editor.paragraph.indent", EditorCommand::Indent(1)),
+    ("editor.paragraph.outdent", EditorCommand::Indent(-1)),
+    (
+        "editor.paragraph.clear",
+        EditorCommand::ClearParagraphFormat,
+    ),
     ("editor.style.apply.body", apply(StyleRef::Body)),
     ("editor.style.apply.title", apply(StyleRef::Title)),
     ("editor.style.apply.subtitle", apply(StyleRef::Subtitle)),
@@ -88,6 +139,13 @@ const EDITS: [(&str, EditorCommand); 28] = [
     ("editor.style.apply.heading6", apply(StyleRef::Heading(6))),
 ];
 
+type Colored = fn(Option<NamedColor>) -> EditorCommand;
+
+const COLORS: [(&str, Colored); 2] = [
+    ("editor.format.color.", EditorCommand::Color),
+    ("editor.format.highlight.", EditorCommand::Highlight),
+];
+
 const fn apply(style: StyleRef) -> EditorCommand {
     EditorCommand::ApplyStyle(style)
 }
@@ -99,6 +157,12 @@ impl EditorCommand {
         }
         if let Some(name) = id.strip_prefix("editor.select.") {
             return Step::called(name).map(Self::Select);
+        }
+        for (prefix, colored) in COLORS {
+            let color = id.strip_prefix(prefix).and_then(NamedColor::from_name);
+            if color.is_some() {
+                return Some(colored(color));
+            }
         }
         EDITS
             .iter()
@@ -145,7 +209,10 @@ mod tests {
             ]
         });
         let edits = EDITS.iter().map(|(id, _)| (*id).to_owned());
-        for id in movements.chain(edits) {
+        let colors = COLORS.iter().flat_map(|(prefix, _)| {
+            NamedColor::ALL.map(|color| format!("{prefix}{}", color.name()))
+        });
+        for id in movements.chain(edits).chain(colors) {
             assert!(
                 Command::find(&id).is_some() || LocalCommand::find(&id).is_some(),
                 "{id}"

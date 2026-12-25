@@ -329,6 +329,58 @@ fn an_alignment_applies_to_every_selected_paragraph() {
 }
 
 #[test]
+fn a_paragraph_stores_only_an_alignment_that_differs_from_its_style() {
+    let page = page_of(vec![
+        paragraph("text"),
+        paragraph("title").styled(StyleRef::Title),
+    ]);
+    let styled = |style| match style {
+        StyleRef::Title => Alignment::Center,
+        _ => Alignment::Start,
+    };
+    let aligned = |page: &Page, alignment| {
+        let both = page.whole(0, 1);
+        page.after(|document| edit::set_shown_alignment(document, both, alignment, &styled))
+    };
+    let own = |page: &Page| [0, 1].map(|index| page.block(index).alignment());
+    let centred = aligned(&page, Alignment::Center);
+    assert_eq!(own(&centred), [Alignment::Center, Alignment::Start]);
+    let started = aligned(&centred, Alignment::Start);
+    assert_eq!(own(&started), [Alignment::Start, Alignment::ExplicitStart]);
+    let ended = aligned(&started, Alignment::End);
+    assert_eq!(own(&ended), [Alignment::End; 2]);
+}
+
+#[test]
+fn clearing_the_format_of_paragraphs_removes_only_spacing_and_indents() {
+    let formatted = attribute::PARAGRAPH_FORMAT
+        .iter()
+        .zip([
+            json!(12),
+            json!(3),
+            json!(36),
+            json!(18),
+            json!(-18),
+            json!(14),
+            json!("atLeast"),
+            json!(true),
+        ])
+        .fold(paragraph("one"), |node, (name, value)| {
+            with_attribute(node, name, value)
+        });
+    let centred = with_attribute(formatted, attribute::ALIGNMENT, json!("center"));
+    let page = page_of(vec![centred, paragraph("two")]);
+    let all = page.whole(0, 1);
+    let cleared = page.after(|document| edit::clear_paragraph_format(document, all));
+    let attributes = &cleared.block(0).attributes;
+    for name in attribute::PARAGRAPH_FORMAT {
+        assert_eq!(attributes.get(name), None, "{name}");
+    }
+    assert_eq!(cleared.block(0).alignment(), Alignment::Center);
+    cleared.assert_unchanged_by(|document| edit::clear_paragraph_format(document, all));
+}
+
+#[test]
 fn indenting_moves_list_items_by_level_and_other_paragraphs_by_steps() {
     let page = page_of(vec![
         item("item", ListItem::new(ListKind::Bullet, 0)),

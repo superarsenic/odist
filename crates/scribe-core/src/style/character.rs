@@ -5,7 +5,14 @@ use std::sync::Arc;
 
 pub const FIXED_WIDTH_FONT: &str = "monospace";
 
+pub const TENTHS_OF_A_POINT: f64 = 10.0;
+
 const TEXT_SIZES: [f64; 2] = [4.0, 400.0];
+
+pub fn within_text_sizes(points: f64) -> f64 {
+    let [smallest, largest] = TEXT_SIZES;
+    points.clamp(smallest, largest)
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CharacterLook {
@@ -191,7 +198,7 @@ fn built_in_look(style: CharacterStyleRef) -> CharacterLook {
 }
 
 pub(super) fn limited_size(tenths: Option<u16>) -> Option<u16> {
-    let [smallest, largest] = TEXT_SIZES.map(|points| (points * 10.0) as u16);
+    let [smallest, largest] = TEXT_SIZES.map(|points| (points * TENTHS_OF_A_POINT) as u16);
     tenths
         .filter(|tenths| *tenths > 0)
         .map(|tenths| tenths.clamp(smallest, largest))
