@@ -4,7 +4,6 @@ use super::notice::Refusal;
 use super::selecting::paragraph_edge;
 use scribe_commands::Condition;
 use scribe_core::edit::{self, Outline};
-use scribe_core::style::{TENTHS_OF_A_POINT, within_text_sizes};
 use scribe_core::{
     CharOffset, ColorChoice, Document, EventRef, History, Id, LogEntry, Look, Marks, NamedColor,
     Node, NotePlace, PageSetup, Position, ResolvedStyles, Selection, StyleRef, StyleSheet,
@@ -121,6 +120,10 @@ impl Page {
         &self.styles
     }
 
+    pub(super) fn shared_styles(&self) -> Arc<ResolvedStyles> {
+        Arc::clone(&self.styles)
+    }
+
     pub fn set_styles(&mut self, styles: Arc<ResolvedStyles>) {
         self.layout.set_styles(Arc::clone(&styles));
         self.outline = Outline::of(self.document(), &|style| outline_level(&styles, style));
@@ -234,25 +237,6 @@ impl Page {
         }
     }
 
-    pub fn is_on(&self, command: EditorCommand) -> bool {
-        let Some(node) = self.document().node(self.selection.caret.node) else {
-            return false;
-        };
-        let named = |color: Option<NamedColor>| color.map(ColorChoice::Named);
-        match command {
-            EditorCommand::Toggle(look) => self.look().contains(look),
-            EditorCommand::Color(color) => self.marks().color == named(color),
-            EditorCommand::Highlight(color) => self.marks().highlight == named(color),
-            EditorCommand::Align(alignment) => {
-                self.styles.paragraph_of(node).alignment == alignment
-            }
-            EditorCommand::KeepWithNext => self.styles.paragraph_of(node).keep_with_next,
-            EditorCommand::Columns(columns) => node.columns() == columns,
-            EditorCommand::ApplyStyle(style) => node.style == style,
-            _ => false,
-        }
-    }
-
     pub fn run(&mut self, command: EditorCommand) -> Result<(), Refusal> {
         if self.composed_text().is_some() {
             return Ok(());
@@ -300,15 +284,11 @@ impl Page {
             EditorCommand::ApplyStyle(style) => {
                 self.commit(edit::set_style(document, selection, style))
             }
-            EditorCommand::StepTextSize(points) => self.step_text_size(f64::from(points)),
-            EditorCommand::ClearFormatting => self.change_formatting(&|_, _| Marks::default()),
-            EditorCommand::Color(color) => {
-                let color = color.map(ColorChoice::Named);
-                self.change_formatting(&|_, marks| Marks {
-                    color,
-                    ..marks.clone()
-                })
+            EditorCommand::StepTextSize(points) => {
+                self.change_text_size(|size| size + f64::from(points))
             }
+            EditorCommand::ClearFormatting => self.change_formatting(&|_, _| Marks::default()),
+            EditorCommand::Color(color) => self.set_color(color.map(ColorChoice::Named)),
             EditorCommand::Highlight(color) => self.toggle_highlight(color),
             EditorCommand::Align(alignment) => {
                 let styled = |style| self.styles.paragraph(style).alignment;
@@ -337,7 +317,7 @@ impl Page {
         }
     }
 
-    fn change_formatting(
+    pub(super) fn change_formatting(
         &mut self,
         change: &dyn Fn(&Node, &Marks) -> Marks,
     ) -> Result<(), Refusal> {
@@ -353,29 +333,9 @@ impl Page {
         Ok(())
     }
 
-    fn step_text_size(&mut self, points: f64) -> Result<(), Refusal> {
-        let document = self.document().clone();
-        let styles = Arc::clone(&self.styles);
-        self.change_formatting(&|node, marks| {
-            let styled = styles.styled_text_size(&document, node, marks);
-            let own = marks.size_tenths;
-            let size = own.map_or(styled, |tenths| f64::from(tenths) / TENTHS_OF_A_POINT);
-            let tenths = |points: f64| (points * TENTHS_OF_A_POINT).round() as u16;
-            let wanted = tenths(within_text_sizes(size + points));
-            Marks {
-                size_tenths: (wanted != tenths(styled)).then_some(wanted),
-                ..marks.clone()
-            }
-        })
-    }
-
     fn toggle_highlight(&mut self, color: Option<NamedColor>) -> Result<(), Refusal> {
         let wanted = color.map(ColorChoice::Named);
-        let highlight = wanted.filter(|_| self.marks().highlight != wanted);
-        self.change_formatting(&|_, marks| Marks {
-            highlight,
-            ..marks.clone()
-        })
+        self.set_highlight(wanted.filter(|_| self.marks().highlight != wanted))
     }
 
     pub fn marks(&self) -> Marks {

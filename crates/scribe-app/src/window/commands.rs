@@ -1,3 +1,4 @@
+use scribe_commands::Contents;
 use scribe_workspace::Switch;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,6 +24,8 @@ pub enum WindowCommand {
     ThemeOfSystem,
     Turn(Switch),
     OpenMenus,
+    Choose(Contents),
+    SwitchMoreTools,
     SwitchPageless,
     SwitchFootnotes,
     ResetPageSetup,
@@ -35,7 +38,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 40] = [
+const COMMANDS: [(&str, WindowCommand); 46] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -69,6 +72,24 @@ const COMMANDS: [(&str, WindowCommand); 40] = [
     ),
     ("view.menuBar.toggle", WindowCommand::Turn(Switch::MenuBar)),
     ("view.menuBar.focus", WindowCommand::OpenMenus),
+    ("view.moreTools.toggle", WindowCommand::SwitchMoreTools),
+    (
+        "editor.style.choose",
+        WindowCommand::Choose(Contents::ParagraphStyles),
+    ),
+    ("editor.format.font", WindowCommand::Choose(Contents::Fonts)),
+    (
+        "editor.format.size",
+        WindowCommand::Choose(Contents::TextSizes),
+    ),
+    (
+        "editor.format.color.choose",
+        WindowCommand::Choose(Contents::TextColors),
+    ),
+    (
+        "editor.format.highlight.choose",
+        WindowCommand::Choose(Contents::Highlights),
+    ),
     ("view.pageless.toggle", WindowCommand::SwitchPageless),
     (
         "view.footnotesOnPages.toggle",

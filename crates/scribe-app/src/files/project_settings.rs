@@ -32,6 +32,10 @@ impl ProjectLook {
         }
     }
 
+    pub fn written(&self) -> &Styles {
+        &self.written
+    }
+
     pub fn follow(&mut self, settings: &Settings) -> bool {
         let written = styles_in(settings);
         let setup = settings

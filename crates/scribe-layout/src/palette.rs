@@ -106,7 +106,11 @@ impl Palette {
         }
     }
 
-    fn highlight(&self, choice: ColorChoice) -> Color {
+    pub fn text_color(&self, choice: ColorChoice) -> Color {
+        ink(choice, self.page)
+    }
+
+    pub fn highlight(&self, choice: ColorChoice) -> Color {
         let name = match choice {
             ColorChoice::Exact(exact) => return color_of(exact),
             ColorChoice::Named(name) => name,

@@ -144,6 +144,17 @@ impl EditorView {
         });
     }
 
+    pub fn format(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&mut Page) -> Result<(), Refusal>,
+    ) {
+        if self.page.composed_text().is_none() {
+            self.change(window, cx, change);
+        }
+    }
+
     pub(super) fn page_mut(&mut self) -> &mut Page {
         &mut self.page
     }
@@ -523,7 +534,7 @@ fn color(color: Hsla) -> Color {
     }
 }
 
-fn palette(theme: &Theme) -> Palette {
+pub(crate) fn palette(theme: &Theme) -> Palette {
     Palette {
         page: color(theme.paper),
         text: color(theme.editor_text),

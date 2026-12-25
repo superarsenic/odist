@@ -1,4 +1,5 @@
 mod commands;
+mod formatting;
 mod input_text;
 mod layout_pool;
 mod mouse;
@@ -12,8 +13,10 @@ mod text_input;
 mod view;
 
 pub use commands::{EditorCommand, Step};
+pub use formatting::{Formatting, FormattingPlace, Shared};
 pub use notice::{Notice, Refusal};
 pub use page::{Page, Writing};
 pub use pictures::PictureWanted;
 pub use sight::Zoom;
+pub(crate) use view::palette;
 pub use view::{EditorView, ZoomStep};

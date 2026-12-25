@@ -7,15 +7,30 @@ use gpui::{
     Subscription, WeakEntity, Window, anchored, deferred, div, px,
 };
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
-use scribe_commands::{Command, MENUS, MenuEntry, MenuRow};
+use scribe_commands::{Command, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow};
 
 const TITLE_HEIGHT: f32 = 24.0;
 const WIDTH: f32 = 300.0;
 const FROM_THE_EDGES: f32 = 8.0;
 const ROOM_FOR_THE_BAR: f32 = 48.0;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuPlace {
+    Bar(usize),
+    EditorOptions,
+}
+
+impl MenuPlace {
+    fn menu(self) -> Option<Menu> {
+        match self {
+            Self::Bar(index) => MENUS.get(index).copied(),
+            Self::EditorOptions => Some(EDITOR_OPTIONS),
+        }
+    }
+}
+
 pub struct OpenMenu {
-    index: usize,
+    place: MenuPlace,
     popup: Entity<PopupMenu>,
     chosen: Option<&'static Command>,
     _dismissal: Subscription,
@@ -38,10 +53,16 @@ enum Line {
 }
 
 impl MainWindow {
-    pub(super) fn open_menu(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(menu) = MENUS.get(index) else {
+    pub(super) fn open_menu(
+        &mut self,
+        place: MenuPlace,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(menu) = place.menu() else {
             return;
         };
+        self.tools.close();
         let lines = self.lines_of(menu.rows(|_| false), cx);
         let main = cx.weak_entity();
         let popup = PopupMenu::build(window, cx, |popup, window, cx| {
@@ -59,7 +80,7 @@ impl MainWindow {
         let focus = popup.focus_handle(cx);
         window.focus(&focus, cx);
         self.menu = Some(OpenMenu {
-            index,
+            place,
             popup,
             chosen: None,
             _dismissal: dismissal,
@@ -78,7 +99,7 @@ impl MainWindow {
     }
 
     fn step_menu(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(menu) = &self.menu else {
+        let Some(MenuPlace::Bar(index)) = self.menu.as_ref().map(|menu| menu.place) else {
             return;
         };
         if event.keystroke.modifiers.modified() {
@@ -90,7 +111,7 @@ impl MainWindow {
             _ => return,
         };
         cx.stop_propagation();
-        self.open_menu((menu.index + step) % MENUS.len(), window, cx);
+        self.open_menu(MenuPlace::Bar((index + step) % MENUS.len()), window, cx);
     }
 
     fn lines_of(&self, rows: Vec<MenuRow>, cx: &App) -> Vec<Line> {
@@ -116,6 +137,24 @@ impl MainWindow {
         })
     }
 
+    pub(super) fn switch_menu(
+        &mut self,
+        place: MenuPlace,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.menu.as_ref().is_some_and(|menu| menu.place == place) {
+            self.close_menu(window, cx);
+        } else {
+            self.open_menu(place, window, cx);
+        }
+    }
+
+    pub(super) fn menu_popup(&self, place: MenuPlace, top: f32) -> Option<AnyElement> {
+        let menu = self.menu.as_ref().filter(|menu| menu.place == place)?;
+        Some(below(top, div().occlude().child(menu.popup.clone())))
+    }
+
     pub(super) fn menu_titles(&self, cx: &mut Context<Self>) -> AnyElement {
         let titles = (0..MENUS.len()).map(|index| self.menu_title(index, cx));
         let titles: Vec<_> = titles.collect();
@@ -132,24 +171,15 @@ impl MainWindow {
     fn menu_title(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
         let theme = Theme::of(cx);
         let title = MENUS[index].title;
-        let open = self.menu.as_ref().filter(|menu| menu.index == index);
-        let popup = open.map(|menu| {
-            div()
-                .absolute()
-                .left_0()
-                .top(px(TITLE_HEIGHT))
-                .child(deferred(
-                    anchored()
-                        .snap_to_window_with_margin(px(FROM_THE_EDGES))
-                        .child(div().occlude().child(menu.popup.clone())),
-                ))
-        });
+        let place = MenuPlace::Bar(index);
+        let popup = self.menu_popup(place, TITLE_HEIGHT);
+        let is_open = popup.is_some();
         let button = div()
             .id(title)
             .debug_selector(move || format!("menu-{title}"))
             .role(Role::MenuItem)
             .aria_label(title)
-            .aria_expanded(open.is_some())
+            .aria_expanded(is_open)
             .relative()
             .occlude()
             .h(px(TITLE_HEIGHT))
@@ -164,25 +194,35 @@ impl MainWindow {
                 cx.listener(move |main, _, window, cx| {
                     window.prevent_default();
                     cx.stop_propagation();
-                    if main.menu.as_ref().is_some_and(|menu| menu.index == index) {
-                        main.close_menu(window, cx);
-                    } else {
-                        main.open_menu(index, window, cx);
-                    }
+                    main.switch_menu(place, window, cx);
                 }),
             )
             .on_hover(cx.listener(move |main, is_over: &bool, window, cx| {
-                let is_other = main.menu.as_ref().is_some_and(|menu| menu.index != index);
+                let open = main.menu.as_ref().map(|menu| menu.place);
+                let is_other = matches!(open, Some(MenuPlace::Bar(other)) if other != index);
                 if *is_over && is_other {
-                    main.open_menu(index, window, cx);
+                    main.open_menu(place, window, cx);
                 }
             }));
-        if open.is_some() {
+        if is_open {
             button.bg(theme.pressed).children(popup).into_any_element()
         } else {
             button.into_any_element()
         }
     }
+}
+
+pub fn below(top: f32, content: impl IntoElement) -> AnyElement {
+    div()
+        .absolute()
+        .left_0()
+        .top(px(top))
+        .child(deferred(
+            anchored()
+                .snap_to_window_with_margin(px(FROM_THE_EDGES))
+                .child(content),
+        ))
+        .into_any_element()
 }
 
 fn filled(

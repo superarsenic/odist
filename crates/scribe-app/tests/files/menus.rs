@@ -13,23 +13,23 @@ const TITLES: [&str; 6] = [
 ];
 
 impl Shelf {
-    fn area(&mut self, name: &'static str) -> Option<Bounds<Pixels>> {
+    pub fn area(&mut self, name: &'static str) -> Option<Bounds<Pixels>> {
         self.cx.run_until_parked();
         self.cx.debug_bounds(name)
     }
 
-    fn has(&mut self, name: &'static str) -> bool {
+    pub fn has(&mut self, name: &'static str) -> bool {
         self.area(name).is_some()
     }
 
-    fn point_and_click(&mut self, name: &'static str) {
+    pub fn point_and_click(&mut self, name: &'static str) {
         let place = self.area(name).unwrap().center();
         self.cx.simulate_mouse_move(place, None, Modifiers::none());
         self.cx.simulate_click(place, Modifiers::none());
         self.cx.run_until_parked();
     }
 
-    fn strike(&mut self, keys: &str) {
+    pub fn strike(&mut self, keys: &str) {
         self.cx.simulate_keystrokes(keys);
         self.cx.run_until_parked();
     }
@@ -41,7 +41,7 @@ impl Shelf {
         })
     }
 
-    fn written(&mut self) -> String {
+    pub fn written(&mut self) -> String {
         self.cx.read(|cx| {
             let chapter = self.project.read(cx).current().unwrap().read(cx);
             chapter.view().read(cx).page().document().plain_text()
@@ -49,14 +49,14 @@ impl Shelf {
     }
 }
 
-fn in_a_chapter(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
+pub fn in_a_chapter(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
     folder.write("One", "text");
     let mut shelf = Shelf::in_main_window(folder, cx);
     shelf.open_book(folder);
     shelf
 }
 
-fn finish(shelf: &mut Shelf) {
+pub fn finish(shelf: &mut Shelf) {
     shelf.act(Project::finish);
     shelf.wait_for("everything is closed", |shelf| shelf.is_finished());
 }

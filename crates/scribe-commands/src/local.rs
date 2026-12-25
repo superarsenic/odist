@@ -40,6 +40,12 @@ pub const LOCAL_COMMANDS: &[LocalCommand] = local_commands! {
     }
     Window, View, Always {
         "view.menuBar.focus", "Open the menus", ["F10"];
+        "view.moreTools.toggle", "Show the other tools", [];
+    }
+    Window, Format, HasChapter {
+        "editor.style.choose", "Choose a paragraph style…", [];
+        "editor.format.color.choose", "Choose a text colour…", [];
+        "editor.format.highlight.choose", "Choose a highlight…", [];
     }
     Text, Navigation, HasChapter {
         "editor.move.left", "Move left", ["Left"];

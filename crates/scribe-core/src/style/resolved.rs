@@ -223,6 +223,16 @@ impl ResolvedStyles {
             })
     }
 
+    pub fn styled_font(&self, document: &Document, node: &Node, own: &Marks) -> Arc<str> {
+        let of_character_style = own
+            .style
+            .and_then(|style| self.character(style))
+            .and_then(|look| look.font.clone());
+        of_character_style
+            .or_else(|| self.box_text_at(document, node.id).font)
+            .unwrap_or_else(|| Arc::clone(&self.paragraph(node.style).font_family))
+    }
+
     pub fn styled_text_size(&self, document: &Document, node: &Node, own: &Marks) -> f64 {
         let points = |tenths: u16| f64::from(tenths) / TENTHS_OF_A_POINT;
         let of_character_style = own

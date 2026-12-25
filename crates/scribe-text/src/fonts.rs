@@ -13,11 +13,14 @@ pub(crate) const BUNDLED_SYMBOLS: &str = "Noto Sans Symbols 2";
 pub(crate) const BUNDLED_MATH: &str = "Noto Sans Math";
 pub(crate) const BUNDLED_EMOJI: &str = "Noto Color Emoji";
 
-const FONT_FILES: [&[u8]; 12] = [
+pub const BUNDLED_SERIF_FILES: [&[u8]; 4] = [
     include_bytes!("../fonts/NotoSerif-Regular.ttf"),
     include_bytes!("../fonts/NotoSerif-Bold.ttf"),
     include_bytes!("../fonts/NotoSerif-Italic.ttf"),
     include_bytes!("../fonts/NotoSerif-BoldItalic.ttf"),
+];
+
+const OTHER_FONT_FILES: [&[u8]; 8] = [
     include_bytes!("../fonts/JetBrainsMono.ttf"),
     include_bytes!("../fonts/JetBrainsMono-Italic.ttf"),
     include_bytes!("../fonts/NotoSerifHebrew-Regular.ttf"),
@@ -45,7 +48,7 @@ impl Fonts {
             shared: false,
             system_fonts: sources == FontSources::BundledAndSystem,
         });
-        for file in FONT_FILES {
+        for file in BUNDLED_SERIF_FILES.into_iter().chain(OTHER_FONT_FILES) {
             collection.register_fonts(Blob::new(Arc::new(file)), None);
         }
         prefer(&mut collection, GenericFamily::Serif, BUNDLED_SERIF);

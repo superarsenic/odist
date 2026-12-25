@@ -13,7 +13,8 @@ use gpui::{
     App, AppContext, AsyncWindowContext, Context, Entity, EventEmitter, Focusable, SharedString,
     Subscription, Task, WeakEntity, Window,
 };
-use scribe_core::{EventRef, Id, PageSetup};
+use scribe_core::style::Styles;
+use scribe_core::{EventRef, Id, PageSetup, ResolvedStyles};
 use scribe_store::{
     DocumentStore, ProjectStore, RecoveredFile, StoreError, import_project, recover_working_copies,
     resolved_path, set_journals_aside,
@@ -1113,6 +1114,18 @@ impl Project {
 
     pub fn page_setup(&self) -> &PageSetup {
         &self.look.setup
+    }
+
+    pub fn styles(&self) -> &Styles {
+        self.look.written()
+    }
+
+    pub fn resolved_styles(&self) -> &ResolvedStyles {
+        &self.look.styles
+    }
+
+    pub fn font_families(&self) -> Vec<String> {
+        self.fonts.clone().families()
     }
 
     pub fn can_change_page_setup(&self) -> bool {

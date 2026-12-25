@@ -1,11 +1,12 @@
 use super::button::button;
 use super::commands::WindowCommand;
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
-use super::menu_bar::OpenMenu;
+use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
 use super::start_screen::{StartEvent, StartScreen};
 use super::status::status_bar;
+use super::toolbar::Toolbar;
 use super::word_count::WordCount;
 use crate::commands::Run;
 use crate::editor::{EditorCommand, EditorView, Notice, Zoom, ZoomStep};
@@ -67,6 +68,7 @@ pub struct MainWindow {
     is_start_wanted: bool,
     dialog: Option<Dialog>,
     pub(super) menu: Option<OpenMenu>,
+    pub(super) tools: Toolbar,
     problems: VecDeque<Problem>,
     watched: Option<Watched>,
     renaming: Option<Task<()>>,
@@ -114,6 +116,7 @@ impl MainWindow {
             is_start_wanted: false,
             dialog: None,
             menu: None,
+            tools: Toolbar::default(),
             problems: VecDeque::new(),
             watched: None,
             renaming: None,
@@ -138,18 +141,19 @@ impl MainWindow {
         self.is_finished
     }
 
-    fn is_start_shown(&self, cx: &App) -> bool {
+    pub(super) fn is_start_shown(&self, cx: &App) -> bool {
         let project = self.project.read(cx);
         self.is_start_wanted || (project.folder().is_none() && !project.is_busy())
     }
 
-    fn view(&self, cx: &App) -> Option<Entity<EditorView>> {
+    pub(super) fn view(&self, cx: &App) -> Option<Entity<EditorView>> {
         let chapter = self.project.read(cx).current()?;
         Some(chapter.read(cx).view().clone())
     }
 
     pub(super) fn settle_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
+        self.tools.close();
         let focus = if let Some(dialog) = &self.dialog {
             dialog.focus_handle(cx)
         } else if self.is_start_shown(cx) {
@@ -538,7 +542,12 @@ impl MainWindow {
                 }
                 cx.notify();
             }
-            WindowCommand::OpenMenus => self.open_menu(0, window, cx),
+            WindowCommand::OpenMenus => self.open_menu(MenuPlace::Bar(0), window, cx),
+            WindowCommand::Choose(contents) => self.open_tool(contents, window, cx),
+            WindowCommand::SwitchMoreTools => {
+                self.tools.switch_more();
+                cx.notify();
+            }
             WindowCommand::ZoomIn => self.step_zoom(ZoomStep::In, window, cx),
             WindowCommand::ZoomOut => self.step_zoom(ZoomStep::Out, window, cx),
             WindowCommand::ActualSize => self.choose_zoom(1.0, window, cx),
@@ -583,6 +592,7 @@ impl MainWindow {
             (WindowCommand::NewChapter, _) => project.folder().is_some(),
             (WindowCommand::Chapter(number), _) => number < chapters,
             (WindowCommand::OpenMenus, _) => self.is_shown(Switch::MenuBar, cx),
+            (WindowCommand::SwitchMoreTools, _) => self.tools.has_hidden_tools(),
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
             (_, Condition::HasPages) => {
@@ -663,10 +673,11 @@ impl MainWindow {
             Some(WindowCommand::ThemeOfSystem) => project
                 .settings()
                 .is_none_or(|settings| settings.light_or_dark() == LightOrDark::System),
+            Some(WindowCommand::SwitchMoreTools) => self.tools.shows_more(),
             Some(_) => false,
             None => EditorCommand::called(command.id)
                 .zip(self.view(cx))
-                .is_some_and(|(command, view)| view.read(cx).page().is_on(command)),
+                .is_some_and(|(command, view)| self.tools.formatting(view.read(cx)).is_on(command)),
         }
     }
 
@@ -725,7 +736,7 @@ fn run_in_project(
 
 impl CommandHost for MainWindow {
     fn key_focus(&self, window: &Window, cx: &App) -> Focus {
-        if self.dialog.is_some() || self.menu.is_some() {
+        if self.dialog.is_some() || self.menu.is_some() || self.tools.is_open() {
             Focus::Dialog
         } else if self.is_text_focused(window, cx) {
             Focus::Document
@@ -761,7 +772,8 @@ impl CommandHost for MainWindow {
 }
 
 impl Render for MainWindow {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tools = self.toolbar(window, cx);
         let theme = Theme::of(cx);
         let keys = cx.global::<Keys>().keymap.keys_of(SHOW_COMMANDS, false);
         let commands = div()
@@ -820,6 +832,7 @@ impl Render for MainWindow {
             .text_size(FONT_SIZE)
             .text_color(theme.text)
             .child(bar)
+            .children(tools)
             .child(content)
             .children(self.status(cx))
             .children(dialog)

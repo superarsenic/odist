@@ -1,4 +1,6 @@
 mod button;
+mod chooser;
+mod color_chooser;
 mod commands;
 mod dialogs;
 mod main_window;
@@ -7,6 +9,7 @@ mod palette;
 mod palette_entries;
 mod start_screen;
 mod status;
+mod toolbar;
 mod word_count;
 
 use crate::commands::bindings_in;
@@ -27,12 +30,14 @@ pub use main_window::MainWindow;
 
 const WIDTH: f32 = 1120.0;
 const HEIGHT: f32 = 800.0;
-const SMALLEST_WIDTH: f32 = 480.0;
+const SMALLEST_WIDTH: f32 = 640.0;
 const SMALLEST_HEIGHT: f32 = 320.0;
 
 pub fn bind_keys(cx: &mut App) -> Result<()> {
     let bindings = bindings_in(Place::Window, main_window::KEYS, cx)?;
     cx.bind_keys(bindings);
+    chooser::bind_keys(cx);
+    color_chooser::bind_keys(cx);
     dialogs::bind_keys(cx);
     palette::bind_keys(cx);
     start_screen::bind_keys(cx);

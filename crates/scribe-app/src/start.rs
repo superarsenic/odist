@@ -5,6 +5,7 @@ use crate::platform::{SystemClipboard, use_clipboard};
 use crate::theme::Theme;
 use crate::window;
 use gpui::{App, Application, Global, Result, Window};
+use scribe_text::BUNDLED_SERIF_FILES;
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::fmt::Display;
@@ -61,8 +62,9 @@ fn quit_once_running(cx: &App) {
 }
 
 pub fn prepare(cx: &mut App) -> Result<()> {
-    let files = FALLBACK_FONT_FILES.map(Cow::Borrowed);
-    cx.text_system().add_fonts(files.into())?;
+    let files = FALLBACK_FONT_FILES.into_iter().chain(BUNDLED_SERIF_FILES);
+    let files = files.map(Cow::Borrowed).collect();
+    cx.text_system().add_fonts(files)?;
     gpui_component::init(cx);
     Theme::chosen(None, cx).apply(cx);
     keys::prepare(cx);

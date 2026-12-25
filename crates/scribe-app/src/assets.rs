@@ -1,40 +1,50 @@
 use gpui::{AssetSource, Result, SharedString};
 use std::borrow::Cow;
 
-const FILES: [(&str, &[u8]); 9] = [
-    (
-        "icons/check.svg",
-        include_bytes!("../assets/icons/check.svg"),
-    ),
-    (
-        "icons/chevron-down.svg",
-        include_bytes!("../assets/icons/chevron-down.svg"),
-    ),
-    (
-        "icons/fit-width.svg",
-        include_bytes!("../assets/icons/fit-width.svg"),
-    ),
-    (
-        "icons/minus.svg",
-        include_bytes!("../assets/icons/minus.svg"),
-    ),
-    ("icons/plus.svg", include_bytes!("../assets/icons/plus.svg")),
-    (
-        "icons/window-close.svg",
-        include_bytes!("../assets/icons/window-close.svg"),
-    ),
-    (
-        "icons/window-maximize.svg",
-        include_bytes!("../assets/icons/window-maximize.svg"),
-    ),
-    (
-        "icons/window-minimize.svg",
-        include_bytes!("../assets/icons/window-minimize.svg"),
-    ),
-    (
-        "icons/window-restore.svg",
-        include_bytes!("../assets/icons/window-restore.svg"),
-    ),
+macro_rules! icons {
+    ($($name:literal),* $(,)?) => {
+        [$((
+            concat!("icons/", $name, ".svg"),
+            include_bytes!(concat!("../assets/icons/", $name, ".svg")).as_slice(),
+        )),*]
+    };
+}
+
+const FILES: [(&str, &[u8]); 34] = icons![
+    "align-center",
+    "align-end",
+    "align-justify",
+    "align-start",
+    "check",
+    "chevron-down",
+    "chevron-up",
+    "clear-format",
+    "fit-width",
+    "image",
+    "indent",
+    "list-bullet",
+    "list-number",
+    "list-task",
+    "minus",
+    "moon",
+    "note",
+    "outdent",
+    "page",
+    "page-break",
+    "plus",
+    "quote",
+    "redo",
+    "sidebar",
+    "sliders",
+    "strikethrough",
+    "sun",
+    "table",
+    "underline",
+    "undo",
+    "window-close",
+    "window-maximize",
+    "window-minimize",
+    "window-restore",
 ];
 
 pub struct Assets;
