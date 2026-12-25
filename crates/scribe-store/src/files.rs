@@ -208,7 +208,7 @@ pub(crate) fn copy(from: &Path, to: &Path) -> io::Result<Fingerprint> {
     Ok(copied)
 }
 
-pub(crate) fn write_durably(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub fn write_durably(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let draft = with_suffix(path, DRAFT_SUFFIX);
     write_and_sync(&draft, bytes)?;
     rename(&draft, path)
