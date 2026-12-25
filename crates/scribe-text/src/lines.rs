@@ -401,7 +401,7 @@ impl<'a> LineComposer<'a> {
             strikethrough: strikethrough_of(&segment.style, &metrics),
             glyphs: glyphs.into(),
             clusters: clusters.into(),
-            text: self.styled.typed_text(start, end),
+            text: self.styled.readable_text(start, end),
             edges: running_sums(&advances),
         }
     }

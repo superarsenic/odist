@@ -38,24 +38,28 @@ fn a_glyph_run_carries_font_bytes_text_and_clusters() {
 }
 
 #[test]
-fn capitals_made_of_small_letters_carry_the_typed_letters() {
+fn small_capitals_carry_the_typed_letters_and_all_capitals_those_on_the_page() {
     for (family, look) in [
         (BUNDLED_SERIF, Look::SMALL_CAPS),
         (BUNDLED_FIXED_WIDTH, Look::SMALL_CAPS),
-        (BUNDLED_FIXED_WIDTH, Look::ALL_CAPS),
         ("Noto Naskh Arabic", Look::SMALL_CAPS),
+        (BUNDLED_FIXED_WIDTH, Look::ALL_CAPS),
         (BUNDLED_SERIF, Look::ALL_CAPS),
+        (BUNDLED_SERIF, Look::ALL_CAPS | Look::SMALL_CAPS),
     ] {
         let style = LayoutStyle {
             family: family.into(),
             look,
             ..LayoutStyle::default()
         };
-        for typed in ["Small ı ß words", "Ünï ⱥb"] {
+        for (typed, capitals) in [("Small ı ß words", "SMALL I ß WORDS"), ("Ünï ⱥb", "ÜNÏ ȺB")]
+        {
             let paragraph = build(typed, &style, &[], None);
             let runs = paragraph.glyph_runs(0, Point::default(), colours);
             let text: String = runs.iter().map(|run| &*run.text).collect();
-            assert_eq!(text, typed, "{family} {look:?}");
+            let all_capitals = look.contains(Look::ALL_CAPS);
+            let expected = if all_capitals { capitals } else { typed };
+            assert_eq!(text, expected, "{family} {look:?}");
             for (run, laid_out) in runs.iter().zip(&paragraph.lines()[0].runs) {
                 let length = laid_out.end.0 - laid_out.start.0;
                 assert_eq!(run.text.chars().count(), length as usize);
