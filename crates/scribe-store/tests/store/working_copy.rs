@@ -7,6 +7,9 @@ use scribe_store::{
 };
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+const WAIT_FOR_A_LOCK: Duration = Duration::from_secs(10);
 
 pub struct Cloud {
     pub folder: Folder,
@@ -46,7 +49,7 @@ impl Cloud {
 
     fn copies(&self) -> Vec<PathBuf> {
         let mut files = files_in(&self.work());
-        files.retain(|file| file.file_name().unwrap() != "working-copies.lock");
+        files.retain(|file| file.extension().is_none_or(|end| end != "lock"));
         files
     }
 
@@ -59,11 +62,11 @@ impl Cloud {
         fs::copy(&other, self.chapter()).unwrap();
     }
 
-    fn crash(&self, store: DocumentStore) {
+    fn crash(&self, stores: impl IntoIterator<Item = DocumentStore>) {
         let saved = self.folder.file("saved");
         copy_folder(&self.work(), &saved.join("work"));
         copy_folder(&self.shared(), &saved.join("shared"));
-        drop(store);
+        stores.into_iter().for_each(drop);
         for (from, to) in [("work", self.work()), ("shared", self.shared())] {
             fs::remove_dir_all(&to).unwrap();
             copy_folder(&saved.join(from), &to);
@@ -244,7 +247,7 @@ fn changes_left_by_a_crash_reach_the_cloud_folder_at_the_next_start() {
         let cloud = Cloud::with(&plain(&["start"]));
         let mut store = cloud.open();
         append(&mut store, " unsent");
-        cloud.crash(store);
+        cloud.crash([store]);
         assert_eq!(text_in(&cloud.chapter()), "start");
         cloud
     };
@@ -313,6 +316,49 @@ fn changes_stay_on_this_computer_while_the_cloud_folder_is_missing() {
     assert_eq!(text_in(&cloud.chapter()), "start offline and more again");
 }
 
+fn held_lock(cloud: &Cloud, chapter: &str) -> fs::File {
+    let mut files = files_in(&cloud.work()).into_iter();
+    let origin = files.find(|file| {
+        let is_origin = file.extension().is_some_and(|end| end == "origin");
+        is_origin && fs::read_to_string(file).unwrap().contains(chapter)
+    });
+    let lock = origin.unwrap().with_extension("copy.lock");
+    let lock = fs::File::options().write(true).open(lock).unwrap();
+    lock.lock().unwrap();
+    lock
+}
+
+#[test]
+fn a_chapter_that_takes_long_holds_up_only_itself() {
+    let cloud = Cloud::with(&plain(&["slow"]));
+    let (quick, work) = (cloud.shared().join("Quick.scribe"), cloud.work());
+    let document = plain(&["quick"]);
+    let created = DocumentStore::create_through_copy(&quick, &work, &document, &[]);
+    let mut stores = [cloud.open(), created.unwrap()];
+    for store in &mut stores {
+        append(store, " unsent");
+    }
+    cloud.crash(stores);
+    let lock = held_lock(&cloud, "Chapter.scribe");
+
+    let start = Instant::now();
+    let recovered = recover_working_copies(&work).unwrap();
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0].original.file_name(), quick.file_name());
+    assert_eq!(text_in(&quick), "quick unsent");
+    let store = DocumentStore::open_through_copy(&quick, &work).unwrap();
+    store.close().unwrap();
+    assert!(start.elapsed() < WAIT_FOR_A_LOCK, "{:?}", start.elapsed());
+
+    let opened = DocumentStore::open_through_copy(&cloud.chapter(), &work);
+    assert_eq!(opened.err(), Some(StoreError::InUse));
+    assert_eq!(text_in(&cloud.chapter()), "slow");
+    drop(lock);
+    let recovered = recover_working_copies(&work).unwrap();
+    assert!(recovered[0].outcome.as_ref().unwrap().is_written);
+    assert_eq!(text_in(&cloud.chapter()), "slow unsent");
+}
+
 #[test]
 fn a_document_in_a_cloud_folder_can_be_open_only_once() {
     let cloud = Cloud::with(&plain(&["start"]));
@@ -372,7 +418,7 @@ fn a_damaged_working_copy_is_kept_and_the_document_still_opens() {
     let cloud = Cloud::with(&plain(&["start"]));
     let mut store = cloud.open();
     append(&mut store, " unsent");
-    cloud.crash(store);
+    cloud.crash([store]);
     for file in cloud.copies() {
         if file.extension().is_some_and(|kind| kind != "origin") {
             fs::write(file, "damaged".repeat(2_000)).unwrap();
@@ -391,7 +437,7 @@ fn a_copy_without_its_origin_is_reported() {
     let cloud = Cloud::with(&plain(&["start"]));
     let mut store = cloud.open();
     append(&mut store, " unsent");
-    cloud.crash(store);
+    cloud.crash([store]);
     let copies = cloud.copies();
     let origin = copies
         .iter()
@@ -454,7 +500,7 @@ proptest! {
                     store = cloud.open();
                 }
                 2 => {
-                    cloud.crash(store);
+                    cloud.crash([store]);
                     store = cloud.open();
                 }
                 _ => {

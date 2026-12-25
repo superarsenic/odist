@@ -6,7 +6,6 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-const OF_WORKING_COPIES: &str = "working-copies.lock";
 const TURN_SUFFIX: &str = ".turn";
 const LONGEST_WAIT: Duration = Duration::from_secs(10);
 const PAUSE: Duration = Duration::from_millis(20);
@@ -87,8 +86,12 @@ impl Drop for Turn<'_> {
 }
 
 impl WorkFolderLock {
-    pub(crate) fn take(folder: &Path) -> Result<Self, StoreError> {
-        Self::named(folder, OF_WORKING_COPIES)
+    pub(crate) fn if_free(folder: &Path, name: &str) -> Result<Option<Self>, StoreError> {
+        fs::create_dir_all(folder)?;
+        let file = to_lock().open(folder.join(name))?;
+        let turn = Turn::new(folder, name)?;
+        let is_taken = turn.has_come()? && try_lock(&file)?;
+        Ok(is_taken.then_some(Self { _file: file }))
     }
 
     pub(crate) fn named(folder: &Path, name: &str) -> Result<Self, StoreError> {
@@ -155,6 +158,23 @@ mod tests {
             overtaken.iter().all(|turns| *turns <= most),
             "{overtaken:?}"
         );
+    }
+
+    #[test]
+    fn a_taken_lock_is_not_waited_for_if_only_a_free_one_is_wanted() {
+        let folder = Folder::new();
+        let held = WorkFolderLock::if_free(&folder.0, NAME).unwrap();
+        assert!(held.is_some());
+        let start = Instant::now();
+        let refused = WorkFolderLock::if_free(&folder.0, NAME).unwrap();
+        assert!(refused.is_none() && start.elapsed() < LONGEST_WAIT / 2);
+        assert!(
+            WorkFolderLock::if_free(&folder.0, "b.lock")
+                .unwrap()
+                .is_some()
+        );
+        drop(held);
+        assert!(WorkFolderLock::if_free(&folder.0, NAME).unwrap().is_some());
     }
 
     #[test]

@@ -3,7 +3,6 @@ use crate::loading::load;
 use crate::saved_rows::ChangedRows;
 use crate::saved_rows::SavedRows;
 use crate::saving::{Changes, write_assets};
-use crate::work_folder_lock::WorkFolderLock;
 use crate::working_copy::{Leftover, Outgoing, Publication, Sent, WorkingCopy};
 use crate::{StoreError, log};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -115,8 +114,9 @@ impl DocumentStore {
         document: &Document,
         assets: &[Asset],
     ) -> Result<Self, StoreError> {
-        let _lock = WorkFolderLock::take(work_folder)?;
-        let mut copy = WorkingCopy::for_new(path, work_folder)?;
+        let copy = WorkingCopy::of(path, work_folder)?;
+        let _lock = copy.lock()?;
+        let mut copy = copy.for_new()?;
         let created = Self::create(copy.file(), document, assets).and_then(|mut store| {
             copy.publish(store.database_mut()?)?;
             Ok(store)
@@ -134,8 +134,9 @@ impl DocumentStore {
     }
 
     pub fn open_through_copy(path: &Path, work_folder: &Path) -> Result<Self, StoreError> {
-        let _lock = WorkFolderLock::take(work_folder)?;
-        let (mut copy, leftover) = WorkingCopy::prepare(path, work_folder)?;
+        let copy = WorkingCopy::of(path, work_folder)?;
+        let _lock = copy.lock()?;
+        let (mut copy, leftover) = copy.prepare()?;
         let opened = Self::open(copy.file()).and_then(|store| {
             copy.opened(store.database()?)?;
             Ok(store)
@@ -360,9 +361,9 @@ impl DocumentStore {
         let Some(copy) = self.copy.take() else {
             return database.close().and(published);
         };
-        let lock = copy.file().parent().map(WorkFolderLock::take);
+        let lock = copy.lock();
         let closed = database.close();
-        if matches!(lock, Some(Ok(_))) && closed.is_ok() && published.is_ok() {
+        if lock.is_ok() && closed.is_ok() && published.is_ok() {
             copy.remove().ok();
         }
         published

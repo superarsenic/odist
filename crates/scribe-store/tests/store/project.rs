@@ -13,6 +13,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 const KIND: SettingsKind = SettingsKind::Project;
+const LONGEST_CLOSING: Duration = Duration::from_secs(16);
 const PATIENCE: Duration = Duration::from_secs(20);
 const SHARED_BY_CHILD: &str = "SCRIBE_PROJECT_FOLDER";
 const NAME_OF_CHILD: &str = "SCRIBE_PROJECT_CHILD";
@@ -256,7 +257,10 @@ fn a_window_that_closes_while_the_lock_is_held_loses_no_change() {
     let store = project.store();
     let lock = held_lock(&project);
     store.set("page", json!("A5"));
+    wait_for(|| project.pending() == 1);
+    let start = Instant::now();
     assert_eq!(store.close(), Err(StoreError::InUse));
+    assert!(start.elapsed() < LONGEST_CLOSING);
     assert_eq!(project.pending(), 1);
     drop(lock);
     assert_eq!(project.open().settings()["page"], json!("A5"));

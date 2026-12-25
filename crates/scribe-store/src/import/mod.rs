@@ -1,6 +1,7 @@
 mod element;
 #[cfg(test)]
 mod faults;
+mod former_copies;
 mod former_file;
 mod journal;
 mod left_out;
@@ -12,14 +13,17 @@ mod reading;
 mod row;
 mod settings;
 mod tree;
+mod versions;
 
 pub use left_out::LeftOut;
 pub use project::{ImportedProject, import_project};
 
 use crate::claim::Claim;
 use crate::document_store::{DocumentStore, NewFile};
-use crate::files::if_present;
+use crate::files::{free_name_of_kind, if_present};
+use crate::working_copy::{CONFLICT, resolved_path};
 use crate::{Asset, StoreError};
+use former_copies::FormerCopies;
 use former_file::FormerFile;
 use reading::{FormerDocument, read_document};
 use scribe_core::{Document, Id};
@@ -27,6 +31,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use versions::{Version, Versions, versions_of};
 
 const FOLDER_PREFIX: &str = "import-";
 const LONGEST_IMPORT: Duration = Duration::from_secs(86_400);
@@ -104,21 +109,79 @@ pub fn read_former_document(path: &Path, work_folder: &Path) -> Result<FormerImp
     })
 }
 
-pub fn import_document(
-    from: &Path,
-    to: &Path,
-    work_folder: &Path,
-) -> Result<Vec<LeftOut>, StoreError> {
-    if if_present(to.metadata())?.is_some_and(|file| file.len() > 0) {
-        return Err(StoreError::AlreadyExists);
-    }
-    let (former, left_out) = read(from, work_folder)?;
+#[derive(Debug, PartialEq, Eq)]
+pub struct LaterText {
+    pub chapter: PathBuf,
+    pub older_versions: Vec<(PathBuf, Vec<LeftOut>)>,
+    pub original_problem: Option<StoreError>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct ImportedDocument {
+    pub left_out: Vec<LeftOut>,
+    pub later_text: Option<LaterText>,
+    pub copy_problems: Vec<StoreError>,
+    pub unknown_copies: Vec<PathBuf>,
+}
+
+fn write(former: &FormerDocument, document: &Document, to: &Path) -> Result<(), StoreError> {
     let file = NewFile {
-        document: &former.document,
+        document,
         created_ms: former.created_ms,
         assets: &former.assets,
         settings: &former.settings,
     };
     DocumentStore::create_with(to, &file)?.close()?;
-    Ok(left_out)
+    Ok(())
+}
+
+fn write_older(version: &Version, beside: &Path) -> Result<PathBuf, StoreError> {
+    let to = free_name_of_kind(beside, CONFLICT);
+    let document = version.former.document.with_id(Id::generate());
+    write(&version.former, &document, &to)?;
+    Ok(to)
+}
+
+fn write_versions(versions: &Versions, to: &Path) -> Result<Vec<PathBuf>, StoreError> {
+    let mut written = Vec::new();
+    let older = versions.older.iter().try_for_each(|version| {
+        written.push(write_older(version, to)?);
+        Ok(())
+    });
+    let newest = &versions.newest.former;
+    match older.and_then(|()| write(newest, &newest.document, to)) {
+        Ok(()) => Ok(written),
+        Err(error) => {
+            for file in written {
+                fs::remove_file(file).ok();
+            }
+            Err(error)
+        }
+    }
+}
+
+pub fn import_document(
+    from: &Path,
+    to: &Path,
+    work_folder: &Path,
+    former_copies: Option<&Path>,
+) -> Result<ImportedDocument, StoreError> {
+    if if_present(to.metadata())?.is_some_and(|file| file.len() > 0) {
+        return Err(StoreError::AlreadyExists);
+    }
+    let copies = FormerCopies::read(former_copies)?;
+    let mut versions = versions_of(&resolved_path(from)?, work_folder, &copies)?;
+    let written = write_versions(&versions, to)?;
+    let older = versions.older.into_iter().map(|version| version.left_out);
+    let later_text = versions.is_from_copy.then(|| LaterText {
+        chapter: to.to_owned(),
+        older_versions: written.into_iter().zip(older).collect(),
+        original_problem: versions.original_problem.take(),
+    });
+    Ok(ImportedDocument {
+        left_out: versions.newest.left_out,
+        later_text,
+        copy_problems: versions.copy_problems,
+        unknown_copies: copies.unknown,
+    })
 }
