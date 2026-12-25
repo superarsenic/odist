@@ -1,6 +1,7 @@
 use crate::assets::Assets;
 use crate::borders;
 use crate::keys;
+use crate::platform::{SystemClipboard, use_clipboard};
 use crate::theme::{PALETTES, Theme};
 use gpui::{App, Application, Result, Window};
 use std::borrow::Cow;
@@ -14,7 +15,10 @@ const FALLBACK_FONT_FILES: [&[u8]; 2] = [
 
 pub fn run(application: Application, open: impl FnOnce(&mut App) + 'static) {
     application.with_assets(Assets).run(|cx| match prepare(cx) {
-        Ok(()) => open(cx),
+        Ok(()) => {
+            use_clipboard(SystemClipboard, cx);
+            open(cx);
+        }
         Err(error) => {
             eprintln!("scribe could not start: {error}");
             cx.quit();

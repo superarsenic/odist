@@ -5708,6 +5708,7 @@ dependencies = [
  "gpui_platform",
  "scribe-commands",
  "scribe-core",
+ "scribe-interchange",
  "scribe-layout",
  "scribe-render",
  "scribe-scene",
