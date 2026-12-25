@@ -88,6 +88,7 @@ pub struct MainWindow {
     renaming: Option<Task<()>>,
     empty_buttons: [FocusHandle; 2],
     is_finished: bool,
+    _watching_keys: Task<()>,
     keyboard: Option<Entity<Keyboard<Self>>>,
     _changes: [Subscription; 7],
 }
@@ -95,6 +96,7 @@ pub struct MainWindow {
 impl MainWindow {
     pub fn new(project: Entity<Project>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let start = cx.new(|cx| StartScreen::new(window, cx));
+        let watching_keys = Self::watch_keys(&project, window, cx);
         let words = cx.new(|_| WordCount::default());
         let changes = [
             cx.observe_in(&project, window, |main, _, window, cx| {
@@ -145,6 +147,7 @@ impl MainWindow {
             renaming: None,
             empty_buttons: [cx.focus_handle(), cx.focus_handle()],
             is_finished: false,
+            _watching_keys: watching_keys,
             keyboard: None,
             _changes: changes,
         }
@@ -280,8 +283,7 @@ impl MainWindow {
     fn hear_project(&mut self, event: &ProjectEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             ProjectEvent::Problem(problem) => {
-                self.problems.push_back(problem.clone());
-                self.show_next_problem(window, cx);
+                self.tell_problem(problem.clone(), window, cx);
             }
             ProjectEvent::Message(text) => {
                 self.messages
@@ -344,6 +346,16 @@ impl MainWindow {
             ZoomStep::Out => smaller_zoom(zoom),
         };
         self.choose_zoom(next, window, cx);
+    }
+
+    pub(super) fn tell_problem(
+        &mut self,
+        problem: Problem,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.problems.push_back(problem);
+        self.show_next_problem(window, cx);
     }
 
     fn show_next_problem(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -595,6 +607,7 @@ impl MainWindow {
             WindowCommand::ShowHeadings => self.show_palette(HEADINGS, window, cx),
             WindowCommand::ShowChapters => self.show_palette(CHAPTERS, window, cx),
             WindowCommand::ShowStart => self.show_start(window, cx),
+            WindowCommand::EditKeys => self.edit_keys(window, cx),
             WindowCommand::CreateProject => {
                 self.show_start(window, cx);
                 self.start

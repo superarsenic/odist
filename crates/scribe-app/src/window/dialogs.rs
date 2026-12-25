@@ -70,6 +70,7 @@ impl Render for ProblemDialog {
             .child(
                 div()
                     .id("problem-text")
+                    .debug_selector(|| "problem-text".into())
                     .max_h(px(320.0))
                     .overflow_y_scroll()
                     .flex()

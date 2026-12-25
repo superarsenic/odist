@@ -286,6 +286,10 @@ impl Project {
         .detach();
     }
 
+    pub fn data_folder(&self) -> PathBuf {
+        self.computer.folders.data()
+    }
+
     pub fn settings(&self) -> Option<&ComputerSettings> {
         self.settings.as_deref()
     }

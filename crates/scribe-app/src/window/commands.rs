@@ -8,6 +8,7 @@ pub enum WindowCommand {
     ShowHeadings,
     ShowChapters,
     ShowStart,
+    EditKeys,
     CreateProject,
     OpenFolder,
     OpenSample,
@@ -47,12 +48,13 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 66] = [
+const COMMANDS: [(&str, WindowCommand); 67] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
     ("app.quit", WindowCommand::Quit),
     ("app.welcome", WindowCommand::ShowStart),
+    ("app.keyBindings", WindowCommand::EditKeys),
     ("workspace.switchProject", WindowCommand::ShowStart),
     ("workspace.createProject", WindowCommand::CreateProject),
     ("workspace.openFolder", WindowCommand::OpenFolder),

@@ -1,7 +1,9 @@
+mod file;
 mod keyboard;
 mod places;
 mod press;
 
+pub use file::{KeyFile, NewKeys, TIME_BETWEEN_LOOKS};
 pub use keyboard::{CommandHost, Keyboard};
 pub use places::KeyPlaces;
 pub use press::key_press;

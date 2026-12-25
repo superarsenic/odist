@@ -2,6 +2,7 @@
 
 mod crash;
 mod gutter;
+mod key_file;
 mod menus;
 mod older_project;
 mod page_setup;

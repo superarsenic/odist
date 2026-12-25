@@ -100,11 +100,15 @@ impl MainWindow {
     pub(super) fn restart_vim(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.vim.message.clear();
         if self.has_vim(cx) {
-            let leader = cx.global::<Keys>().keymap.leader.clone();
-            self.vim.engine.set_leader(leader);
+            self.use_leader(cx);
             self.with_vim(window, cx, |engine, host| engine.reset(host));
         }
         self.show_vim(cx);
+    }
+
+    pub(super) fn use_leader(&mut self, cx: &gpui::App) {
+        let leader = cx.global::<Keys>().keymap.leader.clone();
+        self.vim.engine.set_leader(leader);
     }
 
     pub(super) fn show_vim(&self, cx: &mut Context<Self>) {
