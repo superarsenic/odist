@@ -10,6 +10,7 @@ const FORMAT_NAME: &str = "\"scribe-project\"";
 const FORMAT: &str = "format";
 const VERSION: &str = "version";
 const SETTINGS: &str = "settings";
+const BYTE_ORDER_MARK: &[u8] = b"\xef\xbb\xbf";
 const SQLITE_START: &[u8] = b"SQLite format 3\0";
 const SQLITE_VERSION_AT: usize = 60;
 const SQLITE_APPLICATION_AT: usize = 68;
@@ -71,7 +72,8 @@ impl ProjectText {
             let version = number_at(bytes, SQLITE_VERSION_AT).filter(|_| is_ours);
             return Err(version.map_or(StoreError::NotAScribeFile, StoreError::OlderFormat));
         }
-        let mut members: RawMembers = serde_json::from_slice(bytes)?;
+        let text = bytes.strip_prefix(BYTE_ORDER_MARK).unwrap_or(bytes);
+        let mut members: RawMembers = serde_json::from_slice(text)?;
         let format = members.remove(FORMAT);
         if format.is_none_or(|format| format.get() != FORMAT_NAME) {
             return Err(StoreError::NotAScribeFile);
@@ -178,6 +180,15 @@ mod tests {
         assert_eq!(again.settings(), settings);
         let empty = ProjectText::default().to_bytes().unwrap();
         assert_eq!(ProjectText::parse(&empty).unwrap(), ProjectText::default());
+    }
+
+    #[test]
+    fn a_byte_order_mark_is_accepted_and_not_written() {
+        let marked = format!("\u{feff}{TEXT}");
+        let text = ProjectText::parse(marked.as_bytes()).unwrap();
+        assert_eq!(text.to_bytes().unwrap(), TEXT.as_bytes());
+        let twice = format!("\u{feff}{marked}");
+        assert!(ProjectText::parse(twice.as_bytes()).is_err());
     }
 
     #[test]
