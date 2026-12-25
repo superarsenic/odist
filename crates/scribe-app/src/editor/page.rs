@@ -234,6 +234,25 @@ impl Page {
         }
     }
 
+    pub fn is_on(&self, command: EditorCommand) -> bool {
+        let Some(node) = self.document().node(self.selection.caret.node) else {
+            return false;
+        };
+        let named = |color: Option<NamedColor>| color.map(ColorChoice::Named);
+        match command {
+            EditorCommand::Toggle(look) => self.look().contains(look),
+            EditorCommand::Color(color) => self.marks().color == named(color),
+            EditorCommand::Highlight(color) => self.marks().highlight == named(color),
+            EditorCommand::Align(alignment) => {
+                self.styles.paragraph_of(node).alignment == alignment
+            }
+            EditorCommand::KeepWithNext => self.styles.paragraph_of(node).keep_with_next,
+            EditorCommand::Columns(columns) => node.columns() == columns,
+            EditorCommand::ApplyStyle(style) => node.style == style,
+            _ => false,
+        }
+    }
+
     pub fn run(&mut self, command: EditorCommand) -> Result<(), Refusal> {
         if self.composed_text().is_some() {
             return Ok(());

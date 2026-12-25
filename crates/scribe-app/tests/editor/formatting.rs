@@ -1,6 +1,6 @@
 use crate::desk::Desk;
 use gpui::TestAppContext;
-use scribe_app::editor::Page;
+use scribe_app::editor::{EditorCommand, Page};
 use scribe_commands::Condition;
 use scribe_core::{
     Alignment, ColorChoice, Look, Marks, NamedColor, Node, StyleRef, Text, attribute,
@@ -262,4 +262,29 @@ fn paragraphs_choose_their_columns_and_stay_with_the_next_one(cx: &mut TestAppCo
     assert_eq!(own(&mut desk), Some(json!(true)));
     desk.run("editor.paragraph.keepWithNext");
     assert_eq!(own(&mut desk), None);
+}
+
+#[gpui::test]
+fn what_is_switched_on_at_the_caret_is_known(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(&["one", "two"], cx);
+    let is_on = |desk: &mut Desk, id: &str| {
+        let command = EditorCommand::called(id).unwrap();
+        desk.page(|page| page.is_on(command))
+    };
+    for id in [
+        "editor.format.bold",
+        "editor.format.color.red",
+        "editor.format.highlight.blue",
+        "editor.align.center",
+        "editor.paragraph.keepWithNext",
+        "editor.columns.2",
+        "editor.style.apply.quote",
+    ] {
+        desk.select((0, 0), (0, 3));
+        assert!(!is_on(&mut desk, id), "{id}");
+        desk.run(id);
+        assert!(is_on(&mut desk, id), "{id}");
+        desk.put_caret(1, 0);
+        assert!(!is_on(&mut desk, id), "{id}");
+    }
 }

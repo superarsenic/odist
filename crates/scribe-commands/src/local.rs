@@ -38,6 +38,9 @@ pub const LOCAL_COMMANDS: &[LocalCommand] = local_commands! {
     Window, Document, HasChapter {
         "document.saveCopy", "Save a copy…", [];
     }
+    Window, View, Always {
+        "view.menuBar.focus", "Open the menus", ["F10"];
+    }
     Text, Navigation, HasChapter {
         "editor.move.left", "Move left", ["Left"];
         "editor.move.right", "Move right", ["Right"];

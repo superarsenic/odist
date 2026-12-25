@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use scribe_core::Id;
 use scribe_pdf::{
     Cancel, Details, Document, ExportError, Exported, Filled, Page, PageSize, PdfError, Progress,
     export,
@@ -8,7 +9,6 @@ use scribe_pdf::{
 use scribe_scene::{Frame, Rectangle};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
 
 const OLD: &[u8] = b"the old file";
 
@@ -16,9 +16,7 @@ struct Folder(PathBuf);
 
 impl Folder {
     fn new() -> Self {
-        static NEXT: AtomicU32 = AtomicU32::new(0);
-        let number = NEXT.fetch_add(1, Ordering::Relaxed);
-        let name = format!("scribe-pdf-export-{}-{number}", std::process::id());
+        let name = format!("scribe-pdf-export-{}", Id::generate());
         let path = std::env::temp_dir().join(name);
         fs::create_dir(&path).unwrap();
         Self(path)

@@ -67,7 +67,7 @@ pub fn prepare(cx: &mut App) -> Result<()> {
     Theme::chosen(None, cx).apply(cx);
     keys::prepare(cx);
     borders::bind_keys(cx)?;
-    window::bind_keys(cx);
+    window::bind_keys(cx)?;
     Ok(())
 }
 

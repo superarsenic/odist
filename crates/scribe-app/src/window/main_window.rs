@@ -1,12 +1,14 @@
 use super::button::button;
 use super::commands::WindowCommand;
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
+use super::menu_bar::OpenMenu;
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
 use super::start_screen::{StartEvent, StartScreen};
 use super::status::status_bar;
 use super::word_count::WordCount;
-use crate::editor::{EditorView, Notice, Zoom, ZoomStep};
+use crate::commands::Run;
+use crate::editor::{EditorCommand, EditorView, Notice, Zoom, ZoomStep};
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
@@ -27,6 +29,7 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 
 pub const NAME: &str = "scribe";
+pub const KEYS: &str = "MainWindow";
 const SHOW_COMMANDS: &str = "palette.commands";
 const BETWEEN_TITLES: &str = " — ";
 
@@ -63,6 +66,7 @@ pub struct MainWindow {
     start: Entity<StartScreen>,
     is_start_wanted: bool,
     dialog: Option<Dialog>,
+    pub(super) menu: Option<OpenMenu>,
     problems: VecDeque<Problem>,
     watched: Option<Watched>,
     renaming: Option<Task<()>>,
@@ -109,6 +113,7 @@ impl MainWindow {
             start,
             is_start_wanted: false,
             dialog: None,
+            menu: None,
             problems: VecDeque::new(),
             watched: None,
             renaming: None,
@@ -143,7 +148,8 @@ impl MainWindow {
         Some(chapter.read(cx).view().clone())
     }
 
-    fn settle_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn settle_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = None;
         let focus = if let Some(dialog) = &self.dialog {
             dialog.focus_handle(cx)
         } else if self.is_start_shown(cx) {
@@ -526,12 +532,13 @@ impl MainWindow {
                 );
             }
             WindowCommand::ThemeOfSystem => self.choose_theme(LightOrDark::System, cx),
-            WindowCommand::SwitchStatusBar => {
+            WindowCommand::Turn(switch) => {
                 if let Some(settings) = self.project.read(cx).settings() {
-                    settings.turn(Switch::StatusBar, !settings.is_on(Switch::StatusBar));
+                    settings.turn(switch, !settings.is_on(switch));
                 }
                 cx.notify();
             }
+            WindowCommand::OpenMenus => self.open_menu(0, window, cx),
             WindowCommand::ZoomIn => self.step_zoom(ZoomStep::In, window, cx),
             WindowCommand::ZoomOut => self.step_zoom(ZoomStep::Out, window, cx),
             WindowCommand::ActualSize => self.choose_zoom(1.0, window, cx),
@@ -575,6 +582,7 @@ impl MainWindow {
             }
             (WindowCommand::NewChapter, _) => project.folder().is_some(),
             (WindowCommand::Chapter(number), _) => number < chapters,
+            (WindowCommand::OpenMenus, _) => self.is_shown(Switch::MenuBar, cx),
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
             (_, Condition::HasPages) => {
@@ -639,11 +647,39 @@ impl MainWindow {
         }
     }
 
+    fn is_shown(&self, switch: Switch, cx: &App) -> bool {
+        let settings = self.project.read(cx).settings();
+        settings.is_none_or(|settings| settings.is_on(switch))
+    }
+
+    pub(super) fn is_on(&self, command: &Command, cx: &App) -> bool {
+        let project = self.project.read(cx);
+        let setup = project.page_setup();
+        match WindowCommand::called(command.id) {
+            Some(WindowCommand::Turn(switch)) => self.is_shown(switch, cx),
+            Some(WindowCommand::SwitchPageless) => setup.pageless,
+            Some(WindowCommand::SwitchFootnotes) => setup.note_place == NotePlace::FootOfPage,
+            Some(WindowCommand::SwitchTheme) => Theme::of(cx).is_dark,
+            Some(WindowCommand::ThemeOfSystem) => project
+                .settings()
+                .is_none_or(|settings| settings.light_or_dark() == LightOrDark::System),
+            Some(_) => false,
+            None => EditorCommand::called(command.id)
+                .zip(self.view(cx))
+                .is_some_and(|(command, view)| view.read(cx).page().is_on(command)),
+        }
+    }
+
+    fn run_asked(&mut self, asked: &Run, window: &mut Window, cx: &mut Context<Self>) {
+        let command = LocalCommand::find(&asked.command);
+        if let Some(command) = command.filter(|command| self.can_run(command, cx)) {
+            self.run_command(command, window, cx);
+        }
+    }
+
     fn status(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let project = self.project.read(cx);
-        let is_wanted = project
-            .settings()
-            .is_none_or(|settings| settings.is_on(Switch::StatusBar));
+        let is_wanted = self.is_shown(Switch::StatusBar, cx);
         let chapter = project.current().filter(|_| is_wanted)?.clone();
         let words = self.words.read(cx).text();
         (!self.is_start_shown(cx)).then(|| status_bar(&chapter, words, cx).into_any_element())
@@ -689,7 +725,7 @@ fn run_in_project(
 
 impl CommandHost for MainWindow {
     fn key_focus(&self, window: &Window, cx: &App) -> Focus {
-        if self.dialog.is_some() {
+        if self.dialog.is_some() || self.menu.is_some() {
             Focus::Dialog
         } else if self.is_text_focused(window, cx) {
             Focus::Document
@@ -745,10 +781,14 @@ impl Render for MainWindow {
             .child(format!("Commands  {keys}"))
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(cx.listener(|main, _, window, cx| main.show_palette(COMMANDS, window, cx)));
+        let menus = self
+            .is_shown(Switch::MenuBar, cx)
+            .then(|| self.menu_titles(cx));
         let bar = TitleBar::new()
             .on_close_window(cx.listener(|main, _, window, cx| {
                 main.may_close(window, cx);
             }))
+            .children(menus)
             .child(div().flex_1().min_w_0().truncate().child(self.title(cx)))
             .child(commands);
         let dialog = self.dialog.as_ref().map(|dialog| match &dialog.question {
@@ -770,6 +810,8 @@ impl Render for MainWindow {
             .child(messages);
         div()
             .id("window")
+            .key_context(KEYS)
+            .on_action(cx.listener(Self::run_asked))
             .relative()
             .size_full()
             .flex()

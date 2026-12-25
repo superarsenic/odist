@@ -2,12 +2,14 @@ mod button;
 mod commands;
 mod dialogs;
 mod main_window;
+mod menu_bar;
 mod palette;
 mod palette_entries;
 mod start_screen;
 mod status;
 mod word_count;
 
+use crate::commands::bindings_in;
 use crate::files::{Computer, Project};
 use crate::start::after_first_frame;
 use gpui::{
@@ -16,6 +18,7 @@ use gpui::{
 };
 use gpui_component::{Root, TitleBar};
 use main_window::NAME;
+use scribe_commands::Place;
 use scribe_text::Fonts;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -27,10 +30,13 @@ const HEIGHT: f32 = 800.0;
 const SMALLEST_WIDTH: f32 = 480.0;
 const SMALLEST_HEIGHT: f32 = 320.0;
 
-pub fn bind_keys(cx: &mut App) {
+pub fn bind_keys(cx: &mut App) -> Result<()> {
+    let bindings = bindings_in(Place::Window, main_window::KEYS, cx)?;
+    cx.bind_keys(bindings);
     dialogs::bind_keys(cx);
     palette::bind_keys(cx);
     start_screen::bind_keys(cx);
+    Ok(())
 }
 
 fn options(cx: &App) -> WindowOptions {

@@ -1,3 +1,5 @@
+use scribe_workspace::Switch;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WindowCommand {
     Quit,
@@ -19,7 +21,8 @@ pub enum WindowCommand {
     SaveCopy,
     SwitchTheme,
     ThemeOfSystem,
-    SwitchStatusBar,
+    Turn(Switch),
+    OpenMenus,
     SwitchPageless,
     SwitchFootnotes,
     ResetPageSetup,
@@ -32,7 +35,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 38] = [
+const COMMANDS: [(&str, WindowCommand); 40] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -60,7 +63,12 @@ const COMMANDS: [(&str, WindowCommand); 38] = [
     ("document.saveCopy", WindowCommand::SaveCopy),
     ("view.theme.toggle", WindowCommand::SwitchTheme),
     ("view.theme.system", WindowCommand::ThemeOfSystem),
-    ("view.statusBar.toggle", WindowCommand::SwitchStatusBar),
+    (
+        "view.statusBar.toggle",
+        WindowCommand::Turn(Switch::StatusBar),
+    ),
+    ("view.menuBar.toggle", WindowCommand::Turn(Switch::MenuBar)),
+    ("view.menuBar.focus", WindowCommand::OpenMenus),
     ("view.pageless.toggle", WindowCommand::SwitchPageless),
     (
         "view.footnotesOnPages.toggle",
