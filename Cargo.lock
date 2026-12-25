@@ -5847,7 +5847,15 @@ name = "scribe-workspace"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "scribe-core",
+ "scribe-interchange",
+ "scribe-layout",
+ "scribe-pdf",
+ "scribe-scene",
+ "scribe-store",
+ "scribe-text",
  "serde_json",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
