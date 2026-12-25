@@ -1,6 +1,7 @@
 use crate::desk::Desk;
 use gpui::TestAppContext;
 use scribe_app::editor::Page;
+use scribe_commands::Condition;
 use scribe_core::{Look, StyleRef};
 
 const PLAIN: Look = Look::BOLD.without(Look::BOLD);
@@ -61,7 +62,7 @@ fn a_look_chosen_without_a_selection_is_for_what_is_typed_next(cx: &mut TestAppC
     desk.press("end ctrl-b ctrl-i");
     let both = Look::BOLD.with(Look::ITALIC);
     assert_eq!(desk.page(Page::look), both);
-    assert!(!desk.page(|page| page.document().plain_text().is_empty()));
+    assert!(!desk.page(|page| page.meets(Condition::CanUndo)));
     desk.press("c d ctrl-b ctrl-i e");
     assert_eq!(desk.looks(0), [(2, PLAIN), (2, both), (1, PLAIN)]);
 }
