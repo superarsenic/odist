@@ -5848,11 +5848,13 @@ version = "0.1.0"
 dependencies = [
  "image",
  "proptest",
+ "scribe-commands",
  "scribe-core",
  "scribe-interchange",
  "scribe-layout",
  "scribe-pdf",
  "scribe-scene",
+ "scribe-search",
  "scribe-store",
  "scribe-text",
  "serde_json",

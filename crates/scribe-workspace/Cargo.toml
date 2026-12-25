@@ -22,3 +22,5 @@ thiserror.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+scribe-commands.workspace = true
+scribe-search.workspace = true

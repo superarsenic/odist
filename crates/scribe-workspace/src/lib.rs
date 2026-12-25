@@ -11,6 +11,7 @@ mod pdf_export;
 mod pictures;
 mod project_path;
 mod project_place;
+mod sample_project;
 
 pub use chapters::chapters_in;
 pub use contents::{ChapterContents, MissingPicture};
@@ -28,3 +29,4 @@ pub use pdf_export::{PdfExport, PdfExportError, PdfLook, WrittenPdf, export_pdf}
 pub use pictures::decoded;
 pub use project_path::ProjectPath;
 pub use project_place::ProjectPlace;
+pub use sample_project::{SampleError, SampleProject, write_sample_project};

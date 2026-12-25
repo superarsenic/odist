@@ -1,0 +1,152 @@
+use crate::ProjectPath;
+use scribe_core::{Id, StyleSheet, style::Styles};
+use scribe_interchange::{Asset, Import, ImportError, from_json};
+use scribe_store::{DocumentStore, ProjectFile, Settings, StoreError};
+use serde_json::Value;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+use thiserror::Error;
+
+const NAME: &str = "Sample project";
+const PROJECT_FILE: &str = "project.scribe-project";
+const STYLES: &str = "styles";
+const LANGUAGE: &str = "language";
+const SAMPLE_LANGUAGE: &str = "en";
+const WORK_FOLDER: &str = ".work";
+const NUMBERS: u32 = 10_000;
+const ATTEMPTS: u32 = 5;
+const PAUSE: Duration = Duration::from_millis(40);
+
+struct Chapter {
+    name: &'static str,
+    id: &'static str,
+    content: &'static str,
+}
+
+macro_rules! chapters {
+    ($($name:literal, $id:literal, $file:literal;)*) => {
+        &[$(Chapter {
+            name: $name,
+            id: $id,
+            content: include_str!(concat!("sample/", $file)),
+        },)*]
+    };
+}
+
+const STYLE_SHEET: &str = include_str!("sample/styles.json");
+const CHAPTERS: &[Chapter] = chapters! {
+    "1 Start here", "125c02c1-ca03-5dc9-b3b1-5a3c05e9231c", "chapter1.json";
+    "2 Writing and formatting", "21dbede4-f71b-574e-ac56-2b6f9cf56562", "chapter2.json";
+    "3 Lists, quotes and boxes", "81660160-82a8-5e51-8b53-4a5e22759f88", "chapter3.json";
+    "4 Tables", "0b69234b-eb80-57b3-b54b-ba274c275b38", "chapter4.json";
+    "5 Pictures, links and footnotes", "694e121b-fb0f-5324-a073-d533ae0ff8e1", "chapter5.json";
+    "6 Pages and columns", "6b6c4849-b6a9-5316-8790-773f4be8b7c1", "chapter6.json";
+    "7 Finding your way", "cca6063e-fbb5-571b-8339-886062bd159c", "chapter7.json";
+    "8 Import and export", "3d66b2f4-bb71-5de8-9111-27a5f5a0f20b", "chapter8.json";
+};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SampleProject {
+    pub folder: PathBuf,
+    pub chapters: Vec<ProjectPath>,
+}
+
+#[derive(Debug, Error)]
+pub enum SampleError {
+    #[error("the sample project in this program is damaged: {0}")]
+    Damaged(#[from] ImportError),
+    #[error("the styles of the sample project in this program are damaged: {0}")]
+    DamagedStyles(#[from] serde_json::Error),
+    #[error("the sample project cannot be saved: {0}")]
+    Store(#[from] StoreError),
+    #[error("the sample project cannot be written to {}: {error}", folder.display())]
+    Folder { folder: PathBuf, error: io::Error },
+}
+
+struct Unfinished(PathBuf);
+
+impl Drop for Unfinished {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+pub fn write_sample_project(projects: &Path) -> Result<SampleProject, SampleError> {
+    let failed = |error| SampleError::Folder {
+        folder: projects.to_owned(),
+        error,
+    };
+    fs::create_dir_all(projects).map_err(failed)?;
+    let hidden = projects.join(format!(".scribe-sample-{}", Id::generate()));
+    fs::create_dir(&hidden).map_err(failed)?;
+    let unfinished = Unfinished(hidden);
+    let chapters = write_chapters(&unfinished.0)?;
+    write_settings(&unfinished.0)?;
+    let folder = move_to_free_name(&unfinished.0, projects).map_err(failed)?;
+    Ok(SampleProject { folder, chapters })
+}
+
+fn write_chapters(folder: &Path) -> Result<Vec<ProjectPath>, SampleError> {
+    let ids: Vec<Id> = CHAPTERS.iter().map(|_| Id::generate()).collect();
+    let mut written = Vec::new();
+    for (chapter, id) in CHAPTERS.iter().zip(&ids) {
+        let mut content = chapter.content.to_owned();
+        for (target, new) in CHAPTERS.iter().zip(&ids) {
+            content = content.replace(target.id, &new.to_string());
+        }
+        let Import { document, assets } = from_json(content.as_bytes())?;
+        let assets: Vec<Asset> = assets.into_values().collect();
+        let file = format!("{}.scribe", chapter.name);
+        DocumentStore::create(&folder.join(&file), &document.with_id(*id), &assets)?.close()?;
+        written.extend(ProjectPath::new(&file));
+    }
+    Ok(written)
+}
+
+fn write_settings(folder: &Path) -> Result<(), SampleError> {
+    let styles: Value = serde_json::from_str(STYLE_SHEET)?;
+    let styles = StyleSheet::new(Styles::from_json(&styles));
+    let settings = Settings::from([
+        (STYLES.to_owned(), styles.styles().to_json()),
+        (LANGUAGE.to_owned(), SAMPLE_LANGUAGE.into()),
+    ]);
+    let work_folder = folder.join(WORK_FOLDER);
+    ProjectFile::create(&folder.join(PROJECT_FILE), &work_folder, &settings)?;
+    patiently(|| fs::remove_dir_all(&work_folder)).map_err(|error| SampleError::Folder {
+        folder: folder.to_owned(),
+        error,
+    })
+}
+
+fn move_to_free_name(from: &Path, projects: &Path) -> io::Result<PathBuf> {
+    for number in 1..=NUMBERS {
+        let target = projects.join(match number {
+            1 => NAME.to_owned(),
+            number => format!("{NAME} {number}"),
+        });
+        let is_taken = || target.symlink_metadata().is_ok();
+        if is_taken() {
+            continue;
+        }
+        match patiently(|| fs::rename(from, &target)) {
+            Ok(()) => return Ok(target),
+            Err(_) if is_taken() => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(io::ErrorKind::AlreadyExists.into())
+}
+
+fn patiently(work: impl Fn() -> io::Result<()>) -> io::Result<()> {
+    let mut done = work();
+    for _ in 1..ATTEMPTS {
+        if done.is_ok() {
+            break;
+        }
+        std::thread::sleep(PAUSE);
+        done = work();
+    }
+    done
+}
