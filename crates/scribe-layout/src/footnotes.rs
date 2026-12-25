@@ -108,13 +108,19 @@ impl DocumentLayout {
             width: self.settings.columns.width(1) * RULE_SHARE,
         };
         let middle = f64::from(NOTES_GAP) / 2.0;
+        if let (Some(paper), Some(flow)) = (self.sheet.paper(), self.blocks.flow()) {
+            let tops = self.visible_pages().filter_map(|page| {
+                let top = flow.top_of_notes(page)?;
+                (top >= NOTES_GAP).then(|| paper.text_top(page) + f64::from(top) - middle)
+            });
+            return tops.map(rule).collect();
+        }
         let notes = self.blocks.items().children().last();
         let notes = notes.filter(|id| {
             let node = self.blocks.node(**id);
             node.is_some_and(|node| node.kind == NodeKind::Notes)
         });
         let top = notes.and_then(|notes| self.blocks.top_of(*notes));
-        let top = top.filter(|_| self.sheet.paper().is_none());
         top.map(|top| rule(self.sheet.top_margin() + top + middle))
             .into_iter()
             .collect()

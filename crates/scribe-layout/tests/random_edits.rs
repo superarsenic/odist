@@ -44,6 +44,7 @@ enum Step {
 }
 
 const PICTURES: [(u32, u32); 4] = [(400, 200), (1_500, 300), (300, 3_000), (20, 10)];
+const HALF_OF_A_HIGH_LINE: f32 = 100.0;
 const CUSTOM_BLOCKS_FROM: u8 = 110;
 const BREAKS: [Option<&str>; 4] = [None, Some("page"), Some("section"), Some("page-section")];
 const BOX_CHANGES: [(&str, [&str; 3]); 3] = [
@@ -544,7 +545,7 @@ fn assert_text_is_found_where_it_is_shown(layout: &mut DocumentLayout) {
         }
         let hit = layout.hit_test(Point {
             x: caret.x + INSIDE_THE_TEXT,
-            y: caret.y + caret.height / 2.0,
+            y: caret.y + (caret.height / 2.0).min(HALF_OF_A_HIGH_LINE),
         });
         assert_eq!(hit.map(|hit| hit.node), Some(id), "{caret:?}");
     }

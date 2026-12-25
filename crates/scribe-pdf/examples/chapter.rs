@@ -77,13 +77,71 @@ fn beside(words: &str, height: u32, position: &str) -> Result<Node, Box<dyn Erro
     ])
 }
 
-fn table() -> Result<Vec<Node>, Box<dyn Error>> {
+#[derive(Default)]
+struct Notes(Vec<(Id, Vec<Node>)>);
+
+impl Notes {
+    fn mark(&mut self, blocks: Vec<Node>) -> Marks {
+        let id = Id::generate();
+        self.0.push((id, blocks));
+        Marks {
+            object: Some(Arc::new(InlineObject::footnote_mark(id))),
+            ..Marks::default()
+        }
+    }
+
+    fn noted(&mut self, words: &str, note: &str) -> Result<Node, Box<dyn Error>> {
+        let mark = self.mark(vec![note_text(note)]);
+        paragraph(&[(words, Marks::default()), (OBJECT, mark)])
+    }
+
+    fn into_nodes(self) -> Vec<Node> {
+        let holder = Node::container(NodeKind::Notes);
+        let holder_id = holder.id;
+        let mut nodes = vec![holder];
+        for (id, blocks) in self.0 {
+            nodes.push(Node {
+                id,
+                ..Node::container(NodeKind::Footnote).inside(holder_id)
+            });
+            nodes.extend(blocks.into_iter().map(|node| match node.parent {
+                Some(_) => node,
+                None => node.inside(id),
+            }));
+        }
+        nodes
+    }
+}
+
+fn note_text(words: &str) -> Node {
+    plain(words).styled(StyleRef::Footnote)
+}
+
+fn boxed(text: &str) -> [Node; 2] {
+    let around = Node::container(NodeKind::Callout);
+    let inside = plain(text).inside(around.id);
+    [around, inside]
+}
+
+fn table(notes: &mut Notes) -> Result<Vec<Node>, Box<dyn Error>> {
     let table = Node::container(NodeKind::Table);
     let mut nodes = Vec::new();
     let contents = [
         [
-            ("across", vec![picture(PICTURE, 100), plain("below it")]),
-            ("up", vec![picture(PICTURE, 0), plain("beside it")]),
+            (
+                "across",
+                vec![
+                    picture(PICTURE, 100),
+                    notes.noted("below it", "The note of a cell.")?,
+                ],
+            ),
+            (
+                "up",
+                vec![
+                    picture(PICTURE, 0),
+                    notes.noted("beside it", "The note of a turned cell.")?,
+                ],
+            ),
             ("down", vec![beside("turned", 100, "")?]),
         ],
         [
@@ -120,6 +178,15 @@ fn custom_block() -> Node {
 
 fn nodes() -> Result<Vec<Node>, Box<dyn Error>> {
     let caption = |text: &str| plain(text).styled(StyleRef::Caption);
+    let mut notes = Notes::default();
+    let long = notes.mark(vec![
+        note_text(&WORDS.repeat(9)),
+        note_text("A second paragraph of the same note."),
+    ]);
+    let short = notes.mark(vec![note_text("The second of two marks side by side.")]);
+    let mut with_a_box = vec![note_text("A note with a box:")];
+    with_a_box.extend(boxed("The box in the note"));
+    let with_a_box = notes.mark(with_a_box);
     let mut nodes = vec![
         plain("Pictures and signs").styled(StyleRef::Heading(1)),
         plain("Signs in the text: ◦ ✓ ★ ☐ ☑ → ⇒ ♠ ♥ and 😀."),
@@ -129,7 +196,14 @@ fn nodes() -> Result<Vec<Node>, Box<dyn Error>> {
         item("Another below that", "bullet", 2, false),
         item("Done", "task", 0, true),
         item("Not done", "task", 0, false),
-        plain(WORDS),
+        paragraph(&[
+            (WORDS, Marks::default()),
+            (OBJECT, long),
+            (OBJECT, short),
+            (" ", Marks::default()),
+            (WORDS, Marks::default()),
+            (OBJECT, with_a_box),
+        ])?,
         picture(PICTURE, 0),
         caption("A picture of its own size"),
         with(picture(PICTURE, 35), attribute::ALIGNMENT, "center"),
@@ -149,7 +223,7 @@ fn nodes() -> Result<Vec<Node>, Box<dyn Error>> {
     ];
     let around = Node::container(NodeKind::Callout);
     let inside = [
-        plain("In a box"),
+        notes.noted("In a box", "The note of a box.")?,
         picture(PICTURE, 40),
         beside("in a box", 200, "")?,
     ];
@@ -157,11 +231,13 @@ fn nodes() -> Result<Vec<Node>, Box<dyn Error>> {
     nodes.push(around);
     nodes.extend(inside.into_iter().map(|node| node.inside(around_id)));
     nodes.push(plain("A table:"));
-    nodes.extend(table()?);
-    nodes.push(plain(&WORDS.repeat(20)));
+    nodes.extend(table(&mut notes)?);
+    let last_words = WORDS.repeat(50);
+    nodes.push(notes.noted(&WORDS.repeat(20), &last_words)?);
     nodes.push(picture(PICTURE, 100));
     nodes.push(caption(&WORDS.repeat(3)));
-    nodes.push(plain("The end."));
+    nodes.push(notes.noted("The end.", "The last note.")?);
+    nodes.extend(notes.into_nodes());
     Ok(nodes)
 }
 

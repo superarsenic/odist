@@ -114,7 +114,7 @@ impl DocumentLayout {
             let changed = self.numbers.follow(&self.document, &transaction);
             let marked = nodes.iter().copied().filter(|id| {
                 let node = self.document.node(*id);
-                node.is_some_and(|node| holds_marks(node))
+                self.blocks.is_marked(*id) || node.is_some_and(|node| holds_marks(node))
             });
             let changed = changed.into_iter().chain(marked);
             self.blocks

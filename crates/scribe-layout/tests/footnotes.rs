@@ -4,65 +4,18 @@
 mod support;
 
 use scribe_core::edit;
-use scribe_core::{
-    Document, Id, InlineObject, Marks, Node, NodeKind, Position, Selection, StyleRef, Transaction,
-    attribute,
-};
-use scribe_layout::Movement;
+use scribe_core::{Document, Id, Marks, Position, Selection, Transaction, attribute};
+use scribe_layout::{DocumentLayout, Movement};
 use scribe_scene::{Layer, Point, Rectangle};
-use std::sync::Arc;
+use support::notes::*;
 use support::tables::apply;
 use support::*;
-
-const MARK: &str = "\u{FFFC}";
-
-fn marking(note: Id) -> Marks {
-    Marks {
-        object: Some(Arc::new(InlineObject::footnote_mark(note))),
-        ..Marks::default()
-    }
-}
-
-fn with_marks(before: &str, notes: &[Id], after: &str) -> Node {
-    let marks = notes.iter().map(|note| (MARK, marking(*note)));
-    let parts: Vec<_> = std::iter::once((before, Marks::default()))
-        .chain(marks)
-        .chain([(after, Marks::default())])
-        .collect();
-    Node::paragraph(text_of(&parts))
-}
-
-fn with_notes(mut body: Vec<Node>, notes: Vec<(Id, Vec<Node>)>) -> Document {
-    let holder = Node::container(NodeKind::Notes);
-    let holder_id = holder.id;
-    body.push(holder);
-    for (id, blocks) in notes {
-        body.push(Node {
-            id,
-            ..Node::container(NodeKind::Footnote).inside(holder_id)
-        });
-        body.extend(blocks.into_iter().map(|node| node.inside(id)));
-    }
-    document_of(body)
-}
-
-fn note_text(words: &str) -> Node {
-    plain(words).styled(StyleRef::Footnote)
-}
-
-fn ids(count: usize) -> Vec<Id> {
-    (0..count).map(|_| Id::generate()).collect()
-}
 
 fn middle(area: Rectangle) -> Point {
     Point {
         x: area.x + area.width / 2.0,
         y: area.y + area.height / 2.0,
     }
-}
-
-fn first_of(document: &Document, note: Id) -> Id {
-    document.first_block_within(note).unwrap().id
 }
 
 fn chapter_with_two_notes() -> (Document, Vec<Id>) {
@@ -113,12 +66,12 @@ fn a_mark_shows_its_number_without_making_the_line_higher() {
     let texts = notes.iter().map(|note| (*note, vec![note_text("note")]));
     let document = with_notes(body.chain([plain("word")]).collect(), texts.collect());
     let mut layout = lay_out_all(&document);
-    let area = |layout: &mut scribe_layout::DocumentLayout, block| {
+    let area = |layout: &mut DocumentLayout, block| {
         layout.footnote_mark_area(at(&document, block, 4)).unwrap()
     };
     let (one, ten) = (area(&mut layout, 0), area(&mut layout, 9));
     assert!(ten.width > 1.5 * one.width);
-    let height = |layout: &mut scribe_layout::DocumentLayout, block| {
+    let height = |layout: &mut DocumentLayout, block| {
         let node = at(&document, block, 0).node;
         layout.line_area(node, 0).unwrap().area.height
     };

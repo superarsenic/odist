@@ -77,7 +77,7 @@ impl ShownTable<'_> {
                 let ends = row_at(rows.start).zip(row_at(rows.end - 1));
                 let areas = self.paper.zip(ends).map(|(paper, (start, end))| {
                     let ends = (level.placed(start.top), level.placed(end.bottom));
-                    areas_on_paper(paper, ends, split.inset(), (left, width))
+                    areas_on_paper((paper, level.frames), ends, split.inset(), (left, width))
                 });
                 areas.unwrap_or_default()
             }
