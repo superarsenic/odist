@@ -15,6 +15,9 @@ mod pictures;
 mod print_colors;
 mod readings;
 mod saving;
+mod surfaces;
+mod tables;
+mod tamed;
 mod text;
 
 pub use details::{Date, Details};

@@ -6,7 +6,9 @@ mod chapter;
 use chapter::Chapter;
 use image::codecs::jpeg::JpegEncoder;
 use image::{ExtendedColorType, RgbImage};
-use scribe_core::{Document, DocumentParts, Id, Node, NodeKind, PageSetup, StyleRef, Text};
+use scribe_core::{
+    Document, DocumentParts, Id, Look, MarkRun, Marks, Node, NodeKind, PageSetup, StyleRef, Text,
+};
 use scribe_layout::Overlays;
 use scribe_pdf::{
     Cancel, Details, ExportError, Exported, Filled, Page, PageSize, PdfError, Photo, Progress,
@@ -21,6 +23,8 @@ use std::time::{Duration, Instant};
 
 const NOVEL_PAGES: usize = 300;
 const WORDS_PER_PAGE: usize = 331;
+const FIRST_EMOJI: u32 = 0x1F600;
+const EMOJI: u32 = 0x50;
 const SECTIONS: usize = 97;
 const ROWS: usize = 8;
 const COLUMNS: usize = 5;
@@ -84,15 +88,18 @@ impl Times {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut arguments = std::env::args().skip(1);
-    let what = arguments.next().ok_or("novel, tables, photos or bitmaps")?;
+    let what = arguments
+        .next()
+        .ok_or("novel, scripts, tables, photos or bitmaps")?;
     let file = arguments.next().ok_or("name the file to write")?;
     let file = Path::new(&file);
     match what.as_str() {
         "novel" => chapter(file, novel())?,
+        "scripts" => chapter(file, scripts()?)?,
         "tables" => chapter(file, rulebook())?,
         "photos" => pictures(file, true)?,
         "bitmaps" => pictures(file, false)?,
-        _ => return Err("novel, tables, photos or bitmaps".into()),
+        _ => return Err("novel, scripts, tables, photos or bitmaps".into()),
     }
     if let Ok(status) = std::fs::read_to_string("/proc/self/status") {
         let peak = status.lines().find(|line| line.starts_with("VmHWM"));
@@ -110,6 +117,29 @@ fn novel() -> Vec<Node> {
             Node::paragraph(Text::plain(text)).styled(style)
         })
         .collect()
+}
+
+fn scripts() -> Result<Vec<Node>, Box<dyn Error>> {
+    let code = Marks {
+        font: Some(Arc::from("JetBrains Mono")),
+        ..Marks::default()
+    };
+    let looks = [
+        Marks::default(),
+        Marks::of(Look::BOLD),
+        Marks::of(Look::ITALIC),
+        code,
+    ];
+    let paragraphs = synthetic_novel(NOVEL_PAGES * WORDS_PER_PAGE, 7);
+    let nodes = paragraphs.iter().zip(0_u32..).map(|(text, index)| {
+        let emoji = char::from_u32(FIRST_EMOJI + index % EMOJI).unwrap_or(' ');
+        let text = format!("{text} \u{05E9}\u{05DC}\u{05D5}\u{05DD} \u{0645}\u{0631}\u{062D}\u{0628}\u{0627} {emoji}");
+        let length = u32::try_from(text.chars().count())?;
+        let marks = looks[index as usize % looks.len()].clone();
+        let text = Text::from_runs(&text, vec![MarkRun { length, marks }]);
+        Ok(Node::paragraph(text.ok_or("the runs do not fit the text")?))
+    });
+    nodes.collect()
 }
 
 fn rulebook() -> Vec<Node> {
