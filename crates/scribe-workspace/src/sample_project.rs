@@ -1,7 +1,7 @@
 use crate::ProjectPath;
 use scribe_core::{Id, StyleSheet, style::Styles};
 use scribe_interchange::{Asset, Import, ImportError, from_json};
-use scribe_store::{DocumentStore, ProjectFile, Settings, StoreError};
+use scribe_store::{DocumentStore, ProjectFile, Settings, SettingsKind, StoreError};
 use serde_json::Value;
 use std::fs;
 use std::io;
@@ -113,7 +113,12 @@ fn write_settings(folder: &Path) -> Result<(), SampleError> {
         (LANGUAGE.to_owned(), SAMPLE_LANGUAGE.into()),
     ]);
     let work_folder = folder.join(WORK_FOLDER);
-    ProjectFile::create(&folder.join(PROJECT_FILE), &work_folder, &settings)?;
+    ProjectFile::create(
+        &folder.join(PROJECT_FILE),
+        &work_folder,
+        &settings,
+        SettingsKind::Project,
+    )?;
     patiently(|| fs::remove_dir_all(&work_folder)).map_err(|error| SampleError::Folder {
         folder: folder.to_owned(),
         error,

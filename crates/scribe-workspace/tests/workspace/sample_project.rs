@@ -6,7 +6,7 @@ use scribe_core::style::Styles;
 use scribe_core::{Document, MarkRun, Node, StyleRef, StyleSheet, Text};
 use scribe_interchange::{Assets, assets_used_by, to_json};
 use scribe_search::{Options, Pattern};
-use scribe_store::{DocumentStore, ProjectFile, Settings};
+use scribe_store::{DocumentStore, ProjectFile, Settings, SettingsKind};
 use scribe_workspace::{
     ProjectPath, ProjectPlace, SampleProject, chapters_in, decoded, write_sample_project,
 };
@@ -179,7 +179,9 @@ struct Sample {
 fn settings_of(project: &Path) -> Settings {
     let work = Folder::new();
     let file = project.join("project.scribe-project");
-    ProjectFile::open(&file, work.path()).unwrap().settings()
+    ProjectFile::open(&file, work.path(), SettingsKind::Project)
+        .unwrap()
+        .settings()
 }
 
 fn sample() -> Sample {
