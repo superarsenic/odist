@@ -1,6 +1,7 @@
 use crate::desk::Desk;
-use gpui::TestAppContext;
+use gpui::{App, TestAppContext};
 use scribe_app::editor::Notice;
+use scribe_app::platform::{Clipboard, use_clipboard};
 use scribe_core::edit::table_from_tabs;
 use scribe_core::{Document, Look, Node, Text};
 use std::cell::RefCell;
@@ -113,4 +114,23 @@ fn a_table_that_would_become_too_large_is_left_alone_and_told(cx: &mut TestAppCo
     desk.press("ctrl-v");
     assert_eq!(desk.text(), before);
     assert_eq!(*told.borrow(), [Notice::TableTooLarge]);
+}
+
+struct BrokenClipboard;
+
+impl Clipboard for BrokenClipboard {
+    fn read_text(&self, _: &mut App) -> Option<String> {
+        Some("something older".into())
+    }
+
+    fn write_text(&self, _: String, _: &mut App) {}
+}
+
+#[gpui::test]
+fn a_cut_that_did_not_reach_the_clipboard_erases_nothing(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(&["one two"], cx);
+    desk.cx.update(|_, cx| use_clipboard(BrokenClipboard, cx));
+    desk.select((0, 0), (0, 3));
+    desk.press("ctrl-x");
+    assert_eq!(desk.text().trim_end(), "one two");
 }

@@ -1,0 +1,190 @@
+use crate::shelf::{Shelf, TestFolder, text_in};
+use gpui::TestAppContext;
+use scribe_app::files::{Project, ProjectEvent, SaveState};
+use scribe_store::DocumentStore;
+
+#[gpui::test]
+fn a_chapter_is_written_closed_and_opened_again(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "");
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.open_book(&folder);
+    shelf.write("Salt");
+    shelf.write(" and stone");
+    shelf.wait_until_saved();
+    assert_eq!(shelf.state(), SaveState::Saved);
+    shelf.close();
+    shelf.wait_for_title(None);
+    assert_eq!(text_in(&folder.chapter("One")), "Salt and stone");
+    shelf.open("One");
+    assert_eq!(shelf.text(), "Salt and stone");
+    shelf.finish_and_wait();
+    assert!(!shelf.has_problem());
+    assert_eq!(std::fs::read_dir(folder.book()).unwrap().count(), 1);
+}
+
+#[gpui::test]
+fn closing_at_once_after_typing_loses_nothing(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "");
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.open_book(&folder);
+    for letter in 'a'..='z' {
+        shelf.write_at_once(&letter.to_string());
+    }
+    shelf.finish_and_wait();
+    let expected: String = ('a'..='z').collect();
+    assert_eq!(text_in(&folder.chapter("One")), expected);
+}
+
+#[gpui::test]
+fn text_typed_while_the_chapter_closes_is_saved_too(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "");
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.open_book(&folder);
+    shelf.write("before ");
+    shelf.close();
+    shelf.write_at_once("and during");
+    shelf.wait_for_title(None);
+    assert_eq!(text_in(&folder.chapter("One")), "before and during");
+}
+
+#[gpui::test]
+fn quitting_without_closing_the_window_saves_everything(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "");
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.open_book(&folder);
+    shelf.write("last words");
+    shelf.cx.cx.update(|cx| cx.shutdown());
+    assert_eq!(text_in(&folder.chapter("One")), "last words");
+}
+
+#[gpui::test]
+fn chapters_stay_open_beside_each_other_and_the_last_one_comes_back(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    for name in ["One", "Two", "Three"] {
+        folder.write(name, name);
+    }
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.open_book(&folder);
+    assert_eq!(shelf.title().as_deref(), Some("One"));
+    shelf.act(|project, window, cx| project.step(true, window, cx));
+    shelf.wait_for_title(Some("Three"));
+    shelf.act(|project, window, cx| project.step(false, window, cx));
+    shelf.wait_for_title(Some("One"));
+    shelf.act(|project, window, cx| project.step(false, window, cx));
+    shelf.wait_for_title(Some("Two"));
+    shelf.write("2: ");
+    shelf.close();
+    shelf.wait_for_title(Some("Three"));
+    shelf.finish_and_wait();
+    assert_eq!(text_in(&folder.chapter("Two")), "2: Two");
+    let mut again = Shelf::new(&folder, cx);
+    again.open_book(&folder);
+    assert_eq!(again.title().as_deref(), Some("Three"));
+    again.finish_and_wait();
+}
+
+#[gpui::test]
+fn a_new_chapter_gets_a_free_name_and_can_be_renamed_while_open(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("Untitled", "first");
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.open_book(&folder);
+    shelf.act(Project::create_chapter);
+    shelf.wait_for_title(Some("Untitled 2"));
+    let from = folder.chapter("Untitled 2");
+    assert!(shelf.has_heard(&ProjectEvent::Named(from.clone())));
+    shelf.write("Salt");
+    let rename = |shelf: &mut Shelf, name: &str| {
+        let project = shelf.project.clone();
+        let task = shelf.cx.update(|window, cx| {
+            project.update(cx, |project, cx| project.rename(&from, name, window, cx))
+        });
+        shelf.finish_task(task)
+    };
+    for refused in ["", ".a", "a/b", "Untitled"] {
+        assert!(rename(&mut shelf, refused).is_err(), "{refused}");
+    }
+    assert_eq!(rename(&mut shelf, " Büch.scribe "), Ok(()));
+    shelf.write(" and stone");
+    assert_eq!(shelf.title().as_deref(), Some("Büch"));
+    shelf.act(|project, _, _| assert_eq!(project.chapters().len(), 2));
+    shelf.finish_and_wait();
+    assert!(!from.exists());
+    let store = DocumentStore::open(&folder.chapter("Büch")).unwrap();
+    assert_eq!(store.document().plain_text().trim_end(), "Salt and stone");
+    assert_eq!(store.log().unwrap().len(), 2);
+}
+
+#[gpui::test]
+fn a_copy_holds_the_newest_text_and_the_chapter_stays_open(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "");
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.open_book(&folder);
+    shelf.write("Salt");
+    shelf.will_choose(folder.0.join("Copy"));
+    shelf.act(Project::save_copy);
+    shelf.wait_for("the copy", |shelf| !shelf.messages().is_empty());
+    shelf.write("!");
+    assert_eq!(text_in(&folder.0.join("Copy.scribe")), "Salt");
+    assert_eq!(shelf.title().as_deref(), Some("One"));
+    shelf.finish_and_wait();
+    assert_eq!(text_in(&folder.chapter("One")), "Salt!");
+}
+
+#[gpui::test]
+fn projects_are_created_opened_and_remembered(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "");
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.open_book(&folder);
+    shelf.write("kept");
+    let novel = folder.0.join("Novel");
+    shelf.will_choose(novel.clone());
+    shelf.act(Project::create_project);
+    shelf.wait_for_title(Some("Untitled"));
+    assert_eq!(text_in(&folder.chapter("One")), "kept");
+    shelf.will_choose(folder.book());
+    shelf.act(Project::choose_folder);
+    shelf.wait_for_title(Some("One"));
+    let recent = shelf.cx.read(|cx| shelf.project.read(cx).recent_projects());
+    assert_eq!(recent, [folder.book(), novel]);
+    shelf.finish_and_wait();
+}
+
+#[gpui::test]
+fn the_sample_project_opens_with_its_pictures(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.act(Project::open_sample);
+    shelf.wait_for_title(Some("1 Start here"));
+    shelf.open("5 Pictures, links and footnotes");
+    shelf.wait_for("a picture is ready", |shelf| {
+        let project = shelf.project.clone();
+        shelf.cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let chapter = project.read(cx).current().unwrap();
+            chapter.read(cx).view().read(cx).pictures_ready() > 0
+        })
+    });
+    shelf.finish_and_wait();
+    assert!(!shelf.has_problem());
+}
+
+#[gpui::test]
+fn a_chapter_in_a_shared_folder_goes_through_a_copy_and_back(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "");
+    let mut shelf = Shelf::in_folders(&folder, true, cx);
+    shelf.open_book(&folder);
+    shelf.write("Salt");
+    shelf.wait_until_saved();
+    assert_eq!(text_in(&folder.chapter("One")), "");
+    shelf.finish_and_wait();
+    assert_eq!(text_in(&folder.chapter("One")), "Salt");
+    assert!(shelf.messages().is_empty());
+}

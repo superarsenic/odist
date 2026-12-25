@@ -1,0 +1,859 @@
+use super::chapter::{Chapter, ChapterEvent, ChapterLook, Ended, SaveState};
+use super::computer::{Computer, EXTENSION, Opened, OpeningNotes, blank_document, free_chapter};
+use super::memory::Memory;
+use super::older_project::{
+    chapter_open_before, not_copied, offer_to_copy, title, what_was_left_out,
+};
+use super::problem::{
+    Problem, Remedy, in_plain_words, name_of, opening_problem, opening_text, publication_text,
+    quoted,
+};
+use crate::platform::dialogs;
+use gpui::{
+    App, AppContext, AsyncWindowContext, Context, Entity, EventEmitter, Focusable, SharedString,
+    Subscription, Task, WeakEntity, Window,
+};
+use scribe_core::style::Styles;
+use scribe_core::{EventRef, ResolvedStyles, StyleSheet};
+use scribe_store::{
+    DocumentStore, PROJECT_FILE_NAME, ProjectFile, RecoveredFile, Settings, SettingsKind,
+    StoreError, import_project, recover_working_copies, set_journals_aside,
+};
+use scribe_text::{Fonts, Typesetter};
+use scribe_workspace::{ProjectPath, chapters_in, write_sample_project};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+const STYLES: &str = "styles";
+const NEW_CHAPTER: &str = "Untitled";
+const SAMPLE_FOLDER: &str = "Scribe";
+const NOT_IN_NAMES: [char; 9] = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProjectEvent {
+    Problem(Problem),
+    Message(SharedString),
+    Named(PathBuf),
+    Finished,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Plan {
+    Open(PathBuf),
+    Finish,
+}
+
+struct OpenChapter {
+    chapter: Entity<Chapter>,
+    _events: [Subscription; 2],
+}
+
+struct Contents {
+    styles: Arc<ResolvedStyles>,
+    listed: Vec<ProjectPath>,
+    problem: Option<StoreError>,
+}
+
+pub struct Project {
+    computer: Arc<Computer>,
+    memory: Memory,
+    fonts: Fonts,
+    folder: Option<PathBuf>,
+    styles: Arc<ResolvedStyles>,
+    listed: Vec<ProjectPath>,
+    open: Vec<OpenChapter>,
+    current: Option<Entity<Chapter>>,
+    plan: Option<Plan>,
+}
+
+impl EventEmitter<ProjectEvent> for Project {}
+
+fn listed_in(folder: &Path) -> Vec<ProjectPath> {
+    chapters_in(folder).unwrap_or_default()
+}
+
+fn styles_in(settings: &Settings) -> StyleSheet {
+    StyleSheet::new(match settings.get(STYLES) {
+        Some(styles) => Styles::from_json(styles),
+        None => Styles::from_settings(settings),
+    })
+}
+
+fn contents_of(folder: &Path, computer: &Computer) -> Result<Contents, StoreError> {
+    let listed = chapters_in(folder)?;
+    let settings = ProjectFile::open(
+        &folder.join(PROJECT_FILE_NAME),
+        &computer.work_folder(),
+        SettingsKind::Project,
+    )
+    .map(|file| file.settings());
+    if let Err(StoreError::OlderFormat(version)) = settings {
+        return Err(StoreError::OlderFormat(version));
+    }
+    let sheet = settings.as_ref().map(styles_in).unwrap_or_default();
+    Ok(Contents {
+        styles: Arc::clone(sheet.resolved()),
+        listed,
+        problem: settings.err().filter(|error| *error != StoreError::Missing),
+    })
+}
+
+fn is_valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && !name.starts_with('.')
+        && !name.ends_with('.')
+        && !name
+            .chars()
+            .any(|c| c.is_control() || NOT_IN_NAMES.contains(&c))
+}
+
+fn recovered_text(file: &RecoveredFile) -> String {
+    let name = quoted(&file.original);
+    match &file.outcome {
+        Ok(published) => publication_text(&file.original, published).unwrap_or_else(|| {
+            format!("Changes to {name} that had not reached its folder were recovered.")
+        }),
+        Err(error) => format!(
+            "Changes to {name} are safe on this computer, but its folder can't be updated: {}. {}",
+            file.original.parent().unwrap_or(&file.original).display(),
+            in_plain_words(error)
+        ),
+    }
+}
+
+impl Project {
+    pub fn new(computer: Arc<Computer>, fonts: Fonts, cx: &mut Context<Self>) -> Self {
+        let memory = Memory::open(&computer.folders.data(), &computer.work_folder());
+        cx.on_app_quit(|project, cx| {
+            project.end_at_once(cx);
+            async {}
+        })
+        .detach();
+        Self {
+            computer,
+            memory,
+            fonts,
+            folder: None,
+            styles: Arc::clone(StyleSheet::default().resolved()),
+            listed: Vec::new(),
+            open: Vec::new(),
+            current: None,
+            plan: None,
+        }
+    }
+
+    pub fn recover(&self, cx: &mut Context<Self>) {
+        let work_folder = self.computer.work_folder();
+        let recovering = cx.background_spawn(async move { recover_working_copies(&work_folder) });
+        cx.spawn(async move |project, cx| {
+            let recovered = recovering.await.unwrap_or_default();
+            let texts: Vec<String> = recovered.iter().map(recovered_text).collect();
+            if !texts.is_empty() {
+                let problem = Problem::plain("Changes from last time", texts.join("\n"));
+                let _ = project.update(cx, |_, cx| cx.emit(ProjectEvent::Problem(problem)));
+            }
+        })
+        .detach();
+    }
+
+    pub fn folder(&self) -> Option<&Path> {
+        self.folder.as_deref()
+    }
+
+    pub fn recent_projects(&self) -> Vec<PathBuf> {
+        self.memory.recent_projects()
+    }
+
+    pub fn current(&self) -> Option<&Entity<Chapter>> {
+        self.current.as_ref()
+    }
+
+    pub fn chapters(&self) -> &[ProjectPath] {
+        &self.listed
+    }
+
+    pub fn path_of(&self, chapter: &ProjectPath) -> Option<PathBuf> {
+        Some(chapter.inside(self.folder.as_deref()?))
+    }
+
+    pub fn chapter_at(&self, path: &Path, cx: &App) -> Option<Entity<Chapter>> {
+        let open = self.open.iter().map(|open| &open.chapter);
+        open.into_iter()
+            .find(|chapter| chapter.read(cx).path() == path)
+            .cloned()
+    }
+
+    fn place_of(&self, path: &Path) -> Option<ProjectPath> {
+        ProjectPath::of(self.folder.as_deref()?, path)
+    }
+
+    pub fn current_place(&self, cx: &App) -> Option<ProjectPath> {
+        self.place_of(self.current.as_ref()?.read(cx).path())
+    }
+
+    fn position(&self, cx: &App) -> Option<usize> {
+        let place = self.current_place(cx)?;
+        self.listed.iter().position(|listed| *listed == place)
+    }
+
+    pub fn list_again(&mut self, cx: &mut Context<Self>) {
+        let Some(folder) = self.folder.clone() else {
+            return;
+        };
+        let listing = cx.background_spawn(async move { (listed_in(&folder), folder) });
+        cx.spawn(async move |project, cx| {
+            let (listed, folder) = listing.await;
+            let _ = project.update(cx, |project, cx| {
+                if project.folder.as_ref() == Some(&folder) && project.listed != listed {
+                    project.listed = listed;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub fn open_file(&mut self, file: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let file = std::path::absolute(&file).unwrap_or(file);
+        let Some(folder) = file.parent().map(Path::to_owned) else {
+            return;
+        };
+        if let Some(chapter) = ProjectPath::of(&folder, &file) {
+            self.memory.remember_project(&folder);
+            self.memory.remember_chapter(&folder, &chapter);
+        }
+        self.open_folder(folder, window, cx);
+    }
+
+    pub fn open_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow(Plan::Open(folder), window, cx);
+    }
+
+    pub fn finish(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow(Plan::Finish, window, cx);
+    }
+
+    fn follow(&mut self, plan: Plan, window: &mut Window, cx: &mut Context<Self>) {
+        let is_busy = self.plan.is_some();
+        self.plan = Some(plan);
+        if !is_busy {
+            self.go_on(window, cx);
+        }
+    }
+
+    fn go_on(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.plan.is_none() {
+            return;
+        }
+        if let Some(open) = self.open.last() {
+            let path = open.chapter.read(cx).path().to_owned();
+            self.close_chapter(&path, window, cx);
+            return;
+        }
+        match self.plan.take() {
+            Some(Plan::Finish) => {
+                self.memory.close();
+                cx.emit(ProjectEvent::Finished);
+            }
+            Some(Plan::Open(folder)) => self.show_folder(folder, window, cx),
+            None => {}
+        }
+    }
+
+    fn show_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let computer = self.computer.clone();
+        let reading = folder.clone();
+        let reading = cx.background_spawn(async move { contents_of(&reading, &computer) });
+        cx.spawn_in(window, async move |project, cx| {
+            let contents = reading.await;
+            let _ = project.update_in(cx, |project, window, cx| match contents {
+                Ok(contents) => project.enter(folder, contents, window, cx),
+                Err(StoreError::OlderFormat(_)) => {
+                    cx.emit(ProjectEvent::Problem(offer_to_copy(&folder)));
+                }
+                Err(error) => {
+                    let title = format!("The project “{}” can't be opened", title(&folder));
+                    let problem = Problem::plain(title, in_plain_words(&error));
+                    cx.emit(ProjectEvent::Problem(problem));
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn enter(
+        &mut self,
+        folder: PathBuf,
+        contents: Contents,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.memory.remember_project(&folder);
+        self.styles = contents.styles;
+        self.listed = contents.listed;
+        if let Some(error) = contents.problem {
+            let title = format!("The settings of “{}” can't be read", title(&folder));
+            let text = format!(
+                "{} The chapters are shown with the usual styles.",
+                in_plain_words(&error)
+            );
+            cx.emit(ProjectEvent::Problem(Problem::plain(title, text)));
+        }
+        let remembered = self.memory.open_chapter(&folder);
+        let chapter = remembered
+            .filter(|chapter| self.listed.contains(chapter))
+            .or_else(|| self.listed.first().cloned());
+        self.folder = Some(folder);
+        cx.notify();
+        if let Some(chapter) = chapter {
+            self.open_chapter(&chapter, window, cx);
+        }
+    }
+
+    pub fn open_chapter(
+        &mut self,
+        chapter: &ProjectPath,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(path) = self.path_of(chapter) {
+            self.open_path(path, window, cx);
+        }
+    }
+
+    fn open_path(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_with(path, |computer, path| computer.open(path), window, cx);
+    }
+
+    fn open_with(
+        &mut self,
+        path: PathBuf,
+        open: impl FnOnce(&Computer, &Path) -> Result<Opened, StoreError> + Send + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(chapter) = self.chapter_at(&path, cx) {
+            self.show(Some(chapter), window, cx);
+            return;
+        }
+        let computer = self.computer.clone();
+        let file = path.clone();
+        let opening = cx.background_spawn(async move { open(&computer, &file) });
+        cx.spawn_in(window, async move |project, cx| {
+            let opened = opening.await;
+            let _ = project.update_in(cx, |project, window, cx| {
+                project.add(path, opened, window, cx);
+            });
+        })
+        .detach();
+    }
+
+    fn add(
+        &mut self,
+        path: PathBuf,
+        opened: Result<Opened, StoreError>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.place_of(&path).is_none() {
+            return;
+        }
+        if let Some(chapter) = self.chapter_at(&path, cx) {
+            self.show(Some(chapter), window, cx);
+            return;
+        }
+        let shown = opened.and_then(|Opened { store, notes }| {
+            let chapter = self.make_chapter(path.clone(), store, window, cx)?;
+            Ok((chapter, notes))
+        });
+        match shown {
+            Ok((chapter, notes)) => {
+                self.show(Some(chapter), window, cx);
+                self.tell_about_opening(&path, &notes, cx);
+            }
+            Err(StoreError::OlderFormat(_)) => {
+                let folder = self.folder.clone().unwrap_or_default();
+                cx.emit(ProjectEvent::Problem(offer_to_copy(&folder)));
+            }
+            Err(error) => cx.emit(ProjectEvent::Problem(Problem::not_opened(&path, &error))),
+        }
+        self.list_again(cx);
+    }
+
+    fn tell_about_opening(&self, path: &Path, notes: &OpeningNotes, cx: &mut Context<Self>) {
+        if let Some(text) = opening_text(path, notes) {
+            cx.emit(ProjectEvent::Message(text.into()));
+        }
+        if let Some(problem) = opening_problem(path, notes) {
+            cx.emit(ProjectEvent::Problem(problem));
+        }
+    }
+
+    fn make_chapter(
+        &mut self,
+        path: PathBuf,
+        store: DocumentStore,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<Entity<Chapter>, StoreError> {
+        let look = ChapterLook {
+            styles: self.styles.clone(),
+            typesetter: Typesetter::new(self.fonts.clone()),
+            author: self.memory.author(),
+        };
+        let chapter = Chapter::open(path, store, look, self.computer.clone(), window, cx)?;
+        let events = [
+            cx.observe(&chapter, |_, _, cx| cx.notify()),
+            cx.subscribe(&chapter, |_, chapter, event: &ChapterEvent, cx| {
+                cx.emit(match event {
+                    ChapterEvent::Message(text) => ProjectEvent::Message(text.clone()),
+                    ChapterEvent::Disappeared => {
+                        ProjectEvent::Problem(Problem::gone(chapter.read(cx).path()))
+                    }
+                });
+            }),
+        ];
+        self.open.push(OpenChapter {
+            chapter: chapter.clone(),
+            _events: events,
+        });
+        Ok(chapter)
+    }
+
+    fn show(
+        &mut self,
+        chapter: Option<Entity<Chapter>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(chapter) = &chapter {
+            let focus = chapter.read(cx).view().focus_handle(cx);
+            window.focus(&focus, cx);
+        }
+        self.current = chapter;
+        let place = self.current_place(cx);
+        if let Some((folder, place)) = self.folder.as_deref().zip(place) {
+            self.memory.remember_chapter(folder, &place);
+        }
+        cx.notify();
+    }
+
+    pub fn step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let count = self.listed.len();
+        if count == 0 {
+            return;
+        }
+        let by = if forward { 1 } else { count - 1 };
+        let next = match self.position(cx) {
+            Some(position) => (position + by) % count,
+            None if forward => 0,
+            None => count - 1,
+        };
+        self.open_number(next, window, cx);
+    }
+
+    pub fn open_number(&mut self, number: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let chapter = self.listed.get(number).or(self.listed.last()).cloned();
+        if let Some(chapter) = chapter {
+            self.open_chapter(&chapter, window, cx);
+        }
+    }
+
+    pub fn save_now(&mut self, cx: &mut Context<Self>) {
+        if let Some(chapter) = &self.current {
+            chapter.update(cx, |chapter, cx| chapter.save_now(cx));
+        }
+    }
+
+    fn neighbour_of(&self, path: &Path, cx: &App) -> Option<Entity<Chapter>> {
+        let place = self.place_of(path)?;
+        let position = self.listed.iter().position(|listed| *listed == place)?;
+        let (before, after) = self.listed.split_at(position);
+        let mut near: Vec<(usize, &ProjectPath)> = before.iter().rev().enumerate().collect();
+        near.extend(after.iter().skip(1).enumerate());
+        near.sort_by_key(|(distance, _)| *distance);
+        near.into_iter()
+            .find_map(|(_, chapter)| self.chapter_at(&self.path_of(chapter)?, cx))
+    }
+
+    pub fn close_current(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(chapter) = &self.current {
+            let path = chapter.read(cx).path().to_owned();
+            self.close_chapter(&path, window, cx);
+        }
+    }
+
+    fn close_chapter(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(chapter) = self.chapter_at(path, cx) else {
+            return;
+        };
+        if chapter.read(cx).is_closing() {
+            return;
+        }
+        let closing = chapter.update(cx, |chapter, cx| chapter.close(cx));
+        cx.spawn_in(window, async move |project, cx| {
+            let ended = closing.await;
+            let _ = project.update_in(cx, |project, window, cx| {
+                let path = chapter.read(cx).path().to_owned();
+                match ended {
+                    Ended::Saved | Ended::OnThisComputerOnly(_) => {
+                        project.remove(&chapter, window, cx);
+                        project.go_on(window, cx);
+                    }
+                    Ended::Gone => project.stop(Problem::gone(&path), chapter, window, cx),
+                    Ended::NotSaved(error) => {
+                        project.stop(Problem::unsaved(&path, &error), chapter, window, cx);
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn stop(
+        &mut self,
+        problem: Problem,
+        chapter: Entity<Chapter>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show(Some(chapter), window, cx);
+        cx.emit(ProjectEvent::Problem(problem));
+    }
+
+    fn remove(&mut self, chapter: &Entity<Chapter>, window: &mut Window, cx: &mut Context<Self>) {
+        self.open.retain(|open| open.chapter != *chapter);
+        if self.current.as_ref() == Some(chapter) {
+            let neighbour = self.neighbour_of(chapter.read(cx).path(), cx);
+            let is_leaving = self.plan.is_some();
+            self.current = None;
+            if let Some(neighbour) = neighbour.filter(|_| !is_leaving) {
+                self.show(Some(neighbour), window, cx);
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn apply(&mut self, remedy: Remedy, window: &mut Window, cx: &mut Context<Self>) {
+        match remedy {
+            Remedy::None => {}
+            Remedy::KeepOpen => self.plan = None,
+            Remedy::Import { from, to } => self.import(from, to, window, cx),
+            Remedy::OpenAgain(path) => self.open_path(path, window, cx),
+            Remedy::OpenWithoutJournal(path) => self.open_with(
+                path,
+                |computer, path| {
+                    set_journals_aside(path)?;
+                    computer.open(path)
+                },
+                window,
+                cx,
+            ),
+            Remedy::SaveCopy(path) => self.save_copy_and_close(&path, window, cx),
+            Remedy::PutBack(path) => self.put_back(&path, window, cx),
+            Remedy::Discard(path) => {
+                if let Some(chapter) = self.chapter_at(&path, cx) {
+                    self.remove(&chapter, window, cx);
+                    self.list_again(cx);
+                    self.go_on(window, cx);
+                }
+            }
+        }
+    }
+
+    fn import(&mut self, from: PathBuf, to: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let work_folder = self.computer.work_folder();
+        cx.emit(ProjectEvent::Message("Copying the project…".into()));
+        let (source, target) = (from.clone(), to.clone());
+        let importing =
+            cx.background_spawn(async move { import_project(&source, &target, &work_folder) });
+        cx.spawn_in(window, async move |project, cx| {
+            let imported = importing.await;
+            let _ = project.update_in(cx, |project, window, cx| match imported {
+                Ok(imported) => {
+                    project.memory.remember_project(&to);
+                    if let Some(chapter) = chapter_open_before(&imported) {
+                        project.memory.remember_chapter(&to, &chapter);
+                    }
+                    if let Some(problem) = what_was_left_out(&to, &imported) {
+                        cx.emit(ProjectEvent::Problem(problem));
+                    }
+                    let made = format!("The copy “{}” is ready.", title(&to));
+                    cx.emit(ProjectEvent::Message(made.into()));
+                    project.open_folder(to, window, cx);
+                }
+                Err(error) => cx.emit(ProjectEvent::Problem(not_copied(&from, &error))),
+            });
+        })
+        .detach();
+    }
+
+    fn put_back(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(chapter) = self.chapter_at(path, cx) else {
+            return;
+        };
+        let putting = chapter.update(cx, |chapter, cx| chapter.put_back(cx));
+        cx.spawn_in(window, async move |project, cx| {
+            let put_back = putting.await;
+            let _ = project.update_in(cx, |project, window, cx| {
+                let path = chapter.read(cx).path().to_owned();
+                match put_back {
+                    Ok(missing) => {
+                        tell_about_copy(&path, &missing, cx);
+                        project.list_again(cx);
+                        project.go_on(window, cx);
+                    }
+                    Err(error) => {
+                        project.stop(Problem::unsaved(&path, &error), chapter, window, cx);
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+
+    fn save_copy_and_close(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let copying = self.copy(path, window, cx);
+        cx.spawn_in(window, async move |project, cx| {
+            let copied = copying.await;
+            let _ = project.update_in(cx, |project, window, cx| {
+                let Some((chapter, copied_head)) = copied else {
+                    project.plan = None;
+                    return;
+                };
+                let is_leaving = project.plan.is_some();
+                let is_unsaved = chapter.read(cx).state() != SaveState::Saved;
+                let is_complete = chapter.read(cx).head(cx) == copied_head;
+                if (is_leaving || is_unsaved) && is_complete {
+                    project.remove(&chapter, window, cx);
+                }
+                project.go_on(window, cx);
+            });
+        })
+        .detach();
+    }
+
+    pub fn save_copy(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(chapter) = &self.current {
+            let path = chapter.read(cx).path().to_owned();
+            self.copy(&path, window, cx).detach();
+        }
+    }
+
+    fn copy(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<Option<(Entity<Chapter>, Option<EventRef>)>> {
+        let Some(chapter) = self.chapter_at(path, cx) else {
+            return Task::ready(None);
+        };
+        let documents = self.computer.folders.documents();
+        let folder = path.parent().filter(|folder| folder.is_dir());
+        let folder = folder.map_or(documents, Path::to_owned);
+        let name = format!("{} copy.{EXTENSION}", name_of(path));
+        let choosing = dialogs(cx).choose_new_path(&folder, &name, cx);
+        cx.spawn_in(window, async move |project, cx| {
+            let target = chosen(choosing.await, &project, cx)?;
+            let target = with_extension(target);
+            let to = target.clone();
+            let (copying, head) = chapter.update(cx, |chapter, cx| {
+                (chapter.copy_to(to, cx), chapter.head(cx))
+            });
+            let copied = copying.await;
+            let is_copied = copied.is_ok();
+            let _ = project.update(cx, |project, cx| match copied {
+                Ok(missing) => {
+                    cx.emit(ProjectEvent::Message(
+                        format!("A copy was saved as {}.", target.display()).into(),
+                    ));
+                    tell_about_copy(&target, &missing, cx);
+                    project.list_again(cx);
+                }
+                Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(
+                    "The copy was not saved",
+                    in_plain_words(&error),
+                ))),
+            });
+            is_copied.then_some((chapter, head))
+        })
+    }
+
+    pub fn create_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(folder) = self.folder.clone() else {
+            return;
+        };
+        let computer = self.computer.clone();
+        let creating = cx.background_spawn(async move {
+            let path = free_chapter(&folder, NEW_CHAPTER);
+            let created = blank_document().and_then(|blank| computer.create(&path, &blank));
+            (path, created)
+        });
+        cx.spawn_in(window, async move |project, cx| {
+            let (path, created) = creating.await;
+            let _ = project.update_in(cx, |project, window, cx| match created {
+                Ok(store) => {
+                    let notes = OpeningNotes::default();
+                    let opened = Ok(Opened { store, notes });
+                    project.add(path.clone(), opened, window, cx);
+                    cx.emit(ProjectEvent::Named(path));
+                }
+                Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(
+                    "The chapter was not created",
+                    in_plain_words(&error),
+                ))),
+            });
+        })
+        .detach();
+    }
+
+    pub fn rename(
+        &mut self,
+        path: &Path,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<(), String>> {
+        let ending = format!(".{EXTENSION}");
+        let name = name.trim();
+        let name = name.strip_suffix(&ending).unwrap_or(name).trim_end();
+        if name == name_of(path) {
+            return Task::ready(Ok(()));
+        }
+        if !is_valid_name(name) {
+            return Task::ready(Err(
+                "A name can't be empty, start or end with a dot or contain / \\ : * ? \" < > |"
+                    .into(),
+            ));
+        }
+        let chapter = self.chapter_at(path, cx);
+        let Some(chapter) = chapter.filter(|chapter| !chapter.read(cx).is_closing()) else {
+            return Task::ready(Err("The chapter is not open any more.".into()));
+        };
+        let target = path.with_file_name(format!("{name}{ending}"));
+        let is_other_case =
+            target.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase();
+        if target.exists() && !is_other_case {
+            return Task::ready(Err(format!("A chapter called “{name}” already exists.")));
+        }
+        let moving = chapter.update(cx, |chapter, cx| chapter.move_to(target, cx));
+        cx.spawn_in(window, async move |project, cx| {
+            let ended = moving.await;
+            let _ = project.update_in(cx, |project, window, cx| {
+                if project.current.as_ref() == Some(&chapter) {
+                    project.show(Some(chapter), window, cx);
+                }
+                project.list_again(cx);
+            });
+            match ended {
+                Ended::Saved | Ended::OnThisComputerOnly(_) => Ok(()),
+                Ended::Gone => Err(in_plain_words(&StoreError::Missing)),
+                Ended::NotSaved(error) => Err(in_plain_words(&error)),
+            }
+        })
+    }
+
+    pub fn choose_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let choosing = dialogs(cx).choose_folder("Open", cx);
+        cx.spawn_in(window, async move |project, cx| {
+            let folder = chosen(choosing.await, &project, cx)?;
+            let opened = project.update_in(cx, |project, window, cx| {
+                project.open_folder(folder, window, cx);
+            });
+            opened.ok()
+        })
+        .detach();
+    }
+
+    pub fn create_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let place = self.new_projects_folder();
+        let choosing = dialogs(cx).choose_new_path(&place, "New project", cx);
+        cx.spawn_in(window, async move |project, cx| {
+            let folder = chosen(choosing.await, &project, cx)?;
+            let creating = folder.clone();
+            let created = cx
+                .background_spawn(async move {
+                    std::fs::create_dir(&creating)?;
+                    let path = free_chapter(&creating, NEW_CHAPTER);
+                    DocumentStore::create(&path, &blank_document()?, &[])?.close()
+                })
+                .await;
+            let opened = project.update_in(cx, |project, window, cx| match created {
+                Ok(_) => project.open_folder(folder, window, cx),
+                Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(
+                    "The project was not created",
+                    in_plain_words(&error),
+                ))),
+            });
+            opened.ok()
+        })
+        .detach();
+    }
+
+    fn new_projects_folder(&self) -> PathBuf {
+        let documents = self.computer.folders.documents();
+        let usual = documents.join(SAMPLE_FOLDER);
+        if usual.is_dir() { usual } else { documents }
+    }
+
+    pub fn open_sample(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let projects = self.computer.folders.documents().join(SAMPLE_FOLDER);
+        let writing = cx.background_spawn(async move { write_sample_project(&projects) });
+        cx.spawn_in(window, async move |project, cx| {
+            let written = writing.await;
+            let _ = project.update_in(cx, |project, window, cx| match written {
+                Ok(sample) => project.open_folder(sample.folder, window, cx),
+                Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(
+                    "The sample project was not created",
+                    error.to_string(),
+                ))),
+            });
+        })
+        .detach();
+    }
+
+    fn end_at_once(&mut self, cx: &mut Context<Self>) {
+        for open in &self.open {
+            open.chapter
+                .update(cx, |chapter, cx| chapter.end_at_once(cx));
+        }
+        self.memory.close();
+    }
+}
+
+fn with_extension(path: PathBuf) -> PathBuf {
+    let extension = path.extension().and_then(|extension| extension.to_str());
+    if extension.is_some_and(|extension| extension.eq_ignore_ascii_case(EXTENSION)) {
+        return path;
+    }
+    let mut name = path.into_os_string();
+    name.push(format!(".{EXTENSION}"));
+    name.into()
+}
+
+fn tell_about_copy(path: &Path, missing: &[String], cx: &mut Context<Project>) {
+    if !missing.is_empty() {
+        let text = format!(
+            "{} pictures of {} could not be read and are missing in the new file.",
+            missing.len(),
+            quoted(path)
+        );
+        cx.emit(ProjectEvent::Problem(Problem::plain(
+            "Some pictures are missing",
+            text,
+        )));
+    }
+}
+
+fn chosen(
+    answer: Result<Option<PathBuf>, String>,
+    project: &WeakEntity<Project>,
+    cx: &mut AsyncWindowContext,
+) -> Option<PathBuf> {
+    answer.unwrap_or_else(|error| {
+        let problem = Problem::plain("The system's file window can't be opened", error);
+        let _ = project.update(cx, |_, cx| cx.emit(ProjectEvent::Problem(problem)));
+        None
+    })
+}

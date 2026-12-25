@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+etcetera.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 gpui-component.workspace = true
@@ -18,9 +19,11 @@ scribe-interchange.workspace = true
 scribe-layout.workspace = true
 scribe-render.workspace = true
 scribe-scene.workspace = true
+scribe-store.workspace = true
 scribe-text.workspace = true
+scribe-workspace.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }
 gpui_platform = { workspace = true, features = ["test-support"] }
-serde_json.workspace = true

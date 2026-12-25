@@ -1,0 +1,549 @@
+use super::computer::Computer;
+use super::mailbox::{Sender, mailbox};
+use super::problem::{publication_text, quoted};
+use super::saver::{Saver, unsaved};
+use crate::editor::{EditorView, Page, PictureWanted, Writing};
+use gpui::{
+    App, AppContext, AsyncApp, Context, Entity, EventEmitter, SharedString, Subscription, Task,
+    WeakEntity, Window,
+};
+use scribe_core::{EventRef, Id, PageSetup, ResolvedStyles};
+use scribe_layout::PictureState;
+use scribe_store::{
+    AssetResult, Closed, CopyResult, DocumentStore, SaveStatus, StoreError, Unsaved,
+};
+use scribe_text::Typesetter;
+use scribe_workspace::decoded;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+pub const SAVING_SHOWN_AFTER: Duration = Duration::from_millis(400);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SaveState {
+    Saved,
+    Saving,
+    OnThisComputerOnly,
+    Gone,
+    NotSaved(StoreError),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ended {
+    Saved,
+    OnThisComputerOnly(StoreError),
+    Gone,
+    NotSaved(StoreError),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChapterEvent {
+    Message(SharedString),
+    Disappeared,
+}
+
+pub struct ChapterLook {
+    pub styles: Arc<ResolvedStyles>,
+    pub typesetter: Typesetter,
+    pub author: Id,
+}
+
+pub struct Chapter {
+    path: PathBuf,
+    view: Entity<EditorView>,
+    computer: Arc<Computer>,
+    saver: Option<Box<dyn Saver>>,
+    left: Option<Unsaved>,
+    trouble: Option<StoreError>,
+    is_shared: bool,
+    is_gone: bool,
+    holds_back: bool,
+    closing: Option<Sender<Ended>>,
+    bell: Sender<()>,
+    showing_state: Option<Task<()>>,
+    _listening: Task<()>,
+    _changes: [Subscription; 2],
+}
+
+impl EventEmitter<ChapterEvent> for Chapter {}
+
+impl Chapter {
+    pub fn open(
+        path: PathBuf,
+        store: DocumentStore,
+        look: ChapterLook,
+        computer: Arc<Computer>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Result<Entity<Self>, StoreError> {
+        let writing = Writing {
+            agent: look.author,
+            author: look.author,
+            next_sequence: store.next_sequence(look.author)?,
+            head: store.head(),
+        };
+        let document = store.document().clone();
+        let page = Page::resume(document, writing, look.styles, look.typesetter)
+            .on_paper(&PageSetup::default());
+        let is_shared = store.is_working_copy();
+        let chapter = cx.new(|cx| Self::showing(page, path, is_shared, computer, window, cx));
+        chapter.update(cx, |chapter, cx| chapter.start_saving(store, cx))?;
+        Ok(chapter)
+    }
+
+    fn showing(
+        page: Page,
+        path: PathBuf,
+        is_shared: bool,
+        computer: Arc<Computer>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let view = cx.new(|cx| EditorView::new(page, window, cx));
+        let (bell, mut rings) = mailbox();
+        let listening = cx.spawn(async move |chapter: WeakEntity<Self>, cx| {
+            while rings.next().await.is_some() {
+                if chapter.update(cx, Self::saver_changed).is_err() {
+                    return;
+                }
+            }
+        });
+        let changes = [
+            cx.observe(&view, |chapter, _, cx| chapter.hand_over(cx)),
+            cx.subscribe(&view, |chapter, _, wanted: &PictureWanted, cx| {
+                chapter.load_picture(wanted.0.clone(), cx);
+            }),
+        ];
+        Self {
+            path,
+            view,
+            computer,
+            saver: None,
+            left: None,
+            trouble: None,
+            is_shared,
+            is_gone: false,
+            holds_back: false,
+            closing: None,
+            bell,
+            showing_state: None,
+            _listening: listening,
+            _changes: changes,
+        }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn view(&self) -> &Entity<EditorView> {
+        &self.view
+    }
+
+    pub fn state(&self) -> SaveState {
+        let status = self.status();
+        if let Some(problem) = status.save_problem.or_else(|| self.trouble.clone()) {
+            return SaveState::NotSaved(problem);
+        }
+        if self.is_gone {
+            return SaveState::Gone;
+        }
+        let is_slow = |since: std::time::Instant| since.elapsed() >= SAVING_SHOWN_AFTER;
+        if status.unsaved_since.is_some_and(is_slow) {
+            return SaveState::Saving;
+        }
+        if status.publish_problem.is_some() {
+            return SaveState::OnThisComputerOnly;
+        }
+        SaveState::Saved
+    }
+
+    fn status(&self) -> SaveStatus {
+        self.saver
+            .as_ref()
+            .map(|saver| saver.status())
+            .unwrap_or_default()
+    }
+
+    pub fn head(&self, cx: &App) -> Option<EventRef> {
+        self.view.read(cx).page().head()
+    }
+
+    pub fn is_closing(&self) -> bool {
+        self.closing.is_some()
+    }
+
+    pub fn is_saved(&self) -> bool {
+        let status = self.status();
+        self.saver.is_some() && status.unsaved_since.is_none() && status.save_problem.is_none()
+    }
+
+    pub fn save_now(&mut self, cx: &mut Context<Self>) {
+        self.hand_over(cx);
+        if let Some(saver) = &self.saver {
+            saver.save_now();
+        }
+    }
+
+    fn start_saving(
+        &mut self,
+        store: DocumentStore,
+        cx: &mut Context<Self>,
+    ) -> Result<(), StoreError> {
+        let bell = self.bell.clone();
+        let changed = Box::new(move || bell.send(()));
+        let started = self.computer.start_saving(store, changed);
+        match started {
+            Ok(saver) => {
+                self.saver = Some(saver);
+                self.trouble = None;
+                self.holds_back = false;
+                if let (Some(saver), Some(left)) = (&self.saver, self.left.take()) {
+                    saver.save(left);
+                }
+                self.view
+                    .update(cx, |view, cx| view.load_missing_pictures_again(cx));
+                self.hand_over(cx);
+                Ok(())
+            }
+            Err(error) => {
+                self.trouble = Some(error.clone());
+                Err(error)
+            }
+        }
+    }
+
+    fn hand_over(&mut self, cx: &mut Context<Self>) {
+        let has_changes = self.view.read(cx).page().has_unsaved_changes();
+        if !has_changes || self.holds_back || self.closing.is_some() {
+            return;
+        }
+        let Some(saver) = &self.saver else {
+            cx.notify();
+            return;
+        };
+        let changes = self.view.update(cx, |view, _| view.take_changes());
+        let document = self.view.read(cx).page().document().clone();
+        saver.save(unsaved(document, changes));
+        self.showing_state.get_or_insert_with(|| {
+            cx.spawn(async move |chapter, cx| {
+                cx.background_executor().timer(SAVING_SHOWN_AFTER).await;
+                let _ = chapter.update(cx, |chapter, cx| {
+                    chapter.showing_state = None;
+                    cx.notify();
+                });
+            })
+        });
+        cx.notify();
+    }
+
+    fn saver_changed(&mut self, cx: &mut Context<Self>) {
+        let is_ready = self
+            .saver
+            .as_ref()
+            .is_some_and(|saver| saver.is_ready_to_close());
+        if self.closing.is_some() && is_ready {
+            self.finish_closing(cx);
+        }
+        let news = self.saver.as_ref().map(|saver| saver.take_publications());
+        for published in news.iter().flatten() {
+            if let Some(text) = publication_text(&self.path, published) {
+                cx.emit(ChapterEvent::Message(text.into()));
+            }
+        }
+        self.look_for_the_file(cx);
+        cx.notify();
+    }
+
+    fn look_for_the_file(&self, cx: &mut Context<Self>) {
+        if self.is_shared || self.saver.is_none() {
+            return;
+        }
+        let path = self.path.clone();
+        let looking = cx.background_spawn(async move {
+            let is_gone = is_gone(&path);
+            (path, is_gone)
+        });
+        cx.spawn(async move |chapter, cx| {
+            let (path, is_gone) = looking.await;
+            let _ = chapter.update(cx, |chapter, cx| {
+                let is_news = is_gone && !chapter.is_gone && !chapter.holds_back;
+                if chapter.path != path || chapter.saver.is_none() {
+                    return;
+                }
+                chapter.is_gone = is_gone;
+                if is_news {
+                    cx.emit(ChapterEvent::Disappeared);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub fn close(&mut self, cx: &mut Context<Self>) -> Task<Ended> {
+        let view = self.view.clone();
+        view.update(cx, |view, cx| view.finish_composing(cx));
+        self.hand_over(cx);
+        let (sender, mut ended) = mailbox();
+        if !self.is_shared && is_gone(&self.path) {
+            self.is_gone = true;
+            sender.send(Ended::Gone);
+        } else if let Some(saver) = &self.saver {
+            saver.start_closing();
+            self.closing = Some(sender);
+            self.bell.send(());
+        } else if self.left.is_none() && !view.read(cx).page().has_unsaved_changes() {
+            sender.send(Ended::Saved);
+        } else {
+            self.close_after_reconnecting(sender, cx);
+        }
+        cx.spawn(async move |_, _| {
+            let stopped = || StoreError::Unreachable("saving has stopped".into());
+            let ended = ended.next().await;
+            ended.unwrap_or_else(|| Ended::NotSaved(stopped()))
+        })
+    }
+
+    fn finish_closing(&mut self, cx: &mut Context<Self>) {
+        let Some((saver, sender)) = self.saver.take().zip(self.closing.take()) else {
+            return;
+        };
+        let Closed {
+            unsaved,
+            still_open,
+            outcome,
+        } = saver.close();
+        if let Ok(published) = &outcome
+            && let Some(text) = publication_text(&self.path, published)
+        {
+            cx.emit(ChapterEvent::Message(text.into()));
+        }
+        let Some(unsaved) = unsaved else {
+            if let Err(error) = outcome
+                && self.is_shared
+            {
+                let text = format!(
+                    "The latest changes to {} are safe on this computer, but its folder can't be \
+                     updated now. scribe tries again the next time it starts.",
+                    quoted(&self.path)
+                );
+                cx.emit(ChapterEvent::Message(text.into()));
+                if !self.view.read(cx).page().has_unsaved_changes() {
+                    sender.send(Ended::OnThisComputerOnly(error));
+                    return;
+                }
+            }
+            self.close_again_if_text_came_meanwhile(sender, cx);
+            return;
+        };
+        let error = outcome.err().unwrap_or(StoreError::Missing);
+        self.left = Some(unsaved);
+        self.trouble = Some(error.clone());
+        if let Some(store) = still_open {
+            let _ = self.start_saving(store, cx);
+        }
+        sender.send(Ended::NotSaved(error));
+    }
+
+    fn close_again_if_text_came_meanwhile(
+        &mut self,
+        sender: Sender<Ended>,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.view.read(cx).page().has_unsaved_changes() {
+            sender.send(Ended::Saved);
+            return;
+        }
+        self.close_after_reconnecting(sender, cx);
+    }
+
+    fn close_after_reconnecting(&mut self, sender: Sender<Ended>, cx: &mut Context<Self>) {
+        let reconnected = self.reconnect(cx);
+        cx.spawn(async move |chapter, cx| {
+            let ended = match reconnected.await {
+                Ok(()) => match chapter.update(cx, Self::close) {
+                    Ok(closing) => closing.await,
+                    Err(_) => return,
+                },
+                Err(error) => Ended::NotSaved(error),
+            };
+            sender.send(ended);
+        })
+        .detach();
+    }
+
+    fn head_in_file(&self, cx: &Context<Self>) -> Option<EventRef> {
+        let page = self.view.read(cx).page();
+        let left = self.left.iter().flat_map(|left| &left.entries);
+        let oldest = left.chain(page.changes()).next();
+        oldest.map_or_else(|| page.head(), |entry| entry.parents.first().copied())
+    }
+
+    pub fn reconnect(&mut self, cx: &mut Context<Self>) -> Task<Result<(), StoreError>> {
+        let (computer, path) = (self.computer.clone(), self.path.clone());
+        let head = self.head_in_file(cx);
+        let opened = cx.background_spawn(async move { computer.open_after(&path, head) });
+        cx.spawn(async move |chapter, cx| {
+            let opened = opened.await;
+            adopt(&chapter, opened, cx)
+        })
+    }
+
+    pub fn move_to(&mut self, target: PathBuf, cx: &mut Context<Self>) -> Task<Ended> {
+        let closing = self.close(cx);
+        let path = self.path.clone();
+        cx.spawn(async move |chapter, cx| {
+            let to = target.clone();
+            let moved = match closing.await {
+                Ended::Saved => {
+                    let moving =
+                        cx.background_spawn(async move { scribe_store::move_document(&path, &to) });
+                    moving.await
+                }
+                Ended::OnThisComputerOnly(error) => Err(error),
+                ended => return ended,
+            };
+            let reconnected = chapter.update(cx, |chapter, cx| {
+                if moved.is_ok() {
+                    chapter.path = target;
+                }
+                chapter.reconnect(cx)
+            });
+            let reconnected = match reconnected {
+                Ok(reconnected) => reconnected.await,
+                Err(_) => return Ended::Saved,
+            };
+            match moved.and(reconnected) {
+                Ok(()) => Ended::Saved,
+                Err(error) => Ended::NotSaved(error),
+            }
+        })
+    }
+
+    pub fn copy_to(&mut self, path: PathBuf, cx: &mut Context<Self>) -> Task<CopyResult> {
+        self.view.update(cx, |view, cx| view.finish_composing(cx));
+        self.hand_over(cx);
+        if let Some(saver) = &self.saver {
+            let (sender, mut answer) = mailbox();
+            saver.request_copy(path, Box::new(move |copied| sender.send(copied)));
+            return cx.spawn(async move |_, _| {
+                let stopped = || StoreError::Unreachable("saving has stopped".into());
+                answer.next().await.unwrap_or_else(|| Err(stopped()))
+            });
+        }
+        let document = self.view.read(cx).page().document().clone();
+        cx.background_spawn(async move {
+            DocumentStore::create(&path, &document, &[])?.close()?;
+            let used = scribe_interchange::assets_used_by(&document);
+            Ok(used.into_iter().map(str::to_owned).collect())
+        })
+    }
+
+    pub fn put_back(&mut self, cx: &mut Context<Self>) -> Task<CopyResult> {
+        self.hand_over(cx);
+        self.holds_back = true;
+        let path = self.path.clone();
+        let folder = path.parent().map(Path::to_owned);
+        let made =
+            cx.background_spawn(async move { folder.map_or(Ok(()), std::fs::create_dir_all) });
+        cx.spawn(async move |chapter, cx| {
+            let made = made.await.map_err(StoreError::from);
+            let gone = || StoreError::Unreachable("the window is closed".into());
+            let copied = match made {
+                Ok(()) => match chapter
+                    .update(cx, |chapter, cx| chapter.copy_to(chapter.path.clone(), cx))
+                {
+                    Ok(copying) => copying.await,
+                    Err(_) => return Err(gone()),
+                },
+                Err(error) => Err(error),
+            };
+            let opened = match &copied {
+                Ok(_) => {
+                    let computer = chapter.read_with(cx, |chapter, _| chapter.computer.clone());
+                    let computer = computer.map_err(|_| gone())?;
+                    cx.background_spawn(async move { computer.open(&path) })
+                        .await
+                        .map(|opened| opened.store)
+                }
+                Err(error) => Err(error.clone()),
+            };
+            match opened {
+                Ok(store) => {
+                    let _ = chapter.update(cx, |chapter, _| {
+                        chapter.left = None;
+                        chapter.is_gone = false;
+                    });
+                    adopt(&chapter, Ok(store), cx)?;
+                    copied
+                }
+                Err(error) => {
+                    let _ = chapter.update(cx, |chapter, cx| {
+                        chapter.holds_back = false;
+                        chapter.hand_over(cx);
+                    });
+                    Err(error)
+                }
+            }
+        })
+    }
+
+    fn load_picture(&mut self, asset: Arc<str>, cx: &mut Context<Self>) {
+        let Some(saver) = &self.saver else {
+            return self.show_picture(&asset, PictureState::Missing, cx);
+        };
+        let (sender, mut answer) = mailbox::<AssetResult>();
+        saver.request_asset(&asset, Box::new(move |found| sender.send(found)));
+        cx.spawn(async move |chapter, cx| {
+            let found = answer.next().await;
+            let picture = cx.background_spawn(async move {
+                let asset = found.and_then(Result::ok).flatten();
+                let bitmap = asset.as_ref().and_then(decoded);
+                bitmap.map_or(PictureState::Missing, |bitmap| {
+                    PictureState::Ready(Arc::new(bitmap))
+                })
+            });
+            let picture = picture.await;
+            let _ = chapter.update(cx, |chapter, cx| chapter.show_picture(&asset, picture, cx));
+        })
+        .detach();
+    }
+
+    fn show_picture(&self, asset: &str, picture: PictureState, cx: &mut Context<Self>) {
+        self.view
+            .update(cx, |view, cx| view.set_picture(asset, picture, cx));
+    }
+
+    pub fn end_at_once(&mut self, cx: &mut Context<Self>) {
+        self.hand_over(cx);
+        if let Some(saver) = self.saver.take() {
+            let closed = saver.close();
+            if let Some(left) = closed.unsaved {
+                self.left = Some(left);
+                eprintln!("{} could not be saved at the end", quoted(&self.path));
+            }
+        }
+    }
+}
+
+fn is_gone(path: &Path) -> bool {
+    matches!(path.try_exists(), Ok(false))
+}
+
+fn adopt(
+    chapter: &WeakEntity<Chapter>,
+    opened: Result<DocumentStore, StoreError>,
+    cx: &mut AsyncApp,
+) -> Result<(), StoreError> {
+    let adopted = chapter.update(cx, |chapter, cx| match opened {
+        Ok(store) => chapter.start_saving(store, cx),
+        Err(error) => {
+            chapter.trouble = Some(error.clone());
+            cx.notify();
+            Err(error)
+        }
+    });
+    adopted.unwrap_or(Ok(()))
+}

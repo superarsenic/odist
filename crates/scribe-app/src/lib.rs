@@ -4,6 +4,7 @@ pub mod assets;
 pub mod borders;
 pub mod commands;
 pub mod editor;
+pub mod files;
 pub mod keys;
 pub mod message_bar;
 pub mod platform;
