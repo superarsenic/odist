@@ -54,7 +54,7 @@ fn copy_once(path: &Path, copy: &Path, with_journal: bool) -> Result<bool, Store
     Ok(true)
 }
 
-pub(super) fn copy_to(
+pub(crate) fn copy_to(
     path: &Path,
     folder: &Path,
     with_journal: bool,
@@ -71,21 +71,36 @@ pub(super) fn copy_to(
     Err(StoreError::InUse)
 }
 
+pub(crate) fn connect(copy: &Path) -> Result<Connection, StoreError> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let connection = Connection::open_with_flags(copy, flags)?;
+    for (option, is_on) in [
+        (DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true),
+        (DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false),
+        (DbConfig::SQLITE_DBCONFIG_ENABLE_TRIGGER, false),
+        (DbConfig::SQLITE_DBCONFIG_ENABLE_VIEW, false),
+    ] {
+        connection.set_db_config(option, is_on)?;
+    }
+    Ok(connection)
+}
+
+pub(crate) fn has_unreadable_journal(
+    connection: &Connection,
+    copy: &Path,
+) -> Result<bool, StoreError> {
+    let query = "PRAGMA wal_checkpoint(PASSIVE)";
+    let pages: i64 = connection.query_row(query, [], |row| row.get(1))?;
+    let pages = usize::try_from(pages).unwrap_or_default();
+    Ok(journal::holds_more_than(copy, pages)?)
+}
+
 impl FormerFile {
     pub(super) fn open(path: &Path, folder: &Path, with_journal: bool) -> Result<Self, StoreError> {
         let (application_id, version) = numbers_in_header(path)?;
         check(application_id, version)?;
         let copy = copy_to(path, folder, with_journal)?;
-        let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        let connection = Connection::open_with_flags(&copy, flags)?;
-        for (option, is_on) in [
-            (DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true),
-            (DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false),
-            (DbConfig::SQLITE_DBCONFIG_ENABLE_TRIGGER, false),
-            (DbConfig::SQLITE_DBCONFIG_ENABLE_VIEW, false),
-        ] {
-            connection.set_db_config(option, is_on)?;
-        }
+        let connection = connect(&copy)?;
         let number = |query: &str| connection.query_row(query, [], |row| row.get::<_, u32>(0));
         check(
             number("PRAGMA application_id")?,
@@ -95,10 +110,7 @@ impl FormerFile {
     }
 
     pub(super) fn has_unreadable_journal(&self) -> Result<bool, StoreError> {
-        let query = "PRAGMA wal_checkpoint(PASSIVE)";
-        let pages: i64 = self.connection.query_row(query, [], |row| row.get(1))?;
-        let pages = usize::try_from(pages).unwrap_or_default();
-        Ok(journal::holds_more_than(&self.copy, pages)?)
+        has_unreadable_journal(&self.connection, &self.copy)
     }
 
     pub(super) fn has(&self, table: &str) -> Result<bool, StoreError> {

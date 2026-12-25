@@ -29,6 +29,7 @@ pub(crate) struct NewFile<'a> {
     pub(crate) created_ms: i64,
     pub(crate) assets: &'a [Asset],
     pub(crate) settings: &'a [Setting],
+    pub(crate) log: &'a [LogEntry],
 }
 
 impl<'a> NewFile<'a> {
@@ -38,11 +39,12 @@ impl<'a> NewFile<'a> {
             created_ms: now_ms(),
             assets,
             settings,
+            log: &[],
         }
     }
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     let passed = SystemTime::now().duration_since(UNIX_EPOCH);
     let passed = passed.map(|passed| passed.as_millis()).unwrap_or_default();
     i64::try_from(passed).unwrap_or_default()
@@ -80,13 +82,13 @@ impl DocumentStore {
             for (scope, key, value) in file.settings {
                 write.execute(params![scope, key, value])?;
             }
-            Ok(())
+            log::append(transaction, document.id(), file.log)
         })?;
         Ok(Self {
             database: Some(database),
             saved: document.clone(),
             rows,
-            head: None,
+            head: file.log.last().map(|newest| newest.event),
             set_aside,
             copy: None,
             leftover: Leftover::default(),
