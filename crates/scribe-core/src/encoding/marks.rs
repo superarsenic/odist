@@ -11,7 +11,7 @@ use std::sync::Arc;
 const TENTHS: u16 = 10;
 const ROUNDING_ERROR: f64 = 1e-6;
 const FORMATTING: &str = "the formatting";
-const ANNOTATIONS: Unreadable = Unreadable("an annotation of the text");
+const ANNOTATIONS: &str = "the annotations of a text";
 const ROLES: [(AnnotationRole, &str); 4] = [
     (AnnotationRole::Range, "range"),
     (AnnotationRole::Insertion, "insertion"),
@@ -75,12 +75,12 @@ pub fn text_from(content: &str, runs: Option<Value>) -> Read<Text> {
         None => return Ok(Text::plain(content)),
         Some(runs) => runs_from(runs)?,
     };
-    Text::from_runs(content, runs).ok_or(Unreadable(FORMATTING))
+    Text::from_runs(content, runs).ok_or_else(|| Unreadable::whole(FORMATTING))
 }
 
 pub(super) fn runs_from(value: Value) -> Read<Vec<MarkRun>> {
     let Value::Array(runs) = value else {
-        return Err(Unreadable(FORMATTING));
+        return Err(Unreadable::whole(FORMATTING));
     };
     let read = |run| {
         let mut reader = Reader::of(run, FORMATTING)?;
@@ -114,9 +114,16 @@ fn read_marks(reader: &mut Reader) -> Read<Marks> {
         style: reader.named("style", CharacterStyleRef::from_name)?,
         link: shared(reader.text("link")?),
         language: shared(reader.text("language")?),
-        object: reader.take("object").map(object_from).transpose()?,
-        annotations: annotations_from(reader.take("annotations"))?,
+        object: reader.nested("object", object_from)?,
+        annotations: reader.annotations("annotations")?,
     })
+}
+
+impl Reader {
+    pub(super) fn annotations(&mut self, name: &str) -> Read<AnnotationSet> {
+        let read = |value| annotations_from(Some(value));
+        self.nested(name, read).map(Option::unwrap_or_default)
+    }
 }
 
 fn size_value(tenths: u16) -> Value {
@@ -158,7 +165,7 @@ pub fn annotations_from(value: Option<Value>) -> Read<AnnotationSet> {
     let marks = match value {
         None => return Ok(AnnotationSet::default()),
         Some(Value::Array(marks)) => marks,
-        Some(_) => return Err(ANNOTATIONS),
+        Some(_) => return Err(Unreadable::whole(ANNOTATIONS)),
     };
     let read = |mark: &Value| {
         let (role, annotation) = mark.as_str()?.split_once(':')?;
@@ -170,5 +177,5 @@ pub fn annotations_from(value: Option<Value>) -> Read<AnnotationSet> {
     };
     let set: Option<AnnotationSet> = marks.iter().map(read).collect();
     set.filter(|set| set.len() == marks.len())
-        .ok_or(ANNOTATIONS)
+        .ok_or_else(|| Unreadable::whole(ANNOTATIONS))
 }

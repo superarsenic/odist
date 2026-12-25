@@ -225,3 +225,80 @@ fn formatting_that_does_not_fit_its_text_is_refused() {
     let twice = format!("range:{}", Id::generate());
     assert!(annotations_from(Some(json!([twice, twice]))).is_err());
 }
+
+#[test]
+fn errors_name_the_damaged_field_with_the_way_to_it() {
+    let id = Id::NIL.to_string();
+    let node = |part: Value| {
+        let mut node = json!({"id": id, "kind": "paragraph", "text": "ab"});
+        node.as_object_mut()
+            .unwrap()
+            .extend(part.as_object().unwrap().clone());
+        node
+    };
+    for (part, path) in [
+        (json!({"id": 7}), "id"),
+        (json!({"kind": null}), "kind"),
+        (json!({"parent": "x"}), "parent"),
+        (json!({"style": "Loud"}), "style"),
+        (json!({"attributes": []}), "attributes"),
+        (json!({"meta": 1}), "meta"),
+        (json!({"annotations": [1]}), "annotations"),
+        (json!({"text": 5}), "text"),
+        (json!({"children": []}), "children"),
+        (json!({"runs": 1}), "runs"),
+        (json!({"runs": [{"length": 0}]}), "runs.length"),
+        (json!({"runs": [{"length": 2, "size": "x"}]}), "runs.size"),
+        (
+            json!({"runs": [{"length": 2, "object": {}}]}),
+            "runs.object.type",
+        ),
+    ] {
+        let error = node_from(node(part.clone())).unwrap_err();
+        assert_eq!(error.path().join("."), path, "{part}");
+        assert!(!error.is_unknown_field());
+        let named = format!("the field “{path}” of a paragraph or container cannot be read");
+        assert_eq!(error.to_string(), named);
+        let inserted = json!([{"type": "insertNode", "after": null, "node": node(part)}]);
+        let error = operations_from(inserted).unwrap_err();
+        let named = format!("the field “node.{path}” of a change cannot be read");
+        assert_eq!(error.to_string(), named);
+    }
+    let error = node_from(node(json!({"runs": [{"length": 2, "glow": 1}]}))).unwrap_err();
+    assert!(error.is_unknown_field());
+    assert_eq!(
+        error.to_string(),
+        "the field “runs.glow” of a paragraph or container is not known to this version"
+    );
+    let error = node_from(json!([])).unwrap_err();
+    assert_eq!(error.path(), Vec::<String>::new());
+    assert_eq!(error.to_string(), "a paragraph or container cannot be read");
+    for (operation, path) in [
+        (json!({"type": "glow"}), "type"),
+        (json!({"type": "setDetail"}), "name"),
+        (
+            json!({"type": "insertText", "node": id, "offset": -1}),
+            "offset",
+        ),
+        (
+            json!({"type": "insertText", "node": id, "offset": 1}),
+            "text",
+        ),
+        (
+            json!({"type": "setStyle", "node": id, "from": "Body"}),
+            "to",
+        ),
+        (
+            json!({"type": "removeAnnotation", "annotation": {"id": id}}),
+            "annotation.kind",
+        ),
+        (json!({"type": "removeAnnotation"}), "annotation"),
+    ] {
+        let error = operations_from(json!([operation.clone()])).unwrap_err();
+        assert_eq!(error.path().join("."), path, "{operation}");
+    }
+    let mut annotation = annotation_value(&comment());
+    annotation["formerLook"] = json!({"font": 7});
+    let error = annotation_from(annotation).unwrap_err();
+    assert_eq!(error.path(), ["formerLook", "font"]);
+}

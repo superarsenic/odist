@@ -1,5 +1,5 @@
 use super::fields::{Reader, Writer};
-use super::marks::{annotations_from, annotations_value, runs_from, runs_value};
+use super::marks::{annotations_value, runs_from, runs_value};
 use super::nodes::{annotation_from, annotation_value, node_from, node_value};
 use super::{Read, Unreadable};
 use crate::{CharOffset, Id, MarkRun, Operation, StyleRef};
@@ -14,7 +14,7 @@ pub fn operations_value(operations: &[Operation]) -> Value {
 
 pub fn operations_from(value: Value) -> Read<Vec<Operation>> {
     let Value::Array(operations) = value else {
-        return Err(Unreadable(OPERATION));
+        return Err(Unreadable::whole(OPERATION));
     };
     operations.into_iter().map(operation_from).collect()
 }
@@ -126,7 +126,7 @@ impl Reader {
     }
 
     fn runs(&mut self, name: &str) -> Read<Arc<[MarkRun]>> {
-        runs_from(self.needed(name)?).map(Arc::from)
+        self.needed(name, runs_from).map(Arc::from)
     }
 
     fn style(&mut self, name: &str) -> Read<StyleRef> {
@@ -141,12 +141,12 @@ fn operation_from(value: Value) -> Read<Operation> {
         "insertText" => Operation::InsertText {
             node: reader.id("node")?,
             offset: reader.offset()?,
-            text: reader.some_text()?.ok_or(Unreadable(OPERATION))?,
+            text: reader.some_text()?.ok_or_else(|| reader.damaged("text"))?,
         },
         "deleteText" => Operation::DeleteText {
             node: reader.id("node")?,
             offset: reader.offset()?,
-            text: reader.some_text()?.ok_or(Unreadable(OPERATION))?,
+            text: reader.some_text()?.ok_or_else(|| reader.damaged("text"))?,
         },
         "formatText" => Operation::FormatText {
             node: reader.id("node")?,
@@ -156,11 +156,11 @@ fn operation_from(value: Value) -> Read<Operation> {
         },
         "insertNode" => Operation::InsertNode {
             after: reader.id_or_null("after")?,
-            node: Arc::new(node_from(reader.needed("node")?)?),
+            node: Arc::new(reader.needed("node", node_from)?),
         },
         "removeNode" => Operation::RemoveNode {
             after: reader.id_or_null("after")?,
-            node: Arc::new(node_from(reader.needed("node")?)?),
+            node: Arc::new(reader.needed("node", node_from)?),
         },
         "moveNode" => Operation::MoveNode {
             node: reader.id("node")?,
@@ -187,20 +187,20 @@ fn operation_from(value: Value) -> Read<Operation> {
         },
         "setNodeAnnotations" => Operation::SetNodeAnnotations {
             node: reader.id("node")?,
-            from: annotations_from(reader.take("from"))?,
-            to: annotations_from(reader.take("to"))?,
+            from: reader.annotations("from")?,
+            to: reader.annotations("to")?,
         },
         "insertAnnotation" => {
-            Operation::InsertAnnotation(Arc::new(annotation_from(reader.needed("annotation")?)?))
+            Operation::InsertAnnotation(Arc::new(reader.needed("annotation", annotation_from)?))
         }
         "removeAnnotation" => {
-            Operation::RemoveAnnotation(Arc::new(annotation_from(reader.needed("annotation")?)?))
+            Operation::RemoveAnnotation(Arc::new(reader.needed("annotation", annotation_from)?))
         }
         "changeAnnotation" => Operation::ChangeAnnotation {
-            from: Arc::new(annotation_from(reader.needed("from")?)?),
-            to: Arc::new(annotation_from(reader.needed("to")?)?),
+            from: Arc::new(reader.needed("from", annotation_from)?),
+            to: Arc::new(reader.needed("to", annotation_from)?),
         },
-        _ => return Err(Unreadable(OPERATION)),
+        _ => return Err(reader.damaged("type")),
     };
     reader.end()?;
     Ok(operation)
