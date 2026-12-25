@@ -184,7 +184,9 @@ fn the_list_closes_with_its_button_outside_and_with_escape(cx: &mut TestAppConte
 fn the_text_size_is_typed_chosen_and_stepped(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    assert!(shelf.has("shown-sizes-12"));
+    const ROOM_FOR_100_5: f32 = 34.0;
+    let shown = shelf.area("shown-sizes-12").unwrap();
+    assert!(shown.size.width >= px(ROOM_FOR_100_5), "{shown:?}");
     shelf.select(0, 2);
     shelf.point_and_click("tool-sizes");
     shelf.cx.simulate_input("13.5");
