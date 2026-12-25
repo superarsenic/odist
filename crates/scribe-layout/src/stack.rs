@@ -1,12 +1,32 @@
 use scribe_core::Id;
 use std::ops::Range;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Count {
+    pub(crate) paragraphs: usize,
+    pub(crate) lines: usize,
+}
+
+impl std::ops::Add for Count {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self {
+            paragraphs: self.paragraphs + other.paragraphs,
+            lines: self.lines + other.lines,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Stack {
     children: Vec<Id>,
     heights: Vec<f32>,
     tops: Vec<f64>,
     settled: usize,
+    counts: Vec<Count>,
+    counts_above: Vec<Count>,
+    counted: usize,
     is_beside: bool,
 }
 
@@ -22,6 +42,9 @@ impl Default for Stack {
             heights: Vec::new(),
             tops: vec![0.0],
             settled: 0,
+            counts: Vec::new(),
+            counts_above: vec![Count::default()],
+            counted: 0,
             is_beside: false,
         }
     }
@@ -74,12 +97,17 @@ impl Stack {
         let old = same_start..self.children.len() - same_end;
         self.heights
             .splice(old.clone(), std::iter::repeat_n(0.0, added.len()));
+        let uncounted = std::iter::repeat_n(Count::default(), added.len());
+        self.counts.splice(old.clone(), uncounted);
         let removed = self
             .children
             .splice(old, children[added.clone()].iter().copied())
             .collect();
         self.tops.resize(children.len() + 1, 0.0);
         self.settled = self.settled.min(same_start);
+        self.counts_above
+            .resize(children.len() + 1, Count::default());
+        self.counted = self.counted.min(same_start);
         Replaced { removed, added }
     }
 
@@ -94,6 +122,36 @@ impl Stack {
             self.settled = self.settled.min(index);
         }
         is_new
+    }
+
+    pub(crate) fn set_count(&mut self, index: usize, count: Count) {
+        if self.counts[index] != count {
+            self.counts[index] = count;
+            self.counted = self.counted.min(index);
+        }
+    }
+
+    pub(crate) fn settle_counts(&mut self) {
+        for index in self.counted..self.children.len() {
+            self.counts_above[index + 1] = self.counts_above[index] + self.counts[index];
+        }
+        self.counted = self.children.len();
+    }
+
+    pub(crate) fn count_above(&self, index: usize) -> Count {
+        self.counts_above[index]
+    }
+
+    pub(crate) fn count(&self) -> Count {
+        self.counts_above[self.children.len()]
+    }
+
+    pub(crate) fn count_of_first(&self) -> Count {
+        self.counts.first().copied().unwrap_or_default()
+    }
+
+    pub(crate) fn is_beside(&self) -> bool {
+        self.is_beside
     }
 
     pub(crate) fn lay_beside(&mut self, is_beside: bool) {
@@ -121,7 +179,7 @@ impl Stack {
 
 #[cfg(test)]
 mod tests {
-    use super::Stack;
+    use super::{Count, Stack};
     use scribe_core::Id;
 
     fn ids(count: usize) -> Vec<Id> {
@@ -155,6 +213,29 @@ mod tests {
         assert_eq!(stack.children(), children);
         assert_eq!((stack.top(3), stack.top(4)), (21.0, 23.0));
         assert_eq!(stack.height(), 43.0);
+    }
+
+    #[test]
+    fn what_stands_above_a_child_is_counted() {
+        let mut children = ids(4);
+        let mut stack = Stack::default();
+        let count = |paragraphs, lines| Count { paragraphs, lines };
+        for index in stack.replace(&children).added {
+            stack.set_count(index, count(1, 3));
+        }
+        stack.settle_counts();
+        assert_eq!(
+            (stack.count_above(2), stack.count()),
+            (count(2, 6), count(4, 12))
+        );
+        children.remove(1);
+        stack.replace(&children);
+        stack.set_count(2, count(5, 1));
+        stack.settle_counts();
+        assert_eq!(
+            (stack.count_above(2), stack.count()),
+            (count(2, 6), count(7, 7))
+        );
     }
 
     #[test]

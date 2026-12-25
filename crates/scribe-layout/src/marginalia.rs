@@ -1,4 +1,5 @@
 use crate::document_layout::DocumentLayout;
+use crate::line_numbers::Digits;
 use crate::units::layout_units;
 use scribe_core::{Id, PageNumberPosition, ParagraphBreak, ResolvedStyles, StyleRef};
 use scribe_scene::Rectangle;
@@ -37,6 +38,7 @@ pub(crate) struct Marginalia {
     missing_pictures: HashMap<(u32, u32), Option<Arc<ParagraphLayout>>>,
     numbers: HashMap<u32, Arc<ParagraphLayout>>,
     written_labels: HashMap<Arc<str>, Arc<ParagraphLayout>>,
+    pub(crate) digits: Digits,
 }
 
 impl Marginalia {
@@ -102,6 +104,7 @@ pub(crate) struct BreakMark {
 impl DocumentLayout {
     pub(crate) fn prepare_marginalia(&mut self) {
         self.prepare_missing_pictures();
+        self.marginalia.digits.prepare(&mut self.typesetter);
         let pages = self.visible_pages();
         let marginalia = &mut self.marginalia;
         marginalia.numbers.retain(|page, _| pages.contains(page));

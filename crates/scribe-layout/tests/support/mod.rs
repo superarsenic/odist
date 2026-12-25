@@ -4,10 +4,12 @@ pub mod notes;
 pub mod tables;
 
 use scribe_core::{
-    Content, Document, DocumentParts, Id, InlineObject, MarkRun, Marks, Node, NodeKind, Position,
-    StyleSheet, Text,
+    CharOffset, Content, Document, DocumentParts, Id, InlineObject, MarkRun, Marks, Node, NodeKind,
+    Position, StyleSheet, Text,
 };
-use scribe_layout::{Caret, DocumentLayout, FrameRequest, Overlays, Palette, Pool, Sheet, Wake};
+use scribe_layout::{
+    Caret, DocumentLayout, FrameRequest, LineNumbers, Overlays, Palette, Pool, Sheet, Wake,
+};
 use scribe_scene::{Color, Frame, Point};
 use scribe_text::{Typesetter, synthetic_novel};
 use std::cell::RefCell;
@@ -16,6 +18,7 @@ use std::sync::Arc;
 pub const WIDTH: f32 = 600.0;
 pub const VIEW: f32 = 700.0;
 pub const ASSET: &str = "a picture";
+pub const ORIGIN: Point = Point { x: 100.0, y: 20.0 };
 pub const TOP_MARGIN: f32 = 48.0;
 
 pub const PALETTE: Palette = Palette {
@@ -151,7 +154,7 @@ pub fn at(document: &Document, block: usize, offset: u32) -> Position {
 
 pub fn frame_with(layout: &DocumentLayout, overlays: Overlays<'_>, scale: f32) -> Frame {
     layout.frame(&FrameRequest {
-        origin: Point { x: 100.0, y: 20.0 },
+        origin: ORIGIN,
         scale,
         palette: &PALETTE,
         overlays,
@@ -160,6 +163,30 @@ pub fn frame_with(layout: &DocumentLayout, overlays: Overlays<'_>, scale: f32) -
 
 pub fn frame(layout: &DocumentLayout) -> Frame {
     frame_with(layout, Overlays::default(), 1.0)
+}
+
+pub const NUMBERS: LineNumbers = LineNumbers {
+    caret: Position {
+        node: Id::NIL,
+        offset: CharOffset(0),
+    },
+    counts_from_caret: false,
+    paragraph_bars: true,
+    color: Color::rgb(140, 140, 140),
+    current: Color::rgb(20, 20, 20),
+    zoom: 1.0,
+};
+
+pub fn numbers_at(layout: &DocumentLayout, scale: f32, numbers: &LineNumbers) -> Frame {
+    let mut frame = Frame::new(scale);
+    let request = FrameRequest {
+        origin: ORIGIN,
+        scale,
+        palette: &PALETTE,
+        overlays: Overlays::default(),
+    };
+    layout.draw_line_numbers(&mut frame, &request, numbers);
+    frame
 }
 
 pub fn caret_at(position: Position) -> Overlays<'static> {
