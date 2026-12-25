@@ -1,11 +1,13 @@
 use crate::custom_block::custom_block_label;
+use crate::footnotes::{Counted, write_mark};
 use crate::markers::Marker;
 use crate::picture::{Picture, PictureInText, Size};
 use crate::turned::{TurnedText, Turning};
 use crate::units::layout_units;
 use scribe_core::style::{LineSpacingRule, ParagraphLook};
 use scribe_core::{
-    Alignment, CharOffset, ColorChoice, InlineObject, Look, Marks, Node, ResolvedStyles, StyleRef,
+    Alignment, CharOffset, ColorChoice, Id, InlineObject, Look, Marks, Node, ResolvedStyles,
+    StyleRef,
 };
 use scribe_scene::{Point, Rectangle};
 use scribe_text::{
@@ -52,6 +54,7 @@ pub(crate) struct Room {
     pub(crate) text: Arc<Marks>,
     pub(crate) turned: Option<Turning>,
     pub(crate) tallest_picture: Option<f32>,
+    pub(crate) is_in_note: bool,
 }
 
 impl Room {
@@ -60,6 +63,7 @@ impl Room {
         self.width == other.width
             && self.turned == other.turned
             && self.tallest_picture == other.tallest_picture
+            && self.is_in_note == other.is_in_note
             && (Arc::ptr_eq(&self.text, &other.text)
                 || (shape(&self.text) == shape(&other.text) && self.text.font == other.text.font))
     }
@@ -90,14 +94,18 @@ pub(crate) fn text_look<'a>(
 #[derive(Clone)]
 pub(crate) struct Source<'a> {
     pub(crate) node: &'a Node,
-    pub(crate) number: Option<u32>,
+    pub(crate) counted: &'a Counted,
     pub(crate) insertion: Option<Insertion>,
     pub(crate) with_other_number: Option<Arc<WrittenParagraph>>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub(crate) enum ObjectKind {
     Picture(Arc<str>),
+    Note {
+        note: Id,
+        label: Arc<ParagraphLayout>,
+    },
     Unknown,
 }
 
@@ -105,12 +113,19 @@ impl ObjectKind {
     pub(crate) fn asset(&self) -> Option<&Arc<str>> {
         match self {
             Self::Picture(asset) => Some(asset),
-            Self::Unknown => None,
+            Self::Note { .. } | Self::Unknown => None,
+        }
+    }
+
+    pub(crate) fn note(&self) -> Option<Id> {
+        match self {
+            Self::Note { note, .. } => Some(*note),
+            _ => None,
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub(crate) struct WrittenObject {
     pub(crate) offset: CharOffset,
     pub(crate) line: usize,
@@ -146,6 +161,7 @@ pub struct WrittenParagraph {
     layout: Arc<ParagraphLayout>,
     left: f32,
     marker: Option<Marker>,
+    note_number: Option<Marker>,
     turned: Option<TurnedText>,
     insertion: Option<Insertion>,
     paints: Vec<PaintChoice>,
@@ -163,7 +179,7 @@ impl WrittenParagraph {
     ) -> Self {
         let Source {
             node,
-            number,
+            counted,
             insertion,
             with_other_number,
         } = source;
@@ -179,13 +195,20 @@ impl WrittenParagraph {
         }
         let item = node.list().filter(|_| room.turned.is_none());
         let marker_beside = |layout: &ParagraphLayout, typesetter: &mut Typesetter| {
-            item.and_then(|item| Marker::beside(layout, typesetter, &style, (item, number)))
+            item.and_then(|item| {
+                Marker::beside(layout, typesetter, &style, (item, counted.in_list))
+            })
+        };
+        let note_number_beside = |layout: &ParagraphLayout, typesetter: &mut Typesetter| {
+            let number = counted.of_note.filter(|_| room.turned.is_none())?;
+            Marker::of_note(layout, typesetter, &style, (number, column.list_indent))
         };
         if let Some(written) = with_other_number {
             return Self {
                 layout: written.layout.clone(),
                 left: written.left,
                 marker: marker_beside(&written.layout, typesetter),
+                note_number: note_number_beside(&written.layout, typesetter),
                 turned: None,
                 insertion: None,
                 paints: written.paints.clone(),
@@ -201,8 +224,17 @@ impl WrittenParagraph {
             available: column.width,
             tallest: room.tallest_picture,
         };
+        let mut shown = |offset: CharOffset, object: &InlineObject, span: &SpanStyle| {
+            let number = counted.number_at(offset);
+            let Some((note, number)) = object.footnote().zip(number) else {
+                return objects.shown(object, span);
+            };
+            let em = span.size.unwrap_or(style.size);
+            let (label, boxed) = write_mark(typesetter, &style, number, em);
+            (ObjectKind::Note { note, label }, boxed)
+        };
         let spans = styled_spans(
-            (styles, &objects),
+            (styles, &mut shown),
             node,
             insertion.as_ref(),
             (&mut paints, &mut kinds),
@@ -219,11 +251,13 @@ impl WrittenParagraph {
             column.start
         };
         let marker = marker_beside(&layout, typesetter);
+        let note_number = note_number_beside(&layout, typesetter);
         Self {
             objects: placed_objects(&layout, &kinds),
             layout: Arc::new(layout),
             left,
             marker,
+            note_number,
             turned: None,
             insertion,
             paints,
@@ -254,6 +288,7 @@ impl WrittenParagraph {
             left: column.start,
             layout: Arc::new(layout),
             marker: None,
+            note_number: None,
             turned: None,
             insertion: None,
             paints: Vec::new(),
@@ -283,6 +318,7 @@ impl WrittenParagraph {
             layout: Arc::new(typesetter.lay_out("", &style, &[], Some(column.width))),
             left: column.start,
             marker: None,
+            note_number: None,
             turned: None,
             insertion: None,
             paints: Vec::new(),
@@ -332,6 +368,10 @@ impl WrittenParagraph {
 
     pub(crate) fn marker(&self) -> Option<&Marker> {
         self.marker.as_ref()
+    }
+
+    pub(crate) fn note_number(&self) -> Option<&Marker> {
+        self.note_number.as_ref()
     }
 
     pub(crate) fn place(&self, area: Rectangle) -> Rectangle {
@@ -461,6 +501,7 @@ struct Column {
     end: f32,
     width: f32,
     first_line: f32,
+    list_indent: f32,
 }
 
 impl Column {
@@ -472,15 +513,21 @@ impl Column {
                 end: 0.0,
                 width: available.max(NARROWEST_TEXT),
                 first_line: 0.0,
+                list_indent: 0.0,
             };
         }
-        let levels = node.list().map_or(0, |item| item.level + 1);
+        let list_levels = node.list().map_or(0, |item| item.level + 1);
+        let levels = list_levels + u8::from(room.is_in_note);
         let body = layout_units(styles.paragraph(StyleRef::Body).font_size);
         let mut indents = [look.indent_start, look.indent_end].map(layout_units);
         indents[0] += f32::from(levels) * INDENT_PER_LEVEL * body;
         let wanted: f32 = indents.iter().sum();
-        let room = available * LARGEST_INDENT_SHARE;
-        let share = if wanted > room { room / wanted } else { 1.0 };
+        let widest = available * LARGEST_INDENT_SHARE;
+        let share = if wanted > widest {
+            widest / wanted
+        } else {
+            1.0
+        };
         let [start, end] = indents.map(|indent| indent * share);
         let width = (available - start - end).max(NARROWEST_TEXT);
         let widest = (width * LARGEST_INDENT_SHARE).max(-start);
@@ -494,6 +541,7 @@ impl Column {
             end,
             width,
             first_line,
+            list_indent: f32::from(list_levels) * INDENT_PER_LEVEL * body * share,
         }
     }
 }
@@ -597,8 +645,11 @@ fn placed_objects(layout: &ParagraphLayout, kinds: &[KindOfObjects]) -> Vec<Writ
     placed.collect()
 }
 
+type ShownObject<'a> =
+    &'a mut dyn FnMut(CharOffset, &InlineObject, &SpanStyle) -> (ObjectKind, ObjectBox);
+
 fn styled_spans(
-    (styles, objects): (&ResolvedStyles, &ObjectRoom),
+    (styles, shown_object): (&ResolvedStyles, ShownObject<'_>),
     node: &Node,
     insertion: Option<&Insertion>,
     (paints, kinds): (&mut Vec<PaintChoice>, &mut Vec<KindOfObjects>),
@@ -610,7 +661,7 @@ fn styled_spans(
         if run.marks != Marks::default() {
             let mut style = span_style(styles, &run.marks, paints);
             let object = run.marks.object.as_ref();
-            let shown = object.map(|object| objects.shown(object, &style));
+            let shown = object.map(|object| shown_object(CharOffset(start), object, &style));
             style.object = shown.as_ref().map(|(_, boxed)| *boxed);
             for (start, end) in around(start, end, insertion) {
                 let kind = shown.as_ref().map(|(kind, _)| kind.clone());

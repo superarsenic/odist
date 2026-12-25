@@ -65,6 +65,11 @@ impl Picture {
         })
     }
 
+    pub(crate) fn column_for(&self, width: f32) -> f32 {
+        self.percent
+            .map_or(width, |percent| width * FULL_WIDTH / percent)
+    }
+
     pub(crate) fn size(&self, available: f32, tallest: Option<f32>) -> Size {
         let Size { width, height } = self.pixels;
         let wanted = match self.percent {

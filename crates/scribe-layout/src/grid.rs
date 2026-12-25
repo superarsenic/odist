@@ -55,6 +55,7 @@ impl CellFrame {
                 text: emphasized(&table.boxed, self.emphasis),
                 turned: None,
                 tallest_picture: None,
+                is_in_note: false,
             },
             boxed: table.boxed.clone(),
             emphasis: self.emphasis,

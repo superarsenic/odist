@@ -28,6 +28,7 @@ pub(crate) struct RowGroup {
     pub(crate) header: f32,
     pub(crate) placed_page: u32,
     pub(crate) repeats: Vec<Cursor>,
+    pub(crate) marks: Vec<Id>,
     pub(crate) split: Option<Box<Split>>,
     pub(crate) changed: BTreeSet<usize>,
 }
@@ -88,6 +89,7 @@ impl RowGroup {
             is_header: false,
             placed_page: 0,
             repeats: Vec::new(),
+            marks: Vec::new(),
             split: None,
             changed: BTreeSet::new(),
         }
@@ -206,7 +208,7 @@ impl RowGroup {
 impl Split {
     fn of(rows: Vec<RowContent>, first: usize, frames: &Frames) -> Self {
         let mut split = Self {
-            frames: *frames,
+            frames: frames.clone(),
             rows: Vec::with_capacity(rows.len()),
         };
         split.rows.extend(rows.into_iter().map(PlacedRow::of));
@@ -260,7 +262,7 @@ impl Split {
     fn place(&mut self, top: Cursor, frames: &Frames, source: &dyn RowSource) {
         if self.frames != *frames {
             let changed_from = self.frames.first_page_unlike(frames);
-            self.frames = *frames;
+            self.frames = frames.clone();
             for row in &mut self.rows {
                 if row.last_page.max(row.bottom.row.page) >= changed_from {
                     row.top = Cursor::NOWHERE;
@@ -329,6 +331,10 @@ impl Split {
 }
 
 impl PlacedRow {
+    pub(crate) fn cells(&self) -> &[PlacedCell] {
+        &self.cells
+    }
+
     fn of(content: RowContent) -> Self {
         Self {
             top: Cursor::NOWHERE,

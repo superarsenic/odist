@@ -1,6 +1,7 @@
 use crate::background::{Background, Finished, Order, Ordered, PageCount, Pool, Progress, Wake};
 use crate::blocks::{Blocks, LaidOut, Settings, written_by};
 use crate::changes::{Changes, Extent};
+use crate::footnotes::{NOTES_GAP, NotePlace, holds_marks};
 use crate::marginalia::{BreakLabels, Marginalia};
 use crate::sheet::Sheet;
 use crate::turned::LONGEST_LINE_WITHOUT_PAGES;
@@ -36,6 +37,7 @@ pub struct DocumentLayout {
     pub(crate) typesetter: Typesetter,
     background: Background,
     laid_out: u64,
+    pub(crate) note_place: NotePlace,
 }
 
 impl DocumentLayout {
@@ -59,6 +61,7 @@ impl DocumentLayout {
                 styles,
                 columns: sheet.columns(),
                 break_height: break_height(&sheet),
+                gap_above_notes: gap_above_notes(&sheet),
                 longest_turned_line: longest_turned_line(&sheet),
                 column_height: column_height(&sheet),
                 epoch: 0,
@@ -67,6 +70,7 @@ impl DocumentLayout {
             background: Background::new(&typesetter),
             typesetter,
             laid_out: 0,
+            note_place: NotePlace::default(),
         };
         let Self {
             blocks,
@@ -75,9 +79,9 @@ impl DocumentLayout {
             numbers,
             ..
         } = &mut layout;
-        blocks.flow_in_pages(sheet.paper().is_some());
+        blocks.flow_in_pages(sheet.paper().is_some(), NotePlace::default());
         blocks.update(document, &Changes::unknown(), settings);
-        blocks.renumber_everything(numbers);
+        blocks.renumber_everything(document, numbers);
         layout.show();
         layout
     }
@@ -104,13 +108,23 @@ impl DocumentLayout {
     }
 
     fn follow_numbers(&mut self, changes: &Changes) {
-        if let Extent::Known { operations, .. } = &changes.0 {
+        if let Extent::Known {
+            operations, nodes, ..
+        } = &changes.0
+        {
             let transaction = Transaction::new(operations.clone());
             let changed = self.numbers.follow(&self.document, &transaction);
-            self.blocks.renumber(changed, &self.numbers);
+            let marked = nodes.iter().copied().filter(|id| {
+                let node = self.document.node(*id);
+                self.blocks.is_marked(*id) || node.is_some_and(|node| holds_marks(node))
+            });
+            let changed = changed.into_iter().chain(marked);
+            self.blocks
+                .renumber(changed.collect(), &self.document, &self.numbers);
         } else {
             self.numbers = Numbers::of(&self.document);
-            self.blocks.renumber_everything(&self.numbers);
+            self.blocks
+                .renumber_everything(&self.document, &self.numbers);
         }
     }
 
@@ -138,7 +152,8 @@ impl DocumentLayout {
         }
         let changes_kind = former.paper().is_some() != sheet.paper().is_some();
         if changes_kind {
-            self.blocks.flow_in_pages(sheet.paper().is_some());
+            self.blocks
+                .flow_in_pages(sheet.paper().is_some(), self.note_place);
         }
         let had_other_lines = self.settings.longest_turned_line;
         self.settings.longest_turned_line = longest_turned_line(&sheet);
@@ -148,6 +163,7 @@ impl DocumentLayout {
         if changes_kind || columns != self.settings.columns {
             self.settings.columns = columns;
             self.settings.break_height = break_height(&sheet);
+            self.settings.gap_above_notes = gap_above_notes(&sheet);
             self.lay_out_everything_again();
             return;
         }
@@ -202,7 +218,7 @@ impl DocumentLayout {
         }
     }
 
-    fn lay_out_everything_again(&mut self) {
+    pub(crate) fn lay_out_everything_again(&mut self) {
         self.settings.epoch += 1;
         self.background.want(self.settings.epoch);
         self.marginalia.forget();
@@ -250,6 +266,10 @@ impl DocumentLayout {
         };
         let nodes = together.iter().filter_map(|(id, _)| self.blocks.node(*id));
         let nodes: Vec<_> = nodes.cloned().collect();
+        let counted: Vec<_> = together
+            .iter()
+            .map(|(id, _)| self.blocks.counted(*id))
+            .collect();
         let insertion_in = |id: Id| {
             let shown = self.composition.as_ref();
             let shown = shown.filter(|shown| shown.position.node == id)?;
@@ -259,12 +279,13 @@ impl DocumentLayout {
             })
         };
         let sources: Vec<_> = std::iter::zip(&nodes, &together)
-            .map(|(node, (id, _))| {
+            .zip(&counted)
+            .map(|((node, (id, _)), counted)| {
                 let insertion = insertion_in(*id);
                 let former = self.blocks.with_other_number(*id, &self.settings);
                 Source {
                     node,
-                    number: self.blocks.number_of(*id),
+                    counted,
                     with_other_number: former.filter(|_| insertion.is_none()),
                     insertion,
                 }
@@ -273,10 +294,15 @@ impl DocumentLayout {
         let written = written_by(&mut self.typesetter, &self.settings, &sources, &room);
         let is_new = |source: &&Source<'_>| source.with_other_number.is_none();
         self.laid_out += sources.iter().filter(is_new).count() as u64;
-        for (((id, index), node), written) in together.iter().zip(&nodes).zip(written) {
+        for ((((id, index), node), written), counted) in together
+            .iter()
+            .zip(&nodes)
+            .zip(written)
+            .zip(counted.clone())
+        {
             let laid_out = LaidOut {
                 node: node.clone(),
-                number: self.blocks.number_of(*id),
+                counted,
                 epoch: self.settings.epoch,
                 room: room.clone(),
                 written: Arc::new(written),
@@ -348,12 +374,12 @@ impl DocumentLayout {
                 let together = self.blocks.written_with(id, index).into_iter();
                 let paragraphs = together.map(|(id, index)| {
                     let node = self.blocks.node(id)?.clone();
-                    let number = self.blocks.number_of(id);
+                    let counted = self.blocks.counted(id);
                     Some(Ordered {
                         id,
                         index,
                         node,
-                        number,
+                        counted,
                         with_other_number: self.blocks.with_other_number(id, &self.settings),
                     })
                 });
@@ -398,6 +424,13 @@ fn longest_turned_line(sheet: &Sheet) -> f32 {
 
 fn column_height(sheet: &Sheet) -> Option<f32> {
     sheet.paper().map(|paper| paper.column_height())
+}
+
+fn gap_above_notes(sheet: &Sheet) -> f32 {
+    match sheet {
+        Sheet::Endless { .. } => NOTES_GAP,
+        Sheet::Pages(_) => 0.0,
+    }
 }
 
 fn break_height(sheet: &Sheet) -> f32 {

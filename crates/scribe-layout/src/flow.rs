@@ -1,9 +1,13 @@
+mod feet;
+
 use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::Arc;
 
 use crate::row_group::{RowGroup, RowSource};
+use feet::Feet;
+pub(crate) use feet::LineMark;
 use scribe_core::{Id, ParagraphBreak};
 
 pub(crate) const BREAK_TOLERANCE: f32 = 0.5;
@@ -91,9 +95,28 @@ impl Cursor {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+struct PageRoom {
+    top: f32,
+    height: f32,
+    shown: f32,
+}
+
+impl PageRoom {
+    fn of_height(height: f32) -> Self {
+        Self {
+            top: 0.0,
+            height,
+            shown: height,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Frames {
     page_height: f32,
+    rooms: Arc<Vec<PageRoom>>,
     limited: Option<Row>,
+    keeps_space_between_pages: bool,
     pub(crate) inset: f32,
 }
 
@@ -101,13 +124,25 @@ impl Frames {
     pub(crate) fn new(page_height: f32) -> Self {
         Self {
             page_height,
+            rooms: Arc::default(),
             limited: None,
+            keeps_space_between_pages: true,
             inset: 0.0,
         }
     }
 
-    pub(crate) fn with_inset(self, inset: f32) -> Self {
-        Self { inset, ..self }
+    fn of_notes(page_height: f32) -> Self {
+        Self {
+            keeps_space_between_pages: false,
+            ..Self::new(page_height)
+        }
+    }
+
+    pub(crate) fn with_inset(&self, inset: f32) -> Self {
+        Self {
+            inset,
+            ..self.clone()
+        }
     }
 
     pub(crate) fn first_page_unlike(&self, other: &Self) -> u32 {
@@ -116,7 +151,16 @@ impl Frames {
             return 0;
         }
         let limited = [self.limited, other.limited].into_iter().flatten();
-        limited.map(|row| row.page).min().unwrap_or(0)
+        let limited = limited.map(|row| row.page).min();
+        let count = self.rooms.len().max(other.rooms.len());
+        let pages = 0..u32::try_from(count).unwrap_or(u32::MAX);
+        let mut pages = pages.filter(|page| self.room_of(*page) != other.room_of(*page));
+        limited.into_iter().chain(pages.next()).min().unwrap_or(0)
+    }
+
+    fn room_of(&self, page: u32) -> PageRoom {
+        let whole = PageRoom::of_height(self.page_height);
+        self.rooms.get(page as usize).copied().unwrap_or(whole)
     }
 
     pub(crate) fn room(&self) -> f32 {
@@ -136,11 +180,17 @@ impl Frames {
         cursor.below(left)
     }
 
+    fn shown_height(&self, row: Row) -> f32 {
+        let room = self.room_of(row.page);
+        row.height.min(room.shown)
+    }
+
     fn page(&self, page: u32, columns: u8) -> Cursor {
+        let room = self.room_of(page);
         let row = Row {
             page,
-            top: 0.0,
-            height: self.page_height,
+            top: room.top,
+            height: room.height,
             columns,
         };
         Cursor::at_start_of(self.within_limit(row))
@@ -169,7 +219,10 @@ impl Frames {
     pub(crate) fn settled(&self, mut cursor: Cursor) -> Cursor {
         while cursor.y + ROUNDING_TOLERANCE >= cursor.row.height {
             let left_over = (cursor.y - cursor.row.height).max(0.0);
-            cursor = self.following(cursor).below(left_over);
+            cursor = self.following(cursor);
+            if self.keeps_space_between_pages {
+                cursor = cursor.below(left_over);
+            }
         }
         cursor
     }
@@ -200,13 +253,15 @@ impl Frames {
 
     fn below_row(&self, row: Row, gap: f32, columns: u8) -> Cursor {
         let top = row.top + row.height + gap;
-        if self.page_height - top < SMALLEST_ROW {
+        let room = self.room_of(row.page);
+        let height = room.top + room.height - top;
+        if height < SMALLEST_ROW {
             return self.page(row.page + 1, columns);
         }
         Cursor::at_start_of(Row {
             page: row.page,
             top,
-            height: self.page_height - top,
+            height,
             columns,
         })
     }
@@ -296,6 +351,7 @@ pub(crate) struct Leaf {
     pub(crate) keeps_with_next: bool,
     pub(crate) is_caption: bool,
     pub(crate) has_caption: bool,
+    pub(crate) marks: Vec<LineMark>,
     pub(crate) fragments: Vec<Fragment>,
 }
 
@@ -533,7 +589,7 @@ fn kept_height<'a>(leaves: impl Iterator<Item = &'a Leaf>, page_height: f32) -> 
     0.0
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub(crate) struct Flow {
     keys: Vec<Key>,
     units: Vec<Unit>,
@@ -541,6 +597,23 @@ pub(crate) struct Flow {
     touched: BTreeSet<usize>,
     unplaced: BTreeSet<usize>,
     placed: u64,
+    frames: Frames,
+    feet: Feet,
+}
+
+impl Default for Flow {
+    fn default() -> Self {
+        Self {
+            keys: Vec::new(),
+            units: Vec::new(),
+            last_found: Cell::new(0),
+            touched: BTreeSet::new(),
+            unplaced: BTreeSet::new(),
+            placed: 0,
+            frames: Frames::new(0.0),
+            feet: Feet::default(),
+        }
+    }
 }
 
 impl Flow {
@@ -695,8 +768,16 @@ impl Flow {
     }
 
     pub(crate) fn settle(&mut self, page_height: f32, source: &dyn RowSource) {
-        let frames = Frames::new(page_height);
         self.unplaced.append(&mut self.touched);
+        let is_other_height = self.frames.page_height != page_height;
+        if is_other_height || self.has_notes() != self.has_feet() {
+            self.forget_feet(page_height);
+        }
+        if self.has_notes() {
+            self.settle_with_notes(source);
+            return;
+        }
+        let frames = self.frames.clone();
         while let Some(first) = self.unplaced.first().copied() {
             self.settle_from(first, &frames, source);
         }
@@ -840,7 +921,7 @@ impl Flow {
     ) -> bool {
         let frames = Frames {
             limited: Some(row),
-            ..*frames
+            ..frames.clone()
         };
         let mut cursor = Cursor {
             row: frames.within_limit(entry.row),
@@ -860,7 +941,8 @@ impl Flow {
     }
 
     pub(crate) fn page_count(&self) -> u32 {
-        self.units.last().map_or(1, |unit| unit.last_page() + 1)
+        let pages = self.units.last().map_or(1, |unit| unit.last_page() + 1);
+        pages.max(self.pages_with_notes())
     }
 
     pub(crate) fn units_on(&self, page: u32) -> Range<usize> {
@@ -892,7 +974,9 @@ fn kept_with_next(units: &[Unit], index: usize, page_height: f32) -> f32 {
             let leaves = chain.map_while(|unit| units[unit].text());
             kept_height(leaves, page_height)
         }
-        Content::Start(edge) if edge.kept_below.is_some() => start_of_text_after(units, index),
+        Content::Start(edge) if edge.kept_below.is_some() => {
+            start_of_text_after(&units[index + 1..])
+        }
         Content::Rows(group) if group.is_header => first_rows_height(units, index),
         _ => 0.0,
     }
@@ -939,9 +1023,9 @@ fn first_rows_height(units: &[Unit], index: usize) -> f32 {
     }
 }
 
-fn start_of_text_after(units: &[Unit], start: usize) -> f32 {
+fn start_of_text_after(units: &[Unit]) -> f32 {
     let mut height = 0.0;
-    for (index, unit) in units.iter().enumerate().skip(start + 1) {
+    for (index, unit) in units.iter().enumerate() {
         match &unit.content {
             Content::Start(edge) => height += edge.outside + edge.inside,
             Content::Text(leaf) => return height + leaf.before + leaf.lines.top(1),
@@ -972,7 +1056,11 @@ pub(crate) fn areas_between(start: Cursor, end: Cursor, frames: &Frames) -> Vec<
     let mut areas = Vec::new();
     loop {
         let is_last = (from.row.page, from.column) >= (end.row.page, end.column);
-        let bottom = if is_last { end.y } else { from.row.height };
+        let bottom = if is_last {
+            end.y
+        } else {
+            frames.shown_height(from.row)
+        };
         areas.push(FlowArea {
             page: from.row.page,
             column: from.column,
@@ -1126,6 +1214,7 @@ mod tests {
             keeps_with_next: paragraph.keeps,
             is_caption: false,
             has_caption: false,
+            marks: Vec::new(),
             fragments: Vec::new(),
         };
         let content = match paragraph.boxed {

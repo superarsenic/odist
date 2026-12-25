@@ -1,5 +1,6 @@
 #![allow(dead_code, clippy::unwrap_used)]
 
+pub mod notes;
 pub mod tables;
 
 use scribe_core::{

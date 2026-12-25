@@ -1,6 +1,7 @@
 use crate::boxes::PlacedArea;
 use crate::document_layout::DocumentLayout;
 use crate::flow::{Content, Cursor, FlowArea, Frames, Key, Leaf, Part, Unit, areas_between};
+use crate::footnotes::NOTES_GAP;
 use crate::places::{LinePlace, Piece, PlacedBox, Things};
 use crate::row_group::{PlacedCell, PlacedRow, RowGroup, Split};
 use crate::sheet::Paper;
@@ -12,6 +13,7 @@ use std::ops::{Range, RangeInclusive};
 
 #[derive(Clone, Copy)]
 pub(crate) struct Level<'a> {
+    pub(crate) frames: &'a Frames,
     keys: &'a [Key],
     units: &'a [Unit],
     pages: u32,
@@ -260,12 +262,12 @@ fn y_of(paper: &Paper, cursor: Cursor) -> f64 {
 }
 
 pub(crate) fn areas_on_paper(
-    paper: &Paper,
+    (paper, frames): (&Paper, &Frames),
     (start, end): (Cursor, Cursor),
     inset: f32,
     (left, width): (f32, f32),
 ) -> Vec<PlacedArea> {
-    let frames = Frames::new(paper.column_height()).with_inset(inset);
+    let frames = frames.with_inset(inset);
     let placed = |area: FlowArea| PlacedArea {
         x: left + offset_of(paper, area.column, area.columns),
         top: paper.text_top(area.page) + f64::from(area.y),
@@ -280,6 +282,7 @@ impl DocumentLayout {
     fn top_level(&self) -> Option<Level<'_>> {
         let flow = self.blocks.flow()?;
         Some(Level {
+            frames: flow.frames(),
             keys: flow.keys(),
             units: flow.units(),
             pages: 0,
@@ -287,6 +290,41 @@ impl DocumentLayout {
             spare: 0.0,
             inset: 0.0,
         })
+    }
+
+    fn level_of_note(&self, note: Id) -> Option<Level<'_>> {
+        let (note, frames) = self.blocks.flow()?.note(note)?;
+        Some(Level {
+            frames,
+            keys: &note.keys,
+            units: &note.units,
+            pages: 0,
+            drop: 0.0,
+            spare: 0.0,
+            inset: 0.0,
+        })
+    }
+
+    fn hit_in_notes(&self, page: u32, x: f32, on_page: f32) -> Option<Position> {
+        let notes = self.blocks.flow()?.notes_on(page..=page).into_iter();
+        let mut found = None;
+        for level in notes.filter_map(|note| self.level_of_note(note)) {
+            let mut stretches = self.stretches(&level, 0..level.units.len());
+            stretches.retain(|stretch| stretch.at.page == page);
+            let Some(first) = stretches.first().map(|stretch| stretch.at) else {
+                continue;
+            };
+            if found.is_some() && first.y > on_page {
+                break;
+            }
+            found = Some((level, stretches, first));
+        }
+        let (level, stretches, first) = found?;
+        let wanted = Spot {
+            y: on_page,
+            ..first
+        };
+        self.hit_among(&level, &stretches, wanted, x)
     }
 
     pub(crate) fn things_on_pages(&self, pages: RangeInclusive<u32>) -> PageThings<'_> {
@@ -309,6 +347,12 @@ impl DocumentLayout {
         for index in units {
             walk.unit(level, index, false);
         }
+        let notes = flow.notes_on(walk.pages.clone()).into_iter();
+        for level in notes.filter_map(|note| self.level_of_note(note)) {
+            for index in 0..level.units.len() {
+                walk.unit(level, index, true);
+            }
+        }
         walk.found
     }
 
@@ -320,7 +364,12 @@ impl DocumentLayout {
         let [from, to] = [start, end].map(|index| level.placed(level.units[index].at()));
         let sides = self.blocks.framing(id)?.sides();
         let paper = self.sheet.paper()?;
-        Some(areas_on_paper(paper, (from, to), level.inset, sides))
+        Some(areas_on_paper(
+            (paper, level.frames),
+            (from, to),
+            level.inset,
+            sides,
+        ))
     }
 
     pub(crate) fn paged_box_areas(&self, id: Id) -> Option<Vec<PlacedArea>> {
@@ -335,12 +384,29 @@ impl DocumentLayout {
         }
     }
 
+    pub(crate) fn start_on_paper(&self, id: Id) -> Option<PlacedArea> {
+        let flow = self.blocks.flow()?;
+        let at = flow.units().get(self.blocks.unit_index(id)?)?.at();
+        let paper = self.sheet.paper()?;
+        Some(PlacedArea {
+            x: offset_of(paper, at.column, at.row.columns),
+            top: y_of(paper, at),
+            width: paper.column_width(at.row.columns),
+            height: 0.0,
+        })
+    }
+
     pub(crate) fn find(&self, id: Id) -> Option<Found<'_>> {
         let around: Vec<Id> = std::iter::once(id)
             .chain(self.blocks.ancestors(id))
             .collect();
-        let mut level = self.top_level()?;
-        let mut index = self.blocks.unit_index(id)?;
+        let note = self.blocks.note_at_foot(id);
+        let (mut level, mut index) = if let Some(note) = note {
+            let level = self.level_of_note(note)?;
+            (level, self.index_in(&level, id, &around)?)
+        } else {
+            (self.top_level()?, self.blocks.unit_index(id)?)
+        };
         loop {
             let unit = level.units.get(index)?;
             let Content::Rows(group) = &unit.content else {
@@ -476,6 +542,11 @@ impl DocumentLayout {
         let units = self.blocks.flow()?.units_on(page);
         let mut stretches = self.stretches(&level, units);
         stretches.retain(|stretch| stretch.at.page == page);
+        let foot = self.blocks.flow()?.top_of_notes(page);
+        let foot = foot.map(|top| top - NOTES_GAP / 2.0);
+        if foot.is_some_and(|foot| on_page >= foot || stretches.is_empty()) {
+            return self.hit_in_notes(page, x, on_page);
+        }
         let row = stretches
             .iter()
             .rfind(|stretch| stretch.at.row_top <= on_page)
@@ -525,8 +596,7 @@ impl DocumentLayout {
         let unit = &level.units[index];
         let inset = level.of_group(unit, group).inset;
         let [from, to] = [unit.at(), unit.exit()].map(|cursor| level.placed(cursor));
-        let height = self.sheet.paper().map_or(0.0, Paper::column_height);
-        let frames = Frames::new(height).with_inset(inset);
+        let frames = level.frames.with_inset(inset);
         let stretch = |area: FlowArea| Stretch {
             unit: index,
             fragment: 0,

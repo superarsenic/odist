@@ -37,6 +37,7 @@ impl Area {
             left: self.left + SIDE_PADDING,
             columns: self.columns,
             room: Room {
+                is_in_note: self.room.is_in_note,
                 width,
                 text: emphasized(&boxed, self.emphasis),
                 turned: None,

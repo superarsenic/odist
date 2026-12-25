@@ -649,3 +649,143 @@ fn the_marked_cells_are_the_selected_ones() {
         }
     }
 }
+
+fn doubled(cell: Id, layout: &mut DocumentLayout) {
+    for side in CellSide::ALL {
+        set(layout, cell, side.border_attribute(), "double 1.50 #c00000");
+    }
+}
+
+fn red_lines(layout: &DocumentLayout) -> Vec<Rectangle> {
+    let shown = frame(layout);
+    let fills = shown.layer(Layer::Borders).fills.iter();
+    let red = fills.filter(|fill| fill.color == Color::rgb(192, 0, 0));
+    let mut areas: Vec<Rectangle> = Vec::new();
+    for area in red.map(|fill| fill.area) {
+        if !areas.contains(&area) {
+            areas.push(area);
+        }
+    }
+    areas
+}
+
+fn overlaps(one: Rectangle, other: Rectangle) -> bool {
+    one.x < other.right()
+        && other.x < one.right()
+        && one.y < other.bottom()
+        && other.y < one.bottom()
+}
+
+fn is_covered(areas: &[Rectangle], x: f32, y: f32) -> bool {
+    let spot = Rectangle::new(x + 0.25, y + 0.25, 0.5, 0.5);
+    areas.iter().any(|area| overlaps(*area, spot))
+}
+
+#[test]
+fn a_double_border_is_an_outer_and_an_inner_frame() {
+    let mut layout = lay_out_all(&letters());
+    let cell = cell_with(layout.document(), "eee").id;
+    doubled(cell, &mut layout);
+    let lines = red_lines(&layout);
+    assert_eq!(lines.len(), 8);
+    let left = lines.iter().map(|area| area.x).fold(f32::MAX, f32::min);
+    let top = lines.iter().map(|area| area.y).fold(f32::MAX, f32::min);
+    let right = lines.iter().map(|area| area.right()).fold(0.0, f32::max);
+    let bottom = lines.iter().map(|area| area.bottom()).fold(0.0, f32::max);
+    let single = 2.0;
+    for step in 0..6 {
+        let along = step as f32;
+        for (x, y) in [
+            (left + along, top),
+            (left, top + along),
+            (right - 1.0 - along, top),
+            (left + along, bottom - 1.0),
+            (right - 1.0, bottom - 1.0 - along),
+        ] {
+            assert!(is_covered(&lines, x, y), "{x} {y}");
+        }
+        for (x, y) in [
+            (left + single + along, top + single),
+            (left + single, top + single + along),
+            (right - 1.0 - single - along, bottom - 1.0 - single),
+        ] {
+            assert!(!is_covered(&lines, x, y), "{x} {y}");
+        }
+    }
+    let inner = 2.0 * single;
+    assert!(is_covered(&lines, left + inner, top + inner));
+    assert!(!is_covered(
+        &lines,
+        left + inner + single,
+        top + inner + single
+    ));
+}
+
+#[test]
+fn other_borders_stop_at_a_double_one() {
+    let mut layout = lay_out_all(&letters());
+    let [dashed, double] = ["ddd", "eee"].map(|text| cell_with(layout.document(), text).id);
+    for side in CellSide::ALL {
+        set(
+            &mut layout,
+            dashed,
+            side.border_attribute(),
+            "dashed 1.50 #0000ff",
+        );
+    }
+    doubled(double, &mut layout);
+    let red = red_lines(&layout);
+    let left = red.iter().map(|area| area.x).fold(f32::MAX, f32::min);
+    let shown = frame(&layout);
+    let blue = &shown.layer(Layer::Borders).lines;
+    assert!(blue.iter().any(|line| line.area.right() == left));
+    assert!(blue.iter().all(|line| line.area.right() <= left));
+    let black = shown.layer(Layer::Borders).fills.iter();
+    for fill in black.filter(|fill| fill.color == line_color()) {
+        assert!(!red.iter().any(|area| overlaps(*area, fill.area)));
+    }
+}
+
+#[test]
+fn double_borders_open_into_each_other_where_they_meet() {
+    let mut layout = lay_out_all(&letters());
+    for text in LETTERS.concat() {
+        let cell = cell_with(layout.document(), text).id;
+        doubled(cell, &mut layout);
+    }
+    let lines = red_lines(&layout);
+    let area = cell_area(&layout, "eee");
+    let table_top = cell_area(&layout, "aaa").y;
+    let crossing = corner_of(area);
+    let at_the_top = crossing.y - area.y + table_top;
+    assert!(!is_covered(&lines, crossing.x, crossing.y));
+    assert!(!is_covered(&lines, crossing.x, at_the_top));
+    assert!(is_covered(&lines, crossing.x, at_the_top - 2.0));
+}
+
+#[test]
+fn a_double_line_below_a_merged_cell_opens_only_downwards() {
+    let double = |text: &str| NewCell {
+        attributes: CellSide::ALL
+            .map(|side| (side.border_attribute(), "double 1.50 #c00000"))
+            .to_vec(),
+        ..NewCell::from(text)
+    };
+    let mut wide = double("wide");
+    wide.attributes.push((attribute::COLUMN_SPAN, "2"));
+    let rows = vec![vec![wide], vec![double("left"), double("right")]];
+    let layout = lay_out_all(&between(table_nodes(None, rows)));
+    let lines = red_lines(&layout);
+    let corner = corner_of(cell_area(&layout, "right"));
+    assert!(is_covered(&lines, corner.x, corner.y - 2.0));
+    assert!(!is_covered(&lines, corner.x, corner.y));
+    assert!(!is_covered(&lines, corner.x, corner.y + 2.0));
+    assert!(is_covered(&lines, corner.x - 2.0, corner.y + 2.0));
+}
+
+fn corner_of(area: Rectangle) -> Point {
+    Point {
+        x: area.x.round() + 100.0,
+        y: area.y.round() + 20.0,
+    }
+}

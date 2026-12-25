@@ -7,16 +7,13 @@ use crate::palette::Palette;
 use crate::places::Things;
 use crate::row_group::Split;
 use crate::sheet::Paper;
-use crate::units::layout_units;
 use scribe_core::style::{BorderLine, LineStyle};
 use scribe_core::{
     CellArea, CellPlace, CellSide, ColorChoice, Id, Position, Selection, TableCell, TableLook,
 };
-use scribe_scene::{Fill, Frame, Layer, LinePattern, PatternedLine, Point, Rectangle};
+use scribe_scene::{Fill, Point, Rectangle};
 use std::ops::Range;
 
-const GUIDE_OPACITY: f32 = 0.5;
-const LINES_IN_A_DOUBLE_ONE: f64 = 3.0;
 const BORDER_GRIP: f32 = 4.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,12 +46,12 @@ pub(crate) struct ShownTable<'a> {
     grid: &'a Grid,
     area: &'a Area,
     paper: Option<&'a Paper>,
-    rows: &'a PlacedRows<'a>,
+    pub(crate) rows: &'a PlacedRows<'a>,
 }
 
-struct Stretch {
-    line: BorderLine,
-    range: Range<usize>,
+pub(crate) struct Stretch {
+    pub(crate) line: BorderLine,
+    pub(crate) range: Range<usize>,
 }
 
 impl ShownTable<'_> {
@@ -77,21 +74,21 @@ impl ShownTable<'_> {
                 let ends = row_at(rows.start).zip(row_at(rows.end - 1));
                 let areas = self.paper.zip(ends).map(|(paper, (start, end))| {
                     let ends = (level.placed(start.top), level.placed(end.bottom));
-                    areas_on_paper(paper, ends, split.inset(), (left, width))
+                    areas_on_paper((paper, level.frames), ends, split.inset(), (left, width))
                 });
                 areas.unwrap_or_default()
             }
         }
     }
 
-    fn areas_of(&self, cell: &TableCell) -> Vec<PlacedArea> {
+    pub(crate) fn areas_of(&self, cell: &TableCell) -> Vec<PlacedArea> {
         self.part(
             cell.place.row..cell.end_row(),
             cell.place.column..cell.end_column(),
         )
     }
 
-    fn stretches(&self, cell: &TableCell, side: CellSide) -> Vec<Stretch> {
+    pub(crate) fn stretches(&self, cell: &TableCell, side: CellSide) -> Vec<Stretch> {
         let (row, column) = match side {
             CellSide::Top | CellSide::Left => (cell.place.row, cell.place.column),
             CellSide::Bottom | CellSide::Right => (cell.end_row() - 1, cell.end_column() - 1),
@@ -136,46 +133,49 @@ impl ShownTable<'_> {
         stretches
     }
 
-    fn lines_around(&self, cell: &TableCell, pixels: &PixelGrid) -> Vec<(BorderLine, Rectangle)> {
-        let mut lines = Vec::new();
-        for side in CellSide::ALL {
-            for stretch in self.stretches(cell, side) {
-                let parts = if side.is_horizontal() {
-                    self.part(cell.place.row..cell.end_row(), stretch.range)
-                } else {
-                    self.part(stretch.range, cell.place.column..cell.end_column())
-                };
-                lines.extend(parts.into_iter().map(|part| {
-                    let area = line_along(part, side, stretch.line, pixels);
-                    (stretch.line, area)
-                }));
-            }
+    pub(crate) fn parts_of(
+        &self,
+        cell: &TableCell,
+        side: CellSide,
+        stretch: &Stretch,
+    ) -> Vec<PlacedArea> {
+        let along = stretch.range.clone();
+        if side.is_horizontal() {
+            self.part(cell.place.row..cell.end_row(), along)
+        } else {
+            self.part(along, cell.place.column..cell.end_column())
         }
-        lines
     }
-}
 
-fn line_along(area: PlacedArea, side: CellSide, line: BorderLine, pixels: &PixelGrid) -> Rectangle {
-    let single = pixels.whole(layout_units(line.width)).max(1.0);
-    let thickness = if line.style == LineStyle::Double {
-        single * LINES_IN_A_DOUBLE_ONE
-    } else {
-        single
-    };
-    let before = ((thickness - 1.0) / 2.0).floor();
-    let [left, right] = [area.x, area.x + area.width].map(|x| pixels.column(x));
-    let [top, bottom] = [area.top, area.top + f64::from(area.height)].map(|y| pixels.y(y));
-    let (x, y) = match side {
-        CellSide::Top | CellSide::Left => (left, top),
-        CellSide::Right => (right, top),
-        CellSide::Bottom => (left, bottom),
-    };
-    let (width, height) = if side.is_horizontal() {
-        (right - left + thickness, thickness)
-    } else {
-        (thickness, bottom - top + thickness)
-    };
-    pixels.placed(x - before, y - before, width, height)
+    pub(crate) fn is_on_paper(&self) -> bool {
+        self.paper.is_some()
+    }
+
+    pub(crate) fn column_edge(&self, column: usize) -> f32 {
+        self.grid.column_edge(column, self.area)
+    }
+
+    pub(crate) fn left_of_table(&self, area: &PlacedArea, column: usize) -> f32 {
+        area.x - self.column_edge(column)
+    }
+
+    pub(crate) fn line_between(
+        &self,
+        before: Option<CellPlace>,
+        after: CellPlace,
+        [from_before, from_after]: [CellSide; 2],
+    ) -> Option<BorderLine> {
+        let table = self.grid.table.as_deref()?;
+        let owner = |place: CellPlace| table.owner(place).map(|cell| cell.id);
+        let before = before.filter(|place| owner(*place).is_some());
+        let line = if let Some(after_id) = owner(after) {
+            let is_inside = before.and_then(owner) == Some(after_id);
+            (!is_inside).then(|| self.look.border_at(after, from_after))
+        } else {
+            before.map(|before| self.look.border_at(before, from_before))
+        };
+        line.filter(|line| line.is_drawn())
+    }
 }
 
 impl DocumentLayout {
@@ -325,59 +325,4 @@ impl DocumentLayout {
         }
         fills
     }
-}
-
-pub(crate) fn draw_borders(
-    frame: &mut Frame,
-    tables: &[ShownTable<'_>],
-    pixels: &PixelGrid,
-    palette: &Palette,
-    shows_guides: bool,
-) {
-    for shown in tables {
-        for cell in &shown.rows.cells {
-            for (line, area) in shown.lines_around(cell, pixels) {
-                if pixels.shows(area) {
-                    draw_border(frame, line, area, palette, shows_guides);
-                }
-            }
-        }
-    }
-}
-
-fn draw_border(
-    frame: &mut Frame,
-    line: BorderLine,
-    area: Rectangle,
-    palette: &Palette,
-    shows_guides: bool,
-) {
-    let color = palette.border(line.color);
-    let pattern = match line.style {
-        LineStyle::None => {
-            if shows_guides {
-                let guides = &mut frame.layer_mut(Layer::HiddenBorders).lines;
-                guides.push(PatternedLine {
-                    area,
-                    color: palette.border(None).with_alpha(GUIDE_OPACITY),
-                    pattern: LinePattern::Dotted,
-                });
-            }
-            return;
-        }
-        LineStyle::Solid => {
-            let fills = &mut frame.layer_mut(Layer::Borders).fills;
-            fills.push(Fill { area, color });
-            return;
-        }
-        LineStyle::Dashed => LinePattern::Dashed,
-        LineStyle::Dotted => LinePattern::Dotted,
-        LineStyle::Double => LinePattern::Double,
-    };
-    let lines = &mut frame.layer_mut(Layer::Borders).lines;
-    lines.push(PatternedLine {
-        area,
-        color,
-        pattern,
-    });
 }

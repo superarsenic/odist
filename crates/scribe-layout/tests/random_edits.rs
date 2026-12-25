@@ -6,10 +6,10 @@ mod support;
 use proptest::prelude::*;
 use scribe_core::edit::{self, Side, is_followed_by_body};
 use scribe_core::{
-    Alignment, CharOffset, Content, Document, History, Id, ListKind, LogEntry, Look, Node,
+    Alignment, CharOffset, Content, Document, History, Id, ListKind, LogEntry, Look, Marks, Node,
     NodeKind, Operation, PageSetup, Position, Selection, StyleRef, Text, Transaction, attribute,
 };
-use scribe_layout::{Changes, DocumentLayout, Sheet};
+use scribe_layout::{Changes, DocumentLayout, NotePlace, Sheet};
 use scribe_scene::{Point, Rectangle};
 use std::sync::Arc;
 use support::tables::{LETTERS, NewCell, apply, cells, table_nodes};
@@ -39,10 +39,12 @@ enum Step {
     List(u32, u32, u8),
     Picture(u32, usize, u8),
     Caption(u32, bool),
+    Footnote(u32, u32, u8),
     Background,
 }
 
 const PICTURES: [(u32, u32); 4] = [(400, 200), (1_500, 300), (300, 3_000), (20, 10)];
+const HALF_OF_A_HIGH_LINE: f32 = 100.0;
 const CUSTOM_BLOCKS_FROM: u8 = 110;
 const BREAKS: [Option<&str>; 4] = [None, Some("page"), Some("section"), Some("page-section")];
 const BOX_CHANGES: [(&str, [&str; 3]); 3] = [
@@ -152,6 +154,7 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
         3 => (any::<u32>(), 0..PICTURES.len(), any::<u8>())
             .prop_map(|(a, size, width)| Step::Picture(a, size, width)),
         3 => (any::<u32>(), any::<bool>()).prop_map(|(a, long)| Step::Caption(a, long)),
+        6 => (place(), any::<u8>()).prop_map(|((a, b), words)| Step::Footnote(a, b, words)),
         2 => Just(Step::Background),
     ];
     proptest::collection::vec(step, 1..40)
@@ -389,6 +392,7 @@ fn transaction_of(document: &Document, step: Step) -> Option<Transaction> {
         ),
         Step::List(block, count, what) => list_edit(document, block, count % 4, what),
         Step::Picture(block, size, width) => picture_edit(document, block, size, width),
+        Step::Footnote(block, offset, words) => noted(document, at(block, offset), words)?,
         Step::Caption(block, long) => caption_edit(document, block, long)?,
         Step::MoveIntoBox(block) => return moved_into_box(document, block),
         _ => return None,
@@ -430,6 +434,19 @@ fn picture_edit(document: &Document, block: u32, size: usize, width: u8) -> Tran
         after: Some(beside.id),
         node: Arc::new(node),
     }])
+}
+
+fn noted(document: &Document, selection: Selection, words: u8) -> Option<Transaction> {
+    let insertion = edit::insert_footnote(document, selection, &Marks::default());
+    if insertion.is_empty() {
+        return None;
+    }
+    let caret = insertion.selection_after?;
+    let with_note = document.apply(&insertion).ok()?;
+    let words = "words of a note ".repeat(usize::from(words % 60) * usize::from(words % 7));
+    let typed = edit::insert_text(&with_note, caret, &words);
+    let operations = insertion.operations.into_iter().chain(typed.operations);
+    Some(Transaction::new(operations.collect()))
 }
 
 fn custom_block(size: usize) -> Node {
@@ -528,7 +545,7 @@ fn assert_text_is_found_where_it_is_shown(layout: &mut DocumentLayout) {
         }
         let hit = layout.hit_test(Point {
             x: caret.x + INSIDE_THE_TEXT,
-            y: caret.y + caret.height / 2.0,
+            y: caret.y + (caret.height / 2.0).min(HALF_OF_A_HIGH_LINE),
         });
         assert_eq!(hit.map(|hit| hit.node), Some(id), "{caret:?}");
     }
@@ -557,6 +574,7 @@ fn places(layout: &mut DocumentLayout) -> Vec<(Id, i64)> {
 fn assert_like_a_new_one(layout: &mut DocumentLayout, sheet: Sheet) {
     finish(layout);
     let mut fresh = lay_out_on(layout.document(), sheet);
+    fresh.set_note_place(layout.note_place());
     finish(&mut fresh);
     assert!((layout.content_height() - fresh.content_height()).abs() < 0.01);
     assert_eq!(layout.page_count(), fresh.page_count());
@@ -669,20 +687,23 @@ proptest! {
 
     #[test]
     fn a_layout_kept_up_to_date_equals_a_new_one(steps in steps()) {
-        let document = chapter_with_a_table();
-        let mut history = History::new(document.clone(), Id::generate(), Id::generate());
-        let mut layout = lay_out(&document);
-        let mut sheet = Sheet::endless(WIDTH);
-        for step in steps {
-            take(&mut history, &mut layout, step);
-            if let Some(new) = sheet_of(step) {
-                layout.set_sheet(new);
-                sheet = new;
+        for place in [NotePlace::EndOfChapter, NotePlace::FootOfPage] {
+            let document = chapter_with_a_table();
+            let mut history = History::new(document.clone(), Id::generate(), Id::generate());
+            let mut layout = lay_out(&document);
+            layout.set_note_place(place);
+            let mut sheet = Sheet::endless(WIDTH);
+            for &step in &steps {
+                take(&mut history, &mut layout, step);
+                if let Some(new) = sheet_of(step) {
+                    layout.set_sheet(new);
+                    sheet = new;
+                }
+                let known = layout.document();
+                prop_assert_eq!(known, history.document());
             }
-            let known = layout.document();
-            prop_assert_eq!(known, history.document());
+            assert_like_a_new_one(&mut layout, sheet);
         }
-        assert_like_a_new_one(&mut layout, sheet);
     }
 
     #[test]
