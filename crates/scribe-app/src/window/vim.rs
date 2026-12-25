@@ -75,7 +75,7 @@ impl Vim {
     }
 }
 
-fn written(keys: &[char]) -> String {
+pub(super) fn written(keys: &[char]) -> String {
     let mut text = String::new();
     for key in keys {
         let name = char::from_u32(u32::from(*key) + CONTROL_NAMES_FROM);
@@ -171,16 +171,16 @@ impl MainWindow {
         for edit in edits {
             engine.follow_edit(&edit);
         }
-        let result = act(
-            &mut engine,
-            &mut Lent {
-                main: self,
-                view,
-                window,
-                cx,
-            },
-        );
+        let mut lent = Lent {
+            main: self,
+            view,
+            window,
+            cx,
+        };
+        let result = act(&mut engine, &mut lent);
+        let hints = engine.hints(&lent);
         self.vim.engine = engine;
+        self.follow_key_hints(hints, window, cx);
         self.show_vim(cx);
         Some(result)
     }

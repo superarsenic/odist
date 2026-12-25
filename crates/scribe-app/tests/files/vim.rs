@@ -1,6 +1,6 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
-use gpui::{ClipboardItem, EntityInputHandler, TestAppContext};
+use gpui::{ClipboardItem, EntityInputHandler, TestAppContext, px, size};
 use scribe_app::editor::{EditorView, Gutter, InputMode};
 use scribe_app::platform::{SystemClipboard, use_clipboard};
 use scribe_core::edit::table_from_tabs;
@@ -8,8 +8,11 @@ use scribe_core::{Look, Position, Selection};
 use scribe_store::DocumentStore;
 use scribe_text::synthetic_novel;
 use scribe_workspace::Switch;
+use std::time::Duration;
 
 const SWITCH: &str = "ctrl-alt-shift-v";
+const HINTS: &str = "key-hints";
+const PATIENCE: Duration = Duration::from_millis(300);
 const TOLERANCE: f32 = 1.0;
 
 impl Shelf {
@@ -629,5 +632,77 @@ fn shortcuts_with_shift_are_not_taken_for_keys_of_vim(cx: &mut TestAppContext) {
     shelf.strike("ctrl-shift-r");
     assert_eq!(shelf.block(0), "");
     assert_ne!(attributes(&mut shelf), before);
+    finish(&mut shelf);
+}
+
+fn hints_come(shelf: &mut Shelf) -> bool {
+    shelf.cx.executor().advance_clock(PATIENCE);
+    shelf.has(HINTS)
+}
+
+#[gpui::test]
+fn hints_list_what_can_follow_after_a_moment(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1400.0), px(900.0)));
+    shelf.feed("ihello\u{1b} ");
+    assert!(!shelf.has(HINTS));
+    assert!(hints_come(&mut shelf));
+    assert!(shelf.has("hint-+chapter") && shelf.has("hint-Go to chapter"));
+    assert!(shelf.has("hints-Groups") && shelf.has("hints-Navigation"));
+    shelf.feed("c");
+    assert!(shelf.has("hint-New chapter") && !shelf.has("hint-+chapter"));
+    shelf.feed("\u{1b}");
+    assert!(!shelf.has(HINTS));
+    shelf.feed("d");
+    assert!(!shelf.has(HINTS));
+    assert!(hints_come(&mut shelf));
+    assert!(shelf.has("hint-whole line") && shelf.has("hints-Lines"));
+    shelf.feed("i");
+    assert!(shelf.has("hint-double quotes") && shelf.has("hints-Brackets"));
+    shelf.feed("w");
+    assert!(!shelf.has(HINTS));
+    assert_eq!(shelf.block(0), "");
+    shelf.feed("udw");
+    assert!(!hints_come(&mut shelf));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn hints_can_be_turned_off(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.strike("ctrl-alt-shift-k");
+    assert!(!shelf.is_set(Switch::VimKeyHints));
+    shelf.feed(" ");
+    assert!(!hints_come(&mut shelf));
+    shelf.feed("\u{1b}");
+    shelf.strike("ctrl-alt-shift-k");
+    shelf.feed(" ");
+    assert!(hints_come(&mut shelf));
+    shelf.strike(SWITCH);
+    assert!(!shelf.has(HINTS));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn hints_are_small_and_centred_at_the_bottom(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    for (width, height) in [(1400.0, 900.0), (640.0, 760.0)] {
+        shelf.cx.simulate_resize(size(px(width), px(height)));
+        shelf.feed(" ");
+        assert!(hints_come(&mut shelf));
+        let area = shelf.area(HINTS).unwrap();
+        let tools = shelf
+            .area("tool-editorOptions")
+            .map_or(px(0.0), |area| area.bottom());
+        let status = shelf.area("NORMAL").unwrap().top();
+        assert!((area.center().x - px(width / 2.0)).abs() <= px(1.0));
+        assert!(area.size.width <= px(width - 32.0));
+        assert!(area.top() >= tools && area.bottom() < status);
+        assert!(status - area.bottom() <= px(24.0));
+        shelf.feed("\u{1b}");
+    }
     finish(&mut shelf);
 }

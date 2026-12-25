@@ -4,6 +4,7 @@ mod color_chooser;
 mod commands;
 mod dialogs;
 mod fields;
+mod key_hints;
 mod main_window;
 mod menu_bar;
 mod page_form;

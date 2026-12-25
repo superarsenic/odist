@@ -1,6 +1,7 @@
 use super::button::button;
 use super::commands::WindowCommand;
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
+use super::key_hints::KeyHints;
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
@@ -81,6 +82,7 @@ pub struct MainWindow {
     pub(super) settings: Option<SettingsPanel>,
     pub(super) side: Sidebar,
     pub(super) vim: Vim,
+    pub(super) key_hints: KeyHints,
     problems: VecDeque<Problem>,
     watched: Option<Watched>,
     renaming: Option<Task<()>>,
@@ -137,6 +139,7 @@ impl MainWindow {
             settings: None,
             side: Sidebar::new(cx),
             vim: Vim::default(),
+            key_hints: KeyHints::default(),
             problems: VecDeque::new(),
             watched: None,
             renaming: None,
@@ -149,6 +152,10 @@ impl MainWindow {
 
     pub fn project(&self) -> &Entity<Project> {
         &self.project
+    }
+
+    pub(super) fn has_dialog(&self) -> bool {
+        self.dialog.is_some()
     }
 
     fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
@@ -1021,7 +1028,8 @@ impl Render for MainWindow {
             .child(self.content(cx))
             .child(messages)
             .children(self.sidebar(side_width, cx))
-            .children(self.settings_panel(cx));
+            .children(self.settings_panel(cx))
+            .children(self.key_hints(window, cx));
         div()
             .id("window")
             .key_context(KEYS)

@@ -47,7 +47,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 65] = [
+const COMMANDS: [(&str, WindowCommand); 66] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -101,6 +101,10 @@ const COMMANDS: [(&str, WindowCommand); 65] = [
         WindowCommand::Turn(Switch::WhitePages),
     ),
     ("editor.vim.toggle", WindowCommand::Turn(Switch::Vim)),
+    (
+        "view.whichKey.toggle",
+        WindowCommand::Turn(Switch::VimKeyHints),
+    ),
     (
         "view.lineNumbers.toggle",
         WindowCommand::Turn(Switch::LineNumbers),
