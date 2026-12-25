@@ -1,0 +1,222 @@
+use crate::menus::finish;
+use crate::shelf::{Shelf, TestFolder, text_in};
+use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext, px, size};
+
+fn in_a_project(folder: &TestFolder, chapters: &[&str], cx: &mut TestAppContext) -> Shelf {
+    for name in chapters {
+        std::fs::create_dir_all(folder.chapter(name).parent().unwrap()).unwrap();
+        folder.write(name, name);
+    }
+    let mut shelf = Shelf::in_main_window(folder, cx);
+    let first = folder.chapter(chapters[0]);
+    shelf.act(|project, window, cx| project.open_file(first, window, cx));
+    shelf.wait_for_title(Some(chapters[0]));
+    shelf.cx.simulate_resize(size(px(1400.0), px(900.0)));
+    shelf
+}
+
+fn write_sections(shelf: &mut Shelf) {
+    shelf.strike("ctrl-a backspace");
+    for (style, text) in [
+        ("alt-1", "One"),
+        ("alt-0", "first"),
+        ("alt-2", "Sub"),
+        ("alt-0", "second"),
+        ("alt-1", "Two"),
+        ("alt-0", "third"),
+    ] {
+        if text != "One" {
+            shelf.strike("enter");
+        }
+        shelf.strike(style);
+        shelf.cx.simulate_input(text);
+    }
+    shelf.cx.run_until_parked();
+}
+
+fn caret_text(shelf: &mut Shelf) -> (String, u32) {
+    shelf.cx.run_until_parked();
+    shelf.cx.read(|cx| {
+        let chapter = shelf.project.read(cx).current().unwrap().read(cx);
+        let page = chapter.view().read(cx).page();
+        let caret = page.selection().caret;
+        let node = page.document().node(caret.node).unwrap();
+        (node.text().unwrap().as_str().to_owned(), caret.offset.0)
+    })
+}
+
+fn press_mouse(shelf: &mut Shelf, name: &'static str, button: MouseButton, clicks: usize) {
+    let position = shelf.area(name).unwrap().center();
+    let modifiers = Modifiers::none();
+    shelf.cx.simulate_mouse_move(position, None, modifiers);
+    shelf.cx.simulate_event(MouseDownEvent {
+        button,
+        position,
+        modifiers,
+        click_count: clicks,
+        first_mouse: false,
+    });
+    shelf.cx.simulate_event(MouseUpEvent {
+        button,
+        position,
+        modifiers,
+        click_count: clicks,
+    });
+    shelf.cx.run_until_parked();
+}
+
+#[gpui::test]
+fn the_sidebar_lists_chapters_in_folders_and_opens_them(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc", "notes/Ideas"], cx);
+    assert!(!shelf.has("sidebar"));
+    shelf.strike("ctrl-shift-f");
+    assert!(shelf.has("chapter-Doc"));
+    assert!(!shelf.has("chapter-Ideas"));
+    shelf.point_and_click("chapter-notes");
+    shelf.point_and_click("chapter-Ideas");
+    shelf.wait_for_title(Some("Ideas"));
+    shelf.strike("ctrl-end");
+    shelf.cx.simulate_input(" and more");
+    assert_eq!(shelf.written().trim_end(), "notes/Ideas and more");
+    shelf.point_and_click("chapter-notes");
+    assert!(!shelf.has("chapter-Ideas"));
+    shelf.strike("ctrl-shift-f");
+    assert!(!shelf.has("sidebar"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_chapter_opened_by_shortcut_shows_in_its_closed_folder(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc", "part/deep/Opening"], cx);
+    shelf.strike("ctrl-shift-f");
+    assert!(!shelf.has("chapter-Opening"));
+    shelf.strike("ctrl-1");
+    shelf.wait_for_title(Some("Opening"));
+    assert!(shelf.has("chapter-Opening"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_list_of_chapters_works_with_the_keyboard(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc", "part/Opening"], cx);
+    shelf.strike("ctrl-shift-f ctrl-alt-o shift-tab");
+    shelf.strike("home right");
+    assert!(shelf.has("chapter-Opening"));
+    shelf.strike("down left left");
+    assert!(!shelf.has("chapter-Opening"));
+    shelf.strike("right down enter");
+    shelf.wait_for_title(Some("Opening"));
+    shelf.cx.simulate_input("x");
+    assert!(shelf.written().contains('x'));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn chapters_that_are_not_open_are_renamed_from_the_list(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["First", "Second"], cx);
+    shelf.wait_for_title(Some("First"));
+    shelf.strike("ctrl-shift-f");
+    press_mouse(&mut shelf, "chapter-Second", MouseButton::Right, 1);
+    shelf.wait_for_title(Some("First"));
+    shelf.point_and_click("option-workspace.renameChapter");
+    shelf.cx.simulate_input("First");
+    shelf.strike("enter");
+    shelf.wait_for("an error", |shelf| shelf.has("error"));
+    shelf.strike("ctrl-a");
+    shelf.cx.simulate_input("Notes");
+    shelf.strike("enter");
+    shelf.wait_for("the new name", |shelf| shelf.has("chapter-Notes"));
+    assert!(!shelf.has("chapter-Second"));
+    shelf.wait_for_title(Some("First"));
+    assert_eq!(text_in(&folder.chapter("Notes")), "Second");
+    shelf.strike("f2");
+    shelf.cx.simulate_input("Start");
+    shelf.strike("enter");
+    shelf.wait_for_title(Some("Start"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_double_click_asks_for_the_name_of_a_chapter(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["First", "Second"], cx);
+    shelf.wait_for_title(Some("First"));
+    shelf.strike("ctrl-shift-f");
+    press_mouse(&mut shelf, "chapter-Second", MouseButton::Left, 2);
+    shelf.cx.simulate_input("Notes");
+    shelf.strike("enter");
+    shelf.wait_for("the new name", |shelf| shelf.has("chapter-Notes"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_outline_follows_the_headings_and_stands_alone_or_below_the_chapters(
+    cx: &mut TestAppContext,
+) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc"], cx);
+    shelf.strike("ctrl-alt-o");
+    assert!(shelf.has("no-headings"));
+    assert!(!shelf.has("chapters"));
+    shelf.strike("escape");
+    write_sections(&mut shelf);
+    let sub = shelf.area("heading-Sub").unwrap();
+    assert!(shelf.area("heading-One").unwrap().top() < sub.top());
+    assert!(sub.top() < shelf.area("heading-Two").unwrap().top());
+    shelf.strike("ctrl-shift-f");
+    let chapters = shelf.area("chapters").unwrap();
+    assert!(chapters.bottom() <= shelf.area("outline").unwrap().top());
+    shelf.point_and_click("heading-Sub");
+    assert_eq!(caret_text(&mut shelf), ("Sub".into(), 0));
+    shelf.strike("end");
+    shelf.cx.simulate_input("way");
+    assert!(shelf.has("heading-Subway"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_outline_is_used_from_the_keyboard(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc"], cx);
+    write_sections(&mut shelf);
+    shelf.strike("ctrl-alt-o up enter");
+    assert_eq!(caret_text(&mut shelf), ("Sub".into(), 0));
+    shelf.strike("ctrl-alt-o k enter");
+    assert_eq!(caret_text(&mut shelf), ("One".into(), 0));
+    shelf.strike("ctrl-alt-o shift-g enter");
+    assert_eq!(caret_text(&mut shelf), ("Two".into(), 0));
+    shelf.strike("ctrl-alt-o home escape");
+    shelf.cx.simulate_input("x");
+    assert_eq!(caret_text(&mut shelf), ("xTwo".into(), 1));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_sidebar_covers_the_page_and_makes_room_beside_the_settings(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc"], cx);
+    let covered = |shelf: &mut Shelf| {
+        shelf.cx.run_until_parked();
+        shelf.cx.read(|cx| {
+            let chapter = shelf.project.read(cx).current().unwrap().read(cx);
+            chapter.view().read(cx).covered()
+        })
+    };
+    shelf.strike("ctrl-shift-f");
+    let alone = shelf.area("sidebar").unwrap().size.width;
+    assert_eq!(px(covered(&mut shelf).left), alone);
+    shelf.strike("ctrl-alt-shift-l");
+    assert_eq!(shelf.area("settings").unwrap().size.width, alone);
+    assert_eq!(shelf.area("sidebar").unwrap().size.width, alone);
+    shelf.cx.simulate_resize(size(px(800.0), px(900.0)));
+    let narrow = shelf.area("sidebar").unwrap().size.width;
+    assert!(narrow < alone);
+    assert_eq!(px(covered(&mut shelf).left), narrow);
+    shelf.strike("ctrl-shift-f");
+    assert_eq!(covered(&mut shelf).left, 0.0);
+    finish(&mut shelf);
+}

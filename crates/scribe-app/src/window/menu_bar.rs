@@ -3,11 +3,13 @@ use crate::keys::{CommandHost, Keys};
 use crate::theme::{RADIUS, Theme};
 use gpui::{
     AnyElement, App, Context, DismissEvent, Entity, Focusable, InteractiveElement, IntoElement,
-    KeyDownEvent, MouseButton, ParentElement, Role, StatefulInteractiveElement, Styled,
-    Subscription, WeakEntity, Window, anchored, deferred, div, px,
+    KeyDownEvent, MouseButton, ParentElement, Pixels, Point, Role, StatefulInteractiveElement,
+    Styled, Subscription, WeakEntity, Window, anchored, deferred, div, px,
 };
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
-use scribe_commands::{Command, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow, SettingsTab};
+use scribe_commands::{
+    CHAPTER_MENU, Command, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow, SettingsTab,
+};
 
 const TITLE_HEIGHT: f32 = 24.0;
 const WIDTH: f32 = 300.0;
@@ -19,6 +21,7 @@ pub enum MenuPlace {
     Bar(usize),
     EditorOptions,
     Settings(SettingsTab),
+    Chapter,
 }
 
 impl MenuPlace {
@@ -27,6 +30,7 @@ impl MenuPlace {
             Self::Bar(index) => MENUS.get(index).copied(),
             Self::EditorOptions => Some(EDITOR_OPTIONS),
             Self::Settings(tab) => Some(tab.menu()),
+            Self::Chapter => Some(CHAPTER_MENU),
         }
     }
 }
@@ -64,6 +68,9 @@ impl MainWindow {
         let Some(menu) = place.menu() else {
             return;
         };
+        if place != MenuPlace::Chapter {
+            self.side.forget_target();
+        }
         self.tools.close();
         let lines = self.lines_of(menu.rows(|_| false), cx);
         let main = cx.weak_entity();
@@ -98,6 +105,7 @@ impl MainWindow {
         if let Some(command) = menu.chosen.filter(|command| self.can_run(command, cx)) {
             self.run_command(command, window, cx);
         }
+        self.side.forget_target();
     }
 
     fn step_menu(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -155,6 +163,15 @@ impl MainWindow {
     pub(super) fn menu_popup(&self, place: MenuPlace, top: f32) -> Option<AnyElement> {
         let menu = self.menu.as_ref().filter(|menu| menu.place == place)?;
         Some(below(top, div().occlude().child(menu.popup.clone())))
+    }
+
+    pub(super) fn menu_popup_at(&self, place: MenuPlace, at: Point<Pixels>) -> Option<AnyElement> {
+        let menu = self.menu.as_ref().filter(|menu| menu.place == place)?;
+        let popup = anchored()
+            .position(at)
+            .snap_to_window_with_margin(px(FROM_THE_EDGES))
+            .child(div().occlude().child(menu.popup.clone()));
+        Some(deferred(popup).into_any_element())
     }
 
     pub(super) fn menu_titles(&self, cx: &mut Context<Self>) -> AnyElement {

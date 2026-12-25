@@ -6,6 +6,7 @@ mod older_project;
 mod page_setup;
 mod settings_panel;
 mod shelf;
+mod sidebar;
 mod styles;
 mod styles_dialog;
 mod text_settings;

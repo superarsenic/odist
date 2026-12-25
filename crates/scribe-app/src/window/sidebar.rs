@@ -1,0 +1,780 @@
+use super::commands::WindowCommand;
+use super::main_window::MainWindow;
+use super::menu_bar::MenuPlace;
+use super::palette_entries::Choice;
+use super::toolbar::{described, frame, icon, title_of};
+use crate::files::{SaveState, title};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
+use gpui::{
+    AnyElement, App, ClickEvent, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement,
+    KeyDownEvent, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Role, ScrollStrategy,
+    SharedString, StatefulInteractiveElement, Styled, UniformListScrollHandle, Window, div, point,
+    prelude::FluentBuilder, px, uniform_list,
+};
+use gpui_component::scroll::ScrollableElement;
+use scribe_core::Id;
+use scribe_core::edit::heading_title;
+use scribe_workspace::{ChapterRow, ProjectPath, chapter_rows, folders_around};
+use std::collections::BTreeSet;
+use std::ops::Range;
+use std::path::PathBuf;
+
+const NARROWEST: f32 = 240.0;
+const ROOM_FOR_TEXT: f32 = 400.0;
+const CHAPTER_ROW: f32 = 30.0;
+const HEADING_ROW: f32 = 26.0;
+const EDGE: f32 = 14.0;
+const INDENT: f32 = 14.0;
+const ICON: f32 = 15.0;
+const CURRENT_MARK: f32 = 2.0;
+const UNSAVED_MARK: f32 = 7.0;
+const NEW_CHAPTER: &str = "workspace.newChapter";
+const SWITCH_PROJECT: &str = "workspace.switchProject";
+const EMPTY_HEADING: &str = "Empty heading";
+
+pub struct Sidebar {
+    shows_chapters: bool,
+    shows_outline: bool,
+    open_folders: BTreeSet<String>,
+    chosen_row: Option<String>,
+    chosen_heading: Option<Id>,
+    menu_target: Option<(ProjectPath, Point<Pixels>)>,
+    chapters: FocusHandle,
+    outline: FocusHandle,
+    chapters_scroll: UniformListScrollHandle,
+    outline_scroll: UniformListScrollHandle,
+}
+
+struct Heading {
+    place: Id,
+    title: SharedString,
+    depth: u8,
+}
+
+struct RowLook {
+    is_current: bool,
+    is_marked: bool,
+    height: f32,
+    depth: f32,
+}
+
+fn stepped(key: &str, chosen: Option<usize>, count: usize) -> Option<usize> {
+    let last = count.checked_sub(1)?;
+    Some(match (key, chosen) {
+        ("down", Some(row)) => (row + 1).min(last),
+        ("up", Some(row)) => row.saturating_sub(1),
+        ("home" | "down" | "up", _) => 0,
+        ("end", _) => last,
+        _ => return None,
+    })
+}
+
+fn is_plain(event: &KeyDownEvent) -> bool {
+    !event.keystroke.modifiers.modified()
+}
+
+fn row(
+    id: (&'static str, usize),
+    name: SharedString,
+    look: &RowLook,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
+    let theme = Theme::of(cx);
+    div()
+        .id(id)
+        .role(Role::ListBoxOption)
+        .aria_label(name)
+        .aria_selected(look.is_current)
+        .when(
+            look.is_marked,
+            StatefulInteractiveElement::aria_active_descendant,
+        )
+        .h(px(look.height))
+        .w_full()
+        .pl(px(EDGE + INDENT * look.depth))
+        .pr(px(EDGE))
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .border_1()
+        .border_color(if look.is_marked {
+            theme.accent
+        } else {
+            theme.border.opacity(0.0)
+        })
+        .map(|row| {
+            if look.is_current {
+                row.bg(theme.accent_soft).font_weight(FontWeight::MEDIUM)
+            } else {
+                row.hover(|style| style.bg(theme.hover))
+            }
+        })
+}
+
+fn caption(text: &'static str, cx: &App) -> impl IntoElement {
+    div()
+        .flex_1()
+        .text_size(SMALL_FONT_SIZE)
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(Theme::of(cx).muted)
+        .child(text)
+}
+
+impl Sidebar {
+    pub fn new(cx: &App) -> Self {
+        Self {
+            shows_chapters: false,
+            shows_outline: false,
+            open_folders: BTreeSet::new(),
+            chosen_row: None,
+            chosen_heading: None,
+            menu_target: None,
+            chapters: cx.focus_handle().tab_stop(true),
+            outline: cx.focus_handle().tab_stop(true),
+            chapters_scroll: UniformListScrollHandle::new(),
+            outline_scroll: UniformListScrollHandle::new(),
+        }
+    }
+
+    pub const fn shows_chapters(&self) -> bool {
+        self.shows_chapters
+    }
+
+    pub const fn shows_outline(&self) -> bool {
+        self.shows_outline
+    }
+
+    pub const fn is_shown(&self) -> bool {
+        self.shows_chapters || self.shows_outline
+    }
+
+    pub fn width(&self, window_width: f32, settings_width: Option<f32>, usual: f32) -> f32 {
+        if !self.is_shown() {
+            return 0.0;
+        }
+        settings_width.map_or(usual, |settings| {
+            let beside = window_width - settings - ROOM_FOR_TEXT;
+            beside.min(settings).max(NARROWEST)
+        })
+    }
+
+    pub const fn has_target(&self) -> bool {
+        self.menu_target.is_some()
+    }
+
+    pub fn forget_target(&mut self) {
+        self.menu_target = None;
+    }
+
+    fn rows<'a>(&self, chapters: &'a [ProjectPath]) -> Vec<ChapterRow<'a>> {
+        chapter_rows(chapters, |folder| self.open_folders.contains(folder))
+    }
+
+    fn turn_folder(&mut self, folder: &str) {
+        if !self.open_folders.remove(folder) {
+            self.open_folders.insert(folder.to_owned());
+        }
+    }
+}
+
+impl MainWindow {
+    pub(super) fn switch_chapters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.side.shows_chapters = !self.side.shows_chapters;
+        if self.side.shows_chapters {
+            self.project()
+                .clone()
+                .update(cx, |project, cx| project.list_again(cx));
+            self.reveal_chapter(cx);
+        } else if self.side.chapters.is_focused(window) {
+            self.settle_focus(window, cx);
+        }
+        self.cover_view(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn switch_outline(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.side.shows_outline = !self.side.shows_outline;
+        if !self.side.shows_outline && self.side.outline.is_focused(window) {
+            self.settle_focus(window, cx);
+        }
+        self.cover_view(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn go_to_outline(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.side.shows_outline = true;
+        self.cover_view(window, cx);
+        let headings = self.headings(cx);
+        let row = self.current_heading(cx).unwrap_or(0);
+        self.choose_heading(&headings, row);
+        window.focus(&self.side.outline, cx);
+        cx.notify();
+    }
+
+    pub(super) fn reveal_chapter(&mut self, cx: &App) {
+        let project = self.project().read(cx);
+        let Some(place) = project.current_place(cx) else {
+            return;
+        };
+        let chapters = project.chapters().to_vec();
+        let around = folders_around(&place).map(str::to_owned);
+        self.side.open_folders.extend(around);
+        self.choose_chapter_row(&chapters, place.as_str());
+    }
+
+    fn choose_chapter_row(&mut self, chapters: &[ProjectPath], path: &str) {
+        self.side.chosen_row = Some(path.to_owned());
+        let rows = self.side.rows(chapters);
+        if let Some(index) = rows.iter().position(|row| row.path() == path) {
+            self.side
+                .chapters_scroll
+                .scroll_to_item(index, ScrollStrategy::Nearest);
+        }
+    }
+
+    pub(super) fn chapter_meant(&self, window: &Window, cx: &App) -> Option<PathBuf> {
+        let project = self.project().read(cx);
+        if let Some((target, _)) = &self.side.menu_target {
+            return project.path_of(target);
+        }
+        let chosen = self.side.chosen_row.as_deref();
+        let chosen = chosen.filter(|_| self.side.chapters.is_focused(window));
+        let mut chapters = project.chapters().iter();
+        let listed = chapters.find(|chapter| Some(chapter.as_str()) == chosen);
+        match listed {
+            Some(chapter) => project.path_of(chapter),
+            None => Some(project.current()?.read(cx).path().to_owned()),
+        }
+    }
+
+    fn open_chapter_menu(
+        &mut self,
+        chapter: &ProjectPath,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.side.chosen_row = Some(chapter.as_str().to_owned());
+        self.side.menu_target = Some((chapter.clone(), at));
+        self.open_menu(MenuPlace::Chapter, window, cx);
+    }
+
+    pub(super) fn chapter_menu(&self) -> Option<AnyElement> {
+        let (_, at) = self.side.menu_target.as_ref()?;
+        self.menu_popup_at(MenuPlace::Chapter, *at)
+    }
+
+    fn below_row(&self, index: usize) -> Point<Pixels> {
+        let scroll = self.side.chapters_scroll.0.borrow().base_handle.clone();
+        let area = scroll.bounds();
+        let rows = u16::try_from(index + 1).map_or(0.0, f32::from);
+        point(
+            area.left() + px(EDGE),
+            area.top() + scroll.offset().y + px(CHAPTER_ROW * rows),
+        )
+    }
+
+    fn press_in_chapters(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let key = event.keystroke.key.as_str();
+        let wants_menu = key == "menu" || (key == "f10" && event.keystroke.modifiers.shift);
+        if !wants_menu && !is_plain(event) {
+            return;
+        }
+        let chapters = self.project().read(cx).chapters().to_vec();
+        let rows = self.side.rows(&chapters);
+        let chosen = self.side.chosen_row.as_deref();
+        let chosen = rows.iter().position(|row| Some(row.path()) == chosen);
+        if let Some(next) = stepped(key, chosen, rows.len()) {
+            let path = rows[next].path();
+            self.choose_chapter_row(&chapters, path);
+        } else {
+            let row = chosen.map(|index| (index, rows[index]));
+            match (key, row) {
+                ("escape", _) => self.settle_focus(window, cx),
+                (_, Some((index, ChapterRow::Chapter { path, .. }))) if wants_menu => {
+                    self.open_chapter_menu(path, self.below_row(index), window, cx);
+                }
+                ("enter" | "space", Some((_, ChapterRow::Chapter { path, .. }))) => {
+                    self.open_listed(path, window, cx);
+                }
+                ("enter" | "space", Some((_, ChapterRow::Folder { path, .. })))
+                | (
+                    "right",
+                    Some((
+                        _,
+                        ChapterRow::Folder {
+                            path,
+                            is_open: false,
+                            ..
+                        },
+                    )),
+                )
+                | (
+                    "left",
+                    Some((
+                        _,
+                        ChapterRow::Folder {
+                            path,
+                            is_open: true,
+                            ..
+                        },
+                    )),
+                ) => {
+                    self.side.turn_folder(path);
+                }
+                ("left", Some((_, row))) => {
+                    if let Some((folder, _)) = row.path().rsplit_once('/') {
+                        self.choose_chapter_row(&chapters, folder);
+                    }
+                }
+                _ => return,
+            }
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn open_listed(&self, chapter: &ProjectPath, window: &mut Window, cx: &mut Context<Self>) {
+        self.project().clone().update(cx, |project, cx| {
+            project.open_chapter(chapter, window, cx);
+        });
+    }
+
+    fn click_chapter(
+        &mut self,
+        chapter: &ProjectPath,
+        event: &ClickEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.side.chosen_row = Some(chapter.as_str().to_owned());
+        if event.click_count() == 2 {
+            if let Some(path) = self.project().read(cx).path_of(chapter) {
+                self.ask_for_name(path, window, cx);
+            }
+        } else {
+            self.open_listed(chapter, window, cx);
+        }
+    }
+
+    fn chapter_row(
+        &self,
+        index: usize,
+        shown: ChapterRow,
+        is_focused: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let theme = Theme::of(cx);
+        let project = self.project().read(cx);
+        let name = SharedString::from(shown.name().to_owned());
+        let current = project.current_place(cx);
+        let look = RowLook {
+            is_current: current
+                .as_ref()
+                .is_some_and(|place| place.as_str() == shown.path()),
+            is_marked: is_focused && self.side.chosen_row.as_deref() == Some(shown.path()),
+            height: CHAPTER_ROW,
+            depth: u16::try_from(shown.depth()).map_or(0.0, f32::from),
+        };
+        let opened = match shown {
+            ChapterRow::Chapter { path, .. } => project
+                .path_of(path)
+                .and_then(|path| project.chapter_at(&path, cx)),
+            ChapterRow::Folder { .. } => None,
+        };
+        let is_unsaved = opened
+            .as_ref()
+            .is_some_and(|chapter| chapter.read(cx).state() != SaveState::Saved);
+        let (face, is_quiet) = match shown {
+            ChapterRow::Folder { is_open: true, .. } => ("chevronDown", false),
+            ChapterRow::Folder { .. } => ("chevronRight", false),
+            ChapterRow::Chapter { .. } => ("file", opened.is_none()),
+        };
+        let face_color = if look.is_current {
+            theme.accent
+        } else {
+            theme.muted
+        };
+        let selector = name.clone();
+        let row = row(("chapter", index), name.clone(), &look, cx)
+            .debug_selector(move || format!("chapter-{selector}"))
+            .relative()
+            .when(look.is_current, |row| {
+                row.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top_0()
+                        .h_full()
+                        .w(px(CURRENT_MARK))
+                        .bg(theme.accent),
+                )
+            })
+            .when(is_quiet, |row| row.text_color(theme.muted))
+            .child(icon(face, ICON, face_color))
+            .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+            .when(is_unsaved, |row| {
+                row.aria_description("Not saved yet").child(
+                    div()
+                        .debug_selector(move || format!("unsaved-{name}"))
+                        .flex_none()
+                        .size(px(UNSAVED_MARK))
+                        .rounded_full()
+                        .bg(theme.text),
+                )
+            });
+        match shown {
+            ChapterRow::Folder { path, is_open, .. } => {
+                let folder = path.to_owned();
+                row.aria_expanded(is_open)
+                    .on_click(cx.listener(move |main, _, _, cx| {
+                        main.side.chosen_row = Some(folder.clone());
+                        main.side.turn_folder(&folder);
+                        cx.notify();
+                    }))
+                    .into_any_element()
+            }
+            ChapterRow::Chapter { path, .. } => {
+                let (clicked, asked) = (path.clone(), path.clone());
+                row.on_click(cx.listener(move |main, event, window, cx| {
+                    main.click_chapter(&clicked, event, window, cx);
+                }))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |main, event: &MouseDownEvent, window, cx| {
+                        cx.stop_propagation();
+                        main.open_chapter_menu(&asked, event.position, window, cx);
+                    }),
+                )
+                .into_any_element()
+            }
+        }
+    }
+
+    fn chapter_list(&self, cx: &mut Context<Self>) -> AnyElement {
+        let count = self.side.rows(self.project().read(cx).chapters()).len();
+        let rows = cx.processor(|main: &mut Self, range: Range<usize>, window, cx| {
+            let chapters = main.project().read(cx).chapters().to_vec();
+            let is_focused = main.side.chapters.is_focused(window);
+            let rows = main.side.rows(&chapters);
+            let shown = rows.get(range.clone()).unwrap_or_default().iter();
+            let shown = range.zip(shown);
+            shown
+                .map(|(index, row)| main.chapter_row(index, *row, is_focused, cx))
+                .collect::<Vec<_>>()
+        });
+        div()
+            .id("chapters")
+            .debug_selector(|| "chapters".into())
+            .role(Role::ListBox)
+            .aria_label("Chapters")
+            .track_focus(&self.side.chapters)
+            .on_key_down(cx.listener(Self::press_in_chapters))
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .child(
+                uniform_list("chapter-rows", count, rows)
+                    .track_scroll(&self.side.chapters_scroll)
+                    .size_full(),
+            )
+            .vertical_scrollbar(&self.side.chapters_scroll)
+            .into_any_element()
+    }
+
+    fn chapters_part(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = Theme::of(cx);
+        let folder = self
+            .project()
+            .read(cx)
+            .folder()
+            .map(title)
+            .unwrap_or_default();
+        let hint = described(title_of(SWITCH_PROJECT), SWITCH_PROJECT, cx);
+        let project = frame(
+            "project",
+            format!("Project {folder}"),
+            hint,
+            true,
+            false,
+            cx,
+        )
+        .tab_index(0)
+        .m(px(6.0))
+        .px(px(8.0))
+        .gap(px(8.0))
+        .border_1()
+        .border_color(theme.border.opacity(0.0))
+        .focus(|style| style.border_color(theme.accent))
+        .child(icon("folder", ICON, theme.accent))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(folder),
+        )
+        .child(icon("chevronDown", ICON, theme.muted))
+        .on_click(cx.listener(|main, _, window, cx| {
+            main.run_in_window(WindowCommand::ShowStart, window, cx);
+        }));
+        let label = title_of(NEW_CHAPTER);
+        let hint = described(label, NEW_CHAPTER, cx);
+        let new_chapter = frame("newChapter", label.to_owned(), hint, true, false, cx)
+            .tab_index(0)
+            .w(px(HEADING_ROW))
+            .h(px(HEADING_ROW))
+            .border_1()
+            .border_color(theme.border.opacity(0.0))
+            .focus(|style| style.border_color(theme.accent))
+            .child(icon("plus", ICON, theme.text))
+            .on_click(cx.listener(|main, _, window, cx| {
+                main.run_in_window(WindowCommand::NewChapter, window, cx);
+            }));
+        let heading = div()
+            .flex_none()
+            .h(px(CHAPTER_ROW))
+            .pl(px(EDGE))
+            .pr(px(6.0))
+            .flex()
+            .items_center()
+            .child(caption("CHAPTERS", cx))
+            .child(new_chapter);
+        vec![
+            project.into_any_element(),
+            heading.into_any_element(),
+            self.chapter_list(cx),
+        ]
+    }
+
+    fn headings(&self, cx: &App) -> Vec<Heading> {
+        let Some(view) = self.view(cx) else {
+            return Vec::new();
+        };
+        let page = view.read(cx).page();
+        let sections = page.outline().sections();
+        let top = sections.iter().map(|section| section.level).min();
+        let top = top.unwrap_or_default();
+        let heading = |section: &scribe_core::edit::Section| {
+            let title = heading_title(page.document().node(section.heading)?);
+            Some(Heading {
+                place: section.heading,
+                title: if title.is_empty() {
+                    EMPTY_HEADING.into()
+                } else {
+                    title.into()
+                },
+                depth: section.level - top,
+            })
+        };
+        sections.iter().filter_map(heading).collect()
+    }
+
+    fn current_heading(&self, cx: &App) -> Option<usize> {
+        let view = self.view(cx)?;
+        let page = view.read(cx).page();
+        let caret = page.selection().caret.node;
+        page.outline().index_around(page.document(), caret)
+    }
+
+    fn choose_heading(&mut self, headings: &[Heading], row: usize) {
+        self.side.chosen_heading = headings.get(row).map(|heading| heading.place);
+        self.side
+            .outline_scroll
+            .scroll_to_item(row, ScrollStrategy::Nearest);
+    }
+
+    fn open_heading(&mut self, place: Id, window: &mut Window, cx: &mut Context<Self>) {
+        self.follow_choice(Choice::Place(place), window, cx);
+        self.settle_focus(window, cx);
+    }
+
+    fn press_in_outline(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let is_shift_g = event.keystroke.key == "g" && event.keystroke.modifiers.shift;
+        if !is_plain(event) && !is_shift_g {
+            return;
+        }
+        let key = match event.keystroke.key.as_str() {
+            "j" => "down",
+            "k" => "up",
+            "g" if is_shift_g => "end",
+            key => key,
+        };
+        let headings = self.headings(cx);
+        let chosen = self.side.chosen_heading;
+        let chosen = headings
+            .iter()
+            .position(|heading| Some(heading.place) == chosen);
+        if let Some(next) = stepped(key, chosen, headings.len()) {
+            self.choose_heading(&headings, next);
+        } else {
+            match (key, chosen) {
+                ("escape", _) => self.settle_focus(window, cx),
+                ("enter" | "space", Some(row)) => {
+                    self.open_heading(headings[row].place, window, cx);
+                }
+                _ => return,
+            }
+        }
+        cx.stop_propagation();
+        cx.notify();
+    }
+
+    fn heading_rows(
+        &self,
+        range: Range<usize>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let theme = Theme::of(cx);
+        let headings = self.headings(cx);
+        let current = self.current_heading(cx);
+        let is_focused = self.side.outline.is_focused(window);
+        let shown = headings.get(range.clone()).unwrap_or_default().iter();
+        let mut rows = Vec::new();
+        for (index, heading) in range.zip(shown) {
+            let place = heading.place;
+            let look = RowLook {
+                is_current: current == Some(index),
+                is_marked: is_focused && self.side.chosen_heading == Some(place),
+                height: HEADING_ROW,
+                depth: f32::from(heading.depth),
+            };
+            let selector = heading.title.clone();
+            let row = row(("heading", index), heading.title.clone(), &look, cx)
+                .debug_selector(move || format!("heading-{selector}"))
+                .aria_level(usize::from(heading.depth) + 1)
+                .when(heading.depth > 0 && !look.is_current, |row| {
+                    row.text_color(theme.muted)
+                })
+                .child(div().min_w_0().truncate().child(heading.title.clone()))
+                .on_click(cx.listener(move |main, _, window, cx| {
+                    main.open_heading(place, window, cx);
+                }));
+            rows.push(row.into_any_element());
+        }
+        rows
+    }
+
+    fn outline_part(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = Theme::of(cx);
+        let view = self.view(cx);
+        let count = view.map_or(0, |view| view.read(cx).page().outline().sections().len());
+        let rows = cx.processor(|main: &mut Self, range: Range<usize>, window, cx| {
+            main.heading_rows(range, window, cx)
+        });
+        let heading = div()
+            .flex_none()
+            .h(px(CHAPTER_ROW))
+            .px(px(EDGE))
+            .flex()
+            .items_center()
+            .child(caption("OUTLINE", cx));
+        let nothing = (count == 0).then(|| {
+            div()
+                .debug_selector(|| "no-headings".into())
+                .px(px(EDGE))
+                .text_size(SMALL_FONT_SIZE)
+                .text_color(theme.muted)
+                .child("Headings of this chapter appear here.")
+        });
+        let list = div()
+            .id("outline")
+            .debug_selector(|| "outline".into())
+            .role(Role::ListBox)
+            .aria_label("Outline")
+            .track_focus(&self.side.outline)
+            .on_key_down(cx.listener(Self::press_in_outline))
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .children(nothing)
+            .child(
+                uniform_list("heading-rows", count, rows)
+                    .track_scroll(&self.side.outline_scroll)
+                    .size_full(),
+            )
+            .vertical_scrollbar(&self.side.outline_scroll);
+        vec![heading.into_any_element(), list.into_any_element()]
+    }
+
+    pub(super) fn sidebar(&self, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.side.is_shown() || self.is_start_shown(cx) {
+            return None;
+        }
+        let theme = Theme::of(cx);
+        let mut parts = Vec::new();
+        if self.side.shows_chapters {
+            parts.extend(self.chapters_part(cx));
+        }
+        if self.side.shows_chapters && self.side.shows_outline {
+            let line = div().flex_none().h(px(1.0)).bg(theme.border);
+            parts.push(line.into_any_element());
+        }
+        if self.side.shows_outline {
+            parts.extend(self.outline_part(cx));
+        }
+        let panel = div()
+            .id("sidebar")
+            .debug_selector(|| "sidebar".into())
+            .role(Role::Group)
+            .aria_label("Chapters and outline")
+            .occlude()
+            .absolute()
+            .top_0()
+            .left_0()
+            .h_full()
+            .w(px(width))
+            .flex()
+            .flex_col()
+            .border_r_1()
+            .border_color(theme.border)
+            .bg(theme.surface)
+            .children(parts);
+        Some(panel.into_any_element())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::TestAppContext;
+
+    #[gpui::test]
+    fn the_sidebar_is_as_wide_as_the_settings_unless_the_text_needs_the_room(
+        cx: &mut TestAppContext,
+    ) {
+        cx.update(|cx| {
+            let mut side = Sidebar::new(cx);
+            assert_eq!(side.width(1400.0, None, 380.0), 0.0);
+            side.shows_outline = true;
+            assert_eq!(side.width(800.0, None, 380.0), 380.0);
+            assert_eq!(side.width(1400.0, Some(380.0), 380.0), 380.0);
+            assert_eq!(side.width(1100.0, Some(380.0), 380.0), 320.0);
+            assert_eq!(side.width(800.0, Some(380.0), 380.0), NARROWEST);
+        });
+    }
+
+    #[test]
+    fn keys_step_through_rows_and_stop_at_the_ends() {
+        assert_eq!(stepped("down", Some(1), 3), Some(2));
+        assert_eq!(stepped("down", Some(2), 3), Some(2));
+        assert_eq!(stepped("up", Some(0), 3), Some(0));
+        assert_eq!(stepped("down", None, 3), Some(0));
+        assert_eq!(stepped("end", None, 3), Some(2));
+        assert_eq!(stepped("home", Some(2), 3), Some(0));
+        assert_eq!(stepped("down", None, 0), None);
+        assert_eq!(stepped("enter", Some(0), 3), None);
+    }
+}

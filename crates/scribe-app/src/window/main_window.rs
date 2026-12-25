@@ -5,6 +5,7 @@ use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
 use super::settings_panel::SettingsPanel;
+use super::sidebar::Sidebar;
 use super::start_screen::{StartEvent, StartScreen};
 use super::status::status_bar;
 use super::styles_dialog::{StylesClosed, StylesDialog};
@@ -75,13 +76,14 @@ pub struct MainWindow {
     pub(super) menu: Option<OpenMenu>,
     pub(super) tools: Toolbar,
     pub(super) settings: Option<SettingsPanel>,
+    pub(super) side: Sidebar,
     problems: VecDeque<Problem>,
     watched: Option<Watched>,
     renaming: Option<Task<()>>,
     empty_buttons: [FocusHandle; 2],
     is_finished: bool,
     keyboard: Option<Entity<Keyboard<Self>>>,
-    _changes: [Subscription; 6],
+    _changes: [Subscription; 7],
 }
 
 impl MainWindow {
@@ -97,6 +99,11 @@ impl MainWindow {
             }),
             cx.subscribe_in(&start, window, Self::hear_start),
             cx.observe(&words, |_, _, cx| cx.notify()),
+            cx.observe_window_bounds(window, |main, window, cx| {
+                if main.side.is_shown() {
+                    main.cover_view(window, cx);
+                }
+            }),
             cx.observe_window_appearance(window, |main, _, cx| main.wear_theme(cx)),
             cx.observe_window_activation(window, |main, window, cx| {
                 let settings = main.project.read(cx).settings();
@@ -124,6 +131,7 @@ impl MainWindow {
             menu: None,
             tools: Toolbar::default(),
             settings: None,
+            side: Sidebar::new(cx),
             problems: VecDeque::new(),
             watched: None,
             renaming: None,
@@ -186,6 +194,7 @@ impl MainWindow {
             self.is_start_wanted &= current.is_none();
             self.watched = current.map(|chapter| self.watch(chapter, window, cx));
             self.cover_view(window, cx);
+            self.reveal_chapter(cx);
         }
         self.show_recent(cx);
         let is_covered = self.dialog.is_some() || self.is_start_shown(cx);
@@ -334,7 +343,12 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
-    fn ask_for_name(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn ask_for_name(
+        &mut self,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.dialog.is_some() {
             return;
         }
@@ -447,7 +461,12 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
-    fn follow_choice(&mut self, choice: Choice, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn follow_choice(
+        &mut self,
+        choice: Choice,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match choice {
             Choice::Command(command) => self.run_command(command, window, cx),
             Choice::Place(place) => {
@@ -547,8 +566,7 @@ impl MainWindow {
                     .update(cx, |start, cx| start.focus_name(window, cx));
             }
             WindowCommand::RenameChapter => {
-                let chapter = self.project.read(cx).current();
-                if let Some(path) = chapter.map(|chapter| chapter.read(cx).path().to_owned()) {
+                if let Some(path) = self.chapter_meant(window, cx) {
                     self.ask_for_name(path, window, cx);
                 }
             }
@@ -584,6 +602,9 @@ impl MainWindow {
                 cx.notify();
             }
             WindowCommand::EditStyles => self.show_styles(window, cx),
+            WindowCommand::SwitchChapters => self.switch_chapters(window, cx),
+            WindowCommand::SwitchOutline => self.switch_outline(window, cx),
+            WindowCommand::GoToOutline => self.go_to_outline(window, cx),
             WindowCommand::UpdateStyle => self.update_style(self.style_at_caret(cx), window, cx),
             WindowCommand::ResetStyle => self.reset_style(self.style_at_caret(cx), cx),
             WindowCommand::SwitchSettings => self.switch_settings(window, cx),
@@ -642,7 +663,16 @@ impl MainWindow {
                     && project.current().is_some()
                     && is_changed(project, style)
             }
-            (WindowCommand::SwitchSettings, _) => !self.is_start_shown(cx),
+            (
+                WindowCommand::SwitchSettings
+                | WindowCommand::SwitchChapters
+                | WindowCommand::SwitchOutline
+                | WindowCommand::GoToOutline,
+                _,
+            ) => !self.is_start_shown(cx),
+            (WindowCommand::RenameChapter, _) => {
+                project.current().is_some() || self.side.has_target()
+            }
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
             (_, Condition::HasDarkPages) => self.has_dark_pages(cx),
@@ -782,6 +812,8 @@ impl MainWindow {
                 .is_none_or(|settings| settings.light_or_dark() == LightOrDark::System),
             Some(WindowCommand::SwitchMoreTools) => self.tools.shows_more(),
             Some(WindowCommand::SwitchSettings) => self.settings.is_some(),
+            Some(WindowCommand::SwitchChapters) => self.side.shows_chapters(),
+            Some(WindowCommand::SwitchOutline) => self.side.shows_outline(),
             Some(_) => false,
             None => EditorCommand::called(command.id)
                 .zip(self.view(cx))
@@ -929,10 +961,11 @@ impl Render for MainWindow {
             Question::Palette(palette) => palette.clone().into_any_element(),
             Question::Styles(styles) => shaded(styles.clone()).into_any_element(),
         });
+        let side_width = self.side_width(window);
         let messages = div()
             .absolute()
             .bottom(px(16.0))
-            .left(px(16.0))
+            .left(px(16.0 + side_width))
             .max_w(px(560.0))
             .child(self.messages.clone());
         let content = div()
@@ -941,6 +974,7 @@ impl Render for MainWindow {
             .min_h_0()
             .child(self.content(cx))
             .child(messages)
+            .children(self.sidebar(side_width, cx))
             .children(self.settings_panel(cx));
         div()
             .id("window")
@@ -957,6 +991,7 @@ impl Render for MainWindow {
             .children(tools)
             .child(content)
             .children(self.status(cx))
+            .children(self.chapter_menu())
             .children(dialog)
     }
 }

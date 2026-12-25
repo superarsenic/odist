@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod chapter_import;
+mod chapter_tree;
 mod chapters;
 mod computer_settings;
 mod contents;
@@ -18,6 +19,7 @@ mod project_place;
 mod sample_project;
 
 pub use chapter_import::{ChapterNotImported, ImportProblem, ImportedChapter, import_chapter};
+pub use chapter_tree::{ChapterRow, chapter_rows, folders_around};
 pub use chapters::chapters_in;
 pub use computer_settings::{ChangedElsewhere, ComputerSettings, PreferencesNotice};
 pub use contents::{ChapterContents, MissingPicture};

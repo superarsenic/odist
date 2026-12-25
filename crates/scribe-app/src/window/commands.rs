@@ -28,6 +28,9 @@ pub enum WindowCommand {
     Choose(Contents),
     SwitchMoreTools,
     SwitchSettings,
+    SwitchChapters,
+    SwitchOutline,
+    GoToOutline,
     EditStyles,
     UpdateStyle,
     ResetStyle,
@@ -43,7 +46,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 57] = [
+const COMMANDS: [(&str, WindowCommand); 60] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -69,6 +72,9 @@ const COMMANDS: [(&str, WindowCommand); 57] = [
     ("workspace.lastChapter", WindowCommand::LastChapter),
     ("document.checkpoint", WindowCommand::SaveNow),
     ("document.saveCopy", WindowCommand::SaveCopy),
+    ("view.sidebar.toggle", WindowCommand::SwitchChapters),
+    ("view.outline.toggle", WindowCommand::SwitchOutline),
+    ("view.outline.focus", WindowCommand::GoToOutline),
     ("view.theme.toggle", WindowCommand::SwitchTheme),
     ("view.theme.system", WindowCommand::ThemeOfSystem),
     (

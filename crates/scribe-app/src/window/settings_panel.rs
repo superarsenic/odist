@@ -19,7 +19,7 @@ actions!(settings_panel, [Leave]);
 
 const CONTEXT: &str = "ScribeSettings";
 const RAIL: f32 = 40.0;
-const WIDTH: f32 = 340.0 + RAIL;
+pub const WIDTH: f32 = 340.0 + RAIL;
 const BUTTON: f32 = 30.0;
 const ICON: f32 = 18.0;
 const TABS: [SettingsTab; 2] = [SettingsTab::Page, SettingsTab::Text];
@@ -190,12 +190,18 @@ impl MainWindow {
 
     pub(super) fn cover_view(&self, window: &mut Window, cx: &mut Context<Self>) {
         let covered = Covered {
-            left: 0.0,
+            left: self.side_width(window),
             right: if self.settings.is_some() { WIDTH } else { 0.0 },
         };
         if let Some(view) = self.view(cx) {
             view.update(cx, |view, cx| view.cover(covered, window, cx));
         }
+    }
+
+    pub(super) fn side_width(&self, window: &Window) -> f32 {
+        let settings = self.settings.as_ref().map(|_| WIDTH);
+        let room = f32::from(window.viewport_size().width);
+        self.side.width(room, settings, WIDTH)
     }
 
     fn more_settings(&self, cx: &mut Context<Self>) -> AnyElement {

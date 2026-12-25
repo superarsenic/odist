@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod chapter_import;
+mod chapter_tree;
 mod computer_settings;
 mod export_plan;
 mod file_export;

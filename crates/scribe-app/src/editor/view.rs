@@ -237,6 +237,10 @@ impl EditorView {
         zoom
     }
 
+    pub fn covered(&self) -> Covered {
+        self.sight.covered()
+    }
+
     pub fn cover(&mut self, covered: Covered, window: &mut Window, cx: &mut Context<Self>) {
         if covered == self.sight.covered() {
             return;

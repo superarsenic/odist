@@ -16,8 +16,8 @@ use gpui::{
 use scribe_core::style::Styles;
 use scribe_core::{EventRef, Id, PageSetup, ResolvedStyles};
 use scribe_store::{
-    DocumentStore, ProjectStore, RecoveredFile, StoreError, import_project, recover_working_copies,
-    resolved_path, set_journals_aside,
+    DocumentStore, ProjectStore, RecoveredFile, StoreError, import_project, move_document,
+    recover_working_copies, resolved_path, set_journals_aside,
 };
 use scribe_text::{Fonts, Typesetter};
 use scribe_workspace::{
@@ -964,15 +964,21 @@ impl Project {
             return Task::ready(Err(NAME_RULE.into()));
         }
         let chapter = self.chapter_at(path, cx);
-        let Some(chapter) = chapter.filter(|chapter| !chapter.read(cx).is_closing()) else {
-            return Task::ready(Err("The chapter is not open any more.".into()));
-        };
+        if chapter
+            .as_ref()
+            .is_some_and(|chapter| chapter.read(cx).is_closing())
+        {
+            return Task::ready(Err("The chapter is being closed. Try again.".into()));
+        }
         let target = path.with_file_name(format!("{name}{ending}"));
         let is_other_case =
             target.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase();
         if target.exists() && !is_other_case {
             return Task::ready(Err(format!("A chapter called “{name}” already exists.")));
         }
+        let Some(chapter) = chapter else {
+            return self.move_closed(path.to_owned(), target, cx);
+        };
         let moving = chapter.update(cx, |chapter, cx| chapter.move_to(target, cx));
         cx.spawn_in(window, async move |project, cx| {
             let ended = moving.await;
@@ -987,6 +993,28 @@ impl Project {
                 Ended::Gone => Err(in_plain_words(&StoreError::Missing)),
                 Ended::NotSaved(error) => Err(in_plain_words(&error)),
             }
+        })
+    }
+
+    fn move_closed(
+        &self,
+        path: PathBuf,
+        target: PathBuf,
+        cx: &mut Context<Self>,
+    ) -> Task<Result<(), String>> {
+        let work_folder = self.computer.work_folder();
+        let moving = cx.background_spawn(async move {
+            let recovered = recover_working_copies(&work_folder)?;
+            let waiting = recovered.into_iter().find(|file| file.original == path);
+            if let Some(waiting) = waiting {
+                waiting.outcome?;
+            }
+            move_document(&path, &target)
+        });
+        cx.spawn(async move |project, cx| {
+            let moved = moving.await;
+            let _ = project.update(cx, |project, cx| project.list_again(cx));
+            moved.map_err(|error| in_plain_words(&error))
         })
     }
 

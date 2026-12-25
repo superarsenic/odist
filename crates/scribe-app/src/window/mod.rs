@@ -11,6 +11,7 @@ mod palette;
 mod palette_entries;
 mod paragraph_fields;
 mod settings_panel;
+mod sidebar;
 mod start_screen;
 mod status;
 mod style_form;
