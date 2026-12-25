@@ -55,7 +55,7 @@ pub fn without_look_of_styles(
     })
 }
 
-fn changed(fragment: &Document, change: impl Fn(&Node) -> Node) -> Document {
+pub(crate) fn changed(fragment: &Document, change: impl Fn(&Node) -> Node) -> Document {
     let mut nodes = Vec::with_capacity(fragment.node_count());
     let mut open = fragment.roots().to_vec();
     while let Some(id) = open.pop() {
@@ -80,7 +80,7 @@ fn changed(fragment: &Document, change: impl Fn(&Node) -> Node) -> Document {
     Document::from_parts(parts).unwrap_or_else(|_| fragment.clone())
 }
 
-fn with_marks(node: &Node, change: impl Fn(&Marks) -> Marks) -> Node {
+pub(crate) fn with_marks(node: &Node, change: impl Fn(&Marks) -> Marks) -> Node {
     let Some(text) = node.text() else {
         return node.clone();
     };

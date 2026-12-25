@@ -12,6 +12,7 @@ mod tree;
 
 use crate::ImportError;
 use crate::budget::Budget;
+pub(crate) use looks::{changed, with_marks};
 pub use looks::{has_own_look, without_look_of_styles, without_own_look};
 use reader::Reader;
 use scribe_core::Document;

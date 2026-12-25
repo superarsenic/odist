@@ -94,7 +94,9 @@ fn write_chapters(folder: &Path) -> Result<Vec<ProjectPath>, SampleError> {
         for (target, new) in CHAPTERS.iter().zip(&ids) {
             content = content.replace(target.id, &new.to_string());
         }
-        let Import { document, assets } = from_json(content.as_bytes())?;
+        let Import {
+            document, assets, ..
+        } = from_json(content.as_bytes())?;
         let assets: Vec<Asset> = assets.into_values().collect();
         let file = format!("{}.scribe", chapter.name);
         DocumentStore::create(&folder.join(&file), &document.with_id(*id), &assets)?.close()?;

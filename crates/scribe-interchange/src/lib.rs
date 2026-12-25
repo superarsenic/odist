@@ -24,7 +24,7 @@ pub use html::{
 };
 pub use image_path::ImagePath;
 pub use json::{Import, JSON_VERSION, MAX_JSON_BYTES, from_json, to_json};
-pub use link::is_external;
+pub use link::{is_external, with_links};
 pub use markdown::{MAX_MARKDOWN_BYTES, MarkdownImport, from_markdown};
 pub use paste::{
     ClipboardContents, MAX_PASTED_TEXT_BYTES, Paste, PasteContent, PasteLook, PasteTarget,
