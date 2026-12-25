@@ -220,3 +220,87 @@ fn the_sidebar_covers_the_page_and_makes_room_beside_the_settings(cx: &mut TestA
     assert_eq!(covered(&mut shelf).left, 0.0);
     finish(&mut shelf);
 }
+
+fn thrown_away(shelf: &Shelf) -> Vec<(String, String)> {
+    shelf.trash.thrown_away.lock().unwrap().clone()
+}
+
+#[gpui::test]
+fn the_current_chapter_is_deleted_after_asking(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Keep", "Doomed"], cx);
+    shelf.strike("ctrl-1");
+    shelf.wait_for_title(Some("Doomed"));
+    shelf.strike("ctrl-end");
+    shelf.cx.simulate_input(" newest words");
+    shelf.strike("ctrl-shift-delete escape");
+    assert!(folder.chapter("Doomed").exists());
+    shelf.cx.simulate_input("!");
+    shelf.press("ctrl-shift-delete enter");
+    shelf.wait_for_title(Some("Keep"));
+    shelf.wait_for("the file is gone", |_| !folder.chapter("Doomed").exists());
+    let expected = (
+        "Doomed.scribe".to_owned(),
+        "Doomed newest words!".to_owned(),
+    );
+    assert_eq!(thrown_away(&shelf), [expected]);
+    shelf.press("ctrl-shift-delete enter");
+    shelf.wait_for_title(None);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn chapters_are_deleted_from_the_list_with_the_mouse_and_the_keyboard(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Keep", "One", "Two"], cx);
+    shelf.strike("ctrl-shift-f");
+    shelf.point_and_click("delete-One");
+    shelf.press("enter");
+    shelf.wait_for("the row is gone", |shelf| !shelf.has("chapter-One"));
+    press_mouse(&mut shelf, "chapter-Two", MouseButton::Right, 1);
+    shelf.point_and_click("option-workspace.deleteChapter");
+    shelf.strike("escape");
+    shelf.strike("ctrl-alt-o shift-tab end delete");
+    shelf.press("enter");
+    shelf.wait_for("the row is gone", |shelf| !shelf.has("chapter-Two"));
+    shelf.wait_for_title(Some("Keep"));
+    assert!(folder.chapter("Keep").exists());
+    let names: Vec<String> = thrown_away(&shelf)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    assert_eq!(names, ["One.scribe", "Two.scribe"]);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_chapter_stays_when_the_trash_refuses_it(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Keep", "Other"], cx);
+    shelf
+        .trash
+        .is_full
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    shelf.strike("ctrl-shift-f");
+    shelf.point_and_click("delete-Other");
+    shelf.press("enter");
+    let problem = shelf.wait_for_problem();
+    assert_eq!(problem.text, "The trash is full.");
+    assert_eq!(text_in(&folder.chapter("Other")), "Other");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_chapter_whose_newest_text_cannot_be_saved_is_not_deleted(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Keep"], cx);
+    shelf.break_disk(scribe_store::StoreError::DiskFull);
+    shelf.cx.simulate_input("x");
+    shelf.press("ctrl-shift-delete enter");
+    let problem = shelf.wait_for_problem();
+    assert!(problem.title.contains("not saved"), "{}", problem.title);
+    assert!(folder.chapter("Keep").exists());
+    assert!(thrown_away(&shelf).is_empty());
+    assert!(shelf.written().contains('x'));
+    shelf.repair_disk();
+}

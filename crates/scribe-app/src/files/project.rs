@@ -8,7 +8,7 @@ use super::problem::{
 };
 use super::project_settings::{self, ProjectLook, SettingsPlace};
 use super::settings;
-use crate::platform::dialogs;
+use crate::platform::{Trash, dialogs, trash};
 use gpui::{
     App, AppContext, AsyncWindowContext, Context, Entity, EventEmitter, Focusable, SharedString,
     Subscription, Task, WeakEntity, Window,
@@ -16,8 +16,8 @@ use gpui::{
 use scribe_core::style::Styles;
 use scribe_core::{EventRef, Id, PageSetup, ResolvedStyles};
 use scribe_store::{
-    DocumentStore, ProjectStore, RecoveredFile, StoreError, import_project, move_document,
-    recover_working_copies, resolved_path, set_journals_aside,
+    DocumentStore, ProjectStore, RecoveredFile, StoreError, discard_working_copy, files_beside,
+    import_project, move_document, recover_working_copies, resolved_path, set_journals_aside,
 };
 use scribe_text::{Fonts, Typesetter};
 use scribe_workspace::{
@@ -124,6 +124,33 @@ fn contents_of(
         listed,
         problem,
     })
+}
+
+fn publish_waiting_changes(path: &Path, work_folder: &Path) -> Result<(), StoreError> {
+    let recovered = recover_working_copies(work_folder)?;
+    let waiting = recovered.into_iter().find(|file| file.original == path);
+    waiting.map_or(Ok(()), |waiting| waiting.outcome.map(|_| ()))
+}
+
+fn finish_with_file(path: &Path, computer: &Computer) -> Result<(), StoreError> {
+    let work_folder = computer.work_folder();
+    publish_waiting_changes(path, &work_folder)?;
+    discard_working_copy(path, &work_folder)?;
+    if computer.folders.is_shared(path) {
+        return Ok(());
+    }
+    match DocumentStore::open(path) {
+        Ok(store) => store.close().map(|_| ()),
+        Err(error @ (StoreError::InUse | StoreError::Missing)) => Err(error),
+        Err(_) => Ok(()),
+    }
+}
+
+fn throw_away(path: &Path, computer: &Computer, trash: &dyn Trash) -> Result<(), String> {
+    finish_with_file(path, computer).map_err(|error| in_plain_words(&error))?;
+    trash.throw_away(path)?;
+    let left = files_beside(path);
+    left.iter().try_for_each(|file| trash.throw_away(file))
 }
 
 fn is_valid_name(name: &str) -> bool {
@@ -787,6 +814,7 @@ impl Project {
             ),
             Remedy::SaveCopy(path) => self.save_copy_and_close(&path, window, cx),
             Remedy::PutBack(path) => self.put_back(&path, window, cx),
+            Remedy::ThrowAway(path) => self.delete_chapter(path, window, cx),
             Remedy::Discard(path) => {
                 if let Some(chapter) = self.chapter_at(&path, cx) {
                     self.remove(&chapter, window, cx);
@@ -996,6 +1024,57 @@ impl Project {
         })
     }
 
+    fn delete_chapter(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        let chapter = self.chapter_at(&path, cx);
+        if let Some(chapter) = &chapter
+            && chapter.read(cx).is_closing()
+        {
+            return;
+        }
+        let closing = chapter.map(|chapter| {
+            let closing = chapter.update(cx, |chapter, cx| chapter.close(cx));
+            (chapter, closing)
+        });
+        let (computer, trash) = (self.computer.clone(), trash(cx));
+        cx.spawn_in(window, async move |project, cx| {
+            if let Some((chapter, closing)) = closing {
+                let ended = closing.await;
+                let is_safe = project.update_in(cx, |project, window, cx| {
+                    let problem = match ended {
+                        Ended::Saved => {
+                            project.remove(&chapter, window, cx);
+                            return true;
+                        }
+                        Ended::OnThisComputerOnly(error) => {
+                            project.remove(&chapter, window, cx);
+                            let problem = Problem::not_deleted(&path, in_plain_words(&error));
+                            cx.emit(ProjectEvent::Problem(problem));
+                            return false;
+                        }
+                        Ended::Gone => Problem::gone(&path),
+                        Ended::NotSaved(error) => Problem::unsaved(&path, &error),
+                    };
+                    project.stop(problem, chapter, window, cx);
+                    false
+                });
+                if !is_safe.unwrap_or(false) {
+                    return;
+                }
+            }
+            let file = path.clone();
+            let deleting =
+                cx.background_spawn(async move { throw_away(&file, &computer, trash.as_ref()) });
+            let deleted = deleting.await;
+            let _ = project.update(cx, |project, cx| {
+                if let Err(reason) = deleted {
+                    cx.emit(ProjectEvent::Problem(Problem::not_deleted(&path, reason)));
+                }
+                project.list_again(cx);
+            });
+        })
+        .detach();
+    }
+
     fn move_closed(
         &self,
         path: PathBuf,
@@ -1004,11 +1083,7 @@ impl Project {
     ) -> Task<Result<(), String>> {
         let work_folder = self.computer.work_folder();
         let moving = cx.background_spawn(async move {
-            let recovered = recover_working_copies(&work_folder)?;
-            let waiting = recovered.into_iter().find(|file| file.original == path);
-            if let Some(waiting) = waiting {
-                waiting.outcome?;
-            }
+            publish_waiting_changes(&path, &work_folder)?;
             move_document(&path, &target)
         });
         cx.spawn(async move |project, cx| {

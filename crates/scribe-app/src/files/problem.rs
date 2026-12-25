@@ -10,6 +10,7 @@ pub enum Remedy {
     SaveCopy(PathBuf),
     PutBack(PathBuf),
     Discard(PathBuf),
+    ThrowAway(PathBuf),
     KeepOpen,
     Import { from: PathBuf, to: PathBuf },
 }
@@ -88,6 +89,27 @@ impl Problem {
             text: text.into(),
             choices: vec![OK],
         }
+    }
+
+    pub fn deletion(path: &Path) -> Self {
+        Self {
+            title: format!("Delete {}?", quoted(path)),
+            text: "The chapter is moved to the trash.".into(),
+            choices: vec![
+                Choice {
+                    label: "Move to trash",
+                    remedy: Remedy::ThrowAway(path.to_owned()),
+                },
+                Choice {
+                    label: "Cancel",
+                    remedy: Remedy::None,
+                },
+            ],
+        }
+    }
+
+    pub fn not_deleted(path: &Path, reason: String) -> Self {
+        Self::plain(format!("{} was not deleted", quoted(path)), reason)
     }
 
     pub fn not_opened(path: &Path, error: &StoreError) -> Self {

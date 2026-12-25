@@ -29,6 +29,11 @@ pub(crate) fn has_journal(path: &Path) -> bool {
     holds_something(&journal_of(path))
 }
 
+pub fn files_beside(path: &Path) -> Vec<PathBuf> {
+    let sidecars = SIDECARS.iter().map(|suffix| with_suffix(path, suffix));
+    sidecars.filter(|sidecar| sidecar.is_file()).collect()
+}
+
 pub(crate) fn set_aside(path: &Path) -> io::Result<Vec<PathBuf>> {
     let mut moved = Vec::new();
     for suffix in SIDECARS {

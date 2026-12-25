@@ -52,6 +52,7 @@ pub use scribe_interchange::Asset;
 pub use shared_folders::{
     Drive, DriveKind, Mount, SYNC_MARKERS, SystemFolders, Volumes, dropbox_roots, read_mount_table,
 };
+pub use sidecars::files_beside;
 pub use working_copy::{
     Leftover, Publication, RecoveredFile, discard_working_copy, recover_working_copies,
     resolved_path,

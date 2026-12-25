@@ -25,6 +25,7 @@ scribe-store.workspace = true
 scribe-text.workspace = true
 scribe-workspace.workspace = true
 serde_json.workspace = true
+trash.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

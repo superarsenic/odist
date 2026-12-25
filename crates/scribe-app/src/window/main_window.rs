@@ -30,7 +30,7 @@ use scribe_workspace::{
     LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
 };
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub const NAME: &str = "scribe";
 pub const KEYS: &str = "MainWindow";
@@ -343,6 +343,16 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
+    pub(super) fn ask_to_delete(
+        &mut self,
+        path: &Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.problems.push_back(Problem::deletion(path));
+        self.show_next_problem(window, cx);
+    }
+
     pub(super) fn ask_for_name(
         &mut self,
         path: PathBuf,
@@ -570,6 +580,11 @@ impl MainWindow {
                     self.ask_for_name(path, window, cx);
                 }
             }
+            WindowCommand::DeleteChapter => {
+                if let Some(path) = self.chapter_meant(window, cx) {
+                    self.ask_to_delete(&path, window, cx);
+                }
+            }
             WindowCommand::SwitchTheme => {
                 let is_dark = Theme::of(cx).is_dark;
                 self.choose_theme(
@@ -670,7 +685,7 @@ impl MainWindow {
                 | WindowCommand::GoToOutline,
                 _,
             ) => !self.is_start_shown(cx),
-            (WindowCommand::RenameChapter, _) => {
+            (WindowCommand::RenameChapter | WindowCommand::DeleteChapter, _) => {
                 project.current().is_some() || self.side.has_target()
             }
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,

@@ -4,7 +4,7 @@ use super::menu_bar::MenuPlace;
 use super::palette_entries::Choice;
 use super::toolbar::{described, frame, icon, title_of};
 use crate::files::{SaveState, title};
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, ClickEvent, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement,
     KeyDownEvent, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Role, ScrollStrategy,
@@ -12,6 +12,7 @@ use gpui::{
     prelude::FluentBuilder, px, uniform_list,
 };
 use gpui_component::scroll::ScrollableElement;
+use gpui_component::tooltip::Tooltip;
 use scribe_core::Id;
 use scribe_core::edit::heading_title;
 use scribe_workspace::{ChapterRow, ProjectPath, chapter_rows, folders_around};
@@ -30,6 +31,10 @@ const CURRENT_MARK: f32 = 2.0;
 const UNSAVED_MARK: f32 = 7.0;
 const NEW_CHAPTER: &str = "workspace.newChapter";
 const SWITCH_PROJECT: &str = "workspace.switchProject";
+const DELETE_CHAPTER: &str = "workspace.deleteChapter";
+const ROW_GROUP: &str = "chapter-row";
+const DELETE_ICON: f32 = 14.0;
+const DELETE_BUTTON: f32 = 22.0;
 const EMPTY_HEADING: &str = "Empty heading";
 
 pub struct Sidebar {
@@ -327,6 +332,9 @@ impl MainWindow {
                 ) => {
                     self.side.turn_folder(path);
                 }
+                ("delete", Some((_, ChapterRow::Chapter { path, .. }))) => {
+                    self.ask_to_delete_listed(path, window, cx);
+                }
                 ("left", Some((_, row))) => {
                     if let Some((folder, _)) = row.path().rsplit_once('/') {
                         self.choose_chapter_row(&chapters, folder);
@@ -343,6 +351,51 @@ impl MainWindow {
         self.project().clone().update(cx, |project, cx| {
             project.open_chapter(chapter, window, cx);
         });
+    }
+
+    fn ask_to_delete_listed(
+        &mut self,
+        chapter: &ProjectPath,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(path) = self.project().read(cx).path_of(chapter) {
+            self.ask_to_delete(&path, window, cx);
+        }
+    }
+
+    fn delete_button(
+        chapter: &ProjectPath,
+        is_current: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let theme = Theme::of(cx);
+        let label = title_of(DELETE_CHAPTER);
+        let hint = described(label, DELETE_CHAPTER, cx);
+        let (name, chapter) = (chapter.title().to_owned(), chapter.clone());
+        div()
+            .id("delete")
+            .debug_selector(move || format!("delete-{name}"))
+            .role(Role::Button)
+            .aria_label(label)
+            .flex_none()
+            .size(px(DELETE_BUTTON))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(RADIUS)
+            .when(!is_current, |button| {
+                button
+                    .invisible()
+                    .group_hover(ROW_GROUP, gpui::Styled::visible)
+            })
+            .hover(|style| style.bg(theme.pressed))
+            .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+            .child(icon("windowClose", DELETE_ICON, theme.text))
+            .on_click(cx.listener(move |main, _, window, cx| {
+                cx.stop_propagation();
+                main.ask_to_delete_listed(&chapter, window, cx);
+            }))
     }
 
     fn click_chapter(
@@ -404,6 +457,7 @@ impl MainWindow {
         let row = row(("chapter", index), name.clone(), &look, cx)
             .debug_selector(move || format!("chapter-{selector}"))
             .relative()
+            .group(ROW_GROUP)
             .when(look.is_current, |row| {
                 row.child(
                     div()
@@ -441,17 +495,18 @@ impl MainWindow {
             }
             ChapterRow::Chapter { path, .. } => {
                 let (clicked, asked) = (path.clone(), path.clone());
-                row.on_click(cx.listener(move |main, event, window, cx| {
-                    main.click_chapter(&clicked, event, window, cx);
-                }))
-                .on_mouse_down(
-                    MouseButton::Right,
-                    cx.listener(move |main, event: &MouseDownEvent, window, cx| {
-                        cx.stop_propagation();
-                        main.open_chapter_menu(&asked, event.position, window, cx);
-                    }),
-                )
-                .into_any_element()
+                row.child(Self::delete_button(path, look.is_current, cx))
+                    .on_click(cx.listener(move |main, event, window, cx| {
+                        main.click_chapter(&clicked, event, window, cx);
+                    }))
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |main, event: &MouseDownEvent, window, cx| {
+                            cx.stop_propagation();
+                            main.open_chapter_menu(&asked, event.position, window, cx);
+                        }),
+                    )
+                    .into_any_element()
             }
         }
     }

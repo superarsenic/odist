@@ -7,7 +7,7 @@ use scribe_app::files::{
     Changed, Computer, Problem, Project, ProjectEvent, SaveState, Saver, name_of,
     save_with_a_writer,
 };
-use scribe_app::platform::{Chosen, FileDialogs, Folders, use_dialogs};
+use scribe_app::platform::{Chosen, FileDialogs, Folders, Trash, use_dialogs, use_trash};
 use scribe_app::start::prepare;
 use scribe_app::window::MainWindow;
 use scribe_core::{Document, DocumentParts, Id, Node, Text};
@@ -21,6 +21,7 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -154,6 +155,23 @@ impl FileDialogs for PlannedDialogs {
     }
 }
 
+#[derive(Clone, Default)]
+pub struct TestTrash {
+    pub thrown_away: Arc<Mutex<Vec<(String, String)>>>,
+    pub is_full: Arc<AtomicBool>,
+}
+
+impl Trash for TestTrash {
+    fn throw_away(&self, file: &Path) -> Result<(), String> {
+        if self.is_full.load(Ordering::Relaxed) {
+            return Err("The trash is full.".into());
+        }
+        let name = file.file_name().unwrap().to_string_lossy().into_owned();
+        self.thrown_away.lock().unwrap().push((name, text_in(file)));
+        std::fs::remove_file(file).map_err(|error| error.to_string())
+    }
+}
+
 struct Room {
     project: Entity<Project>,
     _changes: Subscription,
@@ -212,6 +230,7 @@ pub struct Shelf {
     events: Rc<RefCell<Vec<ProjectEvent>>>,
     fault: Fault,
     answers: PlannedDialogs,
+    pub trash: TestTrash,
     _events: Subscription,
     pub cx: VisualTestContext,
 }
@@ -245,6 +264,8 @@ impl Shelf {
         cx.update(prepare).unwrap();
         let answers = PlannedDialogs::default();
         cx.update(|cx| use_dialogs(answers.clone(), cx));
+        let trash = TestTrash::default();
+        cx.update(|cx| use_trash(trash.clone(), cx));
         let fault = Fault::default();
         let computer = Arc::new(faulty_computer(folder, is_shared, fault.clone()));
         let made = Rc::new(RefCell::new(None));
@@ -270,6 +291,7 @@ impl Shelf {
             events,
             fault,
             answers,
+            trash,
             _events: subscription,
             cx,
         }
