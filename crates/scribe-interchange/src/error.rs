@@ -7,6 +7,8 @@ pub enum ImportError {
     TooLarge,
     #[error("the content is too complex to read")]
     TooComplex,
+    #[error("the work was cancelled")]
+    Cancelled,
     #[error("the content holds no text")]
     NoContent,
     #[error("the file is not valid UTF-8")]

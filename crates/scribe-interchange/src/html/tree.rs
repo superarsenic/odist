@@ -1,5 +1,5 @@
-use super::budget::Budget;
 use crate::ImportError;
+use crate::budget::Budget;
 use html5ever::interface::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
 use html5ever::tendril::StrTendril;
 use html5ever::tokenizer::{

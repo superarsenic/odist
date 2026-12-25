@@ -1,11 +1,11 @@
 use super::HtmlImport;
-use super::budget::Budget;
 use super::line::{Line, Spacing};
 use super::lists::{CHECKED, Lists, OpenItem, UNCHECKED, WordLists};
 use super::sheet::Sheet;
 use super::style::{BoxStyle, ElementStyle, TextStyle};
 use super::tree::{Content, Element, Tree};
 use crate::ImportError;
+use crate::budget::Budget;
 use crate::scene_break::scene_break;
 use scribe_core::style::{LineSpacing, LineSpacingRule, MAX_PARAGRAPH_SPACE};
 use scribe_core::{
