@@ -1,21 +1,22 @@
 use super::{
     BorderAction, BorderChoice, BorderEdit, COLOR_COMMANDS, EDGE_COMMANDS, EDGES_CONTEXT,
     EdgeCommand, Edges, LINE_COMMANDS, LineKind, PenCommand, Rgb, SharedLook, WIDTH_STEP,
-    action_of, shortcuts,
+    action_of,
 };
-use crate::commands::Run;
+use crate::commands::{Run, bindings_in};
 use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Bounds, ClickEvent, Context, Entity, FocusHandle, Focusable,
-    FontWeight, InteractiveElement, IntoElement, KeyBinding, ParentElement, Pixels, Render, Role,
-    SharedString, StatefulInteractiveElement, Styled, Subscription, Toggled, Window, actions,
-    canvas, div, point, prelude::FluentBuilder, px, rgb, size,
+    FontWeight, InteractiveElement, IntoElement, InvalidKeystrokeError, KeyBinding, ParentElement,
+    Pixels, Render, Role, SharedString, StatefulInteractiveElement, Styled, Subscription, Toggled,
+    Window, actions, canvas, div, point, prelude::FluentBuilder, px, rgb, size,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::searchable_list::{SearchableListItem, SearchableVec};
 use gpui_component::select::{Select, SelectEvent, SelectState};
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{Icon, IconName, IndexPath, Sizable};
+use scribe_commands::Place;
 use std::rc::Rc;
 
 actions!(
@@ -50,8 +51,8 @@ pub trait BorderTarget {
     fn change(&self, edit: BorderEdit, cx: &mut App);
 }
 
-pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys(shortcuts().map(|shortcut| shortcut.binding()));
+pub fn bind_keys(cx: &mut App) -> Result<(), InvalidKeystrokeError> {
+    cx.bind_keys(bindings_in(Place::BorderEdges, EDGES_CONTEXT, cx)?);
     for context in [EDGES_CONTEXT, COLORS_CONTEXT] {
         cx.bind_keys([
             KeyBinding::new("right", Next, Some(context)),
@@ -70,6 +71,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("up", StepUp, Some(WIDTH_CONTEXT)),
         KeyBinding::new("down", StepDown, Some(WIDTH_CONTEXT)),
     ]);
+    Ok(())
 }
 
 #[derive(Clone)]
@@ -207,8 +209,7 @@ impl BorderPicker {
             return;
         };
         let named = |edge: &EdgeCommand| {
-            let add = edge.add.map(|command| command.id);
-            run.command == edge.choose.id || add.is_some_and(|id| run.command == id)
+            run.command == edge.choose || edge.add.is_some_and(|id| run.command == id)
         };
         if self.edges.is_focused(window)
             && let Some(index) = EDGE_COMMANDS.iter().position(named)
@@ -345,11 +346,11 @@ impl BorderPicker {
         let is_chosen = self.choice.is_chosen(edges);
         let is_marked = is_chosen || self.edges.items[index].is_focused(window);
         div()
-            .id(edge.choose.id)
-            .debug_selector(|| edge.choose.id.into())
+            .id(edge.choose)
+            .debug_selector(|| edge.choose.into())
             .role(Role::Button)
             .aria_label(edge.label)
-            .aria_keyshortcuts(edge.key.to_uppercase())
+            .aria_keyshortcuts(edge.shortcut())
             .when(!edges.is_empty(), |button| {
                 button.aria_toggled(Toggled::from(is_chosen))
             })
@@ -371,7 +372,7 @@ impl BorderPicker {
             })
             .tooltip(move |window, cx| {
                 Tooltip::new(edge.label)
-                    .action(&Run::new(edge.choose.id), Some(EDGES_CONTEXT))
+                    .action(&Run::new(edge.choose), Some(EDGES_CONTEXT))
                     .build(window, cx)
             })
             .on_click(cx.listener(move |picker, event, window, cx| {
@@ -482,7 +483,7 @@ impl BorderPicker {
         let is_chosen = self.shown_swatch() == Some(index);
         let is_marked = is_chosen || self.colors.items[index].is_focused(window);
         let button = div()
-            .id(color.command.id)
+            .id(color.command)
             .role(Role::RadioButton)
             .aria_label(color.label)
             .aria_toggled(Toggled::from(is_chosen))

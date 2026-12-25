@@ -1,5 +1,6 @@
 use super::commands::EditorCommand;
 use super::input_text::InputText;
+use scribe_commands::Condition;
 use scribe_core::edit::{self, is_followed_by_body};
 use scribe_core::{
     ApplyError, CharOffset, Document, History, Id, LogEntry, PageSetup, Position, ResolvedStyles,
@@ -115,6 +116,16 @@ impl Page {
             anchor,
             caret: position,
         });
+    }
+
+    pub fn meets(&self, condition: Condition) -> bool {
+        match condition {
+            Condition::Always | Condition::HasChapter | Condition::CanType => true,
+            Condition::CanUndo => self.history.can_undo(),
+            Condition::CanRedo => self.history.can_redo(),
+            Condition::HasSelection => !self.selection.is_empty(),
+            _ => false,
+        }
     }
 
     pub fn run(&mut self, command: EditorCommand) -> Result<(), ApplyError> {

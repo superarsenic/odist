@@ -4,6 +4,7 @@ mod words;
 
 use crate::borders::{BorderLine, BorderPicker, LineKind};
 use crate::editor::{EditorView, Page};
+use crate::keys::Keyboard;
 use crate::start::after_first_frame;
 use crate::theme::Theme;
 use gpui::{
@@ -31,6 +32,7 @@ pub struct Trial {
     editor: Entity<EditorView>,
     table: Entity<SampleTable>,
     picker: Entity<BorderPicker>,
+    _keyboard: Entity<Keyboard<EditorView>>,
     _redraw: Subscription,
 }
 
@@ -53,6 +55,7 @@ impl Trial {
         let focus = editor.focus_handle(cx);
         window.focus(&focus, cx);
         Self {
+            _keyboard: Keyboard::listen(&editor, window, cx),
             editor,
             picker: cx.new(|cx| BorderPicker::new(target, window, cx)),
             _redraw: cx.observe(&table, |_, _, cx| cx.notify()),

@@ -1,13 +1,17 @@
 #![allow(clippy::unwrap_used)]
 
-use gpui::{Focusable, TestAppContext, VisualTestContext, px, size};
+use gpui::{Entity, Focusable, TestAppContext, VisualTestContext, px, size};
 use scribe_app::editor::{EditorView, Page};
+use scribe_app::keys::Keyboard;
 use scribe_app::start::prepare;
 use scribe_core::{Document, DocumentParts, Id, Node, StyleRef, Text};
 use scribe_text::Typesetter;
 use serde_json::Value;
 
-struct Desk(VisualTestContext);
+struct Desk {
+    _keyboard: Entity<Keyboard<EditorView>>,
+    cx: VisualTestContext,
+}
 
 impl Desk {
     fn new(cx: &mut TestAppContext) -> Self {
@@ -25,18 +29,22 @@ impl Desk {
         });
         let view = window.root(cx).unwrap();
         let mut cx = VisualTestContext::from_window(window.into(), cx);
-        cx.update(|window, cx| {
+        let keyboard = cx.update(|window, cx| {
             window.activate_window();
             let focus = view.focus_handle(cx);
             window.focus(&focus, cx);
+            Keyboard::listen(&view, window, cx)
         });
         cx.simulate_accessibility_activation();
-        Self(cx)
+        Self {
+            _keyboard: keyboard,
+            cx,
+        }
     }
 
     fn tree(&mut self) -> Value {
-        self.0.run_until_parked();
-        let json = self.0.update(|window, cx| {
+        self.cx.run_until_parked();
+        let json = self.cx.update(|window, cx| {
             window.draw(cx).clear(cx);
             window.debug_a11y_tree_json()
         });
@@ -84,7 +92,7 @@ fn the_document_is_published_with_headings_and_text(cx: &mut TestAppContext) {
 #[gpui::test]
 fn typed_text_is_published(cx: &mut TestAppContext) {
     let mut desk = Desk::new(cx);
-    desk.0.simulate_keystrokes("end s");
+    desk.cx.simulate_keystrokes("end s");
     let tree = desk.tree();
     let focus = tree["gpui_focus"].as_str().unwrap();
     let title = child(&tree, &tree["nodes"][focus], 1);
