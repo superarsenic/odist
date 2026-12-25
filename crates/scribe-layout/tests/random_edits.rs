@@ -741,12 +741,18 @@ proptest! {
             let mut layout = lay_out(&document);
             layout.set_note_place(place);
             let mut sheet = Sheet::endless(WIDTH);
-            for &step in &steps {
+            let late = Waiting::default();
+            for (index, &step) in steps.iter().enumerate() {
+                if index % 3 == 1 && !matches!(step, Step::Background) {
+                    layout.continue_in_background(&late, &no_wake());
+                }
                 take(&mut history, &mut layout, step);
                 if let Some(new) = sheet_of(step) {
                     layout.set_sheet(new);
                     sheet = new;
                 }
+                late.finish();
+                layout.take_finished();
                 let known = layout.document();
                 prop_assert_eq!(known, history.document());
             }

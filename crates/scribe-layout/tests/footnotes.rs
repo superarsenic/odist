@@ -4,8 +4,10 @@
 mod support;
 
 use scribe_core::edit;
-use scribe_core::{Document, Id, Marks, Position, Selection, Transaction, attribute};
-use scribe_layout::{DocumentLayout, Movement};
+use scribe_core::{
+    Document, Id, Marks, Node, NodeKind, Position, Selection, Transaction, attribute,
+};
+use scribe_layout::{Changes, DocumentLayout, Movement};
 use scribe_scene::{Layer, Point, Rectangle};
 use support::notes::*;
 use support::tables::apply;
@@ -171,4 +173,23 @@ fn the_number_of_a_note_in_hebrew_stands_on_the_right() {
     let number = layout.footnote_number_area(paragraph).unwrap();
     let text = layout.caret_rectangle(Position::new(paragraph, 0)).unwrap();
     assert!(number.x > text.x && number.right() <= WIDTH);
+}
+
+#[test]
+fn a_paragraph_that_no_longer_starts_its_note_loses_the_number() {
+    let note = Id::generate();
+    let holder = Node::container(NodeKind::Notes);
+    let footnote = Node {
+        id: note,
+        ..Node::container(NodeKind::Footnote).inside(holder.id)
+    };
+    let first = note_text("first").inside(note);
+    let new = note_text("new").inside(note);
+    let start = [with_marks("text", &[note], ""), holder, footnote];
+    let chapter = |blocks: &[Node]| document_of([&start, blocks].concat());
+    let mut layout = lay_out_all(&chapter(std::slice::from_ref(&first)));
+    let document = chapter(&[new, first]);
+    layout.update(document.clone(), &Changes::unknown());
+    finish(&mut layout);
+    assert_eq!(frame(&layout), frame(&lay_out_all(&document)));
 }

@@ -5756,6 +5756,7 @@ dependencies = [
  "proptest",
  "scribe-core",
  "scribe-scene",
+ "scribe-store",
  "scribe-text",
  "serde_json",
 ]

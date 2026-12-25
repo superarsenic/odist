@@ -2,7 +2,7 @@ use crate::background::Finished;
 use crate::boxes::{Area, BOX_MARGIN, BOX_PADDING, Framing, Labels};
 use crate::changes::{Changes, Extent};
 use crate::flow::{Content, Edge, Flow, Key, Leaf, LineMark, Lines, Part, Unit, on_grid};
-use crate::footnotes::{Counted, NOTES_GAP, NotePlace};
+use crate::footnotes::{Counted, NOTES_GAP, NotePlace, holds_marks};
 use crate::grid::{CellFrame, Grid, share_above};
 use crate::picture::{Surroundings, has_pictures_in_text, is_picture, tallest_in_text};
 use crate::sheet::Columns;
@@ -20,6 +20,8 @@ use std::cell::Cell;
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+
+const FEW_ITEMS: usize = 8;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Settings {
@@ -133,6 +135,7 @@ pub(crate) struct Blocks {
     marked: IdMap<()>,
     marks_in_rows: IdMap<BTreeMap<usize, Vec<Id>>>,
     most_columns: Cell<Option<u8>>,
+    has_new_stale: bool,
 }
 
 impl Blocks {
@@ -157,6 +160,7 @@ impl Blocks {
             marked: IdMap::default(),
             marks_in_rows: IdMap::default(),
             most_columns: Cell::new(None),
+            has_new_stale: false,
         }
     }
 
@@ -175,8 +179,10 @@ impl Blocks {
                 let is_new = self.blocks.is_empty();
                 self.blocks.reserve(document.block_count());
                 self.stale.reserve(document.block_count());
-                self.read_everything(document, None, settings);
-                if !is_new {
+                if is_new {
+                    self.read_children(document, None, settings);
+                } else {
+                    self.read_everything(document, None, settings);
                     self.read_tables(document, settings);
                 }
             }
@@ -565,7 +571,17 @@ impl Blocks {
     }
 
     pub(crate) fn renumber_everything(&mut self, document: &Document, numbers: &Numbers) {
-        let changed = self.blocks.keys().copied().collect();
+        let mut changed = Vec::new();
+        for (id, block) in &self.blocks {
+            let node = &block.node;
+            if node.kind == NodeKind::Footnote {
+                changed.extend(document.first_block_within(*id).map(|first| first.id));
+            }
+            let is_numbered = node.list().is_some() || holds_marks(node);
+            if is_numbered || block.counted != Counted::default() {
+                changed.push(*id);
+            }
+        }
         self.renumber(changed, document, numbers);
     }
 
@@ -927,6 +943,7 @@ impl Blocks {
 
     fn go_stale(&mut self, id: Id) {
         self.stale.insert(id, ());
+        self.has_new_stale = true;
         if let Some(cell) = self.turned_cell_of(id) {
             self.mark_cell_stale(cell);
         }
@@ -937,6 +954,7 @@ impl Blocks {
         let texts = children.iter().filter(|child| self.is_text(**child));
         let texts: Vec<Id> = texts.copied().collect();
         self.stale.extend(texts.into_iter().map(|id| (id, ())));
+        self.has_new_stale = true;
     }
 
     fn may_turn(&self, cell: Id) -> bool {
@@ -967,17 +985,24 @@ impl Blocks {
         self.marks_in_rows.clear();
         self.flow = in_pages.then(|| {
             let mut flow = Flow::default();
-            let mut keys = Vec::with_capacity(self.root.len());
-            for id in self.root.children() {
-                if self.has_notes_at_foot && self.is_kind(*id, &NodeKind::Notes) {
-                    self.restructured.insert(*id);
-                } else {
-                    self.collect_keys(*id, &mut keys);
-                }
-            }
-            flow.splice(0..0, &keys);
+            flow.splice(0..0, &self.keys_of_everything());
             flow
         });
+        if self.has_notes_at_foot {
+            let last = self.root.children().last();
+            let notes = last.filter(|id| self.is_kind(**id, &NodeKind::Notes));
+            self.restructured.extend(notes.copied());
+        }
+    }
+
+    fn keys_of_everything(&self) -> Vec<Key> {
+        let mut keys = Vec::with_capacity(self.root.len());
+        for id in self.root.children() {
+            if !self.has_notes_at_foot || !self.is_kind(*id, &NodeKind::Notes) {
+                self.collect_keys(*id, &mut keys);
+            }
+        }
+        keys
     }
 
     pub(crate) fn flow(&self) -> Option<&Flow> {
@@ -997,15 +1022,25 @@ impl Blocks {
         self.settle_notes(&mut flow);
         let changed = std::mem::take(&mut self.restructured).into_iter();
         let items: BTreeSet<Id> = changed.filter_map(|id| self.item_holding(id)).collect();
-        for item in items {
-            self.restructure(&mut flow, item);
+        if items.len() > FEW_ITEMS {
+            let keys = self.keys_of_everything();
+            flow.replace(0..flow.len(), &keys);
+        } else {
+            for item in items {
+                self.restructure(&mut flow, item);
+            }
         }
         let regridded = std::mem::take(&mut self.regridded);
         for table in regridded {
             self.touch_table(&mut flow, table);
         }
-        for id in std::mem::take(&mut self.touched) {
-            self.touch_units(&mut flow, id);
+        let touched = std::mem::take(&mut self.touched);
+        if touched.len() > flow.len() / 2 {
+            flow.touch_everything();
+        } else {
+            for id in touched {
+                self.touch_units(&mut flow, id);
+            }
         }
         let touched: Vec<usize> = flow.touched().collect();
         let mut likely_row = 0;
@@ -1199,6 +1234,10 @@ impl Blocks {
         self.stale.contains_key(&id)
     }
 
+    pub(crate) fn take_new_stale(&mut self) -> bool {
+        std::mem::take(&mut self.has_new_stale)
+    }
+
     pub(crate) fn stale_count(&self) -> usize {
         self.stale.len()
     }
@@ -1225,6 +1264,7 @@ impl Blocks {
                     .is_some_and(|block| block.fits(&one.laid_out, settings))
         };
         if !finished.iter().all(is_wanted) {
+            self.has_new_stale = true;
             return false;
         }
         for one in finished {
@@ -1282,12 +1322,17 @@ impl Blocks {
     }
 
     fn count_lines(&mut self, id: Id, likely_index: usize) {
-        if self.is_text(id) {
+        let Some(block) = self.blocks.get(&id) else {
+            return;
+        };
+        if matches!(block.body, Body::Text(_)) {
             let count = Count {
                 paragraphs: 1,
-                lines: self.line_count(id),
+                lines: line_count(block),
             };
-            self.set_count(id, count, likely_index);
+            if count != block.count {
+                self.set_count(id, count, likely_index);
+            }
         }
     }
 
@@ -1448,10 +1493,7 @@ impl Blocks {
     }
 
     pub(crate) fn line_count(&self, id: Id) -> usize {
-        match self.written(id) {
-            Some(written) => written.layout().lines().len(),
-            None => self.blocks.get(&id).map_or(0, |block| block.shape.lines),
-        }
+        self.blocks.get(&id).map_or(0, line_count)
     }
 
     pub(crate) fn lines_of(&self, id: Id) -> Option<Lines> {
@@ -1658,6 +1700,13 @@ fn text_height(shape: &Shape, laid_out: Option<&LaidOut>) -> f32 {
         || shape.estimated_height(),
         |laid_out| shape.height_with(laid_out.written.layout().height()),
     )
+}
+
+fn line_count(block: &Block) -> usize {
+    match &block.body {
+        Body::Text(Some(laid_out)) => laid_out.written.layout().lines().len(),
+        _ => block.shape.lines,
+    }
 }
 
 fn lines_of(block: &Block) -> Lines {

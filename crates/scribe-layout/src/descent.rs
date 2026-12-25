@@ -1,9 +1,8 @@
 use crate::blocks::Blocks;
 use crate::grid::Grid;
 use crate::stack::Stack;
-use scribe_core::{Id, Node, TableCell};
+use scribe_core::{Id, TableCell};
 use std::ops::Range;
-use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct LeafPlace {
@@ -261,20 +260,18 @@ impl Blocks {
         Some(leaf)
     }
 
-    pub(crate) fn stale_leaves(&self) -> Vec<(usize, Id, &Arc<Node>)> {
+    pub(crate) fn stale_leaves(&self) -> Vec<(usize, Id)> {
         let mut stale = Vec::new();
         self.collect_stale(self.items(), &mut stale);
         stale
     }
 
-    fn collect_stale<'a>(&'a self, stack: &Stack, stale: &mut Vec<(usize, Id, &'a Arc<Node>)>) {
+    fn collect_stale(&self, stack: &Stack, stale: &mut Vec<(usize, Id)>) {
         for (index, &id) in stack.children().iter().enumerate() {
             if let Some(inside) = self.stack(Some(id)) {
                 self.collect_stale(inside, stale);
-            } else if self.is_stale(id)
-                && let Some(node) = self.node(id)
-            {
-                stale.push((index, id, node));
+            } else if self.is_stale(id) {
+                stale.push((index, id));
             }
         }
     }

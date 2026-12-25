@@ -15,6 +15,7 @@ use scribe_layout::{
 };
 use scribe_scene::{Layer, Point};
 use scribe_text::BUNDLED_FIXED_WIDTH;
+use std::time::Duration;
 use support::*;
 
 fn apply(layout: &mut DocumentLayout, transaction: &Transaction) {
@@ -243,6 +244,107 @@ fn results_for_text_that_has_changed_since_are_dropped() {
     layout.set_sheet(Sheet::endless(300.0));
     pool.finish();
     assert!(!layout.take_finished().changed);
+}
+
+#[test]
+fn work_in_short_steps_goes_on_until_everything_is_laid_out() {
+    let document = chapter(40_000);
+    let pool = Waiting::default();
+    let mut layout = lay_out(&document);
+    layout.work_in_steps_of(Some(Duration::ZERO));
+    let mut frames = 0;
+    while !layout.is_finished() {
+        layout.continue_in_background(&pool, &no_wake());
+        assert_eq!(pool.len(), 1);
+        pool.finish();
+        assert!(layout.take_finished().changed);
+        frames += 1;
+    }
+    assert!(frames > 10);
+    let whole = lay_out_all(&document);
+    assert_near(layout.content_height(), whole.content_height(), 0.01);
+}
+
+#[test]
+fn a_short_step_takes_over_one_job_and_leaves_the_others_for_the_next() {
+    let document = chapter(40_000);
+    let pool = Waiting::default();
+    let mut layout = lay_out(&document);
+    layout.continue_in_background(&pool, &no_wake());
+    let jobs = pool.len();
+    assert!(jobs > 10);
+    pool.finish();
+    layout.work_in_steps_of(Some(Duration::ZERO));
+    for _ in 1..jobs {
+        assert!(!layout.take_finished().finished);
+    }
+    assert!(layout.take_finished().finished);
+}
+
+#[test]
+fn paragraphs_are_searched_for_work_only_after_a_change() {
+    let document = chapter(40_000);
+    let pool = Waiting::default();
+    let mut layout = lay_out(&document);
+    layout.work_in_steps_of(Some(Duration::ZERO));
+    for _ in 0..5 {
+        layout.continue_in_background(&pool, &no_wake());
+        pool.finish();
+        layout.take_finished();
+    }
+    assert_eq!(layout.searches_for_work(), 1);
+    layout.set_sheet(Sheet::endless(300.0));
+    layout.continue_in_background(&pool, &no_wake());
+    assert_eq!(layout.searches_for_work(), 2);
+}
+
+#[test]
+fn a_paragraph_composed_in_during_background_work_is_laid_out_afterwards() {
+    let document = chapter(40_000);
+    let pool = Waiting::default();
+    let mut layout = lay_out(&document);
+    layout.continue_in_background(&pool, &no_wake());
+    let far = at(&document, document.block_count() - 1, 0);
+    layout.set_composition(Some(Composition {
+        position: far,
+        text: "new".into(),
+        caret: 0,
+    }));
+    pool.finish();
+    assert!(!layout.take_finished().finished);
+    layout.continue_in_background(&pool, &no_wake());
+    layout.set_composition(None);
+    finish(&mut layout);
+}
+
+#[test]
+fn rejected_results_ask_for_another_frame_that_orders_them_again() {
+    let document = document_of((0..200).map(|_| plain("some words")).collect());
+    let pool = Waiting::default();
+    let mut layout = lay_out(&document);
+    layout.continue_in_background(&pool, &no_wake());
+    let last = document.block_count() - 1;
+    let everything = Selection {
+        anchor: at(&document, 0, 0),
+        caret: at(&document, last, 1),
+    };
+    let bold = edit::toggle_look(&document, everything, Look::BOLD);
+    apply(&mut layout, &bold);
+    layout.continue_in_background(&pool, &no_wake());
+    pool.finish();
+    let progress = layout.take_finished();
+    assert!(progress.changed && !progress.finished);
+    finish(&mut layout);
+}
+
+#[test]
+fn work_that_waits_asks_for_another_frame_when_nothing_was_ready() {
+    let document = chapter(40_000);
+    let pool = Waiting::default();
+    let mut layout = lay_out(&document);
+    layout.work_in_steps_of(Some(Duration::ZERO));
+    layout.continue_in_background(&pool, &no_wake());
+    assert!(layout.take_finished().changed);
 }
 
 #[test]
