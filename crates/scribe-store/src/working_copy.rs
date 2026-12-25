@@ -15,6 +15,7 @@ use std::time::SystemTime;
 
 const COPY_SUFFIX: &str = "scribe";
 const ORIGIN_SUFFIX: &str = "origin";
+const LOCK_EXTENSION: &str = "copy.lock";
 const INCOMING_SUFFIX: &str = ".incoming";
 const OUTGOING_SUFFIX: &str = ".outgoing";
 pub(crate) const CONFLICT: &str = "conflict";
@@ -143,6 +144,13 @@ pub(crate) fn key_of(name: &str) -> String {
     digest.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+fn lock_of(origin_file: &Path) -> Result<(&Path, String), StoreError> {
+    let folder = origin_file.parent().ok_or(StoreError::Missing)?;
+    let name = origin_file.with_extension(LOCK_EXTENSION);
+    let name = name.file_name().ok_or(StoreError::Missing)?;
+    Ok((folder, name.to_string_lossy().into_owned()))
+}
+
 fn size_and_time(path: &Path) -> io::Result<Option<(u64, SystemTime)>> {
     let file = if_present(path.metadata())?;
     file.map(|file| Ok((file.len(), file.modified()?)))
@@ -150,7 +158,7 @@ fn size_and_time(path: &Path) -> io::Result<Option<(u64, SystemTime)>> {
 }
 
 impl WorkingCopy {
-    fn of(original: &Path, folder: &Path) -> Result<Self, StoreError> {
+    pub(crate) fn of(original: &Path, folder: &Path) -> Result<Self, StoreError> {
         let original = resolved_path(original)?;
         let name = original.to_str();
         let name = name.ok_or_else(|| StoreError::Unreachable("its name".to_owned()))?;
@@ -209,8 +217,13 @@ impl WorkingCopy {
         self.is_protected
     }
 
-    pub(crate) fn for_new(original: &Path, folder: &Path) -> Result<Self, StoreError> {
-        let mut copy = Self::of(original, folder)?;
+    pub(crate) fn lock(&self) -> Result<WorkFolderLock, StoreError> {
+        let (folder, name) = lock_of(&self.origin_file)?;
+        WorkFolderLock::named(folder, &name)
+    }
+
+    pub(crate) fn for_new(self) -> Result<Self, StoreError> {
+        let mut copy = self;
         if copy.file.exists() {
             copy.settle_leftover()?;
         }
@@ -227,8 +240,8 @@ impl WorkingCopy {
         Ok(copy)
     }
 
-    pub(crate) fn prepare(original: &Path, folder: &Path) -> Result<(Self, Leftover), StoreError> {
-        let mut copy = Self::of(original, folder)?;
+    pub(crate) fn prepare(self) -> Result<(Self, Leftover), StoreError> {
+        let mut copy = self;
         let mut leftover = Leftover::default();
         if copy.file.exists() {
             let (left, found) = copy.settle_leftover()?;
@@ -419,7 +432,6 @@ pub fn recover_working_copies(folder: &Path) -> Result<Vec<RecoveredFile>, Store
     if !folder.is_dir() {
         return Ok(Vec::new());
     }
-    let _lock = WorkFolderLock::take(folder)?;
     let mut recovered = Vec::new();
     for entry in fs::read_dir(folder)? {
         let origin = entry?.path();
@@ -427,6 +439,13 @@ pub fn recover_working_copies(folder: &Path) -> Result<Vec<RecoveredFile>, Store
             .extension()
             .is_none_or(|suffix| suffix != ORIGIN_SUFFIX)
         {
+            continue;
+        }
+        let (folder, name) = lock_of(&origin)?;
+        let Some(_lock) = WorkFolderLock::if_free(folder, &name)? else {
+            continue;
+        };
+        if !origin.exists() {
             continue;
         }
         let Some(mut copy) = WorkingCopy::stored(&origin) else {
@@ -464,7 +483,7 @@ pub fn discard_working_copy(original: &Path, folder: &Path) -> Result<(), StoreE
         return Ok(());
     }
     let copy = WorkingCopy::of(original, folder)?;
-    let _lock = WorkFolderLock::take(folder)?;
+    let _lock = copy.lock()?;
     if copy.file.exists() && Database::open(&copy.file).err() == Some(StoreError::InUse) {
         return Err(StoreError::InUse);
     }

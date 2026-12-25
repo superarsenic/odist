@@ -209,14 +209,23 @@ impl Worker {
         let _end = EndMark(self.meeting.clone(), self.changed.clone());
         while let Some(changes) = self.next_changes() {
             self.exchange(&changes);
+            if self.has_waited_long_enough(&changes) {
+                return;
+            }
         }
         for _ in 0..ATTEMPTS_AT_END {
             let left = self.meeting.shared().unsaved.clone();
-            if left.is_empty() || self.exchange(&left) {
+            if left.is_empty() || self.exchange(&left) || self.has_waited_long_enough(&left) {
                 return;
             }
             std::thread::sleep(PAUSE_AT_END);
         }
+    }
+
+    fn has_waited_long_enough(&self, sent: &SettingChanges) -> bool {
+        let shared = self.meeting.shared();
+        let is_locked = shared.status.problem == Some(StoreError::InUse);
+        shared.must_end && is_locked && shared.unsaved == *sent
     }
 
     fn next_changes(&self) -> Option<SettingChanges> {
