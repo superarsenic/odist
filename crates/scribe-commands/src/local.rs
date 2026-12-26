@@ -93,6 +93,10 @@ pub const LOCAL_COMMANDS: &[LocalCommand] = local_commands! {
         "editor.delete.word.backward", "Delete a word backward", ["Ctrl+Backspace"];
         "editor.delete.word.forward", "Delete a word forward", ["Ctrl+Del"];
     }
+    Text, Table, InTable {
+        "editor.table.nextCell", "Go to the next cell", ["Tab"];
+        "editor.table.previousCell", "Go to the previous cell", ["Shift+Tab"];
+    }
     BorderEdges, Table, InTable {
         "editor.table.borders.edges.all", "Border edges: All borders", ["A"];
         "editor.table.borders.edges.outside", "Border edges: Outside", ["O"];

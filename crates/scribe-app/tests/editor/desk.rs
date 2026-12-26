@@ -7,6 +7,7 @@ use scribe_app::editor::{EditorView, Page};
 use scribe_app::keys::Keyboard;
 use scribe_app::platform::{Clipboard, clipboard, use_clipboard};
 use scribe_app::start::prepare;
+use scribe_core::edit::table_from_tabs;
 use scribe_core::{
     Document, DocumentParts, Id, Look, Marks, Node, PageSetup, Position, Selection, StyleRef, Text,
 };
@@ -46,10 +47,21 @@ impl Desk {
     }
 
     fn laid_out(nodes: Vec<Node>, setup: &PageSetup, cx: &mut TestAppContext) -> Self {
+        let parts = DocumentParts::in_order(Id::generate(), nodes);
+        Self::showing(Document::from_parts(parts).unwrap(), setup, cx)
+    }
+
+    pub fn of_cells(tabbed: &str, cx: &mut TestAppContext) -> Self {
+        let setup = PageSetup {
+            pageless: true,
+            ..PageSetup::default()
+        };
+        Self::showing(table_from_tabs(tabbed).unwrap(), &setup, cx)
+    }
+
+    fn showing(document: Document, setup: &PageSetup, cx: &mut TestAppContext) -> Self {
         cx.update(prepare).unwrap();
         cx.update(|cx| use_clipboard(MemoryClipboard::default(), cx));
-        let parts = DocumentParts::in_order(Id::generate(), nodes);
-        let document = Document::from_parts(parts).unwrap();
         let page = Page::new(document, Typesetter::with_bundled_fonts()).on_paper(setup);
         let window = cx.open_window(size(px(800.0), px(600.0)), |window, cx| {
             EditorView::new(page, window, cx)
@@ -216,4 +228,20 @@ impl Clipboard for MemoryClipboard {
     fn write_text(&self, text: String, _: &mut App) {
         self.0.replace(Some(text));
     }
+}
+
+pub fn after_a_paragraph(text: &str) -> Vec<Node> {
+    let table = table_from_tabs(text).unwrap();
+    let mut nodes = vec![Node::paragraph(Text::plain("before"))];
+    fn add(document: &Document, id: Id, nodes: &mut Vec<Node>) {
+        let node = document.node(id).unwrap();
+        nodes.push(Node::clone(node));
+        for child in node.children() {
+            add(document, *child, nodes);
+        }
+    }
+    for root in table.roots() {
+        add(&table, *root, &mut nodes);
+    }
+    nodes
 }

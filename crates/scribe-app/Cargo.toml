@@ -26,6 +26,7 @@ scribe-text.workspace = true
 scribe-vim.workspace = true
 scribe-workspace.workspace = true
 serde_json.workspace = true
+sys-locale.workspace = true
 trash.workspace = true
 
 [dev-dependencies]

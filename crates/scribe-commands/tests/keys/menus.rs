@@ -94,6 +94,20 @@ fn reference() -> Value {
     serde_json::from_str(MENUS_OF_CPP).unwrap()
 }
 
+const MARKED_IN_THIS_VERSION: [&str; 11] = [
+    "editor.table.placeLeft",
+    "editor.table.placeCenter",
+    "editor.table.placeRight",
+    "editor.table.rowBreaks",
+    "editor.table.headerRow",
+    "editor.table.alignTop",
+    "editor.table.alignMiddle",
+    "editor.table.alignBottom",
+    "editor.table.textAcross",
+    "editor.table.textUp",
+    "editor.table.textDown",
+];
+
 fn rows_of_cpp(items: &Value) -> Vec<Row> {
     items.as_array().unwrap().iter().map(row_of_cpp).collect()
 }
@@ -111,7 +125,7 @@ fn row_of_cpp(item: &Value) -> Row {
             label: label
                 .unwrap_or_else(|| Command::find(command).unwrap().title)
                 .to_owned(),
-            is_switch: item["toggle"] == true,
+            is_switch: item["toggle"] == true || MARKED_IN_THIS_VERSION.contains(&command),
         }
     }
 }

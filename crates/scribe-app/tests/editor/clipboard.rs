@@ -1,27 +1,10 @@
-use crate::desk::Desk;
+use crate::desk::{Desk, after_a_paragraph};
 use gpui::{App, TestAppContext};
 use scribe_app::editor::Notice;
 use scribe_app::platform::{Clipboard, use_clipboard};
-use scribe_core::edit::table_from_tabs;
-use scribe_core::{Document, Look, Node, Text};
+use scribe_core::Look;
 use std::cell::RefCell;
 use std::rc::Rc;
-
-fn table(text: &str) -> Vec<Node> {
-    let table = table_from_tabs(text).unwrap();
-    let mut nodes = vec![Node::paragraph(Text::plain("before"))];
-    fn add(document: &Document, id: scribe_core::Id, nodes: &mut Vec<Node>) {
-        let node = document.node(id).unwrap();
-        nodes.push(Node::clone(node));
-        for child in node.children() {
-            add(document, *child, nodes);
-        }
-    }
-    for root in table.roots() {
-        add(&table, *root, &mut nodes);
-    }
-    nodes
-}
 
 #[gpui::test]
 fn text_is_cut_and_pasted(cx: &mut TestAppContext) {
@@ -85,7 +68,7 @@ fn nothing_is_pasted_or_copied_while_text_is_composed(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn text_with_tabs_fills_the_cells_of_a_table(cx: &mut TestAppContext) {
-    let mut desk = Desk::of_nodes(table("a\tb\nc\td"), cx);
+    let mut desk = Desk::of_nodes(after_a_paragraph("a\tb\nc\td"), cx);
     desk.put_caret(1, 0);
     desk.put_on_clipboard("1\t2\n3\t4\n");
     desk.press("ctrl-v");
@@ -100,7 +83,7 @@ fn text_with_tabs_fills_the_cells_of_a_table(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_table_that_would_become_too_large_is_left_alone_and_told(cx: &mut TestAppContext) {
-    let mut desk = Desk::of_nodes(table(&"a\tb\n".repeat(400)), cx);
+    let mut desk = Desk::of_nodes(after_a_paragraph(&"a\tb\n".repeat(400)), cx);
     let told = Rc::new(RefCell::new(Vec::new()));
     let heard = Rc::clone(&told);
     let _told = desk.cx.update(|_, cx| {

@@ -805,3 +805,92 @@ fn corner_of(area: Rectangle) -> Point {
         y: area.y.round() + 20.0,
     }
 }
+
+fn fit(layout: &mut DocumentLayout) {
+    let table = table_in(layout.document()).id();
+    let shares = layout.shares_fitting_content(table).unwrap();
+    let selection = Selection::at(at(layout.document(), 1, 0));
+    let change = edit::set_column_shares(layout.document(), selection, table, &shares);
+    apply(layout, &change);
+}
+
+fn lines_in(layout: &mut DocumentLayout, block: usize) -> usize {
+    let id = layout.document().block_at(block).unwrap().id;
+    layout.paragraph(id).unwrap().layout().lines().len()
+}
+
+#[test]
+fn fitting_to_content_keeps_every_cell_on_one_line_and_narrows_the_table() {
+    let rows: [&[&str]; 2] = [
+        &["aaa", "a few words in this cell", "ccc"],
+        &["d", "e", "f"],
+    ];
+    let mut layout = lay_out_all(&between(table_nodes(None, cells(&rows))));
+    fit(&mut layout);
+    let right = cell_area(&layout, "ccc").right();
+    assert!(right < WIDTH);
+    let wide = cell_area(&layout, "a few words in this cell").width;
+    assert!(wide > 2.0 * cell_area(&layout, "aaa").width);
+    for block in 1..=6 {
+        assert_eq!(lines_in(&mut layout, block), 1);
+    }
+    let before = cell_area(&layout, "aaa").width;
+    fit(&mut layout);
+    assert_near(cell_area(&layout, "aaa").width.into(), before.into(), 0.1);
+}
+
+#[test]
+fn text_too_long_for_the_page_shares_what_the_short_columns_leave() {
+    let story = "long story ".repeat(60);
+    let rows: [&[&str]; 1] = [&["aaa", &story, "ccc"]];
+    let mut layout = lay_out_all(&between(table_nodes(None, cells(&rows))));
+    fit(&mut layout);
+    assert_eq!(lines_in(&mut layout, 1), 1);
+    assert!(lines_in(&mut layout, 2) > 1);
+    assert_near(cell_area(&layout, "ccc").right().into(), WIDTH.into(), 0.5);
+}
+
+#[test]
+fn fitting_counts_indents_spans_and_turned_text() {
+    let turned = NewCell {
+        attributes: vec![(attribute::TEXT_DIRECTION, "up")],
+        ..NewCell::from("turned words")
+    };
+    let wide = "this text spans both of the columns below it";
+    let rows = vec![
+        vec![spanning(wide, attribute::COLUMN_SPAN)],
+        vec![turned, NewCell::from("indented")],
+    ];
+    let mut layout = lay_out_all(&between(table_nodes(None, rows)));
+    let indented = layout.document().block_at(3).unwrap().id;
+    set(&mut layout, indented, attribute::INDENT_START, "30");
+    fit(&mut layout);
+    assert_eq!(lines_in(&mut layout, 1), 1);
+    assert_eq!(lines_in(&mut layout, 3), 1);
+    let turned = cell_area(&layout, "turned words");
+    assert!(turned.height > turned.width / 2.0);
+    let whole = cell_area(&layout, wide).width;
+    let below = turned.width + cell_area(&layout, "indented").width;
+    assert_near(whole.into(), below.into(), 0.1);
+}
+
+#[test]
+fn rows_become_as_tall_as_the_tallest_of_them() {
+    let rows: [&[&str]; 3] = [
+        &["aaa", LONG, "ccc"],
+        &["ddd", "eee", "fff"],
+        &["g", "h", "i"],
+    ];
+    let mut layout = lay_out_all(&between(table_nodes(None, cells(&rows))));
+    let tallest = cell_area(&layout, "aaa").height;
+    assert!(tallest > 1.5 * cell_area(&layout, "ddd").height);
+    let rows: Vec<Id> = (0..2).map(|row| row_of(&layout, row)).collect();
+    let points = layout.tallest_row(&rows).unwrap();
+    let selection = Selection::at(at(layout.document(), 1, 0));
+    let change = edit::set_row_heights(layout.document(), selection, &rows, points);
+    apply(&mut layout, &change);
+    let height = |text| f64::from(cell_area(&layout, text).height);
+    assert_near(height("ddd"), tallest.into(), 0.2);
+    assert_near(height("aaa"), tallest.into(), 0.2);
+    assert!(height("g") < f64::from(tallest) / 1.5);
+}

@@ -1,3 +1,4 @@
+use super::tables::TableCommand;
 use scribe_core::{Alignment, Look, NamedColor, StyleRef};
 use scribe_layout::Movement;
 
@@ -26,6 +27,7 @@ pub enum EditorCommand {
     KeepWithNext,
     Columns(Option<u8>),
     GoToColumn(i32),
+    Table(TableCommand),
     Copy,
     Cut,
     Paste,
@@ -174,10 +176,9 @@ impl EditorCommand {
                 return Some(colored(color));
             }
         }
-        EDITS
-            .iter()
-            .find(|(known, _)| *known == id)
-            .map(|(_, command)| *command)
+        let edit = EDITS.iter().find(|(known, _)| *known == id);
+        edit.map(|(_, command)| *command)
+            .or_else(|| TableCommand::called(id).map(Self::Table))
     }
 }
 

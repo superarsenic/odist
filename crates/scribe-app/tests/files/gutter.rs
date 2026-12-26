@@ -1,16 +1,16 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{Modifiers, TestAppContext, px, size};
-use scribe_app::editor::Gutter;
+use scribe_app::editor::Aids;
 use std::time::Duration;
 
 const OPTIONS: &str = "tool-editorOptions";
 const NUMBERS: &str = "option-view.lineNumbers.toggle";
 const BARS: &str = "option-view.paragraphBars.toggle";
 
-fn gutter(shelf: &mut Shelf) -> Gutter {
+fn gutter(shelf: &mut Shelf) -> Aids {
     shelf.cx.run_until_parked();
-    shelf.cx.read(Gutter::of)
+    shelf.cx.read(Aids::of)
 }
 
 #[gpui::test]
@@ -28,6 +28,20 @@ fn line_numbers_are_shown_at_first_and_a_change_is_kept(cx: &mut TestAppContext)
     again.strike("ctrl-shift-n");
     assert_eq!(gutter(&mut again), at_first);
     finish(&mut again);
+}
+
+#[gpui::test]
+fn table_guides_are_turned_on_and_off(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    assert!(!gutter(&mut shelf).shows_table_guides);
+    for is_shown in [true, false] {
+        shelf.strike("ctrl-shift-p");
+        shelf.cx.simulate_input("guides in tables");
+        shelf.strike("enter");
+        assert_eq!(gutter(&mut shelf).shows_table_guides, is_shown);
+    }
+    finish(&mut shelf);
 }
 
 #[gpui::test]

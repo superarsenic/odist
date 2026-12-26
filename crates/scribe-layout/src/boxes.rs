@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 pub(crate) const BOX_MARGIN: f32 = 6.0;
 pub(crate) const BOX_PADDING: f32 = 8.0;
-const SIDE_PADDING: f32 = 14.0;
+pub(crate) const SIDE_PADDING: f32 = 14.0;
 const BAR: f32 = 3.0;
 const LABEL_SIZE: f32 = 0.85;
 const NARROWEST_BOX_TEXT: f32 = 8.0;

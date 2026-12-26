@@ -50,7 +50,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 77] = [
+const COMMANDS: [(&str, WindowCommand); 78] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -157,6 +157,10 @@ const COMMANDS: [(&str, WindowCommand); 77] = [
     (
         "view.paragraphBars.toggle",
         WindowCommand::Turn(Switch::ParagraphBars),
+    ),
+    (
+        "view.tableGuides.toggle",
+        WindowCommand::Turn(Switch::TableGuides),
     ),
     (
         "view.statusBar.toggle",

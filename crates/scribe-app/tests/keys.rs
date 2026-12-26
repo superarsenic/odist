@@ -109,6 +109,12 @@ fn shortcuts_and_the_keys_of_the_text_run_commands(cx: &mut TestAppContext) {
             "editor.delete.backward"
         ]
     );
+    assert_eq!(desk.press("a tab"), ["editor.table.nextCell"]);
+    desk.cx.update(|_, cx| {
+        desk.notebook.update(cx, |notebook, _| {
+            notebook.impossible.push(Condition::InTable);
+        });
+    });
     assert!(desk.press("a tab").is_empty());
 }
 

@@ -17,6 +17,11 @@ fn may_hold_table(document: &Document, parent: Option<Id>) -> bool {
     depth.is_ok_and(|depth| depth.has_room_for(&Node::container(NodeKind::Table)))
 }
 
+pub fn can_hold_table(document: &Document, selection: Selection) -> bool {
+    let place = document.place_of(selection.caret.node);
+    place.is_some_and(|place| may_hold_table(document, place.parent))
+}
+
 struct NewTable {
     nodes: Vec<Node>,
     id: Id,

@@ -1,7 +1,7 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{ClipboardItem, EntityInputHandler, TestAppContext, px, size};
-use scribe_app::editor::{EditorView, Gutter, InputMode};
+use scribe_app::editor::{Aids, EditorView, InputMode};
 use scribe_app::platform::{SystemClipboard, use_clipboard};
 use scribe_core::edit::table_from_tabs;
 use scribe_core::{Look, Position, Selection};
@@ -499,7 +499,7 @@ fn chapters_and_options_are_reached_by_name(cx: &mut TestAppContext) {
     assert!(!shelf.is_set(Switch::LineNumbers));
     shelf.feed(":set rnu\n");
     assert!(shelf.is_set(Switch::RelativeLineNumbers) && shelf.is_set(Switch::LineNumbers));
-    let counts = |shelf: &mut Shelf| shelf.cx.read(|cx| Gutter::of(cx).counts_from_caret);
+    let counts = |shelf: &mut Shelf| shelf.cx.read(|cx| Aids::of(cx).counts_from_caret);
     assert!(counts(&mut shelf));
     shelf.feed(":set noic nodl\n");
     assert!(!shelf.is_set(Switch::VimDisplayLines));

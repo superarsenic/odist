@@ -122,6 +122,26 @@ pub enum TableAlignment {
     End,
 }
 
+impl VerticalAlignment {
+    pub const fn name(self) -> Option<&'static str> {
+        match self {
+            Self::Top => None,
+            Self::Middle => Some("middle"),
+            Self::Bottom => Some("bottom"),
+        }
+    }
+}
+
+impl TextDirection {
+    pub const fn name(self) -> Option<&'static str> {
+        match self {
+            Self::Across => None,
+            Self::Upwards => Some("up"),
+            Self::Downwards => Some("down"),
+        }
+    }
+}
+
 impl TableAlignment {
     pub(crate) const fn name(self) -> Option<&'static str> {
         match self {

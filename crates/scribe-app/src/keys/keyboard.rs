@@ -1,6 +1,8 @@
 use super::{Keys, key_press};
 use gpui::{App, AppContext, Context, Entity, Subscription, Task, WeakEntity, Window};
-use scribe_commands::{Command, Focus, KeyInput, KeyPress, LocalCommand, Outcome, Place};
+use scribe_commands::{
+    Command, Condition, Focus, KeyInput, KeyPress, LocalCommand, Outcome, Place,
+};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -75,11 +77,10 @@ impl<H: CommandHost> Keyboard<H> {
         self.wait_for_next_key(window, cx);
         match outcome {
             Outcome::Unused if focus == Focus::Document => {
-                let command = LocalCommand::pressed(Place::Text, press);
-                if let Some(command) = command {
-                    run_if_possible(&host, command, window, cx);
-                }
-                command.is_some()
+                LocalCommand::pressed(Place::Text, press).is_some_and(|command| {
+                    let has_run = run_if_possible(&host, command, window, cx);
+                    has_run || command.needs == Condition::CanType
+                })
             }
             Outcome::Unused => false,
             Outcome::Taken | Outcome::Waiting => true,

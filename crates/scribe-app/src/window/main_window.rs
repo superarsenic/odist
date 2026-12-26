@@ -16,7 +16,7 @@ use super::toolbar::Toolbar;
 use super::vim::Vim;
 use super::word_count::WordCount;
 use crate::commands::Run;
-use crate::editor::{EditorCommand, EditorView, Gutter, Notice, TypedOver, Zoom, ZoomStep};
+use crate::editor::{Aids, EditorCommand, EditorView, Notice, TypedOver, Zoom, ZoomStep};
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
@@ -316,8 +316,8 @@ impl MainWindow {
         if Theme::of(cx) != theme {
             theme.apply(cx);
         }
-        let gutter = Gutter::chosen(self.project.read(cx).settings());
-        cx.set_global(gutter);
+        let aids = Aids::chosen(self.project.read(cx).settings());
+        cx.set_global(aids);
         cx.global_mut::<Keys>().uses_vim = self.has_vim(cx);
         self.show_vim(cx);
         if let Some(view) = self.view(cx) {
@@ -884,7 +884,10 @@ impl MainWindow {
             Some(_) => false,
             None => EditorCommand::called(command.id)
                 .zip(self.view(cx))
-                .is_some_and(|(command, view)| self.tools.formatting(view.read(cx)).is_on(command)),
+                .is_some_and(|(command, view)| match command {
+                    EditorCommand::Table(command) => view.read(cx).page().is_on_in_table(command),
+                    _ => self.tools.formatting(view.read(cx)).is_on(command),
+                }),
         }
     }
 

@@ -233,7 +233,7 @@ impl Page {
             Condition::CanUndo => self.history.can_undo(),
             Condition::CanRedo => self.history.can_redo(),
             Condition::HasSelection => !self.selection.is_empty(),
-            _ => false,
+            _ => self.meets_in_table(condition),
         }
     }
 
@@ -325,6 +325,7 @@ impl Page {
             EditorCommand::ClearParagraphFormat => {
                 self.commit(edit::clear_paragraph_format(document, selection))
             }
+            EditorCommand::Table(command) => self.run_in_table(command),
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste => Ok(()),
         }
     }

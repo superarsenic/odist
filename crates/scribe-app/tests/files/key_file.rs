@@ -47,7 +47,7 @@ fn the_file_of_keys_is_made_and_read_again_when_it_changes(cx: &mut TestAppConte
     let numbers = |shelf: &mut Shelf| {
         shelf
             .cx
-            .read(|cx| scribe_app::editor::Gutter::of(cx).shows_numbers)
+            .read(|cx| scribe_app::editor::Aids::of(cx).shows_numbers)
     };
     assert!(numbers(&mut shelf));
     shelf.strike(", x");

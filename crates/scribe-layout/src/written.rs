@@ -19,6 +19,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 const TENTHS_OF_A_POINT: f64 = 10.0;
+pub(crate) const UNWRAPPED: f32 = 100_000.0;
 const NARROWEST_TEXT: f32 = 8.0;
 const LARGEST_INDENT_SHARE: f32 = 0.6;
 const INDENT_PER_LEVEL: f32 = 2.0;
@@ -544,6 +545,35 @@ impl Column {
             list_indent: f32::from(list_levels) * INDENT_PER_LEVEL * body * share,
         }
     }
+}
+
+pub(crate) fn natural_width(
+    typesetter: &mut Typesetter,
+    styles: &ResolvedStyles,
+    source: Source<'_>,
+    room: &Room,
+) -> f32 {
+    let node = source.node;
+    let room = Room {
+        width: UNWRAPPED,
+        turned: None,
+        ..room.clone()
+    };
+    let look = text_look(styles, styles.paragraph_of(node), &room.text);
+    let column = Column::of(styles, &look, node, &room);
+    let content = Picture::of(node).map_or_else(
+        || {
+            let written = WrittenParagraph::new(typesetter, styles, source, &room);
+            let lines = written.layout().lines().iter().enumerate();
+            let widths = lines.map(|(index, line)| match index {
+                0 => line.width + column.first_line.max(0.0),
+                _ => line.width,
+            });
+            widths.fold(0.0, f32::max)
+        },
+        |picture| picture.pixels.width,
+    );
+    column.start + content + column.end
 }
 
 fn layout_style(look: &ParagraphLook, column: &Column) -> LayoutStyle {

@@ -1565,6 +1565,14 @@ impl Blocks {
         }
     }
 
+    pub(crate) fn width_of_table(&self, id: Id) -> f32 {
+        let table = self.grid(id).zip(self.area_of(id));
+        table.map_or(0.0, |(grid, area)| {
+            let last = grid.table.as_ref().map_or(0, |table| table.column_count());
+            grid.column_edge(last, area) - area.left
+        })
+    }
+
     fn is_row(&self, id: Option<Id>) -> bool {
         let block = id.and_then(|id| self.blocks.get(&id));
         block.is_some_and(|block| matches!(block.body, Body::Row(_)))

@@ -25,6 +25,7 @@ mod places;
 mod row_group;
 mod sheet;
 mod stack;
+mod table_measures;
 mod tables;
 mod turned;
 mod units;

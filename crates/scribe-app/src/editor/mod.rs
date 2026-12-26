@@ -1,6 +1,6 @@
+mod aids;
 mod commands;
 mod formatting;
-mod gutter;
 mod input_mode;
 mod input_text;
 mod layout_pool;
@@ -13,17 +13,19 @@ mod reading;
 mod selecting;
 mod sight;
 mod stepping;
+mod tables;
 mod text_input;
 mod view;
 
+pub use aids::Aids;
 pub use commands::{EditorCommand, Step};
 pub use formatting::{Formatting, FormattingPlace, Shared};
-pub use gutter::Gutter;
 pub use input_mode::InputMode;
 pub use notice::{Notice, Refusal};
 pub use page::{Page, Writing};
 pub use pictures::PictureWanted;
 pub use preview::StylePreview;
 pub use sight::{Covered, Zoom};
+pub use tables::TableCommand;
 pub(crate) use view::palette;
 pub use view::{EditorView, TypedOver, ZoomStep};

@@ -1,5 +1,5 @@
+use super::aids::Aids;
 use super::commands::EditorCommand;
-use super::gutter::Gutter;
 use super::input_mode::InputMode;
 use super::layout_pool::LayoutPool;
 use super::mouse::{Drag, Grip};
@@ -8,9 +8,10 @@ use super::page::{Page, with_plain_line_ends};
 use super::pictures::{PictureWanted, Pictures};
 use super::reading::{OnScreen, Places, Reader, Reading};
 use super::sight::{Covered, Sight, Zoom};
+use super::tables::TableCommand;
 use crate::commands::Run;
 use crate::keys::CommandHost;
-use crate::platform::clipboard;
+use crate::platform::{clipboard, language};
 use crate::theme::Theme;
 use gpui::accesskit::{ActionData, TextSelection};
 use gpui::{
@@ -29,6 +30,7 @@ use scribe_layout::{
 use scribe_render::FramePainter;
 use scribe_scene::{Color, Frame, Point, Rectangle};
 use scribe_search::DocumentSearcher;
+use scribe_text::WordOrder;
 use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -101,7 +103,7 @@ impl EditorView {
             input_mode: InputMode::default(),
             matches: None,
             covered_above: 0.0,
-            shows_numbers: Gutter::of(cx).shows_numbers,
+            shows_numbers: Aids::of(cx).shows_numbers,
             blinking: None,
             reader: Reader::new(Places::OF_THIS_SYSTEM),
             reading: Rc::default(),
@@ -483,8 +485,8 @@ impl EditorView {
         self.bounds = bounds;
         self.sight
             .resize(bounds.size.width.into(), bounds.size.height.into());
-        let gutter = Gutter::of(cx);
-        self.shows_numbers = gutter.shows_numbers;
+        let aids = Aids::of(cx);
+        self.shows_numbers = aids.shows_numbers;
         let zoom = Zoom::of(cx);
         if zoom.is_same(self.sight.zoom()) {
             self.fit_page();
@@ -520,16 +522,16 @@ impl EditorView {
                 whole_cells: self.input_mode.selects_whole_cells(),
                 caret,
                 matches: self.matches.as_ref().map(|_| &matches_in as MatchesIn<'_>),
-                table_guides: false,
+                table_guides: aids.shows_table_guides,
             },
         };
         let mut frame =
             layout.frame_with_pictures(&request, &|asset| self.pictures.state_of(asset));
-        if gutter.shows_numbers {
+        if aids.shows_numbers {
             let numbers = LineNumbers {
                 caret: self.page.selection().caret,
-                counts_from_caret: gutter.counts_from_caret,
-                paragraph_bars: gutter.shows_bars,
+                counts_from_caret: aids.counts_from_caret,
+                paragraph_bars: aids.shows_bars,
                 color: color(theme.muted),
                 current: color(theme.text),
                 zoom: self.sight.zoom().scale(),
@@ -664,6 +666,20 @@ impl EditorView {
                 if let Some(text) = text {
                     self.change(window, cx, |page| page.paste(&text));
                 }
+            }
+            EditorCommand::Table(TableCommand::PasteNested) => {
+                let text = clipboard(cx).and_then(|clipboard| clipboard.read_text(cx));
+                if let Some(text) = text.filter(|_| !is_composing) {
+                    self.change(window, cx, |page| page.paste_nested(&text));
+                }
+            }
+            EditorCommand::Table(TableCommand::NextCell) if !is_composing => {
+                let may_add_row = self.input_mode.takes_text();
+                self.change(window, cx, |page| page.go_to_next_cell(may_add_row));
+            }
+            EditorCommand::Table(TableCommand::Sort(order)) if !is_composing => {
+                let words = WordOrder::of_language(language(cx).preferred().as_deref());
+                self.change(window, cx, |page| page.sort_rows(order, &words));
             }
             _ => self.change(window, cx, |page| page.run(command)),
         }

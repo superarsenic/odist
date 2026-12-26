@@ -2,7 +2,7 @@ use crate::blocks::Blocks;
 use crate::grid::share_above;
 use crate::picture::{Picture, is_picture, line_of_body_text, tallest_in_text};
 use crate::units::layout_units;
-use crate::written::{Room, Source, WrittenParagraph, text_look};
+use crate::written::{Room, Source, UNWRAPPED, WrittenParagraph, text_look};
 use scribe_core::{
     Alignment, Id, Node, NodeKind, ResolvedStyles, TextDirection, VerticalAlignment,
 };
@@ -13,7 +13,6 @@ pub(crate) const LONGEST_LINE_WITHOUT_PAGES: f32 = 600.0;
 const SHORTEST_LINE: f32 = 8.0;
 const LINE_SLACK: f32 = 1.0;
 const LINE_GROWTH: f32 = 1.25;
-const UNWRAPPED: f32 = 100_000.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Turning {
@@ -282,6 +281,13 @@ impl Blocks {
 
     pub(crate) fn turned_text(&self, paragraph: Id) -> Option<&TurnedText> {
         self.written(paragraph)?.turned()
+    }
+
+    pub(crate) fn thickness_of_turned(&self, cell: Id) -> f32 {
+        let paragraphs = self.stack(Some(cell)).into_iter();
+        let paragraphs = paragraphs.flat_map(|stack| stack.children());
+        let turned = paragraphs.filter_map(|id| self.turned_text(*id));
+        turned.map(|text| text.thickness).sum()
     }
 
     pub(crate) fn share_above_turned(&self, paragraph: Id) -> f32 {

@@ -51,8 +51,8 @@ pub use sections::{Outline, OutlineChange, Section, heading_title, move_section}
 pub use settling::settled;
 pub use table_cells::{duplicate_table_part, insert_table_part};
 pub use table_converting::{
-    can_convert_to_table, can_convert_to_text, can_join_tables, can_split_table, insert_table,
-    join_tables, split_table, table_from_tabs, table_to_text, text_to_table,
+    can_convert_to_table, can_convert_to_text, can_hold_table, can_join_tables, can_split_table,
+    insert_table, join_tables, split_table, table_from_tabs, table_to_text, text_to_table,
 };
 pub use table_look::{
     BorderEdges, apply_border_preset, apply_table_style, borders_of, change_borders,
