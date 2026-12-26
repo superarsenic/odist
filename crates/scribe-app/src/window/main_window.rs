@@ -1,6 +1,7 @@
 use super::button::button;
 use super::carried_pictures::CarriedPictures;
 use super::commands::{TablePlace, WindowCommand};
+use super::details_dialog::{DetailsDialog, DetailsEvent};
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
 use super::key_hints::KeyHints;
 use super::label_field::{LabelEvent, LabelField};
@@ -38,6 +39,7 @@ use scribe_commands::{
     COMMANDS as KNOWN_COMMANDS, Command, Condition, Focus, Key, KeyPress, LocalCommand, Named,
     Place,
 };
+use scribe_core::edit::ChapterDetails;
 use scribe_core::style::ParagraphChanges;
 use scribe_core::{NotePlace, PageSetup, Position, StyleRef};
 use scribe_workspace::{
@@ -55,6 +57,7 @@ const BETWEEN_TITLES: &str = " — ";
 enum Question {
     Problem(Entity<ProblemDialog>),
     Name(Entity<NameDialog>),
+    Details(Entity<DetailsDialog>),
     Palette(Entity<Palette>),
     Styles(Entity<StylesDialog>),
     Size(Entity<SizePicker>),
@@ -71,6 +74,7 @@ impl Dialog {
         match &self.question {
             Question::Problem(dialog) => dialog.focus_handle(cx),
             Question::Name(dialog) => dialog.focus_handle(cx),
+            Question::Details(dialog) => dialog.focus_handle(cx),
             Question::Palette(palette) => palette.focus_handle(cx),
             Question::Styles(styles) => styles.focus_handle(cx),
             Question::Size(picker) => picker.focus_handle(cx),
@@ -446,6 +450,39 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
+    fn show_details(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(view) = self.view(cx).filter(|_| self.dialog.is_none()) else {
+            return;
+        };
+        let details = ChapterDetails::of(view.read(cx).page().document());
+        let own_name = self.project.read(cx).author_name();
+        let dialog = cx.new(|cx| DetailsDialog::new(&details, own_name, window, cx));
+        let answer =
+            cx.subscribe_in(
+                &dialog,
+                window,
+                move |main, dialog, event, window, cx| match event {
+                    DetailsEvent::Dismissed => main.close_dialog(window, cx),
+                    DetailsEvent::Accepted(wanted) => {
+                        let checked = view.read(cx).page().check_details(wanted);
+                        if let Err(error) = checked {
+                            let error = error.to_string();
+                            return dialog.update(cx, |dialog, cx| dialog.refuse(error, cx));
+                        }
+                        main.close_dialog(window, cx);
+                        view.update(cx, |view, cx| {
+                            view.format(window, cx, |page| page.set_details(wanted));
+                        });
+                    }
+                },
+            );
+        self.dialog = Some(Dialog {
+            question: Question::Details(dialog),
+            _answer: answer,
+        });
+        self.settle_focus(window, cx);
+    }
+
     fn hear_name(
         &mut self,
         dialog: &Entity<NameDialog>,
@@ -755,6 +792,7 @@ impl MainWindow {
                     self.ask_for_name(path, window, cx);
                 }
             }
+            WindowCommand::ShowDetails => self.show_details(window, cx),
             WindowCommand::DeleteChapter => {
                 if let Some(path) = self.chapter_meant(window, cx) {
                     self.ask_to_delete(&path, window, cx);
@@ -1202,6 +1240,7 @@ impl Render for MainWindow {
         let dialog = self.dialog.as_ref().map(|dialog| match &dialog.question {
             Question::Problem(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Name(dialog) => shaded(dialog.clone()).into_any_element(),
+            Question::Details(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Palette(palette) => palette.clone().into_any_element(),
             Question::Styles(styles) => shaded(styles.clone()).into_any_element(),
             Question::Size(picker) => picker.clone().into_any_element(),

@@ -5,7 +5,7 @@ use scribe_core::style::BorderLine;
 use scribe_core::{CellPlace, CellSide, ShownParts};
 
 impl Shelf {
-    fn press_and_release_enter(&mut self) {
+    pub fn press_and_release_enter(&mut self) {
         self.strike("enter");
         let keystroke = Keystroke::parse("enter").unwrap();
         self.cx.simulate_event(KeyUpEvent { keystroke });

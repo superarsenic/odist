@@ -27,6 +27,7 @@ pub enum WindowCommand {
     OpenSample,
     NewChapter,
     RenameChapter,
+    ShowDetails,
     DeleteChapter,
     CloseChapter,
     NextChapter,
@@ -65,7 +66,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 90] = [
+const COMMANDS: [(&str, WindowCommand); 91] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -84,6 +85,7 @@ const COMMANDS: [(&str, WindowCommand); 90] = [
     ("workspace.openSample", WindowCommand::OpenSample),
     ("workspace.newChapter", WindowCommand::NewChapter),
     ("workspace.renameChapter", WindowCommand::RenameChapter),
+    ("workspace.chapterDetails", WindowCommand::ShowDetails),
     ("workspace.deleteChapter", WindowCommand::DeleteChapter),
     ("workspace.closeChapter", WindowCommand::CloseChapter),
     ("workspace.nextChapter", WindowCommand::NextChapter),

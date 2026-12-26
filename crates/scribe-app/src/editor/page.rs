@@ -6,7 +6,7 @@ use super::notice::Refusal;
 use super::selecting::paragraph_edge;
 use super::stepping::Stepping;
 use scribe_commands::Condition;
-use scribe_core::edit::{self, Outline};
+use scribe_core::edit::{self, ChapterDetails, DetailsError, Outline};
 use scribe_core::{
     CharOffset, ColorChoice, Document, EventRef, History, Id, LogEntry, Look, Marks, NamedColor,
     Node, NotePlace, PageSetup, Position, ResolvedStyles, Selection, StyleRef, StyleSheet,
@@ -600,6 +600,17 @@ impl Page {
         })?;
         self.follow(entry);
         Ok(())
+    }
+
+    pub fn check_details(&self, details: &ChapterDetails) -> Result<(), DetailsError> {
+        edit::set_details(self.document(), self.selection, details).map(|_| ())
+    }
+
+    pub fn set_details(&mut self, details: &ChapterDetails) -> Result<(), Refusal> {
+        match edit::set_details(self.document(), self.selection, details) {
+            Ok(edit) if !edit.is_empty() => self.commit(edit),
+            Ok(_) | Err(_) => Ok(()),
+        }
     }
 
     pub fn commit_as_given(&mut self, edit: Transaction) -> Result<(), Refusal> {

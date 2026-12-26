@@ -7,6 +7,7 @@ mod character_form;
 mod chooser;
 mod color_chooser;
 mod commands;
+mod details_dialog;
 mod dialogs;
 mod fields;
 mod find_bar;

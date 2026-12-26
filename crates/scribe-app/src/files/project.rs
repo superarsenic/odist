@@ -988,14 +988,22 @@ impl Project {
         })
     }
 
+    pub fn author_name(&self) -> String {
+        let settings = self.settings();
+        settings
+            .map(ComputerSettings::author_name)
+            .unwrap_or_default()
+    }
+
     pub fn create_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(folder) = self.folder.clone() else {
             return;
         };
         let computer = self.computer.clone();
+        let author = self.author_name();
         let creating = cx.background_spawn(async move {
             let path = free_chapter(&folder, NEW_CHAPTER);
-            let created = blank_document().and_then(|blank| computer.create(&path, &blank));
+            let created = blank_document(&author).and_then(|blank| computer.create(&path, &blank));
             (path, created)
         });
         cx.spawn_in(window, async move |project, cx| {
@@ -1164,10 +1172,11 @@ impl Project {
             return Err(format!("A project called “{name}” already exists."));
         }
         let creating = folder.clone();
+        let author = self.author_name();
         let created = cx.background_spawn(async move {
             fs::create_dir_all(&creating)?;
             let path = free_chapter(&creating, NEW_CHAPTER);
-            DocumentStore::create(&path, &blank_document()?, &[])?.close()
+            DocumentStore::create(&path, &blank_document(&author)?, &[])?.close()
         });
         cx.spawn_in(window, async move |project, cx| {
             let created = created.await;

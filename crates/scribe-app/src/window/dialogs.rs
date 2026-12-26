@@ -212,7 +212,7 @@ pub fn shaded(dialog: impl IntoElement) -> impl IntoElement {
         .child(dialog)
 }
 
-fn frame(width: f32, cx: &App) -> Stateful<Div> {
+pub fn frame(width: f32, cx: &App) -> Stateful<Div> {
     styled_frame(width, cx)
         .p(px(18.0))
         .flex()

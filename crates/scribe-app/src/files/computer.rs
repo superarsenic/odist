@@ -1,6 +1,7 @@
 use super::saver::{Changed, Saver, StartSaving, save_with_a_writer};
 use crate::platform::Folders;
-use scribe_core::{Document, DocumentParts, EventRef, Id, Node, Text};
+use scribe_core::edit::{ChapterDetails, set_details};
+use scribe_core::{Document, DocumentParts, EventRef, Id, Node, Position, Selection, Text};
 use scribe_store::{DocumentStore, Leftover, Pace, StoreError};
 use std::path::{Path, PathBuf};
 
@@ -89,10 +90,18 @@ impl Computer {
     }
 }
 
-pub fn blank_document() -> Result<Document, StoreError> {
+pub fn blank_document(author: &str) -> Result<Document, StoreError> {
     let paragraph = Node::paragraph(Text::plain(""));
     let parts = DocumentParts::in_order(Id::generate(), vec![paragraph]);
-    Ok(Document::from_parts(parts)?)
+    let document = Document::from_parts(parts)?;
+    let details = ChapterDetails {
+        author: author.to_owned(),
+        ..ChapterDetails::default()
+    };
+    let start = Selection::at(Position::new(Id::NIL, 0));
+    let named = set_details(&document, start, &details).ok();
+    let named = named.and_then(|edit| document.apply(&edit).ok());
+    Ok(named.unwrap_or(document))
 }
 
 pub fn free_path(folder: &Path, name: &str, ending: &str) -> PathBuf {

@@ -6,6 +6,7 @@ mod character_styles;
 mod column_jumps;
 mod counts;
 mod crash;
+mod details;
 mod find;
 mod footnotes;
 mod gutter;
