@@ -2,7 +2,7 @@
 
 A fast, keyboard-driven structured document editor for writers, TTRPG creators and keyboard-centric power users.
 
-This branch (`rust_rewrite`) is the rewrite in Rust with gpui, for Windows and Linux first and macOS after that. The finished C++ version is on `main` and is the reference for how everything behaves. It was called scribe.
+It is written in Rust with gpui, for Windows and Linux first and macOS after that. The finished C++ version is on the branch `cpp` and is the reference for how everything behaves. It was called scribe.
 
 | Where | What |
 |---|---|
@@ -62,8 +62,8 @@ An older Rust that is installed without rustup ignores `rust-toolchain.toml`. If
 3. Get the code and start the program. `rustup` installs the Rust version named in `rust-toolchain.toml`.
 
    ```bash
-   git clone -b rust_rewrite https://github.com/superarsenic/scribe-.git sanat-rust
-   cd sanat-rust
+   git clone https://github.com/superarsenic/sanat.git
+   cd sanat
    rustup toolchain install
    cargo run --release --locked --package sanat-app
    ```
