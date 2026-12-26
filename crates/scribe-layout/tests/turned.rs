@@ -510,3 +510,30 @@ fn turned_text_ends_at_the_top_of_a_high_row_in_a_group_that_breaks() {
     let run = glyphs.iter().find(|run| run.turn == Turn::Up).unwrap();
     assert_near((run.origin.y - 20.0).into(), start.bottom().into(), 1.5);
 }
+
+#[test]
+fn every_part_of_a_turned_line_belongs_to_its_paragraph() {
+    for direction in ["up", "down"] {
+        let mut nodes = table_nodes(None, cells(&LETTERS));
+        let first = nodes
+            .iter()
+            .position(|node| node.text().is_some_and(|text| text.as_str() == "aaa"))
+            .unwrap();
+        let cell = nodes[first].parent.unwrap();
+        for text in ["third", "second"] {
+            let spaced = with(plain(text), attribute::SPACE_AFTER, 24.0).inside(cell);
+            nodes.insert(first + 1, spaced);
+        }
+        let mut layout = lay_out(&between(nodes));
+        set(&mut layout, cell, attribute::TEXT_DIRECTION, direction);
+        finish(&mut layout);
+        for text in ["aaa", "second", "third"] {
+            let position = at(layout.document(), block_of(layout.document(), text), 0);
+            let line = layout.caret_rectangle(position).unwrap();
+            for x in [line.x + 1.0, line.x + line.width / 2.0, line.right() - 1.0] {
+                let hit = layout.hit_test(Point { x, y: line.y + 1.0 }).unwrap();
+                assert_eq!(hit.node, position.node, "{direction} {text} {x} {line:?}");
+            }
+        }
+    }
+}

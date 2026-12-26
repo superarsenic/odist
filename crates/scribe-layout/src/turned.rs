@@ -79,7 +79,7 @@ impl TurnedText {
         if self.boxed.turn == Turn::Up {
             x >= self.across
         } else {
-            x <= self.across + self.thickness
+            x <= self.across + self.boxed.height
         }
     }
 }
