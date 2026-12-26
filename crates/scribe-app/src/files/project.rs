@@ -688,7 +688,7 @@ impl Project {
         .detach();
     }
 
-    fn add(
+    pub(super) fn add(
         &mut self,
         path: PathBuf,
         opened: Result<Opened, StoreError>,
@@ -1070,7 +1070,8 @@ impl Project {
         let author = self.author_name();
         let creating = cx.background_spawn(async move {
             let path = free_chapter(&folder, NEW_CHAPTER);
-            let created = blank_document(&author).and_then(|blank| computer.create(&path, &blank));
+            let created =
+                blank_document(&author).and_then(|blank| computer.create(&path, &blank, &[]));
             (path, created)
         });
         cx.spawn_in(window, async move |project, cx| {
@@ -1330,6 +1331,10 @@ impl Project {
             cx.emit(ProjectEvent::Message(text.into()));
         }
         self.is_save_problem_told = problem.is_some();
+    }
+
+    pub(super) const fn computer(&self) -> &Arc<Computer> {
+        &self.computer
     }
 
     fn show_look(&self, cx: &mut Context<Self>) {

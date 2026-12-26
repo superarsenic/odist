@@ -951,7 +951,9 @@ impl MainWindow {
             (WindowCommand::Splits(command), _) => {
                 !self.is_start_shown(cx) && project.can_run_split(command)
             }
-            (WindowCommand::NewChapter, _) => project.folder().is_some(),
+            (WindowCommand::NewChapter | WindowCommand::ImportChapters, _) => {
+                project.folder().is_some()
+            }
             (WindowCommand::ShowLanguages, _) => {
                 project.can_change_look() && !self.is_start_shown(cx)
             }
@@ -1187,6 +1189,7 @@ fn run_in_project(
         WindowCommand::OpenFolder => project.choose_folder(window, cx),
         WindowCommand::OpenSample => project.open_sample(window, cx),
         WindowCommand::NewChapter => project.create_chapter(window, cx),
+        WindowCommand::ImportChapters => project.choose_chapters_to_import(window, cx),
         WindowCommand::CloseChapter => project.close_current(window, cx),
         WindowCommand::NextChapter => project.step(true, window, cx),
         WindowCommand::PreviousChapter => project.step(false, window, cx),

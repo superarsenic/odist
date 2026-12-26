@@ -2,6 +2,7 @@ use super::saver::{Changed, Saver, StartSaving, save_with_a_writer};
 use crate::platform::Folders;
 use scribe_core::edit::{ChapterDetails, set_details};
 use scribe_core::{Document, DocumentParts, EventRef, Id, Node, Position, Selection, Text};
+use scribe_interchange::Asset;
 use scribe_store::{DocumentStore, Leftover, Pace, StoreError};
 use std::path::{Path, PathBuf};
 
@@ -81,11 +82,16 @@ impl Computer {
         }
     }
 
-    pub fn create(&self, path: &Path, document: &Document) -> Result<DocumentStore, StoreError> {
+    pub fn create(
+        &self,
+        path: &Path,
+        document: &Document,
+        assets: &[Asset],
+    ) -> Result<DocumentStore, StoreError> {
         if self.folders.is_shared(path) {
-            DocumentStore::create_through_copy(path, &self.work_folder(), document, &[])
+            DocumentStore::create_through_copy(path, &self.work_folder(), document, assets)
         } else {
-            DocumentStore::create(path, document, &[])
+            DocumentStore::create(path, document, assets)
         }
     }
 }

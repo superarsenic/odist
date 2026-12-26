@@ -267,7 +267,7 @@ impl Render for StartScreen {
             .flex_wrap()
             .items_center()
             .gap(px(8.0))
-            .child(field(&self.name, input, window, cx))
+            .child(field(&self.name, input, window, cx).debug_selector(|| "project-name".into()))
             .child(create)
             .child(open)
             .child(sample);

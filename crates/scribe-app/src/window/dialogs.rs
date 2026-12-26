@@ -60,13 +60,18 @@ impl Render for ProblemDialog {
             let button = button(("choice", index), choice.label, focus, cx);
             buttons.push(button.on_click(cx.listener(move |_, _, _, cx| cx.emit(remedy.clone()))));
         }
+        let selector = format!("problem-{}", self.problem.title);
         let lines = self.problem.text.lines();
         let text = lines.map(|line| div().child(SharedString::from(line.to_owned())));
         frame(PROBLEM_WIDTH, cx)
             .role(Role::AlertDialog)
             .aria_label(format!("{}. {}", self.problem.title, self.problem.text))
             .on_action(cx.listener(Self::dismiss))
-            .child(heading(self.problem.title.clone()))
+            .child(
+                div()
+                    .debug_selector(move || selector)
+                    .child(heading(self.problem.title.clone())),
+            )
             .child(
                 div()
                     .id("problem-text")
