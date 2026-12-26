@@ -442,3 +442,79 @@ fn nothing_is_pasted_or_copied_at_a_place_that_does_not_exist() {
     page.assert_unchanged_by(|document| paste_fragment(document, nowhere, document));
     assert_eq!(copied(&page, nowhere).texts(), [""]);
 }
+
+fn with_a_beast() -> Page {
+    let statblock = Node {
+        attributes: scribe_core::Attributes::default()
+            .with("columns", Some(json!({"left": 2})))
+            .with("size", Some(json!("Large"))),
+        ..custom("acme.ttrpg/statblock")
+    };
+    let field = custom("field").inside(statblock.id);
+    let page = build(vec![
+        paragraph("before"),
+        paragraph("A scaly beast").inside(statblock.id),
+        paragraph("Claw").inside(field.id),
+        field,
+        statblock,
+        paragraph("after"),
+    ]);
+    page.unwrap().into()
+}
+
+fn holds_the_beast(page: &Page) -> bool {
+    assert_eq!(page.document.validate(), Ok(()));
+    unknown_nodes(&page.document) == unknown_nodes(&with_a_beast().document)
+}
+
+#[test]
+fn an_unknown_block_survives_whatever_happens_to_the_cell_around_it() {
+    let beast = with_a_beast();
+    let whole = copied(&beast, beast.whole(1, 2));
+    let empty = Page::of(&["x", ""]);
+    let grid = empty.after(|document| edit::insert_table(document, empty.caret(1, 0), 1, 2));
+    let filled = pasted(&grid, grid.caret(2, 0), &whole.document);
+    assert!(holds_the_beast(&filled));
+    let table = first_table(&filled.document);
+    let last = filled.document.block_count() - 1;
+    let both = filled.between((1, 0), (last, 0));
+    assert_eq!((table.row_count(), table.column_count()), (1, 2));
+
+    let merged = filled.after(|document| edit::merge_cells(document, both));
+    assert!(holds_the_beast(&merged));
+    let cells = copied(&filled, both);
+    assert!(holds_the_beast(&cells));
+    let over = pasted(&grid, grid.caret(1, 0), &cells.document);
+    assert!(holds_the_beast(&over));
+    filled.assert_unchanged_by(|document| edit::table_to_text(document, both));
+    let inside = beast.whole(1, 2);
+    beast.assert_unchanged_by(|document| edit::text_to_table(document, inside));
+}
+
+#[test]
+fn a_table_is_pasted_into_an_unknown_block_and_works_there() {
+    let beast = with_a_beast();
+    let grid = three_by_three();
+    let cells = copied(&grid, grid.whole(1, 9));
+    let filled = pasted(&beast, beast.caret(2, 4), &cells.document);
+    assert!(holds_the_beast(&filled));
+    let pasted = filled.document.table_around(filled.caret(4, 0)).unwrap();
+    assert_eq!((pasted.row_count(), pasted.column_count()), (3, 3));
+    let made = beast.after(|document| edit::insert_table(document, beast.caret(2, 4), 2, 2));
+    assert!(holds_the_beast(&made));
+    let cell = made.caret(3, 0);
+    assert!(made.document.table_around(cell).is_some());
+    let without = made.after(|document| edit::delete_table(document, cell));
+    assert!(holds_the_beast(&without));
+}
+
+#[test]
+fn the_fields_of_an_unknown_block_do_not_lay_out_its_text() {
+    let beast = with_a_beast();
+    let block = beast.block(1).id;
+    assert_eq!(edit::text_columns_of(&beast.document, block), None);
+    let caret = beast.caret(1, 0);
+    let columns = beast.after(|document| edit::set_text_columns(document, caret, Some(2)));
+    assert!(holds_the_beast(&columns));
+    assert_eq!(edit::text_columns_of(&columns.document, block), Some(2));
+}

@@ -130,3 +130,20 @@ fn the_caret_stays_in_view_and_scrolling_away_is_not_undone(cx: &mut TestAppCont
     let caret: Position = desk.page(Page::selection).caret;
     assert_eq!(caret.offset.0, 0);
 }
+
+#[gpui::test]
+fn up_and_down_return_to_the_same_place_across_a_shorter_line(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(&["first line of text", "ab", "second line of text"], cx);
+    desk.put_caret(0, 12);
+    let start = caret_x(&mut desk);
+    desk.press("down");
+    assert_eq!(desk.caret(), (1, 2));
+    desk.press("down");
+    assert_eq!(desk.caret().0, 2);
+    assert!((caret_x(&mut desk) - start).abs() < 12.0);
+    desk.press("up up");
+    assert_eq!(desk.caret(), (0, 12));
+    desk.press("down left down");
+    assert_eq!(desk.caret().0, 2);
+    assert!(caret_x(&mut desk) < start - 12.0);
+}
