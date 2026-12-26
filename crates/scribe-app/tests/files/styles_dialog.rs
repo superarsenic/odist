@@ -236,3 +236,28 @@ fn the_style_list_updates_styles_to_match_the_text(cx: &mut TestAppContext) {
     assert!(shelf.has("styles-dialog"));
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn the_button_for_editing_styles_is_always_in_sight_below_the_list(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = open(&folder, cx);
+    for height in [900.0, 420.0] {
+        shelf.cx.simulate_resize(size(px(1300.0), px(height)));
+        shelf.point_and_click(CHOOSE);
+        let list = shelf.area("chooser").unwrap();
+        let first = shelf.area("choice-Body text").unwrap();
+        let button = shelf.area("edit-styles").unwrap();
+        assert!(button.top() > first.bottom());
+        assert!(button.bottom() <= list.bottom());
+        assert!(list.bottom() <= px(height));
+        shelf.strike("pagedown");
+        assert_eq!(shelf.area("edit-styles"), Some(button));
+        shelf.point_and_click("edit-styles");
+        assert!(shelf.has("styles-dialog"));
+        assert!(!shelf.has("chooser"));
+        shelf.strike("escape");
+    }
+    shelf.point_and_click("tool-fonts");
+    assert!(!shelf.has("edit-styles"));
+    finish(&mut shelf);
+}

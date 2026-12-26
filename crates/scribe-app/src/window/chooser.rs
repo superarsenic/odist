@@ -34,6 +34,8 @@ const ROW_HEIGHT: f32 = 34.0;
 const SIZE_ROW_HEIGHT: f32 = 26.0;
 const TALLEST_LIST: f32 = 420.0;
 const ROOM_ABOVE_AND_BELOW: f32 = 140.0;
+const FOOTER_HEIGHT: f32 = ROW_HEIGHT + 2.0 * PADDING + 1.0;
+const FOOTER_ICON: f32 = 16.0;
 const PADDING: f32 = 4.0;
 const PAGE: usize = 7;
 const PLAIN_PREVIEW: f64 = 13.0;
@@ -283,10 +285,18 @@ impl Chooser {
 
     fn select(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
         self.selected = index;
-        if let Some(index) = index {
+        if let Some(index) = index.filter(|index| *index < self.rows_in_list()) {
             self.scroll.scroll_to_item(index, ScrollStrategy::Nearest);
         }
         cx.notify();
+    }
+
+    fn has_footer(&self) -> bool {
+        matches!(self.lines.last(), Some(Line::EditStyles))
+    }
+
+    fn rows_in_list(&self) -> usize {
+        self.lines.len() - usize::from(self.has_footer())
     }
 
     fn next_from(&self, index: Option<usize>, is_down: bool) -> Option<usize> {
@@ -501,10 +511,6 @@ impl Chooser {
         let text: SharedString = match (line, &self.offered) {
             (Line::Font(_), _) if is_selected => label,
             (Line::Style(index), Offered::Styles(styles, _)) => styles[*index].keys.clone().into(),
-            (Line::EditStyles, _) => described("", "editor.styles.edit", cx)
-                .trim()
-                .to_owned()
-                .into(),
             _ => return None,
         };
         let aside = div()
@@ -517,8 +523,51 @@ impl Chooser {
         Some(aside.into_any_element())
     }
 
+    fn footer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let index = self.rows_in_list();
+        let label = self.label(self.lines.get(index)?);
+        let theme = Theme::of(cx);
+        let is_selected = self.selected == Some(index);
+        let keys = described("", "editor.styles.edit", cx).trim().to_owned();
+        let button = div()
+            .id("edit-styles")
+            .debug_selector(|| "edit-styles".into())
+            .role(Role::Button)
+            .aria_label(label.clone())
+            .when(
+                is_selected,
+                StatefulInteractiveElement::aria_active_descendant,
+            )
+            .h(px(ROW_HEIGHT))
+            .px(px(8.0))
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .rounded(RADIUS)
+            .when(is_selected, |button| button.bg(theme.accent_soft))
+            .when(!is_selected, |button| {
+                button.hover(|style| style.bg(theme.hover))
+            })
+            .child(icon("sliders", FOOTER_ICON, theme.muted))
+            .child(div().flex_1().child(label))
+            .child(
+                div()
+                    .text_size(SMALL_FONT_SIZE)
+                    .text_color(theme.detail(is_selected))
+                    .child(keys),
+            )
+            .on_click(cx.listener(move |chooser, _, _, cx| chooser.pick(index, cx)));
+        let footer = div()
+            .flex_none()
+            .pt(px(PADDING))
+            .border_t_1()
+            .border_color(theme.border)
+            .child(button);
+        Some(footer.into_any_element())
+    }
+
     fn list(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let count = self.lines.len();
+        let count = self.rows_in_list();
         let rows = cx.processor(|chooser: &mut Self, range: Range<usize>, _, cx| {
             let mut rows = Vec::new();
             for index in range {
@@ -526,7 +575,12 @@ impl Chooser {
             }
             rows
         });
-        let room = f32::from(window.viewport_size().height) - ROOM_ABOVE_AND_BELOW;
+        let footer = if self.has_footer() {
+            FOOTER_HEIGHT
+        } else {
+            0.0
+        };
+        let room = f32::from(window.viewport_size().height) - ROOM_ABOVE_AND_BELOW - footer;
         let wanted = self.offered.row_height() * count as f32;
         let row = self.offered.row_height();
         div()
@@ -662,6 +716,7 @@ impl Render for Chooser {
             .text_color(theme.text)
             .children(input)
             .child(list)
+            .children(self.footer(cx))
     }
 }
 
