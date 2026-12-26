@@ -1,17 +1,20 @@
 use super::Keys;
 use gpui::App;
-use scribe_commands::{Keymap, KeymapFile, Mistake, defaults_as_file};
+use scribe_commands::{KeymapFile, Mistake, Shortcut, defaults_as_file};
 use std::fs::{self, File};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 pub const TIME_BETWEEN_LOOKS: Duration = Duration::from_secs(1);
 const NAME: &str = "keymap.json";
+const NAME_WHILE_WRITING: &str = "keymap.json.new";
 const NAME_OF_DEFAULTS: &str = "keymap-defaults.json";
 const MOST_BYTES_READ: u64 = (1 << 20) + 1;
 const MOST_MISTAKES_TOLD: usize = 8;
+
+static CHANGING: Mutex<()> = Mutex::new(());
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 enum Seen {
@@ -33,7 +36,7 @@ pub struct KeyFile {
 
 #[derive(Debug, PartialEq)]
 pub struct NewKeys {
-    keymap: Option<Keymap>,
+    file: Option<KeymapFile>,
     pub complaint: Option<String>,
 }
 
@@ -55,7 +58,7 @@ impl KeyFile {
         match &self.seen {
             Seen::Missing if was_unread => None,
             Seen::Nothing | Seen::Missing => Some(NewKeys {
-                keymap: Some(Keymap::default()),
+                file: Some(KeymapFile::default()),
                 complaint: None,
             }),
             Seen::Failed(reason) => Some(self.unread(reason)),
@@ -78,7 +81,7 @@ impl KeyFile {
     fn unread(&self, reason: &str) -> NewKeys {
         let path = self.path.display();
         NewKeys {
-            keymap: None,
+            file: None,
             complaint: Some(format!(
                 "{path} can't be read, so the keys stay as they were: {reason}"
             )),
@@ -88,14 +91,30 @@ impl KeyFile {
     fn understood(&self, text: &str) -> NewKeys {
         match KeymapFile::read(text) {
             Ok(file) => {
-                let (keymap, mistakes) = file.keymap(&[]);
+                let (_, mistakes) = file.keymap(&[]);
                 NewKeys {
-                    keymap: Some(keymap),
+                    file: Some(file),
                     complaint: complaint_about(&mistakes),
                 }
             }
             Err(error) => self.unread(&error.to_string()),
         }
+    }
+
+    pub fn assign(&self, command: &str, shortcuts: &[Shortcut]) -> Result<KeymapFile, String> {
+        let _alone = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);
+        let path = fs::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
+        let unchanged = |reason: String| format!("{NAME} can't be changed: {reason}");
+        let mut file = if seen_at(&path) == Seen::Missing {
+            KeymapFile::default()
+        } else {
+            let text = self.text().map_err(unchanged)?;
+            KeymapFile::read(&text).map_err(|error| unchanged(error.to_string()))?
+        };
+        file.set_shortcuts(command, shortcuts)
+            .map_err(|problem| unchanged(problem.to_string()))?;
+        replace(&path, &file.write()).map_err(|error| unchanged(error.to_string()))?;
+        Ok(file)
     }
 
     pub fn prepare_to_edit(&self) -> Result<PathBuf, String> {
@@ -121,13 +140,25 @@ impl KeyFile {
 
 impl NewKeys {
     pub fn use_in(&mut self, cx: &mut App) -> bool {
-        let keymap = self.keymap.take();
-        let is_new = keymap.is_some();
-        if let Some(keymap) = keymap {
-            cx.global_mut::<Keys>().keymap = Arc::new(keymap);
+        let file = self.file.take();
+        let is_new = file.is_some();
+        if let Some(file) = file {
+            cx.global_mut::<Keys>().use_file(file);
         }
         is_new
     }
+}
+
+fn replace(path: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let unfinished = path.with_file_name(NAME_WHILE_WRITING);
+    let mut file = File::create(&unfinished)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(&unfinished, path)
 }
 
 fn seen_at(path: &Path) -> Seen {
@@ -157,6 +188,7 @@ fn complaint_about(mistakes: &[Mistake]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use scribe_commands::Keymap;
     use scribe_core::Id;
 
     const BOLD: &str = "editor.format.bold";
@@ -186,12 +218,41 @@ mod tests {
         let mut file = KeyFile::in_folder(&folder.0);
         assert_eq!(file.look(), None);
         folder.write(r#"{"shortcuts": {"editor.format.bold": "F9"}}"#);
-        let keymap = file.look().unwrap().keymap.unwrap();
+        let (keymap, _) = file.look().unwrap().file.unwrap().keymap(&[]);
         assert_eq!(keymap.keys_of(BOLD, false), "F9");
         assert_eq!(file.look(), None);
         fs::remove_file(folder.0.join(NAME)).unwrap();
-        assert_eq!(file.look().unwrap().keymap, Some(Keymap::default()));
+        let (keymap, _) = file.look().unwrap().file.unwrap().keymap(&[]);
+        assert_eq!(keymap, Keymap::default());
         assert_eq!(file.look(), None);
+    }
+
+    #[test]
+    fn a_shortcut_is_written_beside_what_the_file_holds() {
+        let folder = Folder::new();
+        let file = KeyFile::in_folder(&folder.0);
+        let strong = "editor.character.apply.strong";
+        let keys: Shortcut = "Ctrl+Alt+Y".parse().unwrap();
+        file.assign(strong, std::slice::from_ref(&keys)).unwrap();
+        let written = || fs::read_to_string(folder.0.join(NAME)).unwrap();
+        assert!(written().contains(strong));
+        folder.write(r#"{"leader": ",", "own": 1, "shortcuts": {"editor.format.bold": "F9"}}"#);
+        let changed = file.assign(strong, &[keys]).unwrap();
+        assert_eq!(changed.keymap(&[]).0.keys_of(strong, false), "Ctrl+Alt+Y");
+        for kept in ["\"own\": 1", "\"leader\": \",\"", "F9", strong] {
+            assert!(written().contains(kept), "{kept}");
+        }
+        assert!(!folder.0.join(NAME_WHILE_WRITING).exists());
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_read_is_not_written_over() {
+        let folder = Folder::new();
+        folder.write("{ oops");
+        let keys: Shortcut = "F9".parse().unwrap();
+        let refused = KeyFile::in_folder(&folder.0).assign(BOLD, &[keys]);
+        assert!(refused.unwrap_err().contains(NAME));
+        assert_eq!(fs::read_to_string(folder.0.join(NAME)).unwrap(), "{ oops");
     }
 
     #[test]
@@ -199,7 +260,7 @@ mod tests {
         let folder = Folder::new();
         folder.write("{\n \"shortcuts\": {\n oops");
         let found = KeyFile::in_folder(&folder.0).look().unwrap();
-        assert_eq!(found.keymap, None);
+        assert_eq!(found.file, None);
         assert!(found.complaint.unwrap().contains("line 3"));
     }
 

@@ -13,7 +13,7 @@ const TEXT: &str = "She whispered Moonfire and left.";
 const SAMPLE: &str = "The storm had passed by morning, and the lighthouse stood quiet above the bay. She counted the waves, then the ships, and at last the days since anyone had written.";
 
 impl Shelf {
-    fn styled_runs(&mut self) -> Vec<(u32, Option<CharacterStyleRef>)> {
+    pub fn styled_runs(&mut self) -> Vec<(u32, Option<CharacterStyleRef>)> {
         self.on_page(|page| {
             let block = page.document().first_block().unwrap();
             let runs = block.text().unwrap().runs().iter();
@@ -35,7 +35,7 @@ impl Shelf {
         self.character_styles().look(style).unwrap()
     }
 
-    fn own_character_style(&mut self) -> Option<CharacterStyleRef> {
+    pub fn own_character_style(&mut self) -> Option<CharacterStyleRef> {
         let styles = self.character_styles();
         let mut keys = styles.keys();
         keys.find(|key| matches!(key, CharacterStyleRef::Custom(_)))
@@ -46,13 +46,13 @@ impl Shelf {
         self.has(Box::leak(selector.into_boxed_str()))
     }
 
-    fn show_character_styles(&mut self) {
+    pub fn show_character_styles(&mut self) {
         self.strike(OPEN_STYLES);
         self.point_and_click("styles-tab-Character");
     }
 }
 
-fn with_a_sentence(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
+pub fn with_a_sentence(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
     let mut shelf = in_a_large_window(folder, cx);
     shelf.strike("ctrl-a");
     shelf.cx.simulate_input(TEXT);

@@ -1,4 +1,4 @@
-use super::{Keys, key_press};
+use super::Keys;
 use gpui::{App, AppContext, Context, Entity, Subscription, Task, WeakEntity, Window};
 use scribe_commands::{
     Command, Condition, Focus, KeyInput, KeyPress, LocalCommand, Outcome, Place,
@@ -17,6 +17,10 @@ pub trait CommandHost: Sized + 'static {
         window: &mut Window,
         cx: &mut Context<Self>,
     );
+
+    fn run_own_command(&mut self, _: &str, _: &mut Window, _: &mut Context<Self>) -> bool {
+        false
+    }
 
     fn press_in_vim(&mut self, _: &KeyPress, _: &mut Window, _: &mut Context<Self>) -> bool {
         false
@@ -40,13 +44,7 @@ impl<H: CommandHost> Keyboard<H> {
                 if window.window_handle() != own_window {
                     return;
                 }
-                let places = &cx.global::<Keys>().places;
-                let press = key_press(
-                    &event.keystroke,
-                    window.modifiers(),
-                    event.input_preference,
-                    places,
-                );
+                let press = cx.global::<Keys>().press_of(event, window);
                 let is_taken = press.is_some_and(|press| {
                     keyboard
                         .update(cx, |keyboard, cx| keyboard.press(&press, window, cx))
@@ -118,8 +116,12 @@ fn run_first_possible<H: CommandHost>(
     window: &mut Window,
     cx: &mut App,
 ) {
-    for command in commands.iter().filter_map(|id| Command::find(id)) {
-        if run_if_possible(host, command, window, cx) {
+    for id in commands {
+        let has_run = match Command::find(id) {
+            Some(command) => run_if_possible(host, command, window, cx),
+            None => host.update(cx, |host, cx| host.run_own_command(id, window, cx)),
+        };
+        if has_run {
             return;
         }
     }

@@ -199,7 +199,8 @@ impl MainWindow {
             cx,
         };
         let result = act(&mut engine, &mut lent);
-        let hints = engine.hints(&lent);
+        let mut hints = engine.hints(&lent);
+        lent.cx.global::<Keys>().name_own_commands(&mut hints);
         if engine.has_new_fragments() {
             let held = pictures_in(engine.held_fragments());
             self.carry_pictures(&held, cx);
@@ -363,13 +364,16 @@ impl Host for Lent<'_, '_> {
     }
 
     fn run_command(&mut self, id: &str) -> bool {
-        let Some(command) = Command::find(id) else {
+        if let Some(command) = Command::find(id) {
+            if self.main.can_run(command, self.cx) {
+                self.main.run_command(command, self.window, self.cx);
+            }
+        } else if self.cx.global::<Keys>().title_of(id).is_some() {
+            self.main.run_own(id, self.window, self.cx);
+        } else {
             return false;
-        };
-        if self.main.can_run(command, self.cx) {
-            self.main.run_command(command, self.window, self.cx);
-            self.view = self.main.view(self.cx).unwrap_or_else(|| self.view.clone());
         }
+        self.view = self.main.view(self.cx).unwrap_or_else(|| self.view.clone());
         true
     }
 

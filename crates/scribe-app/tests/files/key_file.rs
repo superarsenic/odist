@@ -8,21 +8,21 @@ use std::time::Duration;
 const BOLD: &str = "editor.format.bold";
 const ITALIC: &str = "editor.format.italic";
 
-struct KeysOf<'a>(&'a TestFolder);
+pub struct KeysOf<'a>(pub &'a TestFolder);
 
 impl KeysOf<'_> {
-    fn path(&self) -> PathBuf {
+    pub fn path(&self) -> PathBuf {
         self.0.0.join("data").join("keymap.json")
     }
 
-    fn write(&self, shelf: &mut Shelf, text: &str) {
+    pub fn write(&self, shelf: &mut Shelf, text: &str) {
         std::fs::write(self.path(), text).unwrap();
         shelf.cx.executor().advance_clock(Duration::from_secs(1));
         shelf.cx.run_until_parked();
     }
 }
 
-fn keys_of(shelf: &mut Shelf, command: &str) -> String {
+pub fn keys_of(shelf: &mut Shelf, command: &str) -> String {
     shelf
         .cx
         .read(|cx| cx.global::<Keys>().keymap.keys_of(command, false))

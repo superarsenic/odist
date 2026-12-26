@@ -234,7 +234,7 @@ pub fn title_of(command: &'static str) -> &'static str {
     Command::find(command).map_or(command, |known| known.title)
 }
 
-fn command_of(style: StyleRef) -> Option<&'static Command> {
+pub fn command_of(style: StyleRef) -> Option<&'static Command> {
     COMMANDS.iter().find(|command| {
         command.id.starts_with(APPLIES_STYLE)
             && EditorCommand::called(command.id) == Some(EditorCommand::ApplyStyle(style))

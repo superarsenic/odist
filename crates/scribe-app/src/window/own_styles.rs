@@ -1,0 +1,134 @@
+use super::main_window::MainWindow;
+use super::style_key::{StyleKey, StyleTab};
+use super::toolbar::command_of;
+use crate::editor::{BoxCommand, EditorCommand};
+use crate::files::Project;
+use crate::keys::{Keys, OwnCommand};
+use gpui::{App, Context, Window};
+use scribe_commands::{Category, Condition};
+use scribe_core::style::BoxStyleRef;
+use scribe_core::{CharacterStyleRef, Id, StyleRef};
+
+const fn prefix_of(tab: StyleTab) -> &'static str {
+    match tab {
+        StyleTab::Paragraph => "editor.style.apply.",
+        StyleTab::Character => "editor.character.apply.",
+        StyleTab::Box => "editor.callout.apply.",
+    }
+}
+
+const fn category_of(tab: StyleTab) -> Category {
+    match tab {
+        StyleTab::Paragraph => Category::Style,
+        StyleTab::Character => Category::CharacterStyle,
+        StyleTab::Box => Category::Box,
+    }
+}
+
+fn own_style_called(command: &str) -> Option<StyleKey> {
+    StyleTab::ALL.into_iter().find_map(|tab| {
+        let id = Id::parse(command.strip_prefix(prefix_of(tab))?)?;
+        Some(tab.own(id))
+    })
+}
+
+fn own_commands(project: &Project) -> Vec<OwnCommand> {
+    let styles = project.styles();
+    let keys = StyleTab::ALL.into_iter().flat_map(|tab| tab.keys(styles));
+    let own = keys.filter(|style| style.is_own());
+    own.map(|style| OwnCommand {
+        id: style.command(),
+        title: style.title(project),
+        category: category_of(style.tab()),
+    })
+    .collect()
+}
+
+impl StyleKey {
+    pub fn command(self) -> String {
+        let prefix = prefix_of(self.tab());
+        match self {
+            Self::Paragraph(StyleRef::Custom(id))
+            | Self::Character(CharacterStyleRef::Custom(id))
+            | Self::Box(BoxStyleRef::Custom(id)) => format!("{prefix}{id}"),
+            Self::Paragraph(style) => {
+                command_of(style).map_or_else(String::new, |known| known.id.to_owned())
+            }
+            Self::Character(style) => format!("{prefix}{}", style.name().to_lowercase()),
+            Self::Box(style) => format!("editor.callout.{}", style.name()),
+        }
+    }
+
+    const fn applied(self) -> (EditorCommand, Condition) {
+        match self {
+            Self::Paragraph(style) => (EditorCommand::ApplyStyle(style), Condition::HasStyle),
+            Self::Character(style) => (
+                EditorCommand::CharacterStyle(Some(style)),
+                Condition::HasStyle,
+            ),
+            Self::Box(style) => (
+                EditorCommand::Box(BoxCommand::Toggle(style)),
+                Condition::HasBoxStyle,
+            ),
+        }
+    }
+}
+
+impl MainWindow {
+    pub(super) fn follow_own_styles(&self, cx: &mut Context<Self>) {
+        let own = own_commands(self.project().read(cx));
+        if cx.global::<Keys>().own_commands() != own {
+            cx.global_mut::<Keys>().use_own_commands(own);
+        }
+    }
+
+    pub(super) fn can_run_own(&self, id: &str, cx: &App) -> bool {
+        let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
+        let style = own_style_called(id);
+        let style = style.filter(|style| style.is_in(self.project().read(cx).styles()));
+        view.zip(style).is_some_and(|(view, style)| {
+            let (command, needs) = style.applied();
+            view.read(cx).page().can_run(command, needs)
+        })
+    }
+
+    pub(super) fn run_own(&self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.can_run_own(id, cx) {
+            return false;
+        }
+        let Some((view, style)) = self.view(cx).zip(own_style_called(id)) else {
+            return false;
+        };
+        view.update(cx, |view, cx| {
+            view.run_command_of_text(style.applied().0, window, cx);
+        });
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use scribe_commands::{Command, belongs_to_project};
+    use scribe_core::style::Styles;
+
+    #[test]
+    fn every_built_in_style_has_a_known_command() {
+        for tab in StyleTab::ALL {
+            for style in tab.keys(&Styles::default()) {
+                let command = style.command();
+                assert!(Command::find(&command).is_some(), "{style:?}: {command}");
+                assert_eq!(own_style_called(&command), None);
+            }
+        }
+    }
+
+    #[test]
+    fn the_command_of_an_own_style_leads_back_to_it() {
+        for tab in StyleTab::ALL {
+            let style = tab.own(Id::generate());
+            assert!(belongs_to_project(&style.command()));
+            assert_eq!(own_style_called(&style.command()), Some(style));
+        }
+    }
+}

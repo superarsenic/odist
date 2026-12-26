@@ -7,6 +7,7 @@ use super::chooser::style_in_its_look;
 use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::{Choices, DISABLED_OPACITY, choice_field, named_choices};
 use super::paragraph_fields::switch_button;
+use super::shortcut_field::ShortcutField;
 use super::style_form::{StyleForm, StylePlace};
 use super::style_key::{StyleKey, StyleTab};
 use crate::editor::{EditorView, Sample, StylePreview, StyledWords};
@@ -28,7 +29,7 @@ use scribe_core::style::{BoxEdge, BoxLook, Styles};
 use scribe_core::{Id, StyleRef};
 
 const WIDTH: f32 = 920.0;
-const HEIGHT: f32 = 700.0;
+const HEIGHT: f32 = 740.0;
 const AROUND: f32 = 32.0;
 const LIST_WIDTH: f32 = 236.0;
 const ROW: f32 = 34.0;
@@ -82,6 +83,7 @@ pub struct StylesDialog {
     form: Entity<StyleForm>,
     character_form: Entity<CharacterForm>,
     box_form: Entity<BoxForm>,
+    shortcut: Entity<ShortcutField>,
     preview: Entity<StylePreview>,
     name: Entity<InputState>,
     named: Option<(StyleKey, String)>,
@@ -108,6 +110,7 @@ impl StylesDialog {
         let form = cx.new(|cx| StyleForm::new(project.clone(), StylePlace::Dialog, window, cx));
         let character_form = cx.new(|cx| CharacterForm::new(project.clone(), window, cx));
         let box_form = cx.new(|cx| BoxForm::new(project.clone(), window, cx));
+        let shortcut = cx.new(|cx| ShortcutField::new(project.clone(), window, cx));
         let fonts = project.read(cx).fonts().clone();
         let name = cx.new(|cx| {
             InputState::new(window, cx).validate(|text, _| text.chars().count() <= LONGEST_NAME)
@@ -133,6 +136,7 @@ impl StylesDialog {
             form,
             character_form,
             box_form,
+            shortcut,
             preview: cx.new(|_| StylePreview::new(fonts)),
             name,
             named: None,
@@ -169,6 +173,9 @@ impl StylesDialog {
             });
             self.named = named;
         }
+        let command = self.current.command();
+        self.shortcut
+            .update(cx, |shortcut, cx| shortcut.follow(command, cx));
         let view = self.view.clone();
         match self.current {
             StyleKey::Paragraph(style) => self
@@ -766,6 +773,7 @@ impl StylesDialog {
             .flex_col()
             .gap(px(10.0))
             .child(self.title_row(window, cx))
+            .child(self.shortcut.clone())
             .child(preview)
             .child(form)
             .child(bottom)

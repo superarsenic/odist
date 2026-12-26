@@ -153,8 +153,13 @@ impl MainWindow {
     }
 
     fn can_follow(&self, hint: &Hint, cx: &App) -> bool {
-        let command = hint.command.as_deref().and_then(Command::find);
-        command.is_none_or(|command| self.can_run(command, cx))
+        let Some(id) = hint.command.as_deref() else {
+            return true;
+        };
+        match Command::find(id) {
+            Some(command) => self.can_run(command, cx),
+            None => self.can_run_own(id, cx),
+        }
     }
 
     fn section_of(&self, section: &HintSection, cx: &App) -> impl IntoElement + use<> {

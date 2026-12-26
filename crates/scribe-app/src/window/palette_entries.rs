@@ -1,4 +1,5 @@
-use scribe_commands::{Command, FuzzyMatch, best_matches};
+use crate::keys::OwnCommand;
+use scribe_commands::{Category, Command, FuzzyMatch, best_matches};
 use scribe_core::style::BoxStyleRef;
 use scribe_core::{CharacterStyleRef, ColorChoice, Document, Id, Text};
 use scribe_interchange::{external, typed_address};
@@ -17,6 +18,7 @@ const CURRENT: &str = "current";
 #[derive(Clone, Debug, PartialEq)]
 pub enum Choice {
     Command(&'static Command),
+    OwnCommand(String),
     Place(Id),
     Chapter(ProjectPath),
     CharacterStyle(CharacterStyleRef),
@@ -126,6 +128,7 @@ pub struct Offered {
     pub links: Option<Links>,
     pub pick: Option<Pick>,
     pub commands: Vec<(&'static Command, String)>,
+    pub own: Vec<(OwnCommand, String)>,
     pub chapters: Vec<(ProjectPath, bool)>,
     pub document: Option<Document>,
     pub headings: Vec<Heading>,
@@ -183,14 +186,23 @@ impl Offered {
     }
 
     fn commands(&self) -> Vec<Entry> {
-        let mut commands: Vec<_> = self.commands.iter().collect();
-        commands.sort_by_key(|(command, _)| (command.category.title(), command.title));
-        let entry = |(command, keys): &(&'static Command, String)| Entry {
-            detail: command.category.title().to_owned(),
-            badge: keys.clone(),
-            ..Entry::new(command.title.to_owned(), Choice::Command(command))
+        let entry = |category: Category, title: &str, keys: &str, choice| Entry {
+            detail: category.title().to_owned(),
+            badge: keys.to_owned(),
+            ..Entry::new(title.to_owned(), choice)
         };
-        commands.into_iter().map(entry).collect()
+        let known = self.commands.iter().map(|(command, keys)| {
+            let choice = Choice::Command(command);
+            entry(command.category, command.title, keys, choice)
+        });
+        let own = self.own.iter().map(|(own, keys)| {
+            let choice = Choice::OwnCommand(own.id.clone());
+            entry(own.category, &own.title, keys, choice)
+        });
+        let mut commands: Vec<Entry> = known.chain(own).collect();
+        commands
+            .sort_by(|one, other| (&one.detail, &one.title).cmp(&(&other.detail, &other.title)));
+        commands
     }
 
     fn headings(&self) -> Vec<Entry> {
@@ -334,6 +346,7 @@ mod tests {
             commands: ["editor.undo", "workspace.newChapter", "app.quit"]
                 .map(|id| (Command::find(id).unwrap(), format!("keys of {id}")))
                 .into(),
+            own: Vec::new(),
             chapters: vec![
                 chapter("One.scribe", false),
                 chapter("Part/Two.scribe", true),

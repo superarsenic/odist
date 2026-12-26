@@ -237,6 +237,7 @@ impl MainWindow {
             self.point_at(None, cx);
         }
         self.show_recent(cx);
+        self.follow_own_styles(cx);
         let is_covered = self.dialog.is_some() || self.is_start_shown(cx);
         let nothing_typed = self.start.read(cx).is_name_empty(cx);
         let is_astray = is_covered && self.is_text_focused(window, cx);
@@ -486,6 +487,11 @@ impl MainWindow {
             .filter(|command| command.id != SHOW_COMMANDS && self.can_run(command, cx))
             .map(|command| (command, keymap.keys_of(command.id, false)))
             .collect();
+        let own = cx.global::<Keys>().own_commands().iter();
+        let own = own
+            .filter(|own| self.can_run_own(&own.id, cx))
+            .map(|own| (own.clone(), keymap.keys_of(&own.id, false)))
+            .collect();
         let project = self.project.read(cx);
         let current = project.current_place(cx);
         let others = project.chapters().iter();
@@ -504,6 +510,7 @@ impl MainWindow {
             links: None,
             pick: None,
             commands,
+            own,
             chapters,
             document: page.map(|page| page.document().clone()),
             headings: headings.unwrap_or_default(),
@@ -626,6 +633,9 @@ impl MainWindow {
     ) {
         match choice {
             Choice::Command(command) => self.run_command(command, window, cx),
+            Choice::OwnCommand(id) => {
+                self.run_own(&id, window, cx);
+            }
             Choice::CharacterStyle(style) => self.switch_character_style(style, window, cx),
             Choice::Box(style) => self.change_box(BoxCommand::Toggle(style), window, cx),
             Choice::Link { address, title } => self.link_to(&address, &title, window, cx),
@@ -1119,6 +1129,10 @@ impl CommandHost for MainWindow {
                 view.is_some_and(|view| view.read(cx).can_run(command, cx))
             }
         }
+    }
+
+    fn run_own_command(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.run_own(id, window, cx)
     }
 
     fn press_in_vim(
