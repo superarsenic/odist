@@ -9,7 +9,8 @@ use gpui::{
 use gpui_base::actions::SelectDown;
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
 use scribe_commands::{
-    CHAPTER_MENU, Command, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow, SettingsTab, TEXT_MENU,
+    CHAPTER_MENU, Command, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow, OUTLINE_MENU,
+    SettingsTab, TEXT_MENU,
 };
 
 const TITLE_HEIGHT: f32 = 24.0;
@@ -23,6 +24,7 @@ pub enum MenuPlace {
     EditorOptions,
     Settings(SettingsTab),
     Chapter,
+    Heading,
     Text(Point<Pixels>),
 }
 
@@ -33,6 +35,7 @@ impl MenuPlace {
             Self::EditorOptions => Some(EDITOR_OPTIONS),
             Self::Settings(tab) => Some(tab.menu()),
             Self::Chapter => Some(CHAPTER_MENU),
+            Self::Heading => Some(OUTLINE_MENU),
             Self::Text(_) => Some(TEXT_MENU),
         }
     }
@@ -71,7 +74,7 @@ impl MainWindow {
         let Some(menu) = place.menu() else {
             return;
         };
-        if place != MenuPlace::Chapter {
+        if !matches!(place, MenuPlace::Chapter | MenuPlace::Heading) {
             self.side.forget_target();
         }
         self.tools.close();
@@ -146,6 +149,9 @@ impl MainWindow {
             return;
         };
         self.settle_focus(window, cx);
+        if menu.place == MenuPlace::Heading {
+            window.focus(self.side.outline(), cx);
+        }
         if let Some(command) = menu.chosen.filter(|command| self.can_run(command, cx)) {
             self.run_command(command, window, cx);
         }

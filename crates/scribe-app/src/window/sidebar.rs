@@ -7,14 +7,14 @@ use crate::files::{SaveState, title};
 use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, ClickEvent, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement,
-    KeyDownEvent, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Role, ScrollStrategy,
-    SharedString, StatefulInteractiveElement, Styled, UniformListScrollHandle, Window, div, point,
-    prelude::FluentBuilder, px, uniform_list,
+    KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Role,
+    ScrollStrategy, SharedString, StatefulInteractiveElement, Styled, UniformListScrollHandle,
+    Window, div, point, prelude::FluentBuilder, px, uniform_list,
 };
 use gpui_component::scroll::ScrollableElement;
 use gpui_component::tooltip::Tooltip;
 use scribe_core::Id;
-use scribe_core::edit::heading_title;
+use scribe_core::edit::{Side, heading_title};
 use scribe_workspace::{ChapterRow, ProjectPath, chapter_rows, folders_around};
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -44,6 +44,8 @@ pub struct Sidebar {
     chosen_row: Option<String>,
     chosen_heading: Option<Id>,
     menu_target: Option<(ProjectPath, Point<Pixels>)>,
+    heading_menu: Option<Point<Pixels>>,
+    is_outline_used: bool,
     chapters: FocusHandle,
     outline: FocusHandle,
     chapters_scroll: UniformListScrollHandle,
@@ -72,6 +74,16 @@ fn stepped(key: &str, chosen: Option<usize>, count: usize) -> Option<usize> {
         ("end", _) => last,
         _ => return None,
     })
+}
+
+fn below_row(list: &UniformListScrollHandle, index: usize, height: f32) -> Point<Pixels> {
+    let scroll = list.0.borrow().base_handle.clone();
+    let area = scroll.bounds();
+    let rows = u16::try_from(index + 1).map_or(0.0, f32::from);
+    point(
+        area.left() + px(EDGE),
+        area.top() + scroll.offset().y + px(height * rows),
+    )
 }
 
 fn is_plain(event: &KeyDownEvent) -> bool {
@@ -134,6 +146,8 @@ impl Sidebar {
             chosen_row: None,
             chosen_heading: None,
             menu_target: None,
+            heading_menu: None,
+            is_outline_used: false,
             chapters: cx.focus_handle().tab_stop(true),
             outline: cx.focus_handle().tab_stop(true),
             chapters_scroll: UniformListScrollHandle::new(),
@@ -167,8 +181,17 @@ impl Sidebar {
         self.menu_target.is_some()
     }
 
+    pub const fn outline(&self) -> &FocusHandle {
+        &self.outline
+    }
+
+    pub fn use_outline(&mut self, is_used: bool) {
+        self.is_outline_used = is_used;
+    }
+
     pub fn forget_target(&mut self) {
         self.menu_target = None;
+        self.heading_menu = None;
     }
 
     fn rows<'a>(&self, chapters: &'a [ProjectPath]) -> Vec<ChapterRow<'a>> {
@@ -269,16 +292,6 @@ impl MainWindow {
         self.menu_popup_at(MenuPlace::Chapter, *at)
     }
 
-    fn below_row(&self, index: usize) -> Point<Pixels> {
-        let scroll = self.side.chapters_scroll.0.borrow().base_handle.clone();
-        let area = scroll.bounds();
-        let rows = u16::try_from(index + 1).map_or(0.0, f32::from);
-        point(
-            area.left() + px(EDGE),
-            area.top() + scroll.offset().y + px(CHAPTER_ROW * rows),
-        )
-    }
-
     fn press_in_chapters(
         &mut self,
         event: &KeyDownEvent,
@@ -302,7 +315,12 @@ impl MainWindow {
             match (key, row) {
                 ("escape", _) => self.settle_focus(window, cx),
                 (_, Some((index, ChapterRow::Chapter { path, .. }))) if wants_menu => {
-                    self.open_chapter_menu(path, self.below_row(index), window, cx);
+                    self.open_chapter_menu(
+                        path,
+                        below_row(&self.side.chapters_scroll, index, CHAPTER_ROW),
+                        window,
+                        cx,
+                    );
                 }
                 ("enter" | "space", Some((_, ChapterRow::Chapter { path, .. }))) => {
                     self.open_listed(path, window, cx);
@@ -650,20 +668,68 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
+    fn section_meant(&self, cx: &App) -> Option<Id> {
+        if self.side.is_outline_used || self.side.heading_menu.is_some() {
+            return self.side.chosen_heading;
+        }
+        self.view(cx)?.read(cx).page().section_around_caret()
+    }
+
+    pub(super) fn can_move_section(&self, side: Side, cx: &App) -> bool {
+        let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
+        let meant = view.zip(self.section_meant(cx));
+        meant.is_some_and(|(view, heading)| view.read(cx).page().outline().can_move(heading, side))
+    }
+
+    pub(super) fn move_section(&mut self, side: Side, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((view, heading)) = self.view(cx).zip(self.section_meant(cx)) else {
+            return;
+        };
+        if !self.can_move_section(side, cx) {
+            return;
+        }
+        view.update(cx, |view, cx| {
+            view.format(window, cx, |page| page.move_section(heading, side));
+        });
+        let headings = self.headings(cx);
+        let row = headings.iter().position(|shown| shown.place == heading);
+        if let Some(row) = row {
+            self.choose_heading(&headings, row);
+        }
+        cx.notify();
+    }
+
+    fn open_heading_menu(
+        &mut self,
+        heading: Id,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.side.chosen_heading = Some(heading);
+        self.side.heading_menu = Some(at);
+        self.open_menu(MenuPlace::Heading, window, cx);
+    }
+
+    pub(super) fn heading_menu(&self) -> Option<AnyElement> {
+        self.menu_popup_at(MenuPlace::Heading, self.side.heading_menu?)
+    }
+
     fn press_in_outline(
         &mut self,
         event: &KeyDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let is_shift_g = event.keystroke.key == "g" && event.keystroke.modifiers.shift;
-        if !is_plain(event) && !is_shift_g {
-            return;
-        }
+        let has_shift = event.keystroke.modifiers == Modifiers::shift();
         let key = match event.keystroke.key.as_str() {
+            "g" if has_shift => "end",
+            "j" if has_shift => "move down",
+            "k" if has_shift => "move up",
+            "f10" if has_shift => "menu",
+            _ if !is_plain(event) => return,
             "j" => "down",
             "k" => "up",
-            "g" if is_shift_g => "end",
             key => key,
         };
         let headings = self.headings(cx);
@@ -676,6 +742,12 @@ impl MainWindow {
         } else {
             match (key, chosen) {
                 ("escape", _) => self.settle_focus(window, cx),
+                ("move up", _) => self.move_section(Side::Before, window, cx),
+                ("move down", _) => self.move_section(Side::After, window, cx),
+                ("menu", Some(row)) => {
+                    let at = below_row(&self.side.outline_scroll, row, HEADING_ROW);
+                    self.open_heading_menu(headings[row].place, at, window, cx);
+                }
                 ("enter" | "space", Some(row)) => {
                     self.open_heading(headings[row].place, window, cx);
                 }
@@ -716,7 +788,14 @@ impl MainWindow {
                 .child(div().min_w_0().truncate().child(heading.title.clone()))
                 .on_click(cx.listener(move |main, _, window, cx| {
                     main.open_heading(place, window, cx);
-                }));
+                }))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |main, event: &MouseDownEvent, window, cx| {
+                        cx.stop_propagation();
+                        main.open_heading_menu(place, event.position, window, cx);
+                    }),
+                );
             rows.push(row.into_any_element());
         }
         rows

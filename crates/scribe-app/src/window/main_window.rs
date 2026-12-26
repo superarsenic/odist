@@ -112,7 +112,7 @@ pub struct MainWindow {
     is_finished: bool,
     _watching_keys: Task<()>,
     keyboard: Option<Entity<Keyboard<Self>>>,
-    _changes: [Subscription; 7],
+    _changes: [Subscription; 9],
 }
 
 impl MainWindow {
@@ -120,6 +120,7 @@ impl MainWindow {
         let start = cx.new(|cx| StartScreen::new(window, cx));
         let watching_keys = Self::watch_keys(&project, window, cx);
         let words = cx.new(|_| WordCount::default());
+        let side = Sidebar::new(cx);
         let changes = [
             cx.observe_in(&project, window, |main, _, window, cx| {
                 main.project_changed(window, cx);
@@ -129,6 +130,12 @@ impl MainWindow {
             }),
             cx.subscribe_in(&start, window, Self::hear_start),
             cx.observe(&words, |_, _, cx| cx.notify()),
+            cx.on_focus(side.outline(), window, |main, _, _| {
+                main.side.use_outline(true)
+            }),
+            cx.on_blur(side.outline(), window, |main, _, _| {
+                main.side.use_outline(false)
+            }),
             cx.observe_window_bounds(window, |main, window, cx| {
                 if main.side.is_shown() {
                     main.cover_view(window, cx);
@@ -162,7 +169,7 @@ impl MainWindow {
             tools: Toolbar::default(),
             settings: None,
             settings_in_table: SettingsInTable::default(),
-            side: Sidebar::new(cx),
+            side,
             vim: Vim::default(),
             search: Search::default(),
             carried: CarriedPictures::default(),
@@ -792,6 +799,7 @@ impl MainWindow {
                     self.ask_for_name(path, window, cx);
                 }
             }
+            WindowCommand::MoveSection(side) => self.move_section(side, window, cx),
             WindowCommand::ShowDetails => self.show_details(window, cx),
             WindowCommand::DeleteChapter => {
                 if let Some(path) = self.chapter_meant(window, cx) {
@@ -884,6 +892,7 @@ impl MainWindow {
             (WindowCommand::ResetPageSetup, _) => {
                 can_change_pages && *project.page_setup() != PageSetup::default()
             }
+            (WindowCommand::MoveSection(side), _) => self.can_move_section(side, cx),
             (WindowCommand::NewChapter, _) => project.folder().is_some(),
             (WindowCommand::Chapter(number), _) => number < chapters,
             (WindowCommand::OpenMenus, _) => self.is_shown(Switch::MenuBar, cx),
@@ -1279,6 +1288,7 @@ impl Render for MainWindow {
             .child(content)
             .children(self.status(cx))
             .children(self.chapter_menu())
+            .children(self.heading_menu())
             .children(self.text_menu())
             .children(self.text_tip(cx))
             .children(dialog)

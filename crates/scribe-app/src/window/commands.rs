@@ -1,6 +1,7 @@
 use super::search::SearchCommand;
 use super::size_picker::SizeFor;
 use scribe_commands::Contents;
+use scribe_core::edit::Side;
 use scribe_workspace::Switch;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,7 @@ pub enum WindowCommand {
     NewChapter,
     RenameChapter,
     ShowDetails,
+    MoveSection(Side),
     DeleteChapter,
     CloseChapter,
     NextChapter,
@@ -66,7 +68,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 91] = [
+const COMMANDS: [(&str, WindowCommand); 93] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -86,6 +88,14 @@ const COMMANDS: [(&str, WindowCommand); 91] = [
     ("workspace.newChapter", WindowCommand::NewChapter),
     ("workspace.renameChapter", WindowCommand::RenameChapter),
     ("workspace.chapterDetails", WindowCommand::ShowDetails),
+    (
+        "editor.section.moveUp",
+        WindowCommand::MoveSection(Side::Before),
+    ),
+    (
+        "editor.section.moveDown",
+        WindowCommand::MoveSection(Side::After),
+    ),
     ("workspace.deleteChapter", WindowCommand::DeleteChapter),
     ("workspace.closeChapter", WindowCommand::CloseChapter),
     ("workspace.nextChapter", WindowCommand::NextChapter),

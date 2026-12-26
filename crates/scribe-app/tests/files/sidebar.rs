@@ -1,6 +1,7 @@
 use crate::menus::finish;
 use crate::shelf::{Shelf, TestFolder, text_in};
 use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext, px, size};
+use scribe_core::edit::heading_title;
 
 fn in_a_project(folder: &TestFolder, chapters: &[&str], cx: &mut TestAppContext) -> Shelf {
     for name in chapters {
@@ -192,6 +193,70 @@ fn the_outline_is_used_from_the_keyboard(cx: &mut TestAppContext) {
     shelf.strike("ctrl-alt-o home escape");
     shelf.cx.simulate_input("x");
     assert_eq!(caret_text(&mut shelf), ("xTwo".into(), 1));
+    finish(&mut shelf);
+}
+
+impl Shelf {
+    fn titles_in_outline(&mut self) -> Vec<String> {
+        self.view(|view, _, _| {
+            let page = view.page();
+            let sections = page.outline().sections().iter();
+            let headings = sections.filter_map(|section| page.document().node(section.heading));
+            headings.map(|heading| heading_title(heading)).collect()
+        })
+    }
+}
+
+#[gpui::test]
+fn sections_are_moved_in_the_outline(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc"], cx);
+    write_sections(&mut shelf);
+    shelf.strike("ctrl-alt-o up k alt-shift-down");
+    assert_eq!(shelf.titles_in_outline(), ["Two", "One", "Sub"]);
+    shelf.strike("enter");
+    assert_eq!(caret_text(&mut shelf), ("One".into(), 0));
+    shelf.strike("ctrl-z");
+    assert_eq!(shelf.titles_in_outline(), ["One", "Sub", "Two"]);
+    shelf.strike("ctrl-alt-o home shift-j");
+    assert_eq!(shelf.titles_in_outline(), ["Two", "One", "Sub"]);
+    shelf.strike("shift-k");
+    assert_eq!(shelf.titles_in_outline(), ["One", "Sub", "Two"]);
+    shelf.strike("escape");
+    press_mouse(&mut shelf, "heading-Two", MouseButton::Right, 1);
+    shelf.point_and_click("option-editor.section.moveUp");
+    assert_eq!(shelf.titles_in_outline(), ["Two", "One", "Sub"]);
+    shelf.strike("down enter");
+    assert_eq!(caret_text(&mut shelf), ("One".into(), 0));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_section_at_the_cursor_moves_with_a_shortcut(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc"], cx);
+    write_sections(&mut shelf);
+    shelf.strike("ctrl-alt-o up enter right alt-shift-down");
+    assert_eq!(shelf.titles_in_outline(), ["One", "Two", "Sub"]);
+    assert_eq!(caret_text(&mut shelf), ("Sub".into(), 1));
+    shelf.strike("alt-shift-down");
+    assert_eq!(shelf.titles_in_outline(), ["One", "Two", "Sub"]);
+    shelf.strike("alt-shift-up");
+    assert_eq!(shelf.titles_in_outline(), ["One", "Sub", "Two"]);
+    assert_eq!(caret_text(&mut shelf), ("Sub".into(), 1));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn vim_goes_back_from_a_heading_opened_in_the_outline(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc"], cx);
+    write_sections(&mut shelf);
+    let before = caret_text(&mut shelf);
+    shelf.strike("ctrl-alt-shift-v escape ctrl-alt-o home enter");
+    assert_eq!(caret_text(&mut shelf).0, "One");
+    shelf.strike("ctrl-o");
+    assert_eq!(caret_text(&mut shelf).0, before.0);
     finish(&mut shelf);
 }
 

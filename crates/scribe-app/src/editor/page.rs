@@ -6,7 +6,7 @@ use super::notice::Refusal;
 use super::selecting::paragraph_edge;
 use super::stepping::Stepping;
 use scribe_commands::Condition;
-use scribe_core::edit::{self, ChapterDetails, DetailsError, Outline};
+use scribe_core::edit::{self, ChapterDetails, DetailsError, Outline, Side};
 use scribe_core::{
     CharOffset, ColorChoice, Document, EventRef, History, Id, LogEntry, Look, Marks, NamedColor,
     Node, NotePlace, PageSetup, Position, ResolvedStyles, Selection, StyleRef, StyleSheet,
@@ -144,6 +144,27 @@ impl Page {
         self.layout.set_styles(Arc::clone(&styles));
         self.outline = Outline::of(self.document(), &|style| outline_level(&styles, style));
         self.styles = styles;
+    }
+
+    pub fn section_around_caret(&self) -> Option<Id> {
+        let caret = self.selection.caret.node;
+        let index = self.outline.index_around(self.document(), caret)?;
+        Some(self.outline.sections().get(index)?.heading)
+    }
+
+    pub fn move_section(&mut self, heading: Id, side: Side) -> Result<(), Refusal> {
+        let edit = edit::move_section(
+            self.document(),
+            self.selection,
+            &self.outline,
+            heading,
+            side,
+        );
+        if self.section_around_caret() == Some(heading) {
+            self.commit(edit)
+        } else {
+            self.commit_in_place(edit)
+        }
     }
 
     pub fn outline(&self) -> &Outline {
