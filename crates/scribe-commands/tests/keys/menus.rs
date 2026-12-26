@@ -215,12 +215,12 @@ fn every_text_menu() -> Vec<((bool, bool, bool), Vec<Row>)> {
 }
 
 const ADDED_ENTRY: &str = "view.footnotesOnPages.toggle";
-const ADDED_SUBMENU: &str = "Colour scheme";
+const ADDED_SUBMENUS: [&str; 2] = ["Split size", "Colour scheme"];
 
 fn is_added(row: &Row) -> bool {
     match row {
         Row::Entry { command, .. } => command == ADDED_ENTRY,
-        Row::Submenu(label, ..) => label == ADDED_SUBMENU,
+        Row::Submenu(label, ..) => ADDED_SUBMENUS.contains(&label.as_str()),
         Row::Separator => false,
     }
 }
@@ -235,7 +235,7 @@ fn the_menu_bar_has_the_menus_labels_and_order_of_the_cpp_version_and_the_named_
         let (added, shown): (Vec<Row>, Vec<Row>) =
             rows(menu.rows(|_| true)).into_iter().partition(is_added);
         assert_eq!(shown, rows_of_cpp(&expected["items"]));
-        assert_eq!(added.len(), 2 * usize::from(menu.title == "View"));
+        assert_eq!(added.len(), 3 * usize::from(menu.title == "View"));
     }
 }
 

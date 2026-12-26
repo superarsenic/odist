@@ -2,7 +2,7 @@ use super::chapter::{Chapter, ShownIn};
 use super::project::Project;
 use crate::editor::EditorView;
 use gpui::{App, Context, Entity, Window};
-use scribe_workspace::{Direction, PaneId, Panes, SplitDirection};
+use scribe_workspace::{Direction, PaneId, Panes, Resize, SplitDirection};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,9 +11,16 @@ pub enum SplitCommand {
     Next,
     Previous,
     Focus(Direction),
+    Resize(Resize),
     Equalize,
     Close,
     CloseOthers,
+}
+
+impl SplitCommand {
+    pub const fn stays_in_split(self) -> bool {
+        matches!(self, Self::Resize(_) | Self::Equalize)
+    }
 }
 
 impl Project {
@@ -65,6 +72,7 @@ impl Project {
         match command {
             SplitCommand::Split(_) => self.current().is_some() && self.panes.can_split(),
             SplitCommand::Focus(direction) => self.panes.beside(direction).is_some(),
+            SplitCommand::Resize(resize) => self.panes.can_resize(resize),
             _ => self.panes.is_divided(),
         }
     }
@@ -82,6 +90,13 @@ impl Project {
             SplitCommand::Focus(direction) => self.panes.focus(direction),
             SplitCommand::Close => self.panes.close(self.panes.active()),
             SplitCommand::CloseOthers => self.panes.close_others(),
+            SplitCommand::Resize(resize) => {
+                if self.panes.resize(resize) {
+                    self.keep_view();
+                    cx.notify();
+                }
+                false
+            }
             SplitCommand::Equalize => {
                 self.panes.equalize();
                 self.keep_view();

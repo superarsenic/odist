@@ -151,6 +151,15 @@ pub const MENUS: &[Menu] = &[
             entry("view.split.right"),
             entry("view.split.down"),
             entry("view.split.next"),
+            submenu(
+                "Split size",
+                &[
+                    entry("view.split.wider"),
+                    entry("view.split.narrower"),
+                    entry("view.split.taller"),
+                    entry("view.split.shorter"),
+                ],
+            ),
             entry("view.split.equalize"),
             entry("view.split.close"),
             entry("view.split.only"),

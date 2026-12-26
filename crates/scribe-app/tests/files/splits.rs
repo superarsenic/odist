@@ -4,7 +4,7 @@ use crate::vim::in_vim;
 use gpui::{Bounds, Modifiers, MouseButton, Pixels, TestAppContext, point, px, size};
 use scribe_app::editor::EditorView;
 use scribe_app::files::SplitCommand;
-use scribe_workspace::{PaneId, SplitDirection};
+use scribe_workspace::{PaneId, Resize, SplitDirection};
 
 impl Shelf {
     fn panes(&mut self) -> Vec<(PaneId, String, bool)> {
@@ -382,4 +382,35 @@ impl Shelf {
 fn folder_again(shelf: &mut Shelf, folder: &TestFolder) {
     shelf.leave_book(folder);
     shelf.open_book(folder);
+}
+
+#[gpui::test]
+fn the_split_in_use_changes_its_size_from_the_keyboard(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1400.0), px(900.0)));
+    shelf.feed("ione");
+    shelf.strike("escape");
+    let can_run = |shelf: &mut Shelf, resize| {
+        let command = SplitCommand::Resize(resize);
+        let project = shelf.project.clone();
+        shelf.cx.read(|cx| project.read(cx).can_run_split(command))
+    };
+    assert!(!can_run(&mut shelf, Resize::Wider));
+    shelf.strike("ctrl-alt-right");
+    assert!(can_run(&mut shelf, Resize::Wider) && !can_run(&mut shelf, Resize::Taller));
+    let [left, right] = shelf.widths();
+    for _ in 0..2 {
+        shelf.strike("ctrl-w");
+        shelf.feed(">");
+    }
+    let [narrower, wider] = shelf.widths();
+    assert!(narrower < left && wider > right, "{narrower} {wider}");
+    shelf.strike("ctrl-w");
+    shelf.feed("<");
+    let [_, less] = shelf.widths();
+    assert!(less < wider && less > right);
+    shelf.feed("x");
+    assert_eq!(shelf.block(0), "on");
+    finish(&mut shelf);
 }

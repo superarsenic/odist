@@ -93,6 +93,10 @@ pub const COMMANDS: &[Command] = commands! {
         "view.split.focusRight", "Go to the split on the right", HasSplitRight, [], "Sl";
         "view.split.focusUp", "Go to the split above", HasSplitAbove, [], "Sk";
         "view.split.focusDown", "Go to the split below", HasSplitBelow, [], "Sj";
+        "view.split.wider", "Make the split wider", HasSplitsSideBySide, [], "S>";
+        "view.split.narrower", "Make the split narrower", HasSplitsSideBySide, [], "S<";
+        "view.split.taller", "Make the split taller", HasSplitsAboveEachOther, [], "S+";
+        "view.split.shorter", "Make the split shorter", HasSplitsAboveEachOther, [], "S-";
         "view.split.equalize", "Make the splits equally large", HasSplits, [], "S=";
         "view.split.close", "Close the split", HasSplits, ["Mod+Shift+W"], "Sc";
         "view.split.only", "Close the other splits", HasSplits, [], "So";

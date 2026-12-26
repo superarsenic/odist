@@ -181,6 +181,10 @@ fn the_window_prefix_and_a_key_work_on_the_splits() {
         ("<C-w>l", "view.split.focusRight"),
         ("<C-w><C-w>", "view.split.next"),
         ("<C-w>q", "view.split.close"),
+        ("<C-w>>", "view.split.wider"),
+        ("<C-w><lt>", "view.split.narrower"),
+        ("<C-w>+", "view.split.taller"),
+        ("<C-w>-", "view.split.shorter"),
         (":vsplit<CR>", "view.split.right"),
     ] {
         assert_eq!(after(keys).commands, [command], "{keys}");

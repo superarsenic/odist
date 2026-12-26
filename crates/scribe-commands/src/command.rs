@@ -77,6 +77,8 @@ pub enum Condition {
     HasSplitRight,
     HasSplitAbove,
     HasSplitBelow,
+    HasSplitsSideBySide,
+    HasSplitsAboveEachOther,
     HasStyle,
     HasChangedStyle,
     CanHoldBox,

@@ -2,7 +2,7 @@ use crate::path;
 use proptest::prelude::*;
 use scribe_workspace::SplitDirection::{Down, Right};
 use scribe_workspace::{
-    Area, Direction, LARGEST_PANE_COUNT, PaneId, Panes, ProjectPath, SMALLEST_SHARE,
+    Area, Direction, LARGEST_PANE_COUNT, PaneId, Panes, ProjectPath, Resize, SMALLEST_SHARE,
 };
 use serde_json::json;
 
@@ -164,6 +164,35 @@ fn a_divider_moves_within_its_own_part() {
 }
 
 #[test]
+fn the_active_pane_grows_and_shrinks_on_either_side_of_its_divider() {
+    let (mut panes, [left, top, bottom]) = left_top_bottom();
+    assert!(panes.resize(Resize::Wider) && panes.resize(Resize::Taller));
+    assert!((area_of(&panes, bottom).width - 0.55).abs() < ACCURACY);
+    assert!((area_of(&panes, bottom).height - 0.55).abs() < ACCURACY);
+    panes.activate(top);
+    assert!(panes.resize(Resize::Taller));
+    assert!((area_of(&panes, top).height - 0.5).abs() < ACCURACY);
+    panes.activate(left);
+    assert!(panes.resize(Resize::Wider) && panes.resize(Resize::Wider));
+    assert!((area_of(&panes, left).width - 0.55).abs() < ACCURACY);
+    assert!(!panes.can_resize(Resize::Taller) && !panes.resize(Resize::Shorter));
+    while panes.resize(Resize::Narrower) {}
+    assert_eq!(area_of(&panes, left).width, SMALLEST_SHARE);
+    assert!(!plain().can_resize(Resize::Wider));
+}
+
+#[test]
+fn the_nearest_divider_moves_when_a_pane_changes_its_size() {
+    let mut panes = plain();
+    let first = panes.active();
+    panes.split(Right);
+    panes.split(Right);
+    assert!(panes.resize(Resize::Wider));
+    assert_eq!(area_of(&panes, first).width, 0.5);
+    assert!((area_of(&panes, panes.active()).width - 0.3).abs() < ACCURACY);
+}
+
+#[test]
 fn closing_a_chapter_closes_its_other_panes() {
     let (mut panes, [_, top, bottom]) = left_top_bottom();
     panes.show(path("two.scribe"));
@@ -311,7 +340,7 @@ fn assert_sound(panes: &Panes) {
 proptest! {
     #[test]
     fn any_steps_leave_panes_that_fill_the_window_and_come_back(
-        steps in proptest::collection::vec((0..12_u8, 0..8_usize, 0.0..1.0_f64), 0..40),
+        steps in proptest::collection::vec((0..13_u8, 0..8_usize, 0.0..1.0_f64), 0..40),
     ) {
         let mut panes = plain();
         for (kind, index, position) in steps {
@@ -329,6 +358,21 @@ proptest! {
                     let before = panes.active();
                     if panes.focus(Direction::Left) {
                         prop_assert_ne!(panes.active(), before);
+                    }
+                }
+                11 => {
+                    let all = [Resize::Wider, Resize::Narrower, Resize::Taller, Resize::Shorter];
+                    let resize = all[index % all.len()];
+                    let before = area_of(&panes, panes.active());
+                    let is_change = panes.resize(resize);
+                    let after = area_of(&panes, panes.active());
+                    prop_assert!(!is_change || panes.can_resize(resize));
+                    prop_assert_eq!(is_change, before != after);
+                    match resize {
+                        Resize::Wider => prop_assert!(after.width >= before.width),
+                        Resize::Narrower => prop_assert!(after.width <= before.width),
+                        Resize::Taller => prop_assert!(after.height >= before.height),
+                        Resize::Shorter => prop_assert!(after.height <= before.height),
                     }
                 }
                 _ => panes.equalize(),

@@ -34,7 +34,7 @@ pub use export_text::{preview_of, text_of};
 pub use file_export::{ExportStopped, FileProblem, WrittenFiles, write_files};
 pub use languages::{KnownLanguage, known_languages, language_name};
 pub use panes::{
-    Area, Direction, Divider, LARGEST_PANE_COUNT, Pane, PaneId, Panes, SMALLEST_SHARE,
+    Area, Direction, Divider, LARGEST_PANE_COUNT, Pane, PaneId, Panes, Resize, SMALLEST_SHARE,
     SplitDirection,
 };
 pub use pdf_export::{PRINTED_PALETTE, PdfExport, PdfExportError, PdfLook, WrittenPdf, export_pdf};

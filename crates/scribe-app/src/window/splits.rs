@@ -121,7 +121,7 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if command != SplitCommand::Equalize {
+        if !command.stays_in_split() {
             self.leave_split(window, cx);
         }
         let project = self.project().clone();

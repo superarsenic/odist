@@ -3,7 +3,7 @@ use super::size_picker::SizeFor;
 use crate::files::SplitCommand;
 use scribe_commands::Contents;
 use scribe_core::edit::Side;
-use scribe_workspace::{Direction, ExportScope, SplitDirection, Switch};
+use scribe_workspace::{Direction, ExportScope, Resize, SplitDirection, Switch};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TablePlace {
@@ -75,7 +75,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 110] = [
+const COMMANDS: [(&str, WindowCommand); 114] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -142,6 +142,22 @@ const COMMANDS: [(&str, WindowCommand); 110] = [
     (
         "view.split.focusDown",
         WindowCommand::Splits(SplitCommand::Focus(Direction::Down)),
+    ),
+    (
+        "view.split.wider",
+        WindowCommand::Splits(SplitCommand::Resize(Resize::Wider)),
+    ),
+    (
+        "view.split.narrower",
+        WindowCommand::Splits(SplitCommand::Resize(Resize::Narrower)),
+    ),
+    (
+        "view.split.taller",
+        WindowCommand::Splits(SplitCommand::Resize(Resize::Taller)),
+    ),
+    (
+        "view.split.shorter",
+        WindowCommand::Splits(SplitCommand::Resize(Resize::Shorter)),
     ),
     (
         "view.split.equalize",

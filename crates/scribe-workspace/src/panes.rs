@@ -5,6 +5,7 @@ pub const LARGEST_PANE_COUNT: usize = 8;
 pub const SMALLEST_SHARE: f64 = 0.12;
 
 const EVEN_SHARE: f64 = 0.5;
+const RESIZE_STEP: f64 = 0.05;
 const TOUCHING: f64 = 1e-6;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -22,6 +23,30 @@ pub enum Direction {
     Right,
     Up,
     Down,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Resize {
+    Wider,
+    Narrower,
+    Taller,
+    Shorter,
+}
+
+impl Resize {
+    const fn along(self) -> SplitDirection {
+        match self {
+            Self::Wider | Self::Narrower => SplitDirection::Right,
+            Self::Taller | Self::Shorter => SplitDirection::Down,
+        }
+    }
+
+    const fn step(self) -> f64 {
+        match self {
+            Self::Wider | Self::Taller => RESIZE_STEP,
+            Self::Narrower | Self::Shorter => -RESIZE_STEP,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -87,6 +112,24 @@ impl Area {
         width: 1.0,
         height: 1.0,
     };
+
+    fn extent(&self, along: SplitDirection) -> (f64, f64) {
+        match along {
+            SplitDirection::Right => (self.x, self.width),
+            SplitDirection::Down => (self.y, self.height),
+        }
+    }
+
+    fn contains(&self, inner: &Self) -> bool {
+        [SplitDirection::Right, SplitDirection::Down]
+            .into_iter()
+            .all(|along| {
+                let (start, length) = self.extent(along);
+                let (inner_start, inner_length) = inner.extent(along);
+                inner_start >= start - TOUCHING
+                    && inner_start + inner_length <= start + length + TOUCHING
+            })
+    }
 
     fn divided(self, direction: SplitDirection, share: f64) -> [Self; 2] {
         match direction {
@@ -462,14 +505,44 @@ impl Panes {
         self.root.balance();
     }
 
+    pub fn can_resize(&self, resize: Resize) -> bool {
+        self.divider_beside_active(resize.along()).is_some()
+    }
+
+    pub fn resize(&mut self, resize: Resize) -> bool {
+        let Some((divider, position)) = self.divider_beside_active(resize.along()) else {
+            return false;
+        };
+        let active = self.all().into_iter().find(|pane| pane.is_active);
+        let is_before = active.is_some_and(|pane| match resize.along() {
+            SplitDirection::Right => pane.area.x < position - TOUCHING,
+            SplitDirection::Down => pane.area.y < position - TOUCHING,
+        });
+        let step = if is_before {
+            resize.step()
+        } else {
+            -resize.step()
+        };
+        self.move_divider(divider, position + step)
+    }
+
+    fn divider_beside_active(&self, along: SplitDirection) -> Option<(usize, f64)> {
+        let panes = self.all();
+        let active = panes.iter().find(|pane| pane.is_active)?.area;
+        let dividers = self.dividers().into_iter().enumerate();
+        let mut around = dividers
+            .filter(|(_, divider)| divider.direction == along && divider.area.contains(&active));
+        around.next_back().map(|(index, divider)| {
+            let (start, length) = divider.area.extent(along);
+            (index, start + length * divider.share)
+        })
+    }
+
     pub fn move_divider(&mut self, divider: usize, position: f64) -> bool {
         let Some(place) = self.dividers().get(divider).copied() else {
             return false;
         };
-        let (start, length) = match place.direction {
-            SplitDirection::Right => (place.area.x, place.area.width),
-            SplitDirection::Down => (place.area.y, place.area.height),
-        };
+        let (start, length) = place.area.extent(place.direction);
         let share = (position - start) / length;
         if !share.is_finite() {
             return false;
