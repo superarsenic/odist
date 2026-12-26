@@ -20,8 +20,6 @@ use std::collections::BTreeSet;
 use std::ops::Range;
 use std::path::PathBuf;
 
-const NARROWEST: f32 = 240.0;
-const ROOM_FOR_TEXT: f32 = 400.0;
 const CHAPTER_ROW: f32 = 30.0;
 const HEADING_ROW: f32 = 26.0;
 const EDGE: f32 = 14.0;
@@ -30,6 +28,8 @@ const ICON: f32 = 15.0;
 const CURRENT_MARK: f32 = 2.0;
 const UNSAVED_MARK: f32 = 7.0;
 const NEW_CHAPTER: &str = "workspace.newChapter";
+const PREFERENCES: &str = "app.preferences";
+const PREFERENCES_LABEL: &str = "Preferences";
 const SWITCH_PROJECT: &str = "workspace.switchProject";
 const DELETE_CHAPTER: &str = "workspace.deleteChapter";
 const ROW_GROUP: &str = "chapter-row";
@@ -165,16 +165,6 @@ impl Sidebar {
 
     pub const fn is_shown(&self) -> bool {
         self.shows_chapters || self.shows_outline
-    }
-
-    pub fn width(&self, window_width: f32, settings_width: Option<f32>, usual: f32) -> f32 {
-        if !self.is_shown() {
-            return 0.0;
-        }
-        settings_width.map_or(usual, |settings| {
-            let beside = window_width - settings - ROOM_FOR_TEXT;
-            beside.min(settings).max(NARROWEST)
-        })
     }
 
     pub const fn has_target(&self) -> bool {
@@ -843,6 +833,38 @@ impl MainWindow {
         vec![heading.into_any_element(), list.into_any_element()]
     }
 
+    fn preferences_button(cx: &mut Context<Self>) -> AnyElement {
+        let theme = Theme::of(cx);
+        let hint = described(title_of(PREFERENCES), PREFERENCES, cx);
+        let button = frame(
+            "preferences",
+            PREFERENCES_LABEL.into(),
+            Some(hint),
+            true,
+            false,
+            cx,
+        )
+        .tab_index(0)
+        .m(px(6.0))
+        .px(px(8.0))
+        .gap(px(8.0))
+        .justify_start()
+        .border_1()
+        .border_color(theme.border.opacity(0.0))
+        .focus(|style| style.border_color(theme.accent))
+        .child(icon("gear", ICON, theme.muted))
+        .child(PREFERENCES_LABEL)
+        .on_click(cx.listener(|main, _, window, cx| {
+            main.run_in_window(WindowCommand::ShowPreferences, window, cx);
+        }));
+        div()
+            .flex_none()
+            .border_t_1()
+            .border_color(theme.border)
+            .child(button)
+            .into_any_element()
+    }
+
     pub(super) fn sidebar(&self, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         if !self.side.is_shown() || self.is_start_shown(cx) {
             return None;
@@ -859,6 +881,7 @@ impl MainWindow {
         if self.side.shows_outline {
             parts.extend(self.outline_part(cx));
         }
+        parts.push(Self::preferences_button(cx));
         let panel = div()
             .id("sidebar")
             .debug_selector(|| "sidebar".into())
@@ -883,22 +906,6 @@ impl MainWindow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui::TestAppContext;
-
-    #[gpui::test]
-    fn the_sidebar_is_as_wide_as_the_settings_unless_the_text_needs_the_room(
-        cx: &mut TestAppContext,
-    ) {
-        cx.update(|cx| {
-            let mut side = Sidebar::new(cx);
-            assert_eq!(side.width(1400.0, None, 380.0), 0.0);
-            side.shows_outline = true;
-            assert_eq!(side.width(800.0, None, 380.0), 380.0);
-            assert_eq!(side.width(1400.0, Some(380.0), 380.0), 380.0);
-            assert_eq!(side.width(1100.0, Some(380.0), 380.0), 320.0);
-            assert_eq!(side.width(800.0, Some(380.0), 380.0), NARROWEST);
-        });
-    }
 
     #[test]
     fn keys_step_through_rows_and_stop_at_the_ends() {

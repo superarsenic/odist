@@ -1,7 +1,8 @@
 use crate::computer_settings::Computer;
 use scribe_commands::{Command, EDITOR_OPTIONS, MENUS, Menu, MenuItem};
 use scribe_workspace::{
-    LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
+    LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch, USUAL_PANEL_WIDTH, WIDEST_PANEL,
+    larger_zoom, smaller_zoom,
 };
 use std::collections::BTreeSet;
 
@@ -118,6 +119,31 @@ fn zoom_stays_within_its_limits() {
         window.set_zoom(wanted);
         assert_eq!(window.zoom(), expected, "{wanted}");
     }
+}
+
+#[test]
+fn the_width_of_each_panel_is_kept_within_its_limits() {
+    let computer = Computer::new();
+    let window = computer.window();
+    for panel in [SidePanel::Chapters, SidePanel::Settings] {
+        assert_eq!(window.panel_width(panel), USUAL_PANEL_WIDTH);
+        assert!(!window.has_own_panel_width(panel));
+        for (wanted, expected) in [
+            (0.0, panel.narrowest()),
+            (9999.0, WIDEST_PANEL),
+            (f32::NAN, USUAL_PANEL_WIDTH),
+            (450.4, 450.0),
+        ] {
+            window.set_panel_width(panel, wanted);
+            assert_eq!(window.panel_width(panel), expected, "{wanted}");
+        }
+    }
+    window.reset_panel_width(SidePanel::Settings);
+    window.close().unwrap();
+    let window = computer.window();
+    assert_eq!(window.panel_width(SidePanel::Chapters), 450.0);
+    assert!(window.has_own_panel_width(SidePanel::Chapters));
+    assert_eq!(window.panel_width(SidePanel::Settings), USUAL_PANEL_WIDTH);
 }
 
 #[test]

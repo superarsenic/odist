@@ -24,6 +24,7 @@ mod own_styles;
 mod page_form;
 mod palette;
 mod palette_entries;
+mod panel_widths;
 mod paragraph_fields;
 mod preferences_dialog;
 mod quiet;
@@ -46,6 +47,7 @@ mod text_form;
 mod text_tip;
 mod toolbar;
 mod vim;
+mod window_title;
 mod word_count;
 
 use crate::commands::bindings_in;

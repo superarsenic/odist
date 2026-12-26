@@ -140,6 +140,17 @@ pub const MENUS: &[Menu] = &[
             switch("view.pageSetup.toggle").named("Settings panel"),
             switch("view.panelFollowsCursor.toggle"),
             switch("view.tableSettings.automatic").named("Table settings inside tables"),
+            submenu(
+                "Panel widths",
+                &[
+                    entry("view.sidebar.wider"),
+                    entry("view.sidebar.narrower"),
+                    entry("view.pageSetup.wider"),
+                    entry("view.pageSetup.narrower"),
+                    Separator,
+                    entry("view.panels.resetWidths"),
+                ],
+            ),
             Separator,
             switch("view.lineNumbers.toggle").named("Line numbers"),
             switch("view.paragraphBars.toggle").named("Paragraph bars"),

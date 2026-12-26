@@ -5,6 +5,9 @@ use serde_json::{Value, json};
 pub const SMALLEST_ZOOM: f64 = 0.25;
 pub const LARGEST_ZOOM: f64 = 4.0;
 
+pub const USUAL_PANEL_WIDTH: f32 = 380.0;
+pub const WIDEST_PANEL: f32 = 640.0;
+
 const USUAL_ZOOM: f64 = 1.0;
 const ZOOM_STEPS: [f64; 16] = [
     SMALLEST_ZOOM,
@@ -28,8 +31,39 @@ const ON_A_STEP: f64 = 0.005;
 const ZOOM: &str = "editor/zoom";
 const LIGHT_OR_DARK: &str = "interface/colorScheme";
 const PALETTE: &str = "interface/palette";
+const CHAPTERS_WIDTH: &str = "interface/sidebarWidth";
+const SETTINGS_WIDTH: &str = "interface/settingsWidth";
 const AUTHOR_NAME: &str = "author/name";
 const AUTHOR_ID: &str = "author/agentId";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SidePanel {
+    Chapters,
+    Settings,
+}
+
+impl SidePanel {
+    const fn key(self) -> &'static str {
+        match self {
+            Self::Chapters => CHAPTERS_WIDTH,
+            Self::Settings => SETTINGS_WIDTH,
+        }
+    }
+
+    pub const fn narrowest(self) -> f32 {
+        match self {
+            Self::Chapters => 240.0,
+            Self::Settings => 350.0,
+        }
+    }
+
+    pub fn within_limits(self, width: f32) -> f32 {
+        if width.is_nan() {
+            return USUAL_PANEL_WIDTH;
+        }
+        width.clamp(self.narrowest(), WIDEST_PANEL)
+    }
+}
 
 pub fn larger_zoom(zoom: f64) -> f64 {
     let mut steps = ZOOM_STEPS.into_iter();
@@ -243,6 +277,26 @@ impl ComputerSettings {
 
     pub fn set_zoom(&self, zoom: f64) {
         self.set(ZOOM, zoom.clamp(SMALLEST_ZOOM, LARGEST_ZOOM).into());
+    }
+
+    pub fn panel_width(&self, panel: SidePanel) -> f32 {
+        let kept = self.get(panel.key()).as_ref().and_then(Value::as_f64);
+        #[expect(clippy::cast_possible_truncation, reason = "a width on the screen")]
+        let width = kept.map_or(USUAL_PANEL_WIDTH, |kept| kept as f32);
+        panel.within_limits(width)
+    }
+
+    pub fn set_panel_width(&self, panel: SidePanel, width: f32) {
+        let width = panel.within_limits(width).round();
+        self.set(panel.key(), f64::from(width).into());
+    }
+
+    pub fn reset_panel_width(&self, panel: SidePanel) {
+        self.remove(panel.key());
+    }
+
+    pub fn has_own_panel_width(&self, panel: SidePanel) -> bool {
+        self.panel_width(panel) != USUAL_PANEL_WIDTH
     }
 
     pub fn author_name(&self) -> String {

@@ -1,5 +1,4 @@
 use super::main_window::MainWindow;
-use super::settings_panel;
 use super::toolbar::{described, icon};
 use crate::editor::{EditorView, Notice, ZoomStep};
 use crate::files::SplitCommand;
@@ -12,7 +11,7 @@ use gpui::{
     Subscription, Window, canvas, div, px, relative,
 };
 use gpui_component::tooltip::Tooltip;
-use scribe_workspace::{Divider, PaneId, SplitDirection};
+use scribe_workspace::{Divider, PaneId, SidePanel, SplitDirection};
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -130,11 +129,8 @@ impl MainWindow {
 
     pub(super) fn splits(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = Theme::of(cx);
-        let left = self.side_width(window);
-        let right = self
-            .settings
-            .as_ref()
-            .map_or(0.0, |_| settings_panel::WIDTH);
+        let left = self.panel_width(SidePanel::Chapters, window, cx);
+        let right = self.panel_width(SidePanel::Settings, window, cx);
         let width = f32::from(window.viewport_size().width) - left - right;
         let project = self.project().read(cx);
         let dividers = project.panes().dividers();

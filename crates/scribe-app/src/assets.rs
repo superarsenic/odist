@@ -10,7 +10,7 @@ macro_rules! icons {
     };
 }
 
-const FILES: [(&str, &[u8]); 41] = icons![
+const FILES: [(&str, &[u8]); 42] = icons![
     "align-center",
     "align-end",
     "align-justify",
@@ -23,6 +23,7 @@ const FILES: [(&str, &[u8]); 41] = icons![
     "file",
     "fit-width",
     "folder",
+    "gear",
     "image",
     "indent",
     "list-bullet",
@@ -65,5 +66,20 @@ impl AssetSource for Assets {
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
         let inside = FILES.iter().filter(|(name, _)| name.starts_with(path));
         Ok(inside.map(|(name, _)| (*name).into()).collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_icon_in_the_folder_can_be_loaded() {
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icons");
+        for file in std::fs::read_dir(folder).unwrap() {
+            let name = file.unwrap().file_name().into_string().unwrap();
+            let path = format!("icons/{name}");
+            assert!(Assets.load(&path).unwrap().is_some(), "{path}");
+        }
     }
 }

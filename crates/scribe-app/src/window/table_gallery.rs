@@ -325,7 +325,7 @@ impl TableGallery {
             .aria_label(label.clone())
             .aria_selected(is_chosen)
             .track_focus(&preview.focus.clone().tab_stop(is_chosen))
-            .flex_none()
+            .min_w_0()
             .w(px(PREVIEW_WIDTH))
             .h(px(PREVIEW_HEIGHT))
             .map(|preview| {

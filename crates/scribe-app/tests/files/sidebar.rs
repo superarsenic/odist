@@ -1,6 +1,6 @@
 use crate::menus::finish;
 use crate::shelf::{Shelf, TestFolder, text_in};
-use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext, px, size};
+use gpui::{Modifiers, MouseButton, MouseDownEvent, MouseUpEvent, TestAppContext, point, px, size};
 use scribe_core::edit::heading_title;
 
 fn in_a_project(folder: &TestFolder, chapters: &[&str], cx: &mut TestAppContext) -> Shelf {
@@ -368,4 +368,101 @@ fn a_chapter_whose_newest_text_cannot_be_saved_is_not_deleted(cx: &mut TestAppCo
     assert!(thrown_away(&shelf).is_empty());
     assert!(shelf.written().contains('x'));
     shelf.repair_disk();
+}
+
+fn width_of(shelf: &mut Shelf, name: &'static str) -> f32 {
+    shelf.area(name).unwrap().size.width.into()
+}
+
+fn pull(shelf: &mut Shelf, grip: &'static str, by: f32) {
+    let from = shelf.area(grip).unwrap().center();
+    shelf.drag(from, point(px(by), px(0.0)));
+}
+
+fn covered(shelf: &mut Shelf) -> (f32, f32) {
+    shelf.cx.run_until_parked();
+    shelf.cx.read(|cx| {
+        let chapter = shelf.project.read(cx).current().unwrap().read(cx);
+        let covered = chapter.view().read(cx).covered();
+        (covered.left, covered.right)
+    })
+}
+
+#[gpui::test]
+fn the_edges_of_both_panels_can_be_dragged(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc"], cx);
+    shelf.cx.simulate_resize(size(px(1800.0), px(900.0)));
+    assert!(!shelf.has("sidebar-grip") && !shelf.has("settings-grip"));
+    shelf.strike("ctrl-shift-f ctrl-alt-shift-l");
+    pull(&mut shelf, "sidebar-grip", 60.0);
+    pull(&mut shelf, "settings-grip", -100.0);
+    assert_eq!(width_of(&mut shelf, "sidebar"), 440.0);
+    assert_eq!(width_of(&mut shelf, "settings"), 480.0);
+    assert_eq!(covered(&mut shelf), (440.0, 480.0));
+    pull(&mut shelf, "sidebar-grip", -900.0);
+    assert_eq!(width_of(&mut shelf, "sidebar"), 240.0);
+    shelf.strike("ctrl-shift-f ctrl-shift-f");
+    assert_eq!(width_of(&mut shelf, "sidebar"), 240.0);
+    let grip = shelf.area("settings-grip").unwrap().center();
+    shelf.cx.simulate_event(MouseDownEvent {
+        position: grip,
+        button: MouseButton::Left,
+        modifiers: Modifiers::none(),
+        click_count: 2,
+        first_mouse: false,
+    });
+    assert_eq!(width_of(&mut shelf, "settings"), 380.0);
+    assert_eq!(width_of(&mut shelf, "sidebar"), 240.0);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_panels_change_their_width_by_command(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc"], cx);
+    shelf.cx.simulate_resize(size(px(1800.0), px(900.0)));
+    shelf.strike("ctrl-shift-f ctrl-alt-shift-l");
+    shelf.command("view.sidebar.wider");
+    shelf.command("view.sidebar.wider");
+    shelf.command("view.pageSetup.narrower");
+    assert_eq!(width_of(&mut shelf, "sidebar"), 420.0);
+    assert_eq!(width_of(&mut shelf, "settings"), 360.0);
+    assert_eq!(covered(&mut shelf), (420.0, 360.0));
+    shelf.command("view.panels.resetWidths");
+    assert_eq!(width_of(&mut shelf, "sidebar"), 380.0);
+    assert_eq!(width_of(&mut shelf, "settings"), 380.0);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_preferences_stand_at_the_bottom_of_the_sidebar(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc"], cx);
+    shelf.strike("ctrl-shift-f");
+    let side = shelf.area("sidebar").unwrap();
+    let button = shelf.area("tool-preferences").unwrap();
+    assert!(side.bottom() - button.bottom() < px(10.0));
+    assert!(shelf.area("chapters").unwrap().bottom() <= button.top());
+    shelf.point_and_click("tool-preferences");
+    assert!(shelf.has("preferences-dialog"));
+    shelf.strike("escape");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_title_stands_in_the_middle_of_the_window(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc"], cx);
+    for width in [1000.0, 1600.0] {
+        shelf.cx.simulate_resize(size(px(width), px(900.0)));
+        let title = shelf.area("window-title").unwrap();
+        assert!((f32::from(title.center().x) - width / 2.0).abs() < 1.0);
+        assert!(title.left() > shelf.area("menu-Tools").unwrap().right());
+    }
+    shelf.cx.simulate_resize(size(px(640.0), px(900.0)));
+    let title = shelf.area("window-title").unwrap();
+    assert!(title.left() >= shelf.area("menu-Tools").unwrap().right());
+    assert!(title.right() <= shelf.area("commands").unwrap().left());
+    finish(&mut shelf);
 }

@@ -54,6 +54,27 @@ fn open(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
 }
 
 #[gpui::test]
+fn all_ready_made_styles_fit_into_the_narrowest_panel(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = open(&folder, cx);
+    for _ in 0..2 {
+        shelf.command("view.pageSetup.narrower");
+    }
+    let form = shelf.area("settings-form").unwrap();
+    for name in [
+        "table-style-Purple header",
+        "table-style-Purple stripes",
+        "table-style-Purple lines",
+        "table-style-Purple grid",
+    ] {
+        let preview = shelf.area(name).unwrap();
+        assert!(preview.right() <= form.right() - px(14.0), "{name}");
+        assert!(preview.size.width > px(40.0));
+    }
+    finish(&mut shelf);
+}
+
+#[gpui::test]
 fn a_ready_made_style_is_chosen_with_the_arrows(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = open(&folder, cx);

@@ -9,6 +9,7 @@ use super::label_field::{LabelEvent, LabelField};
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
+use super::panel_widths::{Pulled, SIDE_PANELS};
 use super::preferences_dialog::{PreferencesDialog, PreferencesEvent};
 use super::quiet::Quiet;
 use super::search::Search;
@@ -23,6 +24,7 @@ use super::styles_dialog::{StylesClosed, StylesDialog};
 use super::text_tip::TextTip;
 use super::toolbar::Toolbar;
 use super::vim::Vim;
+use super::window_title::centred_title;
 use super::word_count::WordCount;
 use crate::commands::Run;
 use crate::editor::{
@@ -47,7 +49,8 @@ use scribe_core::edit::ChapterDetails;
 use scribe_core::style::ParagraphChanges;
 use scribe_core::{NotePlace, PageSetup, Position, StyleRef};
 use scribe_workspace::{
-    ExportPlan, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
+    ExportPlan, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch, larger_zoom,
+    smaller_zoom,
 };
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -113,6 +116,7 @@ pub struct MainWindow {
     pub(super) quiet: Option<Quiet>,
     pub(super) export_plan: ExportPlan,
     pub(super) side: Sidebar,
+    pub(super) pulled_panel: Option<Pulled>,
     pub(super) vim: Vim,
     pub(super) search: Search,
     pub(super) carried: CarriedPictures,
@@ -151,7 +155,7 @@ impl MainWindow {
             }),
             cx.observe_window_bounds(window, |main, window, cx| {
                 main.quiet_follows_window(window, cx);
-                if main.side.is_shown() {
+                if main.side.is_shown() || main.settings.is_some() {
                     main.cover_view(window, cx);
                 }
             }),
@@ -187,6 +191,7 @@ impl MainWindow {
             quiet: None,
             export_plan: ExportPlan::default(),
             side,
+            pulled_panel: None,
             vim: Vim::default(),
             search: Search::default(),
             carried: CarriedPictures::default(),
@@ -366,6 +371,7 @@ impl MainWindow {
             ProjectEvent::SettingsReady | ProjectEvent::SettingsChanged => {
                 self.wear_settings(cx);
                 self.wear_zoom(window, cx);
+                self.cover_view(window, cx);
             }
             ProjectEvent::Finished => {
                 self.is_finished = true;
@@ -874,6 +880,10 @@ impl MainWindow {
             WindowCommand::SwitchQuiet => self.switch_quiet(window, cx),
             WindowCommand::Splits(command) => self.run_split(command, window, cx),
             WindowCommand::MoveSection(side) => self.move_section(side, window, cx),
+            WindowCommand::StepPanel(panel, step) => self.step_panel(panel, step, window, cx),
+            WindowCommand::ResetPanelWidths => {
+                self.reset_panels(&SIDE_PANELS, window, cx);
+            }
             WindowCommand::ShowDetails => self.show_details(window, cx),
             WindowCommand::ShowLanguages => self.offer_languages(window, cx),
             WindowCommand::ShowPreferences => self.show_preferences(window, cx),
@@ -971,6 +981,12 @@ impl MainWindow {
             (WindowCommand::ResetPageSetup, _) => {
                 can_change_pages && *project.page_setup() != PageSetup::default()
             }
+            (WindowCommand::StepPanel(panel, step), _) => self.can_step_panel(panel, step, cx),
+            (WindowCommand::ResetPanelWidths, _) => project.settings().is_some_and(|kept| {
+                SIDE_PANELS
+                    .into_iter()
+                    .any(|panel| kept.has_own_panel_width(panel))
+            }),
             (WindowCommand::MoveSection(side), _) => self.can_move_section(side, cx),
             (WindowCommand::Splits(command), _) => {
                 !self.is_start_shown(cx) && project.can_run_split(command)
@@ -1354,7 +1370,7 @@ impl Render for MainWindow {
                 main.may_close(window, cx);
             }))
             .children(menus)
-            .child(div().flex_1().min_w_0().truncate().child(self.title(cx)))
+            .child(centred_title(self.title(cx)))
             .child(commands);
         let dialog = self.dialog.as_ref().map(|dialog| match &dialog.question {
             Question::Problem(dialog) => shaded(dialog.clone()).into_any_element(),
@@ -1367,7 +1383,7 @@ impl Render for MainWindow {
             Question::Size(picker) => picker.clone().into_any_element(),
             Question::Label(label) => label.clone().into_any_element(),
         });
-        let side_width = self.side_width(window);
+        let side_width = self.panel_width(SidePanel::Chapters, window, cx);
         let messages = div()
             .absolute()
             .bottom(px(16.0))
@@ -1390,7 +1406,8 @@ impl Render for MainWindow {
             .child(self.content(window, cx))
             .child(messages)
             .children(self.sidebar(side_width, cx))
-            .children(self.settings_panel(cx))
+            .children(self.settings_panel(window, cx))
+            .children(self.panel_grips(window, cx))
             .children(find_bar)
             .children(self.key_hints(window, cx));
         div()

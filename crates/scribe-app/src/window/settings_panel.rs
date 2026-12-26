@@ -15,13 +15,12 @@ use gpui::{
 };
 use gpui_component::scroll::ScrollableElement;
 use scribe_commands::SettingsTab;
-use scribe_workspace::Switch;
+use scribe_workspace::{SidePanel, Switch};
 
 actions!(settings_panel, [Leave]);
 
 const CONTEXT: &str = "ScribeSettings";
 const RAIL: f32 = 40.0;
-pub const WIDTH: f32 = 340.0 + RAIL;
 const BUTTON: f32 = 30.0;
 const ICON: f32 = 18.0;
 const TABS: [SettingsTab; 3] = [SettingsTab::Page, SettingsTab::Text, SettingsTab::Table];
@@ -315,19 +314,13 @@ impl MainWindow {
             Covered::default()
         } else {
             Covered {
-                left: self.side_width(window),
-                right: if self.settings.is_some() { WIDTH } else { 0.0 },
+                left: self.panel_width(SidePanel::Chapters, window, cx),
+                right: self.panel_width(SidePanel::Settings, window, cx),
             }
         };
         for view in self.views_on_screen() {
             view.update(cx, |view, cx| view.cover(covered, window, cx));
         }
-    }
-
-    pub(super) fn side_width(&self, window: &Window) -> f32 {
-        let settings = self.settings.as_ref().map(|_| WIDTH);
-        let room = f32::from(window.viewport_size().width);
-        self.side.width(room, settings, WIDTH)
     }
 
     fn more_settings(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -420,7 +413,11 @@ impl MainWindow {
             .into_any_element()
     }
 
-    pub(super) fn settings_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn settings_panel(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let panel = self.settings.as_ref()?;
         if self.is_start_shown(cx) {
             return None;
@@ -487,7 +484,7 @@ impl MainWindow {
             .top_0()
             .right_0()
             .h_full()
-            .w(px(WIDTH))
+            .w(px(self.panel_width(SidePanel::Settings, window, cx)))
             .flex()
             .border_l_1()
             .border_color(theme.border)

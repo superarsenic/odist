@@ -65,7 +65,7 @@ impl Shelf {
         })
     }
 
-    fn drag(&mut self, from: gpui::Point<Pixels>, by: gpui::Point<Pixels>) {
+    pub fn drag(&mut self, from: gpui::Point<Pixels>, by: gpui::Point<Pixels>) {
         let none = Modifiers::none();
         self.cx.simulate_mouse_down(from, MouseButton::Left, none);
         self.cx.run_until_parked();

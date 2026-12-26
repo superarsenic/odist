@@ -1,9 +1,10 @@
+use super::panel_widths::PanelStep;
 use super::search::SearchCommand;
 use super::size_picker::SizeFor;
 use crate::files::SplitCommand;
 use scribe_commands::Contents;
 use scribe_core::edit::Side;
-use scribe_workspace::{Direction, ExportScope, Resize, SplitDirection, Switch};
+use scribe_workspace::{Direction, ExportScope, Resize, SidePanel, SplitDirection, Switch};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TablePlace {
@@ -57,6 +58,8 @@ pub enum WindowCommand {
     SwitchOutline,
     SwitchQuiet,
     GoToOutline,
+    StepPanel(SidePanel, PanelStep),
+    ResetPanelWidths,
     EditStyles,
     EditBoxStyles,
     AskForSize(SizeFor),
@@ -75,7 +78,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 114] = [
+const COMMANDS: [(&str, WindowCommand); 119] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -187,6 +190,23 @@ const COMMANDS: [(&str, WindowCommand); 114] = [
     ("document.checkpoint", WindowCommand::SaveNow),
     ("document.saveCopy", WindowCommand::SaveCopy),
     ("view.sidebar.toggle", WindowCommand::SwitchChapters),
+    (
+        "view.sidebar.wider",
+        WindowCommand::StepPanel(SidePanel::Chapters, PanelStep::Wider),
+    ),
+    (
+        "view.sidebar.narrower",
+        WindowCommand::StepPanel(SidePanel::Chapters, PanelStep::Narrower),
+    ),
+    (
+        "view.pageSetup.wider",
+        WindowCommand::StepPanel(SidePanel::Settings, PanelStep::Wider),
+    ),
+    (
+        "view.pageSetup.narrower",
+        WindowCommand::StepPanel(SidePanel::Settings, PanelStep::Narrower),
+    ),
+    ("view.panels.resetWidths", WindowCommand::ResetPanelWidths),
     ("view.outline.toggle", WindowCommand::SwitchOutline),
     ("view.outline.focus", WindowCommand::GoToOutline),
     ("view.theme.toggle", WindowCommand::SwitchTheme),

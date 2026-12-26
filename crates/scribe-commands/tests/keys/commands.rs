@@ -17,7 +17,7 @@ const SHARED_SHORTCUTS: [(&str, &str, &str); 3] = [
     ),
 ];
 const WITHOUT_LEADER_KEY_IN_CPP: usize = 76;
-const ADDED_TO_THE_CPP_LIST: [(&str, &str); 14] = [
+const ADDED_TO_THE_CPP_LIST: [(&str, &str); 19] = [
     ("editor.style.reset", "Reset the style to its defaults"),
     (
         "view.footnotesOnPages.toggle",
@@ -32,6 +32,20 @@ const ADDED_TO_THE_CPP_LIST: [(&str, &str); 14] = [
     ("view.palette.solarized", "Colour scheme: Solarized"),
     ("view.palette.gruvbox", "Colour scheme: Gruvbox"),
     ("view.palette.rosepine", "Colour scheme: Rosé Pine"),
+    ("view.sidebar.wider", "Make the chapters sidebar wider"),
+    (
+        "view.sidebar.narrower",
+        "Make the chapters sidebar narrower",
+    ),
+    ("view.pageSetup.wider", "Make the settings panel wider"),
+    (
+        "view.pageSetup.narrower",
+        "Make the settings panel narrower",
+    ),
+    (
+        "view.panels.resetWidths",
+        "Reset the widths of the sidebar and the settings panel",
+    ),
     ("view.split.wider", "Make the split wider"),
     ("view.split.narrower", "Make the split narrower"),
     ("view.split.taller", "Make the split taller"),

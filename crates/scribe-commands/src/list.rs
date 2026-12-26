@@ -59,6 +59,11 @@ pub const COMMANDS: &[Command] = commands! {
         "view.sidebar.toggle", "Show or hide the chapters sidebar", Always, ["Mod+Shift+F"], "cs";
         "view.pageSetup.toggle", "Show or hide the settings panel (page setup, text, table)", Always, ["Mod+Alt+Shift+L"], "vs";
         "view.pageSetup.reset", "Reset the page setup to its defaults", HasChangedPageSetup, [], "vR";
+        "view.sidebar.wider", "Make the chapters sidebar wider", HasSidebar, [], "v>";
+        "view.sidebar.narrower", "Make the chapters sidebar narrower", HasSidebar, [], "v<";
+        "view.pageSetup.wider", "Make the settings panel wider", HasSettingsPanel, [], "v}";
+        "view.pageSetup.narrower", "Make the settings panel narrower", HasSettingsPanel, [], "v{";
+        "view.panels.resetWidths", "Reset the widths of the sidebar and the settings panel", HasOwnPanelWidths, [], "vW";
         "view.menuBar.toggle", "Show or hide the menu bar", ShowsBars, ["Mod+Shift+M"], "vm";
         "view.statusBar.toggle", "Show or hide the status bar", ShowsBars, ["Mod+Shift+B"], "vb";
         "view.systemTitleBar.toggle", "Use the system title bar", Always, [], "vT";
