@@ -55,7 +55,7 @@ use scribe_workspace::{
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
-pub const NAME: &str = "scribe";
+pub const NAME: &str = "Sanat";
 pub const KEYS: &str = "MainWindow";
 const ROOM_FOR_KEYS_IN_THE_BAR: f32 = 800.0;
 const TEXT_FIELD: &str = "Input";

@@ -22,7 +22,7 @@ pub use sample_table::{Place, SampleTable, SampleTarget};
 pub use table_drawing::table_drawing;
 pub use words::{LAST_SENTENCE, sample_chapter};
 
-const TITLE: &str = "scribe trial – nothing is saved";
+const TITLE: &str = "Sanat trial – nothing is saved";
 const WINDOW_WIDTH: f32 = 1120.0;
 const WINDOW_HEIGHT: f32 = 760.0;
 const SIDE_WIDTH: f32 = 320.0;

@@ -96,7 +96,7 @@ impl Licences {
     }
 
     pub fn to_text(&self) -> String {
-        let mut out = "scribe contains the work of others. This file names it and holds \
+        let mut out = "Sanat contains the work of others. This file names it and holds \
                        the licence texts.\n\n"
             .to_owned();
         for (part, texts) in &self.parts {

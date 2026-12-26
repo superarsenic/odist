@@ -162,7 +162,7 @@ fn every_option_takes_one_line(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn preferences_open_over_the_welcome_screen_and_change_it(cx: &mut TestAppContext) {
-    const AT_START: &str = "Show this when scribe starts";
+    const AT_START: &str = "Show this when Sanat starts";
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.cx.simulate_resize(size(px(1300.0), px(850.0)));

@@ -12,11 +12,11 @@ pub enum StoreError {
     AlreadyExists,
     #[error("the file is open in another window or program")]
     InUse,
-    #[error("this is not a scribe document")]
+    #[error("this is not a Sanat document")]
     NotAScribeFile,
     #[error("the file has the older format {0} and must be imported")]
     OlderFormat(u32),
-    #[error("the file was made by a newer version of scribe (format {0})")]
+    #[error("the file was made by a newer version of Sanat (format {0})")]
     NewerFormat(u32),
     #[error("the file is damaged or holds something this version cannot read: {0}")]
     Unreadable(String),

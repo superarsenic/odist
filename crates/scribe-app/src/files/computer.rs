@@ -3,12 +3,13 @@ use crate::platform::Folders;
 use scribe_core::edit::{ChapterDetails, set_details};
 use scribe_core::{Document, DocumentParts, EventRef, Id, Node, Position, Selection, Text};
 use scribe_interchange::Asset;
-use scribe_store::{DocumentStore, Leftover, Pace, StoreError};
+use scribe_store::{
+    DOCUMENT_EXTENSION, DocumentStore, Leftover, Pace, StoreError, documents_named_like,
+};
 use std::path::{Path, PathBuf};
 
 const WORK_FOLDER: &str = "work";
 const CHANGED_ELSEWHERE: &str = "it was changed somewhere else meanwhile";
-pub const EXTENSION: &str = "scribe";
 
 pub struct Computer {
     pub folders: Box<dyn Folders>,
@@ -110,15 +111,21 @@ pub fn blank_document(author: &str) -> Result<Document, StoreError> {
     Ok(named.unwrap_or(document))
 }
 
-pub fn free_path(folder: &Path, name: &str, ending: &str) -> PathBuf {
+pub fn free_path(folder: &Path, name: &str) -> PathBuf {
+    free_among(folder, name, "", |path| path.symlink_metadata().is_err())
+}
+
+pub fn free_chapter(folder: &Path, name: &str) -> PathBuf {
+    free_among(folder, name, &format!(".{DOCUMENT_EXTENSION}"), |path| {
+        documents_named_like(path).is_empty()
+    })
+}
+
+fn free_among(folder: &Path, name: &str, ending: &str, is_free: impl Fn(&Path) -> bool) -> PathBuf {
     let numbered = (2..).map(|number| format!("{name} {number}{ending}"));
     let names = std::iter::once(format!("{name}{ending}")).chain(numbered);
     let mut paths = names.map(|name| folder.join(name));
     paths
-        .find(|path| path.symlink_metadata().is_err())
+        .find(|path| is_free(path))
         .unwrap_or_else(|| folder.join(name))
-}
-
-pub fn free_chapter(folder: &Path, name: &str) -> PathBuf {
-    free_path(folder, name, &format!(".{EXTENSION}"))
 }

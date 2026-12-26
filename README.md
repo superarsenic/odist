@@ -1,8 +1,8 @@
-# scribe
+# Sanat
 
 A fast, keyboard-driven structured document editor for writers, TTRPG creators and keyboard-centric power users.
 
-This branch (`rust_rewrite`) is the rewrite in Rust with gpui, for Windows and Linux first and macOS after that. The finished C++ version is on `main` and is the reference for how everything behaves.
+This branch (`rust_rewrite`) is the rewrite in Rust with gpui, for Windows and Linux first and macOS after that. The finished C++ version is on `main` and is the reference for how everything behaves. It was called scribe, and the crates, the program file and the folders of this version still are.
 
 | Where | What |
 |---|---|
@@ -57,7 +57,7 @@ An older Rust that is installed without rustup ignores `rust-toolchain.toml`. If
        libxkbcommon-x11-devel libxcb-devel vulkan-loader mesa-vulkan-drivers
    ```
 
-2. scribe draws with Vulkan, so the graphics card needs its driver. Debian, Ubuntu and Fedora get those for AMD and Intel above. On Arch, install `vulkan-radeon` for AMD, `vulkan-intel` for Intel or `nvidia-utils` for NVIDIA. Without a graphics card, `vulkan-swrast` draws with the processor.
+2. Sanat draws with Vulkan, so the graphics card needs its driver. Debian, Ubuntu and Fedora get those for AMD and Intel above. On Arch, install `vulkan-radeon` for AMD, `vulkan-intel` for Intel or `nvidia-utils` for NVIDIA. Without a graphics card, `vulkan-swrast` draws with the processor.
 
 3. Get the code and start the program. `rustup` installs the Rust version named in `rust-toolchain.toml`.
 

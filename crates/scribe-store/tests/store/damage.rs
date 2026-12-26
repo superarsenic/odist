@@ -38,7 +38,7 @@ fn files_of_other_programs_and_versions_are_told_apart() {
     change(&path, "PRAGMA user_version = 101");
     let error = refused(&folder, &path);
     assert_eq!(error, StoreError::NewerFormat(101));
-    assert!(error.to_string().contains("newer version of scribe"));
+    assert!(error.to_string().contains("newer version of Sanat"));
     change(&path, "PRAGMA user_version = 20");
     assert_eq!(refused(&folder, &path), StoreError::OlderFormat(20));
     change(&path, "PRAGMA application_id = 7");

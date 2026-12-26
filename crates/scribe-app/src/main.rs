@@ -19,7 +19,7 @@ fn main() -> ExitCode {
         })
         .detach();
         let Some(folders) = FoldersOfThisComputer::find() else {
-            return start::give_up("scribe could not find the user's folders", cx);
+            return start::give_up("Sanat could not find the user's folders", cx);
         };
         let fonts = Fonts::new(FontSources::BundledAndSystem);
         let computer = Arc::new(Computer::new(folders));

@@ -57,12 +57,12 @@ pub fn in_plain_words(error: &StoreError) -> String {
         StoreError::InUse => {
             "It is open in another window or program. Close it there and try again.".into()
         }
-        StoreError::NotAScribeFile => "This is not a scribe document.".into(),
-        StoreError::OlderFormat(_) => "It was made with the earlier version of scribe. \
+        StoreError::NotAScribeFile => "This is not a Sanat document.".into(),
+        StoreError::OlderFormat(_) => "It was made with scribe, the earlier version of Sanat. \
              This version can't open such files yet. The file was not changed."
             .into(),
         StoreError::NewerFormat(_) => {
-            "It was made with a newer version of scribe. Open it with that version.".into()
+            "It was made with a newer version of Sanat. Open it with that version.".into()
         }
         StoreError::Unreadable(detail) => {
             format!("The file is damaged. It was not changed. ({detail})")
@@ -71,12 +71,12 @@ pub fn in_plain_words(error: &StoreError) -> String {
              but they belong to another state of the file."
             .into(),
         StoreError::ReadOnly => "The file is write-protected.".into(),
-        StoreError::DiskFull => "The disk is full. Free some space, and scribe saves again.".into(),
+        StoreError::DiskFull => "The disk is full. Free some space, and Sanat saves again.".into(),
         StoreError::NotPublished(detail) => format!(
             "The changes are safe on this computer, but the folder can't be updated. ({detail})"
         ),
         StoreError::OtherDocument | StoreError::ChangeWithoutLog => {
-            format!("Something went wrong inside scribe. ({error})")
+            format!("Something went wrong inside Sanat. ({error})")
         }
         StoreError::Unreachable(detail) => format!("The file can't be reached. ({detail})"),
     }
@@ -244,7 +244,7 @@ pub fn opening_text(path: &Path, notes: &OpeningNotes) -> Option<String> {
     let mut texts = Vec::new();
     if notes.was_left_open {
         texts.push(format!(
-            "scribe was not closed properly last time. Everything saved until then is back in {}.",
+            "Sanat was not closed properly last time. Everything saved until then is back in {}.",
             quoted(path)
         ));
     }

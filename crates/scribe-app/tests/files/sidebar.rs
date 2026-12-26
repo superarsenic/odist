@@ -304,10 +304,7 @@ fn the_current_chapter_is_deleted_after_asking(cx: &mut TestAppContext) {
     shelf.press("ctrl-shift-delete enter");
     shelf.wait_for_title(Some("Keep"));
     shelf.wait_for("the file is gone", |_| !folder.chapter("Doomed").exists());
-    let expected = (
-        "Doomed.scribe".to_owned(),
-        "Doomed newest words!".to_owned(),
-    );
+    let expected = ("Doomed.sana".to_owned(), "Doomed newest words!".to_owned());
     assert_eq!(thrown_away(&shelf), [expected]);
     shelf.press("ctrl-shift-delete enter");
     shelf.wait_for_title(None);
@@ -334,7 +331,7 @@ fn chapters_are_deleted_from_the_list_with_the_mouse_and_the_keyboard(cx: &mut T
         .into_iter()
         .map(|(name, _)| name)
         .collect();
-    assert_eq!(names, ["One.scribe", "Two.scribe"]);
+    assert_eq!(names, ["One.sana", "Two.sana"]);
     finish(&mut shelf);
 }
 

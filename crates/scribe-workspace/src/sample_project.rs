@@ -1,7 +1,9 @@
 use crate::ProjectPath;
 use scribe_core::{Id, StyleSheet, style::Styles};
 use scribe_interchange::{Asset, Import, ImportError, from_json};
-use scribe_store::{DocumentStore, PROJECT_FILE_NAME, ProjectFile, SettingsKind, StoreError};
+use scribe_store::{
+    DOCUMENT_EXTENSION, DocumentStore, PROJECT_FILE_NAME, ProjectFile, SettingsKind, StoreError,
+};
 use serde_json::Value;
 use std::fs;
 use std::io;
@@ -98,7 +100,7 @@ fn write_chapters(folder: &Path) -> Result<Vec<ProjectPath>, SampleError> {
             document, assets, ..
         } = from_json(content.as_bytes())?;
         let assets: Vec<Asset> = assets.into_values().collect();
-        let file = format!("{}.scribe", chapter.name);
+        let file = format!("{}.{DOCUMENT_EXTENSION}", chapter.name);
         DocumentStore::create(&folder.join(&file), &document.with_id(*id), &assets)?.close()?;
         written.extend(ProjectPath::new(&file));
     }

@@ -145,7 +145,7 @@ fn a_pdf_is_written_in_the_background_one_at_a_time(cx: &mut TestAppContext) {
             .any(|text| text == "Exported book.pdf")
     );
 
-    plan.include(&ProjectPath::new("One.scribe").unwrap(), false);
+    plan.include(&ProjectPath::new("One.sana").unwrap(), false);
     std::fs::remove_file(folder.chapter("Two")).unwrap();
     let target = plan.target(&file, &[]).unwrap();
     assert_eq!(shelf.write_out(target), Ok(()));

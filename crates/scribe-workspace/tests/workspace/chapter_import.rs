@@ -127,11 +127,11 @@ fn a_json_export_becomes_a_new_saved_chapter() {
     )
     .unwrap();
     let first = place.import(&file);
-    assert_eq!(first.name, "doc 2.scribe");
+    assert_eq!(first.name, "doc 2.sana");
     assert_ne!(first.document.id(), original.id());
     assert_eq!(first.document.with_id(original.id()), original);
     let second = place.import(&file);
-    assert_eq!(second.name, "doc 3.scribe");
+    assert_eq!(second.name, "doc 3.sana");
     assert_ne!(second.document.id(), first.document.id());
     let kept = fs::read(place.project.join("doc.scribe")).unwrap();
     assert_eq!(kept, b"the chapter that was here");
@@ -150,7 +150,7 @@ fn markdown_files_bring_the_pictures_beside_them() {
         "two ![lost](gone.png) ![web](https://example.org/x.png) ![out](/etc/x.png) ![](gone.png)\n",
     );
     let first = place.import(&first);
-    assert_eq!(first.name, "First part.scribe");
+    assert_eq!(first.name, "First part.sana");
     assert_eq!(first.missing, [""; 0]);
     let blocks: Vec<_> = first.document.blocks().collect();
     assert_eq!(blocks.len(), 3);
@@ -202,7 +202,7 @@ fn damaged_files_are_refused_and_leave_nothing_behind() {
     ));
     assert_eq!(
         text,
-        "“broken.json” cannot be imported: the file is not a scribe JSON export"
+        "“broken.json” cannot be imported: the file is not a Sanat JSON export"
     );
     let (problem, _) = place.problem(&place.file("bad.md", b"\xff\xfe"));
     assert!(matches!(
@@ -249,7 +249,7 @@ fn a_chapter_that_cannot_be_saved_gives_the_reason() {
         failed.err().unwrap().problem,
         ImportProblem::NotSaved(StoreError::DiskFull)
     ));
-    assert_eq!(tried, [place.project.join("a.scribe")]);
+    assert_eq!(tried, [place.project.join("a.sana")]);
 }
 
 #[test]
@@ -257,15 +257,15 @@ fn a_name_taken_in_the_meantime_is_left_alone() {
     let place = Place::new();
     let file = place.file("a.md", "text");
     let imported = import_chapter(&file, &place.project, |path, document, assets| {
-        if path.ends_with("a.scribe") {
+        if path.ends_with("a.sana") {
             fs::write(path, "someone else's").unwrap();
         }
         DocumentStore::create(path, document, assets)
     });
     let imported = imported.unwrap_or_else(|error| panic!("{error}"));
-    assert_eq!(imported.chapter.as_str(), "a 2.scribe");
+    assert_eq!(imported.chapter.as_str(), "a 2.sana");
     imported.store.close().unwrap();
-    let other = fs::read(place.project.join("a.scribe")).unwrap();
+    let other = fs::read(place.project.join("a.sana")).unwrap();
     assert_eq!(other, b"someone else's");
 }
 
@@ -274,10 +274,10 @@ fn names_become_usable_for_a_chapter() {
     let place = Place::new();
     let long = "é".repeat(100);
     for (file, chapter) in [
-        ("a.b.md".to_owned(), "a.b.scribe".to_owned()),
-        (".hidden.md".to_owned(), "hidden.scribe".to_owned()),
-        ("....md".to_owned(), "Imported.scribe".to_owned()),
-        (format!("{long}.md"), format!("{}.scribe", "é".repeat(90))),
+        ("a.b.md".to_owned(), "a.b.sana".to_owned()),
+        (".hidden.md".to_owned(), "hidden.sana".to_owned()),
+        ("....md".to_owned(), "Imported.sana".to_owned()),
+        (format!("{long}.md"), format!("{}.sana", "é".repeat(90))),
     ] {
         let imported = place.import(&place.file(&file, "text"));
         assert_eq!(imported.name, chapter);

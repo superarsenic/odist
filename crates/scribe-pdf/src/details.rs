@@ -2,7 +2,7 @@ use krilla::metadata::{DateTime, Metadata};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const DAY: u64 = 24 * 60 * 60;
-const PRODUCER: &str = "scribe";
+const PRODUCER: &str = "Sanat";
 const MINUTES_IN_AN_HOUR: i16 = 60;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

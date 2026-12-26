@@ -153,6 +153,6 @@ fn the_program_says_that_it_needs_a_desktop_and_ends() {
         let end = end_of(&mut program);
         let said = String::from_utf8_lossy(&end.stderr);
         assert_eq!(end.status.code(), Some(1), "{end:?}");
-        assert!(said.contains("scribe needs a graphical desktop"), "{said}");
+        assert!(said.contains("Sanat needs a graphical desktop"), "{said}");
     }
 }

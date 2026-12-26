@@ -95,7 +95,7 @@ impl Topic {
                     Switch::VimDisplayLines,
                 ],
             )],
-            Self::Start => &[("WHEN SCRIBE STARTS", &[Switch::WelcomeScreen])],
+            Self::Start => &[("WHEN SANAT STARTS", &[Switch::WelcomeScreen])],
             Self::Author => &[("YOUR DETAILS", &[])],
         }
     }

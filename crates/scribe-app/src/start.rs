@@ -32,7 +32,7 @@ pub fn run(application: Application, open: impl FnOnce(&mut App) + 'static) -> E
     application.with_assets(Assets).run(|cx| {
         cx.set_global(seen_by_app);
         if cx.compositor_name() == COMPOSITOR_WITHOUT_DESKTOP {
-            let problem = "scribe needs a graphical desktop, \
+            let problem = "Sanat needs a graphical desktop, \
                            but neither WAYLAND_DISPLAY nor DISPLAY names one";
             return give_up(problem, cx);
         }
@@ -41,7 +41,7 @@ pub fn run(application: Application, open: impl FnOnce(&mut App) + 'static) -> E
                 use_clipboard(SystemClipboard::default(), cx);
                 open(cx);
             }
-            Err(error) => give_up(format!("scribe could not start: {error}"), cx),
+            Err(error) => give_up(format!("Sanat could not start: {error}"), cx),
         }
     });
     if has_given_up.0.get() {

@@ -27,7 +27,7 @@ const ADDED_TO_THE_CPP_LIST: [(&str, &str); 20] = [
         "view.pageSetup.reset",
         "Reset the page setup to its defaults",
     ),
-    ("view.palette.scribe", "Colour scheme: scribe"),
+    ("view.palette.scribe", "Colour scheme: Sanat"),
     ("view.palette.nord", "Colour scheme: Nord"),
     ("view.palette.solarized", "Colour scheme: Solarized"),
     ("view.palette.gruvbox", "Colour scheme: Gruvbox"),

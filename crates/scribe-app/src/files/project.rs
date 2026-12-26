@@ -1,5 +1,5 @@
 use super::chapter::{Chapter, ChapterEvent, ChapterLook, Ended, SaveState};
-use super::computer::{Computer, EXTENSION, Opened, OpeningNotes, blank_document, free_chapter};
+use super::computer::{Computer, Opened, OpeningNotes, blank_document, free_chapter};
 use super::export::Exporting;
 use super::mailbox::{Sender, mailbox};
 use super::older_project::{not_copied, offer_to_copy, title, what_was_left_out};
@@ -18,8 +18,10 @@ use gpui::{
 use scribe_core::style::Styles;
 use scribe_core::{EventRef, Id, PageSetup, ResolvedStyles};
 use scribe_store::{
-    DocumentStore, ProjectStore, RecoveredFile, StoreError, discard_working_copy, files_beside,
-    import_project, move_document, recover_working_copies, resolved_path, set_journals_aside,
+    DOCUMENT_EXTENSION, DocumentStore, ProjectStore, RecoveredFile, StoreError,
+    discard_working_copy, documents_named_like, files_beside, import_project, is_document_name,
+    move_document, recover_working_copies, resolved_path, set_journals_aside,
+    without_document_ending,
 };
 use scribe_text::{Fonts, Typesetter};
 use scribe_workspace::{
@@ -30,7 +32,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 const NEW_CHAPTER: &str = "Untitled";
-const PROJECTS_FOLDER: &str = "Scribe";
+const PROJECTS_FOLDER: &str = "Sanat";
 const NAME_RULE: &str =
     "A name can't be empty, start or end with a dot or contain / \\ : * ? \" < > |";
 const NOT_IN_NAMES: [char; 9] = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
@@ -337,18 +339,11 @@ impl Project {
     }
 
     pub fn chapter_named(&self, name: &str) -> Option<ProjectPath> {
-        let without_ending = |name: &str| {
-            let ending = name.strip_suffix(EXTENSION);
-            let name = ending
-                .and_then(|name| name.strip_suffix('.'))
-                .unwrap_or(name);
-            name.to_owned()
-        };
-        let wanted = without_ending(name);
+        let wanted = without_document_ending(name);
         let find = |is_same: &dyn Fn(&str) -> bool| {
             let mut chapters = self.listed.iter();
             chapters.find(|chapter| {
-                is_same(chapter.title()) || is_same(&without_ending(chapter.as_str()))
+                is_same(chapter.title()) || is_same(without_document_ending(chapter.as_str()))
             })
         };
         let lower = wanted.to_lowercase();
@@ -1030,7 +1025,7 @@ impl Project {
         let documents = self.computer.folders.documents();
         let folder = path.parent().filter(|folder| folder.is_dir());
         let folder = folder.map_or(documents, Path::to_owned);
-        let name = format!("{} copy.{EXTENSION}", name_of(path));
+        let name = format!("{} copy.{DOCUMENT_EXTENSION}", name_of(path));
         let choosing = dialogs(cx).choose_new_path(&folder, &name, cx);
         cx.spawn_in(window, async move |project, cx| {
             let target = chosen(choosing.await, &project, cx)?;
@@ -1102,9 +1097,7 @@ impl Project {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Task<Result<(), String>> {
-        let ending = format!(".{EXTENSION}");
-        let name = name.trim();
-        let name = name.strip_suffix(&ending).unwrap_or(name).trim_end();
+        let name = without_document_ending(name.trim()).trim_end();
         if name == name_of(path) {
             return Task::ready(Ok(()));
         }
@@ -1118,10 +1111,14 @@ impl Project {
         {
             return Task::ready(Err("The chapter is being closed. Try again.".into()));
         }
-        let target = path.with_file_name(format!("{name}{ending}"));
-        let is_other_case =
-            target.to_string_lossy().to_lowercase() == path.to_string_lossy().to_lowercase();
-        if target.exists() && !is_other_case {
+        let extension = path
+            .extension()
+            .map(|extension| extension.to_string_lossy());
+        let extension = extension.as_deref().unwrap_or(DOCUMENT_EXTENSION);
+        let target = path.with_file_name(format!("{name}.{extension}"));
+        let lower = |path: &Path| path.to_string_lossy().to_lowercase();
+        let mut namesakes = documents_named_like(&target).into_iter();
+        if namesakes.any(|namesake| lower(&namesake) != lower(path)) {
             return Task::ready(Err(format!("A chapter called “{name}” already exists.")));
         }
         let Some(chapter) = chapter else {
@@ -1465,12 +1462,11 @@ impl Project {
 }
 
 fn with_extension(path: PathBuf) -> PathBuf {
-    let extension = path.extension().and_then(|extension| extension.to_str());
-    if extension.is_some_and(|extension| extension.eq_ignore_ascii_case(EXTENSION)) {
+    if is_document_name(&path) {
         return path;
     }
     let mut name = path.into_os_string();
-    name.push(format!(".{EXTENSION}"));
+    name.push(format!(".{DOCUMENT_EXTENSION}"));
     name.into()
 }
 

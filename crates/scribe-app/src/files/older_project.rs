@@ -9,7 +9,7 @@ pub fn offer_to_copy(from: &Path) -> Problem {
     let to = place_for_copy(from);
     Problem {
         title: format!(
-            "“{}” was made with the earlier version of scribe",
+            "“{}” was made with scribe, the earlier version of Sanat",
             title(from)
         ),
         text: format!(
@@ -40,13 +40,13 @@ pub fn title(folder: &Path) -> String {
 
 fn place_for_copy(from: &Path) -> PathBuf {
     let parent = from.parent().unwrap_or(from);
-    free_path(parent, &format!("{} copy", title(from)), "")
+    free_path(parent, &format!("{} copy", title(from)))
 }
 
 pub fn not_copied(from: &Path, error: &StoreError) -> Problem {
     let text = match error {
         StoreError::InUse => "It is open in another window or program. Close it in the earlier \
-             version of scribe and try again."
+             version and try again."
             .into(),
         error => in_plain_words(error),
     };

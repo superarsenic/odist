@@ -7,7 +7,7 @@ use scribe_interchange::external;
 use scribe_workspace::ProjectPlace;
 use std::sync::Arc;
 
-const CANNOT_OPEN: &str = "scribe opens only web and email addresses and places in the project.";
+const CANNOT_OPEN: &str = "Sanat opens only web and email addresses and places in the project.";
 
 impl MainWindow {
     pub(super) fn hear_of_link(

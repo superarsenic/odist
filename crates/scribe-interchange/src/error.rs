@@ -15,7 +15,7 @@ pub enum ImportError {
     NotText,
     #[error("the file is not valid JSON")]
     NotJson,
-    #[error("the file is not a scribe JSON export")]
+    #[error("the file is not a Sanat JSON export")]
     NotScribe,
     #[error("the format version is missing")]
     MissingVersion,

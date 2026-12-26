@@ -7,7 +7,7 @@
   "blocks": [
     {"id": "30e5125a-ae33-521b-9505-1e1488563983", "style": "Title", "text": "Start here"},
     {"id": "72e2e87f-5e94-5352-818a-f3bfc646f528", "style": "Subtitle", "text": "A sample project to read, change and take apart"},
-    {"id": "babd13dd-e01d-5f25-82ff-c896a01bfcc3", "style": "Body", "text": "This project shows what scribe can do. It is your own copy: type in it, delete from it, break it. The welcome screen makes a new copy whenever you want one."},
+    {"id": "babd13dd-e01d-5f25-82ff-c896a01bfcc3", "style": "Body", "text": "This project shows what Sanat can do. It is your own copy: type in it, delete from it, break it. The welcome screen makes a new copy whenever you want one."},
     {"id": "f12db1e1-20f2-5446-9e7a-5bfa5623c1b0", "style": "Body", "text": "Keys are written Ctrl+P and commands are written Preferences… Most commands are in the menus, and Ctrl+Shift+P lists all of them.", "runs": [{"length": 17}, {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 26}, {"length": 12, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"}, {"length": 37}, {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 19}]},
     {"id": "4b192582-2dd1-5fdd-9ddd-33bf299814d3", "style": "Heading 1", "text": "The chapters"},
     {"id": "70943dc2-d9be-5fca-bbef-b40efaef74fd", "style": "Body", "list": {"kind": "number", "start": 2}, "text": "Writing and formatting: text, styles, colours and alignment", "runs": [{"length": 22, "link": "scribe:21dbede4-f71b-574e-ac56-2b6f9cf56562"}, {"length": 37}]},

@@ -14,7 +14,7 @@ fn names_in(folder: &Path) -> Vec<String> {
 }
 
 fn change_on_another_computer(folder: &TestFolder, name: &str, text: &str) {
-    let there = folder.0.join("another computer.scribe");
+    let there = folder.0.join("another computer.sana");
     std::fs::copy(folder.chapter(name), &there).unwrap();
     let mut store = DocumentStore::open(&there).unwrap();
     let mut history = History::new(store.document().clone(), Id::generate(), Id::generate());
@@ -40,7 +40,7 @@ fn a_shared_folder_holds_only_whole_files_while_a_chapter_is_edited(cx: &mut Tes
     let mut shelf = in_a_shared_folder(&folder, cx);
     shelf.write("text");
     shelf.wait_until_saved();
-    assert_eq!(names_in(&folder.book()), ["One.scribe"]);
+    assert_eq!(names_in(&folder.book()), ["One.sana"]);
     shelf.act(|project, _, cx| project.save_now(cx));
     shelf.wait_for("the folder has the text", |_| {
         text_in(&folder.chapter("One")) == "text"
@@ -53,7 +53,7 @@ fn a_shared_folder_holds_only_whole_files_while_a_chapter_is_edited(cx: &mut Tes
     assert_eq!(shelf.finish_task(renaming), Ok(()));
     shelf.write(" more");
     shelf.finish_and_wait();
-    assert_eq!(names_in(&folder.book()), ["Two.scribe"]);
+    assert_eq!(names_in(&folder.book()), ["Two.sana"]);
     assert_eq!(text_in(&folder.chapter("Two")), "text more");
     assert!(shelf.messages().is_empty() && !shelf.has_problem());
 }
@@ -71,8 +71,8 @@ fn a_chapter_that_was_also_changed_elsewhere_is_kept_twice_and_the_user_is_told(
     assert!(shelf.messages()[0].contains("was also changed somewhere else"));
     let names = names_in(&folder.book());
     assert_eq!(names.len(), 2, "{names:?}");
-    let other = names.iter().find(|name| *name != "One.scribe").unwrap();
-    assert!(shelf.messages()[0].contains(other.trim_end_matches(".scribe")));
+    let other = names.iter().find(|name| *name != "One.sana").unwrap();
+    assert!(shelf.messages()[0].contains(other.trim_end_matches(".sana")));
     assert_eq!(text_in(&folder.book().join(other)), "theirs");
     assert_eq!(text_in(&folder.chapter("One")), "mine");
     assert_eq!(shelf.state(), SaveState::Saved);

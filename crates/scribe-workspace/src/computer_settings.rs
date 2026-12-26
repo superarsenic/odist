@@ -15,9 +15,9 @@ const ATTEMPTS: u32 = 5;
 pub enum PreferencesNotice {
     #[error("The preferences were damaged. The last good version is used again.")]
     Restored { damaged: Option<PathBuf> },
-    #[error("The preferences were damaged. Scribe starts with the usual ones.")]
+    #[error("The preferences were damaged. Sanat starts with the usual ones.")]
     StartedAfresh { damaged: PathBuf },
-    #[error("The preferences cannot be used: {0}. Changes last until scribe is closed.")]
+    #[error("The preferences cannot be used: {0}. Changes last until Sanat is closed.")]
     NotKept(StoreError),
 }
 

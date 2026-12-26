@@ -217,7 +217,7 @@ impl TestFolder {
     }
 
     pub fn chapter(&self, name: &str) -> PathBuf {
-        self.book().join(format!("{name}.scribe"))
+        self.book().join(format!("{name}.sana"))
     }
 
     pub fn write(&self, name: &str, text: &str) {
@@ -364,7 +364,7 @@ impl Shelf {
     }
 
     pub fn open(&mut self, name: &str) {
-        let place = ProjectPath::new(&format!("{name}.scribe")).unwrap();
+        let place = ProjectPath::new(&format!("{name}.sana")).unwrap();
         self.act(|project, window, cx| project.open_chapter(&place, window, cx));
         self.wait_for_title(Some(name));
     }

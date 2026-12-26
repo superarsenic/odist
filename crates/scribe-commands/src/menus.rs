@@ -185,7 +185,7 @@ pub const MENUS: &[Menu] = &[
             submenu(
                 "Colour scheme",
                 &[
-                    switch("view.palette.scribe").named("scribe"),
+                    switch("view.palette.scribe").named("Sanat"),
                     switch("view.palette.nord").named("Nord"),
                     switch("view.palette.solarized").named("Solarized"),
                     switch("view.palette.gruvbox").named("Gruvbox"),

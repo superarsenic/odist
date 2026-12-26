@@ -5,7 +5,30 @@ use crate::sidecars::{has_journal, journal_of};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const DOCUMENT_EXTENSION: &str = "scribe";
+pub const DOCUMENT_EXTENSION: &str = "sana";
+pub const FORMER_DOCUMENT_EXTENSION: &str = "scribe";
+const DOCUMENT_EXTENSIONS: [&str; 2] = [DOCUMENT_EXTENSION, FORMER_DOCUMENT_EXTENSION];
+
+pub fn is_document_name(path: &Path) -> bool {
+    let extension = path.extension().and_then(|extension| extension.to_str());
+    extension.is_some_and(|extension| {
+        let mut known = DOCUMENT_EXTENSIONS.iter();
+        known.any(|known| extension.eq_ignore_ascii_case(known))
+    })
+}
+
+pub fn without_document_ending(name: &str) -> &str {
+    if !is_document_name(Path::new(name)) {
+        return name;
+    }
+    name.rsplit_once('.').map_or(name, |(name, _)| name)
+}
+
+pub fn documents_named_like(path: &Path) -> Vec<PathBuf> {
+    let twins = DOCUMENT_EXTENSIONS.map(|extension| path.with_extension(extension));
+    let is_there = |path: &PathBuf| path.symlink_metadata().is_ok();
+    twins.into_iter().filter(is_there).collect()
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EntryKind {
@@ -32,8 +55,7 @@ fn entry_at(path: PathBuf) -> Option<FolderEntry> {
             path,
         });
     }
-    let extension = path.extension()?.to_str()?;
-    let is_document = extension.eq_ignore_ascii_case(DOCUMENT_EXTENSION) && path.is_file();
+    let is_document = is_document_name(&path) && path.is_file();
     let name = path.file_stem()?.to_string_lossy().into_owned();
     is_document.then_some(FolderEntry {
         kind: EntryKind::Document,

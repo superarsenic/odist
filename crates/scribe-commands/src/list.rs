@@ -70,7 +70,7 @@ pub const COMMANDS: &[Command] = commands! {
         "view.distractionFree.toggle", "Distraction-free mode", Always, ["F11"], "vz";
         "view.theme.toggle", "Switch between dark and light theme", Always, ["Mod+Shift+D"], "vd";
         "view.theme.system", "Use the system's light or dark theme", Always, [], "vD";
-        "view.palette.scribe", "Colour scheme: scribe", Always, [], "vCs";
+        "view.palette.scribe", "Colour scheme: Sanat", Always, [], "vCs";
         "view.palette.nord", "Colour scheme: Nord", Always, [], "vCn";
         "view.palette.solarized", "Colour scheme: Solarized", Always, [], "vCo";
         "view.palette.gruvbox", "Colour scheme: Gruvbox", Always, [], "vCg";

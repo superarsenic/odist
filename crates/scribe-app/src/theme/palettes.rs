@@ -3,7 +3,7 @@ use super::{Palette, Shades};
 pub const PALETTES: [Palette; 5] = [
     Palette {
         id: "scribe",
-        label: "scribe",
+        label: "Sanat",
         light: Shades {
             background: 0xfbfbfa,
             surface: 0xf3f3f1,

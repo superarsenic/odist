@@ -4,7 +4,8 @@ use crate::working_copy::{first_text, text_in};
 use scribe_core::edit;
 use scribe_store::{
     DocumentStore, EntryKind, ProjectFile, ProjectPace, ProjectStore, SettingChanges, Settings,
-    SettingsKind, StoreError, entries_of, last_good_settings, move_document, restore_last_good,
+    SettingsKind, StoreError, documents_named_like, entries_of, last_good_settings, move_document,
+    restore_last_good, without_document_ending,
 };
 use serde_json::{Value, json};
 use std::fs;
@@ -446,4 +447,38 @@ fn a_chapter_is_moved_with_its_journal_and_replaces_nothing() {
     assert_eq!(names.len(), 2);
     let gone = move_document(&file("none.scribe"), &file("x.scribe"));
     assert_eq!(gone, Err(StoreError::Missing));
+}
+
+#[test]
+fn documents_are_known_by_the_ending_of_today_and_the_former_one() {
+    let project = Project::new();
+    let file = |name: &str| project.shared().join(name);
+    for name in [
+        "a.sana",
+        "a.scribe",
+        "b.SANA",
+        "c.1.scribe",
+        "d.txt",
+        "sana",
+    ] {
+        fs::write(file(name), "").unwrap();
+    }
+    let entries = entries_of(&project.shared()).unwrap();
+    let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+    assert_eq!(names, ["a", "a", "b", "c.1"]);
+    let both = [file("a.sana"), file("a.scribe")];
+    assert_eq!(documents_named_like(&file("a.sana")), both);
+    assert_eq!(
+        documents_named_like(&file("c.1.sana")),
+        [file("c.1.scribe")]
+    );
+    assert!(documents_named_like(&file("d.sana")).is_empty());
+    for (name, without) in [
+        ("a.sana", "a"),
+        ("part/a.b.scribe", "part/a.b"),
+        ("Version 1.2", "Version 1.2"),
+        ("sana", "sana"),
+    ] {
+        assert_eq!(without_document_ending(name), without);
+    }
 }

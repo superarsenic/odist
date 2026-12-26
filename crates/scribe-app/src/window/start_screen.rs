@@ -18,7 +18,7 @@ const LIST_CONTEXT: &str = "RecentProjects";
 const WIDTH: f32 = 600.0;
 const ROW_HEIGHT: f32 = 46.0;
 const MOST_ROWS: f32 = 7.0;
-const AT_START: &str = "Show this when scribe starts";
+const AT_START: &str = "Show this when Sanat starts";
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -261,7 +261,7 @@ impl Render for StartScreen {
         let name = div()
             .text_size(px(30.0))
             .font_weight(FontWeight::BOLD)
-            .child("scribe");
+            .child("Sanat");
         let actions = div()
             .flex()
             .flex_wrap()

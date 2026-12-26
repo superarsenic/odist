@@ -44,7 +44,10 @@ pub use import::{
 pub use project_file::{
     PROJECT_FILE_NAME, ProjectFile, last_good_settings, restore_last_good, set_settings_aside,
 };
-pub use project_folder::{EntryKind, FolderEntry, entries_of, move_document};
+pub use project_folder::{
+    DOCUMENT_EXTENSION, EntryKind, FORMER_DOCUMENT_EXTENSION, FolderEntry, documents_named_like,
+    entries_of, is_document_name, move_document, without_document_ending,
+};
 pub use project_store::{ProjectPace, ProjectStatus, ProjectStore};
 pub use project_text::{PROJECT_VERSION, SettingChanges, Settings, SettingsKind};
 pub use reading::{read_document, read_with_pictures};

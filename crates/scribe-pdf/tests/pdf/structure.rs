@@ -83,7 +83,7 @@ fn title_authors_and_language_are_written() {
     with_pages(&mut document, 1);
     let pdf = Reader::new(&document.finish().unwrap().bytes);
     let info = pdf.object(reference_after(pdf.trailer(), "/Info ").unwrap());
-    assert!(info.contains("/Producer(scribe)"), "{info}");
+    assert!(info.contains("/Producer(Sanat)"), "{info}");
     assert!(info.contains("/Author(A, B)"), "{info}");
     assert!(info.contains("/Title"), "{info}");
     assert!(!info.contains("Date"), "{info}");

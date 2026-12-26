@@ -454,7 +454,7 @@ impl Chapter {
             {
                 let text = format!(
                     "The latest changes to {} are safe on this computer, but its folder can't be \
-                     updated now. scribe tries again the next time it starts.",
+                     updated now. Sanat tries again the next time it starts.",
                     quoted(&self.path)
                 );
                 cx.emit(ChapterEvent::Message(text.into()));

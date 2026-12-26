@@ -152,7 +152,7 @@ fn a_missing_journal_is_told(cx: &mut TestAppContext) {
     shelf.open_book(&folder);
     let problem = shelf.wait_for_problem();
     assert!(problem.title.contains("may lack the newest changes"));
-    assert!(problem.text.contains("One.scribe-wal"));
+    assert!(problem.text.contains("One.sana-wal"));
     shelf.finish_and_wait();
 }
 

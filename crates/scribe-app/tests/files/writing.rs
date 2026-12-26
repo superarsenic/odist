@@ -2,6 +2,9 @@ use crate::shelf::{Shelf, TestFolder, text_in};
 use gpui::TestAppContext;
 use scribe_app::files::{Project, ProjectEvent, SaveState};
 use scribe_store::DocumentStore;
+use scribe_workspace::ProjectPath;
+use std::fs;
+use std::path::Path;
 
 #[gpui::test]
 fn a_chapter_is_written_closed_and_opened_again(cx: &mut TestAppContext) {
@@ -109,7 +112,7 @@ fn a_new_chapter_gets_a_free_name_and_can_be_renamed_while_open(cx: &mut TestApp
     for refused in ["", ".a", "a/b", "Untitled"] {
         assert!(rename(&mut shelf, refused).is_err(), "{refused}");
     }
-    assert_eq!(rename(&mut shelf, " Büch.scribe "), Ok(()));
+    assert_eq!(rename(&mut shelf, " Büch.sana "), Ok(()));
     shelf.write(" and stone");
     assert_eq!(shelf.title().as_deref(), Some("Büch"));
     shelf.act(|project, _, _| assert_eq!(project.chapters().len(), 2));
@@ -131,7 +134,7 @@ fn a_copy_holds_the_newest_text_and_the_chapter_stays_open(cx: &mut TestAppConte
     shelf.act(Project::save_copy);
     shelf.wait_for("the copy", |shelf| !shelf.messages().is_empty());
     shelf.write("!");
-    assert_eq!(text_in(&folder.0.join("Copy.scribe")), "Salt");
+    assert_eq!(text_in(&folder.0.join("Copy.sana")), "Salt");
     assert_eq!(shelf.title().as_deref(), Some("One"));
     shelf.finish_and_wait();
     assert_eq!(text_in(&folder.chapter("One")), "Salt!");
@@ -144,7 +147,7 @@ fn projects_are_created_opened_and_remembered(cx: &mut TestAppContext) {
     let mut shelf = Shelf::new(&folder, cx);
     shelf.open_book(&folder);
     shelf.write("kept");
-    let novel = folder.0.join("Scribe").join("Novel");
+    let novel = folder.0.join("Sanat").join("Novel");
     shelf.act(|project, window, cx| {
         for refused in ["", "a/b", "."] {
             assert!(project.create_project(refused, window, cx).is_err());
@@ -196,4 +199,38 @@ fn a_chapter_in_a_shared_folder_goes_through_a_copy_and_back(cx: &mut TestAppCon
     shelf.finish_and_wait();
     assert_eq!(text_in(&folder.chapter("One")), "Salt");
     assert!(shelf.messages().is_empty());
+}
+
+fn rename(shelf: &mut Shelf, from: &Path, name: &str) -> Result<(), String> {
+    let (project, from) = (shelf.project.clone(), from.to_owned());
+    let task = shelf.cx.update(|window, cx| {
+        project.update(cx, |project, cx| project.rename(&from, name, window, cx))
+    });
+    shelf.finish_task(task)
+}
+
+#[gpui::test]
+fn chapters_with_the_former_ending_open_and_keep_it(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "new");
+    folder.write("Two", "");
+    let former = folder.book().join("Two.scribe");
+    fs::rename(folder.chapter("Two"), &former).unwrap();
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.open_book(&folder);
+    shelf.act(|project, _, _| assert_eq!(project.chapters().len(), 2));
+    let chapter = ProjectPath::new("Two.scribe").unwrap();
+    shelf.act(move |project, _, _| {
+        assert_eq!(project.chapter_named("two"), Some(chapter.clone()));
+        assert_eq!(project.chapter_named("Two.scribe"), Some(chapter));
+    });
+    assert!(rename(&mut shelf, &former, "One").is_err());
+    assert!(rename(&mut shelf, &folder.chapter("One"), "Two").is_err());
+    assert_eq!(rename(&mut shelf, &former, "Untitled.scribe"), Ok(()));
+    let renamed = folder.book().join("Untitled.scribe");
+    assert!(renamed.exists() && !former.exists());
+    shelf.act(Project::create_chapter);
+    shelf.wait_for_title(Some("Untitled 2"));
+    assert!(folder.chapter("Untitled 2").exists());
+    shelf.finish_and_wait();
 }

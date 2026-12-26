@@ -1,11 +1,11 @@
 use crate::StoreError;
 use crate::files::with_suffix;
 use crate::project_file::PROJECT_FILE_NAME;
+use crate::project_folder::is_document_name;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const DOCUMENT_EXTENSION: &str = "scribe";
 const SIDECARS: [&str; 3] = ["-wal", "-shm", "-journal"];
 
 #[derive(Default)]
@@ -21,11 +21,6 @@ pub(super) struct FormerFolder {
 
 fn is_hidden(name: &OsString) -> bool {
     name.to_string_lossy().starts_with('.')
-}
-
-fn is_chapter(path: &Path) -> bool {
-    let extension = path.extension().and_then(|extension| extension.to_str());
-    extension.is_some_and(|extension| extension.eq_ignore_ascii_case(DOCUMENT_EXTENSION))
 }
 
 impl FormerFolder {
@@ -55,7 +50,7 @@ impl FormerFolder {
         let missing = originals.into_iter();
         let missing = missing.filter(|original| {
             let is_there = root.join(original).symlink_metadata().is_ok();
-            is_chapter(original) && !is_there
+            is_document_name(original) && !is_there
         });
         self.only_in_copies = missing.collect();
     }
@@ -76,7 +71,7 @@ impl FormerFolder {
                 inside.push(path);
             } else if path == Path::new(PROJECT_FILE_NAME) {
                 self.has_project_file = true;
-            } else if kind.is_file() && is_chapter(&path) {
+            } else if kind.is_file() && is_document_name(&path) {
                 self.chapters.push(path);
             } else {
                 self.other_files.push(path);

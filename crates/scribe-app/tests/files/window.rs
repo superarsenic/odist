@@ -166,7 +166,7 @@ fn the_last_project_opens_at_once_when_the_start_screen_is_off(cx: &mut TestAppC
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.press("ctrl-alt-p");
-    shelf.click("Show this when scribe starts");
+    shelf.click("Show this when Sanat starts");
     assert!(!shelf.is_on(Switch::WelcomeScreen));
     shelf.finish_and_wait();
     let mut again = Shelf::in_main_window(&folder, cx);

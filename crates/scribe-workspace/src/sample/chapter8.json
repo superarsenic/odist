@@ -1,7 +1,7 @@
 {
   "format": "scribe-document",
   "version": 18,
-  "details": {"title": "Import and export with scribe", "custom/Status": "Finished"},
+  "details": {"title": "Import and export with Sanat", "custom/Status": "Finished"},
   "containers": [
     {"id": "c6d84d8c-f89e-5afb-978f-02da21a4d50b", "type": "table", "attributes": {"widths": "2500,7500", "style": "grey-lines", "parts": "first"}},
     {"id": "d7a4b342-4041-550a-989c-885080fb7fb6", "type": "row", "parent": "c6d84d8c-f89e-5afb-978f-02da21a4d50b", "attributes": {"header": "true"}},
@@ -34,18 +34,18 @@
     {"id": "4a15beed-85a7-54bc-9129-21515bb64671", "style": "Body", "parent": "791ecd2d-c43d-5e07-9297-5c4a69dd501e", "text": "Plain text"},
     {"id": "ebf8d70f-ebc7-5610-b440-8d89313ed750", "style": "Body", "parent": "84f3fc60-3d46-5abb-adf3-05b44b145358", "text": "Only the text"},
     {"id": "1e6155e6-fb95-5f6f-9d6e-3b8d7cc97bf8", "style": "Body", "parent": "fff34d50-7767-5382-94c4-c516d7630c2f", "text": "JSON"},
-    {"id": "7e799964-db95-5b24-b918-a7f8ee711e0f", "style": "Body", "parent": "bb9040b6-49dd-5f1d-b923-5cd6daf60c0f", "text": "Everything in the chapter; scribe can read it back"},
+    {"id": "7e799964-db95-5b24-b918-a7f8ee711e0f", "style": "Body", "parent": "bb9040b6-49dd-5f1d-b923-5cd6daf60c0f", "text": "Everything in the chapter; Sanat can read it back"},
     {"id": "1d7f7089-2ba7-5132-94d7-19d898f25e59", "style": "Body", "text": "Several chapters become one PDF. In the other formats each chapter is a file, and the files go into a folder of their own."},
     {"id": "c5feab99-70e9-4c8e-b9e9-6e5d672076a9", "style": "Heading 1", "text": "Title and author"},
     {"id": "77dac3e9-2127-452e-91b5-e986e9bec227", "style": "Body", "text": "Chapter details… Ctrl+Alt+I holds the title and the author of a chapter, and fields of your own. This chapter has a field called Status. A PDF names the authors of its chapters.", "runs": [{"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"}, {"length": 1}, {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 150}]},
     {"id": "80a60204-eab1-4062-9d52-0487b36a1c91", "style": "Body", "text": "Write your name once in Preferences, on the page Author, and every new chapter takes it."},
     {"id": "97ee7791-9a2f-542c-9a4e-86fa956ecc46", "style": "Heading 1", "text": "In"},
-    {"id": "d9cd544c-35f6-5612-a794-fef38567d12a", "style": "Body", "text": "Import chapters… reads Markdown and JSON files. Each becomes a new chapter. A project made with an older scribe opens as a copy, and its own files stay as they are.", "runs": [{"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"}, {"length": 148}]},
+    {"id": "d9cd544c-35f6-5612-a794-fef38567d12a", "style": "Body", "text": "Import chapters… reads Markdown and JSON files. Each becomes a new chapter. A project made with scribe, the earlier version of Sanat, opens as a copy, and its own files stay as they are.", "runs": [{"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"}, {"length": 170}]},
     {"id": "aac68791-3916-5886-b24c-b55a75a6acec", "style": "Body", "parent": "87d7b511-1df4-5d47-97b8-412796120e12", "text": "Export this project as Markdown, then import one of the files. Compare it with its original in a split view to see what Markdown keeps."},
     {"id": "46736b2b-f657-541c-ac9f-9e20094f4b64", "style": "Heading 1", "text": "Your files"},
     {"id": "47a81925-9587-526b-a2b4-291e3fcac8c7", "style": "Body", "text": "A project is an ordinary folder. Copy it, and you have a backup. Each chapter is one file with its pictures inside; project.scribe-project holds what the chapters share, such as styles and page setup.", "runs": [{"length": 116}, {"length": 22, "style": "Code"}, {"length": 62}]},
-    {"id": "48f701a1-190f-51c6-8ca9-2f950cda428b", "style": "Body", "text": "The folder can be in Dropbox, OneDrive or another synchronised place. If a chapter was changed on two computers at once, scribe keeps both versions and tells you."},
-    {"id": "ce6a833d-49f7-511c-a120-bff0016054be", "style": "Body", "text": "After a crash or a power cut, scribe opens the chapters as they were last saved and names those that were not closed properly."},
+    {"id": "48f701a1-190f-51c6-8ca9-2f950cda428b", "style": "Body", "text": "The folder can be in Dropbox, OneDrive or another synchronised place. If a chapter was changed on two computers at once, Sanat keeps both versions and tells you."},
+    {"id": "ce6a833d-49f7-511c-a120-bff0016054be", "style": "Body", "text": "After a crash or a power cut, Sanat opens the chapters as they were last saved and names those that were not closed properly."},
     {"id": "5d092036-eb9f-5abf-b1b8-d79977353b52", "style": "Body", "text": "That is all. Create a project of your own with Ctrl+Alt+P.", "runs": [{"length": 47}, {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 1}]}
   ]
 }

@@ -5,7 +5,7 @@ use scribe_interchange::{
     Asset, Assets, ImagePath, ImportError, MAX_ASSET_BYTES, MAX_JSON_BYTES, MAX_MARKDOWN_BYTES,
     Picture, assets_used_by, from_json, from_markdown, is_external, portable_name, with_links,
 };
-use scribe_store::{DocumentStore, StoreError};
+use scribe_store::{DOCUMENT_EXTENSION, DocumentStore, StoreError, documents_named_like};
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fs::{self, File};
@@ -14,7 +14,6 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 const MARKDOWN_EXTENSIONS: [&str; 4] = ["md", "markdown", "mdown", "mkd"];
-const CHAPTER_EXTENSION: &str = "scribe";
 const UNNAMED: &str = "Imported";
 const LONGEST_NAME: usize = 180;
 const NUMBERS: u32 = 10_000;
@@ -239,8 +238,8 @@ where
 {
     for number in 1..=NUMBERS {
         let file = match number {
-            1 => format!("{name}.{CHAPTER_EXTENSION}"),
-            number => format!("{name} {number}.{CHAPTER_EXTENSION}"),
+            1 => format!("{name}.{DOCUMENT_EXTENSION}"),
+            number => format!("{name} {number}.{DOCUMENT_EXTENSION}"),
         };
         let chapter = ProjectPath::new(&file).ok_or(StoreError::Missing)?;
         let path = chapter.inside(project);
@@ -257,5 +256,5 @@ where
 }
 
 fn is_taken(path: &Path) -> bool {
-    path.symlink_metadata().is_ok()
+    !documents_named_like(path).is_empty()
 }
