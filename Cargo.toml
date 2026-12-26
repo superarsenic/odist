@@ -17,18 +17,18 @@ unwrap_used = "deny"
 expect_used = "deny"
 
 [workspace.dependencies]
-scribe-core = { path = "crates/scribe-core" }
-scribe-store = { path = "crates/scribe-store" }
-scribe-interchange = { path = "crates/scribe-interchange" }
-scribe-search = { path = "crates/scribe-search" }
-scribe-commands = { path = "crates/scribe-commands" }
-scribe-vim = { path = "crates/scribe-vim" }
-scribe-text = { path = "crates/scribe-text" }
-scribe-layout = { path = "crates/scribe-layout" }
-scribe-pdf = { path = "crates/scribe-pdf" }
-scribe-scene = { path = "crates/scribe-scene" }
-scribe-workspace = { path = "crates/scribe-workspace" }
-scribe-render = { path = "crates/scribe-render" }
+sanat-core = { path = "crates/sanat-core" }
+sanat-store = { path = "crates/sanat-store" }
+sanat-interchange = { path = "crates/sanat-interchange" }
+sanat-search = { path = "crates/sanat-search" }
+sanat-commands = { path = "crates/sanat-commands" }
+sanat-vim = { path = "crates/sanat-vim" }
+sanat-text = { path = "crates/sanat-text" }
+sanat-layout = { path = "crates/sanat-layout" }
+sanat-pdf = { path = "crates/sanat-pdf" }
+sanat-scene = { path = "crates/sanat-scene" }
+sanat-workspace = { path = "crates/sanat-workspace" }
+sanat-render = { path = "crates/sanat-render" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
 gpui-base = "=1.1.0"

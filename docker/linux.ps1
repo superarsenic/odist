@@ -27,7 +27,7 @@ $options = @(
     '--rm', '--init',
     '--volume', "${root}:/source:ro",
     '--volume', "$Volume-target:/target",
-    '--volume', 'scribe-rust-cargo:/cache/cargo',
+    '--volume', 'sanat-rust-cargo:/cache/cargo',
     '--env', "CARGO_BUILD_JOBS=$Jobs"
 )
 if ($Command -eq 'build') {
@@ -39,7 +39,7 @@ if ($Command -in 'run', 'shell') {
     $options += @(
         '--volume', '/run/desktop/mnt/host/wslg:/mnt/wslg',
         '--volume', '/run/desktop/mnt/host/wslg/.X11-unix:/tmp/.X11-unix',
-        '--volume', 'scribe-rust-home:/root',
+        '--volume', 'sanat-rust-home:/root',
         '--env', 'XDG_RUNTIME_DIR=/mnt/wslg/runtime-dir'
     )
     $options += if ($Display -eq 'x11') { '--env', 'DISPLAY=:0' } else { '--env', 'WAYLAND_DISPLAY=wayland-0' }
@@ -48,7 +48,7 @@ if ($Command -eq 'shell') {
     $options += '--interactive', '--tty'
 }
 
-$turn = [System.Threading.Mutex]::new($false, 'scribe-rust-linux')
+$turn = [System.Threading.Mutex]::new($false, 'sanat-rust-linux')
 $takesTurns = $Command -notin 'run', 'shell'
 $hasTurn = $false
 try {
@@ -64,7 +64,7 @@ try {
             Write-Host 'Waiting until another Linux build is finished'
         }
     }
-    $image = docker build --quiet --tag scribe-rust-linux --file "$PSScriptRoot/Dockerfile" $root | Select-Object -Last 1
+    $image = docker build --quiet --tag sanat-rust-linux --file "$PSScriptRoot/Dockerfile" $root | Select-Object -Last 1
     if ($LASTEXITCODE -ne 0) {
         throw 'The image could not be built. Is Docker Desktop running?'
     }

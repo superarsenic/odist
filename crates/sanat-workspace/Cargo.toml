@@ -1,0 +1,26 @@
+[package]
+name = "sanat-workspace"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+image.workspace = true
+sanat-core.workspace = true
+sanat-interchange.workspace = true
+sanat-layout.workspace = true
+sanat-pdf.workspace = true
+sanat-scene.workspace = true
+sanat-store.workspace = true
+sanat-text.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+sanat-commands.workspace = true
+sanat-search.workspace = true

@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const PROGRAM: &str = "scribe-app";
+pub const PROGRAM: &str = "sanat-app";
 const ABOUT_VERSION: &str = "0.9.3";
 
 pub struct Workspace {

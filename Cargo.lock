@@ -5772,6 +5772,184 @@ dependencies = [
 ]
 
 [[package]]
+name = "sanat-app"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "etcetera",
+ "gpui",
+ "gpui-base",
+ "gpui-component",
+ "gpui_platform",
+ "sanat-commands",
+ "sanat-core",
+ "sanat-interchange",
+ "sanat-layout",
+ "sanat-render",
+ "sanat-scene",
+ "sanat-search",
+ "sanat-store",
+ "sanat-text",
+ "sanat-vim",
+ "sanat-workspace",
+ "serde_json",
+ "sys-locale",
+ "sysinfo",
+ "trash",
+ "windows-registry",
+]
+
+[[package]]
+name = "sanat-commands"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "sanat-core"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "rpds",
+ "serde_json",
+ "thiserror 2.0.24",
+ "uuid",
+]
+
+[[package]]
+name = "sanat-interchange"
+version = "0.1.0"
+dependencies = [
+ "html5ever 0.40.1",
+ "proptest",
+ "pulldown-cmark",
+ "sanat-core",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "sanat-layout"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "sanat-core",
+ "sanat-scene",
+ "sanat-store",
+ "sanat-text",
+ "serde_json",
+]
+
+[[package]]
+name = "sanat-pdf"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "krilla",
+ "proptest",
+ "sanat-core",
+ "sanat-layout",
+ "sanat-scene",
+ "sanat-text",
+ "serde_json",
+ "swash",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "sanat-render"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "gpui_platform",
+ "image",
+ "parley",
+ "sanat-core",
+ "sanat-scene",
+ "sanat-text",
+ "swash",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "sanat-scene"
+version = "0.1.0"
+
+[[package]]
+name = "sanat-search"
+version = "0.1.0"
+dependencies = [
+ "fancy-regex",
+ "icu_segmenter",
+ "proptest",
+ "sanat-core",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "sanat-store"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "rusqlite",
+ "sanat-core",
+ "sanat-interchange",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.24",
+ "tracing",
+]
+
+[[package]]
+name = "sanat-text"
+version = "0.1.0"
+dependencies = [
+ "icu_collator",
+ "icu_locale_core",
+ "icu_properties",
+ "icu_segmenter",
+ "insta",
+ "parley",
+ "sanat-core",
+ "sanat-scene",
+]
+
+[[package]]
+name = "sanat-vim"
+version = "0.1.0"
+dependencies = [
+ "icu_segmenter",
+ "proptest",
+ "sanat-commands",
+ "sanat-core",
+ "sanat-search",
+ "serde_json",
+]
+
+[[package]]
+name = "sanat-workspace"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "proptest",
+ "sanat-commands",
+ "sanat-core",
+ "sanat-interchange",
+ "sanat-layout",
+ "sanat-pdf",
+ "sanat-scene",
+ "sanat-search",
+ "sanat-store",
+ "sanat-text",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "schemars"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5808,184 +5986,6 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
-
-[[package]]
-name = "scribe-app"
-version = "0.1.0"
-dependencies = [
- "arboard",
- "etcetera",
- "gpui",
- "gpui-base",
- "gpui-component",
- "gpui_platform",
- "scribe-commands",
- "scribe-core",
- "scribe-interchange",
- "scribe-layout",
- "scribe-render",
- "scribe-scene",
- "scribe-search",
- "scribe-store",
- "scribe-text",
- "scribe-vim",
- "scribe-workspace",
- "serde_json",
- "sys-locale",
- "sysinfo",
- "trash",
- "windows-registry",
-]
-
-[[package]]
-name = "scribe-commands"
-version = "0.1.0"
-dependencies = [
- "proptest",
- "serde_json",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "scribe-core"
-version = "0.1.0"
-dependencies = [
- "proptest",
- "rpds",
- "serde_json",
- "thiserror 2.0.24",
- "uuid",
-]
-
-[[package]]
-name = "scribe-interchange"
-version = "0.1.0"
-dependencies = [
- "html5ever 0.40.1",
- "proptest",
- "pulldown-cmark",
- "scribe-core",
- "serde_json",
- "sha2",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "scribe-layout"
-version = "0.1.0"
-dependencies = [
- "proptest",
- "scribe-core",
- "scribe-scene",
- "scribe-store",
- "scribe-text",
- "serde_json",
-]
-
-[[package]]
-name = "scribe-pdf"
-version = "0.1.0"
-dependencies = [
- "image",
- "krilla",
- "proptest",
- "scribe-core",
- "scribe-layout",
- "scribe-scene",
- "scribe-text",
- "serde_json",
- "swash",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "scribe-render"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "gpui_platform",
- "image",
- "parley",
- "scribe-core",
- "scribe-scene",
- "scribe-text",
- "swash",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "scribe-scene"
-version = "0.1.0"
-
-[[package]]
-name = "scribe-search"
-version = "0.1.0"
-dependencies = [
- "fancy-regex",
- "icu_segmenter",
- "proptest",
- "scribe-core",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "scribe-store"
-version = "0.1.0"
-dependencies = [
- "proptest",
- "rusqlite",
- "scribe-core",
- "scribe-interchange",
- "serde_json",
- "sha2",
- "thiserror 2.0.24",
- "tracing",
-]
-
-[[package]]
-name = "scribe-text"
-version = "0.1.0"
-dependencies = [
- "icu_collator",
- "icu_locale_core",
- "icu_properties",
- "icu_segmenter",
- "insta",
- "parley",
- "scribe-core",
- "scribe-scene",
-]
-
-[[package]]
-name = "scribe-vim"
-version = "0.1.0"
-dependencies = [
- "icu_segmenter",
- "proptest",
- "scribe-commands",
- "scribe-core",
- "scribe-search",
- "serde_json",
-]
-
-[[package]]
-name = "scribe-workspace"
-version = "0.1.0"
-dependencies = [
- "image",
- "proptest",
- "scribe-commands",
- "scribe-core",
- "scribe-interchange",
- "scribe-layout",
- "scribe-pdf",
- "scribe-scene",
- "scribe-search",
- "scribe-store",
- "scribe-text",
- "serde_json",
- "thiserror 2.0.24",
-]
 
 [[package]]
 name = "seahash"

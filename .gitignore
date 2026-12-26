@@ -5,6 +5,8 @@
 compile_commands.json
 *.user
 .DS_Store
+*.sana-wal
+*.sana-shm
 *.scribe-wal
 *.scribe-shm
 *.pending-snap

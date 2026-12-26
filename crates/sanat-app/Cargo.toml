@@ -1,0 +1,39 @@
+[package]
+name = "sanat-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+arboard.workspace = true
+etcetera.workspace = true
+gpui.workspace = true
+gpui_platform.workspace = true
+gpui-base.workspace = true
+gpui-component.workspace = true
+sanat-commands.workspace = true
+sanat-core.workspace = true
+sanat-interchange.workspace = true
+sanat-layout.workspace = true
+sanat-render.workspace = true
+sanat-scene.workspace = true
+sanat-search.workspace = true
+sanat-store.workspace = true
+sanat-text.workspace = true
+sanat-vim.workspace = true
+sanat-workspace.workspace = true
+serde_json.workspace = true
+sys-locale.workspace = true
+trash.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+sysinfo.workspace = true
+windows-registry.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+gpui_platform = { workspace = true, features = ["test-support"] }

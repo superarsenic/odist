@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 const LICENCE_DATA: &str = "licences.json";
 const LICENCE_TEXTS: &str = "licences.txt";
-const LICENCE_VARIABLE: &str = "SCRIBE_LICENCES";
+const LICENCE_VARIABLE: &str = "SANAT_LICENCES";
 const LAYOUT_LICENCE: &str = "xtask/licences/xkeyboard-config.txt";
 const LAYOUT_VERSION: &str = "2.49";
 const UNWINDING: &str = "profile.release.panic=\"unwind\"";
@@ -34,7 +34,7 @@ pub fn package(out: Option<PathBuf>) -> Result<(), Problem> {
     let libraries = check_libraries(&program)?;
     let out = out.unwrap_or_else(|| workspace.root.join("dist").join(std::env::consts::OS));
     write(&out, &licences)?;
-    let target = out.join(format!("scribe{EXE_SUFFIX}"));
+    let target = out.join(format!("sanat{EXE_SUFFIX}"));
     fs::copy(&built, &target).map_err(at(&target))?;
     let size = program.len() as f64 / BYTES_PER_MEGABYTE;
     println!("{}: {size:.1} MB", target.display());

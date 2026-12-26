@@ -10,7 +10,7 @@ ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/cache/cargo
 COPY rust-toolchain.toml /tmp/toolchain/rust-toolchain.toml
 RUN cd /tmp/toolchain && rustup toolchain install
 
-COPY --chmod=755 docker/scribe-linux.sh /usr/local/bin/scribe-linux
+COPY --chmod=755 docker/sanat-linux.sh /usr/local/bin/sanat-linux
 WORKDIR /work
-ENTRYPOINT ["scribe-linux"]
+ENTRYPOINT ["sanat-linux"]
 CMD ["check"]

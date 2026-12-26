@@ -2,7 +2,7 @@
 
 A fast, keyboard-driven structured document editor for writers, TTRPG creators and keyboard-centric power users.
 
-This branch (`rust_rewrite`) is the rewrite in Rust with gpui, for Windows and Linux first and macOS after that. The finished C++ version is on `main` and is the reference for how everything behaves. It was called scribe, and the crates, the program file and the folders of this version still are.
+This branch (`rust_rewrite`) is the rewrite in Rust with gpui, for Windows and Linux first and macOS after that. The finished C++ version is on `main` and is the reference for how everything behaves. It was called scribe.
 
 | Where | What |
 |---|---|
@@ -20,8 +20,8 @@ With [rustup](https://rustup.rs) and the Visual Studio build tools:
 
 ```powershell
 ./check.ps1                         # format, lints and all tests
-./check.ps1 -Package scribe-core    # the same for one crate
-cargo run --package scribe-app
+./check.ps1 -Package sanat-core    # the same for one crate
+cargo run --package sanat-app
 cargo xtask package                 # release program and licence texts in dist/windows
 ```
 
@@ -62,13 +62,13 @@ An older Rust that is installed without rustup ignores `rust-toolchain.toml`. If
 3. Get the code and start the program. `rustup` installs the Rust version named in `rust-toolchain.toml`.
 
    ```bash
-   git clone -b rust_rewrite https://github.com/superarsenic/scribe-.git scribe-rust
-   cd scribe-rust
+   git clone -b rust_rewrite https://github.com/superarsenic/scribe-.git sanat-rust
+   cd sanat-rust
    rustup toolchain install
-   cargo run --release --locked --package scribe-app
+   cargo run --release --locked --package sanat-app
    ```
 
-The first build compiles every dependency and takes a while. The program is then `target/release/scribe-app`.
+The first build compiles every dependency and takes a while. The program is then `target/release/sanat-app`.
 
 ```bash
 cargo test --workspace --locked     # all tests
@@ -83,7 +83,7 @@ With Docker Desktop running. The source is mounted read-only and copied inside; 
 
 ```powershell
 docker/linux.ps1 check              # format, licences, lints and all tests
-docker/linux.ps1 test -p scribe-core
+docker/linux.ps1 test -p sanat-core
 docker/linux.ps1 deny               # licences for Windows and Linux
 docker/linux.ps1 run                # opens the Linux app on the Windows desktop
 docker/linux.ps1 run -Display x11
