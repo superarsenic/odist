@@ -61,7 +61,7 @@ impl EditorView {
     ) {
         window.focus(&self.focus, cx);
         self.control_is_not_alone();
-        self.point_at_link(None, cx);
+        self.point_at(None, cx);
         if self.grip.is_some() {
             return;
         }
@@ -74,6 +74,7 @@ impl EditorView {
         if self.grab_image(event, window, cx)
             || self.grab_border(event, window, cx)
             || self.tick_task(event, window, cx)
+            || self.press_note_number(event, window, cx)
             || self.press_label(event, window, cx)
         {
             return;
@@ -105,7 +106,7 @@ impl EditorView {
     ) {
         window.focus(&self.focus, cx);
         self.control_is_not_alone();
-        self.point_at_link(None, cx);
+        self.point_at(None, cx);
         self.accept_composition(window, cx);
         let place = self.on_page(event.position);
         if let Some(hit) = self.page.layout_mut().hit_test(place)
@@ -208,7 +209,7 @@ impl EditorView {
         let Some(drag) = &mut self.drag else {
             self.see_border_below(event, cx);
             self.see_handle_below(event, cx);
-            self.see_link_below(event, cx);
+            self.see_target_below(event, cx);
             return;
         };
         if event.pressed_button != Some(MouseButton::Left) {
@@ -270,7 +271,7 @@ impl EditorView {
             return;
         };
         cx.notify();
-        if !grip.is_moving && !self.open_link_at(grip.pressed, cx) {
+        if !grip.is_moving && !self.follow_target_at(grip.pressed, window, cx) {
             let click = MouseDownEvent {
                 position: grip.pressed,
                 button: grip.button,
@@ -297,7 +298,7 @@ impl EditorView {
         if event.modifiers.shift && x == 0.0 {
             (x, y) = (y, 0.0);
         }
-        self.point_at_link(None, cx);
+        self.point_at(None, cx);
         self.scroll_window_by(x, y);
         window.invalidate_character_coordinates();
         if self.drag.is_some() {

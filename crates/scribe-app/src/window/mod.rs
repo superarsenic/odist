@@ -32,6 +32,7 @@ mod table_form;
 mod table_gallery;
 mod table_sample;
 mod text_form;
+mod text_tip;
 mod toolbar;
 mod vim;
 mod word_count;

@@ -194,16 +194,16 @@ fn a_tip_says_where_a_link_leads(cx: &mut TestAppContext) {
         view.in_window(line).origin + gpui::point(gpui::px(6.0), gpui::px(8.0))
     });
     shelf.cx.simulate_mouse_move(place, None, Modifiers::none());
-    assert!(!shelf.has("link-tip"));
+    assert!(!shelf.has("text-tip"));
     shelf
         .cx
         .executor()
         .advance_clock(Duration::from_millis(600));
     shelf.cx.run_until_parked();
-    assert!(shelf.has("link-tip"));
+    assert!(shelf.has("text-tip"));
     let main = shelf.main_window();
-    let text = shelf.cx.read(|cx| main.read(cx).shown_link_tip().cloned());
+    let text = shelf.cx.read(|cx| main.read(cx).shown_text_tip().cloned());
     assert_eq!(text.as_deref(), Some("https://example.org"));
     shelf.strike("right");
-    assert!(!shelf.has("link-tip"));
+    assert!(!shelf.has("text-tip"));
 }

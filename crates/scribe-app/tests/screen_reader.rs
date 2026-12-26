@@ -4,9 +4,10 @@ use gpui::{Entity, Focusable, TestAppContext, VisualTestContext, px, size};
 use scribe_app::editor::{EditorView, Page};
 use scribe_app::keys::Keyboard;
 use scribe_app::start::prepare;
+use scribe_core::edit::insert_footnote;
 use scribe_core::{
-    BlockPicture, Document, DocumentParts, Id, MarkRun, Marks, Node, Picture, StyleRef, Text,
-    TextPicture,
+    BlockPicture, Document, DocumentParts, Id, MarkRun, Marks, Node, Picture, Position, Selection,
+    StyleRef, Text, TextPicture,
 };
 use scribe_text::Typesetter;
 use serde_json::Value;
@@ -27,9 +28,12 @@ impl Desk {
     }
 
     fn of_nodes(nodes: Vec<Node>, cx: &mut TestAppContext) -> Self {
-        cx.update(prepare).unwrap();
         let parts = DocumentParts::in_order(Id::generate(), nodes);
-        let document = Document::from_parts(parts).unwrap();
+        Self::showing(Document::from_parts(parts).unwrap(), cx)
+    }
+
+    fn showing(document: Document, cx: &mut TestAppContext) -> Self {
+        cx.update(prepare).unwrap();
         let page = Page::new(document, Typesetter::with_bundled_fonts());
         let window = cx.open_window(size(px(800.0), px(600.0)), |window, cx| {
             EditorView::new(page, window, cx)
@@ -140,4 +144,19 @@ fn pictures_are_read_by_their_descriptions(cx: &mut TestAppContext) {
         })
         .collect();
     assert_eq!(read.concat(), "take a sword now\nThe old mill\nend");
+}
+
+#[gpui::test]
+fn footnote_marks_are_read_with_their_number(cx: &mut TestAppContext) {
+    let text = Node::paragraph(Text::plain("take now"));
+    let place = Selection::at(Position::new(text.id, 4));
+    let parts = DocumentParts::in_order(Id::generate(), vec![text]);
+    let document = Document::from_parts(parts).unwrap();
+    let noted = insert_footnote(&document, place, &Marks::default());
+    let mut desk = Desk::showing(document.apply(&noted).unwrap(), cx);
+    let tree = desk.tree();
+    let focus = tree["gpui_focus"].as_str().unwrap();
+    let document = tree["nodes"][focus].clone();
+    let line = child(&tree, &document, 0);
+    assert_eq!(line["aria"]["value"].as_str(), Some("takefootnote 1 now\n"));
 }

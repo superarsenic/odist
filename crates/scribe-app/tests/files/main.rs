@@ -6,6 +6,7 @@ mod column_jumps;
 mod counts;
 mod crash;
 mod find;
+mod footnotes;
 mod gutter;
 mod images;
 mod key_file;

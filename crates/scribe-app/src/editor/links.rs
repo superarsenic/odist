@@ -1,12 +1,12 @@
 use super::notice::Refusal;
 use super::page::Page;
+use super::pointed::Pointed;
 use super::view::EditorView;
 use crate::platform::clipboard;
-use gpui::{Bounds, Context, EventEmitter, MouseMoveEvent, Pixels, Window};
+use gpui::{Context, EventEmitter, Window};
 use scribe_commands::Condition;
 use scribe_core::edit::{self, LinkedText};
 use scribe_interchange::{ClipboardContents, external};
-use scribe_scene::Point;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,16 +28,10 @@ impl LinkCommand {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct PointedLink {
-    pub address: Arc<str>,
-    pub place: Bounds<Pixels>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
 pub enum LinkEvent {
     Edit,
     Open(Arc<str>),
-    PointedAt(Option<PointedLink>),
+    PointedAt(Option<Pointed>),
 }
 
 impl EventEmitter<LinkEvent> for EditorView {}
@@ -124,44 +118,5 @@ impl EditorView {
         }
         self.link_to(&address, "", window, cx);
         true
-    }
-
-    fn link_at(&mut self, point: Point) -> Option<PointedLink> {
-        let (position, area) = self.page.layout_mut().character_at(point)?;
-        let link = edit::link_at(self.page.document(), position)?;
-        (position.offset < link.to).then(|| PointedLink {
-            address: link.address,
-            place: self.in_window(area),
-        })
-    }
-
-    pub(super) fn open_link_at(
-        &mut self,
-        position: gpui::Point<Pixels>,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let place = self.on_page(position);
-        let Some(link) = self.link_at(place) else {
-            return false;
-        };
-        self.point_at_link(None, cx);
-        cx.emit(LinkEvent::Open(link.address));
-        true
-    }
-
-    pub(super) fn see_link_below(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
-        let is_free = event.pressed_button.is_none() && self.is_over_text(event.position);
-        let place = self.on_page(event.position);
-        let link = is_free.then(|| self.link_at(place)).flatten();
-        self.point_at_link(link, cx);
-    }
-
-    pub(super) fn point_at_link(&mut self, link: Option<PointedLink>, cx: &mut Context<Self>) {
-        let address = |link: &Option<PointedLink>| link.as_ref().map(|link| link.address.clone());
-        if address(&link) != address(&self.link_below_mouse) {
-            self.link_below_mouse.clone_from(&link);
-            cx.emit(LinkEvent::PointedAt(link));
-            cx.notify();
-        }
     }
 }

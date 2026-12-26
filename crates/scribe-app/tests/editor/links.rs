@@ -1,6 +1,6 @@
 use crate::desk::Desk;
 use gpui::{Modifiers, MouseButton, Pixels, Point, TestAppContext, point, px};
-use scribe_app::editor::{LinkEvent, PointedLink};
+use scribe_app::editor::{LinkEvent, Pointed, Target};
 use scribe_app::platform::{CopiedImage, MemoryClipboard, use_clipboard};
 use scribe_commands::Condition;
 use scribe_core::CharOffset;
@@ -29,7 +29,7 @@ impl Desk {
         (desk, heard)
     }
 
-    fn middle_of(&mut self, offset: usize) -> Point<Pixels> {
+    pub fn middle_of(&mut self, offset: usize) -> Point<Pixels> {
         let caret = self.caret();
         self.put_caret(0, 0);
         let area = self.bounds(offset..offset + 1);
@@ -43,7 +43,7 @@ impl Desk {
         marks.unwrap().link.as_deref().map(str::to_owned)
     }
 
-    fn click_with(&mut self, place: Point<Pixels>, modifiers: Modifiers) {
+    pub fn click_with(&mut self, place: Point<Pixels>, modifiers: Modifiers) {
         self.cx.simulate_click(place, modifiers);
     }
 }
@@ -85,8 +85,8 @@ fn pointing_at_a_link_is_told_once_until_the_mouse_or_the_text_moves(cx: &mut Te
     let addresses = |heard: &Heard| -> Vec<bool> {
         let events = heard.borrow_mut().split_off(0);
         let pointed = events.into_iter().map(|event| match event {
-            LinkEvent::PointedAt(link) => {
-                link.is_some_and(|PointedLink { address, .. }| *address == *MAP)
+            LinkEvent::PointedAt(pointed) => {
+                pointed.is_some_and(|Pointed { target, .. }| target == Target::Link(MAP.into()))
             }
             other => panic!("{other:?}"),
         });

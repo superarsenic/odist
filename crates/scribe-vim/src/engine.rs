@@ -137,6 +137,13 @@ impl Engine {
         }
     }
 
+    pub fn is_idle(&self) -> bool {
+        self.mode == Mode::Normal
+            && self.pending.is_empty()
+            && !self.is_in_leader
+            && self.resumed.is_none()
+    }
+
     pub fn is_in_leader_sequence(&self) -> bool {
         self.is_in_leader
     }

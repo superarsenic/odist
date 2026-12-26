@@ -356,7 +356,7 @@ fn read_paragraph(
                 Some(label) => vec![Piece::of_label(&label, is_followed)],
                 None => pieces_of(
                     written.layout(),
-                    &pictures_in(page, id, &written),
+                    &objects_in(page, id, &written),
                     is_followed,
                 ),
             },
@@ -371,7 +371,7 @@ fn description_of(node: &scribe_core::Node) -> Option<String> {
     (!description.is_empty()).then_some(description)
 }
 
-fn pictures_in(page: &Page, id: Id, written: &WrittenParagraph) -> Described {
+fn objects_in(page: &Page, id: Id, written: &WrittenParagraph) -> Described {
     let text = page.document().node(id).and_then(|node| node.text());
     let mut offset = 0;
     let mut described = Described::new();
@@ -379,9 +379,13 @@ fn pictures_in(page: &Page, id: Id, written: &WrittenParagraph) -> Described {
         let covered = offset..offset + run.length;
         offset += run.length;
         let object = run.marks.object.as_deref();
-        let description = object
-            .and_then(Picture::of_object)
-            .map(|own| own.description);
+        let description = object.and_then(|object| {
+            let number = |note| page.layout().numbers().footnote(note);
+            object.footnote().and_then(number).map_or_else(
+                || Some(Picture::of_object(object)?.description),
+                |number| Some(format!("footnote {number}")),
+            )
+        });
         if let Some(description) = description.filter(|text| !text.is_empty()) {
             let places = covered.map(|place| written.shown_offset(CharOffset(place)));
             described.extend(places.map(|place| (place, description.clone())));

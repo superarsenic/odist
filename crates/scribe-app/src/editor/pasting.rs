@@ -356,7 +356,7 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.link_below_mouse.is_some() {
+        if self.target_below_mouse.is_some() {
             cx.notify();
         }
         let Some(offered) = &mut self.pasting.offered else {

@@ -1,29 +1,13 @@
 use super::main_window::MainWindow;
 use super::palette_entries::{Links, Offered};
-use crate::editor::{LinkEvent, PointedLink};
+use crate::editor::LinkEvent;
 use crate::files::Outlines;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
-use gpui::{
-    Anchor, App, AppContext, Bounds, Context, InteractiveElement, IntoElement, ParentElement,
-    Pixels, Role, SharedString, StatefulInteractiveElement, Styled, Task, Window, anchored,
-    deferred, div, point, px,
-};
+use gpui::{App, AppContext, Context, Task, Window};
 use scribe_interchange::external;
 use scribe_workspace::ProjectPlace;
 use std::sync::Arc;
-use std::time::Duration;
 
-const SHOWN_AFTER: Duration = Duration::from_millis(500);
-const WIDEST_TIP: f32 = 420.0;
-const ABOVE_TEXT: f32 = 4.0;
-const FROM_THE_EDGES: f32 = 8.0;
 const CANNOT_OPEN: &str = "scribe opens only web and email addresses and places in the project.";
-
-#[derive(Default)]
-pub struct LinkTip {
-    shown: Option<(SharedString, Bounds<Pixels>)>,
-    waiting: Option<Task<()>>,
-}
 
 impl MainWindow {
     pub(super) fn hear_of_link(
@@ -35,7 +19,7 @@ impl MainWindow {
         match event {
             LinkEvent::Edit => self.offer_links(window, cx),
             LinkEvent::Open(address) => self.open_link(address, window, cx),
-            LinkEvent::PointedAt(link) => self.point_at_link(link.clone(), cx),
+            LinkEvent::PointedAt(pointed) => self.point_at(pointed.clone(), cx),
         }
     }
 
@@ -96,53 +80,5 @@ impl MainWindow {
                 None => "This chapter is no longer in the project".to_owned(),
             }
         })
-    }
-
-    pub(super) fn point_at_link(&mut self, link: Option<PointedLink>, cx: &mut Context<Self>) {
-        self.link_tip = LinkTip::default();
-        cx.notify();
-        let Some(PointedLink { address, place }) = link else {
-            return;
-        };
-        let describing = self.description_of_link(&address, cx);
-        self.link_tip.waiting = Some(cx.spawn(async move |main, cx| {
-            cx.background_executor().timer(SHOWN_AFTER).await;
-            let description = describing.await;
-            let _ = main.update(cx, |main, cx| {
-                main.link_tip.shown = Some((description.into(), place));
-                cx.notify();
-            });
-        }));
-    }
-
-    pub fn shown_link_tip(&self) -> Option<&SharedString> {
-        self.link_tip.shown.as_ref().map(|(text, _)| text)
-    }
-
-    pub(super) fn link_tip(&self, cx: &App) -> Option<impl IntoElement + use<>> {
-        let (text, place) = self.link_tip.shown.clone()?;
-        let theme = Theme::of(cx);
-        let tip = div()
-            .id("link-tip")
-            .debug_selector(|| "link-tip".into())
-            .role(Role::Tooltip)
-            .aria_label(text.clone())
-            .max_w(px(WIDEST_TIP))
-            .px(px(8.0))
-            .py(px(4.0))
-            .rounded(RADIUS)
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.popup)
-            .text_size(SMALL_FONT_SIZE)
-            .text_color(theme.text)
-            .child(div().truncate().child(text))
-            .child("Ctrl+click to open");
-        let popup = anchored()
-            .anchor(Anchor::BottomLeft)
-            .position(point(place.left(), place.top() - px(ABOVE_TEXT)))
-            .snap_to_window_with_margin(px(FROM_THE_EDGES))
-            .child(tip);
-        Some(deferred(popup))
     }
 }

@@ -2,18 +2,20 @@ use super::aids::Aids;
 use super::border_pull::{BorderPull, cursor_over};
 use super::boxes::BoxCommand;
 use super::commands::EditorCommand;
+use super::footnotes::FootnoteCommand;
 use super::image_files::can_drop;
 use super::image_pull::{ImagePull, cursor_over_handle};
 use super::images::ImageCommand;
 use super::input_mode::InputMode;
 use super::layout_pool::LayoutPool;
-use super::links::{LinkCommand, PointedLink};
+use super::links::LinkCommand;
 use super::mouse::{Drag, Grip, MenuWanted};
 use super::naming::LabelWanted;
 use super::notice::{Notice, Refusal};
 use super::page::Page;
 use super::pasting::{PasteWish, Pasting};
 use super::pictures::{PictureWanted, Pictures};
+use super::pointed::Target;
 use super::reading::{OnScreen, Places, Reader, Reading};
 use super::sight::{Covered, Sight, Zoom};
 use super::tables::TableCommand;
@@ -77,7 +79,7 @@ pub struct EditorView {
     pub(super) border_below_mouse: Option<TableBorder>,
     pub(super) image_pull: Option<ImagePull>,
     pub(super) handle_below_mouse: Option<PictureHandle>,
-    pub(super) link_below_mouse: Option<PointedLink>,
+    pub(super) target_below_mouse: Option<Target>,
     pub(super) wheel_towards_zoom: f32,
     accepted: Option<Accepted>,
     is_caret_shown: bool,
@@ -120,7 +122,7 @@ impl EditorView {
             border_below_mouse: None,
             image_pull: None,
             handle_below_mouse: None,
-            link_below_mouse: None,
+            target_below_mouse: None,
             wheel_towards_zoom: 0.0,
             accepted: None,
             is_caret_shown: true,
@@ -306,7 +308,7 @@ impl EditorView {
     ) {
         self.drop_border(cx);
         self.drop_image(cx);
-        self.point_at_link(None, cx);
+        self.point_at(None, cx);
         if let Err(refusal) = change(&mut self.page) {
             if let Refusal::Damaged(error) = &refusal {
                 eprintln!("The text could not be changed: {error}");
@@ -682,6 +684,9 @@ impl EditorView {
                 self.choose_images(form, window, cx);
             }
             EditorCommand::Image(ImageCommand::Describe) => self.ask_for_description(cx),
+            EditorCommand::Footnote(FootnoteCommand::Insert) if !is_composing => {
+                self.insert_footnote(window, cx);
+            }
             EditorCommand::Link(asked @ (LinkCommand::Edit | LinkCommand::Open)) => {
                 if !is_composing {
                     self.ask_about_link(asked, cx);
@@ -707,7 +712,10 @@ impl EditorView {
 
 impl EditorView {
     fn press_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.keystroke.key == "escape" && self.close_paste_looks(window, cx) {
+        let is_escape = event.keystroke.key == "escape" && !event.keystroke.modifiers.modified();
+        if is_escape
+            && (self.close_paste_looks(window, cx) || self.return_from_footnote(window, cx))
+        {
             cx.stop_propagation();
         } else {
             self.press_menu_key(event, window, cx);
@@ -836,9 +844,8 @@ impl Render for EditorView {
                 over_handle
                     .or_else(|| self.border_at_hand().map(cursor_over))
                     .or_else(|| {
-                        let opens = window.modifiers().secondary(cx);
-                        let is_over_link = self.link_below_mouse.is_some();
-                        (opens && is_over_link).then_some(CursorStyle::PointingHand)
+                        let may_follow = window.modifiers().secondary(cx);
+                        self.cursor_over_target(may_follow)
                     })
                     .unwrap_or(CursorStyle::IBeam)
             })

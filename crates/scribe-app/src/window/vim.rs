@@ -142,6 +142,24 @@ impl MainWindow {
         cx.notify();
     }
 
+    pub(super) fn leave_footnote_in_vim(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.has_vim(cx) || !self.vim.engine.is_idle() {
+            return false;
+        }
+        let view = self.view(cx);
+        let is_left = view
+            .is_some_and(|view| view.update(cx, |view, cx| view.return_from_footnote(window, cx)));
+        if is_left {
+            self.vim.message.clear();
+            self.vim_follows_text(window, cx);
+        }
+        is_left
+    }
+
     pub(super) fn feed_vim(
         &mut self,
         press: &KeyPress,

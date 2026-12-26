@@ -1,4 +1,5 @@
 use super::boxes::BoxCommand;
+use super::footnotes::FootnoteCommand;
 use super::images::ImageCommand;
 use super::links::LinkCommand;
 use super::lists::ListCommand;
@@ -37,6 +38,7 @@ pub enum EditorCommand {
     RemoveBreaks,
     Box(BoxCommand),
     Image(ImageCommand),
+    Footnote(FootnoteCommand),
     Link(LinkCommand),
     List(ListCommand),
     Table(TableCommand),
@@ -213,6 +215,7 @@ impl EditorCommand {
             .or_else(|| BoxCommand::called(id).map(Self::Box))
             .or_else(|| ImageCommand::called(id).map(Self::Image))
             .or_else(|| LinkCommand::called(id).map(Self::Link))
+            .or_else(|| FootnoteCommand::called(id).map(Self::Footnote))
             .or_else(|| ListCommand::called(id).map(Self::List))
             .or_else(|| TableCommand::called(id).map(Self::Table))
     }

@@ -4,7 +4,6 @@ use super::commands::{TablePlace, WindowCommand};
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
 use super::key_hints::KeyHints;
 use super::label_field::{LabelEvent, LabelField};
-use super::links::LinkTip;
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
@@ -16,6 +15,7 @@ use super::start_screen::{StartEvent, StartScreen};
 use super::status::status_bar;
 use super::style_key::StyleKey;
 use super::styles_dialog::{StylesClosed, StylesDialog};
+use super::text_tip::TextTip;
 use super::toolbar::Toolbar;
 use super::vim::Vim;
 use super::word_count::WordCount;
@@ -100,7 +100,7 @@ pub struct MainWindow {
     pub(super) search: Search,
     pub(super) carried: CarriedPictures,
     pub(super) key_hints: KeyHints,
-    pub(super) link_tip: LinkTip,
+    pub(super) text_tip: TextTip,
     problems: VecDeque<Problem>,
     watched: Option<Watched>,
     renaming: Option<Task<()>>,
@@ -163,7 +163,7 @@ impl MainWindow {
             search: Search::default(),
             carried: CarriedPictures::default(),
             key_hints: KeyHints::default(),
-            link_tip: LinkTip::default(),
+            text_tip: TextTip::default(),
             problems: VecDeque::new(),
             watched: None,
             renaming: None,
@@ -234,7 +234,7 @@ impl MainWindow {
             self.reveal_chapter(cx);
             self.search_follows_chapter(window, cx);
             self.restart_vim(window, cx);
-            self.point_at_link(None, cx);
+            self.point_at(None, cx);
         }
         self.show_recent(cx);
         let is_covered = self.dialog.is_some() || self.is_start_shown(cx);
@@ -1129,7 +1129,9 @@ impl CommandHost for MainWindow {
             && self
                 .view(cx)
                 .is_some_and(|view| view.update(cx, |view, cx| view.close_paste_looks(window, cx)));
-        closes_looks || self.feed_vim(press, window, cx)
+        closes_looks
+            || (is_escape && self.leave_footnote_in_vim(window, cx))
+            || self.feed_vim(press, window, cx)
     }
 
     fn run_command(
@@ -1222,7 +1224,7 @@ impl Render for MainWindow {
             .children(self.status(cx))
             .children(self.chapter_menu())
             .children(self.text_menu())
-            .children(self.link_tip(cx))
+            .children(self.text_tip(cx))
             .children(dialog)
     }
 }
