@@ -11,8 +11,8 @@ use scribe_core::edit::{
 use scribe_core::style::TableStyles;
 use scribe_core::{
     Alignment, Annotation, AnnotationRole, Bias, BorderPreset, CharOffset, Document, History, Id,
-    ListItem, ListKind, Look, Marks, NodeKind, Numbers, Operation, Position, Selection, StyleRef,
-    TableExtent, Transaction, attribute,
+    ListItem, ListKind, Look, Marks, NodeKind, Numbers, Operation, ParagraphBreak, Position,
+    Selection, StyleRef, TableExtent, Transaction, attribute,
 };
 use std::sync::Arc;
 
@@ -43,7 +43,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 70 {
+    match kind % 73 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -115,6 +115,12 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
             let outline = Outline::of(document, &|style| style.heading_level());
             edit::move_section(document, range, &outline, caret.caret.node, side_of(detail))
         }
+        70 | 71 => {
+            let kinds = ParagraphBreak::ALL;
+            let kind = kinds[detail as usize % kinds.len()];
+            edit::insert_break(document, range, kind, &is_followed_by_body)
+        }
+        72 => edit::remove_breaks(document, range),
         35 | 36 => stretch_cell(document, caret, detail),
         30 => edit::insert_table_row(document, caret, side_of(detail)),
         31 => edit::insert_table_column(document, caret, side_of(detail)),

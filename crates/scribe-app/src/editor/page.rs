@@ -240,6 +240,8 @@ impl Page {
             Condition::CanUndo => self.history.can_undo(),
             Condition::CanRedo => self.history.can_redo(),
             Condition::HasSelection => !self.selection.is_empty(),
+            Condition::CanHoldBreak => edit::can_insert_break(self.document(), self.selection),
+            Condition::HasBreak => !edit::remove_breaks(self.document(), self.selection).is_empty(),
             _ => self.meets_in_list(condition) || self.meets_in_table(condition),
         }
     }
@@ -337,6 +339,13 @@ impl Page {
             EditorCommand::ClearParagraphFormat => {
                 self.commit(edit::clear_paragraph_format(document, selection))
             }
+            EditorCommand::Break(kind) => {
+                let edit = edit::insert_break(document, selection, kind, &|style| {
+                    self.styles.is_followed_by_body(style)
+                });
+                self.commit(edit)
+            }
+            EditorCommand::RemoveBreaks => self.commit(edit::remove_breaks(document, selection)),
             EditorCommand::List(command) => self.run_in_list(command),
             EditorCommand::Table(command) => self.run_in_table(command),
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) => Ok(()),

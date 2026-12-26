@@ -1,7 +1,7 @@
 use super::lists::ListCommand;
 use super::pasting::PasteWish;
 use super::tables::TableCommand;
-use scribe_core::{Alignment, Look, NamedColor, StyleRef};
+use scribe_core::{Alignment, Look, NamedColor, ParagraphBreak, StyleRef};
 use scribe_interchange::PasteLook;
 use scribe_layout::Movement;
 
@@ -30,6 +30,8 @@ pub enum EditorCommand {
     KeepWithNext,
     Columns(Option<u8>),
     GoToColumn(i32),
+    Break(ParagraphBreak),
+    RemoveBreaks,
     List(ListCommand),
     Table(TableCommand),
     Copy,
@@ -64,10 +66,23 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 53] = [
+const EDITS: [(&str, EditorCommand); 57] = [
     ("editor.selectAll", EditorCommand::SelectAll),
     ("editor.break.paragraph", EditorCommand::BreakParagraph),
     ("editor.lineBreak", EditorCommand::BreakLine),
+    (
+        "editor.break.page",
+        EditorCommand::Break(ParagraphBreak::Page),
+    ),
+    (
+        "editor.break.section",
+        EditorCommand::Break(ParagraphBreak::PageSection),
+    ),
+    (
+        "editor.break.continuous",
+        EditorCommand::Break(ParagraphBreak::Section),
+    ),
+    ("editor.break.remove", EditorCommand::RemoveBreaks),
     ("editor.delete.backward", EditorCommand::DeleteBackward),
     ("editor.delete.forward", EditorCommand::DeleteForward),
     (

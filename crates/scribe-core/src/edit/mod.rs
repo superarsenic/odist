@@ -29,6 +29,7 @@ mod typing;
 
 pub use annotating::annotate;
 pub use blocks::{TextReplacement, insert_blocks, remove_blocks, replace_text};
+pub use breaks::{can_insert_break, insert_break, remove_breaks};
 pub use calculating::{can_hold_formula, formula_at, set_formula, sum_cells};
 pub use captions::add_table_caption;
 pub use deleting::{delete_backward, delete_forward, delete_selection};

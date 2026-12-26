@@ -1,6 +1,7 @@
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{Bounds, Modifiers, MouseButton, Pixels, TestAppContext, point, px, size};
 use scribe_app::files::Project;
+use scribe_core::ParagraphBreak;
 use scribe_workspace::Switch;
 
 const TITLES: [&str; 6] = [
@@ -207,5 +208,27 @@ fn the_menu_bar_is_hidden_and_shown_by_shortcut(cx: &mut TestAppContext) {
     assert!(!shelf.has("option-app.quit"));
     shelf.strike("ctrl-shift-m");
     assert!(shelf.has("menu-File"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn breaks_are_inserted_and_removed_from_the_toolbar_and_the_menu(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1900.0), px(900.0)));
+    shelf.strike("right right");
+    shelf.point_and_click("tool-editor.break.page");
+    assert_eq!(shelf.written(), "te\nxt");
+    let second_break = |shelf: &mut Shelf| {
+        shelf.cx.read(|cx| {
+            let chapter = shelf.project.read(cx).current().unwrap().read(cx);
+            let document = chapter.view().read(cx).page().document();
+            document.block_at(1).unwrap().own_break()
+        })
+    };
+    assert_eq!(second_break(&mut shelf), Some(ParagraphBreak::Page));
+    shelf.point_and_click("menu-Insert");
+    shelf.point_and_click("option-editor.break.remove");
+    assert_eq!(second_break(&mut shelf), None);
     finish(&mut shelf);
 }
