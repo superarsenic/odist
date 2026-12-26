@@ -452,6 +452,7 @@ pub const MENUS: &[Menu] = &[
             Separator,
             entry("workspace.language"),
             entry("app.keyBindings"),
+            entry("app.about"),
         ],
     ),
 ];

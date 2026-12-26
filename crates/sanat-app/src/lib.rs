@@ -6,6 +6,7 @@ pub mod commands;
 pub mod editor;
 pub mod files;
 pub mod keys;
+pub mod licences;
 pub mod message_bar;
 pub mod platform;
 pub mod start;

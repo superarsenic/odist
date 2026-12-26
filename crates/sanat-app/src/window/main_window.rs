@@ -1,3 +1,4 @@
+use super::about_dialog::{AboutDialog, Closed};
 use super::button::button;
 use super::carried_pictures::CarriedPictures;
 use super::commands::{TablePlace, WindowCommand};
@@ -70,6 +71,7 @@ pub(super) enum Question {
     Palette(Entity<Palette>),
     Styles(Entity<StylesDialog>),
     Preferences(Entity<PreferencesDialog>),
+    About(Entity<AboutDialog>),
     Export(Entity<ExportDialog>),
     Size(Entity<SizePicker>),
     Label(Entity<LabelField>),
@@ -89,6 +91,7 @@ impl Dialog {
             Question::Palette(palette) => palette.focus_handle(cx),
             Question::Styles(styles) => styles.focus_handle(cx),
             Question::Preferences(dialog) => dialog.focus_handle(cx),
+            Question::About(dialog) => dialog.focus_handle(cx),
             Question::Export(dialog) => dialog.focus_handle(cx),
             Question::Size(picker) => picker.focus_handle(cx),
             Question::Label(label) => label.focus_handle(cx),
@@ -514,6 +517,22 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
+    fn show_about(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog.is_some() {
+            return;
+        }
+        self.accept_typed_settings(window, cx);
+        let dialog = cx.new(|cx| AboutDialog::new(window, cx));
+        let answer = cx.subscribe_in(&dialog, window, |main, _, _: &Closed, window, cx| {
+            main.close_dialog(window, cx);
+        });
+        self.dialog = Some(Dialog {
+            question: Question::About(dialog),
+            _answer: answer,
+        });
+        self.settle_focus(window, cx);
+    }
+
     fn show_details(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(view) = self.view(cx).filter(|_| self.dialog.is_none()) else {
             return;
@@ -888,6 +907,7 @@ impl MainWindow {
             WindowCommand::ShowDetails => self.show_details(window, cx),
             WindowCommand::ShowLanguages => self.offer_languages(window, cx),
             WindowCommand::ShowPreferences => self.show_preferences(window, cx),
+            WindowCommand::ShowAbout => self.show_about(window, cx),
             WindowCommand::Export(scope) => self.show_export(scope, window, cx),
             WindowCommand::DeleteChapter => {
                 if let Some(path) = self.chapter_meant(window, cx) {
@@ -1386,6 +1406,7 @@ impl Render for MainWindow {
             Question::Palette(palette) => palette.clone().into_any_element(),
             Question::Styles(styles) => shaded(styles.clone()).into_any_element(),
             Question::Preferences(dialog) => shaded(dialog.clone()).into_any_element(),
+            Question::About(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Export(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Size(picker) => picker.clone().into_any_element(),
             Question::Label(label) => label.clone().into_any_element(),

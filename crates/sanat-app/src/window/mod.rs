@@ -1,3 +1,4 @@
+mod about_dialog;
 mod box_choices;
 mod box_form;
 mod button;
@@ -75,6 +76,7 @@ const SMALLEST_HEIGHT: f32 = 320.0;
 pub fn bind_keys(cx: &mut App) -> Result<()> {
     let bindings = bindings_in(Place::Window, main_window::KEYS, cx)?;
     cx.bind_keys(bindings);
+    about_dialog::bind_keys(cx);
     chooser::bind_keys(cx);
     color_chooser::bind_keys(cx);
     dialogs::bind_keys(cx);
