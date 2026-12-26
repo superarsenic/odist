@@ -254,6 +254,10 @@ impl Sight {
         self.furthest_side = self.widest_side(paper);
     }
 
+    pub fn sideways(&self, paper: Option<&Paper>) -> (f32, f32) {
+        (self.side(paper), self.widest_side(paper))
+    }
+
     pub fn covered(&self) -> Covered {
         self.covered
     }

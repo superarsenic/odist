@@ -23,6 +23,7 @@ mod paste_bar;
 mod preferences;
 mod quiet;
 mod sample;
+mod scroll_bars;
 mod settings_panel;
 mod shared_folders;
 mod shelf;

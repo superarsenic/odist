@@ -24,6 +24,7 @@ mod pictures;
 mod pointed;
 mod preview;
 mod reading;
+mod scroll_bars;
 mod selecting;
 mod sight;
 mod stepping;

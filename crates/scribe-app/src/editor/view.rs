@@ -17,6 +17,7 @@ use super::pasting::{PasteWish, Pasting};
 use super::pictures::{PictureWanted, Pictures};
 use super::pointed::Target;
 use super::reading::{OnScreen, Places, Reader, Reading};
+use super::scroll_bars::{ScrollPull, scroll_bars};
 use super::sight::{Covered, Sight, Zoom};
 use super::tables::TableCommand;
 use crate::commands::Run;
@@ -75,6 +76,7 @@ pub struct EditorView {
     pub(super) sight: Sight,
     pub(super) drag: Option<Drag>,
     pub(super) grip: Option<Grip>,
+    pub(super) scroll_pull: Option<ScrollPull>,
     pub(super) border_pull: Option<BorderPull>,
     pub(super) border_below_mouse: Option<TableBorder>,
     pub(super) image_pull: Option<ImagePull>,
@@ -106,6 +108,7 @@ impl EditorView {
                 view.blinking = None;
                 view.drag = None;
                 view.grip = None;
+                view.scroll_pull = None;
                 view.drop_border(cx);
                 view.drop_image(cx);
                 cx.notify();
@@ -120,6 +123,7 @@ impl EditorView {
             sight: Sight::with_zoom(Zoom::of(cx)),
             drag: None,
             grip: None,
+            scroll_pull: None,
             border_pull: None,
             border_below_mouse: None,
             image_pull: None,
@@ -258,6 +262,10 @@ impl EditorView {
     fn keep_room_above(&mut self) {
         let height = self.covered_above / self.sight.zoom().scale();
         self.page.cover_above(height);
+    }
+
+    pub(super) fn covered_above(&self) -> f32 {
+        self.covered_above
     }
 
     pub fn matches_in(&self, node: Id) -> Vec<Range<CharOffset>> {
@@ -940,6 +948,7 @@ impl Render for EditorView {
                 )
                 .size_full(),
             )
+            .child(scroll_bars(cx.entity()).top_0().left_0())
             .children(paste_bar)
     }
 }
