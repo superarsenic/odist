@@ -69,12 +69,19 @@ impl Palette {
                 _ => {}
             },
         );
+        let selected = if query.read(cx).value().is_empty() {
+            offered.first_selected()
+        } else {
+            0
+        };
+        let scroll = UniformListScrollHandle::new();
+        scroll.scroll_to_item(selected, ScrollStrategy::Center);
         Self {
             offered,
             query,
             entries,
-            selected: 0,
-            scroll: UniformListScrollHandle::new(),
+            selected,
+            scroll,
             container: cx.focus_handle(),
             _keys: keys,
         }

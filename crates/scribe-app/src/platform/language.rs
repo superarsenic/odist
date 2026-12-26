@@ -1,6 +1,9 @@
 use gpui::{App, Global};
 use std::rc::Rc;
 
+const USUAL_LANGUAGE: &str = "en";
+const NO_LANGUAGE: [&str; 2] = ["C", "POSIX"];
+
 pub trait Language {
     fn preferred(&self) -> Option<String>;
 }
@@ -20,6 +23,12 @@ pub fn language(cx: &App) -> Rc<dyn Language> {
         || Rc::new(LanguageOfSystem) as _,
         |current| Rc::clone(&current.0),
     )
+}
+
+pub fn system_language(cx: &App) -> String {
+    let preferred = language(cx).preferred();
+    let named = preferred.filter(|tag| !tag.is_empty() && !NO_LANGUAGE.contains(&tag.as_str()));
+    named.unwrap_or_else(|| USUAL_LANGUAGE.to_owned())
 }
 
 impl Language for LanguageOfSystem {

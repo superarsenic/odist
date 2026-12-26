@@ -14,6 +14,7 @@ mod find_bar;
 mod key_file;
 mod key_hints;
 mod label_field;
+mod languages;
 mod links;
 mod main_window;
 mod menu_bar;

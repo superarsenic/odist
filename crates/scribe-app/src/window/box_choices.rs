@@ -1,6 +1,6 @@
 use super::color_chooser::Swatch;
 use super::main_window::MainWindow;
-use super::palette_entries::{Choice, Entry, Offered, Pick};
+use super::palette_entries::{Choice, Entry, Offered, Pick, PickSearch};
 use super::toolbar::{color_on_page, shading_swatches, shown_color, swatches_for};
 use crate::editor::{BoxCommand, EditorCommand, palette};
 use crate::files::Project;
@@ -141,6 +141,7 @@ impl MainWindow {
                 Entry::option(command.title.to_owned(), Choice::Command(command), false)
             });
         let pick = Pick {
+            search: PickSearch::Letters,
             title: "Box styles",
             nothing_found: "No box styles match",
             entries: styles.chain(further).collect(),
@@ -162,6 +163,7 @@ impl MainWindow {
         });
         let of_the_style = option("As in the style".to_owned(), None);
         let pick = Pick {
+            search: PickSearch::Letters,
             title: "Colour of the box",
             nothing_found: "No colours match",
             entries: std::iter::once(of_the_style).chain(named).collect(),

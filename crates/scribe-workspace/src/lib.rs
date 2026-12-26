@@ -10,6 +10,7 @@ mod export_plan;
 mod export_text;
 mod file_export;
 mod known_projects;
+mod languages;
 mod panes;
 mod panes_json;
 mod pdf_export;
@@ -31,6 +32,7 @@ pub use export_plan::{
 };
 pub use export_text::{preview_of, text_of};
 pub use file_export::{ExportStopped, FileProblem, WrittenFiles, write_files};
+pub use languages::{KnownLanguage, known_languages, language_name};
 pub use panes::{
     Area, Direction, Divider, LARGEST_PANE_COUNT, Pane, PaneId, Panes, SMALLEST_SHARE,
     SplitDirection,

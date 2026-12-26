@@ -55,6 +55,7 @@ pub const NAME: &str = "scribe";
 pub const KEYS: &str = "MainWindow";
 const TEXT_FIELD: &str = "Input";
 const SHOW_COMMANDS: &str = "palette.commands";
+const ROOM_FOR_LANGUAGE: gpui::Pixels = px(900.0);
 const BETWEEN_TITLES: &str = " — ";
 
 enum Question {
@@ -724,6 +725,10 @@ impl MainWindow {
             Choice::OwnCommand(id) => {
                 self.run_own(&id, window, cx);
             }
+            Choice::Language(tag) => {
+                self.project
+                    .update(cx, |project, cx| project.choose_language(&tag, cx));
+            }
             Choice::CharacterStyle(style) => self.switch_character_style(style, window, cx),
             Choice::Box(style) => self.change_box(BoxCommand::Toggle(style), window, cx),
             Choice::Link { address, title } => self.link_to(&address, &title, window, cx),
@@ -847,6 +852,7 @@ impl MainWindow {
             WindowCommand::Splits(command) => self.run_split(command, window, cx),
             WindowCommand::MoveSection(side) => self.move_section(side, window, cx),
             WindowCommand::ShowDetails => self.show_details(window, cx),
+            WindowCommand::ShowLanguages => self.offer_languages(window, cx),
             WindowCommand::ShowPreferences => self.show_preferences(window, cx),
             WindowCommand::DeleteChapter => {
                 if let Some(path) = self.chapter_meant(window, cx) {
@@ -946,6 +952,9 @@ impl MainWindow {
                 !self.is_start_shown(cx) && project.can_run_split(command)
             }
             (WindowCommand::NewChapter, _) => project.folder().is_some(),
+            (WindowCommand::ShowLanguages, _) => {
+                project.can_change_look() && !self.is_start_shown(cx)
+            }
             (WindowCommand::Chapter(number), _) => number < chapters,
             (WindowCommand::Turn(Switch::MenuBar | Switch::StatusBar), _) => !self.is_quiet(),
             (WindowCommand::OpenMenus, _) => !self.is_quiet() && self.is_shown(Switch::MenuBar, cx),
@@ -1153,13 +1162,17 @@ impl MainWindow {
         }
     }
 
-    fn status(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn status(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let project = self.project.read(cx);
         let is_wanted = self.is_shown(Switch::StatusBar, cx) && !self.is_quiet();
         let chapter = project.current().filter(|_| is_wanted)?.clone();
         let words = self.words.read(cx).text();
-        (!self.is_start_shown(cx))
-            .then(|| status_bar(&chapter, words, self.vim_status(cx), cx).into_any_element())
+        let language = project.can_change_look().then(|| project.language(cx));
+        let has_room = window.viewport_size().width > ROOM_FOR_LANGUAGE;
+        (!self.is_start_shown(cx)).then(|| {
+            let language = language.filter(|_| has_room);
+            status_bar(&chapter, words, self.vim_status(cx), language, cx).into_any_element()
+        })
     }
 }
 
@@ -1357,7 +1370,7 @@ impl Render for MainWindow {
             .children((!self.is_quiet()).then_some(bar))
             .children(tools)
             .child(content)
-            .children(self.status(cx))
+            .children(self.status(window, cx))
             .children(self.chapter_menu())
             .children(self.heading_menu())
             .children(self.text_menu())

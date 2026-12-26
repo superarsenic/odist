@@ -1,5 +1,5 @@
 use super::main_window::MainWindow;
-use super::palette_entries::{Choice, Entry, Offered, Pick};
+use super::palette_entries::{Choice, Entry, Offered, Pick, PickSearch};
 use super::toolbar::color_on_page;
 use crate::editor::{EditorCommand, Shared};
 use crate::files::Project;
@@ -77,6 +77,7 @@ impl MainWindow {
             Entry::option(command.title.to_owned(), Choice::Command(command), false)
         });
         let pick = Pick {
+            search: PickSearch::Letters,
             title: "Character styles",
             nothing_found: "No character styles match",
             entries: styles.chain(none).collect(),

@@ -26,6 +26,7 @@ pub enum Choice {
     BoxColor(Option<ColorChoice>),
     Link { address: Arc<str>, title: String },
     RemoveLink,
+    Language(String),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -44,8 +45,16 @@ pub struct Heading {
     pub level: u8,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PickSearch {
+    #[default]
+    Letters,
+    WordsInAnyOrder,
+}
+
 #[derive(Clone)]
 pub struct Pick {
+    pub search: PickSearch,
     pub title: &'static str,
     pub nothing_found: &'static str,
     pub entries: Vec<Entry>,
@@ -167,12 +176,25 @@ impl Offered {
         }
     }
 
+    pub fn first_selected(&self) -> usize {
+        let pick = self.pick.as_ref();
+        let pick = pick.filter(|pick| pick.search == PickSearch::WordsInAnyOrder);
+        let current = pick.and_then(|pick| {
+            let mut entries = pick.entries.iter();
+            entries.position(|entry| entry.detail == CURRENT)
+        });
+        current.unwrap_or_default()
+    }
+
     pub fn entries(&self, query: &str) -> Vec<Entry> {
         if let Some(links) = &self.links {
             return links.entries(query);
         }
         if let Some(pick) = &self.pick {
-            return filtered(query, pick.entries.clone());
+            return match pick.search {
+                PickSearch::Letters => filtered(query, pick.entries.clone()),
+                PickSearch::WordsInAnyOrder => with_every_word(query, pick.entries.clone()),
+            };
         }
         if let Some(filter) = query.strip_prefix(COMMANDS) {
             filtered(filter, self.commands())
@@ -308,6 +330,40 @@ fn filtered(filter: &str, entries: Vec<Entry>) -> Vec<Entry> {
         .collect()
 }
 
+fn with_every_word(query: &str, entries: Vec<Entry>) -> Vec<Entry> {
+    let words: Vec<Vec<char>> = query.split_whitespace().map(folded).collect();
+    let entries = entries.into_iter();
+    entries
+        .filter_map(|entry| {
+            let title = folded(&entry.title);
+            let places = words.iter().map(|word| {
+                let mut parts = title.windows(word.len());
+                parts
+                    .position(|part| part == word)
+                    .map(|start| start..start + word.len())
+            });
+            let mut positions: Vec<usize> = places
+                .collect::<Option<Vec<_>>>()?
+                .into_iter()
+                .flatten()
+                .collect();
+            positions.sort_unstable();
+            positions.dedup();
+            Some(entry.with_match(&FuzzyMatch {
+                score: 0,
+                positions,
+            }))
+        })
+        .collect()
+}
+
+fn folded(text: &str) -> Vec<char> {
+    let letters = text.chars();
+    letters
+        .map(|letter| letter.to_lowercase().next().unwrap_or(letter))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -364,6 +420,32 @@ mod tests {
         assert_eq!(entries[2].detail, "Edit");
         assert_eq!(titles(&offered().entries("> newch")), ["New chapter"]);
         assert!(offered().entries(">zzz").is_empty());
+    }
+
+    #[test]
+    fn languages_are_found_by_words_in_any_order() {
+        let entry = |title: &str, is_current| {
+            Entry::option(title.into(), Choice::Language(title.into()), is_current)
+        };
+        let offered = Offered::picking(Pick {
+            search: PickSearch::WordsInAnyOrder,
+            title: "Language",
+            nothing_found: "",
+            entries: vec![
+                entry("English (United Kingdom)", false),
+                entry("Māori", true),
+                entry("Ukrainian", false),
+            ],
+        });
+        assert_eq!(offered.first_selected(), 1);
+        assert_eq!(offered.entries("").len(), 3);
+        let found = offered.entries("KINGDOM engl");
+        assert_eq!(titles(&found), ["English (United Kingdom)"]);
+        let matched = found[0].matched.iter().cloned();
+        let matched: Vec<&str> = matched.map(|range| &found[0].title[range]).collect();
+        assert_eq!(matched, ["Engl", "Kingdom"]);
+        assert_eq!(titles(&offered.entries("māori")), ["Māori"]);
+        assert!(offered.entries("uknian").is_empty());
     }
 
     #[test]

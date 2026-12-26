@@ -9,12 +9,14 @@ use std::sync::Arc;
 
 const STYLES: &str = "styles";
 const PAGE_SETUP: &str = "pageSetup";
+const LANGUAGE: &str = "language";
 
 #[derive(Clone)]
 pub struct ProjectLook {
     written: Arc<Styles>,
     pub styles: Arc<ResolvedStyles>,
     pub setup: PageSetup,
+    pub language: Option<String>,
 }
 
 impl Default for ProjectLook {
@@ -29,6 +31,7 @@ impl ProjectLook {
             styles: Arc::clone(StyleSheet::new(written.clone()).resolved()),
             written: Arc::new(written),
             setup,
+            language: None,
         }
     }
 
@@ -37,7 +40,10 @@ impl ProjectLook {
         change(&mut changed);
         (changed != *self.written).then(|| {
             let former = std::mem::take(self);
-            *self = Self::of(changed, former.setup);
+            *self = Self {
+                language: former.language,
+                ..Self::of(changed, former.setup)
+            };
             Styles::clone(&former.written)
         })
     }
@@ -56,12 +62,14 @@ impl ProjectLook {
             .get(PAGE_SETUP)
             .map(PageSetup::from_json)
             .unwrap_or_default();
+        let language = language_in(settings);
         let has_other_styles = written != *self.written;
-        let is_changed = has_other_styles || setup != self.setup;
+        let is_changed = has_other_styles || setup != self.setup || language != self.language;
         if has_other_styles {
             *self = Self::of(written, setup);
         }
         self.setup = setup;
+        self.language = language;
         is_changed
     }
 }
@@ -71,6 +79,11 @@ fn styles_in(settings: &Settings) -> Styles {
         Some(styles) => Styles::from_json(styles),
         None => Styles::from_settings(settings),
     }
+}
+
+fn language_in(settings: &Settings) -> Option<String> {
+    let tag = settings.get(LANGUAGE)?.as_str()?;
+    (!tag.is_empty()).then(|| tag.to_owned())
 }
 
 #[derive(Clone)]
@@ -115,6 +128,10 @@ pub fn keep_setup(store: &ProjectStore, setup: &PageSetup) {
     } else {
         store.set(PAGE_SETUP, setup.to_json());
     }
+}
+
+pub fn keep_language(store: &ProjectStore, tag: &str) {
+    store.set(LANGUAGE, tag.into());
 }
 
 pub fn keep_styles(store: &ProjectStore, former: &Styles, styles: &Styles) {

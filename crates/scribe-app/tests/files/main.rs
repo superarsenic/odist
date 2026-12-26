@@ -12,6 +12,7 @@ mod footnotes;
 mod gutter;
 mod images;
 mod key_file;
+mod languages;
 mod links;
 mod menus;
 mod older_project;

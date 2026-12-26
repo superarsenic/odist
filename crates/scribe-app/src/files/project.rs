@@ -9,7 +9,7 @@ use super::problem::{
 };
 use super::project_settings::{self, ProjectLook, SettingsPlace};
 use super::settings;
-use crate::platform::{Trash, dialogs, trash};
+use crate::platform::{Trash, dialogs, system_language, trash};
 use gpui::{
     App, AppContext, AsyncWindowContext, Context, Entity, EventEmitter, Focusable, SharedString,
     Subscription, Task, WeakEntity, Window,
@@ -1408,6 +1408,23 @@ impl Project {
         }
     }
 
+    pub fn language(&self, cx: &App) -> String {
+        let chosen = self.look.language.clone();
+        chosen.unwrap_or_else(|| system_language(cx))
+    }
+
+    pub fn choose_language(&mut self, tag: &str, cx: &mut Context<Self>) {
+        if !self.can_change_look() || self.look.language.as_deref() == Some(tag) {
+            return;
+        }
+        self.look.language = Some(tag.to_owned());
+        match &self.kept {
+            Some(kept) => project_settings::keep_language(kept, tag),
+            None => self.create_settings(cx),
+        }
+        cx.notify();
+    }
+
     fn create_settings(&mut self, cx: &mut Context<Self>) {
         let folder = self.folder.clone().filter(|_| self.creating.is_none());
         let Some(folder) = folder else {
@@ -1424,6 +1441,9 @@ impl Project {
                         let look = &project.look;
                         project_settings::keep_setup(&kept, &look.setup);
                         project_settings::keep_styles(&kept, &Styles::default(), look.written());
+                        if let Some(tag) = &look.language {
+                            project_settings::keep_language(&kept, tag);
+                        }
                         project.kept = Some(kept);
                     }
                     Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(

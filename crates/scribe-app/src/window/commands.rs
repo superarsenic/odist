@@ -30,6 +30,7 @@ pub enum WindowCommand {
     NewChapter,
     RenameChapter,
     ShowDetails,
+    ShowLanguages,
     ShowPreferences,
     MoveSection(Side),
     Splits(SplitCommand),
@@ -72,7 +73,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 106] = [
+const COMMANDS: [(&str, WindowCommand); 107] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -92,6 +93,7 @@ const COMMANDS: [(&str, WindowCommand); 106] = [
     ("workspace.openSample", WindowCommand::OpenSample),
     ("workspace.newChapter", WindowCommand::NewChapter),
     ("workspace.renameChapter", WindowCommand::RenameChapter),
+    ("workspace.language", WindowCommand::ShowLanguages),
     ("workspace.chapterDetails", WindowCommand::ShowDetails),
     (
         "editor.section.moveUp",

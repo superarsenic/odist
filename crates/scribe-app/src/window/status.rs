@@ -12,7 +12,7 @@ use gpui::{
 };
 use gpui_component::tooltip::Tooltip;
 use scribe_commands::Command;
-use scribe_workspace::{LARGEST_ZOOM, SMALLEST_ZOOM};
+use scribe_workspace::{LARGEST_ZOOM, SMALLEST_ZOOM, language_name};
 
 const HEIGHT: f32 = 28.0;
 const CONTROL_SIZE: f32 = 22.0;
@@ -24,6 +24,7 @@ pub fn status_bar(
     chapter: &Entity<Chapter>,
     words: Option<CountText>,
     vim: Option<VimStatus>,
+    language: Option<String>,
     cx: &mut Context<MainWindow>,
 ) -> impl IntoElement + use<> {
     let theme = Theme::of(cx);
@@ -56,7 +57,10 @@ pub fn status_bar(
         .child(
             side()
                 .flex()
+                .items_center()
                 .justify_end()
+                .gap(px(10.0))
+                .children(language.map(|tag| language_button(&tag, cx)))
                 .child(label("save-state", state.to_owned())),
         )
 }
@@ -154,6 +158,23 @@ fn zoom_controls(has_pages: bool, cx: &mut Context<MainWindow>) -> impl IntoElem
         .items_center()
         .children(steps)
         .children(fit)
+}
+
+fn language_button(tag: &str, cx: &mut Context<MainWindow>) -> AnyElement {
+    let name = language_name(tag);
+    let selector = format!("language-{name}");
+    let shown = div()
+        .debug_selector(move || selector)
+        .px(px(5.0))
+        .child(name)
+        .into_any_element();
+    control(
+        "workspace.language",
+        WindowCommand::ShowLanguages,
+        true,
+        shown,
+        cx,
+    )
 }
 
 fn icon(path: &'static str, cx: &App) -> AnyElement {
