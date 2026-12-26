@@ -3,7 +3,7 @@ use gpui::TestAppContext;
 use sanat_app::files::SaveState;
 use sanat_store::{DocumentStore, StoreError};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn journal_of(chapter: PathBuf) -> PathBuf {
     let mut name = chapter.into_os_string();
@@ -236,4 +236,92 @@ fn closing_waits_until_the_chapter_is_put_back(cx: &mut TestAppContext) {
     shelf.write_at_once(", again");
     shelf.finish_and_wait();
     assert_eq!(text_in(&folder.chapter("One")), "Salt and stone, again");
+}
+
+fn change_bytes(file: &Path, from: &[u8], to: &[u8]) {
+    let mut bytes = fs::read(file).unwrap();
+    let places = bytes.windows(from.len());
+    let place = places.into_iter().position(|part| part == from).unwrap();
+    bytes[place..place + to.len()].copy_from_slice(to);
+    fs::write(file, bytes).unwrap();
+}
+
+fn names_in(folder: &Path) -> Vec<String> {
+    let files = fs::read_dir(folder).unwrap();
+    let names = files.map(|file| file.unwrap().file_name().into_string().unwrap());
+    let mut names: Vec<_> = names.filter(|name| name.ends_with(".sana")).collect();
+    names.sort();
+    names
+}
+
+fn rescue(shelf: &mut Shelf, folder: &TestFolder) -> String {
+    let damaged = fs::read(folder.chapter("One")).unwrap();
+    shelf.start_opening(folder.book());
+    let problem = shelf.wait_for_problem();
+    assert!(problem.title.contains("“One” can't be opened"));
+    assert_eq!(problem.choices[0].label, "Leave it closed");
+    assert_eq!(names_in(&folder.book()), ["One.sana"]);
+    shelf.choose(&problem, "Rescue the text");
+    shelf.wait_for("the rescued chapter opens", |shelf| shelf.title().is_some());
+    assert_eq!(fs::read(folder.chapter("One")).unwrap(), damaged);
+    shelf.title().unwrap()
+}
+
+#[gpui::test]
+fn the_text_of_a_damaged_chapter_is_rescued_into_a_new_one(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "salt and stone");
+    change_bytes(&folder.chapter("One"), b"salt and", b"malt and");
+    let mut shelf = Shelf::new(&folder, cx);
+    let name = rescue(&mut shelf, &folder);
+    assert!(name.starts_with("One (rescued "));
+    assert_eq!(shelf.text(), "malt and stone");
+    let report = shelf.wait_for_problem();
+    assert!(report.title.contains(&name));
+    assert!(report.text.contains("does not match its check value"));
+    assert!(report.text.ends_with("“One” is unchanged."));
+    shelf.write("more ");
+    shelf.finish_and_wait();
+    assert_eq!(text_in(&folder.chapter(&name)), "more malt and stone");
+}
+
+#[gpui::test]
+fn a_chapter_whose_start_is_damaged_is_rescued(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "salt and stone");
+    change_bytes(&folder.chapter("One"), b"SQLite format 3", &[0; 100]);
+    let mut shelf = Shelf::new(&folder, cx);
+    rescue(&mut shelf, &folder);
+    assert_eq!(shelf.text(), "salt and stone");
+    shelf.finish_and_wait();
+}
+
+#[gpui::test]
+fn a_damaged_chapter_in_a_shared_folder_is_rescued(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "salt and stone");
+    change_bytes(&folder.chapter("One"), b"salt and", b"malt and");
+    let mut shelf = Shelf::in_folders(&folder, true, cx);
+    let name = rescue(&mut shelf, &folder);
+    assert_eq!(shelf.text(), "malt and stone");
+    shelf.write("more ");
+    shelf.finish_and_wait();
+    assert_eq!(text_in(&folder.chapter(&name)), "more malt and stone");
+}
+
+#[gpui::test]
+fn a_file_without_any_text_left_is_not_rescued_and_not_changed(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let text = "This is only a letter to a friend.";
+    fs::write(folder.chapter("One"), text).unwrap();
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.start_opening(folder.book());
+    let problem = shelf.wait_for_problem();
+    shelf.choose(&problem, "Rescue the text");
+    let problem = shelf.wait_for_problem();
+    assert!(problem.title.contains("“One” was not rescued"));
+    assert!(problem.text.contains("backup"));
+    assert_eq!(names_in(&folder.book()), ["One.sana"]);
+    assert_eq!(fs::read_to_string(folder.chapter("One")).unwrap(), text);
+    shelf.finish_and_wait();
 }

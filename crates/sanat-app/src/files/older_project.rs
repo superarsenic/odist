@@ -1,9 +1,7 @@
 use super::computer::free_path;
-use super::problem::{Choice, Problem, Remedy, in_plain_words, name_of};
+use super::problem::{Choice, Problem, Remedy, in_plain_words, name_of, shortened};
 use sanat_store::{ImportedProject, LaterText, StoreError};
 use std::path::{Path, PathBuf};
-
-const MOST_NAMED: usize = 12;
 
 pub fn offer_to_copy(from: &Path) -> Problem {
     let to = place_for_copy(from);
@@ -131,11 +129,7 @@ pub fn what_was_left_out(to: &Path, imported: &ImportedProject) -> Option<Proble
     if lines.is_empty() {
         return None;
     }
-    let more = lines.len().saturating_sub(MOST_NAMED);
-    lines.truncate(MOST_NAMED);
-    if more > 0 {
-        lines.push(format!("And {more} more."));
-    }
+    let mut lines = shortened(lines);
     let count = imported.chapters;
     let chapters = if count == 1 { "chapter" } else { "chapters" };
     let title = format!("“{}” has {count} {chapters}. Please read this", title(to));

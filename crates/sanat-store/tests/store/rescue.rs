@@ -4,7 +4,8 @@ use proptest::prelude::*;
 use rusqlite::Connection;
 use sanat_core::{Content, Document, Id, Node, NodeKind, StyleRef, Text, edit};
 use sanat_store::{
-    DocumentStore, LeftOut, StoreError, name_for_rescued, rescue_document, set_journals_aside,
+    DocumentStore, LeftOut, StoreError, name_for_rescued, read_document, rescue_document,
+    set_journals_aside,
 };
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -147,6 +148,22 @@ fn a_damaged_part_of_a_paragraph_keeps_its_text() {
         assert_eq!(left_out, [named, LeftOut::Unverified, LeftOut::History]);
         assert_eq!(texts(store.document()), texts(&document), "{set}");
         assert_eq!(store.document().node_count(), document.node_count());
+    }
+}
+
+#[test]
+fn a_document_is_read_only_when_it_could_be_opened_too() {
+    for damage in [
+        "UPDATE documents SET log_seq = log_seq + 1",
+        "DELETE FROM log WHERE ord = 3",
+        "UPDATE nodes SET text = 'other'",
+    ] {
+        let folder = Folder::new();
+        let (path, _) = saved(&folder);
+        assert!(read_document(&path).is_ok());
+        change(&path, damage);
+        assert!(DocumentStore::open(&path).is_err(), "{damage}");
+        assert!(read_document(&path).is_err(), "{damage}");
     }
 }
 

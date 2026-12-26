@@ -1,8 +1,8 @@
-use crate::StoreError;
 use crate::claim::ReadingClaim;
 use crate::database::{distrust_contents, reachable};
 use crate::loading::{asset_in, load};
 use crate::schema::check_header;
+use crate::{StoreError, log};
 use rusqlite::{Connection, OpenFlags};
 use sanat_core::Document;
 use sanat_interchange::{Assets, assets_used_by};
@@ -11,7 +11,10 @@ use std::path::Path;
 const PLAIN_IN_ADDRESSES: &[u8] = b"/\\:.-_~";
 
 pub fn read_document(path: &Path) -> Result<Document, StoreError> {
-    read(path, |_, document| Ok(document))
+    read(path, |connection, document| {
+        log::head(connection, document.id())?;
+        Ok(document)
+    })
 }
 
 pub fn read_with_pictures(path: &Path) -> Result<(Document, Assets), StoreError> {

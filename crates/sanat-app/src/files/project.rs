@@ -653,7 +653,11 @@ impl Project {
         }
     }
 
-    fn open_path(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn work_folder(&self) -> PathBuf {
+        self.computer.work_folder()
+    }
+
+    pub(super) fn open_path(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         self.open_with(path, |computer, path| computer.open(path), window, cx);
     }
 
@@ -918,6 +922,7 @@ impl Project {
                 window,
                 cx,
             ),
+            Remedy::Rescue(path) => self.rescue(path, window, cx),
             Remedy::SaveCopy(path) => self.save_copy_and_close(&path, window, cx),
             Remedy::PutBack(path) => self.put_back(&path, window, cx),
             Remedy::ThrowAway(path) => self.delete_chapter(path, window, cx),

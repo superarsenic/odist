@@ -2,11 +2,14 @@ use super::computer::OpeningNotes;
 use sanat_store::{Publication, StoreError};
 use std::path::{Path, PathBuf};
 
+const MOST_NAMED: usize = 12;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Remedy {
     None,
     OpenAgain(PathBuf),
     OpenWithoutJournal(PathBuf),
+    Rescue(PathBuf),
     SaveCopy(PathBuf),
     PutBack(PathBuf),
     Discard(PathBuf),
@@ -132,6 +135,27 @@ impl Problem {
                     },
                 ];
             }
+            StoreError::Unreadable(_) | StoreError::NotASanatFile => {
+                let damage = if *error == StoreError::NotASanatFile {
+                    "The start of the file is damaged, or it is not a Sanat document."
+                } else {
+                    "The file is damaged."
+                };
+                problem.text = format!(
+                    "{damage} Sanat can put everything that it can still read into a new chapter \
+                     beside it. The damaged file is not changed."
+                );
+                problem.choices = vec![
+                    Choice {
+                        label: "Leave it closed",
+                        remedy: Remedy::None,
+                    },
+                    Choice {
+                        label: "Rescue the text",
+                        remedy: Remedy::Rescue(path.to_owned()),
+                    },
+                ];
+            }
             StoreError::InUse | StoreError::Unreachable(_) => problem.choices.push(Choice {
                 label: "Try again",
                 remedy: Remedy::OpenAgain(path.to_owned()),
@@ -215,6 +239,15 @@ impl Problem {
             ],
         }
     }
+}
+
+pub fn shortened(mut lines: Vec<String>) -> Vec<String> {
+    let more = lines.len().saturating_sub(MOST_NAMED);
+    lines.truncate(MOST_NAMED);
+    if more > 0 {
+        lines.push(format!("And {more} more."));
+    }
+    lines
 }
 
 pub fn conflict_text(path: &Path, copy: &Path) -> String {

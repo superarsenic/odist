@@ -8,6 +8,7 @@ mod outlines;
 mod problem;
 mod project;
 mod project_settings;
+mod rescue;
 mod saver;
 mod settings;
 mod splits;
