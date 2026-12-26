@@ -11,6 +11,7 @@ type FileIdentity = std::path::PathBuf;
 #[derive(Clone, PartialEq, Eq, Hash)]
 struct FileKey(FileIdentity);
 
+static READING: Mutex<()> = Mutex::new(());
 static OPEN_FILES: LazyLock<Mutex<HashSet<FileKey>>> = LazyLock::new(Mutex::default);
 
 pub(crate) struct Claim(FileKey);
@@ -18,9 +19,27 @@ pub(crate) struct Claim(FileKey);
 impl Claim {
     pub(crate) fn on(path: &Path) -> io::Result<Option<Self>> {
         let key = key_of(path)?;
+        let _nobody_reads = reading();
         let is_free = open_files().insert(key.clone());
         Ok(is_free.then(|| Self(key)))
     }
+}
+
+pub(crate) struct ReadingClaim {
+    _guard: MutexGuard<'static, ()>,
+}
+
+impl ReadingClaim {
+    pub(crate) fn on(path: &Path) -> io::Result<Option<Self>> {
+        let key = key_of(path)?;
+        let guard = reading();
+        let is_free = !open_files().contains(&key);
+        Ok(is_free.then_some(Self { _guard: guard }))
+    }
+}
+
+fn reading() -> MutexGuard<'static, ()> {
+    READING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Drop for Claim {

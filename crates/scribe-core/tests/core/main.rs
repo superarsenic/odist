@@ -8,6 +8,7 @@ mod encoding;
 mod formula;
 mod fragment;
 mod history;
+mod links;
 mod list;
 mod matching;
 mod numbers;

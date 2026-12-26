@@ -115,16 +115,7 @@ impl Database {
             empty_journal.is_expected() && path.metadata()?.len() > 0 && expects_a_journal(path)?;
         let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
         let connection = Connection::open_with_flags(path, flags)?;
-        for (option, is_on) in [
-            (DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true),
-            (DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true),
-            (DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false),
-            (DbConfig::SQLITE_DBCONFIG_ENABLE_TRIGGER, false),
-            (DbConfig::SQLITE_DBCONFIG_ENABLE_VIEW, false),
-            (DbConfig::SQLITE_DBCONFIG_ENABLE_FKEY, true),
-        ] {
-            connection.set_db_config(option, is_on)?;
-        }
+        distrust_contents(&connection)?;
         connection.busy_timeout(LOCK_TIMEOUT)?;
         let database = Self {
             is_read_only: connection.is_readonly(MAIN)?,
@@ -339,6 +330,20 @@ impl Database {
         self.settle()?;
         self.set("journal_mode", "DELETE")
     }
+}
+
+pub(crate) fn distrust_contents(connection: &Connection) -> Result<(), StoreError> {
+    for (option, is_on) in [
+        (DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true),
+        (DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true),
+        (DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false),
+        (DbConfig::SQLITE_DBCONFIG_ENABLE_TRIGGER, false),
+        (DbConfig::SQLITE_DBCONFIG_ENABLE_VIEW, false),
+        (DbConfig::SQLITE_DBCONFIG_ENABLE_FKEY, true),
+    ] {
+        connection.set_db_config(option, is_on)?;
+    }
+    Ok(())
 }
 
 pub fn set_journals_aside(path: &Path) -> Result<Vec<PathBuf>, StoreError> {

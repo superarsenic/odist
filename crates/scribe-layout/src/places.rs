@@ -129,6 +129,30 @@ impl DocumentLayout {
         })
     }
 
+    pub fn character_at(&mut self, point: Point) -> Option<(Position, Rectangle)> {
+        let hit = self.hit_test(point)?;
+        let written = self.paragraph(hit.node)?;
+        let layout = written.layout();
+        let after = written.shown_offset(hit.offset);
+        [layout.previous_grapheme(after), after]
+            .into_iter()
+            .find_map(|start| {
+                let end = layout.next_grapheme(start);
+                let line = layout.line_at(start);
+                let areas = layout
+                    .selection_on_line(line, start..end, false)
+                    .into_iter();
+                let mut placed =
+                    areas.filter_map(|area| self.area_on_line(&written, hit.node, line, area));
+                let area = placed.find(|area| area.contains(point))?;
+                let position = Position {
+                    node: hit.node,
+                    offset: written.document_offset(start),
+                };
+                Some((position, area))
+            })
+    }
+
     pub fn page_of(&mut self, position: Position) -> Option<u32> {
         self.paragraph(position.node)?;
         let line = self.line_of_caret(position)?;

@@ -1,8 +1,10 @@
 use scribe_commands::{Command, FuzzyMatch, best_matches};
 use scribe_core::style::BoxStyleRef;
 use scribe_core::{ColorChoice, Document, Id, Text};
-use scribe_workspace::ProjectPath;
+use scribe_interchange::{external, typed_address};
+use scribe_workspace::{ChapterOutline, ProjectPath};
 use std::ops::Range;
+use std::sync::Arc;
 
 pub const COMMANDS: &str = ">";
 pub const HEADINGS: &str = "@";
@@ -19,6 +21,8 @@ pub enum Choice {
     Chapter(ProjectPath),
     Box(BoxStyleRef),
     BoxColor(Option<ColorChoice>),
+    Link { address: Arc<str>, title: String },
+    RemoveLink,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -45,7 +49,80 @@ pub struct Pick {
 }
 
 #[derive(Clone, Default)]
+pub struct Links {
+    pub current: Option<Arc<str>>,
+    places: Vec<Entry>,
+}
+
+impl Links {
+    pub fn from(current: Option<Arc<str>>) -> Self {
+        Self {
+            current,
+            places: Vec::new(),
+        }
+    }
+
+    pub fn add(&mut self, outlines: &[ChapterOutline]) {
+        for outline in outlines {
+            let chapter = outline.chapter.title();
+            let address = outline.place(None).to_string();
+            self.places.push(Entry {
+                detail: "Chapter".to_owned(),
+                ..self.entry(chapter, address)
+            });
+            for heading in &outline.headings {
+                let address = outline.place(Some(heading)).to_string();
+                self.places.push(Entry {
+                    detail: chapter.to_owned(),
+                    indent: heading.level,
+                    ..self.entry(&heading.title, address)
+                });
+            }
+        }
+    }
+
+    pub fn shown_address(&self) -> Option<Arc<str>> {
+        external(self.current.as_deref()?)
+    }
+
+    fn entry(&self, title: &str, address: String) -> Entry {
+        let address: Arc<str> = address.into();
+        let is_current = self.current.as_ref() == Some(&address);
+        let title = title.to_owned();
+        Entry {
+            badge: if is_current {
+                CURRENT.into()
+            } else {
+                String::new()
+            },
+            ..Entry::new(title.clone(), Choice::Link { address, title })
+        }
+    }
+
+    fn entries(&self, query: &str) -> Vec<Entry> {
+        let query = query.trim();
+        let typed = typed_address(query).map(|address| {
+            let title = format!("Link to {address}");
+            let choice = Choice::Link {
+                address,
+                title: query.to_owned(),
+            };
+            Entry::new(title, choice)
+        });
+        let is_unchanged = |current: &Arc<str>| query.is_empty() || **current == *query;
+        let removal = self
+            .current
+            .as_ref()
+            .filter(|current| is_unchanged(current));
+        let removal = removal.map(|_| Entry::new("Remove the link".to_owned(), Choice::RemoveLink));
+        let places = filtered(query, self.places.clone());
+        typed.into_iter().chain(removal).chain(places).collect()
+    }
+}
+
+#[derive(Clone, Default)]
 pub struct Offered {
+    pub links: Option<Links>,
     pub pick: Option<Pick>,
     pub commands: Vec<(&'static Command, String)>,
     pub chapters: Vec<(ProjectPath, bool)>,
@@ -61,7 +138,25 @@ impl Offered {
         }
     }
 
+    pub fn linking(links: Links) -> Self {
+        Self {
+            links: Some(links),
+            ..Self::default()
+        }
+    }
+
+    pub fn title(&self) -> Option<&'static str> {
+        let linking = self
+            .links
+            .as_ref()
+            .map(|_| "Link to an address, a heading or a chapter");
+        linking.or_else(|| Some(self.pick.as_ref()?.title))
+    }
+
     pub fn nothing_found(&self, query: &str) -> &'static str {
+        if self.links.is_some() {
+            return "No headings or chapters match";
+        }
         match &self.pick {
             Some(pick) => pick.nothing_found,
             None => nothing_found(query),
@@ -69,6 +164,9 @@ impl Offered {
     }
 
     pub fn entries(&self, query: &str) -> Vec<Entry> {
+        if let Some(links) = &self.links {
+            return links.entries(query);
+        }
         if let Some(pick) = &self.pick {
             return filtered(query, pick.entries.clone());
         }
@@ -201,6 +299,7 @@ fn filtered(filter: &str, entries: Vec<Entry>) -> Vec<Entry> {
 mod tests {
     use super::*;
     use scribe_core::{DocumentParts, Node, StyleRef};
+    use scribe_workspace::ListedHeading;
 
     fn titles(entries: &[Entry]) -> Vec<&str> {
         entries.iter().map(|entry| entry.title.as_str()).collect()
@@ -229,6 +328,7 @@ mod tests {
         let document = Document::from_parts(DocumentParts::in_order(Id::generate(), nodes));
         let chapter = |path: &str, is_open| (ProjectPath::new(path).unwrap(), is_open);
         Offered {
+            links: None,
             pick: None,
             commands: ["editor.undo", "workspace.newChapter", "app.quit"]
                 .map(|id| (Command::find(id).unwrap(), format!("keys of {id}")))
@@ -269,6 +369,35 @@ mod tests {
         let entries = offered().entries("@one");
         let found = &entries[0].title[entries[0].matched[0].clone()];
         assert_eq!(found, "one");
+    }
+
+    #[test]
+    fn links_offer_what_was_typed_and_the_places_of_the_project() {
+        let document = offered().document.unwrap();
+        let outline = ChapterOutline {
+            chapter: ProjectPath::new("Harbour.scribe").unwrap(),
+            document: document.id(),
+            headings: vec![ListedHeading {
+                paragraph: Id::generate(),
+                level: 2,
+                title: "The pier".into(),
+            }],
+        };
+        let mut links = Links::from(Some("https://a.org".into()));
+        links.add(&[outline]);
+        assert_eq!(links.shown_address().as_deref(), Some("https://a.org"));
+        let offered = Offered::linking(links);
+        let shown = |query| titles(&offered.entries(query)).join("|");
+        assert_eq!(shown(""), "Remove the link|Harbour|The pier");
+        assert_eq!(
+            shown("https://a.org"),
+            "Link to https://a.org|Remove the link"
+        );
+        assert_eq!(shown("b.org/x"), "Link to https://b.org/x");
+        assert_eq!(shown("pier"), "The pier");
+        let entries = offered.entries("pier");
+        assert_eq!((&*entries[0].detail, entries[0].indent), ("Harbour", 2));
+        assert!(offered.entries("nothing at all").is_empty());
     }
 
     #[test]

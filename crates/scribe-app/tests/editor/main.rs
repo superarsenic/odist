@@ -6,6 +6,7 @@ mod clipboard;
 mod desk;
 mod formatting;
 mod images;
+mod links;
 mod lists;
 mod mouse;
 mod moving;

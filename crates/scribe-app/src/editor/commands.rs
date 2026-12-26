@@ -1,5 +1,6 @@
 use super::boxes::BoxCommand;
 use super::images::ImageCommand;
+use super::links::LinkCommand;
 use super::lists::ListCommand;
 use super::pasting::PasteWish;
 use super::tables::TableCommand;
@@ -36,6 +37,7 @@ pub enum EditorCommand {
     RemoveBreaks,
     Box(BoxCommand),
     Image(ImageCommand),
+    Link(LinkCommand),
     List(ListCommand),
     Table(TableCommand),
     Copy,
@@ -210,6 +212,7 @@ impl EditorCommand {
         edit.map(|(_, command)| *command)
             .or_else(|| BoxCommand::called(id).map(Self::Box))
             .or_else(|| ImageCommand::called(id).map(Self::Image))
+            .or_else(|| LinkCommand::called(id).map(Self::Link))
             .or_else(|| ListCommand::called(id).map(Self::List))
             .or_else(|| TableCommand::called(id).map(Self::Table))
     }

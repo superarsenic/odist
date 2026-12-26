@@ -46,19 +46,14 @@ pub struct Palette {
 impl EventEmitter<PaletteEvent> for Palette {}
 
 impl Palette {
-    pub fn new(
-        offered: Offered,
-        query: &'static str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(offered: Offered, query: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let entries = offered.entries(query);
-        let placeholder = offered.pick.as_ref().map_or(SEARCH, |pick| pick.title);
+        let placeholder = offered.title().unwrap_or(SEARCH);
         let prefix = u32::try_from(query.chars().count()).unwrap_or_default();
         let query = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder(placeholder)
-                .default_value(query)
+                .default_value(query.to_owned())
         });
         query.update(cx, |query, cx| {
             query.set_cursor_position(Position::new(0, prefix), window, cx);
@@ -87,6 +82,22 @@ impl Palette {
 
     pub fn entries(&self) -> &[Entry] {
         &self.entries
+    }
+
+    pub fn select_query(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.query
+            .update(cx, |query, cx| query.select_all(window, cx));
+    }
+
+    pub fn offer(&mut self, offered: Offered, cx: &mut Context<Self>) {
+        let entries = offered.entries(&self.query.read(cx).value());
+        let earlier = std::mem::replace(&mut self.entries, entries);
+        let chosen = earlier.get(self.selected).filter(|_| self.selected > 0);
+        let mut entries = self.entries.iter();
+        let place =
+            chosen.and_then(|chosen| entries.position(|entry| entry.choice == chosen.choice));
+        self.offered = offered;
+        self.select(place.unwrap_or_default(), cx);
     }
 
     fn select(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -209,8 +220,7 @@ impl Render for Palette {
                 .child(self.offered.nothing_found(&self.query.read(cx).value()))
         });
         let list = self.list(cx);
-        let pick = self.offered.pick.as_ref();
-        let title = pick.map_or("Command palette", |pick| pick.title);
+        let title = self.offered.title().unwrap_or("Command palette");
         let panel = div()
             .id("palette")
             .debug_selector(|| "palette".into())

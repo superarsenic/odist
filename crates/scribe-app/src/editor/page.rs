@@ -246,6 +246,7 @@ impl Page {
             _ => {
                 self.meets_in_box(condition)
                     || self.meets_on_image(condition)
+                    || self.meets_on_link(condition)
                     || self.meets_in_list(condition)
                     || self.meets_in_table(condition)
             }
@@ -360,6 +361,7 @@ impl Page {
             EditorCommand::RemoveBreaks => self.commit(edit::remove_breaks(document, selection)),
             EditorCommand::Box(command) => self.run_in_box(command),
             EditorCommand::Image(command) => self.run_on_image(command),
+            EditorCommand::Link(command) => self.run_on_link(command),
             EditorCommand::List(command) => self.run_in_list(command),
             EditorCommand::Table(command) => self.run_in_table(command),
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) => Ok(()),

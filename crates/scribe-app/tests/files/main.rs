@@ -9,6 +9,7 @@ mod find;
 mod gutter;
 mod images;
 mod key_file;
+mod links;
 mod menus;
 mod older_project;
 mod page_setup;

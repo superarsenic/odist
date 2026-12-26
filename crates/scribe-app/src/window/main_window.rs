@@ -4,6 +4,7 @@ use super::commands::{TablePlace, WindowCommand};
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
 use super::key_hints::KeyHints;
 use super::label_field::{LabelEvent, LabelField};
+use super::links::LinkTip;
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
@@ -20,8 +21,8 @@ use super::vim::Vim;
 use super::word_count::WordCount;
 use crate::commands::Run;
 use crate::editor::{
-    Aids, BoxCommand, EditorCommand, EditorView, LabelWanted, MenuWanted, NamedPart, Notice,
-    TableCommand, TypedOver, Zoom, ZoomStep,
+    Aids, BoxCommand, EditorCommand, EditorView, LabelWanted, LinkCommand, LinkEvent, MenuWanted,
+    NamedPart, Notice, TableCommand, TypedOver, Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
@@ -80,12 +81,12 @@ impl Dialog {
 
 struct Watched {
     chapter: Entity<Chapter>,
-    _changes: [Subscription; 6],
+    _changes: [Subscription; 7],
 }
 
 pub struct MainWindow {
     project: Entity<Project>,
-    messages: Entity<MessageBar>,
+    pub(super) messages: Entity<MessageBar>,
     words: Entity<WordCount>,
     start: Entity<StartScreen>,
     is_start_wanted: bool,
@@ -99,6 +100,7 @@ pub struct MainWindow {
     pub(super) search: Search,
     pub(super) carried: CarriedPictures,
     pub(super) key_hints: KeyHints,
+    pub(super) link_tip: LinkTip,
     problems: VecDeque<Problem>,
     watched: Option<Watched>,
     renaming: Option<Task<()>>,
@@ -161,6 +163,7 @@ impl MainWindow {
             search: Search::default(),
             carried: CarriedPictures::default(),
             key_hints: KeyHints::default(),
+            link_tip: LinkTip::default(),
             problems: VecDeque::new(),
             watched: None,
             renaming: None,
@@ -231,6 +234,7 @@ impl MainWindow {
             self.reveal_chapter(cx);
             self.search_follows_chapter(window, cx);
             self.restart_vim(window, cx);
+            self.point_at_link(None, cx);
         }
         self.show_recent(cx);
         let is_covered = self.dialog.is_some() || self.is_start_shown(cx);
@@ -289,6 +293,9 @@ impl MainWindow {
                         main.edit_label(view, wanted.0, window, cx);
                     },
                 ),
+                cx.subscribe_in(&view, window, |main, _, event: &LinkEvent, window, cx| {
+                    main.hear_of_link(event, window, cx);
+                }),
                 cx.subscribe_in(&view, window, |main, _, step: &ZoomStep, window, cx| {
                     main.step_zoom(*step, window, cx);
                 }),
@@ -494,6 +501,7 @@ impl MainWindow {
             headings.collect()
         });
         Offered {
+            links: None,
             pick: None,
             commands,
             chapters,
@@ -511,7 +519,7 @@ impl MainWindow {
     pub(super) fn open_palette(
         &mut self,
         offered: Offered,
-        query: &'static str,
+        query: &str,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -619,6 +627,15 @@ impl MainWindow {
         match choice {
             Choice::Command(command) => self.run_command(command, window, cx),
             Choice::Box(style) => self.change_box(BoxCommand::Toggle(style), window, cx),
+            Choice::Link { address, title } => self.link_to(&address, &title, window, cx),
+            Choice::RemoveLink => {
+                if let Some(view) = self.view(cx) {
+                    view.update(cx, |view, cx| {
+                        let command = EditorCommand::Link(LinkCommand::Remove);
+                        view.run_command_of_text(command, window, cx);
+                    });
+                }
+            }
             Choice::BoxColor(color) => self.change_box(BoxCommand::Color(color), window, cx),
             Choice::Place(place) => {
                 self.remember_place(window, cx);
@@ -1205,6 +1222,7 @@ impl Render for MainWindow {
             .children(self.status(cx))
             .children(self.chapter_menu())
             .children(self.text_menu())
+            .children(self.link_tip(cx))
             .children(dialog)
     }
 }

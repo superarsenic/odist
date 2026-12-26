@@ -149,11 +149,18 @@ impl EditorView {
 
     pub(super) fn paste(&mut self, wish: PasteWish, window: &mut Window, cx: &mut Context<Self>) {
         let contents = clipboard(cx).map(|clipboard| clipboard.read(cx));
+        let is_rich = !matches!(wish, PasteWish::Look(PasteLook::Plain) | PasteWish::Nested);
+        if is_rich
+            && let Some(contents) = &contents
+            && self.link_selection(contents, window, cx)
+        {
+            self.pasting.reading = None;
+            return;
+        }
         let is_foreign = contents
             .as_ref()
             .is_some_and(|contents| contents.own.is_none());
-        let takes_images = !matches!(wish, PasteWish::Look(PasteLook::Plain) | PasteWish::Nested);
-        if is_foreign && takes_images {
+        if is_foreign && is_rich {
             let text = contents
                 .as_ref()
                 .and_then(|contents| contents.text.as_deref());
@@ -349,6 +356,9 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.link_below_mouse.is_some() {
+            cx.notify();
+        }
         let Some(offered) = &mut self.pasting.offered else {
             return;
         };

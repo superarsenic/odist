@@ -2,6 +2,7 @@ use super::chapter::{Chapter, ChapterEvent, ChapterLook, Ended, SaveState};
 use super::computer::{Computer, EXTENSION, Opened, OpeningNotes, blank_document, free_chapter};
 use super::mailbox::{Sender, mailbox};
 use super::older_project::{not_copied, offer_to_copy, title, what_was_left_out};
+use super::outlines::AwaitedPlace;
 use super::problem::{
     Problem, Remedy, in_plain_words, name_of, opening_problem, opening_text, publication_text,
     quoted,
@@ -85,6 +86,7 @@ pub struct Project {
     listed: Vec<ProjectPath>,
     open: Vec<OpenChapter>,
     current: Option<Entity<Chapter>>,
+    awaited: Option<AwaitedPlace>,
     plan: Option<Plan>,
 }
 
@@ -234,6 +236,7 @@ impl Project {
             listed: Vec::new(),
             open: Vec::new(),
             current: None,
+            awaited: None,
             plan: None,
         };
         project.open_settings(window, cx);
@@ -641,11 +644,15 @@ impl Project {
                 self.show(Some(chapter), window, cx);
                 self.tell_about_opening(&path, &notes, cx);
             }
-            Err(StoreError::OlderFormat(_)) => {
-                let folder = self.folder.clone().unwrap_or_default();
-                cx.emit(ProjectEvent::Problem(offer_to_copy(&folder)));
+            Err(error) => {
+                self.awaited = None;
+                let problem = if let StoreError::OlderFormat(_) = error {
+                    offer_to_copy(&self.folder.clone().unwrap_or_default())
+                } else {
+                    Problem::not_opened(&path, &error)
+                };
+                cx.emit(ProjectEvent::Problem(problem));
             }
-            Err(error) => cx.emit(ProjectEvent::Problem(Problem::not_opened(&path, &error))),
         }
         self.list_again(cx);
     }
@@ -708,6 +715,14 @@ impl Project {
         if let Some(place) = self.current_place(cx) {
             self.panes.show(place);
             self.keep_view();
+        }
+        let current = self.current.as_ref();
+        let file = current.map(|chapter| chapter.read(cx).path().to_owned());
+        let awaited = self
+            .awaited
+            .take_if(|awaited| Some(&awaited.file) == file.as_ref());
+        if let Some(awaited) = awaited {
+            self.go_to(awaited.paragraph, window, cx);
         }
         cx.notify();
     }
@@ -1248,6 +1263,14 @@ impl Project {
 
     pub fn styles(&self) -> &Styles {
         self.look.written()
+    }
+
+    pub(super) fn await_place(&mut self, place: Option<AwaitedPlace>) {
+        self.awaited = place;
+    }
+
+    pub(super) fn shared_styles(&self) -> &Arc<ResolvedStyles> {
+        &self.look.styles
     }
 
     pub fn resolved_styles(&self) -> &ResolvedStyles {

@@ -18,6 +18,7 @@ mod project_file;
 mod project_folder;
 mod project_store;
 mod project_text;
+mod reading;
 mod rescue;
 mod saved_rows;
 mod saving;
@@ -46,6 +47,7 @@ pub use project_file::{
 pub use project_folder::{EntryKind, FolderEntry, entries_of, move_document};
 pub use project_store::{ProjectPace, ProjectStatus, ProjectStore};
 pub use project_text::{PROJECT_VERSION, SettingChanges, Settings, SettingsKind};
+pub use reading::read_document;
 pub use rescue::{name_for_rescued, rescue_document};
 pub use schema::{APPLICATION_ID, SCHEMA_VERSION};
 pub use scribe_interchange::Asset;

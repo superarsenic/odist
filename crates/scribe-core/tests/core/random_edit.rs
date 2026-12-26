@@ -44,7 +44,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 87 {
+    match kind % 90 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -142,6 +142,13 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         84 => edit::set_picture_in_text(document, caret, caret.caret, &in_text(detail)),
         85 => edit::move_picture_into_text(document, caret),
         86 => edit::move_picture_onto_own_line(document, caret, &is_followed_by_body),
+        87 => edit::set_link(document, range, Some("https://example.org/a")),
+        88 => edit::set_link(
+            document,
+            caret,
+            detail.is_multiple_of(2).then_some("https://b.org"),
+        ),
+        89 => edit::insert_linked_text(document, range, "link", "https://b.org", &Marks::default()),
         35 | 36 => stretch_cell(document, caret, detail),
         30 => edit::insert_table_row(document, caret, side_of(detail)),
         31 => edit::insert_table_column(document, caret, side_of(detail)),

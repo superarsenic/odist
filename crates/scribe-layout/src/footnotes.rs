@@ -204,8 +204,18 @@ impl DocumentLayout {
         node: Id,
         object: &crate::written::WrittenObject,
     ) -> Option<Rectangle> {
-        let area = written.place(object.area);
-        let place = self.line_place(node, object.line)?;
+        self.area_on_line(written, node, object.line, object.area)
+    }
+
+    pub(crate) fn area_on_line(
+        &self,
+        written: &WrittenParagraph,
+        node: Id,
+        line: usize,
+        area: Rectangle,
+    ) -> Option<Rectangle> {
+        let area = written.place(area);
+        let place = self.line_place(node, line)?;
         Some(Rectangle {
             x: place.x + self.blocks.left_of(node) + area.x,
             y: (place.text_top + f64::from(area.y) - self.top) as f32,

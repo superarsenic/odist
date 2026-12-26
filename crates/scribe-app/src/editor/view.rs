@@ -7,6 +7,7 @@ use super::image_pull::{ImagePull, cursor_over_handle};
 use super::images::ImageCommand;
 use super::input_mode::InputMode;
 use super::layout_pool::LayoutPool;
+use super::links::{LinkCommand, PointedLink};
 use super::mouse::{Drag, Grip, MenuWanted};
 use super::naming::LabelWanted;
 use super::notice::{Notice, Refusal};
@@ -76,6 +77,7 @@ pub struct EditorView {
     pub(super) border_below_mouse: Option<TableBorder>,
     pub(super) image_pull: Option<ImagePull>,
     pub(super) handle_below_mouse: Option<PictureHandle>,
+    pub(super) link_below_mouse: Option<PointedLink>,
     pub(super) wheel_towards_zoom: f32,
     accepted: Option<Accepted>,
     is_caret_shown: bool,
@@ -118,6 +120,7 @@ impl EditorView {
             border_below_mouse: None,
             image_pull: None,
             handle_below_mouse: None,
+            link_below_mouse: None,
             wheel_towards_zoom: 0.0,
             accepted: None,
             is_caret_shown: true,
@@ -303,6 +306,7 @@ impl EditorView {
     ) {
         self.drop_border(cx);
         self.drop_image(cx);
+        self.point_at_link(None, cx);
         if let Err(refusal) = change(&mut self.page) {
             if let Refusal::Damaged(error) = &refusal {
                 eprintln!("The text could not be changed: {error}");
@@ -678,6 +682,11 @@ impl EditorView {
                 self.choose_images(form, window, cx);
             }
             EditorCommand::Image(ImageCommand::Describe) => self.ask_for_description(cx),
+            EditorCommand::Link(asked @ (LinkCommand::Edit | LinkCommand::Open)) => {
+                if !is_composing {
+                    self.ask_about_link(asked, cx);
+                }
+            }
             EditorCommand::Table(TableCommand::PasteNested) => {
                 if !is_composing {
                     self.paste(PasteWish::Nested, window, cx);
@@ -826,6 +835,11 @@ impl Render for EditorView {
                 let over_handle = self.handle_at_hand().map(cursor_over_handle);
                 over_handle
                     .or_else(|| self.border_at_hand().map(cursor_over))
+                    .or_else(|| {
+                        let opens = window.modifiers().secondary(cx);
+                        let is_over_link = self.link_below_mouse.is_some();
+                        (opens && is_over_link).then_some(CursorStyle::PointingHand)
+                    })
                     .unwrap_or(CursorStyle::IBeam)
             })
             .on_action(cx.listener(Self::run))
