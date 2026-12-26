@@ -1,10 +1,9 @@
-use scribe_core::{Document, Node, NodeKind, Operation, Text, Transaction};
+use scribe_core::{Document, IMAGE_OBJECT, Node, NodeKind, Operation, Text, Transaction};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-pub const IMAGE_OBJECT: &str = "scribe.core/image";
 pub const MAX_ASSET_BYTES: usize = 64 * 1024 * 1024;
 
 const ASSET: &str = "asset";

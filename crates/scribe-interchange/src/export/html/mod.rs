@@ -5,10 +5,10 @@ mod table;
 use super::content::ContentOf;
 use crate::asset::Assets;
 use crate::base64;
-use crate::picture::Picture;
 use crate::print_colors::{SHADING_COLORS, TEXT_COLORS};
 use inline::{escaped, look_style, run_html, runs_of};
 use lists::Lists;
+use scribe_core::Picture;
 use scribe_core::style::{BoxEdge, BoxLook, LineSpacingRule};
 use scribe_core::{
     Alignment, ColorChoice, Document, InlineObject, LINE_BREAK, ListKind, Marks, Node, NodeKind,

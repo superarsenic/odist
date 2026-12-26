@@ -1,4 +1,4 @@
-use crate::picture::Picture;
+use scribe_core::Picture;
 use scribe_core::{CharOffset, LINE_BREAK, MarkRun, Marks, Node, OBJECT_CHARACTER, Text};
 
 const PARAGRAPH_SEPARATOR: char = '\u{2029}';

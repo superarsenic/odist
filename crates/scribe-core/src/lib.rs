@@ -18,6 +18,7 @@ mod operation;
 mod order;
 mod page_setup;
 mod paragraph;
+mod picture;
 mod structure;
 pub mod style;
 mod table;
@@ -47,6 +48,7 @@ pub use page_setup::{
 pub use paragraph::{
     Alignment, LIST_LEVEL_COUNT, ListItem, ListKind, MAX_TEXT_COLUMNS, ParagraphBreak, attribute,
 };
+pub use picture::{BlockPicture, IMAGE_OBJECT, Picture, TextPicture};
 pub use structure::{MAX_CONTAINER_DEPTH, MAX_TABLE_DEPTH, StructureError};
 pub use style::{MAX_INDENT, ResolvedStyles, StyleSheet};
 pub use table::{CellArea, CellPlace, MAX_TABLE_SPAN, Table, TableCell, TableExtent};

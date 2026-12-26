@@ -13,6 +13,7 @@ mod fragment;
 mod lists;
 mod matching;
 mod paragraphs;
+mod pictures;
 mod removal;
 mod replacing;
 mod sections;
@@ -51,6 +52,10 @@ pub use lists::{
 };
 pub use matching::{ParagraphValue, adopt_style, selected_look, set_paragraph_value};
 pub use paragraphs::{break_paragraph, is_followed_by_body, split_paragraph};
+pub use pictures::{
+    add_picture_caption, insert_pictures, insert_pictures_in_text, move_picture_into_text,
+    move_picture_onto_own_line, picture_at, picture_in_text_at, set_picture, set_picture_in_text,
+};
 pub use replacing::replace_document;
 pub use sections::{Outline, OutlineChange, Section, heading_title, move_section};
 pub use settling::settled;

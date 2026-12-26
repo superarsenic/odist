@@ -11,11 +11,10 @@ mod json;
 mod link;
 mod markdown;
 mod paste;
-mod picture;
 mod print_colors;
 mod scene_break;
 
-pub use asset::{Asset, Assets, IMAGE_OBJECT, MAX_ASSET_BYTES, assets_placed_by, assets_used_by};
+pub use asset::{Asset, Assets, MAX_ASSET_BYTES, assets_placed_by, assets_used_by};
 pub use budget::Cancel;
 pub use copied::{CopiedText, read_fragment};
 pub use error::ImportError;
@@ -32,4 +31,4 @@ pub use paste::{
     ClipboardContents, MAX_PASTED_TEXT_BYTES, Paste, PasteContent, PasteLook, PasteTarget,
     read_paste,
 };
-pub use picture::Picture;
+pub use scribe_core::{IMAGE_OBJECT, Picture};

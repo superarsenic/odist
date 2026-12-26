@@ -1,5 +1,5 @@
 use super::{joined_blocks, list_label};
-use crate::picture::Picture;
+use scribe_core::Picture;
 use scribe_core::{Document, Id, LINE_BREAK, MarkRun, Node, NodeKind, Numbers, Table};
 
 const SPACES_PER_LEVEL: usize = 2;

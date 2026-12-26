@@ -1,6 +1,7 @@
 use crate::encoding::assert_encoded;
 use crate::formula::assert_calculated;
 use crate::numbers::{assert_followed, assert_marks_found};
+use crate::pictures::{in_text, own_line};
 use crate::sample::{at, comment, everything, paragraph};
 use crate::sections::{assert_outline_followed, assert_titles_followed};
 use crate::settling::assert_settled;
@@ -43,7 +44,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 78 {
+    match kind % 87 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -128,6 +129,19 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         75 => edit::remove_callout(document, caret),
         76 => edit::insert_beside_callout(document, caret, side_of(detail)),
         77 => edit::set_callout_color(document, caret, Some(ColorChoice::Named(NamedColor::Red))),
+        78 | 79 => {
+            let pictures = vec![own_line(detail); detail as usize % 2 + 1];
+            edit::insert_pictures(document, range, &pictures, &is_followed_by_body)
+        }
+        80 => edit::set_picture(document, caret, caret.caret.node, &own_line(detail)),
+        81 => edit::add_picture_caption(document, caret),
+        82 | 83 => {
+            let pictures = vec![in_text(detail); detail as usize % 2 + 1];
+            edit::insert_pictures_in_text(document, range, &pictures, &Marks::default())
+        }
+        84 => edit::set_picture_in_text(document, caret, caret.caret, &in_text(detail)),
+        85 => edit::move_picture_into_text(document, caret),
+        86 => edit::move_picture_onto_own_line(document, caret, &is_followed_by_body),
         35 | 36 => stretch_cell(document, caret, detail),
         30 => edit::insert_table_row(document, caret, side_of(detail)),
         31 => edit::insert_table_column(document, caret, side_of(detail)),

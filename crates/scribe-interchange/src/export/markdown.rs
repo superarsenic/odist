@@ -3,7 +3,7 @@ use super::inline::{Letters, LineEnd, render};
 use super::joined_blocks;
 use super::lists::Lists;
 use crate::asset::Assets;
-use crate::picture::Picture;
+use scribe_core::Picture;
 use scribe_core::style::BoxStyleRef;
 use scribe_core::{
     Document, Id, InlineObject, ListKind, Look, Node, NodeKind, StyleSheet, Table, attribute,

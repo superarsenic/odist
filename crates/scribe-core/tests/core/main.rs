@@ -14,6 +14,7 @@ mod numbers;
 mod operation;
 mod page;
 mod page_setup;
+mod pictures;
 mod random_edit;
 mod replacing;
 mod sample;
