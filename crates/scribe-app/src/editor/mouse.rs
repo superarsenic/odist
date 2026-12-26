@@ -70,7 +70,10 @@ impl EditorView {
             cx.notify();
             return;
         }
-        if self.grab_border(event, window, cx) || self.tick_task(event, window, cx) {
+        if self.grab_border(event, window, cx)
+            || self.tick_task(event, window, cx)
+            || self.press_label(event, window, cx)
+        {
             return;
         }
         self.select_from(event, window, cx);

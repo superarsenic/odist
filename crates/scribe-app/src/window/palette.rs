@@ -1,5 +1,5 @@
 use super::dialogs::field;
-use super::palette_entries::{Choice, Entry, Offered, nothing_found};
+use super::palette_entries::{Choice, Entry, Offered};
 use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
@@ -53,10 +53,11 @@ impl Palette {
         cx: &mut Context<Self>,
     ) -> Self {
         let entries = offered.entries(query);
+        let placeholder = offered.pick.as_ref().map_or(SEARCH, |pick| pick.title);
         let prefix = u32::try_from(query.chars().count()).unwrap_or_default();
         let query = cx.new(|cx| {
             InputState::new(window, cx)
-                .placeholder(SEARCH)
+                .placeholder(placeholder)
                 .default_value(query)
         });
         query.update(cx, |query, cx| {
@@ -205,14 +206,16 @@ impl Render for Palette {
             div()
                 .p(px(8.0))
                 .text_color(theme.muted)
-                .child(nothing_found(&self.query.read(cx).value()))
+                .child(self.offered.nothing_found(&self.query.read(cx).value()))
         });
         let list = self.list(cx);
+        let pick = self.offered.pick.as_ref();
+        let title = pick.map_or("Command palette", |pick| pick.title);
         let panel = div()
             .id("palette")
             .debug_selector(|| "palette".into())
             .role(Role::Dialog)
-            .aria_label("Command palette")
+            .aria_label(title)
             .key_context(CONTEXT)
             .on_action(cx.listener(|_, _: &Dismiss, _, cx| cx.emit(PaletteEvent::Dismissed)))
             .on_action(cx.listener(|palette, _: &Next, _, cx| {

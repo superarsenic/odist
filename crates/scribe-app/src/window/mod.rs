@@ -1,3 +1,4 @@
+mod box_choices;
 mod button;
 mod carried_pictures;
 mod chooser;
@@ -8,6 +9,7 @@ mod fields;
 mod find_bar;
 mod key_file;
 mod key_hints;
+mod label_field;
 mod main_window;
 mod menu_bar;
 mod page_form;
@@ -62,6 +64,7 @@ pub fn bind_keys(cx: &mut App) -> Result<()> {
     find_bar::bind_keys(cx)?;
     palette::bind_keys(cx);
     settings_panel::bind_keys(cx);
+    label_field::bind_keys(cx);
     size_picker::bind_keys(cx);
     start_screen::bind_keys(cx);
     Ok(())

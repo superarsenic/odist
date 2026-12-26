@@ -1,5 +1,6 @@
 use super::aids::Aids;
 use super::border_pull::{BorderPull, cursor_over};
+use super::boxes::{BoxCommand, LabelWanted};
 use super::commands::EditorCommand;
 use super::input_mode::InputMode;
 use super::layout_pool::LayoutPool;
@@ -656,6 +657,11 @@ impl EditorView {
             }
             EditorCommand::Cut => self.cut(window, cx),
             EditorCommand::Paste(wish) => self.paste(wish, window, cx),
+            EditorCommand::Box(BoxCommand::Label) => {
+                if !is_composing {
+                    self.ask_for_label(cx);
+                }
+            }
             EditorCommand::Table(TableCommand::PasteNested) => {
                 if !is_composing {
                     self.paste(PasteWish::Nested, window, cx);
@@ -685,6 +691,7 @@ impl EditorView {
 }
 
 impl EventEmitter<Notice> for EditorView {}
+impl EventEmitter<LabelWanted> for EditorView {}
 impl EventEmitter<MenuWanted> for EditorView {}
 impl EventEmitter<PictureWanted> for EditorView {}
 impl EventEmitter<ZoomStep> for EditorView {}

@@ -3,6 +3,7 @@ use super::carried_pictures::CarriedPictures;
 use super::commands::{TablePlace, WindowCommand};
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
 use super::key_hints::KeyHints;
+use super::label_field::{LabelEvent, LabelField};
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
@@ -18,7 +19,8 @@ use super::vim::Vim;
 use super::word_count::WordCount;
 use crate::commands::Run;
 use crate::editor::{
-    Aids, EditorCommand, EditorView, MenuWanted, Notice, TableCommand, TypedOver, Zoom, ZoomStep,
+    Aids, BoxCommand, EditorCommand, EditorView, LabelWanted, MenuWanted, Notice, TableCommand,
+    TypedOver, Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
@@ -35,7 +37,7 @@ use scribe_commands::{
     Place,
 };
 use scribe_core::style::ParagraphChanges;
-use scribe_core::{NotePlace, PageSetup, Position, StyleRef};
+use scribe_core::{Id, NotePlace, PageSetup, Position, StyleRef};
 use scribe_workspace::{
     LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
 };
@@ -54,6 +56,7 @@ enum Question {
     Palette(Entity<Palette>),
     Styles(Entity<StylesDialog>),
     Size(Entity<SizePicker>),
+    Label(Entity<LabelField>),
 }
 
 struct Dialog {
@@ -69,13 +72,14 @@ impl Dialog {
             Question::Palette(palette) => palette.focus_handle(cx),
             Question::Styles(styles) => styles.focus_handle(cx),
             Question::Size(picker) => picker.focus_handle(cx),
+            Question::Label(label) => label.focus_handle(cx),
         }
     }
 }
 
 struct Watched {
     chapter: Entity<Chapter>,
-    _changes: [Subscription; 5],
+    _changes: [Subscription; 6],
 }
 
 pub struct MainWindow {
@@ -277,6 +281,13 @@ impl MainWindow {
                 cx.subscribe_in(&view, window, |main, _, wanted: &MenuWanted, window, cx| {
                     main.open_menu(MenuPlace::Text(wanted.0), window, cx);
                 }),
+                cx.subscribe_in(
+                    &view,
+                    window,
+                    |main, view, wanted: &LabelWanted, window, cx| {
+                        main.edit_label(view, wanted.0, window, cx);
+                    },
+                ),
                 cx.subscribe_in(&view, window, |main, _, step: &ZoomStep, window, cx| {
                     main.step_zoom(*step, window, cx);
                 }),
@@ -482,6 +493,7 @@ impl MainWindow {
             headings.collect()
         });
         Offered {
+            pick: None,
             commands,
             chapters,
             document: page.map(|page| page.document().clone()),
@@ -490,10 +502,21 @@ impl MainWindow {
     }
 
     fn show_palette(&mut self, query: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog.is_none() {
+            self.open_palette(self.offered(cx), query, window, cx);
+        }
+    }
+
+    pub(super) fn open_palette(
+        &mut self,
+        offered: Offered,
+        query: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.dialog.is_some() {
             return;
         }
-        let offered = self.offered(cx);
         let palette = cx.new(|cx| Palette::new(offered, query, window, cx));
         let answer = cx.subscribe_in(&palette, window, |main, _, event, window, cx| {
             main.close_dialog(window, cx);
@@ -522,6 +545,31 @@ impl MainWindow {
         self.dialog = Some(Dialog {
             question: Question::Styles(styles),
             _answer: closed,
+        });
+        self.settle_focus(window, cx);
+    }
+
+    fn edit_label(
+        &mut self,
+        view: &Entity<EditorView>,
+        callout: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.dialog.is_some() {
+            return;
+        }
+        let field = cx.new(|cx| LabelField::new(view.clone(), callout, window, cx));
+        let view = view.clone();
+        let answer = cx.subscribe_in(&field, window, move |main, _, event, window, cx| {
+            main.close_dialog(window, cx);
+            if let LabelEvent::Accepted(label) = event {
+                view.update(cx, |view, cx| view.name_box(callout, label, window, cx));
+            }
+        });
+        self.dialog = Some(Dialog {
+            question: Question::Label(field),
+            _answer: answer,
         });
         self.settle_focus(window, cx);
     }
@@ -559,6 +607,8 @@ impl MainWindow {
     ) {
         match choice {
             Choice::Command(command) => self.run_command(command, window, cx),
+            Choice::Box(style) => self.change_box(BoxCommand::Toggle(style), window, cx),
+            Choice::BoxColor(color) => self.change_box(BoxCommand::Color(color), window, cx),
             Choice::Place(place) => {
                 self.remember_place(window, cx);
                 if let Some(view) = self.view(cx) {
@@ -648,6 +698,8 @@ impl MainWindow {
     ) {
         match command {
             WindowCommand::ShowCommands => self.show_palette(COMMANDS, window, cx),
+            WindowCommand::ShowBoxStyles => self.offer_box_styles(window, cx),
+            WindowCommand::ShowBoxColors => self.offer_box_colors(window, cx),
             WindowCommand::ShowHeadings => self.show_palette(HEADINGS, window, cx),
             WindowCommand::ShowChapters => self.show_palette(CHAPTERS, window, cx),
             WindowCommand::ShowStart => self.show_start(window, cx),
@@ -757,7 +809,13 @@ impl MainWindow {
             (WindowCommand::Chapter(number), _) => number < chapters,
             (WindowCommand::OpenMenus, _) => self.is_shown(Switch::MenuBar, cx),
             (WindowCommand::SwitchMoreTools, _) => self.tools.has_hidden_tools(),
-            (WindowCommand::AskForSize(_) | WindowCommand::ShowTable(_), _) => {
+            (
+                WindowCommand::AskForSize(_)
+                | WindowCommand::ShowTable(_)
+                | WindowCommand::ShowBoxStyles
+                | WindowCommand::ShowBoxColors,
+                _,
+            ) => {
                 let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
                 view.is_some_and(|view| view.read(cx).page().meets(needs))
             }
@@ -915,6 +973,9 @@ impl MainWindow {
             Some(WindowCommand::ChoosePalette(id)) => {
                 ColorScheme::chosen(project.settings()).id == id
             }
+            Some(WindowCommand::ShowBoxStyles) => self
+                .view(cx)
+                .is_some_and(|view| view.read(cx).page().meets(Condition::InBox)),
             Some(WindowCommand::SwitchTheme) => Theme::of(cx).is_dark,
             Some(WindowCommand::ThemeOfSystem) => project
                 .settings()
@@ -1093,6 +1154,7 @@ impl Render for MainWindow {
             Question::Palette(palette) => palette.clone().into_any_element(),
             Question::Styles(styles) => shaded(styles.clone()).into_any_element(),
             Question::Size(picker) => picker.clone().into_any_element(),
+            Question::Label(label) => label.clone().into_any_element(),
         });
         let side_width = self.side_width(window);
         let messages = div()

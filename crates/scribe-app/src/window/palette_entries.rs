@@ -1,5 +1,6 @@
 use scribe_commands::{Command, FuzzyMatch, best_matches};
-use scribe_core::{Document, Id, Text};
+use scribe_core::style::BoxStyleRef;
+use scribe_core::{ColorChoice, Document, Id, Text};
 use scribe_workspace::ProjectPath;
 use std::ops::Range;
 
@@ -9,12 +10,15 @@ pub const CHAPTERS: &str = "";
 const PARAGRAPH: &str = ":";
 const SHOWN_OF_PARAGRAPH: usize = 60;
 const OPEN: &str = "open";
+const CURRENT: &str = "current";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Choice {
     Command(&'static Command),
     Place(Id),
     Chapter(ProjectPath),
+    Box(BoxStyleRef),
+    BoxColor(Option<ColorChoice>),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -33,8 +37,16 @@ pub struct Heading {
     pub level: u8,
 }
 
+#[derive(Clone)]
+pub struct Pick {
+    pub title: &'static str,
+    pub nothing_found: &'static str,
+    pub entries: Vec<Entry>,
+}
+
 #[derive(Clone, Default)]
 pub struct Offered {
+    pub pick: Option<Pick>,
     pub commands: Vec<(&'static Command, String)>,
     pub chapters: Vec<(ProjectPath, bool)>,
     pub document: Option<Document>,
@@ -42,7 +54,24 @@ pub struct Offered {
 }
 
 impl Offered {
+    pub fn picking(pick: Pick) -> Self {
+        Self {
+            pick: Some(pick),
+            ..Self::default()
+        }
+    }
+
+    pub fn nothing_found(&self, query: &str) -> &'static str {
+        match &self.pick {
+            Some(pick) => pick.nothing_found,
+            None => nothing_found(query),
+        }
+    }
+
     pub fn entries(&self, query: &str) -> Vec<Entry> {
+        if let Some(pick) = &self.pick {
+            return filtered(query, pick.entries.clone());
+        }
         if let Some(filter) = query.strip_prefix(COMMANDS) {
             filtered(filter, self.commands())
         } else if let Some(filter) = query.strip_prefix(HEADINGS) {
@@ -131,6 +160,14 @@ impl Entry {
         }
     }
 
+    pub fn option(title: String, choice: Choice, is_current: bool) -> Self {
+        let detail = if is_current { CURRENT } else { "" };
+        Self {
+            detail: detail.to_owned(),
+            ..Self::new(title, choice)
+        }
+    }
+
     fn with_match(mut self, found: &FuzzyMatch) -> Self {
         let mut bytes: Vec<usize> = self.title.char_indices().map(|(at, _)| at).collect();
         bytes.push(self.title.len());
@@ -140,7 +177,7 @@ impl Entry {
     }
 }
 
-pub fn nothing_found(query: &str) -> &'static str {
+fn nothing_found(query: &str) -> &'static str {
     if query.starts_with(COMMANDS) {
         "No commands match"
     } else if query.starts_with(HEADINGS) {
@@ -192,6 +229,7 @@ mod tests {
         let document = Document::from_parts(DocumentParts::in_order(Id::generate(), nodes));
         let chapter = |path: &str, is_open| (ProjectPath::new(path).unwrap(), is_open);
         Offered {
+            pick: None,
             commands: ["editor.undo", "workspace.newChapter", "app.quit"]
                 .map(|id| (Command::find(id).unwrap(), format!("keys of {id}")))
                 .into(),

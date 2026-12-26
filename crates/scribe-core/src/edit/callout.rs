@@ -177,9 +177,14 @@ pub fn remove_callout(document: &Document, selection: Selection) -> Transaction 
 }
 
 pub fn has_callout_style(document: &Document, selection: Selection, style: BoxStyleRef) -> bool {
-    callout_around(document, selection)
-        .and_then(|callout| callout.attributes.get(attribute::CALLOUT_KIND)?.as_str())
-        .is_some_and(|kind| kind == style.name())
+    callout_around(document, selection).is_some_and(|callout| {
+        let kind = callout.attributes.get(attribute::CALLOUT_KIND);
+        let kind = kind.and_then(|kind| kind.as_str());
+        match kind.filter(|kind| !kind.is_empty()) {
+            Some(kind) => kind == style.name(),
+            None => style == BoxStyleRef::default(),
+        }
+    })
 }
 
 pub fn toggle_callout(

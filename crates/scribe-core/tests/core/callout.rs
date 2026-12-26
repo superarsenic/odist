@@ -227,3 +227,16 @@ fn a_box_is_refused_only_where_nesting_ends() {
     let page = page.after(toggled(page.whole(0, 1), BoxStyleRef::Note));
     assert_eq!(kinds(&page)[1], "note");
 }
+
+#[test]
+fn a_box_without_a_kind_counts_as_a_note() {
+    let callout = container(NodeKind::Callout);
+    let nodes = vec![paragraph("boxed").inside(callout.id), callout];
+    let page = Page::from(build(nodes).unwrap());
+    let caret = page.caret(0, 0);
+    let has = |style| edit::has_callout_style(&page.document, caret, style);
+    assert!(has(BoxStyleRef::Note));
+    assert!(!has(BoxStyleRef::Tip));
+    let page = page.after(toggled(caret, BoxStyleRef::Note));
+    assert_eq!(callout_count(&page), 0);
+}
