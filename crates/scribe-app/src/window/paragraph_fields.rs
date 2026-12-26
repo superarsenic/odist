@@ -2,9 +2,9 @@ use super::fields::NumberKind;
 use super::toolbar::icon;
 use crate::theme::{FIELD_HEIGHT, RADIUS, Theme};
 use gpui::{
-    AnyElement, App, Div, FocusHandle, FontWeight, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled, Toggled, div,
-    prelude::FluentBuilder, px,
+    AnyElement, App, Div, FocusHandle, FontWeight, Hsla, InteractiveElement, IntoElement,
+    MouseButton, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
+    Toggled, div, prelude::FluentBuilder, px,
 };
 use gpui_component::tooltip::Tooltip;
 use scribe_core::Alignment;
@@ -14,6 +14,8 @@ use scribe_core::style::{
 use scribe_text::BUNDLED_SERIF;
 use std::sync::Arc;
 
+pub const BELOW_A_FIELD: f32 = 34.0;
+const CHIP: f32 = 16.0;
 const LETTER_BUTTON: f32 = 30.0;
 const SMALL_ICON: f32 = 12.0;
 const PERCENT: f64 = 100.0;
@@ -307,6 +309,47 @@ pub fn switch_button(id: String, hint: String, is_on: bool, cx: &App) -> Statefu
         })
         .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+}
+
+pub fn color_field(
+    label: &'static str,
+    shown: Option<Hsla>,
+    text: String,
+    popup: Option<AnyElement>,
+    cx: &App,
+) -> Stateful<Div> {
+    let theme = Theme::of(cx);
+    div()
+        .id(label)
+        .debug_selector(move || format!("field-{label}"))
+        .role(Role::Button)
+        .aria_label(format!("{label}: {text}"))
+        .aria_expanded(popup.is_some())
+        .tab_index(0)
+        .relative()
+        .w_full()
+        .h(FIELD_HEIGHT)
+        .px(px(9.0))
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .rounded(RADIUS)
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.control)
+        .focus(|style| style.border_color(theme.accent))
+        .child(
+            div()
+                .size(px(CHIP))
+                .rounded(px(3.0))
+                .border_1()
+                .border_color(theme.muted)
+                .when_some(shown, Styled::bg),
+        )
+        .child(div().flex_1().child(text))
+        .child(icon("chevronDown", SMALL_ICON, theme.muted))
+        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+        .children(popup)
 }
 
 pub fn font_field(

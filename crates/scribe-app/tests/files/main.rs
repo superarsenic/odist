@@ -15,6 +15,7 @@ mod shelf;
 mod sidebar;
 mod styles;
 mod styles_dialog;
+mod table_settings;
 mod table_sizes;
 mod text_settings;
 mod themes;

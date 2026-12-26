@@ -1,10 +1,12 @@
-use super::commands::WindowCommand;
+use super::commands::{TablePlace, WindowCommand};
 use super::main_window::MainWindow;
 use super::menu_bar::MenuPlace;
 use super::page_form::PageForm;
+use super::table_form::{TableCommandAsked, TableForm};
 use super::text_form::{AllStylesWanted, TextForm};
 use super::toolbar::{BELOW_A_TOOL, frame, icon};
-use crate::editor::Covered;
+use crate::editor::{Covered, Page};
+use crate::keys::CommandHost;
 use crate::theme::Theme;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, FontWeight, InteractiveElement,
@@ -22,7 +24,7 @@ const RAIL: f32 = 40.0;
 pub const WIDTH: f32 = 340.0 + RAIL;
 const BUTTON: f32 = 30.0;
 const ICON: f32 = 18.0;
-const TABS: [SettingsTab; 2] = [SettingsTab::Page, SettingsTab::Text];
+const TABS: [SettingsTab; 3] = [SettingsTab::Page, SettingsTab::Text, SettingsTab::Table];
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("escape", Leave, Some(CONTEXT))]);
@@ -41,6 +43,15 @@ const fn icon_of(tab: SettingsTab) -> &'static str {
         SettingsTab::Page => "page",
         SettingsTab::Text => "text",
         SettingsTab::Table => "table",
+    }
+}
+
+fn tab_for(page: &Page) -> Option<SettingsTab> {
+    let has_selected_text = !page.selection().is_empty() && !page.has_selected_cells();
+    if has_selected_text {
+        Some(SettingsTab::Text)
+    } else {
+        page.is_in_table().then_some(SettingsTab::Table)
     }
 }
 
@@ -80,16 +91,26 @@ pub struct SettingsPanel {
     tabs: Tabs,
     page: Entity<PageForm>,
     text: Entity<TextForm>,
-    rail: [FocusHandle; 2],
+    table: Entity<TableForm>,
+    rail: [FocusHandle; TABS.len()],
     scroll: ScrollHandle,
-    _all_styles: Subscription,
+    _wishes: [Subscription; 2],
+}
+
+#[derive(Default)]
+pub struct SettingsInTable {
+    was_wanted: bool,
+    opened_itself: bool,
 }
 
 impl SettingsPanel {
     fn focus_first_field(&self, window: &mut Window, cx: &mut App) {
         match self.tabs.shown {
             SettingsTab::Page => self.page.update(cx, |page, cx| page.focus(window, cx)),
-            _ => self.text.update(cx, |text, cx| text.focus(window, cx)),
+            SettingsTab::Text => self.text.update(cx, |text, cx| text.focus(window, cx)),
+            SettingsTab::Table => self.table.update(cx, |table, cx| {
+                table.focus(TablePlace::Size, window, cx);
+            }),
         }
     }
 }
@@ -97,32 +118,99 @@ impl SettingsPanel {
 impl MainWindow {
     pub(super) fn switch_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.settings.is_some() {
-            self.accept_typed_settings(window, cx);
-            self.settings = None;
-            self.settle_focus(window, cx);
-        } else {
-            let project = self.project().clone();
-            let page = cx.new(|cx| PageForm::new(project.clone(), window, cx));
-            let text = cx.new(|cx| TextForm::new(project, window, cx));
-            let all_styles =
-                cx.subscribe_in(&text, window, |main, _, _: &AllStylesWanted, window, cx| {
-                    main.show_styles(window, cx);
-                });
-            self.settings = Some(SettingsPanel {
-                _all_styles: all_styles,
-                tabs: Tabs::new(),
-                page,
-                text,
-                rail: [(); 2].map(|()| cx.focus_handle().tab_stop(true)),
-                scroll: ScrollHandle::new(),
-            });
-            self.settings_follow_text(window, cx);
-            if let Some(panel) = &self.settings {
-                panel.focus_first_field(window, cx);
-            }
+            self.close_settings(window, cx);
+            return;
         }
+        self.open_settings(window, cx);
+        if let Some(panel) = &self.settings {
+            panel.focus_first_field(window, cx);
+        }
+    }
+
+    fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let project = self.project().clone();
+        let page = cx.new(|cx| PageForm::new(project.clone(), window, cx));
+        let text = cx.new(|cx| TextForm::new(project.clone(), window, cx));
+        let scroll = ScrollHandle::new();
+        let table = cx.new(|cx| TableForm::new(project, scroll.clone(), window, cx));
+        let wishes = [
+            cx.subscribe_in(&text, window, |main, _, _: &AllStylesWanted, window, cx| {
+                main.show_styles(window, cx);
+            }),
+            cx.subscribe_in(
+                &table,
+                window,
+                |main, _, asked: &TableCommandAsked, window, cx| {
+                    main.run_command(asked.0, window, cx);
+                },
+            ),
+        ];
+        self.settings_in_table.opened_itself = false;
+        self.settings = Some(SettingsPanel {
+            _wishes: wishes,
+            tabs: Tabs::new(),
+            page,
+            text,
+            table,
+            rail: [(); TABS.len()].map(|()| cx.focus_handle().tab_stop(true)),
+            scroll,
+        });
+        self.settings_follow_text(window, cx);
         self.cover_view(window, cx);
         cx.notify();
+    }
+
+    fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.accept_typed_settings(window, cx);
+        self.settings_in_table.opened_itself = false;
+        self.settings = None;
+        self.settle_focus(window, cx);
+        self.cover_view(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn shows_table_settings(&self) -> bool {
+        self.settings.is_some() && self.settings_tab() == SettingsTab::Table
+    }
+
+    pub(super) fn show_table_settings(
+        &mut self,
+        place: TablePlace,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if place == TablePlace::Size && self.shows_table_settings() {
+            self.close_settings(window, cx);
+            return;
+        }
+        if self.settings.is_none() {
+            self.open_settings(window, cx);
+        }
+        self.show_tab(SettingsTab::Table, window, cx);
+        if let Some(panel) = &self.settings {
+            panel
+                .table
+                .update(cx, |table, cx| table.focus(place, window, cx));
+        }
+    }
+
+    fn open_settings_in_tables(
+        &mut self,
+        is_in_table: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let settings = self.project().read(cx).settings();
+        let is_automatic =
+            settings.is_some_and(|settings| settings.is_on(Switch::TableSettingsInTables));
+        let is_wanted = is_automatic && is_in_table;
+        let was_wanted = std::mem::replace(&mut self.settings_in_table.was_wanted, is_wanted);
+        if is_wanted && !was_wanted && self.settings.is_none() {
+            self.open_settings(window, cx);
+            self.settings_in_table.opened_itself = true;
+        } else if was_wanted && !is_wanted && self.settings_in_table.opened_itself {
+            self.close_settings(window, cx);
+        }
     }
 
     pub(super) fn accept_typed_settings(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -132,11 +220,22 @@ impl MainWindow {
                 text.accept_typed(window, cx);
             };
             panel.text.update(cx, accept);
+            panel
+                .table
+                .update(cx, |table, cx| table.accept_typed(window, cx));
         }
     }
 
     pub(super) fn settings_follow_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let view = self.view(cx);
+        let still = view.as_ref().map(|view| view.read(cx));
+        let still = still.filter(|view| !view.is_selecting());
+        let is_settled = still.is_some() || view.is_none();
+        let wanted = still.and_then(|view| tab_for(view.page()));
+        if is_settled {
+            let is_in_table = still.is_some_and(|view| view.page().is_in_table());
+            self.open_settings_in_tables(is_in_table, window, cx);
+        }
         let follows = self.is_shown(Switch::PanelFollowsCursor, cx);
         let Some(panel) = &mut self.settings else {
             return;
@@ -144,18 +243,16 @@ impl MainWindow {
         let shown = panel.tabs.shown;
         if !follows {
             panel.tabs.followed = None;
-        } else if let Some(view) = view.as_ref().map(|view| view.read(cx))
-            && !view.is_selecting()
-        {
-            let has_selection = !view.page().selection().is_empty();
-            panel
-                .tabs
-                .follow(has_selection.then_some(SettingsTab::Text));
+        } else if is_settled && view.is_some() {
+            panel.tabs.follow(wanted);
         }
         let is_other = shown != panel.tabs.shown;
+        panel.text.update(cx, |text, cx| {
+            text.follow(view.clone(), window, cx);
+        });
         panel
-            .text
-            .update(cx, |text, cx| text.follow(view, window, cx));
+            .table
+            .update(cx, |table, cx| table.follow(view, window, cx));
         if is_other {
             cx.notify();
         }
@@ -169,6 +266,13 @@ impl MainWindow {
     fn press_tab(&mut self, tab: SettingsTab, window: &mut Window, cx: &mut Context<Self>) {
         if self.settings_tab() == tab {
             self.run_in_window(WindowCommand::SwitchSettings, window, cx);
+            return;
+        }
+        self.show_tab(tab, window, cx);
+    }
+
+    fn show_tab(&mut self, tab: SettingsTab, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings_tab() == tab {
             return;
         }
         self.accept_typed_settings(window, cx);
@@ -315,7 +419,8 @@ impl MainWindow {
             .child(self.more_settings(cx));
         let content = match panel.tabs.shown {
             SettingsTab::Page => panel.page.clone().into_any_element(),
-            _ => panel.text.clone().into_any_element(),
+            SettingsTab::Text => panel.text.clone().into_any_element(),
+            SettingsTab::Table => panel.table.clone().into_any_element(),
         };
         let form = div()
             .id("settings-form")

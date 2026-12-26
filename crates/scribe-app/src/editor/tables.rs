@@ -293,7 +293,7 @@ impl Page {
         document.node(cell.id).map(AsRef::as_ref)
     }
 
-    fn moved_table(&self, change: impl FnOnce(&mut TablePosition)) -> Transaction {
+    pub(super) fn moved_table(&self, change: impl FnOnce(&mut TablePosition)) -> Transaction {
         let (document, selection) = (self.document(), self.selection());
         let mut position = TablePosition::default();
         if let Some((table, node)) = document.table_around(selection).zip(self.table_node()) {

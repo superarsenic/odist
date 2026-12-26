@@ -67,7 +67,7 @@ impl Palette {
         }
     }
 
-    pub(crate) fn shading(&self, choice: ColorChoice) -> Color {
+    pub fn shading(&self, choice: ColorChoice) -> Color {
         match choice {
             ColorChoice::Exact(exact) => color_of(exact),
             ColorChoice::Named(_) => blended(self.page, hue(choice), CELL_SHADING_STRENGTH),

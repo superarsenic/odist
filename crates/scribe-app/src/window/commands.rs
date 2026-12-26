@@ -4,6 +4,13 @@ use scribe_commands::Contents;
 use scribe_workspace::Switch;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TablePlace {
+    Size,
+    Borders,
+    Formula,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WindowCommand {
     Quit,
     ShowCommands,
@@ -38,6 +45,7 @@ pub enum WindowCommand {
     GoToOutline,
     EditStyles,
     AskForSize(SizeFor),
+    ShowTable(TablePlace),
     UpdateStyle,
     ResetStyle,
     SwitchPageless,
@@ -52,7 +60,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 80] = [
+const COMMANDS: [(&str, WindowCommand); 84] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -150,6 +158,22 @@ const COMMANDS: [(&str, WindowCommand); 80] = [
     (
         "editor.table.divide",
         WindowCommand::AskForSize(SizeFor::DividedCell),
+    ),
+    (
+        "editor.table.properties",
+        WindowCommand::ShowTable(TablePlace::Size),
+    ),
+    (
+        "editor.table.look",
+        WindowCommand::ShowTable(TablePlace::Borders),
+    ),
+    (
+        "editor.table.formula",
+        WindowCommand::ShowTable(TablePlace::Formula),
+    ),
+    (
+        "view.tableSettings.automatic",
+        WindowCommand::Turn(Switch::TableSettingsInTables),
     ),
     ("editor.vim.toggle", WindowCommand::Turn(Switch::Vim)),
     (

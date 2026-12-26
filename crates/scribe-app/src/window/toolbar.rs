@@ -2,6 +2,7 @@ use super::chooser::{Chooser, ChooserEvent, FontOffer, Picked, StyleOffer, writt
 use super::color_chooser::{ColorChooser, ColorEvent, Swatch};
 use super::main_window::MainWindow;
 use super::menu_bar::{MenuPlace, below};
+use crate::borders::{BorderAction, COLOR_COMMANDS};
 use crate::editor::{EditorCommand, EditorView, Formatting, FormattingPlace, Shared, palette};
 use crate::files::Project;
 use crate::keys::{CommandHost, Keys};
@@ -252,6 +253,33 @@ pub fn color_on_page(contents: Contents, choice: ColorChoice, has_pages: bool, c
         Contents::Highlights => palette.highlight(choice),
         _ => palette.text_color(choice),
     })
+}
+
+pub fn shading_on_page(choice: ColorChoice, has_pages: bool, cx: &App) -> Hsla {
+    shown_color(palette(&Theme::of(cx), has_pages).shading(choice))
+}
+
+pub fn shading_swatches(has_pages: bool, cx: &App) -> Vec<Swatch> {
+    let swatch = |choice: Option<ColorChoice>, label: String| Swatch {
+        choice,
+        label,
+        shown: choice.map(|choice| shading_on_page(choice, has_pages, cx)),
+    };
+    let tints = NamedColor::ALL.map(|name| {
+        let label = format!("Light {}", name.name());
+        swatch(Some(ColorChoice::Named(name)), label)
+    });
+    let strong = COLOR_COMMANDS
+        .iter()
+        .filter_map(|color| match color.action {
+            BorderAction::Color(Some(exact)) => {
+                let choice = ColorChoice::from_text(&exact.code())?;
+                Some(swatch(Some(choice), color.label.to_owned()))
+            }
+            _ => None,
+        });
+    let none = swatch(None, "No shading".to_owned());
+    std::iter::once(none).chain(tints).chain(strong).collect()
 }
 
 fn swatches(tool: &ColorTool, has_pages: bool, cx: &App) -> Vec<Swatch> {

@@ -1,13 +1,13 @@
 use super::button::button;
 use super::carried_pictures::CarriedPictures;
-use super::commands::WindowCommand;
+use super::commands::{TablePlace, WindowCommand};
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
 use super::key_hints::KeyHints;
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
 use super::search::Search;
-use super::settings_panel::SettingsPanel;
+use super::settings_panel::{SettingsInTable, SettingsPanel};
 use super::sidebar::Sidebar;
 use super::size_picker::{SizeEvent, SizeFor, SizePicker};
 use super::start_screen::{StartEvent, StartScreen};
@@ -87,6 +87,7 @@ pub struct MainWindow {
     pub(super) menu: Option<OpenMenu>,
     pub(super) tools: Toolbar,
     pub(super) settings: Option<SettingsPanel>,
+    pub(super) settings_in_table: SettingsInTable,
     pub(super) side: Sidebar,
     pub(super) vim: Vim,
     pub(super) search: Search,
@@ -148,6 +149,7 @@ impl MainWindow {
             menu: None,
             tools: Toolbar::default(),
             settings: None,
+            settings_in_table: SettingsInTable::default(),
             side: Sidebar::new(cx),
             vim: Vim::default(),
             search: Search::default(),
@@ -697,6 +699,7 @@ impl MainWindow {
                 cx.notify();
             }
             WindowCommand::EditStyles => self.show_styles(window, cx),
+            WindowCommand::ShowTable(place) => self.show_table_settings(place, window, cx),
             WindowCommand::AskForSize(purpose) => self.ask_for_size(purpose, window, cx),
             WindowCommand::SwitchChapters => self.switch_chapters(window, cx),
             WindowCommand::SwitchOutline => self.switch_outline(window, cx),
@@ -750,7 +753,7 @@ impl MainWindow {
             (WindowCommand::Chapter(number), _) => number < chapters,
             (WindowCommand::OpenMenus, _) => self.is_shown(Switch::MenuBar, cx),
             (WindowCommand::SwitchMoreTools, _) => self.tools.has_hidden_tools(),
-            (WindowCommand::AskForSize(_), _) => {
+            (WindowCommand::AskForSize(_) | WindowCommand::ShowTable(_), _) => {
                 let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
                 view.is_some_and(|view| view.read(cx).page().meets(needs))
             }
@@ -914,6 +917,7 @@ impl MainWindow {
                 .is_none_or(|settings| settings.light_or_dark() == LightOrDark::System),
             Some(WindowCommand::SwitchMoreTools) => self.tools.shows_more(),
             Some(WindowCommand::SwitchSettings) => self.settings.is_some(),
+            Some(WindowCommand::ShowTable(TablePlace::Size)) => self.shows_table_settings(),
             Some(WindowCommand::SwitchChapters) => self.side.shows_chapters(),
             Some(WindowCommand::SwitchOutline) => self.side.shows_outline(),
             Some(_) => false,

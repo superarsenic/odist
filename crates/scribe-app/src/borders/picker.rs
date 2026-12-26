@@ -4,10 +4,10 @@ use super::{
     action_of,
 };
 use crate::commands::{Run, bindings_in};
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, Theme};
 use gpui::{
     AnyElement, App, AppContext, Bounds, ClickEvent, Context, Entity, FocusHandle, Focusable,
-    FontWeight, InteractiveElement, IntoElement, InvalidKeystrokeError, KeyBinding, ParentElement,
+    InteractiveElement, IntoElement, InvalidKeystrokeError, KeyBinding, MouseButton, ParentElement,
     Pixels, Render, Role, SharedString, StatefulInteractiveElement, Styled, Subscription, Toggled,
     Window, actions, canvas, div, point, prelude::FluentBuilder, px, rgb, size,
 };
@@ -35,7 +35,7 @@ actions!(
 
 const WIDTH_CONTEXT: &str = "BorderWidth";
 const COLORS_CONTEXT: &str = "BorderColors";
-const LABEL_WIDTH: Pixels = px(104.0);
+const LABEL_WIDTH: Pixels = px(112.0);
 const EDGE_SIZE: Pixels = px(30.0);
 const EDGE_ICON_SIZE: Pixels = px(16.0);
 const EDGE_LINE: f32 = 2.0;
@@ -48,7 +48,7 @@ const MIXED: &str = "Mixed";
 
 pub trait BorderTarget {
     fn look(&self, edges: Edges, cx: &App) -> Option<SharedLook>;
-    fn change(&self, edit: BorderEdit, cx: &mut App);
+    fn change(&self, edit: BorderEdit, window: &mut Window, cx: &mut App);
 }
 
 pub fn bind_keys(cx: &mut App) -> Result<(), InvalidKeystrokeError> {
@@ -122,6 +122,14 @@ impl Row {
 
     fn stop(&self, index: usize) -> FocusHandle {
         self.items[index].clone().tab_stop(self.current == index)
+    }
+
+    fn mark(&mut self, index: usize, window: &mut Window, cx: &mut App) {
+        if self.is_focused(window) {
+            self.go_to(index, window, cx);
+        } else {
+            self.current = index;
+        }
     }
 
     fn is_focused(&self, window: &Window) -> bool {
@@ -199,7 +207,7 @@ impl BorderPicker {
             return;
         }
         let edit = self.choice.act(action);
-        self.target.change(edit, cx);
+        self.target.change(edit, window, cx);
         self.refresh(window, cx);
     }
 
@@ -283,6 +291,13 @@ impl BorderPicker {
         }
     }
 
+    pub fn accept_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let typed = self.typed_width(cx);
+        if let Some(width) = typed.filter(|width| self.choice.shown_width() != Some(*width)) {
+            self.act(BorderAction::SetWidth(width), window, cx);
+        }
+    }
+
     fn step_width(&mut self, step: f64, window: &mut Window, cx: &mut Context<Self>) {
         let width = self.typed_width(cx).unwrap_or(self.choice.width());
         self.act(BorderAction::SetWidth(width + step), window, cx);
@@ -324,13 +339,13 @@ impl BorderPicker {
         cx: &mut Context<Self>,
     ) {
         let edge = &EDGE_COMMANDS[index];
-        self.edges.go_to(index, window, cx);
+        self.edges.mark(index, window, cx);
         let action = if adding { edge.adding() } else { edge.action };
         self.act(action, window, cx);
     }
 
     fn press_color(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        self.colors.go_to(index, window, cx);
+        self.colors.mark(index, window, cx);
         self.act(COLOR_COMMANDS[index].action, window, cx);
     }
 
@@ -375,6 +390,7 @@ impl BorderPicker {
                     .action(&Run::new(edge.choose), Some(EDGES_CONTEXT))
                     .build(window, cx)
             })
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(cx.listener(move |picker, event, window, cx| {
                 picker.click_edge(index, event, window, cx);
             }))
@@ -467,6 +483,7 @@ impl BorderPicker {
             .rounded(RADIUS)
             .hover(|style| style.bg(theme.hover))
             .child(Icon::new(icon).xsmall().text_color(theme.muted))
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(cx.listener(move |picker, _, window, cx| {
                 picker.step_width(step, window, cx);
             }))
@@ -484,6 +501,7 @@ impl BorderPicker {
         let is_marked = is_chosen || self.colors.items[index].is_focused(window);
         let button = div()
             .id(color.command)
+            .debug_selector(|| color.command.into())
             .role(Role::RadioButton)
             .aria_label(color.label)
             .aria_toggled(Toggled::from(is_chosen))
@@ -498,6 +516,7 @@ impl BorderPicker {
                 button.border_2().border_color(theme.accent)
             })
             .tooltip(move |window, cx| Tooltip::new(color.label).build(window, cx))
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(cx.listener(move |picker, _, window, cx| {
                 picker.press_color(index, window, cx);
             }));
@@ -581,11 +600,10 @@ impl Render for BorderPicker {
             .text_size(FONT_SIZE)
             .text_color(theme.text)
             .when(!self.is_enabled, |picker| picker.opacity(DISABLED_OPACITY))
-            .child(heading("BORDERS", &theme))
             .child(self.edge_row(window, cx))
-            .child(field("Line", kind))
-            .child(field("Thickness", width))
-            .child(field("Colour", colors).items_start())
+            .child(field("Line", kind, &theme))
+            .child(field("Thickness", width, &theme))
+            .child(field("Colour", colors, &theme).items_start())
     }
 }
 
@@ -638,28 +656,14 @@ fn framed(field: &Entity<InputState>, window: &Window, cx: &App) -> gpui::Div {
         })
 }
 
-fn heading(title: &'static str, theme: &Theme) -> impl IntoElement {
-    div()
-        .id(title)
-        .role(Role::Heading)
-        .aria_level(2)
-        .aria_label("Borders")
-        .h(px(24.0))
-        .flex()
-        .items_center()
-        .text_size(SMALL_FONT_SIZE)
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(theme.muted)
-        .child(title)
-}
-
-fn field(label: &'static str, content: impl IntoElement) -> gpui::Div {
+fn field(label: &'static str, content: impl IntoElement, theme: &Theme) -> gpui::Div {
     let name = div()
         .w(LABEL_WIDTH)
         .flex_none()
         .h(FIELD_HEIGHT)
         .flex()
         .items_center()
+        .text_color(theme.muted)
         .child(label);
     div()
         .flex()

@@ -1,5 +1,5 @@
 use crate::borders::{BorderEdit, BorderLine, BorderTarget, Edges, SharedLook};
-use gpui::{App, Entity};
+use gpui::{App, Entity, Window};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Place {
@@ -92,7 +92,7 @@ impl BorderTarget for SampleTarget {
             .then(|| SharedLook::of(table.lines_at(edges)))
     }
 
-    fn change(&self, edit: BorderEdit, cx: &mut App) {
+    fn change(&self, edit: BorderEdit, _: &mut Window, cx: &mut App) {
         self.0.update(cx, |table, cx| {
             table.change(edit);
             cx.notify();

@@ -22,6 +22,8 @@ mod start_screen;
 mod status;
 mod style_form;
 mod styles_dialog;
+mod table_fields;
+mod table_form;
 mod text_form;
 mod toolbar;
 mod vim;

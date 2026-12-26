@@ -7,7 +7,8 @@ use super::fields::{
 };
 use super::menu_bar::below;
 use super::paragraph_fields::{
-    Measure, Trait, factor, font_field, in_a_row, letters, switch_button,
+    BELOW_A_FIELD, Measure, Trait, color_field, factor, font_field, in_a_row, letters,
+    switch_button,
 };
 use super::style_form::{StyleForm, StylePlace};
 use super::toolbar::{color_on_page, described, icon, name_of_style, swatches_for, title_of};
@@ -15,11 +16,11 @@ use crate::editor::{
     EditorCommand, EditorView, Formatting, FormattingPlace, Page, Refusal, Shared,
 };
 use crate::files::Project;
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
-    StatefulInteractiveElement, Styled, Subscription, Window, div, prelude::FluentBuilder, px,
+    IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window,
+    div, px,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::select::{SelectEvent, SelectState};
@@ -30,9 +31,6 @@ use scribe_core::style::{LineSpacingRule, ParagraphLook};
 use std::sync::Arc;
 
 const ICON: f32 = 18.0;
-const SMALL_ICON: f32 = 12.0;
-const BELOW_A_FIELD: f32 = 34.0;
-const CHIP: f32 = 16.0;
 const SIZES_OF_TEXT: [f64; 2] = [4.0, 400.0];
 
 const MEASURES: [Measure; 7] = [
@@ -373,7 +371,6 @@ impl TextForm {
         label: &'static str,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let theme = Theme::of(cx);
         let has_pages = !self.project.read(cx).page_setup().pageless;
         let (shown, text) = match self.color(contents) {
             Shared::Every(choice) => (
@@ -390,40 +387,10 @@ impl TextForm {
             }
             _ => None,
         });
-        let field = div()
-            .id(label)
-            .debug_selector(move || format!("field-{label}"))
-            .role(Role::Button)
-            .aria_label(format!("{label}: {text}"))
-            .aria_expanded(popup.is_some())
-            .tab_index(0)
-            .relative()
-            .w_full()
-            .h(FIELD_HEIGHT)
-            .px(px(9.0))
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .rounded(RADIUS)
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.control)
-            .focus(|style| style.border_color(theme.accent))
-            .child(
-                div()
-                    .size(px(CHIP))
-                    .rounded(px(3.0))
-                    .border_1()
-                    .border_color(theme.muted)
-                    .when_some(shown, Styled::bg),
-            )
-            .child(div().flex_1().child(text))
-            .child(icon("chevronDown", SMALL_ICON, theme.muted))
-            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+        let field = color_field(label, shown, text, popup, cx)
             .on_click(cx.listener(move |form, _, window, cx| {
                 form.switch_colors(contents, window, cx);
             }))
-            .children(popup)
             .a11y_disabled(false);
         labelled(label, field, cx)
     }

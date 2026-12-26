@@ -8,6 +8,11 @@ const NARROWEST_CONTENT: f32 = 8.0;
 const CONTENT_SLACK: f32 = 1.0;
 
 impl DocumentLayout {
+    pub fn points_across(&self, table: Id) -> Option<f64> {
+        let area = self.blocks.area_of(table)?;
+        Some(points(area.room.width.into()))
+    }
+
     pub fn tallest_row(&mut self, rows: &[Id]) -> Option<f64> {
         let table = self.blocks.parent_of(*rows.first()?)?;
         self.lay_out_within(table);
