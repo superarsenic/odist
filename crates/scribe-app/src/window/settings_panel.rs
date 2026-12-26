@@ -3,7 +3,7 @@ use super::main_window::MainWindow;
 use super::menu_bar::MenuPlace;
 use super::page_form::PageForm;
 use super::table_form::{TableCommandAsked, TableForm};
-use super::text_form::{AllStylesWanted, TextForm};
+use super::text_form::{StylesWanted, TextForm};
 use super::toolbar::{BELOW_A_TOOL, frame, icon};
 use crate::editor::{Covered, Page};
 use crate::keys::CommandHost;
@@ -134,9 +134,14 @@ impl MainWindow {
         let scroll = ScrollHandle::new();
         let table = cx.new(|cx| TableForm::new(project, scroll.clone(), window, cx));
         let wishes = [
-            cx.subscribe_in(&text, window, |main, _, _: &AllStylesWanted, window, cx| {
-                main.show_styles(window, cx);
-            }),
+            cx.subscribe_in(
+                &text,
+                window,
+                |main, _, wanted: &StylesWanted, window, cx| match wanted {
+                    StylesWanted::All => main.show_styles_at_caret(window, cx),
+                    StylesWanted::OfBoxes => main.show_box_styles(window, cx),
+                },
+            ),
             cx.subscribe_in(
                 &table,
                 window,

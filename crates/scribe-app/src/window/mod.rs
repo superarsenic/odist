@@ -1,4 +1,5 @@
 mod box_choices;
+mod box_form;
 mod button;
 mod carried_pictures;
 mod chooser;
@@ -23,6 +24,7 @@ mod size_picker;
 mod start_screen;
 mod status;
 mod style_form;
+mod style_key;
 mod styles_dialog;
 mod table_fields;
 mod table_form;

@@ -835,7 +835,7 @@ impl MainWindow {
         self.settle_focus(window, cx);
         match event {
             ChooserEvent::StyleUpdated(style) => return self.update_style(*style, window, cx),
-            ChooserEvent::StylesWanted => return self.show_styles(window, cx),
+            ChooserEvent::StylesWanted => return self.show_styles_at_caret(window, cx),
             _ => {}
         }
         let (ChooserEvent::Picked(picked), Some(view)) = (event, self.view(cx)) else {

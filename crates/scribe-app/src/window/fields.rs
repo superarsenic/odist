@@ -99,10 +99,20 @@ impl EventEmitter<NumberEdited> for NumberField {}
 
 impl NumberField {
     pub fn new(kind: NumberKind, number: f64, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::or_without(kind, number, MIXED, window, cx)
+    }
+
+    pub fn or_without(
+        kind: NumberKind,
+        number: f64,
+        without: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let typed = cx.new(|cx| {
             InputState::new(window, cx)
                 .validate(move |text, _| may_hold_number(text))
-                .placeholder(MIXED)
+                .placeholder(without)
                 .default_value(kind.written(number))
         });
         let typing = cx.subscribe_in(&typed, window, |field, _, event, window, cx| {

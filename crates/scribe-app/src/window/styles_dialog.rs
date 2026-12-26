@@ -1,14 +1,17 @@
+use super::box_choices::BoxColor;
+use super::box_form::BoxForm;
 use super::button::button;
 use super::chooser::style_in_its_look;
 use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::{Choices, DISABLED_OPACITY, choice_field, named_choices};
+use super::paragraph_fields::switch_button;
 use super::style_form::{StyleForm, StylePlace};
-use super::toolbar::name_of_style;
-use crate::editor::{EditorView, StylePreview};
+use super::style_key::{StyleKey, StyleTab};
+use crate::editor::{EditorView, Sample, StylePreview};
 use crate::files::Project;
 use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
     SharedString, StatefulInteractiveElement, Styled, Subscription, Window, div,
     prelude::FluentBuilder, px,
@@ -19,7 +22,7 @@ use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::scroll::ScrollableElement;
 use gpui_component::select::{SelectEvent, SelectState};
 use gpui_component::tooltip::Tooltip;
-use scribe_core::style::{ParagraphChanges, Styles};
+use scribe_core::style::{BoxEdge, BoxLook, Styles};
 use scribe_core::{Id, StyleRef};
 
 const WIDTH: f32 = 920.0;
@@ -33,6 +36,11 @@ pub const LONGEST_NAME: usize = 60;
 const PREVIEW_HEIGHTS: [f32; 2] = [64.0, 170.0];
 const PREVIEW_SHARE: f32 = 0.24;
 const NAME_OF_NEW_STYLES: &str = "New style";
+const NAME_OF_NEW_BOX_STYLES: &str = "New box style";
+const SWATCH_OF_A_BOX: f32 = 14.0;
+const EDGE_OF_A_BOX: f32 = 3.0;
+const SAMPLE_IN_A_BOX: &str =
+    "The storm had passed by morning, and the lighthouse stood quiet above the bay.";
 const LARGE_TEXT: f64 = 1.05;
 const SAMPLE_OF_LARGE_TEXT: &str = "The Lighthouse at the End of the Road";
 const SAMPLE: &str = "The storm had passed by morning, and the lighthouse stood quiet above the bay. She counted the waves, then the ships, and at last the days since anyone had written.";
@@ -54,8 +62,8 @@ impl Act {
 }
 
 struct Bases {
-    style: StyleRef,
-    offered: Vec<StyleRef>,
+    style: StyleKey,
+    offered: Vec<StyleKey>,
     names: Vec<String>,
     select: Entity<SelectState<Choices>>,
     _change: Subscription,
@@ -65,11 +73,12 @@ pub struct StylesDialog {
     project: Entity<Project>,
     view: Option<Entity<EditorView>>,
     before: Styles,
-    current: StyleRef,
+    current: StyleKey,
     form: Entity<StyleForm>,
+    box_form: Entity<BoxForm>,
     preview: Entity<StylePreview>,
     name: Entity<InputState>,
-    named: Option<(StyleRef, String)>,
+    named: Option<(StyleKey, String)>,
     bases: Option<Bases>,
     container: FocusHandle,
     list: FocusHandle,
@@ -77,7 +86,7 @@ pub struct StylesDialog {
     form_scroll: ScrollHandle,
     buttons: [FocusHandle; Act::COUNT],
     restoring: Vec<FocusHandle>,
-    _changes: [Subscription; 3],
+    _changes: [Subscription; 4],
 }
 
 impl EventEmitter<StylesClosed> for StylesDialog {}
@@ -86,11 +95,12 @@ impl StylesDialog {
     pub fn new(
         project: Entity<Project>,
         view: Option<Entity<EditorView>>,
-        current: StyleRef,
+        current: StyleKey,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let form = cx.new(|cx| StyleForm::new(project.clone(), StylePlace::Dialog, window, cx));
+        let box_form = cx.new(|cx| BoxForm::new(project.clone(), window, cx));
         let fonts = project.read(cx).fonts().clone();
         let name = cx.new(|cx| {
             InputState::new(window, cx).validate(|text, _| text.chars().count() <= LONGEST_NAME)
@@ -100,6 +110,7 @@ impl StylesDialog {
                 dialog.follow(window, cx);
             }),
             cx.observe(&form, |dialog, _, cx| dialog.show_preview(cx)),
+            cx.observe(&box_form, |dialog, _, cx| dialog.show_preview(cx)),
             cx.subscribe_in(&name, window, |dialog, _, event, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
                     dialog.accept_name(window, cx);
@@ -112,6 +123,7 @@ impl StylesDialog {
             view,
             current,
             form,
+            box_form,
             preview: cx.new(|_| StylePreview::new(fonts)),
             name,
             named: None,
@@ -131,12 +143,12 @@ impl StylesDialog {
 
     fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let project = self.project.read(cx);
-        let paragraphs = &project.styles().paragraphs;
-        if !paragraphs.contains(self.current) {
-            self.current = StyleRef::Body;
+        let styles = project.styles();
+        if !self.current.is_in(styles) {
+            self.current = self.current.tab().usual();
         }
-        let removed = paragraphs.removed_built_ins().count();
-        let name = paragraphs.name(self.current).unwrap_or_default();
+        let removed = self.current.tab().removed(styles).len();
+        let name = self.current.name(styles);
         while self.restoring.len() < removed {
             self.restoring.push(cx.focus_handle());
         }
@@ -148,9 +160,15 @@ impl StylesDialog {
             });
             self.named = named;
         }
-        let (view, current) = (self.view.clone(), self.current);
-        self.form
-            .update(cx, |form, cx| form.follow(view, current, window, cx));
+        let view = self.view.clone();
+        match self.current {
+            StyleKey::Paragraph(style) => self
+                .form
+                .update(cx, |form, cx| form.follow(view, style, window, cx)),
+            StyleKey::Box(style) => self
+                .box_form
+                .update(cx, |form, cx| form.follow(view, style, window, cx)),
+        }
         self.follow_bases(window, cx);
         self.show_preview(cx);
         cx.notify();
@@ -158,17 +176,12 @@ impl StylesDialog {
 
     fn follow_bases(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let project = self.project.read(cx);
-        let paragraphs = &project.styles().paragraphs;
+        let styles = project.styles();
         let style = self.current;
-        let offered: Vec<StyleRef> = paragraphs
-            .keys()
-            .filter(|key| paragraphs.can_base_on(style, Some(*key)))
-            .collect();
-        let names: Vec<String> = offered
-            .iter()
-            .map(|offered| name_of_style(project, *offered))
-            .collect();
-        let base = paragraphs.based_on(style);
+        let mut offered = style.tab().keys(styles);
+        offered.retain(|key| style.can_base_on(styles, *key));
+        let names: Vec<String> = offered.iter().map(|key| key.title(project)).collect();
+        let base = style.base(styles);
         let chosen = offered.iter().position(|offered| Some(*offered) == base);
         let chosen = chosen.unwrap_or(0);
         let shown = self.bases.as_ref().filter(|bases| {
@@ -200,26 +213,46 @@ impl StylesDialog {
         let chosen = bases.and_then(|bases| Some((bases.style, *bases.offered.get(index)?)));
         if let Some((style, base)) = chosen {
             self.change(cx, |styles| {
-                styles.paragraphs.set_based_on(style, Some(base));
+                style.set_base(styles, base);
             });
         }
     }
 
     fn show_preview(&self, cx: &mut Context<Self>) {
+        let project = self.project.read(cx);
+        let has_pages = !project.page_setup().pageless;
+        let body = project.resolved_styles().paragraph(StyleRef::Body);
+        let style = match self.current {
+            StyleKey::Paragraph(style) => style,
+            StyleKey::Box(style) => {
+                let mut boxes = project.styles().boxes.clone();
+                boxes.set_look(style, &self.box_form.read(cx).shown_look(cx));
+                let sample = Sample {
+                    text: SAMPLE_IN_A_BOX,
+                    look: &body.clone(),
+                    boxed: Some((style, boxes)),
+                };
+                self.preview
+                    .update(cx, |preview, cx| preview.show(sample, has_pages, cx));
+                return;
+            }
+        };
         let look = self.form.read(cx).shown_look(cx);
-        let body = self.project.read(cx).resolved_styles();
-        let is_large = look.font_size > LARGE_TEXT * body.paragraph(StyleRef::Body).font_size;
-        let has_pages = !self.project.read(cx).page_setup().pageless;
+        let is_large = look.font_size > LARGE_TEXT * body.font_size;
         let page = self.view.as_ref().map(|view| view.read(cx).page());
-        let own = page.and_then(|page| page.sample_of(self.current));
+        let own = page.and_then(|page| page.sample_of(style));
         let usual = if is_large {
             SAMPLE_OF_LARGE_TEXT
         } else {
             SAMPLE
         };
-        let sample = own.as_deref().unwrap_or(usual);
+        let sample = Sample {
+            text: own.as_deref().unwrap_or(usual),
+            look: &look,
+            boxed: None,
+        };
         self.preview
-            .update(cx, |preview, cx| preview.show(sample, &look, has_pages, cx));
+            .update(cx, |preview, cx| preview.show(sample, has_pages, cx));
     }
 
     fn change(&self, cx: &mut Context<Self>, change: impl FnOnce(&mut Styles)) {
@@ -237,7 +270,7 @@ impl StylesDialog {
                 .update(cx, |field, cx| field.set_value(name, window, cx));
         } else {
             self.change(cx, |styles| {
-                styles.paragraphs.rename(style, typed.trim());
+                style.rename(styles, typed.trim());
             });
             self.named = None;
             self.follow(window, cx);
@@ -246,25 +279,39 @@ impl StylesDialog {
 
     fn accept_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.accept_name(window, cx);
-        self.form.update(cx, |form, cx| form.accept_typed(cx));
+        match self.current {
+            StyleKey::Paragraph(_) => self.form.update(cx, |form, cx| form.accept_typed(cx)),
+            StyleKey::Box(_) => self.box_form.update(cx, |form, cx| form.accept_typed(cx)),
+        }
     }
 
-    fn select(&mut self, style: StyleRef, window: &mut Window, cx: &mut Context<Self>) {
+    fn show_tab(&mut self, tab: StyleTab, window: &mut Window, cx: &mut Context<Self>) {
+        if self.current.tab() != tab {
+            self.select(tab.usual(), window, cx);
+            self.form_scroll.set_offset(gpui::Point::default());
+        }
+    }
+
+    fn select(&mut self, style: StyleKey, window: &mut Window, cx: &mut Context<Self>) {
         self.accept_typed(window, cx);
         self.current = style;
         self.follow(window, cx);
         self.reveal_current(cx);
     }
 
+    fn keys(&self, cx: &App) -> Vec<StyleKey> {
+        self.current.tab().keys(self.project.read(cx).styles())
+    }
+
     fn reveal_current(&self, cx: &App) {
-        let mut styles = self.project.read(cx).styles().paragraphs.keys();
-        if let Some(index) = styles.position(|style| style == self.current) {
+        let styles = self.keys(cx);
+        if let Some(index) = styles.iter().position(|style| *style == self.current) {
             self.list_scroll.scroll_to_item(index);
         }
     }
 
-    fn beside(&self, is_after: bool, cx: &App) -> Option<StyleRef> {
-        let styles: Vec<_> = self.project.read(cx).styles().paragraphs.keys().collect();
+    fn beside(&self, is_after: bool, cx: &App) -> Option<StyleKey> {
+        let styles = self.keys(cx);
         let index = styles.iter().position(|style| *style == self.current)?;
         let index = if is_after {
             index + 1
@@ -275,12 +322,11 @@ impl StylesDialog {
     }
 
     fn step(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let styles = &self.project.read(cx).styles().paragraphs;
         let next = match event.keystroke.key.as_str() {
             "down" => self.beside(true, cx),
             "up" => self.beside(false, cx),
-            "home" => styles.keys().next(),
-            "end" => styles.keys().last(),
+            "home" => self.keys(cx).first().copied(),
+            "end" => self.keys(cx).last().copied(),
             _ => return,
         };
         cx.stop_propagation();
@@ -289,9 +335,8 @@ impl StylesDialog {
         }
     }
 
-    fn is_changed(&self, style: StyleRef, cx: &App) -> bool {
-        let changes = self.project.read(cx).styles().paragraphs.changes(style);
-        changes.is_some_and(|changes| !changes.is_empty())
+    fn is_changed(&self, style: StyleKey, cx: &App) -> bool {
+        style.is_changed(self.project.read(cx).styles())
     }
 
     fn can(&self, act: Act, cx: &App) -> bool {
@@ -300,7 +345,7 @@ impl StylesDialog {
         let is_possible = match act {
             Act::Done => return true,
             Act::New => true,
-            Act::Delete => self.current != StyleRef::Body,
+            Act::Delete => self.current != self.current.tab().usual(),
             Act::Revert => self.is_changed(self.current, cx),
             Act::RevertAll => {
                 let mut reverted = styles.clone();
@@ -320,11 +365,14 @@ impl StylesDialog {
         let current = self.current;
         match act {
             Act::New => {
-                let style = StyleRef::Custom(Id::generate());
+                let tab = current.tab();
+                let style = tab.own(Id::generate());
+                let name = match tab {
+                    StyleTab::Paragraph => NAME_OF_NEW_STYLES,
+                    StyleTab::Box => NAME_OF_NEW_BOX_STYLES,
+                };
                 self.change(cx, |styles| {
-                    styles
-                        .paragraphs
-                        .add(style, NAME_OF_NEW_STYLES, Some(current));
+                    style.add(styles, name, current);
                 });
                 self.select(style, window, cx);
                 self.name.update(cx, |name, cx| {
@@ -335,14 +383,12 @@ impl StylesDialog {
             Act::Delete => {
                 let next = self.beside(true, cx).or_else(|| self.beside(false, cx));
                 self.change(cx, |styles| {
-                    styles.paragraphs.remove(current);
+                    current.remove(styles);
                 });
-                self.current = next.unwrap_or_default();
+                self.current = next.unwrap_or(current.tab().usual());
             }
             Act::Revert => self.change(cx, |styles| {
-                styles
-                    .paragraphs
-                    .set_changes(current, ParagraphChanges::default());
+                current.revert(styles);
             }),
             Act::RevertAll => self.change(cx, Styles::revert_built_ins),
             Act::Undo => {
@@ -358,9 +404,9 @@ impl StylesDialog {
         }
     }
 
-    fn restore(&mut self, style: StyleRef, window: &mut Window, cx: &mut Context<Self>) {
+    fn restore(&mut self, style: StyleKey, window: &mut Window, cx: &mut Context<Self>) {
         self.change(cx, |styles| {
-            styles.paragraphs.restore(style);
+            style.restore(styles);
         });
         self.select(style, window, cx);
         window.focus(&self.list, cx);
@@ -398,20 +444,29 @@ impl StylesDialog {
         let project = self.project.read(cx);
         let styles = project.resolved_styles();
         let body = styles.paragraph(StyleRef::Body).font_size;
-        let shown: Vec<_> = project
-            .styles()
-            .paragraphs
-            .keys()
+        let has_pages = !project.page_setup().pageless;
+        let shown: Vec<_> = self
+            .keys(cx)
+            .into_iter()
             .map(|style| {
-                let name = SharedString::from(name_of_style(project, style));
-                let look = styles.paragraph(style);
-                (style, name.clone(), style_in_its_look(look, body, name))
+                let name = SharedString::from(style.title(project));
+                let face = match style {
+                    StyleKey::Paragraph(key) => {
+                        style_in_its_look(styles.paragraph(key), body, name.clone())
+                    }
+                    StyleKey::Box(key) => {
+                        let look = project.styles().boxes.look(key);
+                        let look = look.unwrap_or_else(BoxLook::usual);
+                        box_in_its_look(&look, has_pages, name.clone(), cx)
+                    }
+                };
+                (style, name, face)
             })
             .collect();
         let mut rows = Vec::new();
         for (index, (style, name, face)) in shown.into_iter().enumerate() {
             let is_current = style == self.current;
-            let is_marked = !matches!(style, StyleRef::Custom(_)) && self.is_changed(style, cx);
+            let is_marked = !style.is_own() && self.is_changed(style, cx);
             let (selector, mark) = (name.clone(), name.clone());
             let row = div()
                 .id(("style", index))
@@ -463,11 +518,39 @@ impl StylesDialog {
         rows
     }
 
+    fn tabs(&self, cx: &mut Context<Self>) -> AnyElement {
+        let mut tabs = Vec::new();
+        for tab in StyleTab::ALL {
+            let is_shown = self.current.tab() == tab;
+            let id = format!("styles-tab-{}", tab.title());
+            let shown = switch_button(id, tab.hint().into(), is_shown, cx)
+                .role(Role::Tab)
+                .aria_label(tab.title())
+                .aria_selected(is_shown)
+                .flex_1()
+                .child(tab.title())
+                .on_click(cx.listener(move |dialog, _, window, cx| {
+                    dialog.show_tab(tab, window, cx);
+                }))
+                .a11y_disabled(false);
+            tabs.push(shown);
+        }
+        div()
+            .id("styles-tabs")
+            .role(Role::TabList)
+            .aria_label("Kind of style")
+            .flex_none()
+            .flex()
+            .gap(px(4.0))
+            .children(tabs)
+            .into_any_element()
+    }
+
     fn left_side(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let list = div()
             .id("styles")
             .role(Role::ListBox)
-            .aria_label("Paragraph styles")
+            .aria_label(self.current.tab().name_of_list())
             .track_focus(&self.list)
             .on_key_down(cx.listener(Self::step))
             .size_full()
@@ -477,12 +560,8 @@ impl StylesDialog {
             .flex_col()
             .children(self.rows(window, cx));
         let project = self.project.read(cx);
-        let removed: Vec<_> = project
-            .styles()
-            .paragraphs
-            .removed_built_ins()
-            .map(|style| (style, name_of_style(project, style)))
-            .collect();
+        let removed = self.current.tab().removed(project.styles()).into_iter();
+        let removed: Vec<_> = removed.map(|style| (style, style.title(project))).collect();
         let can_restore = project.can_change_look();
         let mut restoring = Vec::new();
         for (index, (style, name)) in removed.into_iter().enumerate() {
@@ -498,11 +577,13 @@ impl StylesDialog {
                 .a11y_disabled(false);
             restoring.push(restore);
         }
-        let current = name_of_style(self.project.read(cx), self.current);
+        let current = self.current.title(self.project.read(cx));
         let new = format!("Add a style based on {current}");
-        let delete = format!(
-            "Delete {current}. Paragraphs using it keep their text and look like body text."
-        );
+        let effect = match self.current.tab() {
+            StyleTab::Paragraph => "Paragraphs using it keep their text and look like body text.",
+            StyleTab::Box => "Boxes using it keep their text and look like Note.",
+        };
+        let delete = format!("Delete {current}. {effect}");
         div()
             .flex_none()
             .w(px(LIST_WIDTH))
@@ -514,6 +595,7 @@ impl StylesDialog {
             .border_r_1()
             .border_color(Theme::of(cx).border)
             .child(heading("Styles"))
+            .child(self.tabs(cx))
             .child(
                 div()
                     .relative()
@@ -536,7 +618,7 @@ impl StylesDialog {
     }
 
     fn title_row(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let is_own = matches!(self.current, StyleRef::Custom(_));
+        let is_own = self.current.is_own();
         let is_enabled = self.project.read(cx).can_change_look();
         let hint = if is_own {
             "Look like the style it is based on again"
@@ -551,7 +633,7 @@ impl StylesDialog {
                 .debug_selector(|| "style-name".into())
                 .into_any_element()
         } else {
-            let name = name_of_style(self.project.read(cx), self.current);
+            let name = self.current.title(self.project.read(cx));
             div()
                 .flex_1()
                 .min_w_0()
@@ -602,7 +684,10 @@ impl StylesDialog {
             .size_full()
             .track_scroll(&self.form_scroll)
             .overflow_y_scroll()
-            .child(self.form.clone());
+            .child(match self.current {
+                StyleKey::Paragraph(_) => self.form.clone().into_any_element(),
+                StyleKey::Box(_) => self.box_form.clone().into_any_element(),
+            });
         let form = div()
             .relative()
             .flex_1()
@@ -638,6 +723,45 @@ impl StylesDialog {
             .child(bottom)
             .into_any_element()
     }
+}
+
+fn box_in_its_look(look: &BoxLook, has_pages: bool, name: SharedString, cx: &App) -> AnyElement {
+    let on_page = |color: BoxColor| {
+        let choice = color.of(look);
+        choice.map(|choice| color.on_page(choice, has_pages, cx))
+    };
+    let edge = on_page(BoxColor::Edge).unwrap_or(Theme::of(cx).text);
+    let swatch = div()
+        .flex_none()
+        .size(px(SWATCH_OF_A_BOX))
+        .rounded(px(2.0))
+        .border_color(edge)
+        .when_some(on_page(BoxColor::Background), Styled::bg)
+        .map(|swatch| match look.edge {
+            BoxEdge::None => swatch,
+            BoxEdge::Start => swatch.border_l(px(EDGE_OF_A_BOX)),
+            BoxEdge::Sides => swatch
+                .border_l(px(EDGE_OF_A_BOX))
+                .border_r(px(EDGE_OF_A_BOX)),
+            BoxEdge::Box => swatch.border_1(),
+        });
+    let title = div()
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .when_some(look.font.clone(), Styled::font_family)
+        .when(look.bold, |text| text.font_weight(FontWeight::BOLD))
+        .when(look.italic, Styled::italic)
+        .child(name);
+    div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .child(swatch)
+        .child(title)
+        .into_any_element()
 }
 
 impl Focusable for StylesDialog {

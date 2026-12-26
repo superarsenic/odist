@@ -5,8 +5,8 @@ use gpui::{
     Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Render, Role,
     StatefulInteractiveElement, Styled, Window, canvas, div,
 };
-use scribe_core::style::{ParagraphLook, StyleSheet, Styles};
-use scribe_core::{Document, DocumentParts, Id, Node, StyleRef, Text};
+use scribe_core::style::{BoxStyleRef, BoxStyles, ParagraphLook, StyleSheet, Styles};
+use scribe_core::{Document, DocumentParts, Id, Node, NodeKind, StyleRef, Text, attribute};
 use scribe_layout::{FrameRequest, Overlays};
 use scribe_render::FramePainter;
 use scribe_scene::{Frame, Point};
@@ -18,10 +18,17 @@ use std::sync::Arc;
 const SIDE: f32 = 20.0;
 const LEAST_TOP: f32 = 12.0;
 
+pub struct Sample<'a> {
+    pub text: &'a str,
+    pub look: &'a ParagraphLook,
+    pub boxed: Option<(BoxStyleRef, BoxStyles)>,
+}
+
 pub struct StylePreview {
     fonts: Fonts,
     page: Option<Page>,
     look: ParagraphLook,
+    boxed: Option<(BoxStyleRef, BoxStyles)>,
     has_pages: bool,
     painter: Rc<RefCell<FramePainter>>,
 }
@@ -32,6 +39,7 @@ impl StylePreview {
             fonts,
             page: None,
             look: ParagraphLook::default(),
+            boxed: None,
             has_pages: true,
             painter: Rc::default(),
         }
@@ -43,10 +51,24 @@ impl StylePreview {
             .unwrap_or_default()
     }
 
+    fn described(&self) -> (Arc<str>, String) {
+        let usual = Arc::clone(&self.look.font_family);
+        let boxed = self.boxed.as_ref();
+        let look = boxed.and_then(|(style, boxes)| Some((boxes.look(*style)?, *style, boxes)));
+        let Some((look, style, boxes)) = look else {
+            return (usual, self.sample());
+        };
+        let label = look.label.map(|label| label.to_string());
+        let label = label.or_else(|| boxes.name(style));
+        let label = label.filter(|_| look.labelled);
+        let text = label.into_iter().chain([self.sample()]);
+        let text: Vec<_> = text.collect();
+        (look.font.unwrap_or(usual), text.join(": "))
+    }
+
     pub fn show(
         &mut self,
-        sample: &str,
-        look: &ParagraphLook,
+        Sample { text, look, boxed }: Sample<'_>,
         has_pages: bool,
         cx: &mut Context<Self>,
     ) {
@@ -56,13 +78,22 @@ impl StylePreview {
             columns: 0,
             ..look.clone()
         };
-        let is_other_text = self.page.is_none() || self.sample() != sample;
-        if !is_other_text && look == self.look {
+        let box_of = |boxed: &Option<(BoxStyleRef, BoxStyles)>| boxed.as_ref().map(|boxed| boxed.0);
+        let is_other_box = box_of(&self.boxed) != box_of(&boxed);
+        let is_other_text = is_other_box || self.page.is_none() || self.sample() != text;
+        if !is_other_text && look == self.look && boxed == self.boxed {
             return;
         }
         if is_other_text {
-            let paragraph = Node::paragraph(Text::plain(sample));
-            let parts = DocumentParts::in_order(Id::generate(), vec![paragraph]);
+            let mut nodes = vec![Node::paragraph(Text::plain(text))];
+            if let Some(style) = box_of(&boxed) {
+                let mut callout = Node::container(NodeKind::Callout);
+                let kind = Some(style.name().as_ref().into());
+                callout.attributes = callout.attributes.with(attribute::CALLOUT_KIND, kind);
+                nodes[0].parent = Some(callout.id);
+                nodes.push(callout);
+            }
+            let parts = DocumentParts::in_order(Id::generate(), nodes);
             let document = Document::from_parts(parts).ok();
             self.page = document.map(|document| {
                 let mut page = Page::new(document, Typesetter::new(self.fonts.clone()));
@@ -73,9 +104,13 @@ impl StylePreview {
         if let Some(page) = &mut self.page {
             let mut styles = Styles::default();
             styles.paragraphs.set_look(StyleRef::Body, &look);
+            if let Some((_, boxes)) = &boxed {
+                styles.boxes = boxes.clone();
+            }
             page.set_styles(Arc::clone(StyleSheet::new(styles).resolved()));
         }
         self.look = look;
+        self.boxed = boxed;
         cx.notify();
     }
 
@@ -112,8 +147,8 @@ impl Render for StylePreview {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let preview = cx.entity();
         let painter = self.painter.clone();
-        let sample = self.sample();
-        let selector = format!("preview-{}: {sample}", self.look.font_family);
+        let (font, sample) = self.described();
+        let selector = format!("preview-{font}: {sample}");
         div()
             .id("style-preview")
             .debug_selector(move || selector)

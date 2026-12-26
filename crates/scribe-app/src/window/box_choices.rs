@@ -1,14 +1,106 @@
+use super::color_chooser::Swatch;
 use super::main_window::MainWindow;
 use super::palette_entries::{Choice, Entry, Offered, Pick};
-use crate::editor::{BoxCommand, EditorCommand};
+use super::toolbar::{color_on_page, shading_swatches, shown_color, swatches_for};
+use crate::editor::{BoxCommand, EditorCommand, palette};
 use crate::files::Project;
 use crate::keys::CommandHost;
-use gpui::{Context, Window};
-use scribe_commands::Command;
-use scribe_core::style::BoxStyleRef;
+use crate::theme::Theme;
+use gpui::{App, Context, Hsla, Window};
+use scribe_commands::{Command, Contents};
+use scribe_core::style::{BoxChanges, BoxLook, BoxStyleRef};
 use scribe_core::{ColorChoice, NamedColor};
 
 const FURTHER_COMMANDS: [&str; 2] = ["editor.callout.remove", "editor.callout.styles"];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BoxColor {
+    Background,
+    Edge,
+    Label,
+    Text,
+    OfOneBox,
+}
+
+impl BoxColor {
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Background => "Background",
+            Self::Edge => "Line colour",
+            Self::Label => "Label colour",
+            Self::Text => "Text colour",
+            Self::OfOneBox => "Own colour",
+        }
+    }
+
+    pub const fn without(self) -> &'static str {
+        match self {
+            Self::Background => "No background",
+            Self::Edge | Self::Label => "As the text",
+            Self::Text => "Automatic",
+            Self::OfOneBox => "As in the box style",
+        }
+    }
+
+    pub const fn of(self, look: &BoxLook) -> Option<ColorChoice> {
+        match self {
+            Self::Background => look.background,
+            Self::Edge => look.edge_color,
+            Self::Label => look.label_color,
+            Self::Text => look.text_color,
+            Self::OfOneBox => None,
+        }
+    }
+
+    pub const fn is_changed(self, own: &BoxChanges) -> bool {
+        match self {
+            Self::Background => own.background.is_some(),
+            Self::Edge => own.edge_color.is_some(),
+            Self::Label => own.label_color.is_some(),
+            Self::Text => own.text_color.is_some(),
+            Self::OfOneBox => false,
+        }
+    }
+
+    pub fn set(self, own: &mut BoxChanges, color: Option<ColorChoice>) {
+        match self {
+            Self::Background => own.background = Some(color),
+            Self::Edge => own.edge_color = Some(color),
+            Self::Label => own.label_color = Some(color),
+            Self::Text => own.text_color = Some(color),
+            Self::OfOneBox => {}
+        }
+    }
+
+    pub fn on_page(self, choice: ColorChoice, has_pages: bool, cx: &App) -> Hsla {
+        let palette = palette(&Theme::of(cx), has_pages);
+        match self {
+            Self::Background => shown_color(palette.box_background(choice)),
+            Self::Edge | Self::OfOneBox => shown_color(palette.box_edge(Some(choice))),
+            Self::Label | Self::Text => color_on_page(Contents::TextColors, choice, has_pages, cx),
+        }
+    }
+}
+
+pub fn box_color_swatches(color: BoxColor, has_pages: bool, cx: &App) -> Vec<Swatch> {
+    let swatches = match color {
+        BoxColor::Background => shading_swatches(has_pages, cx),
+        BoxColor::Edge | BoxColor::OfOneBox | BoxColor::Label | BoxColor::Text => {
+            swatches_for(Contents::TextColors, has_pages, cx).1
+        }
+    };
+    let on_page = |swatch: Swatch| match swatch.choice {
+        Some(choice) => Swatch {
+            shown: Some(color.on_page(choice, has_pages, cx)),
+            ..swatch
+        },
+        None => Swatch {
+            label: color.without().to_owned(),
+            ..swatch
+        },
+    };
+    swatches.into_iter().map(on_page).collect()
+}
 
 pub fn name_of_box(project: &Project, style: BoxStyleRef) -> String {
     let command = Command::find(&format!("editor.callout.{}", style.name()));

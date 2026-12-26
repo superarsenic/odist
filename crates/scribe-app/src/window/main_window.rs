@@ -13,6 +13,7 @@ use super::sidebar::Sidebar;
 use super::size_picker::{SizeEvent, SizeFor, SizePicker};
 use super::start_screen::{StartEvent, StartScreen};
 use super::status::status_bar;
+use super::style_key::StyleKey;
 use super::styles_dialog::{StylesClosed, StylesDialog};
 use super::toolbar::Toolbar;
 use super::vim::Vim;
@@ -531,13 +532,23 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
-    pub(super) fn show_styles(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_styles_at_caret(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let current = StyleKey::Paragraph(self.style_at_caret(cx));
+        self.show_styles(current, window, cx);
+    }
+
+    pub(super) fn show_box_styles(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let view = self.view(cx);
+        let style = view.and_then(|view| view.read(cx).page().box_style());
+        self.show_styles(StyleKey::Box(style.unwrap_or_default()), window, cx);
+    }
+
+    fn show_styles(&mut self, current: StyleKey, window: &mut Window, cx: &mut Context<Self>) {
         if self.dialog.is_some() {
             return;
         }
         self.accept_typed_settings(window, cx);
         let (project, view) = (self.project.clone(), self.view(cx));
-        let current = self.style_at_caret(cx);
         let styles = cx.new(|cx| StylesDialog::new(project, view, current, window, cx));
         let closed = cx.subscribe_in(&styles, window, |main, _, _: &StylesClosed, window, cx| {
             main.close_dialog(window, cx);
@@ -754,7 +765,8 @@ impl MainWindow {
                 self.tools.switch_more();
                 cx.notify();
             }
-            WindowCommand::EditStyles => self.show_styles(window, cx),
+            WindowCommand::EditStyles => self.show_styles_at_caret(window, cx),
+            WindowCommand::EditBoxStyles => self.show_box_styles(window, cx),
             WindowCommand::ShowTable(place) => self.show_table_settings(place, window, cx),
             WindowCommand::AskForSize(purpose) => self.ask_for_size(purpose, window, cx),
             WindowCommand::SwitchChapters => self.switch_chapters(window, cx),
@@ -819,7 +831,9 @@ impl MainWindow {
                 let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
                 view.is_some_and(|view| view.read(cx).page().meets(needs))
             }
-            (WindowCommand::EditStyles, _) => project.can_change_look() && !self.is_start_shown(cx),
+            (WindowCommand::EditStyles | WindowCommand::EditBoxStyles, _) => {
+                project.can_change_look() && !self.is_start_shown(cx)
+            }
             (WindowCommand::UpdateStyle, _) => {
                 project.can_change_look() && project.current().is_some()
             }

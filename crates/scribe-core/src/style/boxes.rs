@@ -105,6 +105,10 @@ impl BoxLook {
         }
     }
 
+    pub fn usual() -> Self {
+        built_in_look(BoxStyleRef::default())
+    }
+
     #[must_use]
     pub fn colored(self, own: Option<ColorChoice>) -> Self {
         if own.is_none() {

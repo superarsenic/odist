@@ -15,6 +15,7 @@ use scribe_text::BUNDLED_SERIF;
 use std::sync::Arc;
 
 pub const BELOW_A_FIELD: f32 = 34.0;
+pub const MIXED_FONTS: &str = "Mixed fonts";
 const CHIP: f32 = 16.0;
 const LETTER_BUTTON: f32 = 30.0;
 const SMALL_ICON: f32 = 12.0;
@@ -355,15 +356,13 @@ pub fn color_field(
 pub fn font_field(
     id: String,
     focus: &FocusHandle,
-    family: Option<Arc<str>>,
+    (family, without): (Option<Arc<str>>, &'static str),
     popup: Option<AnyElement>,
     cx: &App,
 ) -> Stateful<Div> {
     let theme = Theme::of(cx);
     let is_mixed = family.is_none();
-    let text = family
-        .clone()
-        .map_or("Mixed fonts".into(), SharedString::from);
+    let text = family.clone().map_or(without.into(), SharedString::from);
     let selector = id.clone();
     div()
         .id(SharedString::from(id))

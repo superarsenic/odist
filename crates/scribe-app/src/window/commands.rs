@@ -47,6 +47,7 @@ pub enum WindowCommand {
     SwitchOutline,
     GoToOutline,
     EditStyles,
+    EditBoxStyles,
     AskForSize(SizeFor),
     ShowTable(TablePlace),
     UpdateStyle,
@@ -63,7 +64,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 88] = [
+const COMMANDS: [(&str, WindowCommand); 89] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -225,6 +226,7 @@ const COMMANDS: [(&str, WindowCommand); 88] = [
         WindowCommand::Choose(Contents::ParagraphStyles),
     ),
     ("editor.styles.edit", WindowCommand::EditStyles),
+    ("editor.callout.styles", WindowCommand::EditBoxStyles),
     ("editor.style.update", WindowCommand::UpdateStyle),
     ("editor.style.reset", WindowCommand::ResetStyle),
     ("editor.format.font", WindowCommand::Choose(Contents::Fonts)),

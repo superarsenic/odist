@@ -64,11 +64,24 @@ impl Page {
     }
 
     pub fn has_box_color(&self, color: Option<ColorChoice>) -> bool {
-        edit::callout_around(self.document(), self.selection()).is_some_and(|callout| {
-            let own = callout.attributes.get(attribute::CALLOUT_COLOR);
-            let own = own.and_then(|own| own.as_str());
-            own.and_then(ColorChoice::from_text) == color
-        })
+        self.box_style().is_some() && self.box_color() == color
+    }
+
+    pub fn box_style(&self) -> Option<BoxStyleRef> {
+        let callout = edit::callout_around(self.document(), self.selection())?;
+        let kind = callout.attributes.get(attribute::CALLOUT_KIND);
+        let style = kind.and_then(|kind| BoxStyleRef::from_name(kind.as_str()?));
+        Some(
+            style
+                .filter(|style| self.styles().has_box(*style))
+                .unwrap_or_default(),
+        )
+    }
+
+    pub fn box_color(&self) -> Option<ColorChoice> {
+        let callout = edit::callout_around(self.document(), self.selection())?;
+        let own = callout.attributes.get(attribute::CALLOUT_COLOR)?;
+        ColorChoice::from_text(own.as_str()?)
     }
 
     pub fn label_of_box(&self, callout: Id) -> Option<String> {

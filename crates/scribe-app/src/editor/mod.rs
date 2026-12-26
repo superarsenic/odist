@@ -33,7 +33,7 @@ pub use notice::{Notice, Refusal};
 pub use page::{Page, Writing};
 pub use pasting::{PasteWish, PicturesCopied, PicturesPasted};
 pub use pictures::PictureWanted;
-pub use preview::StylePreview;
+pub use preview::{Sample, StylePreview};
 pub use sight::{Covered, Zoom};
 pub use table_values::{TableValue, TableValues, can_be_formula};
 pub use tables::{TableCommand, TableSize};

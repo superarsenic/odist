@@ -5,7 +5,7 @@ use super::fields::{
 };
 use super::menu_bar::below;
 use super::paragraph_fields::{
-    LETTERS_OF_STYLES, Measure, Trait, font_field, in_a_row, letters, switch_button,
+    LETTERS_OF_STYLES, MIXED_FONTS, Measure, Trait, font_field, in_a_row, letters, switch_button,
 };
 use crate::editor::EditorView;
 use crate::files::Project;
@@ -239,9 +239,15 @@ impl StyleForm {
             .as_ref()
             .map(|fonts| below(BELOW_A_FIELD, fonts.chooser.clone()).into_any_element());
         let family = Some(Arc::clone(&self.look.font_family));
-        let field = font_field(format!("{place}font"), &self.font, family, popup, cx)
-            .on_click(cx.listener(|form, _, window, cx| form.switch_fonts(window, cx)))
-            .a11y_disabled(!self.is_enabled);
+        let field = font_field(
+            format!("{place}font"),
+            &self.font,
+            (family, MIXED_FONTS),
+            popup,
+            cx,
+        )
+        .on_click(cx.listener(|form, _, window, cx| form.switch_fonts(window, cx)))
+        .a11y_disabled(!self.is_enabled);
         labelled_in(place, "Font", self.own.font_family.is_some(), field, cx)
     }
 

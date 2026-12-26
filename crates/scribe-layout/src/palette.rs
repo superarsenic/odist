@@ -84,13 +84,27 @@ impl Palette {
 
     pub(crate) fn box_fill(&self, framing: &Framing) -> Option<Color> {
         match framing.style.look.background? {
-            ColorChoice::Exact(exact) if !framing.has_own_color => Some(color_of(exact)),
-            choice => Some(blended(self.page, hue(choice), BOX_FILL_STRENGTH)),
+            ColorChoice::Exact(_) if framing.has_own_color => {
+                let own = framing.style.look.background?;
+                Some(blended(self.page, hue(own), BOX_FILL_STRENGTH))
+            }
+            choice => Some(self.box_background(choice)),
         }
     }
 
+    pub fn box_background(&self, choice: ColorChoice) -> Color {
+        match choice {
+            ColorChoice::Exact(exact) => color_of(exact),
+            ColorChoice::Named(_) => blended(self.page, hue(choice), BOX_FILL_STRENGTH),
+        }
+    }
+
+    pub fn box_edge(&self, choice: Option<ColorChoice>) -> Color {
+        choice.map_or(self.text, hue)
+    }
+
     pub(crate) fn box_line(&self, framing: &Framing) -> Color {
-        framing.style.look.edge_color.map_or(self.text, hue)
+        self.box_edge(framing.style.look.edge_color)
     }
 
     pub(crate) fn paint(&self, choice: &PaintChoice, backdrop: &Backdrop) -> Paint {
