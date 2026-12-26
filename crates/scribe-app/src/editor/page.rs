@@ -1,5 +1,6 @@
 use super::boxes::BoxCommand;
 use super::commands::{EditorCommand, Step};
+use super::formatting::Shared;
 use super::input_text::InputText;
 use super::notice::Refusal;
 use super::selecting::paragraph_edge;
@@ -241,6 +242,7 @@ impl Page {
             Condition::CanUndo => self.history.can_undo(),
             Condition::CanRedo => self.history.can_redo(),
             Condition::HasSelection => !self.selection.is_empty(),
+            Condition::HasCharacterStyle => self.character_style() != Shared::None,
             Condition::CanHoldBreak => edit::can_insert_break(self.document(), self.selection),
             Condition::HasBreak => !edit::remove_breaks(self.document(), self.selection).is_empty(),
             _ => {
@@ -257,6 +259,7 @@ impl Page {
     pub fn can_run(&self, command: EditorCommand, needs: Condition) -> bool {
         match command {
             EditorCommand::ApplyStyle(style) => self.styles.displayed(style) == style,
+            EditorCommand::CharacterStyle(Some(style)) => self.styles.character(style).is_some(),
             EditorCommand::Box(BoxCommand::Toggle(style)) => {
                 self.styles.has_box(style) && self.meets(needs)
             }
@@ -326,6 +329,10 @@ impl Page {
             }
             EditorCommand::StepTextSize(points) => {
                 self.change_text_size(|size| size + f64::from(points))
+            }
+            EditorCommand::CharacterStyle(style) => {
+                let is_other = |style: &_| self.character_style() != Shared::Every(*style);
+                self.set_character_style(style.filter(is_other))
             }
             EditorCommand::ClearFormatting => self.change_formatting(&|_, _| Marks::default()),
             EditorCommand::Color(color) => self.set_color(color.map(ColorChoice::Named)),

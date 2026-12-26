@@ -2,6 +2,7 @@
 
 mod boxes;
 mod carried_pictures;
+mod character_styles;
 mod column_jumps;
 mod counts;
 mod crash;

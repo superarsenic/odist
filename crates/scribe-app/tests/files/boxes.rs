@@ -32,7 +32,7 @@ impl Shelf {
         self.view(|view, _, _| view.page().is_on_in_box(BoxCommand::Toggle(style)))
     }
 
-    fn offered_titles(&mut self) -> Vec<(String, String)> {
+    pub fn offered_titles(&mut self) -> Vec<(String, String)> {
         self.cx.update(|window, cx| {
             let main = window.root::<Root>().flatten().unwrap();
             let main = main
@@ -61,7 +61,7 @@ impl Shelf {
         self.cx.run_until_parked();
     }
 
-    fn ask_in_palette(&mut self, command: &str) {
+    pub fn ask_in_palette(&mut self, command: &str) {
         self.strike("ctrl-shift-p");
         self.cx.simulate_input(command);
         self.strike("enter");
@@ -245,7 +245,7 @@ impl Shelf {
     }
 }
 
-fn in_a_large_window(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
+pub fn in_a_large_window(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
     let shelf = in_a_chapter(folder, cx);
     shelf.cx.simulate_resize(size(px(1300.0), px(1000.0)));
     shelf

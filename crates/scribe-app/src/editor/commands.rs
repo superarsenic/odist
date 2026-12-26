@@ -5,7 +5,7 @@ use super::links::LinkCommand;
 use super::lists::ListCommand;
 use super::pasting::PasteWish;
 use super::tables::TableCommand;
-use scribe_core::{Alignment, Look, NamedColor, ParagraphBreak, StyleRef};
+use scribe_core::{Alignment, CharacterStyleRef, Look, NamedColor, ParagraphBreak, StyleRef};
 use scribe_interchange::PasteLook;
 use scribe_layout::Movement;
 
@@ -24,6 +24,7 @@ pub enum EditorCommand {
     Redo,
     Toggle(Look),
     ApplyStyle(StyleRef),
+    CharacterStyle(Option<CharacterStyleRef>),
     StepTextSize(i8),
     ClearFormatting,
     Color(Option<NamedColor>),
@@ -74,7 +75,20 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 57] = [
+const EDITS: [(&str, EditorCommand); 61] = [
+    (
+        "editor.character.apply.emphasis",
+        EditorCommand::CharacterStyle(Some(CharacterStyleRef::Emphasis)),
+    ),
+    (
+        "editor.character.apply.strong",
+        EditorCommand::CharacterStyle(Some(CharacterStyleRef::Strong)),
+    ),
+    (
+        "editor.character.apply.code",
+        EditorCommand::CharacterStyle(Some(CharacterStyleRef::Code)),
+    ),
+    ("editor.character.none", EditorCommand::CharacterStyle(None)),
     ("editor.selectAll", EditorCommand::SelectAll),
     ("editor.break.paragraph", EditorCommand::BreakParagraph),
     ("editor.lineBreak", EditorCommand::BreakLine),

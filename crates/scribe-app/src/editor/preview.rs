@@ -5,8 +5,13 @@ use gpui::{
     Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Render, Role,
     StatefulInteractiveElement, Styled, Window, canvas, div,
 };
-use scribe_core::style::{BoxStyleRef, BoxStyles, ParagraphLook, StyleSheet, Styles};
-use scribe_core::{Document, DocumentParts, Id, Node, NodeKind, StyleRef, Text, attribute};
+use scribe_core::style::{
+    BoxStyleRef, BoxStyles, CharacterStyles, ParagraphLook, StyleSheet, Styles,
+};
+use scribe_core::{
+    CharacterStyleRef, Document, DocumentParts, Id, MarkRun, Marks, Node, NodeKind, StyleRef, Text,
+    attribute,
+};
 use scribe_layout::{FrameRequest, Overlays};
 use scribe_render::FramePainter;
 use scribe_scene::{Frame, Point};
@@ -22,6 +27,36 @@ pub struct Sample<'a> {
     pub text: &'a str,
     pub look: &'a ParagraphLook,
     pub boxed: Option<(BoxStyleRef, BoxStyles)>,
+    pub words: Option<StyledWords>,
+}
+
+#[derive(Clone, PartialEq)]
+pub struct StyledWords {
+    pub before: usize,
+    pub count: usize,
+    pub style: CharacterStyleRef,
+    pub styles: CharacterStyles,
+}
+
+impl StyledWords {
+    fn within(&self, text: &str) -> Text {
+        let end = self.before + self.count;
+        let marks = Marks {
+            style: Some(self.style),
+            ..Marks::default()
+        };
+        let parts = [
+            (self.before, Marks::default()),
+            (self.count, marks),
+            (text.chars().count().saturating_sub(end), Marks::default()),
+        ];
+        let runs = parts.into_iter().filter(|(length, _)| *length > 0);
+        let runs = runs.map(|(length, marks)| MarkRun {
+            length: length as u32,
+            marks,
+        });
+        Text::from_runs(text, runs.collect()).unwrap_or_else(|| Text::plain(text))
+    }
 }
 
 pub struct StylePreview {
@@ -29,6 +64,7 @@ pub struct StylePreview {
     page: Option<Page>,
     look: ParagraphLook,
     boxed: Option<(BoxStyleRef, BoxStyles)>,
+    words: Option<StyledWords>,
     has_pages: bool,
     painter: Rc<RefCell<FramePainter>>,
 }
@@ -40,6 +76,7 @@ impl StylePreview {
             page: None,
             look: ParagraphLook::default(),
             boxed: None,
+            words: None,
             has_pages: true,
             painter: Rc::default(),
         }
@@ -52,7 +89,9 @@ impl StylePreview {
     }
 
     fn described(&self) -> (Arc<str>, String) {
-        let usual = Arc::clone(&self.look.font_family);
+        let words = self.words.as_ref();
+        let of_words = words.and_then(|words| words.styles.look(words.style)?.font);
+        let usual = of_words.unwrap_or_else(|| Arc::clone(&self.look.font_family));
         let boxed = self.boxed.as_ref();
         let look = boxed.and_then(|(style, boxes)| Some((boxes.look(*style)?, *style, boxes)));
         let Some((look, style, boxes)) = look else {
@@ -68,7 +107,12 @@ impl StylePreview {
 
     pub fn show(
         &mut self,
-        Sample { text, look, boxed }: Sample<'_>,
+        Sample {
+            text,
+            look,
+            boxed,
+            words,
+        }: Sample<'_>,
         has_pages: bool,
         cx: &mut Context<Self>,
     ) {
@@ -80,12 +124,18 @@ impl StylePreview {
         };
         let box_of = |boxed: &Option<(BoxStyleRef, BoxStyles)>| boxed.as_ref().map(|boxed| boxed.0);
         let is_other_box = box_of(&self.boxed) != box_of(&boxed);
-        let is_other_text = is_other_box || self.page.is_none() || self.sample() != text;
-        if !is_other_text && look == self.look && boxed == self.boxed {
+        let key_of = |words: &Option<StyledWords>| words.as_ref().map(|words| words.style);
+        let are_other_words = key_of(&self.words) != key_of(&words);
+        let is_other_text =
+            is_other_box || are_other_words || self.page.is_none() || self.sample() != text;
+        if !is_other_text && look == self.look && boxed == self.boxed && words == self.words {
             return;
         }
         if is_other_text {
-            let mut nodes = vec![Node::paragraph(Text::plain(text))];
+            let text = words
+                .as_ref()
+                .map_or_else(|| Text::plain(text), |words| words.within(text));
+            let mut nodes = vec![Node::paragraph(text)];
             if let Some(style) = box_of(&boxed) {
                 let mut callout = Node::container(NodeKind::Callout);
                 let kind = Some(style.name().as_ref().into());
@@ -107,10 +157,14 @@ impl StylePreview {
             if let Some((_, boxes)) = &boxed {
                 styles.boxes = boxes.clone();
             }
+            if let Some(words) = &words {
+                styles.characters = words.styles.clone();
+            }
             page.set_styles(Arc::clone(StyleSheet::new(styles).resolved()));
         }
         self.look = look;
         self.boxed = boxed;
+        self.words = words;
         cx.notify();
     }
 

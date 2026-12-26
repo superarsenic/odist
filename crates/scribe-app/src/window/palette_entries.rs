@@ -1,6 +1,6 @@
 use scribe_commands::{Command, FuzzyMatch, best_matches};
 use scribe_core::style::BoxStyleRef;
-use scribe_core::{ColorChoice, Document, Id, Text};
+use scribe_core::{CharacterStyleRef, ColorChoice, Document, Id, Text};
 use scribe_interchange::{external, typed_address};
 use scribe_workspace::{ChapterOutline, ProjectPath};
 use std::ops::Range;
@@ -19,6 +19,7 @@ pub enum Choice {
     Command(&'static Command),
     Place(Id),
     Chapter(ProjectPath),
+    CharacterStyle(CharacterStyleRef),
     Box(BoxStyleRef),
     BoxColor(Option<ColorChoice>),
     Link { address: Arc<str>, title: String },

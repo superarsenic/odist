@@ -4,8 +4,8 @@ use super::page::Page;
 use scribe_core::edit::{self, ParagraphValue};
 use scribe_core::style::{ParagraphLook, TENTHS_OF_A_POINT, within_text_sizes};
 use scribe_core::{
-    Alignment, ColorChoice, Id, Look, Marks, NamedColor, Node, OBJECT_CHARACTER, Selection,
-    StyleRef, attribute,
+    Alignment, CharacterStyleRef, ColorChoice, Id, Look, Marks, NamedColor, Node, OBJECT_CHARACTER,
+    Selection, StyleRef, attribute,
 };
 use std::sync::Arc;
 
@@ -17,6 +17,7 @@ pub struct Formatting {
     pub size: Option<f64>,
     pub color: Shared<ColorChoice>,
     pub highlight: Shared<ColorChoice>,
+    pub character: Shared<CharacterStyleRef>,
     pub style: StyleRef,
     pub alignment: Alignment,
     pub keeps_with_next: bool,
@@ -89,6 +90,7 @@ impl Formatting {
             EditorCommand::KeepWithNext => self.keeps_with_next,
             EditorCommand::Columns(columns) => self.columns == columns,
             EditorCommand::ApplyStyle(style) => self.style == style,
+            EditorCommand::CharacterStyle(Some(style)) => self.character == Shared::Every(style),
             _ => false,
         }
     }
@@ -132,12 +134,27 @@ impl Page {
             size: size.found(),
             color: color.shared(),
             highlight: highlight.shared(),
+            character: self.character_style(),
             style: self.styles().displayed(node.style),
             alignment: paragraph.alignment,
             keeps_with_next: paragraph.keep_with_next,
             columns: node.columns(),
             has_own_marks,
         }
+    }
+
+    pub fn character_style(&self) -> Shared<CharacterStyleRef> {
+        let is_known = |style: &CharacterStyleRef| self.styles().character(*style).is_some();
+        let mut shown = Common::NOTHING_SEEN;
+        self.each_marks(|_, marks| shown.see(|| marks.style.filter(is_known)));
+        shown.shared()
+    }
+
+    pub fn set_character_style(&mut self, style: Option<CharacterStyleRef>) -> Result<(), Refusal> {
+        self.change_formatting(&|_, marks| Marks {
+            style,
+            ..marks.clone()
+        })
     }
 
     pub fn is_on(&self, command: EditorCommand) -> bool {

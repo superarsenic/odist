@@ -1,13 +1,15 @@
 use super::box_choices::BoxColor;
 use super::box_form::BoxForm;
 use super::button::button;
+use super::character_choices::words_in_their_look;
+use super::character_form::CharacterForm;
 use super::chooser::style_in_its_look;
 use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::{Choices, DISABLED_OPACITY, choice_field, named_choices};
 use super::paragraph_fields::switch_button;
 use super::style_form::{StyleForm, StylePlace};
 use super::style_key::{StyleKey, StyleTab};
-use crate::editor::{EditorView, Sample, StylePreview};
+use crate::editor::{EditorView, Sample, StylePreview, StyledWords};
 use crate::files::Project;
 use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
@@ -36,11 +38,14 @@ pub const LONGEST_NAME: usize = 60;
 const PREVIEW_HEIGHTS: [f32; 2] = [64.0, 170.0];
 const PREVIEW_SHARE: f32 = 0.24;
 const NAME_OF_NEW_STYLES: &str = "New style";
+const NAME_OF_NEW_CHARACTER_STYLES: &str = "New character style";
 const NAME_OF_NEW_BOX_STYLES: &str = "New box style";
 const SWATCH_OF_A_BOX: f32 = 14.0;
 const EDGE_OF_A_BOX: f32 = 3.0;
 const SAMPLE_IN_A_BOX: &str =
     "The storm had passed by morning, and the lighthouse stood quiet above the bay.";
+const WORDS_IN_THE_SAMPLE: &str = "the lighthouse stood quiet";
+const NO_BASE: &str = "None";
 const LARGE_TEXT: f64 = 1.05;
 const SAMPLE_OF_LARGE_TEXT: &str = "The Lighthouse at the End of the Road";
 const SAMPLE: &str = "The storm had passed by morning, and the lighthouse stood quiet above the bay. She counted the waves, then the ships, and at last the days since anyone had written.";
@@ -63,7 +68,7 @@ impl Act {
 
 struct Bases {
     style: StyleKey,
-    offered: Vec<StyleKey>,
+    offered: Vec<Option<StyleKey>>,
     names: Vec<String>,
     select: Entity<SelectState<Choices>>,
     _change: Subscription,
@@ -75,6 +80,7 @@ pub struct StylesDialog {
     before: Styles,
     current: StyleKey,
     form: Entity<StyleForm>,
+    character_form: Entity<CharacterForm>,
     box_form: Entity<BoxForm>,
     preview: Entity<StylePreview>,
     name: Entity<InputState>,
@@ -86,7 +92,7 @@ pub struct StylesDialog {
     form_scroll: ScrollHandle,
     buttons: [FocusHandle; Act::COUNT],
     restoring: Vec<FocusHandle>,
-    _changes: [Subscription; 4],
+    _changes: [Subscription; 5],
 }
 
 impl EventEmitter<StylesClosed> for StylesDialog {}
@@ -100,6 +106,7 @@ impl StylesDialog {
         cx: &mut Context<Self>,
     ) -> Self {
         let form = cx.new(|cx| StyleForm::new(project.clone(), StylePlace::Dialog, window, cx));
+        let character_form = cx.new(|cx| CharacterForm::new(project.clone(), window, cx));
         let box_form = cx.new(|cx| BoxForm::new(project.clone(), window, cx));
         let fonts = project.read(cx).fonts().clone();
         let name = cx.new(|cx| {
@@ -110,6 +117,7 @@ impl StylesDialog {
                 dialog.follow(window, cx);
             }),
             cx.observe(&form, |dialog, _, cx| dialog.show_preview(cx)),
+            cx.observe(&character_form, |dialog, _, cx| dialog.show_preview(cx)),
             cx.observe(&box_form, |dialog, _, cx| dialog.show_preview(cx)),
             cx.subscribe_in(&name, window, |dialog, _, event, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. } | InputEvent::Blur) {
@@ -123,6 +131,7 @@ impl StylesDialog {
             view,
             current,
             form,
+            character_form,
             box_form,
             preview: cx.new(|_| StylePreview::new(fonts)),
             name,
@@ -145,7 +154,7 @@ impl StylesDialog {
         let project = self.project.read(cx);
         let styles = project.styles();
         if !self.current.is_in(styles) {
-            self.current = self.current.tab().usual();
+            self.current = self.current.tab().usual(styles);
         }
         let removed = self.current.tab().removed(styles).len();
         let name = self.current.name(styles);
@@ -165,6 +174,9 @@ impl StylesDialog {
             StyleKey::Paragraph(style) => self
                 .form
                 .update(cx, |form, cx| form.follow(view, style, window, cx)),
+            StyleKey::Character(style) => self
+                .character_form
+                .update(cx, |form, cx| form.follow(view, style, window, cx)),
             StyleKey::Box(style) => self
                 .box_form
                 .update(cx, |form, cx| form.follow(view, style, window, cx)),
@@ -178,11 +190,13 @@ impl StylesDialog {
         let project = self.project.read(cx);
         let styles = project.styles();
         let style = self.current;
-        let mut offered = style.tab().keys(styles);
-        offered.retain(|key| style.can_base_on(styles, *key));
-        let names: Vec<String> = offered.iter().map(|key| key.title(project)).collect();
+        let offered = style.offered_bases(styles);
+        let name_of = |base: &Option<StyleKey>| {
+            base.map_or_else(|| NO_BASE.to_owned(), |base| base.title(project))
+        };
+        let names: Vec<String> = offered.iter().map(name_of).collect();
         let base = style.base(styles);
-        let chosen = offered.iter().position(|offered| Some(*offered) == base);
+        let chosen = offered.iter().position(|offered| *offered == base);
         let chosen = chosen.unwrap_or(0);
         let shown = self.bases.as_ref().filter(|bases| {
             let shown = bases.select.read(cx).selected_value().copied();
@@ -224,6 +238,25 @@ impl StylesDialog {
         let body = project.resolved_styles().paragraph(StyleRef::Body);
         let style = match self.current {
             StyleKey::Paragraph(style) => style,
+            StyleKey::Character(style) => {
+                let mut styles = project.styles().characters.clone();
+                styles.set_look(style, &self.character_form.read(cx).shown_look(cx));
+                let before = SAMPLE.split(WORDS_IN_THE_SAMPLE).next();
+                let sample = Sample {
+                    text: SAMPLE,
+                    look: &body.clone(),
+                    boxed: None,
+                    words: Some(StyledWords {
+                        before: before.map_or(0, |before| before.chars().count()),
+                        count: WORDS_IN_THE_SAMPLE.chars().count(),
+                        style,
+                        styles,
+                    }),
+                };
+                self.preview
+                    .update(cx, |preview, cx| preview.show(sample, has_pages, cx));
+                return;
+            }
             StyleKey::Box(style) => {
                 let mut boxes = project.styles().boxes.clone();
                 boxes.set_look(style, &self.box_form.read(cx).shown_look(cx));
@@ -231,6 +264,7 @@ impl StylesDialog {
                     text: SAMPLE_IN_A_BOX,
                     look: &body.clone(),
                     boxed: Some((style, boxes)),
+                    words: None,
                 };
                 self.preview
                     .update(cx, |preview, cx| preview.show(sample, has_pages, cx));
@@ -250,6 +284,7 @@ impl StylesDialog {
             text: own.as_deref().unwrap_or(usual),
             look: &look,
             boxed: None,
+            words: None,
         };
         self.preview
             .update(cx, |preview, cx| preview.show(sample, has_pages, cx));
@@ -281,13 +316,18 @@ impl StylesDialog {
         self.accept_name(window, cx);
         match self.current {
             StyleKey::Paragraph(_) => self.form.update(cx, |form, cx| form.accept_typed(cx)),
+            StyleKey::Character(_) => {
+                self.character_form
+                    .update(cx, |form, cx| form.accept_typed(cx));
+            }
             StyleKey::Box(_) => self.box_form.update(cx, |form, cx| form.accept_typed(cx)),
         }
     }
 
     fn show_tab(&mut self, tab: StyleTab, window: &mut Window, cx: &mut Context<Self>) {
         if self.current.tab() != tab {
-            self.select(tab.usual(), window, cx);
+            let usual = tab.usual(self.project.read(cx).styles());
+            self.select(usual, window, cx);
             self.form_scroll.set_offset(gpui::Point::default());
         }
     }
@@ -345,7 +385,7 @@ impl StylesDialog {
         let is_possible = match act {
             Act::Done => return true,
             Act::New => true,
-            Act::Delete => self.current != self.current.tab().usual(),
+            Act::Delete => self.current.can_be_removed(styles),
             Act::Revert => self.is_changed(self.current, cx),
             Act::RevertAll => {
                 let mut reverted = styles.clone();
@@ -369,6 +409,7 @@ impl StylesDialog {
                 let style = tab.own(Id::generate());
                 let name = match tab {
                     StyleTab::Paragraph => NAME_OF_NEW_STYLES,
+                    StyleTab::Character => NAME_OF_NEW_CHARACTER_STYLES,
                     StyleTab::Box => NAME_OF_NEW_BOX_STYLES,
                 };
                 self.change(cx, |styles| {
@@ -385,7 +426,7 @@ impl StylesDialog {
                 self.change(cx, |styles| {
                     current.remove(styles);
                 });
-                self.current = next.unwrap_or(current.tab().usual());
+                self.current = next.unwrap_or(current);
             }
             Act::Revert => self.change(cx, |styles| {
                 current.revert(styles);
@@ -453,6 +494,11 @@ impl StylesDialog {
                 let face = match style {
                     StyleKey::Paragraph(key) => {
                         style_in_its_look(styles.paragraph(key), body, name.clone())
+                    }
+                    StyleKey::Character(key) => {
+                        let look = project.styles().characters.look(key);
+                        let look = look.unwrap_or_default();
+                        words_in_their_look(&look, has_pages, name.clone(), cx)
                     }
                     StyleKey::Box(key) => {
                         let look = project.styles().boxes.look(key);
@@ -581,6 +627,7 @@ impl StylesDialog {
         let new = format!("Add a style based on {current}");
         let effect = match self.current.tab() {
             StyleTab::Paragraph => "Paragraphs using it keep their text and look like body text.",
+            StyleTab::Character => "Text using it stays and looks like the rest of its paragraph.",
             StyleTab::Box => "Boxes using it keep their text and look like Note.",
         };
         let delete = format!("Delete {current}. {effect}");
@@ -686,6 +733,7 @@ impl StylesDialog {
             .overflow_y_scroll()
             .child(match self.current {
                 StyleKey::Paragraph(_) => self.form.clone().into_any_element(),
+                StyleKey::Character(_) => self.character_form.clone().into_any_element(),
                 StyleKey::Box(_) => self.box_form.clone().into_any_element(),
             });
         let form = div()

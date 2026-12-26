@@ -626,6 +626,7 @@ impl MainWindow {
     ) {
         match choice {
             Choice::Command(command) => self.run_command(command, window, cx),
+            Choice::CharacterStyle(style) => self.switch_character_style(style, window, cx),
             Choice::Box(style) => self.change_box(BoxCommand::Toggle(style), window, cx),
             Choice::Link { address, title } => self.link_to(&address, &title, window, cx),
             Choice::RemoveLink => {
@@ -726,6 +727,7 @@ impl MainWindow {
     ) {
         match command {
             WindowCommand::ShowCommands => self.show_palette(COMMANDS, window, cx),
+            WindowCommand::ShowCharacterStyles => self.offer_character_styles(window, cx),
             WindowCommand::ShowBoxStyles => self.offer_box_styles(window, cx),
             WindowCommand::ShowBoxColors => self.offer_box_colors(window, cx),
             WindowCommand::ShowHeadings => self.show_palette(HEADINGS, window, cx),
@@ -841,6 +843,7 @@ impl MainWindow {
             (
                 WindowCommand::AskForSize(_)
                 | WindowCommand::ShowTable(_)
+                | WindowCommand::ShowCharacterStyles
                 | WindowCommand::ShowBoxStyles
                 | WindowCommand::ShowBoxColors,
                 _,

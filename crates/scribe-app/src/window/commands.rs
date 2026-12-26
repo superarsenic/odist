@@ -17,6 +17,7 @@ pub enum WindowCommand {
     ShowCommands,
     ShowHeadings,
     ShowChapters,
+    ShowCharacterStyles,
     ShowBoxStyles,
     ShowBoxColors,
     ShowStart,
@@ -64,10 +65,14 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 89] = [
+const COMMANDS: [(&str, WindowCommand); 90] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
+    (
+        "editor.character.choose",
+        WindowCommand::ShowCharacterStyles,
+    ),
     ("editor.callout.choose", WindowCommand::ShowBoxStyles),
     ("editor.callout.color", WindowCommand::ShowBoxColors),
     ("app.quit", WindowCommand::Quit),

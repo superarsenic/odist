@@ -1,5 +1,6 @@
 use super::box_choices::{BoxColor, box_color_swatches, name_of_box};
 use super::button::button;
+use super::character_choices::name_of_character_style;
 use super::chooser::{Chooser, ChooserEvent, FontOffer, Picked};
 use super::color_chooser::{ColorChooser, ColorEvent};
 use super::fields::{
@@ -26,9 +27,9 @@ use gpui::{
 use gpui_base::A11yDisabledExt;
 use gpui_component::select::{SelectEvent, SelectState};
 use scribe_commands::Contents;
-use scribe_core::ColorChoice;
 use scribe_core::edit::ParagraphValue;
 use scribe_core::style::{BoxStyleRef, LineSpacingRule, ParagraphLook};
+use scribe_core::{CharacterStyleRef, ColorChoice};
 use std::sync::Arc;
 
 const ICON: f32 = 18.0;
@@ -119,8 +120,8 @@ pub enum StylesWanted {
     OfBoxes,
 }
 
-struct BoxOffer {
-    styles: Vec<BoxStyleRef>,
+struct StyleOffer<T> {
+    styles: Vec<T>,
     names: Vec<String>,
     select: Entity<SelectState<Choices>>,
     _change: Subscription,
@@ -139,7 +140,8 @@ pub struct TextForm {
     line_rule: Entity<SelectState<Choices>>,
     font: FocusHandle,
     buttons: [FocusHandle; 4],
-    boxes: Option<BoxOffer>,
+    characters: Option<StyleOffer<Shared<CharacterStyleRef>>>,
+    boxes: Option<StyleOffer<BoxStyleRef>>,
     open: Option<OpenPopup>,
     _changes: Vec<Subscription>,
 }
@@ -188,6 +190,7 @@ impl TextForm {
             line_rule,
             font: cx.focus_handle().tab_stop(true),
             buttons: [(); 4].map(|()| cx.focus_handle()),
+            characters: None,
             boxes: None,
             open: None,
             _changes: changes,
@@ -237,8 +240,58 @@ impl TextForm {
         }
         let rule = Trait::LineRule.chosen(&self.paragraph);
         show_choice(&self.line_rule, rule, window, cx);
+        self.follow_characters(window, cx);
         self.follow_box(window, cx);
         cx.notify();
+    }
+
+    fn follow_characters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(formatting) = &self.formatting else {
+            self.characters = None;
+            return;
+        };
+        let current = formatting.character;
+        let project = self.project.read(cx);
+        let styles = project.styles().characters.keys().map(Shared::Every);
+        let mixed = (current == Shared::Mixed).then_some(Shared::Mixed);
+        let styles = std::iter::once(Shared::None).chain(styles).chain(mixed);
+        let styles: Vec<_> = styles.collect();
+        let name = |style: &Shared<_>| match style {
+            Shared::None => "None".to_owned(),
+            Shared::Mixed => "Mixed".to_owned(),
+            Shared::Every(style) => name_of_character_style(project, *style),
+        };
+        let names: Vec<_> = styles.iter().map(name).collect();
+        let chosen = styles.iter().position(|style| *style == current);
+        let chosen = chosen.unwrap_or(0);
+        let known = self.characters.as_ref();
+        if let Some(known) = known.filter(|known| known.styles == styles && known.names == names) {
+            show_choice(&known.select, chosen, window, cx);
+            return;
+        }
+        let select = named_choices(names.clone(), chosen, window, cx);
+        let change = cx.subscribe_in(&select, window, |form, _, event, window, cx| {
+            if let SelectEvent::Confirm(Some(index)) = event {
+                form.choose_characters(*index, window, cx);
+            }
+        });
+        self.characters = Some(StyleOffer {
+            styles,
+            names,
+            select,
+            _change: change,
+        });
+    }
+
+    fn choose_characters(&self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let offered = self.characters.as_ref();
+        let chosen = offered.and_then(|offered| offered.styles.get(index).copied());
+        let style = match chosen {
+            Some(Shared::Every(style)) => Some(style),
+            Some(Shared::None) => None,
+            Some(Shared::Mixed) | None => return,
+        };
+        self.change_text(window, cx, |page| page.set_character_style(style));
     }
 
     fn follow_box(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -265,7 +318,7 @@ impl TextForm {
                 form.choose_box(*index, window, cx);
             }
         });
-        self.boxes = Some(BoxOffer {
+        self.boxes = Some(StyleOffer {
             styles,
             names,
             select,
@@ -472,6 +525,13 @@ impl TextForm {
         labelled(label, field, cx)
     }
 
+    fn characters(&self, cx: &App) -> Option<AnyElement> {
+        let label = "Character style";
+        let offered = self.characters.as_ref()?;
+        let field = choice_field(&offered.select, "", label, true, cx);
+        Some(labelled(label, field, cx))
+    }
+
     fn line_rule(&self, cx: &App) -> AnyElement {
         let label = Trait::LineRule.label();
         labelled(
@@ -596,8 +656,9 @@ impl TextForm {
             .formatting
             .as_ref()
             .is_some_and(|now| now.has_own_marks);
-        vec![
-            section(title, cx),
+        let mut rows = vec![section(title, cx)];
+        rows.extend(self.characters(cx));
+        rows.extend([
             self.font(cx),
             self.number(Measure::Size, cx),
             self.switches("Letters", &LETTERS, |text, _| letters(text), cx),
@@ -633,7 +694,8 @@ impl TextForm {
                 self.has_own_values,
                 cx,
             ),
-        ]
+        ]);
+        rows
     }
 
     fn style_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
