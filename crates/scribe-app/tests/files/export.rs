@@ -58,11 +58,11 @@ impl Shelf {
         self.wait_for(name, |shelf| shelf.has(name));
     }
 
-    fn wait_until_closed(&mut self) {
+    pub fn wait_until_closed(&mut self) {
         self.wait_for("the export window closes", |shelf| !shelf.has(DIALOG));
     }
 
-    fn is_exporting(&mut self) -> bool {
+    pub fn is_exporting(&mut self) -> bool {
         self.cx
             .read(|cx| self.project.read(cx).export_status().is_some())
     }

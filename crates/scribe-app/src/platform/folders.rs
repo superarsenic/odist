@@ -1,7 +1,6 @@
 use etcetera::BaseStrategy;
 use scribe_store::{
-    Drive, DriveKind, SYNC_MARKERS, SystemFolders, Volumes, dropbox_roots, read_mount_table,
-    resolved_path,
+    SYNC_MARKERS, SystemFolders, Volumes, dropbox_roots, read_mount_table, resolved_path,
 };
 use std::env;
 use std::fs;
@@ -88,12 +87,7 @@ impl Folders for FoldersOfThisComputer {
 
 fn volumes() -> Volumes {
     if cfg!(windows) {
-        let drives = ('A'..='Z').map(|letter| Drive {
-            root: format!(r"{letter}:\"),
-            kind: DriveKind::Fixed,
-            label: String::new(),
-        });
-        return Volumes::Drives(drives.collect());
+        return Volumes::Drives(windows::local_drives());
     }
     let table = fs::read_to_string(MOUNT_TABLE).unwrap_or_default();
     Volumes::Mounts(read_mount_table(&table))
@@ -112,8 +106,64 @@ fn sync_roots(home: &Path) -> Vec<String> {
         .flat_map(|info| dropbox_roots(&info));
     one_drive
         .chain(dropbox)
+        .chain(windows::registered_sync_roots())
         .filter(|root| !root.is_empty())
         .collect()
+}
+
+#[cfg(windows)]
+mod windows {
+    use scribe_store::{Drive, DriveKind};
+    use sysinfo::Disks;
+    use windows_registry::{Key, LOCAL_MACHINE};
+
+    const SYNC_ROOTS: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\SyncRootManager";
+    const USERS: &str = "UserSyncRoots";
+
+    pub fn local_drives() -> Vec<Drive> {
+        let disks = Disks::new_with_refreshed_list();
+        let drive = |disk: &sysinfo::Disk| Drive {
+            root: disk.mount_point().to_string_lossy().into_owned(),
+            kind: if disk.is_removable() {
+                DriveKind::Removable
+            } else {
+                DriveKind::Fixed
+            },
+            label: disk.name().to_string_lossy().into_owned(),
+        };
+        disks.iter().map(drive).collect()
+    }
+
+    pub fn registered_sync_roots() -> Vec<String> {
+        let Ok(manager) = LOCAL_MACHINE.open(SYNC_ROOTS) else {
+            return Vec::new();
+        };
+        let providers = manager.keys().into_iter().flatten();
+        providers
+            .filter_map(|provider| manager.open(format!(r"{provider}\{USERS}")).ok())
+            .flat_map(|users| folders_in(&users))
+            .collect()
+    }
+
+    fn folders_in(users: &Key) -> Vec<String> {
+        let folders = users.values().into_iter().flatten();
+        folders
+            .filter_map(|(user, _)| users.get_string(user).ok())
+            .collect()
+    }
+}
+
+#[cfg(not(windows))]
+mod windows {
+    use scribe_store::Drive;
+
+    pub fn local_drives() -> Vec<Drive> {
+        Vec::new()
+    }
+
+    pub fn registered_sync_roots() -> Vec<String> {
+        Vec::new()
+    }
 }
 
 fn marked_folders(folder: &Path) -> Vec<String> {
@@ -173,5 +223,23 @@ mod tests {
         for folder in [r"\\?\C:\books", r"D:\books"] {
             assert!(!system.is_shared(folder, &[]), "{folder}");
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_system_drive_is_local_and_a_share_is_not() {
+        let drives = windows::local_drives();
+        let roots = windows::registered_sync_roots();
+        let system = env::var("SystemDrive").unwrap().to_lowercase();
+        let is_system =
+            |drive: &scribe_store::Drive| drive.root.to_lowercase().starts_with(&system);
+        assert!(drives.iter().any(is_system));
+        assert!(roots.iter().all(|root| Path::new(root).is_absolute()));
+        let folders = SystemFolders {
+            volumes: Volumes::Drives(drives),
+            sync_roots: roots,
+        };
+        assert!(!folders.is_shared(&format!(r"{system}\Texts"), &[]));
+        assert!(folders.is_shared(r"\\server\Texts", &[]));
     }
 }

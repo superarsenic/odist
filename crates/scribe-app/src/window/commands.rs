@@ -347,6 +347,7 @@ impl WindowCommand {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editor::EditorCommand;
     use crate::theme::PALETTES;
     use scribe_commands::{Command, LocalCommand, Place};
 
@@ -365,5 +366,14 @@ mod tests {
         for command in LocalCommand::in_place(Place::Window) {
             assert!(WindowCommand::called(command.id).is_some());
         }
+    }
+
+    #[test]
+    fn every_command_does_something() {
+        let is_known =
+            |id| WindowCommand::called(id).is_some() || EditorCommand::called(id).is_some();
+        let idle = scribe_commands::COMMANDS.iter().map(|command| command.id);
+        let idle: Vec<_> = idle.filter(|id| !is_known(id)).collect();
+        assert_eq!(idle, ["view.systemTitleBar.toggle"]);
     }
 }

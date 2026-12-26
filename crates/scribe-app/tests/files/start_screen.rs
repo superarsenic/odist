@@ -14,7 +14,7 @@ impl Shelf {
         })
     }
 
-    fn enter_project(&mut self, name: &str) {
+    pub fn enter_project(&mut self, name: &str) {
         self.wait_for("the project is open", |shelf| {
             shelf.project_name() == name && !shelf.has(SCREEN)
         });
