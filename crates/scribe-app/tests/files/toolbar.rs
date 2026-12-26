@@ -298,3 +298,75 @@ fn the_list_buttons_switch_the_list_at_the_caret(cx: &mut TestAppContext) {
     assert_eq!(list(&mut shelf), None);
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn the_text_tools_get_a_row_of_their_own_in_a_narrow_window(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.resize(900.0);
+    let height = shelf.area("toolbar").unwrap().size.height;
+    assert!(!shelf.has("text-tools"));
+    shelf.resize(600.0);
+    let undo = shelf.area("tool-editor.undo").unwrap();
+    for name in ["tool-styles", "tool-fonts", "tool-sizes", "textTools"] {
+        assert!(shelf.area(name).unwrap().top() > undo.bottom(), "{name}");
+    }
+    for name in ["tool-view.sidebar.toggle", "tool-view.theme.toggle"] {
+        assert_eq!(shelf.area(name).unwrap().top(), undo.top(), "{name}");
+    }
+    assert!(shelf.area("toolbar").unwrap().size.height > height + px(25.0));
+    shelf.point_and_click("tool-styles");
+    shelf.point_and_click("choice-Heading 2");
+    assert_eq!(shelf.formatting().style, StyleRef::Heading(2));
+    shelf.point_and_click("tool-view.moreTools.toggle");
+    let below = shelf.area("more-tools").unwrap();
+    assert!(below.top() >= shelf.area("textTools").unwrap().bottom());
+    shelf.resize(900.0);
+    shelf.point_and_click("tool-view.moreTools.toggle");
+    assert_eq!(shelf.area("toolbar").unwrap().size.height, height);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_tools_never_overlap_in_any_window(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    if !shelf.has("tool-view.whitePages.toggle") {
+        shelf.point_and_click("tool-view.theme.toggle");
+    }
+    assert!(shelf.has("tool-view.whitePages.toggle"));
+    let mut wrong = Vec::new();
+    for step in 0..80u16 {
+        let width = 360.0 + 20.0 * f32::from(step);
+        shelf.resize(width);
+        let names = [
+            "tool-view.sidebar.toggle",
+            "tool-editor.undo",
+            "tool-editorOptions",
+            "tool-styles",
+            "tool-fonts",
+            "tool-sizes",
+            "textTools",
+            "tool-view.moreTools.toggle",
+            "tool-view.whitePages.toggle",
+            "tool-view.pageSetup.toggle",
+            "tool-view.theme.toggle",
+        ];
+        let areas: Vec<_> = names
+            .iter()
+            .filter_map(|name| Some((*name, shelf.area(name)?)))
+            .collect();
+        for (index, (name, area)) in areas.iter().enumerate() {
+            if area.left() < px(0.0) || area.right() > px(width) {
+                wrong.push(format!("{width}: {name} leaves the window"));
+            }
+            for (other, beside) in &areas[index + 1..] {
+                if area.intersects(beside) {
+                    wrong.push(format!("{width}: {name} and {other}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    finish(&mut shelf);
+}

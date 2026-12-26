@@ -26,6 +26,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 const HEIGHT: f32 = 46.0;
+const BELOW_A_ROW: f32 = 8.0;
 const MARGIN: f32 = 10.0;
 const GAP: f32 = 4.0;
 const BESIDE_THE_SIDES: f32 = 12.0;
@@ -63,6 +64,7 @@ pub struct Toolbar {
 }
 
 struct Layout {
+    is_stacked: bool,
     left: f32,
     picker: f32,
     first: Vec<&'static ToolGroup>,
@@ -119,12 +121,10 @@ impl Toolbar {
             arrow: BUTTON + GAP,
         };
         let rows = room.rows(group_width);
-        self.hidden = rows.second;
-        let is_open_hidden = self.open.as_ref().is_some_and(|open| {
-            let mut tools = self.hidden.iter().flat_map(|group| group.tools);
-            tools.any(|tool| contents_of(tool) == Some(open.contents))
-        });
-        self.shows_more = (self.shows_more || is_open_hidden) && self.has_hidden_tools();
+        if rows.first.is_empty() {
+            return self.stack(inner);
+        }
+        self.hide(rows.second);
         let arrow = if self.has_hidden_tools() {
             room.arrow
         } else {
@@ -140,6 +140,7 @@ impl Toolbar {
         let whole = taken + 2.0 * picker - GAP;
         let rightmost = inner - right - whole - BESIDE_THE_SIDES;
         Layout {
+            is_stacked: false,
             left: ((inner - whole) / 2.0)
                 .min(rightmost)
                 .max(left + BESIDE_THE_SIDES),
@@ -147,6 +148,47 @@ impl Toolbar {
             first: rows.first,
         }
     }
+
+    fn stack(&mut self, inner: f32) -> Layout {
+        let (_, pickers) = fixed_tools_by_row();
+        let fixed = width_of(pickers);
+        let room = ToolbarRoom {
+            between_sides: inner,
+            centred: inner,
+            fixed_without_pickers: fixed,
+            arrow: BUTTON + GAP,
+        };
+        let rows = room.rows(group_width);
+        self.hide(rows.second);
+        let arrow = if self.has_hidden_tools() {
+            room.arrow
+        } else {
+            0.0
+        };
+        let taken = fixed + arrow + rows.first.iter().copied().map(group_width).sum::<f32>();
+        Layout {
+            is_stacked: true,
+            left: 0.0,
+            picker: ((inner - taken) / 2.0).clamp(LEAST_PICKER, WIDEST_PICKER),
+            first: rows.first,
+        }
+    }
+
+    fn hide(&mut self, groups: Vec<&'static ToolGroup>) {
+        self.hidden = groups;
+        let is_open_hidden = self.open.as_ref().is_some_and(|open| {
+            let mut tools = self.hidden.iter().flat_map(|group| group.tools);
+            tools.any(|tool| contents_of(tool) == Some(open.contents))
+        });
+        self.shows_more = (self.shows_more || is_open_hidden) && self.has_hidden_tools();
+    }
+}
+
+fn fixed_tools_by_row() -> (&'static [Tool], &'static [Tool]) {
+    let mut tools = FIXED_TOOLS.iter();
+    let last_separator = tools.rposition(|tool| *tool == Tool::Separator);
+    let (above, below) = FIXED_TOOLS.split_at(last_separator.unwrap_or(0));
+    (above, below.get(1..).unwrap_or_default())
 }
 
 fn contents_of(tool: &Tool) -> Option<Contents> {
@@ -375,34 +417,60 @@ impl MainWindow {
         };
         let left = self.tools_in(LEFT_TOOLS.iter(), &layout, cx);
         let right = self.tools_in(right, &layout, cx);
-        let mut middle = self.tools_in(FIXED_TOOLS.iter(), &layout, cx);
+        let (above, below) = fixed_tools_by_row();
+        let in_middle = if layout.is_stacked {
+            below
+        } else {
+            FIXED_TOOLS
+        };
+        let mut middle = self.tools_in(in_middle, &layout, cx);
         for group in &layout.first {
             middle.push(self.group(group, &layout, cx));
         }
         if self.tools.has_hidden_tools() {
             middle.push(self.more_button(cx));
         }
-        let first = div()
-            .relative()
-            .h(px(HEIGHT))
-            .mx(px(MARGIN))
-            .child(row().left_0().children(left))
-            .child(row().left(px(layout.left)).children(middle))
-            .child(row().right_0().children(right));
+        let lower_row = || {
+            div()
+                .px(px(MARGIN))
+                .pb(px(BELOW_A_ROW))
+                .flex()
+                .justify_center()
+                .gap(px(GAP))
+        };
+        let first = div().h(px(HEIGHT)).mx(px(MARGIN));
+        let rows = if layout.is_stacked {
+            let part = || div().flex_none().flex().items_center().gap(px(GAP));
+            let above = self.tools_in(above, &layout, cx);
+            let first = first
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(part().children(left))
+                .child(part().children(above))
+                .child(part().children(right));
+            let text_tools = lower_row()
+                .debug_selector(|| "text-tools".into())
+                .children(middle);
+            vec![first, text_tools]
+        } else {
+            vec![
+                first
+                    .relative()
+                    .child(row().left_0().children(left))
+                    .child(row().left(px(layout.left)).children(middle))
+                    .child(row().right_0().children(right)),
+            ]
+        };
         let hidden = self.tools.hidden.clone();
-        let second = self.tools.shows_more.then(|| {
+        let more = self.tools.shows_more.then(|| {
             let mut groups = Vec::new();
             for group in hidden {
                 groups.push(self.group(group, &layout, cx));
             }
-            div()
+            lower_row()
                 .debug_selector(|| "more-tools".into())
-                .px(px(MARGIN))
-                .pb(px(8.0))
-                .flex()
                 .flex_wrap()
-                .justify_center()
-                .gap(px(GAP))
                 .children(groups)
         });
         let bar = div()
@@ -414,8 +482,8 @@ impl MainWindow {
             .bg(theme.surface)
             .border_b_1()
             .border_color(theme.border)
-            .child(first)
-            .children(second);
+            .children(rows)
+            .children(more);
         Some(bar.into_any_element())
     }
 
@@ -917,17 +985,29 @@ mod tests {
     fn the_tools_never_overlap_and_appear_as_the_window_grows() {
         let right = width_of(RIGHT_TOOLS);
         let mut shown = 0;
+        let mut was_stacked = true;
         for wider in 0..1600u16 {
             let width = SMALLEST_WIDTH + f32::from(wider);
             let mut toolbar = Toolbar::default();
             let layout = toolbar.lay_out(width, right);
-            assert!(layout.first.len() >= shown, "{width}");
+            assert!(was_stacked || !layout.is_stacked, "{width}");
+            if was_stacked == layout.is_stacked {
+                assert!(layout.first.len() >= shown, "{width}");
+            }
+            was_stacked = layout.is_stacked;
+            assert!(!layout.first.is_empty());
             shown = layout.first.len();
             let groups: f32 = layout.first.iter().copied().map(group_width).sum();
             let arrow = f32::from(u8::from(toolbar.has_hidden_tools())) * (BUTTON + GAP);
-            let whole = width_of(FIXED_TOOLS) + groups + arrow + 2.0 * layout.picker - GAP;
+            let (_, pickers) = fixed_tools_by_row();
+            let (fixed, room) = if layout.is_stacked {
+                (pickers, width - 2.0 * MARGIN)
+            } else {
+                (FIXED_TOOLS, width - 2.0 * MARGIN - right)
+            };
+            let whole = width_of(fixed) + groups + arrow + 2.0 * layout.picker - GAP;
             let end = layout.left + whole;
-            assert!(end <= width - 2.0 * MARGIN - right, "{width}: {end}");
+            assert!(end <= room, "{width}: {end}");
             assert_eq!(shown < TOOL_GROUPS.len(), toolbar.has_hidden_tools());
         }
         assert_eq!(shown, TOOL_GROUPS.len());
