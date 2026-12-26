@@ -4,6 +4,9 @@ use scribe_core::ApplyError;
 pub enum Notice {
     NotChanged,
     NotCut,
+    NotPasted,
+    PastedAsText,
+    PicturesLeftOut,
     TableTooLarge,
 }
 
@@ -12,6 +15,9 @@ impl Notice {
         match self {
             Self::NotChanged => "The text could not be changed.",
             Self::NotCut => "The text could not be copied, so it was not cut.",
+            Self::NotPasted => "The copied content could not be read. Nothing was pasted.",
+            Self::PastedAsText => "Some of the formatting could not be read.",
+            Self::PicturesLeftOut => "The pictures in the copied text were left out.",
             Self::TableTooLarge => "The table would become too large. Nothing was pasted.",
         }
     }

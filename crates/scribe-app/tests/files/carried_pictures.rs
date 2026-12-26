@@ -2,8 +2,9 @@ use crate::menus::finish;
 use crate::shelf::{Shelf, TestFolder};
 use gpui::TestAppContext;
 use scribe_app::files::Project;
+use scribe_app::platform::{MemoryClipboard, clipboard, use_clipboard};
 use scribe_core::{Document, DocumentParts, Id, Node, Text};
-use scribe_interchange::{Asset, Picture, assets_used_by};
+use scribe_interchange::{Asset, Cancel, Picture, assets_used_by, read_fragment};
 use scribe_store::DocumentStore;
 
 const DOT: &[u8] = include_bytes!("data/dot.png");
@@ -41,6 +42,47 @@ fn has_picture(folder: &TestFolder, name: &str, id: &str) -> bool {
     let is_stored = store.asset(id).unwrap().is_some();
     store.close().unwrap();
     is_used && is_stored
+}
+
+fn use_empty_clipboard(shelf: &mut Shelf) {
+    let empty = MemoryClipboard::default();
+    shelf.cx.update(|_, cx| use_clipboard(empty, cx));
+}
+
+fn wait_for_copied_picture(shelf: &mut Shelf, id: &str) {
+    shelf.wait_for("the picture is on the clipboard", |shelf| {
+        let contents = shelf.cx.update(|_, cx| clipboard(cx).unwrap().read(cx));
+        let copied = read_fragment(&contents, &Cancel::default());
+        copied.is_some_and(|(_, assets)| assets.contains_key(id))
+    });
+}
+
+#[gpui::test]
+fn a_copied_picture_is_pasted_into_another_chapter(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let (mut shelf, id) = with_picture(&folder, cx);
+    use_empty_clipboard(&mut shelf);
+    shelf.command("editor.vim.toggle");
+    shelf.command("editor.selectAll");
+    shelf.command("editor.copy");
+    wait_for_copied_picture(&mut shelf, &id);
+    shelf.open("Two");
+    shelf.command("editor.paste");
+    finish(&mut shelf);
+    assert!(has_picture(&folder, "Two", &id));
+}
+
+#[gpui::test]
+fn a_picture_goes_through_the_clipboard_register_of_vim(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let (mut shelf, id) = with_picture(&folder, cx);
+    use_empty_clipboard(&mut shelf);
+    shelf.feed("\"+yyyy");
+    wait_for_copied_picture(&mut shelf, &id);
+    shelf.open("Two");
+    shelf.feed("\"+p");
+    finish(&mut shelf);
+    assert!(has_picture(&folder, "Two", &id));
 }
 
 #[gpui::test]

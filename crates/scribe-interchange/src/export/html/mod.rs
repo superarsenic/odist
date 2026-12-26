@@ -27,15 +27,19 @@ const INLINE_IMAGE_HEIGHTS: [u64; 2] = [25, 4000];
 const FULL_HEIGHT: u64 = 100;
 
 pub fn to_html(document: &Document, sheet: &StyleSheet, images: &Assets) -> String {
+    let body = to_html_fragment(document, sheet, images);
+    format!(
+        "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"></head><body>\n{body}</body></html>\n"
+    )
+}
+
+pub fn to_html_fragment(document: &Document, sheet: &StyleSheet, images: &Assets) -> String {
     let source = Source {
         content: ContentOf::new(document, sheet),
         images,
     };
     let body = source.html_of(&source.content.body());
-    let notes = source.footnotes();
-    format!(
-        "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"></head><body>\n{body}{notes}</body></html>\n"
-    )
+    body + &source.footnotes()
 }
 
 struct Source<'a> {

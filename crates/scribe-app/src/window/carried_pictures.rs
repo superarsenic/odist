@@ -2,11 +2,11 @@ use super::main_window::MainWindow;
 use crate::files::Chapter;
 use gpui::{Context, WeakEntity};
 use scribe_core::{Document, Transaction};
-use scribe_interchange::{Asset, assets_placed_by, assets_used_by};
+use scribe_interchange::{Asset, Assets, assets_placed_by, assets_used_by};
 use std::collections::BTreeMap;
 
 struct Carried {
-    from: WeakEntity<Chapter>,
+    from: Option<WeakEntity<Chapter>>,
     asset: Option<Asset>,
     wanted_in: Vec<WeakEntity<Chapter>>,
 }
@@ -32,7 +32,7 @@ impl MainWindow {
                 continue;
             }
             let carried = Carried {
-                from: chapter.downgrade(),
+                from: Some(chapter.downgrade()),
                 asset: None,
                 wanted_in: Vec::new(),
             };
@@ -44,6 +44,16 @@ impl MainWindow {
                 let _ = main.update(cx, |main, cx| main.picture_was_read(&id, asset, cx));
             })
             .detach();
+        }
+    }
+
+    pub(super) fn hold_pictures(&mut self, assets: Assets) {
+        for (id, asset) in assets {
+            self.carried.0.entry(id).or_insert_with(|| Carried {
+                from: None,
+                asset: Some(asset),
+                wanted_in: Vec::new(),
+            });
         }
     }
 
@@ -73,7 +83,7 @@ impl MainWindow {
             let Some(carried) = self.carried.0.get_mut(id) else {
                 continue;
             };
-            if carried.from == chapter.downgrade() {
+            if carried.from == Some(chapter.downgrade()) {
                 continue;
             }
             match &carried.asset {

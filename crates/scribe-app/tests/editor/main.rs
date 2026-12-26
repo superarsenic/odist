@@ -5,6 +5,7 @@ mod desk;
 mod formatting;
 mod mouse;
 mod moving;
+mod paste_looks;
 mod table_mouse;
 mod tables;
 mod text_input;

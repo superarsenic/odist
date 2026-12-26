@@ -670,6 +670,7 @@ impl Project {
         let author = settings.map_or_else(Id::generate, |settings| settings.author_id());
         let look = ChapterLook {
             styles: self.look.styles.clone(),
+            written: self.look.shared_written(),
             setup: self.look.setup,
             typesetter: Typesetter::new(self.fonts.clone()),
             author,
@@ -1234,6 +1235,7 @@ impl Project {
         for open in &self.open {
             let view = open.chapter.read(cx).view().clone();
             view.update(cx, |view, cx| {
+                view.set_written_styles(self.look.shared_written());
                 view.wear(&self.look.styles, &self.look.setup, cx);
             });
         }

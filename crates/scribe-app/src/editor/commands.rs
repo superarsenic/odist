@@ -1,5 +1,7 @@
+use super::pasting::PasteWish;
 use super::tables::TableCommand;
 use scribe_core::{Alignment, Look, NamedColor, StyleRef};
+use scribe_interchange::PasteLook;
 use scribe_layout::Movement;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,7 +32,7 @@ pub enum EditorCommand {
     Table(TableCommand),
     Copy,
     Cut,
-    Paste,
+    Paste(PasteWish),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,7 +62,7 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 52] = [
+const EDITS: [(&str, EditorCommand); 53] = [
     ("editor.selectAll", EditorCommand::SelectAll),
     ("editor.break.paragraph", EditorCommand::BreakParagraph),
     ("editor.lineBreak", EditorCommand::BreakLine),
@@ -78,8 +80,15 @@ const EDITS: [(&str, EditorCommand); 52] = [
     ("editor.redo", EditorCommand::Redo),
     ("editor.copy", EditorCommand::Copy),
     ("editor.cut", EditorCommand::Cut),
-    ("editor.paste", EditorCommand::Paste),
-    ("editor.pastePlain", EditorCommand::Paste),
+    ("editor.paste", EditorCommand::Paste(PasteWish::Usual)),
+    (
+        "editor.pasteOriginal",
+        EditorCommand::Paste(PasteWish::Look(PasteLook::Original)),
+    ),
+    (
+        "editor.pastePlain",
+        EditorCommand::Paste(PasteWish::Look(PasteLook::Plain)),
+    ),
     ("editor.format.bold", EditorCommand::Toggle(Look::BOLD)),
     ("editor.format.italic", EditorCommand::Toggle(Look::ITALIC)),
     (

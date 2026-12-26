@@ -12,7 +12,7 @@ const PAGE_SETUP: &str = "pageSetup";
 
 #[derive(Clone)]
 pub struct ProjectLook {
-    written: Styles,
+    written: Arc<Styles>,
     pub styles: Arc<ResolvedStyles>,
     pub setup: PageSetup,
 }
@@ -27,19 +27,23 @@ impl ProjectLook {
     fn of(written: Styles, setup: PageSetup) -> Self {
         Self {
             styles: Arc::clone(StyleSheet::new(written.clone()).resolved()),
-            written,
+            written: Arc::new(written),
             setup,
         }
     }
 
     pub fn change_styles(&mut self, change: impl FnOnce(&mut Styles)) -> Option<Styles> {
-        let mut changed = self.written.clone();
+        let mut changed = Styles::clone(&self.written);
         change(&mut changed);
-        (changed != self.written).then(|| {
+        (changed != *self.written).then(|| {
             let former = std::mem::take(self);
             *self = Self::of(changed, former.setup);
-            former.written
+            Styles::clone(&former.written)
         })
+    }
+
+    pub fn shared_written(&self) -> Arc<Styles> {
+        Arc::clone(&self.written)
     }
 
     pub fn written(&self) -> &Styles {
@@ -52,7 +56,7 @@ impl ProjectLook {
             .get(PAGE_SETUP)
             .map(PageSetup::from_json)
             .unwrap_or_default();
-        let has_other_styles = written != self.written;
+        let has_other_styles = written != *self.written;
         let is_changed = has_other_styles || setup != self.setup;
         if has_other_styles {
             *self = Self::of(written, setup);

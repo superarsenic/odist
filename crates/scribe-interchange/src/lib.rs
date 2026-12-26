@@ -1,6 +1,7 @@
 mod asset;
 mod base64;
 mod budget;
+mod copied;
 mod error;
 mod export;
 mod file_name;
@@ -16,6 +17,7 @@ mod scene_break;
 
 pub use asset::{Asset, Assets, IMAGE_OBJECT, MAX_ASSET_BYTES, assets_placed_by, assets_used_by};
 pub use budget::Cancel;
+pub use copied::{CopiedText, read_fragment};
 pub use error::ImportError;
 pub use export::{DEFAULT_IMAGE_FOLDER, to_html, to_markdown, to_plain_text};
 pub use file_name::portable_name;

@@ -1,5 +1,5 @@
 use super::notice::Refusal;
-use super::page::{Page, with_plain_line_ends};
+use super::page::Page;
 use scribe_commands::Condition;
 use scribe_core::edit::{self, Side, SortOrder, TablePosition};
 use scribe_core::style::TablePart;
@@ -7,6 +7,7 @@ use scribe_core::{
     BorderPreset, ColorChoice, NamedColor, Node, Position, Selection, TableAlignment, TableExtent,
     TextDirection, Transaction, VerticalAlignment, attribute,
 };
+use scribe_interchange::{Paste, PasteContent, PasteLook};
 use scribe_text::WordOrder;
 
 const WHOLE_WIDTH: f64 = 1.0;
@@ -379,11 +380,15 @@ impl Page {
         self.commit(edit)
     }
 
-    pub(super) fn paste_nested(&mut self, text: &str) -> Result<(), Refusal> {
-        let Some(cells) = edit::table_from_tabs(&with_plain_line_ends(text)) else {
-            return self.paste(text);
+    pub(super) fn paste_nested(&mut self, paste: &Paste) -> Result<(), Refusal> {
+        let cells = match &paste.mine {
+            PasteContent::Fragment(fragment) => Some(fragment.clone()),
+            PasteContent::Text(text) => edit::table_from_tabs(text),
+        };
+        let Some(cells) = cells else {
+            return self.paste(paste, PasteLook::Plain);
         };
         let edit = edit::paste_nested(self.document(), self.selection(), &cells);
-        self.commit(edit)
+        self.commit_pasted(edit)
     }
 }

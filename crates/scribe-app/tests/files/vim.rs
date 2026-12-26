@@ -1,8 +1,8 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
-use gpui::{ClipboardItem, EntityInputHandler, TestAppContext, px, size};
+use gpui::{EntityInputHandler, TestAppContext, px, size};
 use scribe_app::editor::{Aids, EditorView, InputMode};
-use scribe_app::platform::{SystemClipboard, use_clipboard};
+use scribe_app::platform::{MemoryClipboard, clipboard, use_clipboard};
 use scribe_core::edit::table_from_tabs;
 use scribe_core::{Look, Position, Selection};
 use scribe_store::DocumentStore;
@@ -108,12 +108,13 @@ impl Shelf {
     }
 
     fn copied(&mut self) -> Option<String> {
-        self.cx.read(gpui::App::read_from_clipboard)?.text()
+        self.cx.update(|_, cx| clipboard(cx)?.read(cx).text)
     }
 
     fn copy_elsewhere(&mut self, text: &str) {
-        let item = ClipboardItem::new_string(text.to_owned());
-        self.cx.update(|_, cx| cx.write_to_clipboard(item));
+        self.cx.update(|_, cx| {
+            use_clipboard(MemoryClipboard::holding(None, Some(text)), cx);
+        });
     }
 
     fn is_set(&mut self, switch: Switch) -> bool {
@@ -453,7 +454,9 @@ fn the_edges_of_the_screen_are_reached_without_scrolling(cx: &mut TestAppContext
 fn the_clipboard_register_exchanges_text_with_other_programs(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_vim(&folder, cx);
-    shelf.cx.update(|_, cx| use_clipboard(SystemClipboard, cx));
+    shelf
+        .cx
+        .update(|_, cx| use_clipboard(MemoryClipboard::default(), cx));
     shelf.feed("ione two\u{1b}0\"+yiw");
     assert_eq!(shelf.copied().as_deref(), Some("one"));
     shelf.copy_elsewhere("first\r\nsecond\r\n");
@@ -561,7 +564,9 @@ fn keys_move_through_a_table_and_choose_whole_cells(cx: &mut TestAppContext) {
     let store = DocumentStore::create(&folder.chapter("One"), &cells, &[]).unwrap();
     store.close().unwrap();
     let mut shelf = Shelf::in_main_window(&folder, cx);
-    shelf.cx.update(|_, cx| use_clipboard(SystemClipboard, cx));
+    shelf
+        .cx
+        .update(|_, cx| use_clipboard(MemoryClipboard::default(), cx));
     shelf.open_book(&folder);
     shelf.strike(SWITCH);
     shelf.feed("gg0ll");

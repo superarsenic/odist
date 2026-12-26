@@ -38,7 +38,7 @@ pub fn run(application: Application, open: impl FnOnce(&mut App) + 'static) -> E
         }
         match prepare(cx) {
             Ok(()) => {
-                use_clipboard(SystemClipboard, cx);
+                use_clipboard(SystemClipboard::default(), cx);
                 open(cx);
             }
             Err(error) => give_up(format!("scribe could not start: {error}"), cx),

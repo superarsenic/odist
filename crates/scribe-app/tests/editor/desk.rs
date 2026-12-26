@@ -1,18 +1,17 @@
 use gpui::{
-    App, Bounds, ElementInputHandler, Entity, Focusable, Pixels, PlatformInputHandler, Point,
+    Bounds, ElementInputHandler, Entity, Focusable, Pixels, PlatformInputHandler, Point,
     TestAppContext, VisualTestContext, point, px, size,
 };
 use scribe_app::commands::Run;
 use scribe_app::editor::{EditorView, Page};
 use scribe_app::keys::Keyboard;
-use scribe_app::platform::{Clipboard, clipboard, use_clipboard};
+use scribe_app::platform::{MemoryClipboard, clipboard, use_clipboard};
 use scribe_app::start::prepare;
 use scribe_core::edit::table_from_tabs;
 use scribe_core::{
     Document, DocumentParts, Id, Look, Marks, Node, PageSetup, Position, Selection, StyleRef, Text,
 };
 use scribe_text::Typesetter;
-use std::cell::RefCell;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -145,13 +144,12 @@ impl Desk {
 
     pub fn put_on_clipboard(&mut self, text: &str) {
         self.cx.update(|_, cx| {
-            let clipboard = clipboard(cx).unwrap();
-            clipboard.write_text(text.to_owned(), cx);
+            use_clipboard(MemoryClipboard::holding(None, Some(text)), cx);
         });
     }
 
     pub fn clipboard(&mut self) -> Option<String> {
-        self.cx.update(|_, cx| clipboard(cx).unwrap().read_text(cx))
+        self.cx.update(|_, cx| clipboard(cx).unwrap().read(cx).text)
     }
 
     pub fn change(&mut self, change: impl FnOnce(&mut Page)) {
@@ -214,19 +212,6 @@ impl Desk {
     pub fn looks(&mut self, paragraph: usize) -> Vec<(u32, Look)> {
         let marks = self.marks(paragraph).into_iter();
         marks.map(|(length, marks)| (length, marks.look)).collect()
-    }
-}
-
-#[derive(Default)]
-struct MemoryClipboard(RefCell<Option<String>>);
-
-impl Clipboard for MemoryClipboard {
-    fn read_text(&self, _: &mut App) -> Option<String> {
-        self.0.borrow().clone()
-    }
-
-    fn write_text(&self, text: String, _: &mut App) {
-        self.0.replace(Some(text));
     }
 }
 

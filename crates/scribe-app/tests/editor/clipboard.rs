@@ -3,6 +3,7 @@ use gpui::{App, TestAppContext};
 use scribe_app::editor::Notice;
 use scribe_app::platform::{Clipboard, use_clipboard};
 use scribe_core::Look;
+use scribe_interchange::{ClipboardContents, CopiedText};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -77,6 +78,7 @@ fn text_with_tabs_fills_the_cells_of_a_table(cx: &mut TestAppContext) {
     desk.press("ctrl-c");
     assert_eq!(desk.clipboard().as_deref(), Some("1\t2\n3\t4"));
     desk.put_caret(0, 0);
+    desk.put_on_clipboard("1\t2\n3\t4");
     desk.press("ctrl-v");
     assert!(desk.text().starts_with("1\t2\n3\t4before"));
 }
@@ -102,11 +104,13 @@ fn a_table_that_would_become_too_large_is_left_alone_and_told(cx: &mut TestAppCo
 struct BrokenClipboard;
 
 impl Clipboard for BrokenClipboard {
-    fn read_text(&self, _: &mut App) -> Option<String> {
-        Some("something older".into())
+    fn read(&self, _: &mut App) -> ClipboardContents {
+        ClipboardContents::new(None, Some("something older".into()))
     }
 
-    fn write_text(&self, _: String, _: &mut App) {}
+    fn write(&self, _: &CopiedText, _: &mut App) -> bool {
+        false
+    }
 }
 
 #[gpui::test]

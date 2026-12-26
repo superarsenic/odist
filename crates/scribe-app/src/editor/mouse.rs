@@ -60,6 +60,7 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) {
         window.focus(&self.focus, cx);
+        self.control_is_not_alone();
         if self.grip.is_some() {
             return;
         }
@@ -82,6 +83,7 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) {
         window.focus(&self.focus, cx);
+        self.control_is_not_alone();
         self.accept_composition(window, cx);
         let place = self.on_page(event.position);
         if let Some(hit) = self.page.layout_mut().hit_test(place)

@@ -6,10 +6,8 @@ use crate::keys::{CommandHost, Keys};
 use crate::platform::clipboard;
 use gpui::{Context, Entity, Window};
 use scribe_commands::{Command, KeyPress};
-use scribe_core::{
-    Document, DocumentParts, Id, Node, Position, Selection, StyleRef, Text, Transaction,
-};
-use scribe_interchange::to_plain_text;
+use scribe_core::{Document, Position, Selection, StyleRef, Transaction};
+use scribe_interchange::{Cancel, read_fragment};
 use scribe_search::{CharRange, Options};
 use scribe_vim::{Direction, Engine, Host, Mode, ScreenPlace, SearchQuery};
 use scribe_workspace::Switch;
@@ -22,7 +20,6 @@ const CONTROL_NAMES_FROM: u32 = '@' as u32;
 pub struct Vim {
     engine: Engine,
     message: String,
-    copied: Option<(String, Document)>,
 }
 
 pub struct VimStatus {
@@ -308,30 +305,16 @@ impl Host for Lent<'_, '_> {
     }
 
     fn write_clipboard(&mut self, fragment: &Document) {
-        let mut text = to_plain_text(fragment);
-        text.pop();
-        if let Some(clipboard) = clipboard(self.cx) {
-            clipboard.write_text(text.clone(), self.cx);
-        }
-        self.main.vim.copied = Some((text, fragment.clone()));
+        self.view.update(self.cx, |view, cx| {
+            view.put_on_clipboard(fragment, cx);
+        });
     }
 
     fn read_clipboard(&mut self) -> Option<Document> {
-        let text = clipboard(self.cx)?.read_text(self.cx)?;
-        let text = text.replace("\r\n", "\n").replace('\r', "\n");
-        let copied = self.main.vim.copied.as_ref();
-        if let Some((_, fragment)) = copied.filter(|(copied, _)| *copied == text) {
-            return Some(fragment.clone());
-        }
-        let text = text.strip_suffix('\n').unwrap_or(&text);
-        if text.is_empty() {
-            return None;
-        }
-        let paragraphs = text
-            .split('\n')
-            .map(|line| Node::paragraph(Text::plain(line)));
-        let parts = DocumentParts::in_order(Id::generate(), paragraphs.collect());
-        Document::from_parts(parts).ok()
+        let contents = clipboard(self.cx)?.read(self.cx);
+        let (fragment, assets) = read_fragment(&contents, &Cancel::default())?;
+        self.main.hold_pictures(assets);
+        Some(fragment)
     }
 
     fn open_search(&mut self, direction: Direction) {

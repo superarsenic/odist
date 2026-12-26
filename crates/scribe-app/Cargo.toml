@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+arboard.workspace = true
 etcetera.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true

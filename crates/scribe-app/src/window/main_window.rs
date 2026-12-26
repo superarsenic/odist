@@ -31,7 +31,8 @@ use gpui::{
 };
 use gpui_component::TitleBar;
 use scribe_commands::{
-    COMMANDS as KNOWN_COMMANDS, Command, Condition, Focus, KeyPress, LocalCommand, Place,
+    COMMANDS as KNOWN_COMMANDS, Command, Condition, Focus, Key, KeyPress, LocalCommand, Named,
+    Place,
 };
 use scribe_core::style::ParagraphChanges;
 use scribe_core::{NotePlace, PageSetup, Position, StyleRef};
@@ -1028,7 +1029,12 @@ impl CommandHost for MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        self.feed_vim(press, window, cx)
+        let is_escape = press.key == Key::Named(Named::Escape);
+        let closes_looks = is_escape
+            && self
+                .view(cx)
+                .is_some_and(|view| view.update(cx, |view, cx| view.close_paste_looks(window, cx)));
+        closes_looks || self.feed_vim(press, window, cx)
     }
 
     fn run_command(

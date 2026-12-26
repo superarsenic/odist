@@ -10,7 +10,7 @@ use scribe_core::{
     Node, NotePlace, PageSetup, Position, ResolvedStyles, Selection, StyleRef, StyleSheet,
     TableExtent, Transaction, UndoGrouping,
 };
-use scribe_interchange::to_plain_text;
+use scribe_interchange::{Paste, PasteContent, PasteLook};
 use scribe_layout::{Changes, Composition, DocumentLayout, Movement, Paper, Sheet};
 use scribe_scene::{Point, Rectangle};
 use scribe_text::Typesetter;
@@ -333,7 +333,7 @@ impl Page {
                 self.commit(edit::clear_paragraph_format(document, selection))
             }
             EditorCommand::Table(command) => self.run_in_table(command),
-            EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste => Ok(()),
+            EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) => Ok(()),
         }
     }
 
@@ -392,38 +392,52 @@ impl Page {
         Ok(())
     }
 
-    pub fn copied_text(&self, whole_cells: bool) -> Option<String> {
+    pub fn copied_fragment(&self, whole_cells: bool) -> Option<Document> {
         if self.selection.is_empty() && !whole_cells {
             return None;
         }
         let document = self.document();
-        let fragment = if document.selected_cells(self.selection).is_empty() && !whole_cells {
-            edit::copy_fragment(document, self.selection)
-        } else {
+        let has_cells = whole_cells || !document.selected_cells(self.selection).is_empty();
+        Some(if has_cells {
             edit::copy_table_part(document, self.selection, TableExtent::Cell)
-        };
-        let mut text = to_plain_text(&fragment);
-        text.pop();
-        Some(text)
+        } else {
+            edit::copy_fragment(document, self.selection)
+        })
     }
 
-    pub fn paste(&mut self, text: &str) -> Result<(), Refusal> {
-        let text = with_plain_line_ends(text);
-        let (document, selection) = (self.document(), self.selection);
-        let cells = document
-            .table_at(selection.caret.node)
-            .and_then(|_| edit::table_from_tabs(&text));
-        if let Some(cells) = cells {
-            let edit = edit::paste_fragment(document, selection, &cells);
-            if edit.is_empty() {
-                return Err(Refusal::TableTooLarge);
+    pub fn paste(&mut self, paste: &Paste, look: PasteLook) -> Result<(), Refusal> {
+        let content = match look {
+            PasteLook::Mine => &paste.mine,
+            PasteLook::Original => &paste.original,
+            PasteLook::Plain => return self.paste_text(&paste.plain),
+        };
+        match content {
+            PasteContent::Text(text) => self.paste_text(text),
+            PasteContent::Fragment(fragment) => {
+                let edit = edit::paste_fragment(self.document(), self.selection, fragment);
+                self.commit_pasted(edit)
             }
-            return self.commit(edit);
         }
+    }
+
+    pub(super) fn commit_pasted(&mut self, edit: Transaction) -> Result<(), Refusal> {
+        if edit.is_empty()
+            && self
+                .document()
+                .table_at(self.selection.caret.node)
+                .is_some()
+        {
+            return Err(Refusal::TableTooLarge);
+        }
+        self.commit(edit)
+    }
+
+    fn paste_text(&mut self, text: &str) -> Result<(), Refusal> {
         if text.is_empty() {
             return Ok(());
         }
-        let edit = edit::insert_marked_text(document, selection, &text, &self.typing_marks());
+        let marks = self.typing_marks();
+        let edit = edit::insert_marked_text(self.document(), self.selection, text, &marks);
         self.commit(Transaction {
             grouping: UndoGrouping::Separate,
             ..edit

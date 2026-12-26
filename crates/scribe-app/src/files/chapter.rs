@@ -2,13 +2,14 @@ use super::computer::Computer;
 use super::mailbox::{Sender, mailbox};
 use super::problem::{publication_text, quoted};
 use super::saver::Saver;
-use crate::editor::{EditorView, Page, PictureWanted, Writing};
+use crate::editor::{EditorView, Page, PictureWanted, PicturesCopied, PicturesPasted, Writing};
 use gpui::{
     App, AppContext, AsyncApp, Context, Entity, EventEmitter, SharedString, Subscription, Task,
     WeakEntity, Window,
 };
-use scribe_core::{EventRef, Id, PageSetup, ResolvedStyles};
-use scribe_interchange::{Asset, Assets};
+use scribe_core::style::Styles;
+use scribe_core::{Document, EventRef, Id, PageSetup, ResolvedStyles};
+use scribe_interchange::{Asset, Assets, assets_used_by};
 use scribe_layout::PictureState;
 use scribe_store::{
     AssetResult, Closed, CopyResult, DocumentStore, SaveStatus, StoreError, Unsaved,
@@ -46,6 +47,7 @@ pub enum ChapterEvent {
 
 pub struct ChapterLook {
     pub styles: Arc<ResolvedStyles>,
+    pub written: Arc<Styles>,
     pub setup: PageSetup,
     pub typesetter: Typesetter,
     pub author: Id,
@@ -69,7 +71,7 @@ pub struct Chapter {
     bell: Sender<()>,
     showing_state: Option<Task<()>>,
     _listening: Task<()>,
-    _changes: [Subscription; 2],
+    _changes: [Subscription; 4],
 }
 
 impl EventEmitter<ChapterEvent> for Chapter {}
@@ -94,7 +96,12 @@ impl Chapter {
             Page::resume(document, writing, look.styles, look.typesetter).on_paper(&look.setup);
         let is_shared = store.is_working_copy();
         let chapter = cx.new(|cx| Self::showing(page, path, is_shared, computer, window, cx));
-        chapter.update(cx, |chapter, cx| chapter.start_saving(store, cx))?;
+        chapter.update(cx, |chapter, cx| {
+            chapter
+                .view
+                .update(cx, |view, _| view.set_written_styles(look.written));
+            chapter.start_saving(store, cx)
+        })?;
         Ok(chapter)
     }
 
@@ -119,6 +126,14 @@ impl Chapter {
             cx.observe(&view, |chapter, _, cx| chapter.hand_over(cx)),
             cx.subscribe(&view, |chapter, _, wanted: &PictureWanted, cx| {
                 chapter.load_picture(wanted.0.clone(), cx);
+            }),
+            cx.subscribe(&view, |chapter, _, copied: &PicturesCopied, cx| {
+                chapter.complete_copy(copied.0.clone(), cx);
+            }),
+            cx.subscribe(&view, |chapter, _, pasted: &PicturesPasted, cx| {
+                for (id, asset) in &pasted.0 {
+                    chapter.bring_picture(id, asset, cx);
+                }
             }),
         ];
         Self {
@@ -534,6 +549,25 @@ impl Chapter {
         let (sender, mut answer) = mailbox::<AssetResult>();
         saver.request_asset(asset, Box::new(move |found| sender.send(found)));
         cx.spawn(async move |_| answer.next().await.and_then(Result::ok).flatten())
+    }
+
+    fn complete_copy(&self, fragment: Document, cx: &mut Context<Self>) {
+        let used = assets_used_by(&fragment);
+        let used: Vec<String> = used.into_iter().map(str::to_owned).collect();
+        let readings: Vec<_> = used.iter().map(|id| self.read_picture(id, cx)).collect();
+        let view = self.view.downgrade();
+        cx.spawn(async move |_, cx| {
+            let mut assets = Assets::new();
+            for (id, reading) in used.into_iter().zip(readings) {
+                if let Some(asset) = reading.await {
+                    assets.insert(id, asset);
+                }
+            }
+            let _ = view.update(cx, |view, cx| {
+                view.add_copied_pictures(&fragment, &assets, cx);
+            });
+        })
+        .detach();
     }
 
     pub fn bring_picture(&mut self, id: &str, asset: &Asset, cx: &mut Context<Self>) {

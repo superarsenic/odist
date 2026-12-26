@@ -5,21 +5,23 @@ use super::input_mode::InputMode;
 use super::layout_pool::LayoutPool;
 use super::mouse::{Drag, Grip, MenuWanted};
 use super::notice::{Notice, Refusal};
-use super::page::{Page, with_plain_line_ends};
+use super::page::Page;
+use super::pasting::{PasteWish, Pasting};
 use super::pictures::{PictureWanted, Pictures};
 use super::reading::{OnScreen, Places, Reader, Reading};
 use super::sight::{Covered, Sight, Zoom};
 use super::tables::TableCommand;
 use crate::commands::Run;
 use crate::keys::CommandHost;
-use crate::platform::{clipboard, language};
+use crate::platform::language;
 use crate::theme::Theme;
 use gpui::accesskit::{ActionData, TextSelection};
 use gpui::{
     AccessibleAction, App, Bounds, Context, CursorStyle, DispatchPhase, ElementInputHandler,
     Entity, EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement,
-    MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, Rgba, Role,
-    StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, point, px, size,
+    KeyDownEvent, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, Rgba,
+    Role, StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, point, px,
+    size,
 };
 use scribe_commands::{Command, Condition, Focus};
 use scribe_core::{
@@ -75,6 +77,8 @@ pub struct EditorView {
     covered_above: f32,
     shows_numbers: bool,
     blinking: Option<Task<()>>,
+    pub(super) pasting: Pasting,
+    pub(super) paste_bar: FocusHandle,
     reader: Reader,
     reading: Rc<RefCell<Option<(Reading, OnScreen)>>>,
     _focus_changes: [Subscription; 2],
@@ -112,6 +116,8 @@ impl EditorView {
             covered_above: 0.0,
             shows_numbers: Aids::of(cx).shows_numbers,
             blinking: None,
+            pasting: Pasting::default(),
+            paste_bar: cx.focus_handle(),
             reader: Reader::new(Places::OF_THIS_SYSTEM),
             reading: Rc::default(),
             _focus_changes: focus_changes,
@@ -293,6 +299,7 @@ impl EditorView {
             cx.emit(Notice::from(&refusal));
         }
         self.follow_caret();
+        self.close_outdated_paste_looks(window, cx);
         window.invalidate_character_coordinates();
         self.restart_blinking(cx);
     }
@@ -446,6 +453,10 @@ impl EditorView {
 
     fn origin(&self) -> Point {
         self.sight.origin(self.page.paper())
+    }
+
+    pub(super) fn area(&self) -> Bounds<Pixels> {
+        self.bounds
     }
 
     pub(super) fn view_height(&self) -> f32 {
@@ -631,31 +642,6 @@ impl EditorView {
         }
     }
 
-    fn copy(&mut self, cx: &mut Context<Self>) -> bool {
-        let copied =
-            clipboard(cx).zip(self.page.copied_text(self.input_mode.selects_whole_cells()));
-        if let Some((clipboard, text)) = &copied {
-            clipboard.write_text(text.clone(), cx);
-        }
-        copied.is_some()
-    }
-
-    fn erase_what_was_copied(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let kept = clipboard(cx).and_then(|clipboard| clipboard.read_text(cx));
-        let kept = kept.as_deref().map(with_plain_line_ends);
-        if kept
-            == self
-                .page
-                .copied_text(self.input_mode.selects_whole_cells())
-                .as_deref()
-                .map(with_plain_line_ends)
-        {
-            self.change(window, cx, Page::erase_selection);
-        } else {
-            cx.emit(Notice::NotCut);
-        }
-    }
-
     pub(crate) fn run_command_of_text(
         &mut self,
         command: EditorCommand,
@@ -664,25 +650,15 @@ impl EditorView {
     ) {
         let is_composing = self.page.composed_text().is_some();
         match command {
-            EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste if is_composing => {}
+            EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) if is_composing => {}
             EditorCommand::Copy => {
                 self.copy(cx);
             }
-            EditorCommand::Cut => {
-                if self.copy(cx) {
-                    self.erase_what_was_copied(window, cx);
-                }
-            }
-            EditorCommand::Paste => {
-                let text = clipboard(cx).and_then(|clipboard| clipboard.read_text(cx));
-                if let Some(text) = text {
-                    self.change(window, cx, |page| page.paste(&text));
-                }
-            }
+            EditorCommand::Cut => self.cut(window, cx),
+            EditorCommand::Paste(wish) => self.paste(wish, window, cx),
             EditorCommand::Table(TableCommand::PasteNested) => {
-                let text = clipboard(cx).and_then(|clipboard| clipboard.read_text(cx));
-                if let Some(text) = text.filter(|_| !is_composing) {
-                    self.change(window, cx, |page| page.paste_nested(&text));
+                if !is_composing {
+                    self.paste(PasteWish::Nested, window, cx);
                 }
             }
             EditorCommand::Table(TableCommand::NextCell) if !is_composing => {
@@ -694,6 +670,16 @@ impl EditorView {
                 self.change(window, cx, |page| page.sort_rows(order, &words));
             }
             _ => self.change(window, cx, |page| page.run(command)),
+        }
+    }
+}
+
+impl EditorView {
+    fn press_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if event.keystroke.key == "escape" && self.close_paste_looks(window, cx) {
+            cx.stop_propagation();
+        } else {
+            self.press_menu_key(event, window, cx);
         }
     }
 }
@@ -775,7 +761,9 @@ impl Focusable for EditorView {
 }
 
 impl Render for EditorView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let paste_bar = self.paste_bar(window, cx);
+        let paste_bar = paste_bar.map(|bar| bar.element(&self.paste_bar.clone(), cx));
         let view = cx.entity();
         let painted = view.clone();
         let painter = self.painter.clone();
@@ -819,7 +807,8 @@ impl Render for EditorView {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::press))
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::press))
             .on_mouse_down(MouseButton::Right, cx.listener(Self::press_for_menu))
-            .on_key_down(cx.listener(Self::press_menu_key))
+            .on_key_down(cx.listener(Self::press_key))
+            .on_modifiers_changed(cx.listener(Self::follow_modifiers))
             .on_scroll(cx.listener(Self::scroll))
             .child(
                 canvas(
@@ -838,5 +827,6 @@ impl Render for EditorView {
                 )
                 .size_full(),
             )
+            .children(paste_bar)
     }
 }

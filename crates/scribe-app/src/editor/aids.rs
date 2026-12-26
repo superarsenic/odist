@@ -7,6 +7,7 @@ pub struct Aids {
     pub counts_from_caret: bool,
     pub shows_bars: bool,
     pub shows_table_guides: bool,
+    pub keeps_pasted_look: bool,
 }
 
 impl Global for Aids {}
@@ -19,6 +20,7 @@ impl Aids {
             counts_from_caret: is_on(Switch::Vim) && is_on(Switch::RelativeLineNumbers),
             shows_bars: is_on(Switch::ParagraphBars),
             shows_table_guides: is_on(Switch::TableGuides),
+            keeps_pasted_look: is_on(Switch::PasteKeepsLook),
         }
     }
 
