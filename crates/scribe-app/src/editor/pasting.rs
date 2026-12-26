@@ -141,7 +141,7 @@ impl EditorView {
             return;
         }
         if self.copy(cx) {
-            self.change(window, cx, Page::erase_selection);
+            self.change(window, cx, Page::erase_copied);
         } else {
             cx.emit(Notice::NotCut);
         }
@@ -149,6 +149,20 @@ impl EditorView {
 
     pub(super) fn paste(&mut self, wish: PasteWish, window: &mut Window, cx: &mut Context<Self>) {
         let contents = clipboard(cx).map(|clipboard| clipboard.read(cx));
+        let is_foreign = contents
+            .as_ref()
+            .is_some_and(|contents| contents.own.is_none());
+        let takes_images = !matches!(wish, PasteWish::Look(PasteLook::Plain) | PasteWish::Nested);
+        if is_foreign && takes_images {
+            let text = contents
+                .as_ref()
+                .and_then(|contents| contents.text.as_deref());
+            let has_text = text.is_some_and(|text| !text.trim().is_empty());
+            if self.paste_files(window, cx) || (!has_text && self.paste_image(window, cx)) {
+                self.pasting.reading = None;
+                return;
+            }
+        }
         let Some(contents) = contents.filter(|contents| !contents.is_empty()) else {
             return;
         };

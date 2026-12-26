@@ -2,7 +2,7 @@ use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{Bounds, Modifiers, Pixels, TestAppContext, point, px, size};
 use gpui_component::Root;
-use scribe_app::editor::{BoxCommand, EditorCommand};
+use scribe_app::editor::{BoxCommand, EditorCommand, NamedPart};
 use scribe_app::window::MainWindow;
 use scribe_core::edit;
 use scribe_core::style::{BoxEdge, BoxLook, BoxStyleRef, BoxStyles};
@@ -51,7 +51,7 @@ impl Shelf {
 
     fn label(&mut self) -> Bounds<Pixels> {
         let callout = self.callout().unwrap();
-        self.view(|view, _, _| view.label_place(callout).unwrap())
+        self.view(|view, _, _| view.place_to_name(NamedPart::Box(callout)).unwrap())
     }
 
     fn click_label(&mut self) {

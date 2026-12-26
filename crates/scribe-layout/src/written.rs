@@ -102,7 +102,10 @@ pub(crate) struct Source<'a> {
 
 #[derive(Clone, Debug)]
 pub(crate) enum ObjectKind {
-    Picture(Arc<str>),
+    Picture {
+        asset: Arc<str>,
+        whole: f32,
+    },
     Note {
         note: Id,
         label: Arc<ParagraphLayout>,
@@ -113,7 +116,7 @@ pub(crate) enum ObjectKind {
 impl ObjectKind {
     pub(crate) fn asset(&self) -> Option<&Arc<str>> {
         match self {
-            Self::Picture(asset) => Some(asset),
+            Self::Picture { asset, .. } => Some(asset),
             Self::Note { .. } | Self::Unknown => None,
         }
     }
@@ -151,7 +154,10 @@ impl WrittenObject {
         Self {
             offset: CharOffset(0),
             line: 0,
-            kind: ObjectKind::Picture(picture.asset),
+            kind: ObjectKind::Picture {
+                asset: picture.asset,
+                whole: layout.max_width().unwrap_or(size.width),
+            },
             area: Rectangle::new(left, 0.0, size.width, size.height),
         }
     }
@@ -639,7 +645,11 @@ impl ObjectRoom {
         match PictureInText::of(object) {
             Some(picture) => {
                 let boxed = picture.object_box(text_size, self.available, self.tallest);
-                (ObjectKind::Picture(picture.asset), boxed)
+                let kind = ObjectKind::Picture {
+                    asset: picture.asset,
+                    whole: text_size,
+                };
+                (kind, boxed)
             }
             None => {
                 let boxed = ObjectBox {

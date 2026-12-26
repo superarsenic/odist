@@ -1,5 +1,5 @@
 use super::dialogs::field;
-use crate::editor::EditorView;
+use crate::editor::{EditorView, NamedPart};
 use crate::theme::{FONT_SIZE, Theme};
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
@@ -8,7 +8,6 @@ use gpui::{
 };
 use gpui_component::FocusTrapElement;
 use gpui_component::input::{Input, InputEvent, InputState};
-use scribe_core::Id;
 
 actions!(label_field, [Dismiss]);
 
@@ -27,7 +26,7 @@ pub enum LabelEvent {
 
 pub struct LabelField {
     view: Entity<EditorView>,
-    callout: Id,
+    named: NamedPart,
     label: Entity<InputState>,
     container: FocusHandle,
     _changes: [Subscription; 2],
@@ -38,11 +37,11 @@ impl EventEmitter<LabelEvent> for LabelField {}
 impl LabelField {
     pub fn new(
         view: Entity<EditorView>,
-        callout: Id,
+        named: NamedPart,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let shown = view.read(cx).page().label_of_box(callout);
+        let shown = view.read(cx).page().name_of(named);
         let label =
             cx.new(|cx| InputState::new(window, cx).default_value(shown.unwrap_or_default()));
         label.update(cx, |label, cx| label.select_all(window, cx));
@@ -54,7 +53,7 @@ impl LabelField {
         let moves = cx.observe(&view, |_, _, cx| cx.notify());
         Self {
             view,
-            callout,
+            named,
             label,
             container: cx.focus_handle(),
             _changes: [keys, moves],
@@ -76,14 +75,19 @@ impl Focusable for LabelField {
 impl Render for LabelField {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(cx);
-        let place = self.view.read(cx).label_place(self.callout);
+        let (what, whole) = match self.named {
+            NamedPart::Box(_) => ("Label", "Label of the box"),
+            NamedPart::Picture(_) => ("Description", "Description of the image"),
+        };
+        let named = self.named;
+        let place = self.view.update(cx, |view, _| view.place_to_name(named));
         let place = place.unwrap_or_default();
-        let input = Input::new(&self.label).aria_label("Label");
+        let input = Input::new(&self.label).aria_label(what);
         let panel = div()
             .id("label-field")
             .debug_selector(|| "label-field".into())
             .role(Role::Dialog)
-            .aria_label("Label of the box")
+            .aria_label(whole)
             .key_context(CONTEXT)
             .on_action(cx.listener(|_, _: &Dismiss, _, cx| cx.emit(LabelEvent::Dismissed)))
             .on_mouse_down_out(cx.listener(|field, _, _, cx| field.accept(cx)))

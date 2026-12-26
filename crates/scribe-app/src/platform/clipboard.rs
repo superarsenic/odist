@@ -1,11 +1,27 @@
 use gpui::{App, ClipboardItem, Global};
 use scribe_interchange::{ClipboardContents, CopiedText};
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CopiedImage {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
 
 pub trait Clipboard {
     fn read(&self, cx: &mut App) -> ClipboardContents;
     fn write(&self, copied: &CopiedText, cx: &mut App) -> bool;
+
+    fn files(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
+    fn image(&self) -> Option<CopiedImage> {
+        None
+    }
 }
 
 struct CurrentClipboard(Rc<dyn Clipboard>);
@@ -55,30 +71,72 @@ impl Clipboard for SystemClipboard {
             kept.as_deref() == Some(text)
         })
     }
+
+    fn files(&self) -> Vec<PathBuf> {
+        let files = self.with(|system| system.get().file_list().ok()).flatten();
+        files.unwrap_or_default()
+    }
+
+    fn image(&self) -> Option<CopiedImage> {
+        let image = self.with(|system| system.get_image().ok()).flatten()?;
+        Some(CopiedImage {
+            width: u32::try_from(image.width).ok()?,
+            height: u32::try_from(image.height).ok()?,
+            rgba: image.bytes.into_owned(),
+        })
+    }
 }
 
 #[derive(Default)]
-pub struct MemoryClipboard(RefCell<ClipboardContents>);
+pub struct MemoryClipboard {
+    contents: RefCell<ClipboardContents>,
+    files: RefCell<Vec<PathBuf>>,
+    image: RefCell<Option<CopiedImage>>,
+}
 
 impl MemoryClipboard {
     pub fn holding(html: Option<&str>, text: Option<&str>) -> Self {
         let owned = |part: Option<&str>| part.map(str::to_owned);
-        Self(RefCell::new(ClipboardContents::new(
-            owned(html),
-            owned(text),
-        )))
+        Self {
+            contents: RefCell::new(ClipboardContents::new(owned(html), owned(text))),
+            ..Self::default()
+        }
+    }
+
+    pub fn holding_files(files: Vec<PathBuf>) -> Self {
+        Self {
+            files: RefCell::new(files),
+            ..Self::default()
+        }
+    }
+
+    pub fn holding_image(image: CopiedImage, text: Option<&str>) -> Self {
+        Self {
+            image: RefCell::new(Some(image)),
+            ..Self::holding(None, text)
+        }
     }
 }
 
 impl Clipboard for MemoryClipboard {
     fn read(&self, _: &mut App) -> ClipboardContents {
-        self.0.borrow().clone()
+        self.contents.borrow().clone()
     }
 
     fn write(&self, copied: &CopiedText, _: &mut App) -> bool {
         let CopiedText { html, text } = copied.clone();
-        self.0
+        self.contents
             .replace(ClipboardContents::new(Some(html), Some(text)));
+        self.files.take();
+        self.image.take();
         true
+    }
+
+    fn files(&self) -> Vec<PathBuf> {
+        self.files.borrow().clone()
+    }
+
+    fn image(&self) -> Option<CopiedImage> {
+        self.image.borrow().clone()
     }
 }

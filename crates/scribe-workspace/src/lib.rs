@@ -34,7 +34,7 @@ pub use panes::{
     SplitDirection,
 };
 pub use pdf_export::{PdfExport, PdfExportError, PdfLook, WrittenPdf, export_pdf};
-pub use pictures::{ImportedPicture, decoded, imported_picture};
+pub use pictures::{ImportedPicture, decoded, imported_picture, picture_of_pixels};
 pub use preferences::{
     LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
 };

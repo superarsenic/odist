@@ -4,7 +4,10 @@ use gpui::{Entity, Focusable, TestAppContext, VisualTestContext, px, size};
 use scribe_app::editor::{EditorView, Page};
 use scribe_app::keys::Keyboard;
 use scribe_app::start::prepare;
-use scribe_core::{Document, DocumentParts, Id, Node, StyleRef, Text};
+use scribe_core::{
+    BlockPicture, Document, DocumentParts, Id, MarkRun, Marks, Node, Picture, StyleRef, Text,
+    TextPicture,
+};
 use scribe_text::Typesetter;
 use serde_json::Value;
 
@@ -15,12 +18,16 @@ struct Desk {
 
 impl Desk {
     fn new(cx: &mut TestAppContext) -> Self {
-        cx.update(prepare).unwrap();
         let nodes = vec![
             Node::paragraph(Text::plain("Salt")).styled(StyleRef::Title),
             Node::paragraph(Text::plain("The river ran.")),
             Node::paragraph(Text::plain("Ice")).styled(StyleRef::Heading(2)),
         ];
+        Self::of_nodes(nodes, cx)
+    }
+
+    fn of_nodes(nodes: Vec<Node>, cx: &mut TestAppContext) -> Self {
+        cx.update(prepare).unwrap();
         let parts = DocumentParts::in_order(Id::generate(), nodes);
         let document = Document::from_parts(parts).unwrap();
         let page = Page::new(document, Typesetter::with_bundled_fonts());
@@ -97,4 +104,40 @@ fn typed_text_is_published(cx: &mut TestAppContext) {
     let focus = tree["gpui_focus"].as_str().unwrap();
     let title = child(&tree, &tree["nodes"][focus], 1);
     assert_eq!(title["aria"]["value"], "Salts\n");
+}
+
+#[gpui::test]
+fn pictures_are_read_by_their_descriptions(cx: &mut TestAppContext) {
+    let described = |description: &str| Picture {
+        asset: "c".repeat(64),
+        pixel_width: 40,
+        pixel_height: 20,
+        description: description.to_owned(),
+    };
+    let object = TextPicture::new(described("a sword")).to_object();
+    let marks = Marks {
+        object: Some(object.into()),
+        ..Marks::default()
+    };
+    let runs = [(5, Marks::default()), (1, marks), (4, Marks::default())];
+    let runs = runs.map(|(length, marks)| MarkRun { length, marks });
+    let text = Text::from_runs("take \u{fffc} now", runs.to_vec()).unwrap();
+    let nodes = vec![
+        Node::paragraph(text),
+        BlockPicture::new(described("The old mill")).to_node(),
+        Node::paragraph(Text::plain("end")),
+    ];
+    let tree = Desk::of_nodes(nodes, cx).tree();
+    let focus = tree["gpui_focus"].as_str().unwrap();
+    let document = tree["nodes"][focus].clone();
+    let read = document["children"].as_array().unwrap().len();
+    let read: Vec<String> = (0..read)
+        .map(|index| {
+            child(&tree, &document, index)["aria"]["value"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(read.concat(), "take a sword now\nThe old mill\nend");
 }

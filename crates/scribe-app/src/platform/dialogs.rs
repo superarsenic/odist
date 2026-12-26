@@ -4,7 +4,10 @@ use std::rc::Rc;
 
 pub type Chosen = Result<Option<PathBuf>, String>;
 
+pub type ChosenFiles = Result<Vec<PathBuf>, String>;
+
 pub trait FileDialogs {
+    fn choose_files(&self, prompt: &str, cx: &mut App) -> Task<ChosenFiles>;
     fn choose_folder(&self, prompt: &str, cx: &mut App) -> Task<Chosen>;
     fn choose_new_path(&self, folder: &Path, name: &str, cx: &mut App) -> Task<Chosen>;
 }
@@ -25,6 +28,20 @@ pub fn dialogs(cx: &App) -> Rc<dyn FileDialogs> {
 }
 
 impl FileDialogs for SystemDialogs {
+    fn choose_files(&self, prompt: &str, cx: &mut App) -> Task<ChosenFiles> {
+        let answer = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: true,
+            prompt: Some(prompt.to_owned().into()),
+        });
+        cx.spawn(async move |_| match answer.await {
+            Ok(Ok(paths)) => Ok(paths.unwrap_or_default()),
+            Ok(Err(error)) => Err(error.to_string()),
+            Err(_) => Ok(Vec::new()),
+        })
+    }
+
     fn choose_folder(&self, prompt: &str, cx: &mut App) -> Task<Chosen> {
         let answer = cx.prompt_for_paths(PathPromptOptions {
             files: false,

@@ -1,6 +1,6 @@
 use scribe_core::{CharOffset, LINE_BREAK};
 use scribe_text::ParagraphLayout;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 const LONGEST_PIECE: usize = 255;
 const LONGEST_CHARACTER: usize = 255;
@@ -130,7 +130,9 @@ impl Piece {
     }
 }
 
-pub fn pieces_of(layout: &ParagraphLayout, is_followed: bool) -> Vec<Piece> {
+pub type Described = BTreeMap<CharOffset, String>;
+
+pub fn pieces_of(layout: &ParagraphLayout, described: &Described, is_followed: bool) -> Vec<Piece> {
     let letters: Vec<char> = layout.shown_text().chars().collect();
     let words: BTreeSet<CharOffset> = layout.word_starts().collect();
     let mut pieces: Vec<Piece> = Vec::new();
@@ -139,7 +141,11 @@ pub fn pieces_of(layout: &ParagraphLayout, is_followed: bool) -> Vec<Piece> {
         let mut piece = Piece::new(index, layout.is_right_to_left(), line.start, x);
         let mut offset = line.start;
         while offset < line.end {
-            let character = character_at(layout, index, offset, &letters, &words);
+            let mut character = character_at(layout, index, offset, &letters, &words);
+            if let Some(description) = described.get(&offset) {
+                character.text = shortened(description);
+                character.is_word_start = true;
+            }
             offset = character.end;
             if !piece.accepts(&character) {
                 pieces.push(std::mem::take(&mut piece));
@@ -156,6 +162,14 @@ pub fn pieces_of(layout: &ParagraphLayout, is_followed: bool) -> Vec<Piece> {
         piece.measure_from_its_start();
     }
     pieces
+}
+
+fn shortened(description: &str) -> String {
+    let mut end = description.len().min(LONGEST_CHARACTER);
+    while !description.is_char_boundary(end) {
+        end -= 1;
+    }
+    description[..end].replace('\n', " ")
 }
 
 fn character_at(
@@ -204,7 +218,7 @@ fn character_at(
 
 #[cfg(test)]
 mod tests {
-    use super::{LONGEST_PIECE, Piece, pieces_of};
+    use super::{Described, LONGEST_PIECE, Piece, pieces_of};
     use crate::editor::Page;
     use scribe_core::{CharOffset, Document, DocumentParts, Id, Node, Text};
     use scribe_text::Typesetter;
@@ -217,7 +231,7 @@ mod tests {
         let mut page = Page::new(document, Typesetter::with_bundled_fonts());
         page.fit(width, 600.0);
         let written = page.layout_mut().paragraph(id).unwrap();
-        pieces_of(written.layout(), true)
+        pieces_of(written.layout(), &Described::new(), true)
     }
 
     fn words(piece: &Piece) -> Vec<String> {

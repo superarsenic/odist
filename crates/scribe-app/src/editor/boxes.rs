@@ -1,7 +1,5 @@
 use super::notice::Refusal;
 use super::page::Page;
-use super::view::EditorView;
-use gpui::{Bounds, Context, MouseButton, MouseDownEvent, Pixels, Window};
 use scribe_commands::Condition;
 use scribe_core::edit::{self, Side};
 use scribe_core::style::BoxStyleRef;
@@ -93,7 +91,7 @@ impl Page {
         )
     }
 
-    fn name_box(&mut self, callout: Id, label: &str) -> Result<(), Refusal> {
+    pub(super) fn name_box(&mut self, callout: Id, label: &str) -> Result<(), Refusal> {
         let (document, selection) = (self.document(), self.selection());
         let Some(node) = document.node(callout) else {
             return Ok(());
@@ -117,53 +115,5 @@ impl Page {
             }
             _ => false,
         }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct LabelWanted(pub Id);
-
-impl EditorView {
-    pub(super) fn press_label(
-        &mut self,
-        event: &MouseDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let place = self.on_page(event.position);
-        let callout = self.page().layout().box_label_at(place);
-        let Some(callout) = callout.filter(|_| event.button == MouseButton::Left) else {
-            return false;
-        };
-        self.accept_composition(window, cx);
-        cx.emit(LabelWanted(callout));
-        true
-    }
-
-    pub(super) fn ask_for_label(&mut self, cx: &mut Context<Self>) {
-        let page = self.page_mut();
-        let callout = edit::callout_around(page.document(), page.selection());
-        if let Some(callout) = callout.map(|callout| callout.id) {
-            page.show_caret();
-            cx.emit(LabelWanted(callout));
-            cx.notify();
-        }
-    }
-
-    pub fn label_place(&self, callout: Id) -> Option<Bounds<Pixels>> {
-        let layout = self.page().layout();
-        let label = layout.box_label_area(callout);
-        let area = label.or_else(|| layout.box_areas(callout).first().copied())?;
-        Some(self.in_window(area))
-    }
-
-    pub fn name_box(
-        &mut self,
-        callout: Id,
-        label: &str,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        self.change(window, cx, |page| page.name_box(callout, label));
     }
 }

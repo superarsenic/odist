@@ -1,5 +1,5 @@
 use image::metadata::Orientation;
-use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
+use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbaImage};
 use scribe_interchange::{Asset, Assets, MAX_ASSET_BYTES, Picture};
 use scribe_layout::PictureState;
 use scribe_pdf::Photo;
@@ -48,6 +48,11 @@ pub fn imported_picture(bytes: &[u8]) -> Option<ImportedPicture> {
     };
     let imported = ImportedPicture { asset, picture };
     Some(imported).filter(|imported| imported.picture.is_valid())
+}
+
+pub fn picture_of_pixels(width: u32, height: u32, rgba: Vec<u8>) -> Option<ImportedPicture> {
+    let image = RgbaImage::from_raw(width, height, rgba)?;
+    imported_picture(&as_png(&image.into())?)
 }
 
 fn as_png(image: &DynamicImage) -> Option<Vec<u8>> {

@@ -5,7 +5,7 @@ use gpui::{
     App, Context, KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, Pixels, ScrollEvent, Task, Window, px,
 };
-use scribe_core::Selection;
+use scribe_core::{Position, Selection};
 use scribe_scene::Point;
 use std::time::Duration;
 
@@ -70,7 +70,8 @@ impl EditorView {
             cx.notify();
             return;
         }
-        if self.grab_border(event, window, cx)
+        if self.grab_image(event, window, cx)
+            || self.grab_border(event, window, cx)
             || self.tick_task(event, window, cx)
             || self.press_label(event, window, cx)
         {
@@ -108,8 +109,9 @@ impl EditorView {
         if let Some(hit) = self.page.layout_mut().hit_test(place)
             && !holds(&self.page, hit)
         {
+            let chosen = self.picture_in_text_at(place);
             self.change(window, cx, |page| {
-                page.select_without_scrolling(Selection::at(hit));
+                page.select_without_scrolling(chosen.unwrap_or(Selection::at(hit)));
                 Ok(())
             });
         }
@@ -140,9 +142,28 @@ impl EditorView {
         }
     }
 
+    fn picture_in_text_at(&mut self, place: Point) -> Option<Selection> {
+        let start = self.page.layout_mut().picture_at(place)?;
+        let node = self.page.document().node(start.node)?;
+        node.picture_in_text(start.offset)?;
+        Some(Selection {
+            anchor: start,
+            caret: Position::new(start.node, start.offset.0 + 1),
+        })
+    }
+
     fn select_from(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.accept_composition(window, cx);
         let place = self.on_page(event.position);
+        let chosen = self.picture_in_text_at(place);
+        if let Some(chosen) = chosen.filter(|_| !event.modifiers.shift) {
+            self.drag = None;
+            self.change(window, cx, |page| {
+                page.select(chosen);
+                Ok(())
+            });
+            return;
+        }
         let Some(hit) = self.page.layout_mut().hit_test(place) else {
             return;
         };
@@ -174,12 +195,17 @@ impl EditorView {
             self.pull(event, window, cx);
             return;
         }
+        if self.image_pull.is_some() {
+            self.pull_image(event, cx);
+            return;
+        }
         if self.border_pull.is_some() {
             self.pull_border(event, cx);
             return;
         }
         let Some(drag) = &mut self.drag else {
             self.see_border_below(event, cx);
+            self.see_handle_below(event, cx);
             return;
         };
         if event.pressed_button != Some(MouseButton::Left) {
@@ -232,6 +258,7 @@ impl EditorView {
     ) {
         if event.button == MouseButton::Left {
             self.let_go_of_border(window, cx);
+            self.let_go_of_image(window, cx);
         }
         if event.button == MouseButton::Left && self.drag.take().is_some() {
             cx.notify();

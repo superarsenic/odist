@@ -28,12 +28,12 @@ impl Desk {
         self.cell_with(text).size.height.into()
     }
 
-    fn move_to(&mut self, place: Point<Pixels>, button: Option<MouseButton>) {
+    pub fn move_to(&mut self, place: Point<Pixels>, button: Option<MouseButton>) {
         self.cx
             .simulate_mouse_move(place, button, Modifiers::none());
     }
 
-    fn drag(&mut self, from: Point<Pixels>, distance: Point<Pixels>) {
+    pub fn drag(&mut self, from: Point<Pixels>, distance: Point<Pixels>) {
         let none = Modifiers::none();
         self.cx.simulate_mouse_down(from, MouseButton::Left, none);
         self.move_to(from + distance / 2.0, Some(MouseButton::Left));

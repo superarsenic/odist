@@ -43,7 +43,7 @@ pub use line_numbers::{LineNumbers, RoomBeside};
 pub use marginalia::BreakLabels;
 pub use movement::Movement;
 pub use palette::Palette;
-pub use pictures::PictureHandle;
+pub use pictures::{GrabbedPicture, PictureHandle};
 pub use places::LineArea;
 pub use scribe_core::NotePlace;
 pub use sheet::{Paper, Sheet};

@@ -5,8 +5,8 @@ use super::page::Page;
 use area::{Area, centre_of};
 use gpui::A11ySubtreeBuilder;
 use gpui::accesskit::{Node, NodeId, Rect, Role, TextDirection, TextPosition, TextSelection};
-use pieces::{Piece, pieces_of};
-use scribe_core::{CharOffset, Id, Position, ResolvedStyles, Selection, StyleRef};
+use pieces::{Described, Piece, pieces_of};
+use scribe_core::{CharOffset, Id, Picture, Position, ResolvedStyles, Selection, StyleRef, Text};
 use scribe_layout::{WrittenParagraph, custom_block_label};
 use scribe_scene::{Point, Rectangle};
 use std::cmp::Ordering;
@@ -350,16 +350,44 @@ fn read_paragraph(
         let label = page
             .document()
             .node(id)
-            .and_then(|node| custom_block_label(node));
+            .and_then(|node| custom_block_label(node).or_else(|| description_of(node)));
         Arc::new(ReadParagraph {
             pieces: match label {
                 Some(label) => vec![Piece::of_label(&label, is_followed)],
-                None => pieces_of(written.layout(), is_followed),
+                None => pieces_of(
+                    written.layout(),
+                    &pictures_in(page, id, &written),
+                    is_followed,
+                ),
             },
             written,
             is_followed,
         })
     }))
+}
+
+fn description_of(node: &scribe_core::Node) -> Option<String> {
+    let description = Picture::of_block(node)?.description;
+    (!description.is_empty()).then_some(description)
+}
+
+fn pictures_in(page: &Page, id: Id, written: &WrittenParagraph) -> Described {
+    let text = page.document().node(id).and_then(|node| node.text());
+    let mut offset = 0;
+    let mut described = Described::new();
+    for run in text.map_or(&[][..], Text::runs) {
+        let covered = offset..offset + run.length;
+        offset += run.length;
+        let object = run.marks.object.as_deref();
+        let description = object
+            .and_then(Picture::of_object)
+            .map(|own| own.description);
+        if let Some(description) = description.filter(|text| !text.is_empty()) {
+            let places = covered.map(|place| written.shown_offset(CharOffset(place)));
+            described.extend(places.map(|place| (place, description.clone())));
+        }
+    }
+    described
 }
 
 fn line_areas(page: &mut Page, id: Id, read: &ReadParagraph) -> Vec<Rectangle> {

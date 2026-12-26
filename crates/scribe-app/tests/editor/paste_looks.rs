@@ -190,7 +190,7 @@ fn much_text_is_read_in_the_background_and_lands_at_the_caret(cx: &mut TestAppCo
     let heard = Rc::clone(&told);
     let _told = desk.cx.update(|_, cx| {
         cx.subscribe(&desk.view, move |_, notice: &Notice, _| {
-            heard.borrow_mut().push(*notice);
+            heard.borrow_mut().push(notice.clone());
         })
     });
     let many = "word ".repeat(60_000);
@@ -210,7 +210,7 @@ fn what_could_not_be_pasted_is_told(cx: &mut TestAppContext) {
     let heard = Rc::clone(&told);
     let _told = desk.cx.update(|_, cx| {
         cx.subscribe(&desk.view, move |_, notice: &Notice, _| {
-            heard.borrow_mut().push(*notice);
+            heard.borrow_mut().push(notice.clone());
         })
     });
     let too_much = " ".repeat(MAX_HTML_BYTES + 1);

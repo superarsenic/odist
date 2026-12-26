@@ -1,10 +1,14 @@
 use super::aids::Aids;
 use super::border_pull::{BorderPull, cursor_over};
-use super::boxes::{BoxCommand, LabelWanted};
+use super::boxes::BoxCommand;
 use super::commands::EditorCommand;
+use super::image_files::can_drop;
+use super::image_pull::{ImagePull, cursor_over_handle};
+use super::images::ImageCommand;
 use super::input_mode::InputMode;
 use super::layout_pool::LayoutPool;
 use super::mouse::{Drag, Grip, MenuWanted};
+use super::naming::LabelWanted;
 use super::notice::{Notice, Refusal};
 use super::page::Page;
 use super::pasting::{PasteWish, Pasting};
@@ -29,8 +33,8 @@ use scribe_core::{
     CharOffset, Id, LogEntry, PageSetup, Position, ResolvedStyles, Selection, Transaction,
 };
 use scribe_layout::{
-    Caret, FrameRequest, LineNumbers, MatchesIn, Overlays, Palette, PictureState, RoomBeside,
-    TableBorder,
+    Caret, FrameRequest, LineNumbers, MatchesIn, Overlays, Palette, PictureHandle, PictureState,
+    RoomBeside, TableBorder,
 };
 use scribe_render::FramePainter;
 use scribe_scene::{Color, Frame, Point, Rectangle};
@@ -70,6 +74,8 @@ pub struct EditorView {
     pub(super) grip: Option<Grip>,
     pub(super) border_pull: Option<BorderPull>,
     pub(super) border_below_mouse: Option<TableBorder>,
+    pub(super) image_pull: Option<ImagePull>,
+    pub(super) handle_below_mouse: Option<PictureHandle>,
     pub(super) wheel_towards_zoom: f32,
     accepted: Option<Accepted>,
     is_caret_shown: bool,
@@ -95,6 +101,7 @@ impl EditorView {
                 view.drag = None;
                 view.grip = None;
                 view.drop_border(cx);
+                view.drop_image(cx);
                 cx.notify();
             }),
         ];
@@ -109,6 +116,8 @@ impl EditorView {
             grip: None,
             border_pull: None,
             border_below_mouse: None,
+            image_pull: None,
+            handle_below_mouse: None,
             wheel_towards_zoom: 0.0,
             accepted: None,
             is_caret_shown: true,
@@ -293,6 +302,7 @@ impl EditorView {
         change: impl FnOnce(&mut Page) -> Result<(), Refusal>,
     ) {
         self.drop_border(cx);
+        self.drop_image(cx);
         if let Err(refusal) = change(&mut self.page) {
             if let Refusal::Damaged(error) = &refusal {
                 eprintln!("The text could not be changed: {error}");
@@ -662,6 +672,12 @@ impl EditorView {
                     self.ask_for_label(cx);
                 }
             }
+            EditorCommand::Image(ImageCommand::Insert(_) | ImageCommand::Describe)
+                if is_composing => {}
+            EditorCommand::Image(ImageCommand::Insert(form)) => {
+                self.choose_images(form, window, cx);
+            }
+            EditorCommand::Image(ImageCommand::Describe) => self.ask_for_description(cx),
             EditorCommand::Table(TableCommand::PasteNested) => {
                 if !is_composing {
                     self.paste(PasteWish::Nested, window, cx);
@@ -807,8 +823,10 @@ impl Render for EditorView {
             .cursor(if self.grip.as_ref().is_some_and(Grip::is_moving) {
                 CursorStyle::ClosedHand
             } else {
-                self.border_at_hand()
-                    .map_or(CursorStyle::IBeam, cursor_over)
+                let over_handle = self.handle_at_hand().map(cursor_over_handle);
+                over_handle
+                    .or_else(|| self.border_at_hand().map(cursor_over))
+                    .unwrap_or(CursorStyle::IBeam)
             })
             .on_action(cx.listener(Self::run))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::press))
@@ -817,6 +835,8 @@ impl Render for EditorView {
             .on_key_down(cx.listener(Self::press_key))
             .on_modifiers_changed(cx.listener(Self::follow_modifiers))
             .on_scroll(cx.listener(Self::scroll))
+            .can_drop(|dragged, _, _| can_drop(dragged))
+            .on_drop(cx.listener(Self::drop_files))
             .child(
                 canvas(
                     move |bounds, window, cx| {

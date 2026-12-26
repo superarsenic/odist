@@ -7,7 +7,9 @@ use scribe_app::files::{
     Changed, Computer, Problem, Project, ProjectEvent, SaveState, Saver, name_of,
     save_with_a_writer,
 };
-use scribe_app::platform::{Chosen, FileDialogs, Folders, Trash, use_dialogs, use_trash};
+use scribe_app::platform::{
+    Chosen, ChosenFiles, FileDialogs, Folders, Trash, use_dialogs, use_trash,
+};
 use scribe_app::start::prepare;
 use scribe_app::window::MainWindow;
 use scribe_core::{Document, DocumentParts, Id, Node, Text};
@@ -157,6 +159,10 @@ impl PlannedDialogs {
 }
 
 impl FileDialogs for PlannedDialogs {
+    fn choose_files(&self, _: &str, _: &mut gpui::App) -> Task<ChosenFiles> {
+        Task::ready(Ok(self.0.borrow_mut().drain(..).collect()))
+    }
+
     fn choose_folder(&self, _: &str, _: &mut gpui::App) -> Task<Chosen> {
         self.answer()
     }

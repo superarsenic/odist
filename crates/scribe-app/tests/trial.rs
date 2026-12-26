@@ -54,7 +54,7 @@ fn a_notice_of_the_editor_is_shown_read_aloud_and_goes_away(cx: &mut TestAppCont
             window.debug_a11y_tree_json().unwrap()
         })
     };
-    let text = Notice::TableTooLarge.text();
+    let text = &*Notice::TableTooLarge.text();
     assert!(!shown(&mut cx).contains(text));
     let editor = cx.read(|cx| trial.read(cx).editor().clone());
     editor.update(&mut cx, |_, cx| cx.emit(Notice::TableTooLarge));

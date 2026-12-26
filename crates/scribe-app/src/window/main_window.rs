@@ -20,8 +20,8 @@ use super::vim::Vim;
 use super::word_count::WordCount;
 use crate::commands::Run;
 use crate::editor::{
-    Aids, BoxCommand, EditorCommand, EditorView, LabelWanted, MenuWanted, Notice, TableCommand,
-    TypedOver, Zoom, ZoomStep,
+    Aids, BoxCommand, EditorCommand, EditorView, LabelWanted, MenuWanted, NamedPart, Notice,
+    TableCommand, TypedOver, Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
@@ -38,7 +38,7 @@ use scribe_commands::{
     Place,
 };
 use scribe_core::style::ParagraphChanges;
-use scribe_core::{Id, NotePlace, PageSetup, Position, StyleRef};
+use scribe_core::{NotePlace, PageSetup, Position, StyleRef};
 use scribe_workspace::{
     LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
 };
@@ -563,19 +563,19 @@ impl MainWindow {
     fn edit_label(
         &mut self,
         view: &Entity<EditorView>,
-        callout: Id,
+        named: NamedPart,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if self.dialog.is_some() {
             return;
         }
-        let field = cx.new(|cx| LabelField::new(view.clone(), callout, window, cx));
+        let field = cx.new(|cx| LabelField::new(view.clone(), named, window, cx));
         let view = view.clone();
         let answer = cx.subscribe_in(&field, window, move |main, _, event, window, cx| {
             main.close_dialog(window, cx);
             if let LabelEvent::Accepted(label) = event {
-                view.update(cx, |view, cx| view.name_box(callout, label, window, cx));
+                view.update(cx, |view, cx| view.set_name(named, label, window, cx));
             }
         });
         self.dialog = Some(Dialog {
@@ -1004,6 +1004,7 @@ impl MainWindow {
                 .zip(self.view(cx))
                 .is_some_and(|(command, view)| match command {
                     EditorCommand::Box(command) => view.read(cx).page().is_on_in_box(command),
+                    EditorCommand::Image(command) => view.read(cx).page().is_on_on_image(command),
                     EditorCommand::List(command) => view.read(cx).page().is_on_in_list(command),
                     EditorCommand::Table(command) => view.read(cx).page().is_on_in_table(command),
                     _ => self.tools.formatting(view.read(cx)).is_on(command),

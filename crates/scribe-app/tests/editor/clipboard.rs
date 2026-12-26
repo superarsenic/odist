@@ -90,7 +90,7 @@ fn a_table_that_would_become_too_large_is_left_alone_and_told(cx: &mut TestAppCo
     let heard = Rc::clone(&told);
     let _told = desk.cx.update(|_, cx| {
         cx.subscribe(&desk.view, move |_, notice: &Notice, _| {
-            heard.borrow_mut().push(*notice);
+            heard.borrow_mut().push(notice.clone());
         })
     });
     desk.put_caret(2, 0);

@@ -245,6 +245,7 @@ impl Page {
             Condition::HasBreak => !edit::remove_breaks(self.document(), self.selection).is_empty(),
             _ => {
                 self.meets_in_box(condition)
+                    || self.meets_on_image(condition)
                     || self.meets_in_list(condition)
                     || self.meets_in_table(condition)
             }
@@ -256,6 +257,9 @@ impl Page {
             EditorCommand::ApplyStyle(style) => self.styles.displayed(style) == style,
             EditorCommand::Box(BoxCommand::Toggle(style)) => {
                 self.styles.has_box(style) && self.meets(needs)
+            }
+            EditorCommand::Copy | EditorCommand::Cut => {
+                self.meets(needs) || self.meets(Condition::OnBlockImage)
             }
             _ => self.meets(needs),
         }
@@ -355,6 +359,7 @@ impl Page {
             }
             EditorCommand::RemoveBreaks => self.commit(edit::remove_breaks(document, selection)),
             EditorCommand::Box(command) => self.run_in_box(command),
+            EditorCommand::Image(command) => self.run_on_image(command),
             EditorCommand::List(command) => self.run_in_list(command),
             EditorCommand::Table(command) => self.run_in_table(command),
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) => Ok(()),
@@ -417,7 +422,7 @@ impl Page {
     }
 
     pub fn copied_fragment(&self, whole_cells: bool) -> Option<Document> {
-        if self.selection.is_empty() && !whole_cells {
+        if !whole_cells && self.selection.is_empty() && !self.meets(Condition::OnBlockImage) {
             return None;
         }
         let document = self.document();
@@ -817,6 +822,13 @@ impl Page {
         };
         self.write(None, &text)?;
         Ok(Some(text))
+    }
+
+    pub fn erase_copied(&mut self) -> Result<(), Refusal> {
+        if self.meets(Condition::OnBlockImage) {
+            return self.delete_character(true);
+        }
+        self.erase_selection()
     }
 
     pub fn erase_selection(&mut self) -> Result<(), Refusal> {

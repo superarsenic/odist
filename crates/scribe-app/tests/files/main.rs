@@ -7,6 +7,7 @@ mod counts;
 mod crash;
 mod find;
 mod gutter;
+mod images;
 mod key_file;
 mod menus;
 mod older_project;

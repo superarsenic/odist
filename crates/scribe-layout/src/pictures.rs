@@ -6,7 +6,7 @@ use crate::palette::Palette;
 use crate::places::{Shown, Things};
 use crate::turned::TurnedText;
 use crate::written::{ObjectKind, WrittenObject};
-use scribe_core::{Position, Selection};
+use scribe_core::{Alignment, Position, Selection};
 use scribe_scene::{Color, Fill, Frame, Layer, Picture, Point, Rectangle, Turn};
 use std::sync::Arc;
 
@@ -15,17 +15,46 @@ const SELECTED_PICTURE_OPACITY: f32 = 0.4;
 const OUTLINE: f32 = 2.0;
 const HANDLE: f32 = 9.0;
 const ROOM_FOR_ALL_HANDLES: f32 = 40.0;
+const HANDLE_REACH: f32 = 7.0;
+const GROWS_BOTH_WAYS: f32 = 2.0;
+const PERCENT: f32 = 100.0;
+const SMALLEST_SIDE: f32 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PictureHandle {
     pub corner: Point,
     pub is_on_the_right: bool,
+    pub is_at_the_top: bool,
+}
+
+impl PictureHandle {
+    fn is_at(&self, point: Point) -> bool {
+        (self.corner.x - point.x).abs() <= HANDLE_REACH
+            && (self.corner.y - point.y).abs() <= HANDLE_REACH
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GrabbedPicture {
+    pub position: Position,
+    pressed: f32,
+    width: f32,
+    growth: f32,
+    one_percent: f32,
+}
+
+impl GrabbedPicture {
+    pub fn percent_at(&self, point: Point) -> f32 {
+        let width = self.width + (point.x - self.pressed) * self.growth;
+        width.max(SMALLEST_SIDE) / self.one_percent
+    }
 }
 
 fn handles_of(area: Rectangle) -> Vec<PictureHandle> {
     let handle = |x: f32, y: f32, is_on_the_right: bool| PictureHandle {
         corner: Point { x, y },
         is_on_the_right,
+        is_at_the_top: y == area.y,
     };
     let last = handle(area.right(), area.bottom(), true);
     if area.width.min(area.height) < ROOM_FOR_ALL_HANDLES {
@@ -85,6 +114,52 @@ impl DocumentLayout {
             .map_or_else(Vec::new, handles_of)
     }
 
+    pub fn picture_handle_at(
+        &mut self,
+        selection: Selection,
+        point: Point,
+    ) -> Option<PictureHandle> {
+        let mut handles = self.picture_handles(selection).into_iter();
+        handles.find(|handle| handle.is_at(point))
+    }
+
+    pub fn grab_picture(&mut self, selection: Selection, point: Point) -> Option<GrabbedPicture> {
+        let handle = self.picture_handle_at(selection, point)?;
+        let position = self.chosen_picture(selection)?;
+        let (width, one_percent) = self.picture_width(position)?;
+        let node = self.document.node(position.node)?;
+        let alignment = self.settings.styles.paragraph_of(node).alignment;
+        let is_centered = node.text().is_none() && alignment == Alignment::Center;
+        let direction = if handle.is_on_the_right { 1.0 } else { -1.0 };
+        Some(GrabbedPicture {
+            position,
+            pressed: point.x,
+            width,
+            growth: direction * if is_centered { GROWS_BOTH_WAYS } else { 1.0 },
+            one_percent,
+        })
+    }
+
+    pub fn picture_percent(&mut self, position: Position) -> Option<f32> {
+        let (width, one_percent) = self.picture_width(position)?;
+        Some(width / one_percent)
+    }
+
+    fn picture_width(&mut self, position: Position) -> Option<(f32, f32)> {
+        let written = self.paragraph(position.node)?;
+        let object = written.object_at(position.offset)?;
+        let ObjectKind::Picture { whole, .. } = object.kind else {
+            return None;
+        };
+        let Rectangle { width, height, .. } = object.area;
+        let shape = if written.is_picture() {
+            1.0
+        } else {
+            width / height
+        };
+        Some((width, whole * shape / PERCENT))
+    }
+
     fn chosen_picture(&self, selection: Selection) -> Option<Position> {
         if !self.document.holds_selection(selection) {
             return None;
@@ -119,7 +194,7 @@ impl DocumentLayout {
     ) {
         for object in shown.objects() {
             let state = match &object.kind {
-                ObjectKind::Picture(asset) => picture_of(asset),
+                ObjectKind::Picture { asset, .. } => picture_of(asset),
                 ObjectKind::Unknown => PictureState::Loading,
                 ObjectKind::Note { label, .. } => {
                     let color = self.backdrop_of(shown.node, palette).plain().text;

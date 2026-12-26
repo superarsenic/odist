@@ -70,7 +70,7 @@ impl Desk {
         self.page(|page| page.is_on_in_table(command))
     }
 
-    fn meets(&mut self, condition: Condition) -> bool {
+    pub fn meets(&mut self, condition: Condition) -> bool {
         self.page(|page| page.meets(condition))
     }
 }

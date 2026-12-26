@@ -978,3 +978,30 @@ fn the_words_for_a_missing_picture_stay_inside_it() {
         }
     }
 }
+
+#[test]
+fn a_grabbed_corner_tells_the_share_of_the_text_width() {
+    let nodes = vec![plain("before"), picture((400, 200))];
+    let mut layout = finished(nodes, Sheet::endless(WIDTH));
+    let position = at(layout.document(), 1, 0);
+    let selection = Selection::at(position);
+    let area = area_at(&mut layout, 1);
+    let corner = |x: f32| Point {
+        x,
+        y: area.bottom(),
+    };
+    let one_percent = area.width / layout.picture_percent(position).unwrap();
+    assert!((one_percent * 100.0 - WIDTH).abs() < 0.5);
+    let right = layout
+        .grab_picture(selection, corner(area.right()))
+        .unwrap();
+    let left = layout.grab_picture(selection, corner(area.x)).unwrap();
+    let wider = (area.width + 50.0) / one_percent;
+    assert!((right.percent_at(corner(area.right() + 50.0)) - wider).abs() < 0.01);
+    assert!((left.percent_at(corner(area.x - 50.0)) - wider).abs() < 0.01);
+    assert!(right.percent_at(corner(-5000.0)) > 0.0);
+    let middle = corner(area.x + area.width / 2.0);
+    assert!(layout.grab_picture(selection, middle).is_none());
+    let text = Selection::at(at(layout.document(), 0, 0));
+    assert!(layout.grab_picture(text, corner(area.right())).is_none());
+}

@@ -5,6 +5,7 @@ mod breaks;
 mod clipboard;
 mod desk;
 mod formatting;
+mod images;
 mod lists;
 mod mouse;
 mod moving;
