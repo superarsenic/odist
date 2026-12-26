@@ -127,6 +127,19 @@ impl MainWindow {
         }
     }
 
+    pub(super) fn show_settings(
+        &mut self,
+        is_wanted: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match (&self.settings, is_wanted) {
+            (None, true) => self.open_settings(window, cx),
+            (Some(_), false) => self.close_settings(window, cx),
+            _ => {}
+        }
+    }
+
     fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let project = self.project().clone();
         let page = cx.new(|cx| PageForm::new(project.clone(), window, cx));
@@ -206,8 +219,8 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         let settings = self.project().read(cx).settings();
-        let is_automatic =
-            settings.is_some_and(|settings| settings.is_on(Switch::TableSettingsInTables));
+        let is_automatic = !self.is_quiet()
+            && settings.is_some_and(|settings| settings.is_on(Switch::TableSettingsInTables));
         let is_wanted = is_automatic && is_in_table;
         let was_wanted = std::mem::replace(&mut self.settings_in_table.was_wanted, is_wanted);
         if is_wanted && !was_wanted && self.settings.is_none() {

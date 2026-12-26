@@ -301,6 +301,10 @@ impl Sight {
         self.beyond = top - inside;
     }
 
+    pub fn put_line_at(&mut self, line: f32, place: f32, layout: &mut DocumentLayout) {
+        self.show_from(layout.top() + f64::from(line - place), layout);
+    }
+
     pub fn shows_lines_from(&self, top: f32, bottom: f32) -> bool {
         let beyond = self.beyond as f32;
         top - beyond >= 0.0 && bottom - beyond <= self.layout_height()

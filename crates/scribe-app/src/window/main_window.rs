@@ -8,6 +8,7 @@ use super::label_field::{LabelEvent, LabelField};
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
+use super::quiet::Quiet;
 use super::search::Search;
 use super::settings_panel::{SettingsInTable, SettingsPanel};
 use super::sidebar::Sidebar;
@@ -102,6 +103,7 @@ pub struct MainWindow {
     pub(super) settings: Option<SettingsPanel>,
     pub(super) settings_in_table: SettingsInTable,
     pub(super) splits: Splits,
+    pub(super) quiet: Option<Quiet>,
     pub(super) side: Sidebar,
     pub(super) vim: Vim,
     pub(super) search: Search,
@@ -140,6 +142,7 @@ impl MainWindow {
                 main.side.use_outline(false)
             }),
             cx.observe_window_bounds(window, |main, window, cx| {
+                main.quiet_follows_window(window, cx);
                 if main.side.is_shown() {
                     main.cover_view(window, cx);
                 }
@@ -173,6 +176,7 @@ impl MainWindow {
             settings: None,
             settings_in_table: SettingsInTable::default(),
             splits: Splits::default(),
+            quiet: None,
             side,
             vim: Vim::default(),
             search: Search::default(),
@@ -367,7 +371,7 @@ impl MainWindow {
         if Theme::of(cx) != theme {
             theme.apply(cx);
         }
-        let aids = Aids::chosen(self.project.read(cx).settings());
+        let aids = Aids::chosen(self.project.read(cx).settings(), self.is_quiet());
         cx.set_global(aids);
         cx.global_mut::<Keys>().uses_vim = self.has_vim(cx);
         self.show_vim(cx);
@@ -808,6 +812,7 @@ impl MainWindow {
                     self.ask_for_name(path, window, cx);
                 }
             }
+            WindowCommand::SwitchQuiet => self.switch_quiet(window, cx),
             WindowCommand::Splits(command) => self.run_split(command, window, cx),
             WindowCommand::MoveSection(side) => self.move_section(side, window, cx),
             WindowCommand::ShowDetails => self.show_details(window, cx),
@@ -908,7 +913,8 @@ impl MainWindow {
             }
             (WindowCommand::NewChapter, _) => project.folder().is_some(),
             (WindowCommand::Chapter(number), _) => number < chapters,
-            (WindowCommand::OpenMenus, _) => self.is_shown(Switch::MenuBar, cx),
+            (WindowCommand::Turn(Switch::MenuBar | Switch::StatusBar), _) => !self.is_quiet(),
+            (WindowCommand::OpenMenus, _) => !self.is_quiet() && self.is_shown(Switch::MenuBar, cx),
             (WindowCommand::SwitchMoreTools, _) => self.tools.has_hidden_tools(),
             (
                 WindowCommand::AskForSize(_)
@@ -1090,6 +1096,7 @@ impl MainWindow {
             Some(WindowCommand::SwitchMoreTools) => self.tools.shows_more(),
             Some(WindowCommand::SwitchSettings) => self.settings.is_some(),
             Some(WindowCommand::ShowTable(TablePlace::Size)) => self.shows_table_settings(),
+            Some(WindowCommand::SwitchQuiet) => self.is_quiet(),
             Some(WindowCommand::SwitchChapters) => self.side.shows_chapters(),
             Some(WindowCommand::SwitchOutline) => self.side.shows_outline(),
             Some(_) => false,
@@ -1114,7 +1121,7 @@ impl MainWindow {
 
     fn status(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let project = self.project.read(cx);
-        let is_wanted = self.is_shown(Switch::StatusBar, cx);
+        let is_wanted = self.is_shown(Switch::StatusBar, cx) && !self.is_quiet();
         let chapter = project.current().filter(|_| is_wanted)?.clone();
         let words = self.words.read(cx).text();
         (!self.is_start_shown(cx))
@@ -1232,7 +1239,11 @@ impl CommandHost for MainWindow {
 
 impl Render for MainWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let tools = self.toolbar(window, cx);
+        let tools = if self.is_quiet() {
+            None
+        } else {
+            self.toolbar(window, cx)
+        };
         let theme = Theme::of(cx);
         let keys = cx.global::<Keys>().shown_for(SHOW_COMMANDS);
         let commands = div()
@@ -1277,7 +1288,12 @@ impl Render for MainWindow {
             .bottom(px(16.0))
             .left(px(16.0 + side_width))
             .max_w(px(560.0))
-            .child(self.messages.clone());
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(px(8.0))
+            .child(self.messages.clone())
+            .children(self.quiet_status(cx));
         let room = f32::from(window.viewport_size().width);
         let find_bar = (!self.is_divided(cx))
             .then(|| self.find_bar(room, window, cx))
@@ -1303,7 +1319,7 @@ impl Render for MainWindow {
             .bg(theme.background)
             .text_size(FONT_SIZE)
             .text_color(theme.text)
-            .child(bar)
+            .children((!self.is_quiet()).then_some(bar))
             .children(tools)
             .child(content)
             .children(self.status(cx))

@@ -192,6 +192,7 @@ impl StylePreview {
                 caret: None,
                 matches: None,
                 table_guides: false,
+                in_full_color: None,
             },
         }))
     }

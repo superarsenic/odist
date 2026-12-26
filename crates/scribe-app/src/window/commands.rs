@@ -51,6 +51,7 @@ pub enum WindowCommand {
     SwitchSettings,
     SwitchChapters,
     SwitchOutline,
+    SwitchQuiet,
     GoToOutline,
     EditStyles,
     EditBoxStyles,
@@ -70,7 +71,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 104] = [
+const COMMANDS: [(&str, WindowCommand); 105] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -245,6 +246,7 @@ const COMMANDS: [(&str, WindowCommand); 104] = [
         "view.tableSettings.automatic",
         WindowCommand::Turn(Switch::TableSettingsInTables),
     ),
+    ("view.distractionFree.toggle", WindowCommand::SwitchQuiet),
     ("editor.vim.toggle", WindowCommand::Turn(Switch::Vim)),
     (
         "view.whichKey.toggle",

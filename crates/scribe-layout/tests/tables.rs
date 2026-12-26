@@ -5,7 +5,9 @@ mod support;
 
 use scribe_core::edit::{self, Side};
 use scribe_core::style::{BoxChanges, BoxStyleRef, Shading, TablePart, TableStyle};
-use scribe_core::{CellSide, Id, Node, NodeKind, PageSetup, Selection, StyleSheet, attribute};
+use scribe_core::{
+    CellSide, Id, Node, NodeKind, PageSetup, Position, Selection, StyleSheet, attribute,
+};
 use scribe_layout::{DocumentLayout, Movement, Overlays, PulledSize, Sheet, TableBorder};
 use scribe_scene::{Color, Layer, LinePattern, Point, Rectangle};
 use support::tables::*;
@@ -263,6 +265,27 @@ fn padding_moves_the_text_and_makes_the_row_taller() {
         wider.bottom().into(),
         0.01,
     );
+}
+
+#[test]
+fn only_the_chosen_paragraphs_keep_their_full_colour() {
+    let layout = lay_out_all(&letters());
+    let document = layout.document();
+    let block = document.block_at(block_of(document, "eee")).unwrap().id;
+    let shown_in = |in_full_color| {
+        let overlays = Overlays {
+            in_full_color,
+            ..Overlays::default()
+        };
+        let frame = frame_with(&layout, overlays, 1.0);
+        let runs = &frame.layer(Layer::Text).glyphs;
+        let strong = runs.iter().filter(|run| run.color.alpha == 1.0);
+        strong.map(|run| run.text.to_string()).collect::<Vec<_>>()
+    };
+    let around_the_table = 2;
+    assert_eq!(shown_in(None).len(), 9 + around_the_table);
+    let caret = Selection::at(Position::new(block, 1));
+    assert_eq!(shown_in(Some(caret)), ["eee"]);
 }
 
 #[test]

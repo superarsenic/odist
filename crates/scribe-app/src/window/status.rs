@@ -212,7 +212,7 @@ fn label(id: &'static str, text: String) -> Stateful<Div> {
         .child(text)
 }
 
-fn state_text(state: &SaveState) -> &'static str {
+pub fn state_text(state: &SaveState) -> &'static str {
     match state {
         SaveState::Saved => "Saved",
         SaveState::Saving => "Saving…",

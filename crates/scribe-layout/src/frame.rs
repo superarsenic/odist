@@ -50,6 +50,15 @@ pub type PictureOf<'a> = &'a dyn Fn(&str) -> PictureState;
 
 pub type MatchesIn<'a> = &'a dyn Fn(Id) -> Vec<Range<CharOffset>>;
 
+const DIMMED_STRENGTH: f32 = 0.32;
+const WRITTEN_LAYERS: [Layer; 5] = [
+    Layer::Text,
+    Layer::RepeatedRows,
+    Layer::Highlights,
+    Layer::Underlines,
+    Layer::Borders,
+];
+
 #[derive(Clone, Copy, Default)]
 pub struct Overlays<'a> {
     pub selection: Option<Selection>,
@@ -57,6 +66,7 @@ pub struct Overlays<'a> {
     pub caret: Option<Caret>,
     pub matches: Option<MatchesIn<'a>>,
     pub table_guides: bool,
+    pub in_full_color: Option<Selection>,
 }
 
 #[derive(Clone, Copy)]
@@ -65,6 +75,30 @@ pub struct FrameRequest<'a> {
     pub scale: f32,
     pub palette: &'a Palette,
     pub overlays: Overlays<'a>,
+}
+
+struct Written([(Layer, usize, usize); WRITTEN_LAYERS.len()]);
+
+impl Written {
+    fn of(frame: &Frame) -> Self {
+        Self(WRITTEN_LAYERS.map(|layer| {
+            let content = frame.layer(layer);
+            (layer, content.glyphs.len(), content.fills.len())
+        }))
+    }
+
+    fn dim_what_came_after(self, frame: &mut Frame) {
+        let dimmed = |color: Color| color.with_alpha(color.alpha * DIMMED_STRENGTH);
+        for (layer, glyphs, fills) in self.0 {
+            let content = frame.layer_mut(layer);
+            for run in content.glyphs.iter_mut().skip(glyphs) {
+                run.color = dimmed(run.color);
+            }
+            for fill in content.fills.iter_mut().skip(fills) {
+                fill.color = dimmed(fill.color);
+            }
+        }
+    }
 }
 
 pub(crate) struct PixelGrid {
@@ -206,6 +240,7 @@ impl DocumentLayout {
         for shown in &self.shown(&things.repeated.pieces) {
             let backdrop = self.backdrop_of(shown.node, request.palette);
             let look = (request.palette, &backdrop);
+            let written_before = Written::of(&frame);
             write_text(&mut frame, &grid, look, Layer::RepeatedRows, shown);
             write_marker(
                 &mut frame,
@@ -222,15 +257,22 @@ impl DocumentLayout {
                 Layer::RepeatedRows,
                 shown,
             );
+            if self.is_dimmed(shown.node, request.overlays.in_full_color) {
+                written_before.dim_what_came_after(&mut frame);
+            }
         }
         let visible = self.shown(&things.own.pieces);
         for shown in &visible {
             let backdrop = self.backdrop_of(shown.node, request.palette);
             let look = (request.palette, &backdrop);
+            let written_before = Written::of(&frame);
             write_text(&mut frame, &grid, look, Layer::Text, shown);
             write_marker(&mut frame, &grid, backdrop.plain().text, Layer::Text, shown);
             self.draw_pictures(&mut frame, &grid, pictures, (Layer::Text, shown));
             write_block_label(&mut frame, &grid, request.palette, Layer::Text, shown);
+            if self.is_dimmed(shown.node, request.overlays.in_full_color) {
+                written_before.dim_what_came_after(&mut frame);
+            }
         }
         if self.composition.is_none() {
             self.mark_matches(&mut frame, &grid, request, &visible);
@@ -240,6 +282,15 @@ impl DocumentLayout {
         self.mark_composition(&mut frame, &grid, request.palette, &visible);
         self.draw_caret(&mut frame, &grid, request, &visible);
         frame
+    }
+
+    fn is_dimmed(&self, node: Id, in_full_color: Option<Selection>) -> bool {
+        let shown = in_full_color.filter(|shown| self.document.holds_selection(*shown));
+        shown.is_some_and(|shown| {
+            let (start, end) = self.document.ordered(shown);
+            self.document.compare_nodes(node, start.node) == Some(Ordering::Less)
+                || self.document.compare_nodes(node, end.node) == Some(Ordering::Greater)
+        })
     }
 
     fn draw_pages(&self, frame: &mut Frame, grid: &PixelGrid, palette: &Palette) {

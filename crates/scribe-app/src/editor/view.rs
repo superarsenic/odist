@@ -88,6 +88,7 @@ pub struct EditorView {
     matches: Option<Arc<DocumentSearcher>>,
     covered_above: f32,
     shows_numbers: bool,
+    keeps_line_in_middle: bool,
     blinking: Option<Task<()>>,
     pub(super) pasting: Pasting,
     pub(super) paste_bar: FocusHandle,
@@ -132,6 +133,7 @@ impl EditorView {
             matches: None,
             covered_above: 0.0,
             shows_numbers: Aids::of(cx).shows_numbers,
+            keeps_line_in_middle: false,
             blinking: None,
             pasting: Pasting::default(),
             paste_bar: cx.focus_handle(),
@@ -360,9 +362,22 @@ impl EditorView {
             return;
         };
         self.bring_sideways(caret);
-        if !self.sight.shows_lines_from(caret.y, caret.bottom()) {
+        if self.keeps_line_in_middle && self.drag.is_none() {
+            self.put_caret_in_middle();
+        } else if !self.sight.shows_lines_from(caret.y, caret.bottom()) {
             self.sight.return_to_ends();
         }
+    }
+
+    fn put_caret_in_middle(&mut self) {
+        let caret = self.page.selection().caret;
+        self.page.layout_mut().centre(caret);
+        let Some(caret) = self.shown_caret() else {
+            return;
+        };
+        let middle = (self.page.room_above() + self.sight.layout_height()) / 2.0;
+        let line = f32::midpoint(caret.y, caret.bottom());
+        self.sight.put_line_at(line, middle, self.page.layout_mut());
     }
 
     pub(super) fn shown_caret(&mut self) -> Option<Rectangle> {
@@ -557,11 +572,18 @@ impl EditorView {
     ) -> Frame {
         self.count_frame_without_input(window, cx);
         let is_lower = bounds.size.height < self.bounds.size.height;
-        let keeps_caret = is_lower && self.is_caret_in_sight();
+        let aids = Aids::of(cx);
+        let was_in_middle = self.keeps_line_in_middle;
+        self.keeps_line_in_middle = aids.keeps_line_in_middle;
+        if was_in_middle && !self.keeps_line_in_middle {
+            self.sight.return_to_ends();
+        }
+        let is_newly_placed = was_in_middle != self.keeps_line_in_middle
+            || (self.keeps_line_in_middle && bounds.size != self.bounds.size);
+        let keeps_caret = is_newly_placed || (is_lower && self.is_caret_in_sight());
         self.bounds = bounds;
         self.sight
             .resize(bounds.size.width.into(), bounds.size.height.into());
-        let aids = Aids::of(cx);
         self.shows_numbers = aids.shows_numbers;
         let zoom = Zoom::of(cx);
         if zoom.is_same(self.sight.zoom()) {
@@ -604,6 +626,7 @@ impl EditorView {
                 caret,
                 matches: self.matches.as_ref().map(|_| &matches_in as MatchesIn<'_>),
                 table_guides: aids.shows_table_guides,
+                in_full_color: aids.dims_others.then(|| self.page.selection()),
             },
         };
         let mut frame =

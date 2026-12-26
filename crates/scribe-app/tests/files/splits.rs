@@ -51,7 +51,7 @@ impl Shelf {
         })
     }
 
-    fn caret_height_in(&mut self, place: usize) -> f32 {
+    pub fn caret_height_in(&mut self, place: usize) -> f32 {
         let pane = self.panes()[place].0;
         let project = self.project.clone();
         self.cx.update(|_, cx| {

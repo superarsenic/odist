@@ -814,6 +814,10 @@ impl Page {
         self.layout.reveal(caret, above, ROOM_AROUND_CARET);
     }
 
+    pub fn room_above(&self) -> f32 {
+        self.covered_above
+    }
+
     pub fn cover_above(&mut self, height: f32) {
         self.covered_above = height;
     }

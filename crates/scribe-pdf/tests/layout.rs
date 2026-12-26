@@ -129,6 +129,7 @@ fn caret_selection_matches_and_guides_are_not_printed() {
         }),
         matches: Some(&matches),
         table_guides: true,
+        in_full_color: None,
     };
     let shown = read(document, &PageSetup::default(), busy);
     assert_eq!(shown.operators(0), plain.operators(0));

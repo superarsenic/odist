@@ -8,19 +8,23 @@ pub struct Aids {
     pub shows_bars: bool,
     pub shows_table_guides: bool,
     pub keeps_pasted_look: bool,
+    pub keeps_line_in_middle: bool,
+    pub dims_others: bool,
 }
 
 impl Global for Aids {}
 
 impl Aids {
-    pub fn chosen(settings: Option<&ComputerSettings>) -> Self {
+    pub fn chosen(settings: Option<&ComputerSettings>, is_quiet: bool) -> Self {
         let is_on = |switch| settings.is_some_and(|settings| settings.is_on(switch));
         Self {
-            shows_numbers: is_on(Switch::LineNumbers),
+            shows_numbers: !is_quiet && is_on(Switch::LineNumbers),
             counts_from_caret: is_on(Switch::Vim) && is_on(Switch::RelativeLineNumbers),
             shows_bars: is_on(Switch::ParagraphBars),
             shows_table_guides: is_on(Switch::TableGuides),
             keeps_pasted_look: is_on(Switch::PasteKeepsLook),
+            keeps_line_in_middle: is_quiet && is_on(Switch::TypewriterScrolling),
+            dims_others: is_quiet && is_on(Switch::DimOtherParagraphs),
         }
     }
 
