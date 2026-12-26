@@ -57,6 +57,7 @@ use std::path::{Path, PathBuf};
 
 pub const NAME: &str = "scribe";
 pub const KEYS: &str = "MainWindow";
+const ROOM_FOR_KEYS_IN_THE_BAR: f32 = 800.0;
 const TEXT_FIELD: &str = "Input";
 const SHOW_COMMANDS: &str = "palette.commands";
 const ROOM_FOR_LANGUAGE: gpui::Pixels = px(900.0);
@@ -1345,6 +1346,12 @@ impl Render for MainWindow {
         };
         let theme = Theme::of(cx);
         let keys = cx.global::<Keys>().shown_for(SHOW_COMMANDS);
+        let has_room_for_keys = window.viewport_size().width >= px(ROOM_FOR_KEYS_IN_THE_BAR);
+        let commands_text = if has_room_for_keys {
+            format!("Commands  {keys}")
+        } else {
+            "Commands".to_owned()
+        };
         let commands = div()
             .id("commands")
             .debug_selector(|| "commands".into())
@@ -1359,7 +1366,7 @@ impl Render for MainWindow {
             .text_size(SMALL_FONT_SIZE)
             .text_color(theme.muted)
             .hover(|style| style.bg(theme.hover))
-            .child(format!("Commands  {keys}"))
+            .child(commands_text)
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(cx.listener(|main, _, window, cx| main.show_palette(COMMANDS, window, cx)));
         let menus = self
@@ -1370,7 +1377,7 @@ impl Render for MainWindow {
                 main.may_close(window, cx);
             }))
             .children(menus)
-            .child(centred_title(self.title(cx)))
+            .child(centred_title(self.title(cx), cx))
             .child(commands);
         let dialog = self.dialog.as_ref().map(|dialog| match &dialog.question {
             Question::Problem(dialog) => shaded(dialog.clone()).into_any_element(),

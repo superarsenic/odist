@@ -459,10 +459,27 @@ fn the_title_stands_in_the_middle_of_the_window(cx: &mut TestAppContext) {
         let title = shelf.area("window-title").unwrap();
         assert!((f32::from(title.center().x) - width / 2.0).abs() < 1.0);
         assert!(title.left() > shelf.area("menu-Tools").unwrap().right());
+        assert!(!shelf.has("title-divider"));
     }
-    shelf.cx.simulate_resize(size(px(640.0), px(900.0)));
-    let title = shelf.area("window-title").unwrap();
-    assert!(title.left() >= shelf.area("menu-Tools").unwrap().right());
-    assert!(title.right() <= shelf.area("commands").unwrap().left());
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_title_without_room_in_the_middle_is_set_apart_from_the_menus(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let long = "A chapter with a rather long name";
+    let mut shelf = in_a_project(&folder, &[long], cx);
+    for width in [640.0, 700.0, 760.0] {
+        shelf.cx.simulate_resize(size(px(width), px(900.0)));
+        let menus = shelf.area("menu-Tools").unwrap().right();
+        let divider = shelf.area("title-divider").unwrap();
+        let title = shelf.area("window-title").unwrap();
+        let commands = shelf.area("commands").unwrap().left();
+        assert!(divider.left() >= menus + px(8.0), "{width}");
+        assert!(title.left() >= divider.right() + px(8.0), "{width}");
+        assert!(title.right() <= commands, "{width}");
+    }
+    shelf.cx.simulate_resize(size(px(400.0), px(900.0)));
+    assert!(!shelf.has("window-title"));
     finish(&mut shelf);
 }
