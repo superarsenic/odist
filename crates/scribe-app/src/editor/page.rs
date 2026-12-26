@@ -36,6 +36,12 @@ pub struct Page {
     unfollowed: Vec<Arc<Transaction>>,
     covered_above: f32,
     pub(super) stepping: Stepping,
+    preview: Option<Preview>,
+}
+
+struct Preview {
+    document: Document,
+    edit: Transaction,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,6 +100,7 @@ impl Page {
             unfollowed: Vec::new(),
             covered_above: 0.0,
             stepping: Stepping::default(),
+            preview: None,
             wished_x: None,
             pending_marks: None,
         }
@@ -545,6 +552,37 @@ impl Page {
         self.commit(edit)
     }
 
+    pub(super) fn preview(
+        &mut self,
+        change: impl FnOnce(&Document, Selection) -> Transaction,
+    ) -> Result<(), Refusal> {
+        let edit = change(self.layout.document(), self.selection);
+        if edit.is_empty() {
+            return Ok(());
+        }
+        let shown = self.layout.document().apply(&edit)?;
+        self.layout.update(shown, &Changes::of(&edit));
+        let document = self
+            .preview
+            .take()
+            .map_or_else(|| self.history.document().clone(), |former| former.document);
+        self.preview = Some(Preview { document, edit });
+        Ok(())
+    }
+
+    pub(super) fn end_preview(&mut self) {
+        if let Some(Preview { document, edit }) = self.preview.take() {
+            self.layout.update(document, &Changes::of(&edit));
+        }
+    }
+
+    pub(super) fn commit_in_place(&mut self, edit: Transaction) -> Result<(), Refusal> {
+        let is_caret_wanted = self.is_caret_wanted;
+        self.commit(edit)?;
+        self.is_caret_wanted = is_caret_wanted;
+        Ok(())
+    }
+
     pub fn take_edits(&mut self) -> Vec<Arc<Transaction>> {
         std::mem::take(&mut self.unfollowed)
     }
@@ -566,6 +604,7 @@ impl Page {
         self.outline.follow(&document, &transaction, &|style| {
             outline_level(styles, style)
         });
+        self.end_preview();
         self.layout.update(document, &Changes::of(&transaction));
         self.pending_marks = None;
         self.wished_x = None;

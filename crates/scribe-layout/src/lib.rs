@@ -2,6 +2,7 @@
 
 mod background;
 mod blocks;
+mod border_drag;
 mod borders;
 mod boxes;
 mod changes;
@@ -33,6 +34,7 @@ mod view;
 mod written;
 
 pub use background::{PageCount, Pool, Progress, Wake};
+pub use border_drag::{GrabbedBorder, PulledSize};
 pub use changes::Changes;
 pub use custom_block::custom_block_label;
 pub use document_layout::{Composition, DocumentLayout};

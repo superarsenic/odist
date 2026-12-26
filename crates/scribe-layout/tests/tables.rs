@@ -6,7 +6,7 @@ mod support;
 use scribe_core::edit::{self, Side};
 use scribe_core::style::{BoxChanges, BoxStyleRef, Shading, TablePart, TableStyle};
 use scribe_core::{CellSide, Id, Node, NodeKind, PageSetup, Selection, StyleSheet, attribute};
-use scribe_layout::{DocumentLayout, Movement, Overlays, Sheet, TableBorder};
+use scribe_layout::{DocumentLayout, Movement, Overlays, PulledSize, Sheet, TableBorder};
 use scribe_scene::{Color, Layer, LinePattern, Point, Rectangle};
 use support::tables::*;
 use support::*;
@@ -893,4 +893,51 @@ fn rows_become_as_tall_as_the_tallest_of_them() {
     assert_near(height("ddd"), tallest.into(), 0.2);
     assert_near(height("aaa"), tallest.into(), 0.2);
     assert!(height("g") < f64::from(tallest) / 1.5);
+}
+
+fn pulled(layout: &DocumentLayout, text: &str, by: f32) -> (Vec<f64>, Vec<f64>) {
+    let area = cell_area(layout, text);
+    let from = Point {
+        x: area.right(),
+        ..middle(area)
+    };
+    let border = layout.table_border_at(from).unwrap();
+    let grabbed = layout.grab_border(border, from).unwrap();
+    let to = Point {
+        x: from.x + by,
+        ..from
+    };
+    let table = table_in(layout.document());
+    let before = layout.document().column_shares(&table);
+    match layout.pull_border(&grabbed, to) {
+        PulledSize::Columns { shares, .. } => (before, shares),
+        PulledSize::Row { .. } => panic!("a border beside a cell belongs to its column"),
+    }
+}
+
+#[test]
+fn a_pulled_border_takes_from_the_next_column_and_leaves_both_wide_enough() {
+    let layout = lay_out_all(&letters());
+    let width = f64::from(cell_area(&layout, "aaa").width) * 3.0;
+    let (before, after) = pulled(&layout, "aaa", 30.0);
+    assert_near(after[0] - before[0], 30.0 / width, 0.001);
+    assert_near(after[0] + after[1], before[0] + before[1], 1e-9);
+    assert_near(after[2], before[2], 1e-9);
+    for far in [-4000.0, 4000.0] {
+        let (_, after) = pulled(&layout, "aaa", far);
+        let narrowest = after[0].min(after[1]);
+        assert_near(narrowest * width, 28.0, 0.2);
+    }
+}
+
+#[test]
+fn the_outer_border_never_leaves_the_room_and_moves_both_sides_of_a_centred_table() {
+    let mut layout = lay_out_all(&letters());
+    let (before, after) = pulled(&layout, "ccc", 4000.0);
+    assert_near(after[2], before[2], 1e-9);
+    let (before, start) = pulled(&layout, "ccc", -20.0);
+    let table = table_in(layout.document()).id();
+    set(&mut layout, table, attribute::TABLE_ALIGNMENT, "center");
+    let (_, centred) = pulled(&layout, "ccc", -20.0);
+    assert_near(before[2] - centred[2], 2.0 * (before[2] - start[2]), 1e-6);
 }

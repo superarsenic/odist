@@ -65,6 +65,9 @@ impl EditorView {
             cx.notify();
             return;
         }
+        if self.grab_border(event, window, cx) {
+            return;
+        }
         self.select_from(event, window, cx);
     }
 
@@ -102,7 +105,12 @@ impl EditorView {
             self.pull(event, window, cx);
             return;
         }
+        if self.border_pull.is_some() {
+            self.pull_border(event, cx);
+            return;
+        }
         let Some(drag) = &mut self.drag else {
+            self.see_border_below(event, cx);
             return;
         };
         if event.pressed_button != Some(MouseButton::Left) {
@@ -153,6 +161,9 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if event.button == MouseButton::Left {
+            self.let_go_of_border(window, cx);
+        }
         if event.button == MouseButton::Left && self.drag.take().is_some() {
             cx.notify();
         }

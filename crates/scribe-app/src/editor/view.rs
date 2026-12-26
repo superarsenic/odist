@@ -1,4 +1,5 @@
 use super::aids::Aids;
+use super::border_pull::{BorderPull, cursor_over};
 use super::commands::EditorCommand;
 use super::input_mode::InputMode;
 use super::layout_pool::LayoutPool;
@@ -26,6 +27,7 @@ use scribe_core::{
 };
 use scribe_layout::{
     Caret, FrameRequest, LineNumbers, MatchesIn, Overlays, Palette, PictureState, RoomBeside,
+    TableBorder,
 };
 use scribe_render::FramePainter;
 use scribe_scene::{Color, Frame, Point, Rectangle};
@@ -63,6 +65,8 @@ pub struct EditorView {
     pub(super) sight: Sight,
     pub(super) drag: Option<Drag>,
     pub(super) grip: Option<Grip>,
+    pub(super) border_pull: Option<BorderPull>,
+    pub(super) border_below_mouse: Option<TableBorder>,
     pub(super) wheel_towards_zoom: f32,
     accepted: Option<Accepted>,
     is_caret_shown: bool,
@@ -85,6 +89,7 @@ impl EditorView {
                 view.blinking = None;
                 view.drag = None;
                 view.grip = None;
+                view.drop_border(cx);
                 cx.notify();
             }),
         ];
@@ -97,6 +102,8 @@ impl EditorView {
             sight: Sight::with_zoom(Zoom::of(cx)),
             drag: None,
             grip: None,
+            border_pull: None,
+            border_below_mouse: None,
             wheel_towards_zoom: 0.0,
             accepted: None,
             is_caret_shown: true,
@@ -278,6 +285,7 @@ impl EditorView {
         cx: &mut Context<Self>,
         change: impl FnOnce(&mut Page) -> Result<(), Refusal>,
     ) {
+        self.drop_border(cx);
         if let Err(refusal) = change(&mut self.page) {
             if let Refusal::Damaged(error) = &refusal {
                 eprintln!("The text could not be changed: {error}");
@@ -446,6 +454,10 @@ impl EditorView {
 
     pub(super) fn below_top(&self, place: gpui::Point<Pixels>) -> f32 {
         (place.y - self.bounds.origin.y).into()
+    }
+
+    pub(super) fn is_over_text(&self, place: gpui::Point<Pixels>) -> bool {
+        self.bounds.contains(&place)
     }
 
     pub(super) fn on_page(&self, place: gpui::Point<Pixels>) -> Point {
@@ -799,7 +811,8 @@ impl Render for EditorView {
             .cursor(if self.grip.as_ref().is_some_and(Grip::is_moving) {
                 CursorStyle::ClosedHand
             } else {
-                CursorStyle::IBeam
+                self.border_at_hand()
+                    .map_or(CursorStyle::IBeam, cursor_over)
             })
             .on_action(cx.listener(Self::run))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::press))
