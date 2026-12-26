@@ -9,6 +9,8 @@ mod color_chooser;
 mod commands;
 mod details_dialog;
 mod dialogs;
+mod export_dialog;
+mod exporting;
 mod fields;
 mod find_bar;
 mod key_file;
@@ -60,6 +62,7 @@ use scribe_text::Fonts;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+pub use export_dialog::ExportDialog;
 pub use main_window::MainWindow;
 
 const WIDTH: f32 = 1120.0;

@@ -1,5 +1,6 @@
 use super::chapter::{Chapter, ChapterEvent, ChapterLook, Ended, SaveState};
 use super::computer::{Computer, EXTENSION, Opened, OpeningNotes, blank_document, free_chapter};
+use super::export::Exporting;
 use super::mailbox::{Sender, mailbox};
 use super::older_project::{not_copied, offer_to_copy, title, what_was_left_out};
 use super::outlines::AwaitedPlace;
@@ -89,6 +90,7 @@ pub struct Project {
     current: Option<Entity<Chapter>>,
     awaited: Option<AwaitedPlace>,
     plan: Option<Plan>,
+    pub(super) exporting: Option<Exporting>,
 }
 
 impl EventEmitter<ProjectEvent> for Project {}
@@ -240,6 +242,7 @@ impl Project {
             current: None,
             awaited: None,
             plan: None,
+            exporting: None,
         };
         project.open_settings(window, cx);
         project
@@ -1362,7 +1365,7 @@ impl Project {
         self.awaited = place;
     }
 
-    pub(super) fn shared_styles(&self) -> &Arc<ResolvedStyles> {
+    pub fn shared_styles(&self) -> &Arc<ResolvedStyles> {
         &self.look.styles
     }
 

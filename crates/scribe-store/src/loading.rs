@@ -2,11 +2,12 @@ use crate::StoreError;
 use crate::check::CheckValue;
 use crate::saved_rows::{ANNOTATIONS, DETAILS, NODES, SavedRows, StoredNode};
 use rusqlite::types::{FromSql, FromSqlResult, ValueRef};
-use rusqlite::{Connection, Row};
+use rusqlite::{Connection, OptionalExtension, Row};
 use scribe_core::encoding::{annotations_from, marks_from, text_from};
 use scribe_core::{
     Annotation, Attributes, Content, Document, DocumentParts, Id, Node, NodeKind, StyleRef,
 };
+use scribe_interchange::Asset;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -52,6 +53,21 @@ fn attributes(row: &Row, column: usize) -> Result<Attributes, StoreError> {
         Some(Value::Object(entries)) => Ok(entries.into_iter().collect()),
         Some(_) => Err(unreadable("the attributes of a node")),
     }
+}
+
+pub(crate) fn asset_in(connection: &Connection, id: &str) -> Result<Option<Asset>, StoreError> {
+    let query = "SELECT type, bytes FROM assets WHERE asset_id = ?";
+    let found = connection.query_row(query, [id], |row| {
+        Ok(Asset {
+            media_type: row.get(0)?,
+            bytes: row.get::<_, Vec<u8>>(1)?.into(),
+        })
+    });
+    let found = found.optional()?;
+    if found.as_ref().is_some_and(|asset| asset.id() != id) {
+        return Err(StoreError::Unreadable(format!("the picture {id}")));
+    }
+    Ok(found)
 }
 
 pub(crate) fn load(connection: &Connection) -> Result<Loaded, StoreError> {

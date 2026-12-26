@@ -25,7 +25,7 @@ const TITLE: &str = "title";
 const AUTHOR: &str = "author";
 const NAMELESS_HEADING: &str = "Empty heading";
 const PIXELS_PER_UNIT: f32 = 12.5;
-const PRINTED: Palette = Palette {
+pub const PRINTED_PALETTE: Palette = Palette {
     page: PRINTED_PAGE,
     text: PRINTED_TEXT,
     caret: PRINTED_TEXT,
@@ -480,7 +480,7 @@ where
         let request = FrameRequest {
             origin: Point::default(),
             scale: PIXELS_PER_UNIT,
-            palette: &PRINTED,
+            palette: &PRINTED_PALETTE,
             overlays: Overlays::default(),
         };
         let frame = layout.frame_with_pictures(&request, &|asset| open.pictures.state_of(asset));

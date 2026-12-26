@@ -601,6 +601,7 @@ impl EditorView {
             background: cx.background_executor().clone(),
             app: cx.to_async(),
             view: cx.weak_entity(),
+            take_finished: Self::take_finished_layout,
         };
         self.read_aloud(window, cx);
         let layout = self.page.layout_mut();

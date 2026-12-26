@@ -8,7 +8,8 @@ use crate::keys::Keys;
 use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
-    MouseButton, ParentElement, Role, Stateful, StatefulInteractiveElement, Styled, div, px, svg,
+    MouseButton, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
+    div, px, svg,
 };
 use gpui_component::tooltip::Tooltip;
 use scribe_commands::Command;
@@ -25,6 +26,7 @@ pub fn status_bar(
     words: Option<CountText>,
     vim: Option<VimStatus>,
     language: Option<String>,
+    exporting: Option<SharedString>,
     cx: &mut Context<MainWindow>,
 ) -> impl IntoElement + use<> {
     let theme = Theme::of(cx);
@@ -60,6 +62,7 @@ pub fn status_bar(
                 .items_center()
                 .justify_end()
                 .gap(px(10.0))
+                .children(exporting.map(|status| label("export-status", status.to_string())))
                 .children(language.map(|tag| language_button(&tag, cx)))
                 .child(label("save-state", state.to_owned())),
         )

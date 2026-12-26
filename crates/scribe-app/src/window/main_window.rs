@@ -3,6 +3,7 @@ use super::carried_pictures::CarriedPictures;
 use super::commands::{TablePlace, WindowCommand};
 use super::details_dialog::{DetailsDialog, DetailsEvent};
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
+use super::export_dialog::ExportDialog;
 use super::key_hints::KeyHints;
 use super::label_field::{LabelEvent, LabelField};
 use super::menu_bar::{MenuPlace, OpenMenu};
@@ -46,7 +47,7 @@ use scribe_core::edit::ChapterDetails;
 use scribe_core::style::ParagraphChanges;
 use scribe_core::{NotePlace, PageSetup, Position, StyleRef};
 use scribe_workspace::{
-    LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
+    ExportPlan, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
 };
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -58,13 +59,14 @@ const SHOW_COMMANDS: &str = "palette.commands";
 const ROOM_FOR_LANGUAGE: gpui::Pixels = px(900.0);
 const BETWEEN_TITLES: &str = " — ";
 
-enum Question {
+pub(super) enum Question {
     Problem(Entity<ProblemDialog>),
     Name(Entity<NameDialog>),
     Details(Entity<DetailsDialog>),
     Palette(Entity<Palette>),
     Styles(Entity<StylesDialog>),
     Preferences(Entity<PreferencesDialog>),
+    Export(Entity<ExportDialog>),
     Size(Entity<SizePicker>),
     Label(Entity<LabelField>),
 }
@@ -83,6 +85,7 @@ impl Dialog {
             Question::Palette(palette) => palette.focus_handle(cx),
             Question::Styles(styles) => styles.focus_handle(cx),
             Question::Preferences(dialog) => dialog.focus_handle(cx),
+            Question::Export(dialog) => dialog.focus_handle(cx),
             Question::Size(picker) => picker.focus_handle(cx),
             Question::Label(label) => label.focus_handle(cx),
         }
@@ -108,6 +111,7 @@ pub struct MainWindow {
     pub(super) settings_in_table: SettingsInTable,
     pub(super) splits: Splits,
     pub(super) quiet: Option<Quiet>,
+    pub(super) export_plan: ExportPlan,
     pub(super) side: Sidebar,
     pub(super) vim: Vim,
     pub(super) search: Search,
@@ -181,6 +185,7 @@ impl MainWindow {
             settings_in_table: SettingsInTable::default(),
             splits: Splits::default(),
             quiet: None,
+            export_plan: ExportPlan::default(),
             side,
             vim: Vim::default(),
             search: Search::default(),
@@ -766,7 +771,25 @@ impl MainWindow {
         }
     }
 
-    fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn question(&self) -> Option<&Question> {
+        self.dialog.as_ref().map(|dialog| &dialog.question)
+    }
+
+    pub(super) fn ask(
+        &mut self,
+        question: Question,
+        answer: Subscription,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.dialog = Some(Dialog {
+            question,
+            _answer: answer,
+        });
+        self.settle_focus(window, cx);
+    }
+
+    pub(super) fn close_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.dialog = None;
         self.settle_focus(window, cx);
         self.show_next_problem(window, cx);
@@ -854,6 +877,7 @@ impl MainWindow {
             WindowCommand::ShowDetails => self.show_details(window, cx),
             WindowCommand::ShowLanguages => self.offer_languages(window, cx),
             WindowCommand::ShowPreferences => self.show_preferences(window, cx),
+            WindowCommand::Export(scope) => self.show_export(scope, window, cx),
             WindowCommand::DeleteChapter => {
                 if let Some(path) = self.chapter_meant(window, cx) {
                     self.ask_to_delete(&path, window, cx);
@@ -1170,10 +1194,19 @@ impl MainWindow {
         let chapter = project.current().filter(|_| is_wanted)?.clone();
         let words = self.words.read(cx).text();
         let language = project.can_change_look().then(|| project.language(cx));
+        let exporting = project.export_status();
         let has_room = window.viewport_size().width > ROOM_FOR_LANGUAGE;
         (!self.is_start_shown(cx)).then(|| {
             let language = language.filter(|_| has_room);
-            status_bar(&chapter, words, self.vim_status(cx), language, cx).into_any_element()
+            status_bar(
+                &chapter,
+                words,
+                self.vim_status(cx),
+                language,
+                exporting,
+                cx,
+            )
+            .into_any_element()
         })
     }
 }
@@ -1330,6 +1363,7 @@ impl Render for MainWindow {
             Question::Palette(palette) => palette.clone().into_any_element(),
             Question::Styles(styles) => shaded(styles.clone()).into_any_element(),
             Question::Preferences(dialog) => shaded(dialog.clone()).into_any_element(),
+            Question::Export(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Size(picker) => picker.clone().into_any_element(),
             Question::Label(label) => label.clone().into_any_element(),
         });

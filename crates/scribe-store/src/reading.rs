@@ -1,15 +1,35 @@
 use crate::StoreError;
 use crate::claim::ReadingClaim;
 use crate::database::{distrust_contents, reachable};
-use crate::loading::load;
+use crate::loading::{asset_in, load};
 use crate::schema::check_header;
 use rusqlite::{Connection, OpenFlags};
 use scribe_core::Document;
+use scribe_interchange::{Assets, assets_used_by};
 use std::path::Path;
 
 const PLAIN_IN_ADDRESSES: &[u8] = b"/\\:.-_~";
 
 pub fn read_document(path: &Path) -> Result<Document, StoreError> {
+    read(path, |_, document| Ok(document))
+}
+
+pub fn read_with_pictures(path: &Path) -> Result<(Document, Assets), StoreError> {
+    read(path, |connection, document| {
+        let mut pictures = Assets::new();
+        for id in assets_used_by(&document) {
+            if let Ok(Some(picture)) = asset_in(connection, id) {
+                pictures.insert(id.to_owned(), picture);
+            }
+        }
+        Ok((document, pictures))
+    })
+}
+
+fn read<R>(
+    path: &Path,
+    take: impl FnOnce(&Connection, Document) -> Result<R, StoreError>,
+) -> Result<R, StoreError> {
     let path = &reachable(path);
     if path.is_dir() {
         return Err(StoreError::NotAScribeFile);
@@ -21,7 +41,8 @@ pub fn read_document(path: &Path) -> Result<Document, StoreError> {
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let connection = Connection::open_with_flags(address_without_locks(path)?, flags)?;
     distrust_contents(&connection)?;
-    Ok(load(&connection)?.document)
+    let document = load(&connection)?.document;
+    take(&connection, document)
 }
 
 fn address_without_locks(path: &Path) -> Result<String, StoreError> {

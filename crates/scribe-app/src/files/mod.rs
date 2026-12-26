@@ -1,5 +1,6 @@
 mod chapter;
 mod computer;
+mod export;
 mod import;
 mod mailbox;
 mod older_project;
@@ -13,6 +14,7 @@ mod splits;
 
 pub use chapter::{Chapter, ChapterEvent, SaveState};
 pub use computer::Computer;
+pub use export::{ChapterReader, ExportEnd};
 pub use older_project::title;
 pub use outlines::Outlines;
 pub use problem::{Choice, Problem, Remedy, name_of};

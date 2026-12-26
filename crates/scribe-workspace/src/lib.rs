@@ -37,7 +37,7 @@ pub use panes::{
     Area, Direction, Divider, LARGEST_PANE_COUNT, Pane, PaneId, Panes, SMALLEST_SHARE,
     SplitDirection,
 };
-pub use pdf_export::{PdfExport, PdfExportError, PdfLook, WrittenPdf, export_pdf};
+pub use pdf_export::{PRINTED_PALETTE, PdfExport, PdfExportError, PdfLook, WrittenPdf, export_pdf};
 pub use pictures::{ImportedPicture, decoded, imported_picture, picture_of_pixels};
 pub use preferences::{
     LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, Switch, larger_zoom, smaller_zoom,
@@ -45,3 +45,4 @@ pub use preferences::{
 pub use project_path::ProjectPath;
 pub use project_place::ProjectPlace;
 pub use sample_project::{SampleError, SampleProject, write_sample_project};
+pub use scribe_pdf::{Cancel, Date, Progress};

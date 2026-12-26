@@ -7,6 +7,7 @@ mod column_jumps;
 mod counts;
 mod crash;
 mod details;
+mod export;
 mod find;
 mod footnotes;
 mod gutter;

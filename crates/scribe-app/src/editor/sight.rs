@@ -93,6 +93,10 @@ impl Sight {
         self.zoom
     }
 
+    pub fn width(&self) -> f32 {
+        self.width
+    }
+
     pub fn is_empty(&self) -> bool {
         self.width <= 0.0 || self.height <= 0.0
     }
@@ -205,7 +209,7 @@ impl Sight {
         }
     }
 
-    fn zoom_to_width(&self, paper: Option<&Paper>) -> Zoom {
+    pub fn zoom_to_width(&self, paper: Option<&Paper>) -> Zoom {
         let fitting = paper.map_or(1.0, |paper| {
             let covered = self.covered.left + self.covered.right;
             let around = self.room.left + self.room.right;

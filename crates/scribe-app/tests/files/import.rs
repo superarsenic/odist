@@ -5,10 +5,10 @@ use scribe_app::files::Project;
 use scribe_core::{BlockPicture, StyleRef};
 use std::path::PathBuf;
 
-const DOT: &[u8] = include_bytes!("data/dot.png");
+pub const DOT: &[u8] = include_bytes!("data/dot.png");
 
 impl TestFolder {
-    fn beside(&self, name: &str, content: impl AsRef<[u8]>) -> PathBuf {
+    pub fn beside(&self, name: &str, content: impl AsRef<[u8]>) -> PathBuf {
         let file = self.0.join(name);
         std::fs::write(&file, content).unwrap();
         file
@@ -16,7 +16,7 @@ impl TestFolder {
 }
 
 impl Shelf {
-    fn import(&mut self, files: &[&PathBuf]) {
+    pub fn import(&mut self, files: &[&PathBuf]) {
         for file in files {
             self.will_choose((*file).clone());
         }

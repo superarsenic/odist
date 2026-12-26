@@ -1,11 +1,11 @@
 use crate::database::Database;
-use crate::loading::load;
+use crate::loading::{asset_in, load};
 use crate::saved_rows::ChangedRows;
 use crate::saved_rows::SavedRows;
 use crate::saving::{Changes, write_assets};
 use crate::working_copy::{Leftover, Outgoing, Publication, Sent, WorkingCopy};
 use crate::{StoreError, log};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, params};
 use scribe_core::{Document, EventRef, Id, LogEntry};
 use scribe_interchange::{Asset, assets_used_by};
 use std::collections::HashSet;
@@ -306,18 +306,7 @@ impl DocumentStore {
     }
 
     pub fn asset(&self, id: &str) -> Result<Option<Asset>, StoreError> {
-        let query = "SELECT type, bytes FROM assets WHERE asset_id = ?";
-        let found = self.connection()?.query_row(query, [id], |row| {
-            Ok(Asset {
-                media_type: row.get(0)?,
-                bytes: row.get::<_, Vec<u8>>(1)?.into(),
-            })
-        });
-        let found = found.optional()?;
-        if found.as_ref().is_some_and(|asset| asset.id() != id) {
-            return Err(StoreError::Unreadable(format!("the picture {id}")));
-        }
-        Ok(found)
+        asset_in(self.connection()?, id)
     }
 
     pub fn copy_without_history(&self, path: &Path) -> Result<(), StoreError> {

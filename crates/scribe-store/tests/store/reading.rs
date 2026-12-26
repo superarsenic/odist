@@ -1,7 +1,7 @@
 use crate::folder::Folder;
-use crate::sample::{caret, commit, history_of, plain, save};
+use crate::sample::{caret, commit, history_of, picture, plain, rich, save};
 use scribe_core::edit;
-use scribe_store::{DocumentStore, StoreError, read_document};
+use scribe_store::{DocumentStore, StoreError, read_document, read_with_pictures};
 use std::fs;
 use std::path::Path;
 use std::sync::Barrier;
@@ -25,6 +25,21 @@ fn a_closed_document_is_read_without_touching_its_file() {
         assert!(fs::read(&path).unwrap() == bytes);
         assert_eq!(names_beside(&path), names);
     }
+}
+
+#[test]
+fn a_closed_document_is_read_with_the_pictures_it_shows() {
+    let folder = Folder::new();
+    let (shown, plain_text) = (folder.file("shown.scribe"), folder.file("plain.scribe"));
+    let document = rich();
+    let store = DocumentStore::create(&shown, &document, &[picture()]).unwrap();
+    store.close().unwrap();
+    let (read, pictures) = read_with_pictures(&shown).unwrap();
+    assert!(read == document);
+    assert_eq!(pictures.get(&picture().id()), Some(&picture()));
+    let store = DocumentStore::create(&plain_text, &plain(&["one"]), &[picture()]).unwrap();
+    store.close().unwrap();
+    assert!(read_with_pictures(&plain_text).unwrap().1.is_empty());
 }
 
 #[test]
