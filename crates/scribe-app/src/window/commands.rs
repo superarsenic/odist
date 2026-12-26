@@ -30,6 +30,7 @@ pub enum WindowCommand {
     NewChapter,
     RenameChapter,
     ShowDetails,
+    ShowPreferences,
     MoveSection(Side),
     Splits(SplitCommand),
     DeleteChapter,
@@ -71,7 +72,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 105] = [
+const COMMANDS: [(&str, WindowCommand); 106] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -83,6 +84,7 @@ const COMMANDS: [(&str, WindowCommand); 105] = [
     ("editor.callout.color", WindowCommand::ShowBoxColors),
     ("app.quit", WindowCommand::Quit),
     ("app.welcome", WindowCommand::ShowStart),
+    ("app.preferences", WindowCommand::ShowPreferences),
     ("app.keyBindings", WindowCommand::EditKeys),
     ("workspace.switchProject", WindowCommand::ShowStart),
     ("workspace.createProject", WindowCommand::CreateProject),

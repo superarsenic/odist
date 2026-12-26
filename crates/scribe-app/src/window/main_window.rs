@@ -8,6 +8,7 @@ use super::label_field::{LabelEvent, LabelField};
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
+use super::preferences_dialog::{PreferencesDialog, PreferencesEvent};
 use super::quiet::Quiet;
 use super::search::Search;
 use super::settings_panel::{SettingsInTable, SettingsPanel};
@@ -62,6 +63,7 @@ enum Question {
     Details(Entity<DetailsDialog>),
     Palette(Entity<Palette>),
     Styles(Entity<StylesDialog>),
+    Preferences(Entity<PreferencesDialog>),
     Size(Entity<SizePicker>),
     Label(Entity<LabelField>),
 }
@@ -79,6 +81,7 @@ impl Dialog {
             Question::Details(dialog) => dialog.focus_handle(cx),
             Question::Palette(palette) => palette.focus_handle(cx),
             Question::Styles(styles) => styles.focus_handle(cx),
+            Question::Preferences(dialog) => dialog.focus_handle(cx),
             Question::Size(picker) => picker.focus_handle(cx),
             Question::Label(label) => label.focus_handle(cx),
         }
@@ -470,6 +473,34 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
+    fn show_preferences(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog.is_some() {
+            return;
+        }
+        self.accept_typed_settings(window, cx);
+        let (project, is_quiet) = (self.project.clone(), self.is_quiet());
+        let dialog = cx.new(|cx| PreferencesDialog::new(project, is_quiet, window, cx));
+        let answer = cx.subscribe_in(&dialog, window, |main, _, event, window, cx| match event {
+            PreferencesEvent::Switched(switch) => {
+                main.run_in_window(WindowCommand::Turn(*switch), window, cx);
+            }
+            PreferencesEvent::LightOrDark(choice) => main.choose_theme(*choice, cx),
+            PreferencesEvent::Palette(id) => {
+                main.run_in_window(WindowCommand::ChoosePalette(id), window, cx);
+            }
+            PreferencesEvent::SwitchQuiet => {
+                main.close_dialog(window, cx);
+                main.switch_quiet(window, cx);
+            }
+            PreferencesEvent::Closed => main.close_dialog(window, cx),
+        });
+        self.dialog = Some(Dialog {
+            question: Question::Preferences(dialog),
+            _answer: answer,
+        });
+        self.settle_focus(window, cx);
+    }
+
     fn show_details(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(view) = self.view(cx).filter(|_| self.dialog.is_none()) else {
             return;
@@ -816,6 +847,7 @@ impl MainWindow {
             WindowCommand::Splits(command) => self.run_split(command, window, cx),
             WindowCommand::MoveSection(side) => self.move_section(side, window, cx),
             WindowCommand::ShowDetails => self.show_details(window, cx),
+            WindowCommand::ShowPreferences => self.show_preferences(window, cx),
             WindowCommand::DeleteChapter => {
                 if let Some(path) = self.chapter_meant(window, cx) {
                     self.ask_to_delete(&path, window, cx);
@@ -839,8 +871,10 @@ impl MainWindow {
                 }
                 self.wear_settings(cx);
                 self.settings_follow_text(window, cx);
-                if switch == Switch::Vim {
-                    self.restart_vim(window, cx);
+                match switch {
+                    Switch::Vim => self.restart_vim(window, cx),
+                    Switch::WelcomeScreen => self.show_recent(cx),
+                    _ => {}
                 }
             }
             WindowCommand::ChoosePalette(id) => {
@@ -1279,6 +1313,7 @@ impl Render for MainWindow {
             Question::Details(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Palette(palette) => palette.clone().into_any_element(),
             Question::Styles(styles) => shaded(styles.clone()).into_any_element(),
+            Question::Preferences(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Size(picker) => picker.clone().into_any_element(),
             Question::Label(label) => label.clone().into_any_element(),
         });

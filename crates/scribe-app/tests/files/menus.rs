@@ -35,7 +35,7 @@ impl Shelf {
         self.cx.run_until_parked();
     }
 
-    fn is_turned_on(&mut self, switch: Switch) -> bool {
+    pub fn is_turned_on(&mut self, switch: Switch) -> bool {
         self.cx.read(|cx| {
             let settings = self.project.read(cx).settings();
             settings.unwrap().is_on(switch)

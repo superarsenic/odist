@@ -17,6 +17,7 @@ mod menus;
 mod older_project;
 mod page_setup;
 mod paste_bar;
+mod preferences;
 mod quiet;
 mod settings_panel;
 mod shelf;

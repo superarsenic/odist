@@ -1,8 +1,11 @@
 use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, Theme};
 use gpui::{
     App, Div, ElementId, FocusHandle, InteractiveElement, ParentElement, Role, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, div, px,
+    Stateful, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px,
 };
+use gpui_component::{Icon, IconName, Sizable};
+
+const TICK_MARK: f32 = 16.0;
 
 pub fn button(
     id: impl Into<ElementId>,
@@ -35,4 +38,24 @@ pub fn button(
         .active(|style| style.bg(theme.pressed))
         .focus(|style| style.border_color(theme.accent))
         .child(label)
+}
+
+pub fn tick_mark(is_on: bool, cx: &App) -> Div {
+    let theme = Theme::of(cx);
+    div()
+        .flex_none()
+        .size(px(TICK_MARK))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(4.0))
+        .border_1()
+        .border_color(if is_on { theme.accent } else { theme.muted })
+        .when(is_on, |mark| {
+            mark.bg(theme.accent).child(
+                Icon::new(IconName::Check)
+                    .xsmall()
+                    .text_color(theme.accent_text),
+            )
+        })
 }

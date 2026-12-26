@@ -7,7 +7,11 @@ use scribe_core::{CellPlace, CellSide, ShownParts};
 impl Shelf {
     pub fn press_and_release_enter(&mut self) {
         self.strike("enter");
-        let keystroke = Keystroke::parse("enter").unwrap();
+        self.release("enter");
+    }
+
+    pub fn release(&mut self, key: &'static str) {
+        let keystroke = Keystroke::parse(key).unwrap();
         self.cx.simulate_event(KeyUpEvent { keystroke });
         self.cx.run_until_parked();
     }

@@ -22,6 +22,7 @@ mod page_form;
 mod palette;
 mod palette_entries;
 mod paragraph_fields;
+mod preferences_dialog;
 mod quiet;
 mod search;
 mod settings_panel;

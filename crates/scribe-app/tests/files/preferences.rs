@@ -1,0 +1,183 @@
+use crate::menus::{finish, in_a_chapter};
+use crate::shelf::{Shelf, TestFolder};
+use gpui::{TestAppContext, px, size};
+use scribe_app::editor::Aids;
+use scribe_app::theme::{PALETTES, Theme};
+use scribe_core::edit::ChapterDetails;
+use scribe_workspace::{LightOrDark, Switch};
+
+const OPEN: &str = "ctrl-alt-,";
+const DIALOG: &str = "preferences-dialog";
+
+impl Shelf {
+    fn light_or_dark(&mut self) -> LightOrDark {
+        self.cx
+            .read(|cx| self.project.read(cx).settings().unwrap().light_or_dark())
+    }
+
+    fn author_in_settings(&mut self) -> String {
+        self.cx.read(|cx| self.project.read(cx).author_name())
+    }
+}
+
+fn with_preferences(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
+    let mut shelf = in_a_chapter(folder, cx);
+    shelf.cx.simulate_resize(size(px(1300.0), px(850.0)));
+    shelf.strike(OPEN);
+    assert!(shelf.has(DIALOG));
+    shelf
+}
+
+#[gpui::test]
+fn settings_change_at_once_by_keyboard_and_mouse(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_preferences(&folder, cx);
+    shelf.strike("down");
+    assert!(shelf.has("preferences-title-Editing"));
+    assert!(shelf.is_turned_on(Switch::LineNumbers));
+    shelf.strike("tab");
+    shelf.cx.simulate_keystrokes("space");
+    shelf.release("space");
+    assert!(!shelf.is_turned_on(Switch::LineNumbers));
+    assert!(!shelf.cx.read(Aids::of).shows_numbers);
+    let had_bars = shelf.is_turned_on(Switch::ParagraphBars);
+    shelf.point_and_click("preference-Paragraph bars");
+    assert_eq!(shelf.is_turned_on(Switch::ParagraphBars), had_bars);
+
+    shelf.point_and_click("preferences-Appearance");
+    shelf.point_and_click("preference-Light");
+    assert_eq!(shelf.light_or_dark(), LightOrDark::Light);
+    assert!(!shelf.cx.read(Theme::of).is_dark);
+    shelf.strike("right");
+    assert_eq!(shelf.light_or_dark(), LightOrDark::Dark);
+    assert!(shelf.cx.read(Theme::of).is_dark);
+    shelf.strike("left left left");
+    assert_eq!(shelf.light_or_dark(), LightOrDark::System);
+
+    assert!(shelf.has("Saved"));
+    shelf.point_and_click("preference-Status bar");
+    assert!(!shelf.is_turned_on(Switch::StatusBar));
+    assert!(!shelf.has("Saved"));
+    shelf.strike("escape");
+    assert!(!shelf.has(DIALOG));
+    assert!(shelf.is_text_focused());
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_colour_scheme_is_chosen_from_a_list_and_kept(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_preferences(&folder, cx);
+    shelf.point_and_click("preference-Dark");
+    shelf.strike("shift-tab down down enter");
+    let nord = PALETTES.iter().find(|known| known.id == "nord").unwrap();
+    assert_eq!(shelf.cx.read(Theme::of), Theme::new(nord, true, false));
+    assert!(shelf.has(DIALOG));
+    shelf.strike("escape");
+    finish(&mut shelf);
+    let mut again = Shelf::in_main_window(&folder, cx);
+    again.open_book(&folder);
+    assert_eq!(again.cx.read(Theme::of), Theme::new(nord, true, false));
+    finish(&mut again);
+}
+
+#[gpui::test]
+fn the_keys_of_vim_are_turned_on_without_leaving_the_window(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_preferences(&folder, cx);
+    shelf.point_and_click("preferences-Vim");
+    let had_hints = shelf.is_turned_on(Switch::VimKeyHints);
+    shelf.point_and_click("preference-Key hints");
+    assert_eq!(shelf.is_turned_on(Switch::VimKeyHints), had_hints);
+    shelf.point_and_click("preference-Use Vim's keys");
+    assert!(shelf.is_turned_on(Switch::Vim) && shelf.has(DIALOG));
+    shelf.point_and_click("preference-Key hints");
+    assert_ne!(shelf.is_turned_on(Switch::VimKeyHints), had_hints);
+    shelf.strike("escape");
+    assert!(shelf.has("NORMAL"));
+    shelf.strike("space ,");
+    assert!(shelf.has(DIALOG));
+    shelf.strike("escape");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn distraction_free_mode_starts_and_ends_from_its_page(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_preferences(&folder, cx);
+    shelf.point_and_click("preferences-Distraction-free");
+    shelf.point_and_click("preference-Typewriter scrolling");
+    shelf.point_and_click("preference-Dim the other paragraphs");
+    assert!(!shelf.cx.read(Aids::of).dims_others);
+    shelf.point_and_click("Start distraction-free mode");
+    assert!(!shelf.has(DIALOG) && !shelf.has("commands"));
+    let aids = shelf.cx.read(Aids::of);
+    assert!(aids.dims_others && aids.keeps_line_in_middle);
+    assert!(shelf.is_text_focused());
+    shelf.strike(OPEN);
+    shelf.point_and_click("preferences-Distraction-free");
+    shelf.point_and_click("Leave distraction-free mode");
+    assert!(shelf.has("commands"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_author_is_written_into_new_chapters_only(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_preferences(&folder, cx);
+    let author = |shelf: &mut Shelf| {
+        shelf.view(|view, _, _| ChapterDetails::of(view.page().document()).author)
+    };
+    shelf.point_and_click("preferences-Author");
+    shelf.point_and_click("author-name");
+    shelf.cx.simulate_input("Ann Lee");
+    shelf.strike("escape");
+    assert!(!shelf.has(DIALOG));
+    assert_eq!(shelf.author_in_settings(), "Ann Lee");
+    assert_eq!(author(&mut shelf), "");
+    shelf.strike("ctrl-n");
+    shelf.wait_for("the new chapter is open", |shelf| {
+        author(shelf) == "Ann Lee"
+    });
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn every_option_takes_one_line(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_preferences(&folder, cx);
+    shelf.point_and_click("preferences-Editing");
+    let height = shelf.area("preference-Line numbers").unwrap().size.height;
+    for option in [
+        "preference-Paragraph bars",
+        "preference-Guides in tables without borders",
+        "preference-Show table settings while the cursor is in a table",
+        "preference-Follow the cursor",
+        "preference-Keep the original look",
+    ] {
+        assert_eq!(shelf.area(option).unwrap().size.height, height, "{option}");
+    }
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn preferences_open_over_the_welcome_screen_and_change_it(cx: &mut TestAppContext) {
+    const AT_START: &str = "Show this when scribe starts";
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1300.0), px(850.0)));
+    shelf.strike("ctrl-shift-p");
+    shelf.cx.simulate_input("Welcome screen");
+    shelf.strike("enter");
+    assert!(shelf.has(AT_START));
+    let was_on = shelf.is_turned_on(Switch::WelcomeScreen);
+    shelf.strike(OPEN);
+    shelf.point_and_click("preferences-Start");
+    shelf.point_and_click("preference-Show the welcome screen");
+    assert_ne!(shelf.is_turned_on(Switch::WelcomeScreen), was_on);
+    shelf.point_and_click("Done");
+    assert!(!shelf.has(DIALOG) && shelf.has(AT_START));
+    shelf.point_and_click(AT_START);
+    assert_eq!(shelf.is_turned_on(Switch::WelcomeScreen), was_on);
+    finish(&mut shelf);
+}

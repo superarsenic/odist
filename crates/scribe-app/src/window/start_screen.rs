@@ -1,15 +1,14 @@
-use super::button::button;
+use super::button::{button, tick_mark};
 use super::dialogs::{error_text, field};
 use crate::files::title;
 use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role, SharedString,
-    StatefulInteractiveElement, Styled, Subscription, Toggled, Window, actions, div,
-    prelude::FluentBuilder, px, transparent_black,
+    StatefulInteractiveElement, Styled, Subscription, Toggled, Window, actions, div, px,
+    transparent_black,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
-use gpui_component::{Icon, IconName, Sizable};
 use std::path::{Path, PathBuf};
 
 actions!(start_screen, [Next, Previous, Dismiss]);
@@ -209,21 +208,6 @@ impl StartScreen {
     fn choice_at_start(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let theme = Theme::of(cx);
         let is_on = self.is_shown_at_start;
-        let mark = div()
-            .size(px(16.0))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(4.0))
-            .border_1()
-            .border_color(if is_on { theme.accent } else { theme.muted })
-            .when(is_on, |mark| {
-                mark.bg(theme.accent).child(
-                    Icon::new(IconName::Check)
-                        .xsmall()
-                        .text_color(theme.accent_text),
-                )
-            });
         div().flex().child(
             div()
                 .id("at-start")
@@ -241,7 +225,7 @@ impl StartScreen {
                 .border_color(transparent_black())
                 .hover(|style| style.bg(theme.hover))
                 .focus(|style| style.border_color(theme.accent))
-                .child(mark)
+                .child(tick_mark(is_on, cx))
                 .child(AT_START)
                 .on_click(cx.listener(move |screen, _, _, cx| {
                     screen.is_shown_at_start = !is_on;

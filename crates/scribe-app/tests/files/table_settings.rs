@@ -68,7 +68,7 @@ impl Shelf {
         shown.map_or("", |(_, tab)| tab)
     }
 
-    fn is_text_focused(&mut self) -> bool {
+    pub fn is_text_focused(&mut self) -> bool {
         let before = self.written();
         self.strike("q");
         let is_written = self.written() != before;
