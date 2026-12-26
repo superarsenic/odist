@@ -9,13 +9,25 @@ use scribe_core::{
 };
 use scribe_text::WordOrder;
 
-const NEW_TABLE_ROWS: usize = 3;
-const NEW_TABLE_COLUMNS: usize = 3;
 const WHOLE_WIDTH: f64 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TableSize {
+    pub rows: usize,
+    pub columns: usize,
+}
+
+impl TableSize {
+    pub const OF_A_NEW_TABLE: Self = Self {
+        rows: 3,
+        columns: 3,
+    };
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TableCommand {
-    Insert,
+    Insert(TableSize),
+    Divide(TableSize),
     PasteNested,
     FromText,
     ToText,
@@ -54,7 +66,7 @@ pub enum TableCommand {
 }
 
 const COMMANDS: [(&str, TableCommand); 54] = [
-    ("insert", TableCommand::Insert),
+    ("insert", TableCommand::Insert(TableSize::OF_A_NEW_TABLE)),
     ("pasteNested", TableCommand::PasteNested),
     ("fromText", TableCommand::FromText),
     ("toText", TableCommand::ToText),
@@ -187,8 +199,11 @@ impl Page {
                 self.select(document.extend_in_table(selection, extent));
                 return Ok(());
             }
-            TableCommand::Insert => {
-                edit::insert_table(document, selection, NEW_TABLE_ROWS, NEW_TABLE_COLUMNS)
+            TableCommand::Insert(TableSize { rows, columns }) => {
+                edit::insert_table(document, selection, rows, columns)
+            }
+            TableCommand::Divide(TableSize { rows, columns }) => {
+                edit::divide_cell(document, selection, rows, columns)
             }
             TableCommand::FromText => edit::text_to_table(document, selection),
             TableCommand::ToText => edit::table_to_text(document, selection),

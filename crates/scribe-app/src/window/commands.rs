@@ -1,4 +1,5 @@
 use super::search::SearchCommand;
+use super::size_picker::SizeFor;
 use scribe_commands::Contents;
 use scribe_workspace::Switch;
 
@@ -36,6 +37,7 @@ pub enum WindowCommand {
     SwitchOutline,
     GoToOutline,
     EditStyles,
+    AskForSize(SizeFor),
     UpdateStyle,
     ResetStyle,
     SwitchPageless,
@@ -50,7 +52,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 78] = [
+const COMMANDS: [(&str, WindowCommand); 80] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -140,6 +142,14 @@ const COMMANDS: [(&str, WindowCommand); 78] = [
     (
         "editor.find.close",
         WindowCommand::Search(SearchCommand::Close),
+    ),
+    (
+        "editor.table.insertSized",
+        WindowCommand::AskForSize(SizeFor::NewTable),
+    ),
+    (
+        "editor.table.divide",
+        WindowCommand::AskForSize(SizeFor::DividedCell),
     ),
     ("editor.vim.toggle", WindowCommand::Turn(Switch::Vim)),
     (

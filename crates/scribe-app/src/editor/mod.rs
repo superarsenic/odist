@@ -26,6 +26,6 @@ pub use page::{Page, Writing};
 pub use pictures::PictureWanted;
 pub use preview::StylePreview;
 pub use sight::{Covered, Zoom};
-pub use tables::TableCommand;
+pub use tables::{TableCommand, TableSize};
 pub(crate) use view::palette;
 pub use view::{EditorView, TypedOver, ZoomStep};

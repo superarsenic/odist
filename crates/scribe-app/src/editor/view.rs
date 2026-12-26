@@ -644,7 +644,7 @@ impl EditorView {
         }
     }
 
-    fn run_command_of_text(
+    pub(crate) fn run_command_of_text(
         &mut self,
         command: EditorCommand,
         window: &mut Window,

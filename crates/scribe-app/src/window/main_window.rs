@@ -9,6 +9,7 @@ use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offe
 use super::search::Search;
 use super::settings_panel::SettingsPanel;
 use super::sidebar::Sidebar;
+use super::size_picker::{SizeEvent, SizeFor, SizePicker};
 use super::start_screen::{StartEvent, StartScreen};
 use super::status::status_bar;
 use super::styles_dialog::{StylesClosed, StylesDialog};
@@ -16,7 +17,9 @@ use super::toolbar::Toolbar;
 use super::vim::Vim;
 use super::word_count::WordCount;
 use crate::commands::Run;
-use crate::editor::{Aids, EditorCommand, EditorView, Notice, TypedOver, Zoom, ZoomStep};
+use crate::editor::{
+    Aids, EditorCommand, EditorView, Notice, TableCommand, TypedOver, Zoom, ZoomStep,
+};
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
@@ -49,6 +52,7 @@ enum Question {
     Name(Entity<NameDialog>),
     Palette(Entity<Palette>),
     Styles(Entity<StylesDialog>),
+    Size(Entity<SizePicker>),
 }
 
 struct Dialog {
@@ -63,6 +67,7 @@ impl Dialog {
             Question::Name(dialog) => dialog.focus_handle(cx),
             Question::Palette(palette) => palette.focus_handle(cx),
             Question::Styles(styles) => styles.focus_handle(cx),
+            Question::Size(picker) => picker.focus_handle(cx),
         }
     }
 }
@@ -515,6 +520,31 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
+    fn ask_for_size(&mut self, purpose: SizeFor, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dialog.is_some() {
+            return;
+        }
+        let picker = cx.new(|cx| SizePicker::new(purpose, cx));
+        let answer = cx.subscribe_in(&picker, window, |main, _, event, window, cx| {
+            main.close_dialog(window, cx);
+            let (SizeEvent::Chosen(purpose, size), Some(view)) = (event, main.view(cx)) else {
+                return;
+            };
+            let command = match purpose {
+                SizeFor::NewTable => TableCommand::Insert(*size),
+                SizeFor::DividedCell => TableCommand::Divide(*size),
+            };
+            view.update(cx, |view, cx| {
+                view.run_command_of_text(EditorCommand::Table(command), window, cx);
+            });
+        });
+        self.dialog = Some(Dialog {
+            question: Question::Size(picker),
+            _answer: answer,
+        });
+        self.settle_focus(window, cx);
+    }
+
     pub(super) fn follow_choice(
         &mut self,
         choice: Choice,
@@ -667,6 +697,7 @@ impl MainWindow {
                 cx.notify();
             }
             WindowCommand::EditStyles => self.show_styles(window, cx),
+            WindowCommand::AskForSize(purpose) => self.ask_for_size(purpose, window, cx),
             WindowCommand::SwitchChapters => self.switch_chapters(window, cx),
             WindowCommand::SwitchOutline => self.switch_outline(window, cx),
             WindowCommand::GoToOutline => self.go_to_outline(window, cx),
@@ -719,6 +750,10 @@ impl MainWindow {
             (WindowCommand::Chapter(number), _) => number < chapters,
             (WindowCommand::OpenMenus, _) => self.is_shown(Switch::MenuBar, cx),
             (WindowCommand::SwitchMoreTools, _) => self.tools.has_hidden_tools(),
+            (WindowCommand::AskForSize(_), _) => {
+                let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
+                view.is_some_and(|view| view.read(cx).page().meets(needs))
+            }
             (WindowCommand::EditStyles, _) => project.can_change_look() && !self.is_start_shown(cx),
             (WindowCommand::UpdateStyle, _) => {
                 project.can_change_look() && project.current().is_some()
@@ -1042,6 +1077,7 @@ impl Render for MainWindow {
             Question::Name(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Palette(palette) => palette.clone().into_any_element(),
             Question::Styles(styles) => shaded(styles.clone()).into_any_element(),
+            Question::Size(picker) => picker.clone().into_any_element(),
         });
         let side_width = self.side_width(window);
         let messages = div()

@@ -17,6 +17,7 @@ mod paragraph_fields;
 mod search;
 mod settings_panel;
 mod sidebar;
+mod size_picker;
 mod start_screen;
 mod status;
 mod style_form;
@@ -57,6 +58,7 @@ pub fn bind_keys(cx: &mut App) -> Result<()> {
     find_bar::bind_keys(cx)?;
     palette::bind_keys(cx);
     settings_panel::bind_keys(cx);
+    size_picker::bind_keys(cx);
     start_screen::bind_keys(cx);
     Ok(())
 }
