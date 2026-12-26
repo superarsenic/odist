@@ -454,6 +454,7 @@ impl DocumentLayout {
         }
         for id in self.blocks.stale_pictures_with_captions() {
             self.lay_out(id, usize::MAX);
+            changed = true;
         }
         if changed {
             self.show();

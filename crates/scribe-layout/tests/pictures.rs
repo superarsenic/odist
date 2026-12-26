@@ -543,6 +543,25 @@ fn a_finished_layout_is_the_same_whether_the_picture_or_the_caption_came_first()
 
 const OBJECT: &str = "\u{FFFC}";
 
+#[test]
+fn a_picture_out_of_view_that_gets_a_caption_leaves_no_empty_page() {
+    let lines = "a line\u{2028}".repeat(90);
+    let nodes = vec![plain(&lines), picture((300, 3_000)), plain("below")];
+    let mut layout = finished(nodes, pages());
+    let below = Selection::at(at(layout.document(), 2, 0));
+    let words = "a caption of several words ".repeat(20);
+    let written = edit::insert_text(layout.document(), below, &words);
+    apply(&mut layout, &written);
+    let captioned = edit::set_style(layout.document(), below, StyleRef::Caption);
+    apply(&mut layout, &captioned);
+    layout.take_finished();
+    assert!(layout.is_finished());
+    let mut fresh = lay_out_on(layout.document(), pages());
+    finish(&mut fresh);
+    assert_eq!(layout.page_count(), fresh.page_count());
+    assert!((layout.content_height() - fresh.content_height()).abs() < 0.01);
+}
+
 fn with_a_picture_in_the_text(mark: Marks) -> Node {
     let parts = [
         ("take ", Marks::default()),
