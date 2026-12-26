@@ -9,6 +9,7 @@ const DARK_PAGE_LUMINANCE: f32 = 0.2;
 const HIGHLIGHT_ON_DARK_PAGES: f32 = 0.32;
 const BOX_FILL_STRENGTH: f32 = 0.13;
 const CELL_SHADING_STRENGTH: f32 = 0.25;
+const LINE_STRENGTH: f32 = 0.5;
 const LIGHTENING_STEPS: u8 = 20;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -33,6 +34,10 @@ impl Backdrop {
             text: self.text,
             highlight: None,
         }
+    }
+
+    pub(crate) fn line(&self) -> Color {
+        blended(self.color, self.text, LINE_STRENGTH)
     }
 }
 

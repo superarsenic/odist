@@ -36,6 +36,7 @@ pub enum EditorCommand {
     Columns(Option<u8>),
     GoToColumn(i32),
     Break(ParagraphBreak),
+    HorizontalLine,
     RemoveBreaks,
     Box(BoxCommand),
     Image(ImageCommand),
@@ -75,7 +76,7 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 61] = [
+const EDITS: [(&str, EditorCommand); 62] = [
     (
         "editor.character.apply.emphasis",
         EditorCommand::CharacterStyle(Some(CharacterStyleRef::Emphasis)),
@@ -103,6 +104,10 @@ const EDITS: [(&str, EditorCommand); 61] = [
     (
         "editor.break.continuous",
         EditorCommand::Break(ParagraphBreak::Section),
+    ),
+    (
+        "editor.horizontalLine.insert",
+        EditorCommand::HorizontalLine,
     ),
     ("editor.break.remove", EditorCommand::RemoveBreaks),
     ("editor.delete.backward", EditorCommand::DeleteBackward),

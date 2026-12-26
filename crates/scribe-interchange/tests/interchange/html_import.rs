@@ -37,7 +37,10 @@ fn blocks(document: &Document) -> Vec<&Node> {
 }
 
 fn text(node: &Node) -> &str {
-    node.text().unwrap().as_str()
+    match node.kind {
+        NodeKind::HorizontalLine => "<line>",
+        _ => node.text().unwrap().as_str(),
+    }
 }
 
 fn texts(document: &Document) -> Vec<&str> {
@@ -493,12 +496,36 @@ fn empty_and_broken_lines_are_kept() {
         "three",
         "four",
         "five",
-        "* * *",
+        "<line>",
         "six",
     ];
     assert_eq!(texts(&document), expected);
     let kept = read("<div style='white-space:pre-wrap'>\n<p>a  b\nc </p>\n<p>d</p>\n</div>");
     assert_eq!(texts(&kept), [format!("a  b{LINE_BREAK}c ").as_str(), "d"]);
+}
+
+#[test]
+fn a_line_comes_back_with_its_page_break_and_its_quote() {
+    let page = ParagraphBreak::Page.name();
+    let broken = Node::horizontal_line();
+    let broken = Node {
+        attributes: broken.attributes.with(attribute::BREAK, Some(page.into())),
+        ..broken
+    };
+    let written = build(vec![
+        paragraph("one"),
+        broken,
+        paragraph("two").styled(StyleRef::Quote),
+        Node::horizontal_line().styled(StyleRef::Quote),
+    ]);
+    let read = again(&written);
+    let looks = |document: &Document| -> Vec<_> {
+        let blocks = blocks(document).into_iter();
+        blocks
+            .map(|node| (text(node).to_owned(), node.style, node.own_break()))
+            .collect()
+    };
+    assert_eq!(looks(&read), looks(&written));
 }
 
 #[test]

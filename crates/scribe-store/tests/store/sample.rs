@@ -105,6 +105,7 @@ pub fn rich() -> Document {
         portrait.inside(statblock.id),
         statblock,
         image,
+        Node::horizontal_line(),
         Node::paragraph(Text::default()),
     ];
     let parts = DocumentParts {

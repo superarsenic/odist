@@ -403,8 +403,8 @@ fn remove_emptied(builder: &mut Builder, target: &Node, first: Option<&std::sync
     let follows_a_block = place
         .and_then(|place| builder.document().node(place.after?))
         .is_some_and(|node| !node.is_container());
-    let starts_with_an_image = first.is_some_and(|node| node.kind == NodeKind::Image);
-    if target.kind != NodeKind::Paragraph || !(follows_a_block || starts_with_an_image) {
+    let starts_without_content = first.is_some_and(|node| node.kind.has_no_content());
+    if target.kind != NodeKind::Paragraph || !(follows_a_block || starts_without_content) {
         return;
     }
     let siblings = builder.document().siblings(target.parent);

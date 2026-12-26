@@ -5,7 +5,6 @@ use super::html::{HtmlPart, Tag, code_marks, parts_of};
 use super::notes::{DefinedNote, placed};
 use super::paragraph::{OpenParagraph, is_blank, pictures_alone, trimmed};
 use crate::link::external;
-use crate::scene_break::SCENE_BREAK;
 use crate::{ImagePath, ImportError, Picture};
 use pulldown_cmark::{
     Alignment as ColumnAlignment, BlockQuoteKind, CodeBlockKind, Event, LinkType, Options, Parser,
@@ -166,7 +165,7 @@ impl<'a> Reader<'a> {
             Event::Code(code) => self.append_marked(&code, code_marks()),
             Event::SoftBreak => self.append(" "),
             Event::HardBreak => self.append(&LINE_BREAK.to_string()),
-            Event::Rule => self.add_scene_break(),
+            Event::Rule => self.add_line(),
             Event::TaskListMarker(is_checked) => self.turn_item_into_task(is_checked),
             Event::FootnoteReference(label) => self.refer_to_note(&label),
             Event::Html(_) | Event::InlineHtml(_) => {}
@@ -553,16 +552,14 @@ impl<'a> Reader<'a> {
         self.missing_images.push(image.address);
     }
 
-    fn add_scene_break(&mut self) {
+    fn add_line(&mut self) {
         self.close_paragraph();
-        self.open(StyleRef::Body);
-        self.append(SCENE_BREAK);
-        if let Some(paragraph) = &mut self.paragraph {
-            let centered = Alignment::Center.to_attribute();
-            let attributes = &paragraph.node.attributes;
-            paragraph.node.attributes = attributes.with(attribute::ALIGNMENT, centered);
-        }
-        self.close_paragraph();
+        self.last_items.remove(&self.around.parent);
+        let line = Node::horizontal_line().inside(self.around.parent);
+        self.add(match self.paragraph_style() {
+            style @ (StyleRef::Quote | StyleRef::Footnote) => line.styled(style),
+            _ => line,
+        });
     }
 
     fn leave_code_block(&mut self, depth: usize) {

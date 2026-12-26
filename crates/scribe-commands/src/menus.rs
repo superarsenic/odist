@@ -209,6 +209,7 @@ pub const MENUS: &[Menu] = &[
             entry("editor.image.insert"),
             entry("editor.image.insertInText"),
             submenu("Selected image", IMAGE),
+            entry("editor.horizontalLine.insert"),
             Separator,
             entry("editor.callout.choose"),
             submenu(

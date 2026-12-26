@@ -6,7 +6,6 @@ use super::style::{BoxStyle, ElementStyle, TextStyle};
 use super::tree::{Content, Element, Tree};
 use crate::ImportError;
 use crate::budget::Budget;
-use crate::scene_break::scene_break;
 use scribe_core::style::{LineSpacing, LineSpacingRule, MAX_PARAGRAPH_SPACE};
 use scribe_core::{
     Alignment, CellSide, Document, DocumentParts, Id, ListItem, ListKind, MAX_INDENT, Marks, Node,
@@ -243,8 +242,10 @@ impl<'a> Reader<'a> {
             }
             "hr" => {
                 self.close_line(true);
+                self.around.starts_page |= style.shape.starts_page;
                 if !self.is_before_notes(index) {
-                    self.add(scene_break());
+                    let style = self.around.block.style;
+                    self.add(horizontal_line(style));
                 }
             }
             "table" => {
@@ -389,6 +390,14 @@ impl<'a> Reader<'a> {
             node.attributes = node.attributes.with(attribute::BREAK, Some(page.into()));
         }
         self.nodes.push(node);
+    }
+}
+
+fn horizontal_line(around: StyleRef) -> Node {
+    let line = Node::horizontal_line();
+    match around {
+        StyleRef::Quote | StyleRef::Footnote => line.styled(around),
+        _ => line,
     }
 }
 

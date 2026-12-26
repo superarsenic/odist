@@ -33,6 +33,8 @@ pub fn delete_backward(
     let previous = document.previous_block(node.id);
     if previous.is_some() && starts_with_a_break(document, node.id) {
         set_break(&mut builder, node.id, None);
+    } else if node.kind == NodeKind::HorizontalLine {
+        return remove_block(builder, node.id);
     } else if node.list().is_some() {
         builder.set_attribute(node.id, attribute::LIST, None);
     } else if node.style != plain_style(document, node) {
@@ -40,7 +42,7 @@ pub fn delete_backward(
     } else if let Some(callout) = callout_started_by(document, node) {
         unwrap_callout(&mut builder, callout);
     } else if node.kind == NodeKind::Image {
-        return remove_image(builder, node.id);
+        return remove_block(builder, node.id);
     } else if let Some(previous) = previous {
         return join_with_previous(document, builder, previous, node);
     }
@@ -64,13 +66,13 @@ pub fn delete_forward(
         builder.delete_range(caret, Position::new(node.id, end));
         return builder.finish(UndoGrouping::ForwardDelete, caret);
     }
-    if node.kind == NodeKind::Image {
-        return remove_image(builder, node.id);
+    if node.kind.has_no_content() {
+        return remove_block(builder, node.id);
     }
     if let Some(next) = document.next_block(node.id) {
         if starts_with_a_break(document, next.id) {
             set_break(&mut builder, next.id, None);
-        } else if next.kind == NodeKind::Image && next.parent == node.parent {
+        } else if next.kind.has_no_content() && next.parent == node.parent {
             builder.remove_node(next.id);
         } else if may_join(node, next) || continues_from_callout(document, node, next) {
             builder.merge(node.id, next);
@@ -85,7 +87,7 @@ fn join_with_previous(
     previous: &Node,
     node: &Node,
 ) -> Transaction {
-    if previous.kind == NodeKind::Image && previous.parent == node.parent {
+    if previous.kind.has_no_content() && previous.parent == node.parent {
         builder.remove_node(previous.id);
         return builder.finish_keeping_selection();
     }
@@ -112,10 +114,10 @@ fn is_removable_after(document: &Document, previous: &Node, node: &Node) -> bool
     node.text_length() == 0 && shares_the_holder && has_a_sibling_beside
 }
 
-fn remove_image(mut builder: Builder, image: Id) -> Transaction {
-    let kept = break_before(builder.document(), image);
-    let previous = builder.document().previous_block(image).map(|node| node.id);
-    builder.clear(image);
+fn remove_block(mut builder: Builder, block: Id) -> Transaction {
+    let kept = break_before(builder.document(), block);
+    let previous = builder.document().previous_block(block).map(|node| node.id);
+    builder.clear(block);
     let document = builder.document();
     let replacement = match previous {
         Some(previous) => document.next_block(previous),

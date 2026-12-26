@@ -108,6 +108,8 @@ pub fn pictures() -> Assets {
 fn plain_text_has_one_line_per_paragraph_and_line_break() {
     let document = build(vec![paragraph("One\u{2028}more"), paragraph("Two")]);
     assert_eq!(to_plain_text(&document), "One\nmore\nTwo\n");
+    let ruled = build(vec![paragraph("One"), Node::horizontal_line()]);
+    assert_eq!(to_plain_text(&ruled), "One\n---\n");
 }
 
 #[test]

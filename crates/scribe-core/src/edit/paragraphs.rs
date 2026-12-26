@@ -1,5 +1,6 @@
 use super::builder::Builder;
 use super::callout::{callout_ended_by, leave_callout};
+use super::lines::{draw_typed_line, is_typed_line};
 use crate::{
     Document, ListItem, NodeKind, Selection, StyleRef, Transaction, UndoGrouping, attribute,
 };
@@ -30,10 +31,14 @@ pub fn break_paragraph(
     selection: Selection,
     is_followed_by_body: &dyn Fn(StyleRef) -> bool,
 ) -> Transaction {
-    let empty_paragraph = document
+    let node = document
         .node(selection.caret.node)
-        .filter(|_| selection.is_empty() && document.holds_selection(selection))
-        .filter(|node| node.kind == NodeKind::Paragraph && node.text_length() == 0);
+        .filter(|_| selection.is_empty() && document.holds_selection(selection));
+    if let Some(typed) = node.filter(|node| is_typed_line(document, node, selection.caret)) {
+        return draw_typed_line(document, selection, typed, is_followed_by_body);
+    }
+    let empty_paragraph =
+        node.filter(|node| node.kind == NodeKind::Paragraph && node.text_length() == 0);
     let Some(node) = empty_paragraph else {
         return split_paragraph(document, selection, is_followed_by_body);
     };

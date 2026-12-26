@@ -129,6 +129,7 @@ fn pictures_are_read_by_their_descriptions(cx: &mut TestAppContext) {
     let nodes = vec![
         Node::paragraph(text),
         BlockPicture::new(described("The old mill")).to_node(),
+        Node::horizontal_line(),
         Node::paragraph(Text::plain("end")),
     ];
     let tree = Desk::of_nodes(nodes, cx).tree();
@@ -143,7 +144,10 @@ fn pictures_are_read_by_their_descriptions(cx: &mut TestAppContext) {
                 .to_owned()
         })
         .collect();
-    assert_eq!(read.concat(), "take a sword now\nThe old mill\nend");
+    assert_eq!(
+        read.concat(),
+        "take a sword now\nThe old mill\nHorizontal line\nend"
+    );
 }
 
 #[gpui::test]

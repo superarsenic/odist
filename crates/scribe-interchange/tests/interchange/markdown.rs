@@ -263,11 +263,11 @@ fn copies_of_a_note_are_bounded() {
 }
 
 #[test]
-fn code_blocks_keep_their_lines_and_rules_become_stars() {
+fn code_blocks_keep_their_lines_and_rules_become_lines() {
     let document = read("```cpp\nint a;\n\n    b;\n```\n\n---\n\nnext\n");
-    assert_eq!(texts(&document), ["int a;//    b;", "* * *", "next"]);
+    assert_eq!(texts(&document), ["int a;//    b;", "", "next"]);
     assert_eq!(block(&document, 0).text().unwrap().runs()[0].marks, code());
-    assert_eq!(block(&document, 1).alignment(), Alignment::Center);
+    assert_eq!(block(&document, 1).kind, NodeKind::HorizontalLine);
 }
 
 #[test]
@@ -300,10 +300,33 @@ fn html_leaves_its_text_and_no_tags() {
 fn front_matter_is_left_out_but_a_leading_rule_is_kept() {
     let book = "---\ntitle: Book\ntags: [a, b]\n---\n# One\n";
     assert_eq!(texts(&read(book)), ["One"]);
+    let ruled = read("---\n\nfirst\n\n---\n");
+    assert_eq!(texts(&ruled), ["", "first", ""]);
+    let is_line = |index| block(&ruled, index).kind == NodeKind::HorizontalLine;
+    assert_eq!([0, 1, 2].map(is_line), [true, false, true]);
+}
+
+#[test]
+fn lines_come_back_from_markdown_and_stay_in_their_quotes() {
+    let quoted = |node: Node| node.styled(StyleRef::Quote);
+    let written = build(vec![
+        paragraph("one"),
+        Node::horizontal_line(),
+        quoted(paragraph("two")),
+        quoted(Node::horizontal_line()),
+        quoted(paragraph("three")),
+        Node::horizontal_line(),
+    ]);
+    let markdown = exported(&written);
     assert_eq!(
-        texts(&read("---\n\nfirst\n\n---\n")),
-        ["* * *", "first", "* * *"]
+        markdown,
+        "one\n\n---\n\n> two\n>\n> ---\n>\n> three\n\n---\n"
     );
+    let looks = |document: &Document| -> Vec<(NodeKind, StyleRef)> {
+        let blocks = document.blocks();
+        blocks.map(|node| (node.kind.clone(), node.style)).collect()
+    };
+    assert_eq!(looks(&read(&markdown)), looks(&written));
 }
 
 #[test]

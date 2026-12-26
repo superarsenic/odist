@@ -6,7 +6,9 @@ use area::{Area, centre_of};
 use gpui::A11ySubtreeBuilder;
 use gpui::accesskit::{Node, NodeId, Rect, Role, TextDirection, TextPosition, TextSelection};
 use pieces::{Described, Piece, pieces_of};
-use scribe_core::{CharOffset, Id, Picture, Position, ResolvedStyles, Selection, StyleRef, Text};
+use scribe_core::{
+    CharOffset, Id, NodeKind, Picture, Position, ResolvedStyles, Selection, StyleRef, Text,
+};
 use scribe_layout::{WrittenParagraph, custom_block_label};
 use scribe_scene::{Point, Rectangle};
 use std::cmp::Ordering;
@@ -15,6 +17,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 use std::sync::Arc;
 
+const HORIZONTAL_LINE: &str = "Horizontal line";
 const PARAGRAPHS_AHEAD: usize = 150;
 const CHARACTERS_AHEAD_PER_FRAME: u32 = 3000;
 
@@ -367,6 +370,9 @@ fn read_paragraph(
 }
 
 fn description_of(node: &scribe_core::Node) -> Option<String> {
+    if node.kind == NodeKind::HorizontalLine {
+        return Some(HORIZONTAL_LINE.to_owned());
+    }
     let description = Picture::of_block(node)?.description;
     (!description.is_empty()).then_some(description)
 }

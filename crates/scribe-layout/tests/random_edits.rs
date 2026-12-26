@@ -45,6 +45,7 @@ enum Step {
 
 const PICTURES: [(u32, u32); 4] = [(400, 200), (1_500, 300), (300, 3_000), (20, 10)];
 const HALF_OF_A_HIGH_LINE: f32 = 100.0;
+const LINES_FROM: u8 = 113;
 const CUSTOM_BLOCKS_FROM: u8 = 110;
 const BREAKS: [Option<&str>; 4] = [None, Some("page"), Some("section"), Some("page-section")];
 const BOX_CHANGES: [(&str, [&str; 3]); 3] = [
@@ -421,7 +422,9 @@ fn picture_edit(document: &Document, block: u32, size: usize, width: u8) -> Tran
             to: (width > 10).then(|| width.into()),
         }]);
     }
-    let node = if width >= CUSTOM_BLOCKS_FROM {
+    let node = if width >= LINES_FROM {
+        Node::horizontal_line()
+    } else if width >= CUSTOM_BLOCKS_FROM {
         custom_block(size)
     } else {
         with(picture(PICTURES[size]), "width", width)

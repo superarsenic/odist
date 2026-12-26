@@ -14,6 +14,7 @@ mod flow;
 mod footnotes;
 mod frame;
 mod grid;
+mod horizontal_line;
 mod line_numbers;
 mod marginalia;
 mod markers;

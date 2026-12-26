@@ -9,6 +9,7 @@ mod encoding;
 mod formula;
 mod fragment;
 mod history;
+mod horizontal_line;
 mod links;
 mod list;
 mod matching;

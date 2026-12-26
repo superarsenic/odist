@@ -95,7 +95,8 @@ impl Placing {
         };
         let has_children = self.children.contains_key(&id);
         let is_container = match (&node.content, &node.kind) {
-            (Content::Text(_), _) | (_, NodeKind::Image) => false,
+            (Content::Text(_), _) => false,
+            (_, kind) if kind.has_no_content() => false,
             (_, NodeKind::Unknown(_)) => has_children,
             _ => true,
         };

@@ -6,8 +6,8 @@ use crate::turned::{TurnedText, Turning};
 use crate::units::layout_units;
 use scribe_core::style::{LineSpacingRule, ParagraphLook};
 use scribe_core::{
-    Alignment, CharOffset, ColorChoice, Id, InlineObject, Look, Marks, Node, ResolvedStyles,
-    StyleRef,
+    Alignment, CharOffset, ColorChoice, Id, InlineObject, Look, Marks, Node, NodeKind,
+    ResolvedStyles, StyleRef,
 };
 use scribe_scene::{Point, Rectangle};
 use scribe_text::{
@@ -174,6 +174,7 @@ pub struct WrittenParagraph {
     paints: Vec<PaintChoice>,
     objects: Vec<WrittenObject>,
     is_picture: bool,
+    is_line: bool,
     label: Option<Arc<ParagraphLayout>>,
 }
 
@@ -193,6 +194,9 @@ impl WrittenParagraph {
         let look = &*text_look(styles, styles.paragraph_of(node), &room.text);
         let column = Column::of(styles, look, node, room);
         let style = layout_style(look, &column);
+        if node.kind == NodeKind::HorizontalLine && insertion.is_none() {
+            return Self::of_line(typesetter, style, &column);
+        }
         if let Some(picture) = Picture::of(node) {
             return Self::of_picture(typesetter, picture, (look, style), (&column, room));
         }
@@ -221,6 +225,7 @@ impl WrittenParagraph {
                 paints: written.paints.clone(),
                 objects: written.objects.clone(),
                 is_picture: false,
+                is_line: false,
                 label: None,
             };
         }
@@ -269,6 +274,7 @@ impl WrittenParagraph {
             insertion,
             paints,
             is_picture: false,
+            is_line: false,
             label: None,
         }
     }
@@ -292,6 +298,7 @@ impl WrittenParagraph {
         Self {
             objects: vec![WrittenObject::on_its_own_line(picture, size, look, &layout)],
             is_picture: true,
+            is_line: false,
             left: column.start,
             layout: Arc::new(layout),
             marker: None,
@@ -299,6 +306,26 @@ impl WrittenParagraph {
             turned: None,
             insertion: None,
             paints: Vec::new(),
+            label: None,
+        }
+    }
+
+    fn of_line(typesetter: &mut Typesetter, style: LayoutStyle, column: &Column) -> Self {
+        let style = LayoutStyle {
+            first_line_indent: 0.0,
+            ..style
+        };
+        Self {
+            layout: Arc::new(typesetter.lay_out("", &style, &[], Some(column.width))),
+            left: column.start,
+            marker: None,
+            note_number: None,
+            turned: None,
+            insertion: None,
+            paints: Vec::new(),
+            objects: Vec::new(),
+            is_picture: false,
+            is_line: true,
             label: None,
         }
     }
@@ -331,12 +358,17 @@ impl WrittenParagraph {
             paints: Vec::new(),
             objects: Vec::new(),
             is_picture: false,
+            is_line: false,
             label: Some(Arc::new(label)),
         }
     }
 
     pub(crate) fn is_picture(&self) -> bool {
         self.is_picture
+    }
+
+    pub(crate) fn is_line(&self) -> bool {
+        self.is_line
     }
 
     pub(crate) fn label(&self) -> Option<&ParagraphLayout> {

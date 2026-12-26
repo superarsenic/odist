@@ -11,6 +11,7 @@ mod details;
 mod footnotes;
 mod formatting;
 mod fragment;
+mod lines;
 mod links;
 mod lists;
 mod matching;
@@ -49,6 +50,7 @@ pub use formatting::{
     text_columns_of, toggle_look,
 };
 pub use fragment::{copy_fragment, copy_table_part, paste_fragment, paste_nested};
+pub use lines::{horizontal_line_at, insert_horizontal_line};
 pub use links::{LinkedText, insert_linked_text, link_at, link_in, set_link};
 pub use lists::{
     can_change_list_level, change_list_level, is_list, remove_list, set_list_start,

@@ -201,3 +201,19 @@ fn pictures_of_a_chapter_reach_its_pdf_and_a_lost_one_says_so() {
     assert_eq!(pdf.operators(0).matches(" Do").count(), 2);
     assert_eq!(pdf.text(0), "This image is missing or damaged");
 }
+
+#[test]
+fn a_horizontal_line_is_drawn_on_its_page() {
+    let setup = PageSetup {
+        page_numbers: false,
+        ..PageSetup::default()
+    };
+    let shapes = |nodes: Vec<Node>| {
+        let pdf = read(document(nodes), &setup, Overlays::default());
+        pdf.operators(0).matches(" f ").count()
+    };
+    let words = |text: &str| Node::paragraph(Text::plain(text));
+    let without = shapes(vec![words("one"), words("two")]);
+    let with = shapes(vec![words("one"), Node::horizontal_line(), words("two")]);
+    assert_eq!(with, without + 1);
+}

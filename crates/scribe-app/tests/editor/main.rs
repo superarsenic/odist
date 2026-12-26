@@ -6,6 +6,7 @@ mod clipboard;
 mod desk;
 mod footnotes;
 mod formatting;
+mod horizontal_line;
 mod images;
 mod links;
 mod lists;

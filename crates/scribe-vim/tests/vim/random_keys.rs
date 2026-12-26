@@ -40,6 +40,7 @@ fn hosts() -> impl Strategy<Value = TestHost> {
             let picture = Node::new(NodeKind::Image, Content::Leaf);
             let mut nodes = chapter();
             nodes.insert(2, picture);
+            nodes.insert(1, Node::horizontal_line());
             TestHost::of(nodes)
         }),
     ]

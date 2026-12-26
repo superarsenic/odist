@@ -80,6 +80,8 @@ impl Source<'_> {
                 out += &self.callout(node);
             } else if node.kind == NodeKind::Image {
                 out += &self.picture(node);
+            } else if node.kind == NodeKind::HorizontalLine {
+                out += &self.line(node);
             } else {
                 out += &self.block(node, "");
             }
@@ -137,6 +139,13 @@ impl Source<'_> {
             escaped(&asset.media_type),
             base64::encode(&asset.bytes)
         )
+    }
+
+    fn line(&self, node: &Node) -> String {
+        match self.break_style(node) {
+            "" => "<hr>\n".to_owned(),
+            page_break => format!("<hr style=\"{page_break}\">\n"),
+        }
     }
 
     fn picture(&self, node: &Node) -> String {

@@ -28,10 +28,10 @@ pub fn insert_pictures(
     builder.finish(UndoGrouping::Separate, caret)
 }
 
-fn place_on_own_lines(
+pub(super) fn place_on_own_lines(
     builder: &mut Builder,
     caret: Position,
-    mut pictures: Vec<Node>,
+    mut blocks: Vec<Node>,
     is_followed_by_body: &dyn Fn(StyleRef) -> bool,
 ) -> Position {
     let Some(target) = builder.node(caret.node) else {
@@ -40,13 +40,13 @@ fn place_on_own_lines(
     let is_leaf = matches!(target.content, Content::Leaf);
     let is_at_end = caret.offset.0 > 0 && caret.offset.0 == target.text_length();
     let columns = target.attributes.get(attribute::COLUMNS).cloned();
-    for picture in &mut pictures {
-        picture.parent = target.parent;
-        picture.attributes = picture.attributes.with(attribute::COLUMNS, columns.clone());
+    for block in &mut blocks {
+        block.parent = target.parent;
+        block.attributes = block.attributes.with(attribute::COLUMNS, columns.clone());
     }
     if is_leaf || is_at_end {
-        let last = pictures.last().map_or(target.id, |picture| picture.id);
-        builder.insert_nodes(Some(target.id), pictures);
+        let last = blocks.last().map_or(target.id, |block| block.id);
+        builder.insert_nodes(Some(target.id), blocks);
         return paragraph_after(builder, last, target.parent, columns);
     }
     let following = if caret.offset.0 > 0 {
@@ -57,12 +57,12 @@ fn place_on_own_lines(
     let carried = builder
         .node(following.node)
         .and_then(|node| node.attributes.get(attribute::BREAK).cloned());
-    if let (Some(first), Some(carried)) = (pictures.first_mut(), carried) {
+    if let (Some(first), Some(carried)) = (blocks.first_mut(), carried) {
         builder.set_attribute(following.node, attribute::BREAK, None);
         first.attributes = first.attributes.with(attribute::BREAK, Some(carried));
     }
     let place = builder.document().place_of(following.node);
-    builder.insert_nodes(place.and_then(|place| place.after), pictures);
+    builder.insert_nodes(place.and_then(|place| place.after), blocks);
     following
 }
 

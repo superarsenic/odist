@@ -92,6 +92,8 @@ impl<'a> Source<'a> {
                 parts.add(&self.table(&table));
             } else if node.kind == NodeKind::Callout {
                 parts.add(&self.callout(node));
+            } else if node.kind == NodeKind::HorizontalLine {
+                parts.add(RULE);
             } else if let Some(picture) = Picture::of_block(node) {
                 let shown = self.picture(&picture);
                 let line = if shown.is_empty() { "" } else { "\n" };

@@ -315,7 +315,7 @@ impl Page {
                 self.styles.has_box(style) && self.meets(needs)
             }
             EditorCommand::Copy | EditorCommand::Cut => {
-                self.meets(needs) || self.meets(Condition::OnBlockImage)
+                self.meets(needs) || self.is_on_a_block_without_text()
             }
             _ => self.meets(needs),
         }
@@ -417,6 +417,12 @@ impl Page {
                 });
                 self.commit(edit)
             }
+            EditorCommand::HorizontalLine => {
+                let edit = edit::insert_horizontal_line(document, selection, &|style| {
+                    self.styles.is_followed_by_body(style)
+                });
+                self.commit(edit)
+            }
             EditorCommand::RemoveBreaks => self.commit(edit::remove_breaks(document, selection)),
             EditorCommand::Box(command) => self.run_in_box(command),
             EditorCommand::Image(command) => self.run_on_image(command),
@@ -483,8 +489,13 @@ impl Page {
         Ok(())
     }
 
+    fn is_on_a_block_without_text(&self) -> bool {
+        let line = edit::horizontal_line_at(self.document(), self.selection);
+        line.is_some() || self.meets(Condition::OnBlockImage)
+    }
+
     pub fn copied_fragment(&self, whole_cells: bool) -> Option<Document> {
-        if !whole_cells && self.selection.is_empty() && !self.meets(Condition::OnBlockImage) {
+        if !whole_cells && self.selection.is_empty() && !self.is_on_a_block_without_text() {
             return None;
         }
         let document = self.document();
@@ -963,7 +974,7 @@ impl Page {
     }
 
     pub fn erase_copied(&mut self) -> Result<(), Refusal> {
-        if self.meets(Condition::OnBlockImage) {
+        if self.is_on_a_block_without_text() {
             return self.delete_character(true);
         }
         self.erase_selection()

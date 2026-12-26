@@ -44,7 +44,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 90 {
+    match kind % 92 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -122,6 +122,8 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
             edit::insert_break(document, range, kind, &is_followed_by_body)
         }
         72 => edit::remove_breaks(document, range),
+        90 => edit::insert_horizontal_line(document, range, &is_followed_by_body),
+        91 => edit::insert_text(document, caret, "---"),
         73 | 74 => {
             let styles = BoxStyleRef::BUILT_IN;
             edit::toggle_callout(document, range, styles[detail as usize % styles.len()])

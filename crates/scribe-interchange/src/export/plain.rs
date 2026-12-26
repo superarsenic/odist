@@ -3,6 +3,7 @@ use scribe_core::Picture;
 use scribe_core::{Document, Id, LINE_BREAK, MarkRun, Node, NodeKind, Numbers, Table};
 
 const SPACES_PER_LEVEL: usize = 2;
+const HORIZONTAL_LINE: &str = "---";
 
 pub fn to_plain_text(document: &Document) -> String {
     let mut writer = Writer {
@@ -65,6 +66,9 @@ impl Writer<'_> {
     }
 
     fn readable(&self, node: &Node) -> String {
+        if node.kind == NodeKind::HorizontalLine {
+            return HORIZONTAL_LINE.to_owned();
+        }
         let Some(text) = node.text() else {
             return String::new();
         };

@@ -17,7 +17,7 @@ const SHARED_SHORTCUTS: [(&str, &str, &str); 3] = [
     ),
 ];
 const WITHOUT_LEADER_KEY_IN_CPP: usize = 76;
-const ADDED_TO_THE_CPP_LIST: [(&str, &str); 19] = [
+const ADDED_TO_THE_CPP_LIST: [(&str, &str); 20] = [
     ("editor.style.reset", "Reset the style to its defaults"),
     (
         "view.footnotesOnPages.toggle",
@@ -50,6 +50,7 @@ const ADDED_TO_THE_CPP_LIST: [(&str, &str); 19] = [
     ("view.split.narrower", "Make the split narrower"),
     ("view.split.taller", "Make the split taller"),
     ("view.split.shorter", "Make the split shorter"),
+    ("editor.horizontalLine.insert", "Horizontal line"),
     ("workspace.createProject", "Create project…"),
     ("workspace.openFolder", "Open a folder as a project…"),
 ];

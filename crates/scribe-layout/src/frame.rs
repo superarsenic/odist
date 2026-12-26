@@ -1,6 +1,7 @@
 use crate::borders::draw_borders;
 use crate::boxes::ShownBox;
 use crate::document_layout::DocumentLayout;
+use crate::horizontal_line::{draw_line, whole_line};
 use crate::markers::Sign;
 use crate::palette::{Backdrop, Palette};
 use crate::places::{Shown, Things};
@@ -131,7 +132,7 @@ impl PixelGrid {
         ((y * self.scale - self.view_top + self.top) / self.scale) as f32
     }
 
-    fn stroke(&self, shown: &Shown, stroke: Rectangle) -> Rectangle {
+    pub(crate) fn stroke(&self, shown: &Shown, stroke: Rectangle) -> Rectangle {
         let placed = shown.place(stroke);
         if shown.written.turned().is_none() {
             return self.line(placed, shown.text_top);
@@ -257,6 +258,7 @@ impl DocumentLayout {
                 Layer::RepeatedRows,
                 shown,
             );
+            draw_line(&mut frame, &grid, Layer::RepeatedRows, shown, &backdrop);
             if self.is_dimmed(shown.node, request.overlays.in_full_color) {
                 written_before.dim_what_came_after(&mut frame);
             }
@@ -270,6 +272,7 @@ impl DocumentLayout {
             write_marker(&mut frame, &grid, backdrop.plain().text, Layer::Text, shown);
             self.draw_pictures(&mut frame, &grid, pictures, (Layer::Text, shown));
             write_block_label(&mut frame, &grid, request.palette, Layer::Text, shown);
+            draw_line(&mut frame, &grid, Layer::Text, shown, &backdrop);
             if self.is_dimmed(shown.node, request.overlays.in_full_color) {
                 written_before.dim_what_came_after(&mut frame);
             }
@@ -279,6 +282,7 @@ impl DocumentLayout {
             self.mark_selection(&mut frame, &grid, request, (&things.own, &visible));
         }
         self.mark_pictures(&mut frame, &grid, request, (&things.own, &visible));
+        self.mark_lines(&mut frame, &grid, request, &visible);
         self.mark_composition(&mut frame, &grid, request.palette, &visible);
         self.draw_caret(&mut frame, &grid, request, &visible);
         frame
@@ -565,7 +569,7 @@ impl DocumentLayout {
         let (Some(shown), Some(place)) = (shown, self.caret_in_text(caret.position)) else {
             return;
         };
-        if shown.written.is_picture() {
+        if shown.written.is_picture() || shown.written.is_line() {
             return;
         }
         let x = place.x;
@@ -625,13 +629,12 @@ fn fill_ranges(
     continues: bool,
     color: Color,
 ) {
-    let fills = shown
-        .rectangles(range, continues)
-        .into_iter()
-        .map(|area| Fill {
-            area: grid.area(area, shown.text_top),
-            color,
-        });
+    let areas =
+        whole_line(shown).map_or_else(|| shown.rectangles(range, continues), |line| vec![line]);
+    let fills = areas.into_iter().map(|area| Fill {
+        area: grid.area(area, shown.text_top),
+        color,
+    });
     frame.layer_mut(Layer::Selection).fills.extend(fills);
 }
 

@@ -15,19 +15,21 @@ pub enum NodeKind {
     Row,
     Cell,
     Image,
+    HorizontalLine,
     Notes,
     Footnote,
     Unknown(Arc<str>),
 }
 
 impl NodeKind {
-    const KNOWN: [Self; 8] = [
+    const KNOWN: [Self; 9] = [
         Self::Paragraph,
         Self::Callout,
         Self::Table,
         Self::Row,
         Self::Cell,
         Self::Image,
+        Self::HorizontalLine,
         Self::Notes,
         Self::Footnote,
     ];
@@ -40,6 +42,7 @@ impl NodeKind {
             Self::Row => "row",
             Self::Cell => "cell",
             Self::Image => "image",
+            Self::HorizontalLine => "horizontalLine",
             Self::Notes => "notes",
             Self::Footnote => "footnote",
             Self::Unknown(name) => name,
@@ -48,6 +51,10 @@ impl NodeKind {
 
     pub fn from_name(name: &str) -> Self {
         Self::known(name).unwrap_or_else(|| Self::Unknown(name.into()))
+    }
+
+    pub fn has_no_content(&self) -> bool {
+        matches!(self, Self::Image | Self::HorizontalLine)
     }
 
     pub(crate) fn has_valid_name(&self) -> bool {
@@ -163,6 +170,10 @@ impl Node {
 
     pub fn paragraph(text: Text) -> Self {
         Self::new(NodeKind::Paragraph, Content::Text(text))
+    }
+
+    pub fn horizontal_line() -> Self {
+        Self::new(NodeKind::HorizontalLine, Content::Leaf)
     }
 
     pub fn container(kind: NodeKind) -> Self {

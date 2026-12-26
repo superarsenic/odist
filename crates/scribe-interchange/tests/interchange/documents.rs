@@ -221,6 +221,7 @@ fn blocks() -> impl Strategy<Value = Tree> {
         5 => texts().prop_map(Node::paragraph),
         1 => texts().prop_map(move |text| Node::new(unknown(), Content::Text(text))),
         1 => Just(()).prop_map(|()| Node::new(NodeKind::Image, Content::Leaf)),
+        1 => Just(()).prop_map(|()| Node::horizontal_line()),
         1 => Just(()).prop_map(move |()| Node::new(unknown(), Content::Leaf)),
     ];
     decorated(leaves.prop_map(leaf)).prop_recursive(3, 16, 3, move |inner| {
