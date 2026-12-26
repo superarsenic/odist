@@ -24,7 +24,7 @@ pub fn copy_table_part(document: &Document, selection: Selection, extent: TableE
     CopiedNodes::of(document, |copied| copied.add_region(&table, area))
 }
 
-fn within_one_part(document: &Document, selection: Selection) -> Selection {
+pub(super) fn within_one_part(document: &Document, selection: Selection) -> Selection {
     let (start, end) = document.ordered(selection);
     let starts_in_text = document.footnote_holding(start.node).is_none();
     let ends_in_a_note = document.footnote_holding(end.node).is_some();

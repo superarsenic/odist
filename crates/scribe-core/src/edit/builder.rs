@@ -1,4 +1,5 @@
 use super::removal::{Removal, removing_with_children, would_be_unfilled};
+use crate::structure::Depth;
 use crate::table::places_fit;
 use crate::text::merged;
 use crate::{
@@ -492,9 +493,11 @@ pub(super) fn may_hold_tree(
     source: &Document,
     root: Id,
 ) -> bool {
-    let Ok(depth) = document.depth_inside(parent) else {
-        return false;
-    };
+    let depth = document.depth_inside(parent);
+    depth.is_ok_and(|depth| has_room_for_tree(depth, source, root))
+}
+
+pub(super) fn has_room_for_tree(depth: Depth, source: &Document, root: Id) -> bool {
     let mut open = vec![(root, depth)];
     while let Some((id, depth)) = open.pop() {
         let Some(node) = source.node(id) else {

@@ -194,6 +194,10 @@ impl ResolvedStyles {
         }
     }
 
+    pub fn has_box(&self, style: BoxStyleRef) -> bool {
+        self.boxes.contains_key(&style)
+    }
+
     pub fn callout(&self, callout: &Node) -> ResolvedBox {
         let named = |name| callout.attributes.get(name).and_then(Value::as_str);
         let kind = named(attribute::CALLOUT_KIND).filter(|kind| !kind.is_empty());

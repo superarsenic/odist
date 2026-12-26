@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod breaks;
+mod callout;
 mod edit;
 mod encoding;
 mod formula;

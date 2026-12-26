@@ -1,5 +1,6 @@
 #![allow(clippy::unwrap_used)]
 
+mod boxes;
 mod breaks;
 mod clipboard;
 mod desk;

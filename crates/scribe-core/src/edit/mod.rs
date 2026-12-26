@@ -31,6 +31,10 @@ pub use annotating::annotate;
 pub use blocks::{TextReplacement, insert_blocks, remove_blocks, replace_text};
 pub use breaks::{can_insert_break, insert_break, remove_breaks};
 pub use calculating::{can_hold_formula, formula_at, set_formula, sum_cells};
+pub use callout::{
+    callout_around, can_toggle_callout, has_callout_style, insert_beside_callout, remove_callout,
+    set_callout_color, set_callout_title, toggle_callout,
+};
 pub use captions::add_table_caption;
 pub use deleting::{delete_backward, delete_forward, delete_selection};
 pub(crate) use footnotes::changes_footnotes;

@@ -928,6 +928,7 @@ impl MainWindow {
             None => EditorCommand::called(command.id)
                 .zip(self.view(cx))
                 .is_some_and(|(command, view)| match command {
+                    EditorCommand::Box(command) => view.read(cx).page().is_on_in_box(command),
                     EditorCommand::List(command) => view.read(cx).page().is_on_in_list(command),
                     EditorCommand::Table(command) => view.read(cx).page().is_on_in_table(command),
                     _ => self.tools.formatting(view.read(cx)).is_on(command),

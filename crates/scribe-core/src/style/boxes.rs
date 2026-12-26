@@ -196,7 +196,7 @@ fn built_in_look(style: BoxStyleRef) -> BoxLook {
     }
 }
 
-fn one_line(label: &str) -> Option<Arc<str>> {
+pub(crate) fn one_line(label: &str) -> Option<Arc<str>> {
     let line = label.trim().replace(['\n', '\r', '\t'], " ");
     (!line.is_empty() && line.len() <= LONGEST_LABEL).then(|| line.into())
 }

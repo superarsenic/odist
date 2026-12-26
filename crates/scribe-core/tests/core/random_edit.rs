@@ -8,11 +8,11 @@ use proptest::prelude::*;
 use scribe_core::edit::{
     self, BorderEdges, Outline, Side, SortOrder, TextReplacement, is_followed_by_body,
 };
-use scribe_core::style::TableStyles;
+use scribe_core::style::{BoxStyleRef, TableStyles};
 use scribe_core::{
-    Alignment, Annotation, AnnotationRole, Bias, BorderPreset, CharOffset, Document, History, Id,
-    ListItem, ListKind, Look, Marks, NodeKind, Numbers, Operation, ParagraphBreak, Position,
-    Selection, StyleRef, TableExtent, Transaction, attribute,
+    Alignment, Annotation, AnnotationRole, Bias, BorderPreset, CharOffset, ColorChoice, Document,
+    History, Id, ListItem, ListKind, Look, Marks, NamedColor, NodeKind, Numbers, Operation,
+    ParagraphBreak, Position, Selection, StyleRef, TableExtent, Transaction, attribute,
 };
 use std::sync::Arc;
 
@@ -43,7 +43,7 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 73 {
+    match kind % 78 {
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),
@@ -121,6 +121,13 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
             edit::insert_break(document, range, kind, &is_followed_by_body)
         }
         72 => edit::remove_breaks(document, range),
+        73 | 74 => {
+            let styles = BoxStyleRef::BUILT_IN;
+            edit::toggle_callout(document, range, styles[detail as usize % styles.len()])
+        }
+        75 => edit::remove_callout(document, caret),
+        76 => edit::insert_beside_callout(document, caret, side_of(detail)),
+        77 => edit::set_callout_color(document, caret, Some(ColorChoice::Named(NamedColor::Red))),
         35 | 36 => stretch_cell(document, caret, detail),
         30 => edit::insert_table_row(document, caret, side_of(detail)),
         31 => edit::insert_table_column(document, caret, side_of(detail)),

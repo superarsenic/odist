@@ -7,6 +7,7 @@ mod resolved;
 mod settings;
 mod table;
 
+pub(crate) use boxes::one_line;
 pub use boxes::{BoxChanges, BoxEdge, BoxLook, BoxStyleRef, BoxStyles};
 pub use character::{
     CharacterChanges, CharacterLook, CharacterStyles, FIXED_WIDTH_FONT, TENTHS_OF_A_POINT,

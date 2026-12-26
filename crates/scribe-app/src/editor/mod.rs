@@ -1,5 +1,6 @@
 mod aids;
 mod border_pull;
+mod boxes;
 mod commands;
 mod formatting;
 mod input_mode;
@@ -23,6 +24,7 @@ mod text_input;
 mod view;
 
 pub use aids::Aids;
+pub use boxes::BoxCommand;
 pub use commands::{EditorCommand, Step};
 pub use formatting::{Formatting, FormattingPlace, Shared};
 pub use input_mode::InputMode;

@@ -1,3 +1,4 @@
+use super::boxes::BoxCommand;
 use super::lists::ListCommand;
 use super::pasting::PasteWish;
 use super::tables::TableCommand;
@@ -32,6 +33,7 @@ pub enum EditorCommand {
     GoToColumn(i32),
     Break(ParagraphBreak),
     RemoveBreaks,
+    Box(BoxCommand),
     List(ListCommand),
     Table(TableCommand),
     Copy,
@@ -204,6 +206,7 @@ impl EditorCommand {
         }
         let edit = EDITS.iter().find(|(known, _)| *known == id);
         edit.map(|(_, command)| *command)
+            .or_else(|| BoxCommand::called(id).map(Self::Box))
             .or_else(|| ListCommand::called(id).map(Self::List))
             .or_else(|| TableCommand::called(id).map(Self::Table))
     }

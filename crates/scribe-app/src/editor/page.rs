@@ -1,3 +1,4 @@
+use super::boxes::BoxCommand;
 use super::commands::{EditorCommand, Step};
 use super::input_text::InputText;
 use super::notice::Refusal;
@@ -242,13 +243,20 @@ impl Page {
             Condition::HasSelection => !self.selection.is_empty(),
             Condition::CanHoldBreak => edit::can_insert_break(self.document(), self.selection),
             Condition::HasBreak => !edit::remove_breaks(self.document(), self.selection).is_empty(),
-            _ => self.meets_in_list(condition) || self.meets_in_table(condition),
+            _ => {
+                self.meets_in_box(condition)
+                    || self.meets_in_list(condition)
+                    || self.meets_in_table(condition)
+            }
         }
     }
 
     pub fn can_run(&self, command: EditorCommand, needs: Condition) -> bool {
         match command {
             EditorCommand::ApplyStyle(style) => self.styles.displayed(style) == style,
+            EditorCommand::Box(BoxCommand::Toggle(style)) => {
+                self.styles.has_box(style) && self.meets(needs)
+            }
             _ => self.meets(needs),
         }
     }
@@ -346,6 +354,7 @@ impl Page {
                 self.commit(edit)
             }
             EditorCommand::RemoveBreaks => self.commit(edit::remove_breaks(document, selection)),
+            EditorCommand::Box(command) => self.run_in_box(command),
             EditorCommand::List(command) => self.run_in_list(command),
             EditorCommand::Table(command) => self.run_in_table(command),
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) => Ok(()),
