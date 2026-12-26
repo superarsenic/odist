@@ -6,7 +6,8 @@ use super::fields::{
 };
 use super::menu_bar::below;
 use super::paragraph_fields::{BELOW_A_FIELD, color_field};
-use super::table_fields::{ACTIONS, Action, Number, PLACES, Section, TURNS, chosen_in};
+use super::table_fields::{ACTIONS, Action, Number, PARTS, PLACES, Section, TURNS, chosen_in};
+use super::table_gallery::TableGallery;
 use super::toolbar::{described, icon, shading_on_page, shading_swatches, title_of};
 use crate::borders::{BorderEdit, BorderPicker, BorderTarget, Edges, SharedLook};
 use crate::editor::{
@@ -98,6 +99,7 @@ pub struct TableForm {
     refused_formula: Option<String>,
     borders: Entity<BorderPicker>,
     bordered: Rc<BordersOfView>,
+    gallery: Entity<TableGallery>,
     insert: FocusHandle,
     colors: Option<OpenColors>,
     _changes: Vec<Subscription>,
@@ -146,6 +148,7 @@ impl TableForm {
         changes.push(cx.subscribe_in(&formula, window, Self::formula_edited));
         let bordered = Rc::<BordersOfView>::default();
         let target = Rc::clone(&bordered);
+        let gallery = cx.new(|cx| TableGallery::new(project.clone(), window, cx));
         Self {
             project,
             view: None,
@@ -161,6 +164,7 @@ impl TableForm {
             refused_formula: None,
             borders: cx.new(|cx| BorderPicker::new(target, window, cx)),
             bordered,
+            gallery,
             insert: cx.focus_handle(),
             colors: None,
             _changes: changes,
@@ -174,6 +178,7 @@ impl TableForm {
         }
         let section = match place {
             TablePlace::Size => Section::Size,
+            TablePlace::Style => Section::Style,
             TablePlace::Borders => Section::Borders,
             TablePlace::Formula => Section::Contents,
         };
@@ -181,6 +186,9 @@ impl TableForm {
         self.wanted_at_top = Some(section);
         match place {
             TablePlace::Size => window.focus(&self.numbers[0].focus_handle(cx), cx),
+            TablePlace::Style => self
+                .gallery
+                .update(cx, |gallery, cx| gallery.focus(window, cx)),
             TablePlace::Borders => self.borders.update(cx, |borders, cx| {
                 borders.focus(window, cx);
             }),
@@ -208,7 +216,9 @@ impl TableForm {
             return;
         }
         self.view.clone_from(&view);
-        self.bordered.0.replace(view);
+        self.bordered.0.replace(view.clone());
+        self.gallery
+            .update(cx, |gallery, cx| gallery.follow(view, cx));
         self.seen = place;
         self.values = values;
         self.show_values(window, cx);
@@ -259,6 +269,8 @@ impl TableForm {
         }
         self.borders
             .update(cx, |borders, cx| borders.accept_typed(window, cx));
+        self.gallery
+            .update(cx, |gallery, cx| gallery.accept_typed(window, cx));
     }
 
     fn change(
@@ -522,6 +534,23 @@ impl TableForm {
             .into_any_element()
     }
 
+    fn parts(&self, cx: &mut Context<Self>) -> AnyElement {
+        let mut switches = Vec::new();
+        for (label, command) in PARTS {
+            let page = self.view.as_ref().map(|view| view.read(cx).page());
+            let is_on = TableCommand::called(command)
+                .zip(page)
+                .is_some_and(|(part, page)| page.is_on_in_table(part));
+            switches.push(self.switch(label, is_on, command, cx));
+        }
+        div()
+            .grid()
+            .grid_cols(2)
+            .gap(px(6.0))
+            .children(switches)
+            .into_any_element()
+    }
+
     fn shading(&self, values: &TableValues, cx: &mut Context<Self>) -> AnyElement {
         let has_pages = !self.project.read(cx).page_setup().pageless;
         let shown = values
@@ -552,6 +581,7 @@ impl TableForm {
                 rows.push(Self::choice(&self.turn, "Text direction", cx));
                 rows
             }
+            Section::Style => vec![self.gallery.clone().into_any_element(), self.parts(cx)],
             Section::Size => vec![
                 self.number(Number::Width, cx),
                 Self::choice(&self.place, "Position", cx),

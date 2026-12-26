@@ -6,6 +6,7 @@ use scribe_workspace::Switch;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TablePlace {
     Size,
+    Style,
     Borders,
     Formula,
 }
@@ -60,7 +61,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 84] = [
+const COMMANDS: [(&str, WindowCommand); 85] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -162,6 +163,10 @@ const COMMANDS: [(&str, WindowCommand); 84] = [
     (
         "editor.table.properties",
         WindowCommand::ShowTable(TablePlace::Size),
+    ),
+    (
+        "editor.table.styles",
+        WindowCommand::ShowTable(TablePlace::Style),
     ),
     (
         "editor.table.look",

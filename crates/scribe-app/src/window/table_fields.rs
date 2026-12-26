@@ -43,6 +43,15 @@ pub const TURNS: [(&str, TextDirection); 3] = [
     ("Downwards", TextDirection::Downwards),
 ];
 
+pub const PARTS: [(&str, &str); 6] = [
+    ("Header row", "editor.table.headerRow"),
+    ("Total row", "editor.table.totalRow"),
+    ("Striped rows", "editor.table.stripedRows"),
+    ("Striped columns", "editor.table.stripedColumns"),
+    ("First column", "editor.table.firstColumn"),
+    ("Last column", "editor.table.lastColumn"),
+];
+
 pub fn chosen_in<T: PartialEq>(choices: &[(&str, T)], value: T) -> usize {
     let chosen = choices.iter().position(|(_, choice)| *choice == value);
     chosen.unwrap_or(0)
@@ -52,6 +61,7 @@ pub fn chosen_in<T: PartialEq>(choices: &[(&str, T)], value: T) -> usize {
 pub enum Section {
     Rows,
     Contents,
+    Style,
     Size,
     Borders,
     Shading,
@@ -59,9 +69,10 @@ pub enum Section {
 }
 
 impl Section {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Rows,
         Self::Contents,
+        Self::Style,
         Self::Size,
         Self::Borders,
         Self::Shading,
@@ -72,6 +83,7 @@ impl Section {
         match self {
             Self::Rows => "ROWS AND COLUMNS",
             Self::Contents => "CELL CONTENTS",
+            Self::Style => "STYLE",
             Self::Size => "SIZE AND POSITION",
             Self::Borders => "BORDERS",
             Self::Shading => "SHADING",
@@ -176,6 +188,9 @@ mod tests {
     fn every_action_is_a_known_command() {
         for action in ACTIONS {
             assert!(Command::find(action.command).is_some(), "{action:?}");
+        }
+        for (_, command) in PARTS {
+            assert!(Command::find(command).is_some(), "{command}");
         }
     }
 }

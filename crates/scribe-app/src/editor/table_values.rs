@@ -2,7 +2,7 @@ use super::notice::Refusal;
 use super::page::Page;
 use crate::borders::{BorderEdit, BorderLine, Edges, LineKind, Rgb, SharedLook};
 use scribe_core::edit::{self, BorderEdges};
-use scribe_core::style::{self, LineStyle};
+use scribe_core::style::{self, LineStyle, TableStyle};
 use scribe_core::{
     CellPadding, CellSide, ColorChoice, Selection, TableAlignment, TableCell, TextDirection,
     attribute, is_formula, stored_formula,
@@ -52,6 +52,7 @@ pub enum TableValue {
     RowHeight(f64),
     Padding(CellSide, f64),
     Shading(Option<ColorChoice>),
+    Style(String),
     Formula(String),
 }
 
@@ -137,6 +138,20 @@ impl Page {
         })
     }
 
+    pub fn table_style(&self) -> Option<String> {
+        let document = self.document();
+        let table = document.table_around(self.selection())?;
+        let node = document.node(table.id())?;
+        Some(node.table_style_key().to_owned())
+    }
+
+    pub fn look_as_style(&self) -> Option<TableStyle> {
+        let document = self.document();
+        let table = document.table_around(self.selection())?;
+        let look = document.table_look(&table, self.styles().tables());
+        Some(look.to_style())
+    }
+
     pub fn set_in_table(&mut self, value: TableValue) -> Result<(), Refusal> {
         let (document, selection) = (self.document(), self.selection());
         let share = |millimetres: f64| {
@@ -176,6 +191,9 @@ impl Page {
             }
             TableValue::Shading(color) => {
                 edit::set_cell_shading(document, selection, color, self.styles().tables())
+            }
+            TableValue::Style(key) => {
+                edit::apply_table_style(document, selection, &key, self.styles().tables())
             }
             TableValue::Formula(typed) => edit::set_formula(document, selection, &typed),
         };

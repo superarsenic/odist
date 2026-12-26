@@ -67,6 +67,10 @@ impl Palette {
         }
     }
 
+    pub fn text_on(&self, shading: Option<ColorChoice>) -> Color {
+        shading.map_or(self.text, |shading| self.cell_backdrop(shading, None).text)
+    }
+
     pub fn shading(&self, choice: ColorChoice) -> Color {
         match choice {
             ColorChoice::Exact(exact) => color_of(exact),

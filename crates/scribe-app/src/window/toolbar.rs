@@ -241,7 +241,7 @@ fn command_of(style: StyleRef) -> Option<&'static Command> {
     })
 }
 
-fn shown_color(color: Color) -> Hsla {
+pub fn shown_color(color: Color) -> Hsla {
     let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u32;
     let [red, green, blue] = [color.red, color.green, color.blue].map(channel);
     rgba(red << 24 | green << 16 | blue << 8 | 0xff).into()

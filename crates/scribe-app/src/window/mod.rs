@@ -24,6 +24,8 @@ mod style_form;
 mod styles_dialog;
 mod table_fields;
 mod table_form;
+mod table_gallery;
+mod table_sample;
 mod text_form;
 mod toolbar;
 mod vim;
