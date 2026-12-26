@@ -5,7 +5,7 @@ use gpui::{
 };
 use gpui_component::Root;
 use sanat_app::files::{Computer, Project};
-use sanat_app::platform::Folders;
+use sanat_app::platform::{Folders, TitleBarKind};
 use sanat_app::start::prepare;
 use sanat_app::window::MainWindow;
 use sanat_core::{Document, Id, NodeKind, Position};
@@ -74,7 +74,7 @@ impl Desk {
                 let fonts = Fonts::new(FontSources::Bundled);
                 let project = cx.new(|cx| Project::new(computer, fonts, window, cx));
                 made = Some(project.clone());
-                let main = cx.new(|cx| MainWindow::new(project, window, cx));
+                let main = cx.new(|cx| MainWindow::new(project, TitleBarKind::Own, window, cx));
                 Root::new(main, window, cx)
             });
         let mut cx = VisualTestContext::from_window(window.into(), cx);

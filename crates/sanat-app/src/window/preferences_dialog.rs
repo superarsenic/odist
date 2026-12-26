@@ -68,7 +68,10 @@ impl Topic {
         match self {
             Self::Appearance => &[
                 ("COLOURS", &[Switch::WhitePages]),
-                ("WINDOW", &[Switch::MenuBar, Switch::StatusBar]),
+                (
+                    "WINDOW",
+                    &[Switch::MenuBar, Switch::StatusBar, Switch::SystemTitleBar],
+                ),
             ],
             Self::Editing => &[
                 (
@@ -592,12 +595,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_setting_that_works_is_on_exactly_one_page() {
+    fn every_setting_is_on_exactly_one_page() {
         for switch in Switch::ALL {
             let groups = Topic::ALL.iter().flat_map(|topic| topic.groups());
             let places = groups.filter(|(_, switches)| switches.contains(&switch));
-            let expected = usize::from(switch != Switch::SystemTitleBar);
-            assert_eq!(places.count(), expected, "{switch:?}");
+            assert_eq!(places.count(), 1, "{switch:?}");
         }
     }
 }

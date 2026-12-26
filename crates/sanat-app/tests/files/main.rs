@@ -40,6 +40,7 @@ mod table_styles;
 mod text_menu;
 mod text_settings;
 mod themes;
+mod title_bar;
 mod toolbar;
 mod trouble;
 mod vim;

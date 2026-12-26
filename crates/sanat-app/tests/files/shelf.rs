@@ -8,7 +8,8 @@ use sanat_app::files::{
     save_with_a_writer,
 };
 use sanat_app::platform::{
-    Chosen, ChosenFiles, FileDialogs, Folders, Trash, use_dialogs, use_trash,
+    BarChange, Chosen, ChosenFiles, FileDialogs, Folders, TitleBarKind, TitleBars, Trash,
+    use_dialogs, use_title_bars, use_trash,
 };
 use sanat_app::start::prepare;
 use sanat_app::window::MainWindow;
@@ -19,7 +20,7 @@ use sanat_store::{
 };
 use sanat_text::{FontSources, Fonts};
 use sanat_workspace::ProjectPath;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -189,6 +190,34 @@ impl Trash for TestTrash {
     }
 }
 
+#[derive(Clone)]
+pub struct TestTitleBars {
+    pub shown: Rc<Cell<TitleBarKind>>,
+    pub change: Rc<Cell<BarChange>>,
+}
+
+impl Default for TestTitleBars {
+    fn default() -> Self {
+        Self {
+            shown: Rc::new(Cell::new(TitleBarKind::Own)),
+            change: Rc::new(Cell::new(BarChange::Now)),
+        }
+    }
+}
+
+impl TitleBars for TestTitleBars {
+    fn shown(&self, _: TitleBarKind, _: &Window) -> TitleBarKind {
+        self.shown.get()
+    }
+
+    fn change(&self, wanted: TitleBarKind, _: &Window) -> BarChange {
+        if self.change.get() == BarChange::Now {
+            self.shown.set(wanted);
+        }
+        self.change.get()
+    }
+}
+
 struct Room {
     project: Entity<Project>,
     _changes: Subscription,
@@ -248,6 +277,7 @@ pub struct Shelf {
     fault: Fault,
     answers: PlannedDialogs,
     pub trash: TestTrash,
+    pub title_bars: TestTitleBars,
     _events: Subscription,
     pub cx: VisualTestContext,
 }
@@ -266,7 +296,7 @@ impl Shelf {
 
     pub fn in_main_window(folder: &TestFolder, cx: &mut TestAppContext) -> Self {
         Self::shown_in(folder, false, cx, |project, window, cx| {
-            let main = cx.new(|cx| MainWindow::new(project, window, cx));
+            let main = cx.new(|cx| MainWindow::new(project, TitleBarKind::Own, window, cx));
             Root::new(main, window, cx)
         })
     }
@@ -283,6 +313,8 @@ impl Shelf {
         cx.update(|cx| use_dialogs(answers.clone(), cx));
         let trash = TestTrash::default();
         cx.update(|cx| use_trash(trash.clone(), cx));
+        let title_bars = TestTitleBars::default();
+        cx.update(|cx| use_title_bars(title_bars.clone(), cx));
         let fault = Fault::default();
         let computer = Arc::new(faulty_computer(folder, is_shared, fault.clone()));
         let made = Rc::new(RefCell::new(None));
@@ -309,6 +341,7 @@ impl Shelf {
             fault,
             answers,
             trash,
+            title_bars,
             _events: subscription,
             cx,
         }

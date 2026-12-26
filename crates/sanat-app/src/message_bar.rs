@@ -37,6 +37,7 @@ impl Render for MessageBar {
             .a11y_synthetic_children(|tree| tree.parent_node().set_live(Live::Polite));
         match &self.text {
             Some(text) => place
+                .debug_selector(|| format!("message-{text}"))
                 .aria_label(text.clone())
                 .px(px(12.0))
                 .py(px(8.0))

@@ -79,7 +79,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 120] = [
+const COMMANDS: [(&str, WindowCommand); 121] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -319,6 +319,10 @@ const COMMANDS: [(&str, WindowCommand); 120] = [
         WindowCommand::Turn(Switch::TableGuides),
     ),
     (
+        "view.systemTitleBar.toggle",
+        WindowCommand::Turn(Switch::SystemTitleBar),
+    ),
+    (
         "view.statusBar.toggle",
         WindowCommand::Turn(Switch::StatusBar),
     ),
@@ -407,8 +411,8 @@ mod tests {
     fn every_command_does_something() {
         let is_known =
             |id| WindowCommand::called(id).is_some() || EditorCommand::called(id).is_some();
-        let idle = sanat_commands::COMMANDS.iter().map(|command| command.id);
-        let idle: Vec<_> = idle.filter(|id| !is_known(id)).collect();
-        assert_eq!(idle, ["view.systemTitleBar.toggle"]);
+        for command in sanat_commands::COMMANDS {
+            assert!(is_known(command.id), "{}", command.id);
+        }
     }
 }

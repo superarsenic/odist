@@ -133,6 +133,11 @@ impl ComputerSettings {
         }
     }
 
+    pub(crate) fn read_once(data_folder: &Path, work_folder: &Path) -> Settings {
+        let file = ProjectFile::open(&data_folder.join(FILE), work_folder, KIND);
+        file.map(|file| file.settings()).unwrap_or_default()
+    }
+
     pub(crate) fn get(&self, key: &str) -> Option<Value> {
         match &self.kept {
             Kept::InFile(store) => store.setting(key),

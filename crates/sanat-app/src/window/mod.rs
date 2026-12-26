@@ -53,15 +53,17 @@ mod word_count;
 
 use crate::commands::bindings_in;
 use crate::files::{Computer, Project};
+use crate::platform::TitleBarKind;
 use crate::start::after_first_frame;
 use gpui::{
-    App, AppContext, Bounds, Result, Task, WindowBounds, WindowDecorations, WindowHandle,
+    App, AppContext, Bounds, Result, Task, TitlebarOptions, WindowBounds, WindowHandle,
     WindowOptions, px, size,
 };
 use gpui_component::{Root, TitleBar};
 use main_window::NAME;
 use sanat_commands::Place;
 use sanat_text::Fonts;
+use sanat_workspace::{ComputerSettings, Switch};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -90,12 +92,17 @@ pub fn bind_keys(cx: &mut App) -> Result<()> {
     Ok(())
 }
 
-fn options(cx: &App) -> WindowOptions {
+fn options(bar: TitleBarKind, cx: &App) -> WindowOptions {
     let extent = size(px(WIDTH), px(HEIGHT));
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, extent, cx))),
         window_min_size: Some(size(px(SMALLEST_WIDTH), px(SMALLEST_HEIGHT))),
-        window_decorations: Some(WindowDecorations::Client),
+        window_decorations: Some(bar.decorations()),
+        titlebar: Some(TitlebarOptions {
+            title: Some(NAME.into()),
+            appears_transparent: bar == TitleBarKind::Own,
+            ..TitleBar::title_bar_options()
+        }),
         ..TitleBar::window_options()
     }
 }
@@ -106,8 +113,15 @@ pub fn open(
     wanted: Option<PathBuf>,
     cx: &mut App,
 ) -> Task<Result<WindowHandle<Root>>> {
-    let options = options(cx);
-    cx.open_window(options, |window, cx| {
+    let folders = &computer.folders;
+    let is_system_wanted = ComputerSettings::was_on(
+        &folders.data(),
+        &computer.work_folder(),
+        Switch::SystemTitleBar,
+    );
+    let bar = TitleBarKind::wanted(is_system_wanted);
+    let options = options(bar, cx);
+    cx.open_window(options, move |window, cx| {
         window.set_window_title(NAME);
         let families = fonts.clone();
         after_first_frame(window, move |cx| {
@@ -123,7 +137,7 @@ pub fn open(
                 None => project.open_last_if_wanted(window, cx),
             }
         });
-        let main = cx.new(|cx| MainWindow::new(project, window, cx));
+        let main = cx.new(|cx| MainWindow::new(project, bar, window, cx));
         cx.new(|cx| Root::new(main, window, cx))
     })
 }

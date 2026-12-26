@@ -1,6 +1,7 @@
 use crate::ComputerSettings;
 use sanat_core::Id;
 use serde_json::{Value, json};
+use std::path::Path;
 
 pub const SMALLEST_ZOOM: f64 = 0.25;
 pub const LARGEST_ZOOM: f64 = 4.0;
@@ -139,6 +140,11 @@ impl Switch {
         Self::WelcomeScreen,
     ];
 
+    fn is_on_with(self, kept: Option<&Value>) -> bool {
+        let kept = kept.and_then(Value::as_bool);
+        kept.unwrap_or(self.description().is_on_at_first)
+    }
+
     const fn description(self) -> Description {
         match self {
             Self::MenuBar => described(
@@ -229,13 +235,12 @@ impl LightOrDark {
 
 impl ComputerSettings {
     pub fn is_on(&self, switch: Switch) -> bool {
-        let Description {
-            key,
-            is_on_at_first,
-            ..
-        } = switch.description();
-        let kept = self.get(key).as_ref().and_then(Value::as_bool);
-        kept.unwrap_or(is_on_at_first)
+        switch.is_on_with(self.get(switch.description().key).as_ref())
+    }
+
+    pub fn was_on(data_folder: &Path, work_folder: &Path, switch: Switch) -> bool {
+        let settings = Self::read_once(data_folder, work_folder);
+        switch.is_on_with(settings.get(switch.description().key))
     }
 
     pub fn turn(&self, switch: Switch, on: bool) {

@@ -35,6 +35,7 @@ use crate::editor::{
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
+use crate::platform::{BarChange, TitleBarKind, title_bars};
 use crate::theme::{FONT_SIZE, Palette as ColorScheme, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
@@ -111,6 +112,7 @@ pub struct MainWindow {
     words: Entity<WordCount>,
     start: Entity<StartScreen>,
     is_start_wanted: bool,
+    opened_with: TitleBarKind,
     dialog: Option<Dialog>,
     pub(super) menu: Option<OpenMenu>,
     pub(super) tools: Toolbar,
@@ -137,7 +139,12 @@ pub struct MainWindow {
 }
 
 impl MainWindow {
-    pub fn new(project: Entity<Project>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        project: Entity<Project>,
+        opened_with: TitleBarKind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let start = cx.new(|cx| StartScreen::new(window, cx));
         let watching_keys = Self::watch_keys(&project, window, cx);
         let words = cx.new(|_| WordCount::default());
@@ -186,6 +193,7 @@ impl MainWindow {
             words,
             start,
             is_start_wanted: false,
+            opened_with,
             dialog: None,
             menu: None,
             tools: Toolbar::default(),
@@ -374,6 +382,7 @@ impl MainWindow {
             ProjectEvent::Named(path) => self.ask_for_name(path.clone(), window, cx),
             ProjectEvent::SettingsReady | ProjectEvent::SettingsChanged => {
                 self.wear_settings(cx);
+                self.wear_title_bar(window, cx);
                 self.wear_zoom(window, cx);
                 self.cover_view(window, cx);
             }
@@ -382,6 +391,28 @@ impl MainWindow {
                 window.remove_window();
             }
         }
+    }
+
+    fn title_bar_shown(&self, window: &Window, cx: &App) -> TitleBarKind {
+        title_bars(cx).shown(self.opened_with, window)
+    }
+
+    fn wear_title_bar(&self, window: &Window, cx: &mut Context<Self>) -> BarChange {
+        let wanted = TitleBarKind::wanted(self.is_shown(Switch::SystemTitleBar, cx));
+        if self.title_bar_shown(window, cx) == wanted {
+            return BarChange::Now;
+        }
+        cx.notify();
+        title_bars(cx).change(wanted, window)
+    }
+
+    fn tell_about_title_bar(&self, change: BarChange, cx: &mut Context<Self>) {
+        let text = match change {
+            BarChange::Now => return,
+            BarChange::AtTheNextStart => "The title bar changes when Sanat starts the next time.",
+            BarChange::NotOffered => "This desktop does not let Sanat change the title bar.",
+        };
+        self.messages.update(cx, |bar, cx| bar.show(text, cx));
     }
 
     pub(super) fn wear_settings(&self, cx: &mut Context<Self>) {
@@ -935,6 +966,10 @@ impl MainWindow {
                 match switch {
                     Switch::Vim => self.restart_vim(window, cx),
                     Switch::WelcomeScreen => self.show_recent(cx),
+                    Switch::SystemTitleBar => {
+                        let change = self.wear_title_bar(window, cx);
+                        self.tell_about_title_bar(change, cx);
+                    }
                     _ => {}
                 }
             }
@@ -1392,12 +1427,20 @@ impl Render for MainWindow {
         let menus = self
             .is_shown(Switch::MenuBar, cx)
             .then(|| self.menu_titles(cx));
+        let has_own_bar = self.title_bar_shown(window, cx) == TitleBarKind::Own;
+        let is_bar_shown = !self.is_quiet() && (has_own_bar || menus.is_some());
+        let title = if has_own_bar {
+            centred_title(self.title(cx), cx)
+        } else {
+            div().flex_1().into_any_element()
+        };
         let bar = TitleBar::new()
+            .window_controls(has_own_bar)
             .on_close_window(cx.listener(|main, _, window, cx| {
                 main.may_close(window, cx);
             }))
             .children(menus)
-            .child(centred_title(self.title(cx), cx))
+            .child(title)
             .child(commands);
         let dialog = self.dialog.as_ref().map(|dialog| match &dialog.question {
             Question::Problem(dialog) => shaded(dialog.clone()).into_any_element(),
@@ -1449,7 +1492,7 @@ impl Render for MainWindow {
             .bg(theme.background)
             .text_size(FONT_SIZE)
             .text_color(theme.text)
-            .children((!self.is_quiet()).then_some(bar))
+            .children(is_bar_shown.then_some(bar))
             .children(tools)
             .child(content)
             .children(self.status(window, cx))
