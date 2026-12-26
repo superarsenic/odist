@@ -5,6 +5,7 @@ mod formatting;
 mod input_mode;
 mod input_text;
 mod layout_pool;
+mod lists;
 mod mouse;
 mod notice;
 mod page;

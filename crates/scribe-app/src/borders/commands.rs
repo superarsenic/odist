@@ -188,7 +188,7 @@ mod tests {
             let shifted: Shortcut = format!("Shift+{shortcut}").parse().unwrap();
             let stroke = shifted.strokes()[0];
             let press = KeyPress::new(stroke.modifiers, stroke.key);
-            let adding = LocalCommand::pressed(Place::BorderEdges, &press);
+            let adding = LocalCommand::pressed(Place::BorderEdges, &press).next();
             assert_eq!(adding.map(|command| command.id), edge.add);
         }
     }

@@ -70,10 +70,26 @@ impl EditorView {
             cx.notify();
             return;
         }
-        if self.grab_border(event, window, cx) {
+        if self.grab_border(event, window, cx) || self.tick_task(event, window, cx) {
             return;
         }
         self.select_from(event, window, cx);
+    }
+
+    fn tick_task(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let place = self.on_page(event.position);
+        let task = self.page.layout_mut().task_at(place);
+        let Some(task) = task.filter(|_| event.button == MouseButton::Left) else {
+            return false;
+        };
+        self.accept_composition(window, cx);
+        self.change(window, cx, |page| page.tick(task));
+        true
     }
 
     pub(super) fn press_for_menu(

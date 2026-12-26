@@ -3,6 +3,7 @@
 mod clipboard;
 mod desk;
 mod formatting;
+mod lists;
 mod mouse;
 mod moving;
 mod paste_looks;

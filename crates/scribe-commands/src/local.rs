@@ -97,6 +97,10 @@ pub const LOCAL_COMMANDS: &[LocalCommand] = local_commands! {
         "editor.table.nextCell", "Go to the next cell", ["Tab"];
         "editor.table.previousCell", "Go to the previous cell", ["Shift+Tab"];
     }
+    Text, List, CanTypeInList {
+        "editor.list.tab", "Move the list item one level in", ["Tab"];
+        "editor.list.backTab", "Move the list item one level out", ["Shift+Tab"];
+    }
     BorderEdges, Table, InTable {
         "editor.table.borders.edges.all", "Border edges: All borders", ["A"];
         "editor.table.borders.edges.outside", "Border edges: Outside", ["O"];
@@ -154,9 +158,9 @@ impl LocalCommand {
             .find(|command| command.id == id)
     }
 
-    pub fn pressed(place: Place, press: &KeyPress) -> Option<&'static Command> {
+    pub fn pressed(place: Place, press: &KeyPress) -> impl Iterator<Item = &'static Command> {
         let strokes = press.strokes();
-        Self::in_place(place).find(|command| {
+        Self::in_place(place).filter(move |command| {
             command.shortcuts.iter().any(|text| {
                 text.parse::<Shortcut>()
                     .is_ok_and(|shortcut| match shortcut.strokes() {

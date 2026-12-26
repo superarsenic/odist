@@ -2,7 +2,9 @@ use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{Modifiers, TestAppContext, point, px, size};
 use scribe_app::editor::{Formatting, Page, Shared};
-use scribe_core::{ColorChoice, Document, Id, NamedColor, Position, Selection, StyleRef};
+use scribe_core::{
+    ColorChoice, Document, Id, ListItem, ListKind, NamedColor, Position, Selection, StyleRef,
+};
 
 const RED: Shared<ColorChoice> = Shared::Every(ColorChoice::Named(NamedColor::Red));
 const GREEN: Shared<ColorChoice> = Shared::Every(ColorChoice::Named(NamedColor::Green));
@@ -270,5 +272,29 @@ fn hidden_colours_come_into_sight_when_a_command_opens_them(cx: &mut TestAppCont
     assert!(shelf.has("tool-text-colors"));
     shelf.strike("escape");
     assert!(!shelf.has("colors"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_list_buttons_switch_the_list_at_the_caret(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.resize(1900.0);
+    let list = |shelf: &mut Shelf| shelf.page(|page| page.document().first_block().unwrap().list());
+    let kinds = [
+        ("tool-editor.list.bullet", ListKind::Bullet),
+        ("tool-editor.list.number", ListKind::Number),
+        ("tool-editor.list.task", ListKind::Task),
+    ];
+    for (tool, kind) in kinds {
+        shelf.point_and_click(tool);
+        assert_eq!(list(&mut shelf), Some(ListItem::new(kind, 0)), "{tool}");
+    }
+    shelf.point_and_click("tool-editor.list.indent");
+    assert_eq!(list(&mut shelf).unwrap().level, 1);
+    shelf.point_and_click("tool-editor.list.outdent");
+    assert_eq!(list(&mut shelf).unwrap().level, 0);
+    shelf.point_and_click("tool-editor.list.task");
+    assert_eq!(list(&mut shelf), None);
     finish(&mut shelf);
 }

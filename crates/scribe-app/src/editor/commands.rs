@@ -1,3 +1,4 @@
+use super::lists::ListCommand;
 use super::pasting::PasteWish;
 use super::tables::TableCommand;
 use scribe_core::{Alignment, Look, NamedColor, StyleRef};
@@ -29,6 +30,7 @@ pub enum EditorCommand {
     KeepWithNext,
     Columns(Option<u8>),
     GoToColumn(i32),
+    List(ListCommand),
     Table(TableCommand),
     Copy,
     Cut,
@@ -187,6 +189,7 @@ impl EditorCommand {
         }
         let edit = EDITS.iter().find(|(known, _)| *known == id);
         edit.map(|(_, command)| *command)
+            .or_else(|| ListCommand::called(id).map(Self::List))
             .or_else(|| TableCommand::called(id).map(Self::Table))
     }
 }

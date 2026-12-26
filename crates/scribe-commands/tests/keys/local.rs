@@ -9,7 +9,9 @@ fn press(text: &str) -> KeyPress {
 }
 
 fn pressed(place: Place, press: &KeyPress) -> Option<&'static str> {
-    LocalCommand::pressed(place, press).map(|command| command.id)
+    LocalCommand::pressed(place, press)
+        .next()
+        .map(|command| command.id)
 }
 
 #[test]
@@ -28,17 +30,31 @@ fn local_commands_have_ids_and_titles_that_no_other_command_has() {
 }
 
 #[test]
-fn local_keys_are_single_keys_and_mean_one_command_in_their_place() {
-    let mut used = Vec::new();
+fn local_keys_are_single_keys_and_shared_only_by_cells_and_lists() {
+    let mut used: Vec<((Place, Shortcut), Vec<&str>)> = Vec::new();
     for local in LOCAL_COMMANDS {
         for text in local.command.shortcuts {
             let shortcut: Shortcut = text.parse().unwrap();
             assert_eq!(shortcut.strokes().len(), 1, "{text}");
             let key = (local.place, shortcut);
-            assert!(!used.contains(&key), "{key:?}");
-            used.push(key);
+            match used.iter_mut().find(|(known, _)| *known == key) {
+                Some((_, commands)) => commands.push(local.command.id),
+                None => used.push((key, vec![local.command.id])),
+            }
         }
     }
+    let shared: Vec<_> = used
+        .into_iter()
+        .map(|(_, commands)| commands)
+        .filter(|commands| commands.len() > 1)
+        .collect();
+    assert_eq!(
+        shared,
+        [
+            ["editor.table.nextCell", "editor.list.tab"],
+            ["editor.table.previousCell", "editor.list.backTab"],
+        ]
+    );
 }
 
 #[test]

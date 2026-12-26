@@ -23,7 +23,7 @@ use gpui::{
     Role, StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, point, px,
     size,
 };
-use scribe_commands::{Command, Condition, Focus};
+use scribe_commands::{Command, Focus};
 use scribe_core::{
     CharOffset, Id, LogEntry, PageSetup, Position, ResolvedStyles, Selection, Transaction,
 };
@@ -738,7 +738,7 @@ impl CommandHost for EditorView {
 
     fn can_run(&self, command: &Command, _: &App) -> bool {
         EditorCommand::called(command.id)
-            .filter(|_| command.needs != Condition::CanType || self.input_mode.takes_text())
+            .filter(|_| !command.needs.is_typing() || self.input_mode.takes_text())
             .is_some_and(|known| self.page.can_run(known, command.needs))
     }
 

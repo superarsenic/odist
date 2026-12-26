@@ -77,7 +77,7 @@ impl<H: CommandHost> Keyboard<H> {
         self.wait_for_next_key(window, cx);
         match outcome {
             Outcome::Unused if focus == Focus::Document => {
-                LocalCommand::pressed(Place::Text, press).is_some_and(|command| {
+                LocalCommand::pressed(Place::Text, press).any(|command| {
                     let has_run = run_if_possible(&host, command, window, cx);
                     has_run || command.needs == Condition::CanType
                 })

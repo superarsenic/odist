@@ -87,6 +87,12 @@ impl Desk {
         self.notebook.update(&mut self.cx, ran)
     }
 
+    fn forbid(&mut self, condition: Condition) {
+        self.notebook.update(&mut self.cx, |notebook, _| {
+            notebook.impossible.push(condition);
+        });
+    }
+
     fn assign(&mut self, command: &str, shortcut: &str) {
         let shortcut = shortcut.parse().unwrap();
         self.cx.update(|_, cx| {
@@ -110,11 +116,9 @@ fn shortcuts_and_the_keys_of_the_text_run_commands(cx: &mut TestAppContext) {
         ]
     );
     assert_eq!(desk.press("a tab"), ["editor.table.nextCell"]);
-    desk.cx.update(|_, cx| {
-        desk.notebook.update(cx, |notebook, _| {
-            notebook.impossible.push(Condition::InTable);
-        });
-    });
+    desk.forbid(Condition::InTable);
+    assert_eq!(desk.press("a tab"), ["editor.list.tab"]);
+    desk.forbid(Condition::CanTypeInList);
     assert!(desk.press("a tab").is_empty());
 }
 

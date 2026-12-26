@@ -4,6 +4,8 @@ use gpui::{Bounds, Context, EntityInputHandler, Pixels, Point, UTF16Selection, W
 use scribe_core::CharOffset;
 use std::ops::Range;
 
+const TYPED_AFTER_MARKER: &str = " ";
+
 impl EntityInputHandler for EditorView {
     fn text_for_range(
         &mut self,
@@ -55,7 +57,11 @@ impl EntityInputHandler for EditorView {
         }
         self.change(window, cx, |page| {
             let replaced = range.map(|range| page.input_text().to_characters(&range));
-            page.write(replaced, text)
+            page.write(replaced, text)?;
+            if text == TYPED_AFTER_MARKER {
+                page.start_typed_format()?;
+            }
+            Ok(())
         });
     }
 

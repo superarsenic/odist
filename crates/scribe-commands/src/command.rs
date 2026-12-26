@@ -94,6 +94,7 @@ pub enum Condition {
     CanIndentListItem,
     CanOutdentListItem,
     OnNumberedItem,
+    CanTypeInList,
     CanHoldTable,
     CanNestTable,
     CanBecomeTable,
@@ -110,6 +111,12 @@ pub enum Condition {
     CanMoveSectionDown,
     HasChapters,
     HasNumberedChapter,
+}
+
+impl Condition {
+    pub const fn is_typing(self) -> bool {
+        matches!(self, Self::CanType | Self::CanTypeInList)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

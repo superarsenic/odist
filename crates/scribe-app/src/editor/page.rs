@@ -240,7 +240,7 @@ impl Page {
             Condition::CanUndo => self.history.can_undo(),
             Condition::CanRedo => self.history.can_redo(),
             Condition::HasSelection => !self.selection.is_empty(),
-            _ => self.meets_in_table(condition),
+            _ => self.meets_in_list(condition) || self.meets_in_table(condition),
         }
     }
 
@@ -300,6 +300,11 @@ impl Page {
                 Ok(())
             }
             EditorCommand::Toggle(look) => self.toggle(look),
+            EditorCommand::ApplyStyle(StyleRef::Quote)
+                if self.displayed_style() == StyleRef::Quote =>
+            {
+                self.commit(edit::set_style(document, selection, StyleRef::Body))
+            }
             EditorCommand::ApplyStyle(style) => {
                 self.commit(edit::set_style(document, selection, style))
             }
@@ -332,6 +337,7 @@ impl Page {
             EditorCommand::ClearParagraphFormat => {
                 self.commit(edit::clear_paragraph_format(document, selection))
             }
+            EditorCommand::List(command) => self.run_in_list(command),
             EditorCommand::Table(command) => self.run_in_table(command),
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) => Ok(()),
         }
