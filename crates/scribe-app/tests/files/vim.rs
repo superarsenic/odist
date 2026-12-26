@@ -711,3 +711,103 @@ fn hints_are_small_and_centred_at_the_bottom(cx: &mut TestAppContext) {
     }
     finish(&mut shelf);
 }
+
+fn with_a_table_below_text(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
+    let mut shelf = in_vim(folder, cx);
+    shelf
+        .cx
+        .update(|_, cx| use_clipboard(MemoryClipboard::default(), cx));
+    shelf.feed("iBefore\u{1b} tn");
+    for word in ["ab", "cd", "ef"] {
+        shelf.feed(&format!("i{word}\u{1b}"));
+        shelf.strike("tab");
+    }
+    shelf
+}
+
+fn size_of_table(shelf: &mut Shelf) -> (usize, usize) {
+    shelf.view(|view, _, _| {
+        let document = view.page().document();
+        let cell = document.block_at(1).unwrap().id;
+        let table = document.table_at(cell).unwrap();
+        (table.row_count(), table.column_count())
+    })
+}
+
+#[gpui::test]
+fn rows_and_columns_are_copied_moved_and_deleted_by_keys(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_a_table_below_text(&folder, cx);
+    assert_eq!(size_of_table(&mut shelf), (3, 3));
+    shelf.feed("gg0j0ll");
+    assert_eq!(shelf.caret(), (2, 0));
+    shelf.feed("h");
+    assert_eq!(shelf.caret(), (1, 1));
+    shelf.feed("j");
+    assert_eq!(shelf.caret().0, 4);
+    shelf.feed("kyaC]|p");
+    assert_eq!(size_of_table(&mut shelf), (3, 4));
+    assert_eq!(shelf.block(3), "ab");
+    shelf.feed("daC");
+    assert_eq!(size_of_table(&mut shelf), (3, 3));
+    shelf.feed("Vj");
+    let selection = shelf.selection();
+    let cells = shelf.view(|view, _, _| view.page().document().selected_cells(selection).len());
+    assert_eq!(cells, 6);
+    shelf.feed("d");
+    assert_eq!(size_of_table(&mut shelf), (1, 3));
+    shelf.feed(" tid");
+    assert_eq!(size_of_table(&mut shelf), (2, 3));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn commands_take_the_cells_selected_in_vim(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_a_table_below_text(&folder, cx);
+    shelf.feed("gg0j0");
+    shelf.strike("ctrl-v");
+    shelf.strike("ctrl-c");
+    let html = shelf
+        .cx
+        .update(|_, cx| clipboard(cx).unwrap().read(cx).html);
+    assert!(html.unwrap().contains("<table"));
+    shelf.feed("v");
+    assert!(shelf.has("VISUAL"));
+    assert_eq!(shelf.input_mode(), InputMode::Commands);
+    shelf.strike("ctrl-v");
+    shelf.feed("l");
+    shelf.select_blocks(0, 0);
+    assert!(shelf.has("NORMAL"));
+    shelf.feed("gg0j0");
+    shelf.strike("ctrl-v");
+    shelf.feed("l tcm");
+    assert!(shelf.has("NORMAL"));
+    let merged = shelf.view(|view, _, _| {
+        let document = view.page().document();
+        let cell = document.block_at(1).unwrap().id;
+        let table = document.table_at(cell).unwrap();
+        table.cells().iter().map(|cell| cell.column_span).max()
+    });
+    assert_eq!(merged, Some(2));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn hints_for_tables_come_in_small_groups(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_a_table_below_text(&folder, cx);
+    let height = 900.0;
+    shelf.cx.simulate_resize(size(px(1400.0), px(height)));
+    let half = px(height / 2.0);
+    shelf.feed("gg0j0 t");
+    assert!(hints_come(&mut shelf));
+    assert!(shelf.has("hints-Groups"));
+    assert!(shelf.area(HINTS).unwrap().size.height < half);
+    shelf.feed("i");
+    assert!(shelf.has(HINTS));
+    assert!(shelf.area(HINTS).unwrap().size.height < half);
+    shelf.feed("b");
+    assert_eq!(size_of_table(&mut shelf), (4, 3));
+    finish(&mut shelf);
+}

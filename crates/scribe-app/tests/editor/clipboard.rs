@@ -121,3 +121,14 @@ fn a_cut_that_did_not_reach_the_clipboard_erases_nothing(cx: &mut TestAppContext
     desk.press("ctrl-x");
     assert_eq!(desk.text().trim_end(), "one two");
 }
+
+#[gpui::test]
+fn line_breaks_are_new_lines_elsewhere_and_come_back(cx: &mut TestAppContext) {
+    let mut desk = Desk::new(&["one"], cx);
+    desk.press("end shift-enter");
+    desk.write("two");
+    desk.press("ctrl-a ctrl-c");
+    assert_eq!(desk.clipboard().as_deref(), Some("one\ntwo"));
+    desk.press("ctrl-end enter ctrl-v");
+    assert_eq!(desk.text(), "one\u{2028}two\none\u{2028}two");
+}

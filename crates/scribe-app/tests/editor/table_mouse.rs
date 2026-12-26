@@ -165,3 +165,21 @@ fn dragging_across_cells_selects_a_rectangle(cx: &mut TestAppContext) {
             .all(|gone| !text.contains(gone))
     );
 }
+
+#[gpui::test]
+fn the_border_of_a_table_inside_a_cell_is_dragged(cx: &mut TestAppContext) {
+    let mut desk = Desk::of_cells(LETTERS, cx);
+    desk.put_caret(0, 3);
+    desk.put_on_clipboard("left\tright");
+    desk.run("editor.table.pasteNested");
+    let (outer, left, right) = (
+        desk.width("bbb"),
+        desk.width("left"),
+        desk.cell_with("right"),
+    );
+    let border = right_of(desk.cell_with("left"));
+    desk.drag(border, point(px(20.0), px(0.0)));
+    assert_near(desk.width("left"), left + 20.0);
+    assert_near(desk.cell_with("right").right().into(), right.right().into());
+    assert_near(desk.width("bbb"), outer);
+}

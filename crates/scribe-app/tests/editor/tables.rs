@@ -348,3 +348,16 @@ fn a_table_fits_its_content_and_its_rows_become_equally_tall(cx: &mut TestAppCon
         desk.table()
     });
 }
+
+#[gpui::test]
+fn formulas_follow_the_typing_and_are_undone_with_it(cx: &mut TestAppContext) {
+    let mut desk = Desk::of_cells("2\t\n\t\n\t", cx);
+    desk.put_caret(4, 0);
+    desk.run("editor.table.sum");
+    assert_eq!(desk.cells()[2][0], "2");
+    desk.put_caret(2, 0);
+    desk.write("40");
+    assert_eq!((&*desk.cells()[1][0], &*desk.cells()[2][0]), ("40", "42"));
+    desk.press("ctrl-z");
+    assert_eq!((&*desk.cells()[1][0], &*desk.cells()[2][0]), ("", "2"));
+}

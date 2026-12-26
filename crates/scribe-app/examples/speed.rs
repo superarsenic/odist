@@ -1,3 +1,4 @@
+use chapters::Chapter;
 use gpui::{
     AppContext, Bounds, Entity, Keystroke, ScaledPixels, TestAppContext, VisualTestContext,
     WindowHandle, px, size,
@@ -7,7 +8,7 @@ use scribe_app::files::{Computer, Project};
 use scribe_app::platform::Folders;
 use scribe_app::start::prepare;
 use scribe_app::window::MainWindow;
-use scribe_core::{Document, DocumentParts, Id, Node, Position, StyleRef, Text};
+use scribe_core::{Document, Id, NodeKind, Position};
 use scribe_store::DocumentStore;
 use scribe_text::{FontSources, Fonts};
 use std::error::Error;
@@ -16,11 +17,11 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-const WORDS: usize = 200_000;
-const WORDS_IN_PARAGRAPH: [usize; 6] = [40, 85, 12, 130, 60, 24];
-const PARAGRAPHS_IN_CHAPTER: usize = 60;
-const TEXT: &str = "the river ran straight through a city of salt and the bridge keepers were \
-    paid to forget who had crossed it last while lanterns went out one after another";
+#[path = "../../scribe-layout/examples/support/chapters.rs"]
+mod chapters;
+
+const NOVEL_WORDS: usize = 200_000;
+const RULEBOOK_WORDS: usize = 50_000;
 const WIDTH: f32 = 2560.0;
 const HEIGHT: f32 = 1440.0;
 const KEYS: usize = 200;
@@ -103,7 +104,7 @@ impl Desk {
         }
     }
 
-    fn open_novel(&mut self, folder: &Path) -> Outcome {
+    fn open_book(&mut self, folder: &Path) -> Outcome {
         let book = folder.join("book");
         self.cx.update(|window, cx| {
             self.project
@@ -112,7 +113,7 @@ impl Desk {
         let start = Instant::now();
         while self.is_empty() {
             if start.elapsed() > PATIENCE {
-                return Err("the novel did not open".into());
+                return Err("the chapter did not open".into());
             }
             if !self.cx.executor().tick() {
                 std::thread::sleep(Duration::from_micros(100));
@@ -173,29 +174,6 @@ impl Desk {
     }
 }
 
-fn novel() -> Result<Document, Box<dyn Error>> {
-    let mut words = TEXT.split_whitespace().cycle();
-    let mut nodes = Vec::new();
-    let mut written = 0;
-    while written < WORDS {
-        if nodes.len() % PARAGRAPHS_IN_CHAPTER == 0 {
-            let title = Text::plain(&format!("Chapter {}", nodes.len() / PARAGRAPHS_IN_CHAPTER));
-            nodes.push(Node::paragraph(title).styled(StyleRef::Heading(1)));
-        }
-        let count = WORDS_IN_PARAGRAPH[nodes.len() % WORDS_IN_PARAGRAPH.len()];
-        let text: Vec<&str> = words.by_ref().take(count).collect();
-        nodes.push(Node::paragraph(Text::plain(&format!(
-            "{}.",
-            text.join(" ")
-        ))));
-        written += count;
-    }
-    Ok(Document::from_parts(DocumentParts::in_order(
-        Id::generate(),
-        nodes,
-    ))?)
-}
-
 fn judge(name: &str, mut times: Vec<Duration>, limit: f64) -> bool {
     times.sort();
     let in_ms = |time: Duration| time.as_secs_f64() * 1000.0;
@@ -208,7 +186,11 @@ fn judge(name: &str, mut times: Vec<Duration>, limit: f64) -> bool {
     slow < limit
 }
 
-fn time_opening(folder: &Path, cx: &mut TestAppContext) -> Result<bool, Box<dyn Error>> {
+fn time_opening(
+    book: &Book,
+    folder: &Path,
+    cx: &mut TestAppContext,
+) -> Result<bool, Box<dyn Error>> {
     let mut times = Vec::new();
     let mut laid_out = Vec::new();
     for _ in 0..OPENINGS {
@@ -216,40 +198,43 @@ fn time_opening(folder: &Path, cx: &mut TestAppContext) -> Result<bool, Box<dyn 
         let before_typing = desk.painted();
         let was_closed = desk.is_empty();
         let start = Instant::now();
-        desk.open_novel(folder)?;
+        desk.open_book(folder)?;
         desk.press("x")?;
         times.push(start.elapsed());
         let painted = desk.painted();
         desk.cx.run_until_parked();
         laid_out.push(start.elapsed());
-        let text = desk.document().ok_or("no novel")?;
+        let text = desk.document().ok_or("no chapter")?;
         let first = text.block_at(0).and_then(|block| block.text());
         let is_typed = first.is_some_and(|text| text.as_str().starts_with('x'));
         if !was_closed || !is_typed || painted == before_typing {
-            return Err("the opened novel could not be edited".into());
+            return Err("the opened chapter could not be edited".into());
         }
         desk.press("backspace")?;
         desk.close()?;
     }
     laid_out.sort();
     let all = laid_out[laid_out.len() / 2].as_millis();
-    println!("The whole novel is laid out and counted in the background after {all} ms");
+    println!(
+        "The whole {} is laid out and counted in the background after {all} ms",
+        book.name
+    );
     Ok(judge(
-        "Opening the novel until a typed letter is in the frame",
+        &format!(
+            "Opening the {} until a typed letter is in the frame",
+            book.name
+        ),
         times,
         OPENING_LIMIT_MS,
     ))
 }
 
-fn time_keys(folder: &Path, cx: &mut TestAppContext) -> Result<bool, Box<dyn Error>> {
+fn time_keys(book: &Book, folder: &Path, cx: &mut TestAppContext) -> Result<bool, Box<dyn Error>> {
     let mut desk = Desk::new(folder, cx)?;
-    desk.open_novel(folder)?;
+    desk.open_book(folder)?;
     desk.cx.run_until_parked();
     let mut is_fast = true;
-    for (name, part) in [("start", 0.0), ("middle", 0.5), ("end", 0.99)] {
-        let document = desk.document().ok_or("no novel")?;
-        let index = (document.block_count() as f64 * part) as usize;
-        let block = document.block_at(index).ok_or("no such paragraph")?.id;
+    for (place, block) in book.places() {
         desk.put_caret(Position::new(block, 1));
         let before = length_of(&desk, block);
         let mut times = Vec::new();
@@ -265,7 +250,7 @@ fn time_keys(folder: &Path, cx: &mut TestAppContext) -> Result<bool, Box<dyn Err
             return Err("some letters were not written".into());
         }
         is_fast &= judge(
-            &format!("Key press to finished frame, {name} of the novel"),
+            &format!("Key press to finished frame, {place} of the {}", book.name),
             times,
             KEY_LIMIT_MS,
         );
@@ -281,18 +266,69 @@ fn length_of(desk: &Desk, block: Id) -> usize {
     text.map_or(0, |text| text.as_str().chars().count())
 }
 
+struct Book {
+    name: &'static str,
+    chapter: Chapter,
+}
+
+impl Book {
+    fn places(&self) -> Vec<(&'static str, Id)> {
+        let chapter = &self.chapter;
+        let everywhere = [
+            ("start", chapter.first),
+            ("middle", chapter.middle),
+            ("end", chapter.last),
+        ];
+        let noted = chapter.noted.map(|id| ("a paragraph with a footnote", id));
+        let cell = chapter.middle_cell.map(|id| ("a cell in the middle", id));
+        everywhere.into_iter().chain(noted).chain(cell).collect()
+    }
+
+    fn table_count(&self) -> usize {
+        let document = &self.chapter.document;
+        let roots = document.roots().iter();
+        let nodes = roots.filter_map(|root| document.node(*root));
+        nodes.filter(|node| node.kind == NodeKind::Table).count()
+    }
+
+    fn measure(&self, cx: &mut TestAppContext) -> Result<bool, Box<dyn Error>> {
+        let folder =
+            TestFolder(std::env::temp_dir().join(format!("scribe-speed-{}", Id::generate())));
+        std::fs::create_dir_all(folder.0.join("book"))?;
+        let document = &self.chapter.document;
+        println!(
+            "{}: {} words in {} paragraphs, {} tables",
+            self.name,
+            self.chapter.words,
+            document.block_count(),
+            self.table_count()
+        );
+        DocumentStore::create(&folder.0.join("book/Chapter.scribe"), document, &[])?.close()?;
+        let opens_fast = time_opening(self, &folder.0, cx)?;
+        let types_fast = time_keys(self, &folder.0, cx)?;
+        Ok(opens_fast && types_fast)
+    }
+}
+
 fn measure() -> Result<bool, Box<dyn Error>> {
-    let folder = TestFolder(std::env::temp_dir().join(format!("scribe-speed-{}", Id::generate())));
-    std::fs::create_dir_all(folder.0.join("book"))?;
-    let novel = novel()?;
-    println!("{WORDS} words in {} paragraphs", novel.block_count());
-    DocumentStore::create(&folder.0.join("book/Novel.scribe"), &novel, &[])?.close()?;
+    let books = [
+        Book {
+            name: "novel",
+            chapter: chapters::novel(NOVEL_WORDS)?,
+        },
+        Book {
+            name: "rulebook",
+            chapter: chapters::rulebook(RULEBOOK_WORDS)?,
+        },
+    ];
     let mut cx = TestAppContext::single();
     cx.executor().allow_parking();
     cx.update(prepare)?;
-    let opens_fast = time_opening(&folder.0, &mut cx)?;
-    let types_fast = time_keys(&folder.0, &mut cx)?;
-    Ok(opens_fast && types_fast)
+    let mut is_fast = true;
+    for book in &books {
+        is_fast &= book.measure(&mut cx)?;
+    }
+    Ok(is_fast)
 }
 
 fn main() -> ExitCode {
