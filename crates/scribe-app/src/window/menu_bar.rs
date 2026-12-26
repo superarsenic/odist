@@ -9,7 +9,7 @@ use gpui::{
 use gpui_base::actions::SelectDown;
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
 use scribe_commands::{
-    CHAPTER_MENU, Command, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow, SettingsTab,
+    CHAPTER_MENU, Command, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow, SettingsTab, TEXT_MENU,
 };
 
 const TITLE_HEIGHT: f32 = 24.0;
@@ -23,6 +23,7 @@ pub enum MenuPlace {
     EditorOptions,
     Settings(SettingsTab),
     Chapter,
+    Text(Point<Pixels>),
 }
 
 impl MenuPlace {
@@ -32,6 +33,7 @@ impl MenuPlace {
             Self::EditorOptions => Some(EDITOR_OPTIONS),
             Self::Settings(tab) => Some(tab.menu()),
             Self::Chapter => Some(CHAPTER_MENU),
+            Self::Text(_) => Some(TEXT_MENU),
         }
     }
 }
@@ -73,7 +75,10 @@ impl MainWindow {
             self.side.forget_target();
         }
         self.tools.close();
-        let lines = self.lines_of(menu.rows(|_| false), cx);
+        let view = self.view(cx);
+        let page = view.as_ref().map(|view| view.read(cx).page());
+        let rows = menu.rows(|condition| page.is_some_and(|page| page.meets(condition)));
+        let lines = self.lines_of(rows, cx);
         let main = cx.weak_entity();
         let popup = PopupMenu::build(window, cx, |popup, window, cx| {
             filled(
@@ -214,6 +219,14 @@ impl MainWindow {
             .snap_to_window_with_margin(px(FROM_THE_EDGES))
             .child(div().occlude().child(menu.popup.clone()));
         Some(deferred(popup).into_any_element())
+    }
+
+    pub(super) fn text_menu(&self) -> Option<AnyElement> {
+        let place = self.menu.as_ref()?.place;
+        match place {
+            MenuPlace::Text(at) => self.menu_popup_at(place, at),
+            _ => None,
+        }
     }
 
     pub(super) fn menu_titles(&self, cx: &mut Context<Self>) -> AnyElement {

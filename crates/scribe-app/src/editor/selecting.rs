@@ -33,6 +33,23 @@ impl Unit {
     }
 }
 
+pub fn holds(page: &Page, place: Position) -> bool {
+    let (document, selection) = (page.document(), page.selection());
+    let cells = document.selected_cells(selection);
+    if !cells.is_empty() {
+        let table = document.table_around(selection);
+        let cell = table.and_then(|table| document.cell_holding(&table, place.node).copied());
+        return cell.is_some_and(|cell| cells.iter().any(|selected| selected.id == cell.id));
+    }
+    let is_after = |one, other| {
+        let order = document.compare_positions(one, other);
+        order.is_some_and(Ordering::is_ge)
+    };
+    let Selection { anchor, caret } = selection;
+    let is_between = |start, end| is_after(place, start) && is_after(end, place);
+    !selection.is_empty() && (is_between(anchor, caret) || is_between(caret, anchor))
+}
+
 impl MouseSelection {
     pub fn start(page: &mut Page, hit: Position, unit: Unit) -> Self {
         Self {

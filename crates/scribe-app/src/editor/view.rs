@@ -3,7 +3,7 @@ use super::border_pull::{BorderPull, cursor_over};
 use super::commands::EditorCommand;
 use super::input_mode::InputMode;
 use super::layout_pool::LayoutPool;
-use super::mouse::{Drag, Grip};
+use super::mouse::{Drag, Grip, MenuWanted};
 use super::notice::{Notice, Refusal};
 use super::page::{Page, with_plain_line_ends};
 use super::pictures::{PictureWanted, Pictures};
@@ -310,7 +310,7 @@ impl EditorView {
         }
     }
 
-    fn shown_caret(&mut self) -> Option<Rectangle> {
+    pub(super) fn shown_caret(&mut self) -> Option<Rectangle> {
         let caret = self.page.selection().caret;
         self.page.layout_mut().caret_rectangle(caret)
     }
@@ -699,6 +699,7 @@ impl EditorView {
 }
 
 impl EventEmitter<Notice> for EditorView {}
+impl EventEmitter<MenuWanted> for EditorView {}
 impl EventEmitter<PictureWanted> for EditorView {}
 impl EventEmitter<ZoomStep> for EditorView {}
 impl EventEmitter<TypedOver> for EditorView {}
@@ -817,6 +818,8 @@ impl Render for EditorView {
             .on_action(cx.listener(Self::run))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::press))
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::press))
+            .on_mouse_down(MouseButton::Right, cx.listener(Self::press_for_menu))
+            .on_key_down(cx.listener(Self::press_menu_key))
             .on_scroll(cx.listener(Self::scroll))
             .child(
                 canvas(

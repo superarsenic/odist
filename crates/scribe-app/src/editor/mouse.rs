@@ -1,10 +1,11 @@
 use super::EditorView;
-use super::selecting::{MouseSelection, Unit};
+use super::selecting::{MouseSelection, Unit, holds};
 use super::view::ZoomStep;
 use gpui::{
-    App, Context, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, ScrollEvent,
-    Task, Window, px,
+    App, Context, KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, Pixels, ScrollEvent, Task, Window, px,
 };
+use scribe_core::Selection;
 use scribe_scene::Point;
 use std::time::Duration;
 
@@ -14,6 +15,9 @@ const SCROLLING_PAUSE: Duration = Duration::from_millis(16);
 const SCROLLED_SHARE: f32 = 0.2;
 const FASTEST_SCROLLING: f32 = 80.0;
 const DRAG_STARTS_AFTER: f64 = 4.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MenuWanted(pub gpui::Point<Pixels>);
 
 pub struct Drag {
     selection: MouseSelection,
@@ -69,6 +73,50 @@ impl EditorView {
             return;
         }
         self.select_from(event, window, cx);
+    }
+
+    pub(super) fn press_for_menu(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        window.focus(&self.focus, cx);
+        self.accept_composition(window, cx);
+        let place = self.on_page(event.position);
+        if let Some(hit) = self.page.layout_mut().hit_test(place)
+            && !holds(&self.page, hit)
+        {
+            self.change(window, cx, |page| {
+                page.select_without_scrolling(Selection::at(hit));
+                Ok(())
+            });
+        }
+        cx.emit(MenuWanted(event.position));
+    }
+
+    pub(super) fn press_menu_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let key = event.keystroke.key.as_str();
+        let modifiers = event.keystroke.modifiers;
+        let is_wanted = match key {
+            "menu" => !modifiers.modified(),
+            "f10" => modifiers == Modifiers::shift(),
+            _ => false,
+        };
+        if !is_wanted {
+            return;
+        }
+        cx.stop_propagation();
+        self.accept_composition(window, cx);
+        if let Some(caret) = self.shown_caret() {
+            let below = self.in_window(caret).bottom_left();
+            cx.emit(MenuWanted(below));
+        }
     }
 
     fn select_from(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {

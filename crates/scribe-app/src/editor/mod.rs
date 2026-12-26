@@ -23,6 +23,7 @@ pub use aids::Aids;
 pub use commands::{EditorCommand, Step};
 pub use formatting::{Formatting, FormattingPlace, Shared};
 pub use input_mode::InputMode;
+pub use mouse::MenuWanted;
 pub use notice::{Notice, Refusal};
 pub use page::{Page, Writing};
 pub use pictures::PictureWanted;

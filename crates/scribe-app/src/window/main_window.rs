@@ -18,7 +18,7 @@ use super::vim::Vim;
 use super::word_count::WordCount;
 use crate::commands::Run;
 use crate::editor::{
-    Aids, EditorCommand, EditorView, Notice, TableCommand, TypedOver, Zoom, ZoomStep,
+    Aids, EditorCommand, EditorView, MenuWanted, Notice, TableCommand, TypedOver, Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
@@ -74,7 +74,7 @@ impl Dialog {
 
 struct Watched {
     chapter: Entity<Chapter>,
-    _changes: [Subscription; 4],
+    _changes: [Subscription; 5],
 }
 
 pub struct MainWindow {
@@ -272,6 +272,9 @@ impl MainWindow {
                 cx.subscribe(&view, |main, _, notice: &Notice, cx| {
                     let text = notice.text();
                     main.messages.update(cx, |bar, cx| bar.show(text, cx));
+                }),
+                cx.subscribe_in(&view, window, |main, _, wanted: &MenuWanted, window, cx| {
+                    main.open_menu(MenuPlace::Text(wanted.0), window, cx);
                 }),
                 cx.subscribe_in(&view, window, |main, _, step: &ZoomStep, window, cx| {
                     main.step_zoom(*step, window, cx);
@@ -1116,6 +1119,7 @@ impl Render for MainWindow {
             .child(content)
             .children(self.status(cx))
             .children(self.chapter_menu())
+            .children(self.text_menu())
             .children(dialog)
     }
 }

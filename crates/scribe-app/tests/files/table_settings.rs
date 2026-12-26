@@ -13,7 +13,7 @@ use scribe_workspace::Switch;
 const PANEL: &str = "ctrl-alt-shift-l";
 
 impl Shelf {
-    fn command(&mut self, id: &str) {
+    pub fn command(&mut self, id: &str) {
         let title = Command::find(id).unwrap().title;
         self.strike("ctrl-shift-p");
         self.cx.simulate_input(title);
@@ -34,7 +34,7 @@ impl Shelf {
         })
     }
 
-    fn select_blocks(&mut self, anchor: usize, caret: usize) {
+    pub fn select_blocks(&mut self, anchor: usize, caret: usize) {
         let place =
             |page: &Page, index| Position::new(page.document().block_at(index).unwrap().id, 0);
         self.view(|view, window, cx| {
@@ -50,7 +50,7 @@ impl Shelf {
         self.select_blocks(block, block);
     }
 
-    fn block_with_caret(&mut self) -> usize {
+    pub fn block_with_caret(&mut self) -> usize {
         self.on_page(|page| {
             let caret = page.selection().caret.node;
             let mut blocks = page.document().blocks();
