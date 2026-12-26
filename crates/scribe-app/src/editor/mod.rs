@@ -12,6 +12,7 @@ mod input_text;
 mod layout_pool;
 mod links;
 mod lists;
+mod manuscript;
 mod mouse;
 mod naming;
 mod notice;

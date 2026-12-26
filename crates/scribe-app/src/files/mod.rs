@@ -8,6 +8,7 @@ mod project;
 mod project_settings;
 mod saver;
 mod settings;
+mod splits;
 
 pub use chapter::{Chapter, ChapterEvent, SaveState};
 pub use computer::Computer;
@@ -16,3 +17,4 @@ pub use outlines::Outlines;
 pub use problem::{Choice, Problem, Remedy, name_of};
 pub use project::{Project, ProjectEvent};
 pub use saver::{Changed, Saver, StartSaving, save_with_a_writer};
+pub use splits::SplitCommand;

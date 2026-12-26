@@ -25,11 +25,11 @@ use crate::platform::language;
 use crate::theme::Theme;
 use gpui::accesskit::{ActionData, TextSelection};
 use gpui::{
-    AccessibleAction, App, Bounds, Context, CursorStyle, DispatchPhase, ElementInputHandler,
-    Entity, EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement, IntoElement,
-    KeyDownEvent, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Render, Rgba,
-    Role, StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas, div, point, px,
-    size,
+    AccessibleAction, App, AppContext, Bounds, Context, CursorStyle, DispatchPhase,
+    ElementInputHandler, Entity, EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement,
+    IntoElement, KeyDownEvent, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
+    Render, Rgba, Role, StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas,
+    div, point, px, size,
 };
 use scribe_commands::{Command, Focus};
 use scribe_core::{
@@ -42,7 +42,7 @@ use scribe_layout::{
 use scribe_render::FramePainter;
 use scribe_scene::{Color, Frame, Point, Rectangle};
 use scribe_search::DocumentSearcher;
-use scribe_text::WordOrder;
+use scribe_text::{Typesetter, WordOrder};
 use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -83,6 +83,7 @@ pub struct EditorView {
     pub(super) wheel_towards_zoom: f32,
     accepted: Option<Accepted>,
     is_caret_shown: bool,
+    starts_at_caret: bool,
     input_mode: InputMode,
     matches: Option<Arc<DocumentSearcher>>,
     covered_above: f32,
@@ -126,6 +127,7 @@ impl EditorView {
             wheel_towards_zoom: 0.0,
             accepted: None,
             is_caret_shown: true,
+            starts_at_caret: false,
             input_mode: InputMode::default(),
             matches: None,
             covered_above: 0.0,
@@ -136,6 +138,34 @@ impl EditorView {
             reader: Reader::new(Places::OF_THIS_SYSTEM),
             reading: Rc::default(),
             _focus_changes: focus_changes,
+        }
+    }
+
+    pub fn beside(
+        source: &Entity<Self>,
+        typesetter: Typesetter,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Entity<Self> {
+        let shown = source.read(cx);
+        let page = shown.page.for_another_view(typesetter);
+        let pictures = shown.pictures.clone();
+        let pasting = shown.pasting.for_another_view();
+        cx.new(|cx| Self {
+            pictures,
+            pasting,
+            starts_at_caret: true,
+            ..Self::new(page, window, cx)
+        })
+    }
+
+    pub fn follow_other_views(&mut self, cx: &mut Context<Self>) {
+        if self.page.has_news() {
+            self.drop_border(cx);
+            self.drop_image(cx);
+            self.pasting.withdraw_offer();
+            self.page.follow_other_views();
+            cx.notify();
         }
     }
 
@@ -306,6 +336,7 @@ impl EditorView {
         cx: &mut Context<Self>,
         change: impl FnOnce(&mut Page) -> Result<(), Refusal>,
     ) {
+        self.follow_other_views(cx);
         self.drop_border(cx);
         self.drop_image(cx);
         self.point_at(None, cx);
@@ -347,15 +378,18 @@ impl EditorView {
         }
     }
 
+    fn is_caret_in_sight(&mut self) -> bool {
+        let caret = self.shown_caret();
+        caret.is_some_and(|caret| self.sight.shows_lines_from(caret.y, caret.bottom()))
+    }
+
     fn apply_zoom(&mut self, zoom: Zoom) {
         if self.sight.is_empty() {
             self.sight.set_zoom(zoom);
             self.keep_room_above();
             return;
         }
-        let caret = self.shown_caret();
-        let was_caret_shown =
-            caret.is_some_and(|caret| self.sight.shows_lines_from(caret.y, caret.bottom()));
+        let was_caret_shown = self.is_caret_in_sight();
         self.sight.set_zoom(zoom);
         self.keep_room_above();
         self.fit_page();
@@ -522,6 +556,8 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) -> Frame {
         self.count_frame_without_input(window, cx);
+        let is_lower = bounds.size.height < self.bounds.size.height;
+        let keeps_caret = is_lower && self.is_caret_in_sight();
         self.bounds = bounds;
         self.sight
             .resize(bounds.size.width.into(), bounds.size.height.into());
@@ -533,6 +569,11 @@ impl EditorView {
         } else {
             self.apply_zoom(zoom);
             self.fit_page();
+        }
+        let starts_at_caret = !self.sight.is_empty() && std::mem::take(&mut self.starts_at_caret);
+        if starts_at_caret || keeps_caret {
+            self.page.show_caret();
+            self.follow_caret();
         }
         let pool = LayoutPool {
             background: cx.background_executor().clone(),

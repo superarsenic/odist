@@ -12,6 +12,7 @@ use super::search::Search;
 use super::settings_panel::{SettingsInTable, SettingsPanel};
 use super::sidebar::Sidebar;
 use super::size_picker::{SizeEvent, SizeFor, SizePicker};
+use super::splits::Splits;
 use super::start_screen::{StartEvent, StartScreen};
 use super::status::status_bar;
 use super::style_key::StyleKey;
@@ -23,7 +24,7 @@ use super::word_count::WordCount;
 use crate::commands::Run;
 use crate::editor::{
     Aids, BoxCommand, EditorCommand, EditorView, LabelWanted, LinkCommand, LinkEvent, MenuWanted,
-    NamedPart, Notice, TableCommand, TypedOver, Zoom, ZoomStep,
+    NamedPart, TableCommand, TypedOver, Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
@@ -85,7 +86,8 @@ impl Dialog {
 
 struct Watched {
     chapter: Entity<Chapter>,
-    _changes: [Subscription; 7],
+    view: Entity<EditorView>,
+    _changes: [Subscription; 5],
 }
 
 pub struct MainWindow {
@@ -99,6 +101,7 @@ pub struct MainWindow {
     pub(super) tools: Toolbar,
     pub(super) settings: Option<SettingsPanel>,
     pub(super) settings_in_table: SettingsInTable,
+    pub(super) splits: Splits,
     pub(super) side: Sidebar,
     pub(super) vim: Vim,
     pub(super) search: Search,
@@ -169,6 +172,7 @@ impl MainWindow {
             tools: Toolbar::default(),
             settings: None,
             settings_in_table: SettingsInTable::default(),
+            splits: Splits::default(),
             side,
             vim: Vim::default(),
             search: Search::default(),
@@ -235,14 +239,25 @@ impl MainWindow {
             .is_some_and(|view| view.focus_handle(cx).is_focused(window))
     }
 
-    fn project_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn project_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let current = self.project.read(cx).current().cloned();
-        let is_other = self.watched.as_ref().map(|watched| &watched.chapter) != current.as_ref();
+        let view = self.view(cx);
+        let watched = self.watched.as_ref();
+        let is_other_chapter = watched.map(|watched| &watched.chapter) != current.as_ref();
+        let is_other = is_other_chapter || watched.map(|watched| &watched.view) != view.as_ref();
+        self.watch_splits(window, cx);
+        self.cover_view(window, cx);
         if is_other {
+            if let Some(former) = self.watched.take() {
+                former
+                    .view
+                    .update(cx, |view, cx| view.set_matches(None, 0.0, cx));
+            }
             self.is_start_wanted &= current.is_none();
             self.watched = current.map(|chapter| self.watch(chapter, window, cx));
-            self.cover_view(window, cx);
-            self.reveal_chapter(cx);
+            if is_other_chapter {
+                self.reveal_chapter(cx);
+            }
             self.search_follows_chapter(window, cx);
             self.restart_vim(window, cx);
             self.point_at(None, cx);
@@ -281,6 +296,7 @@ impl MainWindow {
         self.words.update(cx, |words, cx| words.follow(&view, cx));
         Watched {
             chapter,
+            view: view.clone(),
             _changes: [
                 cx.observe_in(&view, window, |main, view, window, cx| {
                     main.words.update(cx, |words, cx| words.follow(&view, cx));
@@ -290,10 +306,6 @@ impl MainWindow {
                 }),
                 cx.subscribe_in(&view, window, |main, _, typed: &TypedOver, window, cx| {
                     main.type_over(&typed.0, window, cx);
-                }),
-                cx.subscribe(&view, |main, _, notice: &Notice, cx| {
-                    let text = notice.text();
-                    main.messages.update(cx, |bar, cx| bar.show(text, cx));
                 }),
                 cx.subscribe_in(&view, window, |main, _, wanted: &MenuWanted, window, cx| {
                     main.open_menu(MenuPlace::Text(wanted.0), window, cx);
@@ -307,9 +319,6 @@ impl MainWindow {
                 ),
                 cx.subscribe_in(&view, window, |main, _, event: &LinkEvent, window, cx| {
                     main.hear_of_link(event, window, cx);
-                }),
-                cx.subscribe_in(&view, window, |main, _, step: &ZoomStep, window, cx| {
-                    main.step_zoom(*step, window, cx);
                 }),
             ],
         }
@@ -389,7 +398,7 @@ impl MainWindow {
         self.show_zoom(Zoom(zoom), window, cx);
     }
 
-    fn step_zoom(&self, step: ZoomStep, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn step_zoom(&self, step: ZoomStep, window: &mut Window, cx: &mut Context<Self>) {
         let zoom = Zoom::of(cx).0;
         let next = match step {
             ZoomStep::In => larger_zoom(zoom),
@@ -799,6 +808,7 @@ impl MainWindow {
                     self.ask_for_name(path, window, cx);
                 }
             }
+            WindowCommand::Splits(command) => self.run_split(command, window, cx),
             WindowCommand::MoveSection(side) => self.move_section(side, window, cx),
             WindowCommand::ShowDetails => self.show_details(window, cx),
             WindowCommand::DeleteChapter => {
@@ -893,6 +903,9 @@ impl MainWindow {
                 can_change_pages && *project.page_setup() != PageSetup::default()
             }
             (WindowCommand::MoveSection(side), _) => self.can_move_section(side, cx),
+            (WindowCommand::Splits(command), _) => {
+                !self.is_start_shown(cx) && project.can_run_split(command)
+            }
             (WindowCommand::NewChapter, _) => project.folder().is_some(),
             (WindowCommand::Chapter(number), _) => number < chapters,
             (WindowCommand::OpenMenus, _) => self.is_shown(Switch::MenuBar, cx),
@@ -1034,9 +1047,12 @@ impl MainWindow {
             .into_any_element()
     }
 
-    fn content(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn content(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         if self.is_start_shown(cx) {
             return self.start.clone().into_any_element();
+        }
+        if self.is_divided(cx) {
+            return self.splits(window, cx);
         }
         if let Some(view) = self.view(cx) {
             return view.into_any_element();
@@ -1262,15 +1278,19 @@ impl Render for MainWindow {
             .left(px(16.0 + side_width))
             .max_w(px(560.0))
             .child(self.messages.clone());
+        let room = f32::from(window.viewport_size().width);
+        let find_bar = (!self.is_divided(cx))
+            .then(|| self.find_bar(room, window, cx))
+            .flatten();
         let content = div()
             .relative()
             .flex_1()
             .min_h_0()
-            .child(self.content(cx))
+            .child(self.content(window, cx))
             .child(messages)
             .children(self.sidebar(side_width, cx))
             .children(self.settings_panel(cx))
-            .children(self.find_bar(window, cx))
+            .children(find_bar)
             .children(self.key_hints(window, cx));
         div()
             .id("window")

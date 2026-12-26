@@ -1,8 +1,9 @@
 use super::search::SearchCommand;
 use super::size_picker::SizeFor;
+use crate::files::SplitCommand;
 use scribe_commands::Contents;
 use scribe_core::edit::Side;
-use scribe_workspace::Switch;
+use scribe_workspace::{Direction, SplitDirection, Switch};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TablePlace {
@@ -30,6 +31,7 @@ pub enum WindowCommand {
     RenameChapter,
     ShowDetails,
     MoveSection(Side),
+    Splits(SplitCommand),
     DeleteChapter,
     CloseChapter,
     NextChapter,
@@ -68,7 +70,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 93] = [
+const COMMANDS: [(&str, WindowCommand); 104] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -95,6 +97,47 @@ const COMMANDS: [(&str, WindowCommand); 93] = [
     (
         "editor.section.moveDown",
         WindowCommand::MoveSection(Side::After),
+    ),
+    (
+        "view.split.right",
+        WindowCommand::Splits(SplitCommand::Split(SplitDirection::Right)),
+    ),
+    (
+        "view.split.down",
+        WindowCommand::Splits(SplitCommand::Split(SplitDirection::Down)),
+    ),
+    ("view.split.next", WindowCommand::Splits(SplitCommand::Next)),
+    (
+        "view.split.previous",
+        WindowCommand::Splits(SplitCommand::Previous),
+    ),
+    (
+        "view.split.focusLeft",
+        WindowCommand::Splits(SplitCommand::Focus(Direction::Left)),
+    ),
+    (
+        "view.split.focusRight",
+        WindowCommand::Splits(SplitCommand::Focus(Direction::Right)),
+    ),
+    (
+        "view.split.focusUp",
+        WindowCommand::Splits(SplitCommand::Focus(Direction::Up)),
+    ),
+    (
+        "view.split.focusDown",
+        WindowCommand::Splits(SplitCommand::Focus(Direction::Down)),
+    ),
+    (
+        "view.split.equalize",
+        WindowCommand::Splits(SplitCommand::Equalize),
+    ),
+    (
+        "view.split.close",
+        WindowCommand::Splits(SplitCommand::Close),
+    ),
+    (
+        "view.split.only",
+        WindowCommand::Splits(SplitCommand::CloseOthers),
     ),
     ("workspace.deleteChapter", WindowCommand::DeleteChapter),
     ("workspace.closeChapter", WindowCommand::CloseChapter),

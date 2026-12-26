@@ -52,8 +52,8 @@ enum Plan {
     Finish,
 }
 
-struct OpenChapter {
-    chapter: Entity<Chapter>,
+pub(super) struct OpenChapter {
+    pub(super) chapter: Entity<Chapter>,
     _events: [Subscription; 2],
 }
 
@@ -70,11 +70,11 @@ pub struct Project {
     computer: Arc<Computer>,
     settings: Option<Arc<ComputerSettings>>,
     recent: Vec<PathBuf>,
-    panes: Panes,
+    pub(super) panes: Panes,
     is_reading: bool,
     bell: Sender<()>,
     _listening: Task<()>,
-    fonts: Fonts,
+    pub(super) fonts: Fonts,
     folder: Option<PathBuf>,
     look: ProjectLook,
     kept: Option<ProjectStore>,
@@ -84,7 +84,8 @@ pub struct Project {
     bell_of_project: Sender<()>,
     _listening_to_project: Task<()>,
     listed: Vec<ProjectPath>,
-    open: Vec<OpenChapter>,
+    pub(super) open: Vec<OpenChapter>,
+    opening_beside: Vec<PathBuf>,
     current: Option<Entity<Chapter>>,
     awaited: Option<AwaitedPlace>,
     plan: Option<Plan>,
@@ -235,6 +236,7 @@ impl Project {
             _listening_to_project: listening_to_project,
             listed: Vec::new(),
             open: Vec::new(),
+            opening_beside: Vec::new(),
             current: None,
             awaited: None,
             plan: None,
@@ -363,7 +365,7 @@ impl Project {
             .cloned()
     }
 
-    fn place_of(&self, path: &Path) -> Option<ProjectPath> {
+    pub(super) fn place_of(&self, path: &Path) -> Option<ProjectPath> {
         ProjectPath::of(self.folder.as_deref()?, path)
     }
 
@@ -578,9 +580,68 @@ impl Project {
         self.folder = Some(folder);
         cx.emit(ProjectEvent::Entered);
         cx.notify();
+        self.opening_beside.clear();
         if let Some(chapter) = chapter {
+            self.panes.show(chapter.clone());
             self.open_chapter(&chapter, window, cx);
         }
+        self.open_other_panes(window, cx);
+    }
+
+    pub(super) fn open_beside(
+        &mut self,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let is_active = self.panes.active_chapter() == self.place_of(&path).as_ref();
+        if is_active || self.opening_beside.contains(&path) || self.chapter_at(&path, cx).is_some()
+        {
+            return;
+        }
+        self.opening_beside.push(path.clone());
+        let computer = self.computer.clone();
+        let file = path.clone();
+        let opening = cx.background_spawn(async move { computer.open(&file) });
+        cx.spawn_in(window, async move |project, cx| {
+            let opened = opening.await;
+            let _ = project.update_in(cx, |project, window, cx| {
+                project.add_beside(path, opened, window, cx);
+            });
+        })
+        .detach();
+    }
+
+    fn add_beside(
+        &mut self,
+        path: PathBuf,
+        opened: Result<Opened, StoreError>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let awaited = self.opening_beside.iter().position(|known| *known == path);
+        let Some(place) = self.place_of(&path).filter(|_| awaited.is_some()) else {
+            return;
+        };
+        self.opening_beside.retain(|known| *known != path);
+        if self.panes.active_chapter() == Some(&place) {
+            self.add(path, opened, window, cx);
+            return;
+        }
+        let made = opened.and_then(|Opened { store, notes }| {
+            self.make_chapter(path.clone(), store, window, cx)?;
+            Ok(notes)
+        });
+        match made {
+            Ok(notes) => self.tell_about_opening(&path, &notes, cx),
+            Err(error) => {
+                self.panes.close_chapter(&place, None);
+                self.keep_view();
+                cx.emit(ProjectEvent::Problem(Problem::not_opened(&path, &error)));
+            }
+        }
+        self.arrange_views(window, cx);
+        cx.notify();
     }
 
     pub fn open_chapter(
@@ -607,6 +668,12 @@ impl Project {
     ) {
         if let Some(chapter) = self.chapter_at(&path, cx) {
             self.show(Some(chapter), window, cx);
+            return;
+        }
+        if self.opening_beside.contains(&path) {
+            if let Some(place) = self.place_of(&path) {
+                self.panes.show(place);
+            }
             return;
         }
         let computer = self.computer.clone();
@@ -701,20 +768,21 @@ impl Project {
         Ok(chapter)
     }
 
-    fn show(
+    pub(super) fn show(
         &mut self,
         chapter: Option<Entity<Chapter>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if let Some(chapter) = &chapter {
-            let focus = chapter.read(cx).view().focus_handle(cx);
-            window.focus(&focus, cx);
-        }
         self.current = chapter;
         if let Some(place) = self.current_place(cx) {
             self.panes.show(place);
             self.keep_view();
+        }
+        self.arrange_views(window, cx);
+        if let Some(chapter) = &self.current {
+            let focus = chapter.read(cx).view().focus_handle(cx);
+            window.focus(&focus, cx);
         }
         let current = self.current.as_ref();
         let file = current.map(|chapter| chapter.read(cx).path().to_owned());
@@ -727,7 +795,7 @@ impl Project {
         cx.notify();
     }
 
-    fn keep_view(&self) {
+    pub(super) fn keep_view(&self) {
         if let Some((folder, settings)) = self.folder.as_deref().zip(self.settings.as_ref()) {
             settings.keep_view(folder, &self.panes);
         }
@@ -818,21 +886,20 @@ impl Project {
 
     fn remove(&mut self, chapter: &Entity<Chapter>, window: &mut Window, cx: &mut Context<Self>) {
         self.open.retain(|open| open.chapter != *chapter);
-        if self.current.as_ref() == Some(chapter) {
-            let neighbour = self.neighbour_of(chapter.read(cx).path(), cx);
-            let is_leaving = self.plan.is_some();
+        let was_current = self.current.as_ref() == Some(chapter);
+        if was_current {
             self.current = None;
-            if !is_leaving {
-                let next = neighbour
-                    .as_ref()
-                    .and_then(|next| self.place_of(next.read(cx).path()));
-                if let Some(closed) = self.place_of(chapter.read(cx).path()) {
-                    self.panes.close_chapter(&closed, next);
-                    self.keep_view();
-                }
-                if neighbour.is_some() {
-                    self.show(neighbour, window, cx);
-                }
+        }
+        let closed = self.place_of(chapter.read(cx).path());
+        if let Some(closed) = closed.filter(|_| self.plan.is_none()) {
+            let neighbour = self.neighbour_of(chapter.read(cx).path(), cx);
+            let next = neighbour.and_then(|next| self.place_of(next.read(cx).path()));
+            self.panes.close_chapter(&closed, next);
+            self.keep_view();
+            if was_current {
+                self.show_active_pane(window, cx);
+            } else {
+                self.arrange_views(window, cx);
             }
         }
         cx.notify();
@@ -1056,10 +1123,13 @@ impl Project {
         let Some(chapter) = chapter else {
             return self.move_closed(path.to_owned(), target, cx);
         };
+        let former = path.to_owned();
         let moving = chapter.update(cx, |chapter, cx| chapter.move_to(target, cx));
         cx.spawn_in(window, async move |project, cx| {
             let ended = moving.await;
             let _ = project.update_in(cx, |project, window, cx| {
+                let now = chapter.read(cx).path().to_owned();
+                project.rename_in_panes(&former, &now);
                 if project.current.as_ref() == Some(&chapter) {
                     project.show(Some(chapter), window, cx);
                 }
@@ -1122,6 +1192,13 @@ impl Project {
             });
         })
         .detach();
+    }
+
+    fn rename_in_panes(&mut self, from: &Path, to: &Path) {
+        if let Some((from, to)) = self.place_of(from).zip(self.place_of(to)) {
+            self.panes.rename(&from, &to);
+            self.keep_view();
+        }
     }
 
     fn move_closed(
@@ -1257,11 +1334,13 @@ impl Project {
 
     fn show_look(&self, cx: &mut Context<Self>) {
         for open in &self.open {
-            let view = open.chapter.read(cx).view().clone();
-            view.update(cx, |view, cx| {
-                view.set_written_styles(self.look.shared_written());
-                view.wear(&self.look.styles, &self.look.setup, cx);
-            });
+            let views: Vec<_> = open.chapter.read(cx).views().cloned().collect();
+            for view in views {
+                view.update(cx, |view, cx| {
+                    view.set_written_styles(self.look.shared_written());
+                    view.wear(&self.look.styles, &self.look.setup, cx);
+                });
+            }
         }
         cx.notify();
     }

@@ -393,6 +393,10 @@ impl Host for Lent<'_, '_> {
         self.page().styles().is_followed_by_body(style)
     }
 
+    fn is_split(&self) -> bool {
+        self.main.is_divided(self.cx)
+    }
+
     fn open_chapter(&mut self, name: &str) -> bool {
         let project = self.main.project().clone();
         let Some(chapter) = project.read(self.cx).chapter_named(name) else {

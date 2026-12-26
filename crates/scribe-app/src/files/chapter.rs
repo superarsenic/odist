@@ -14,8 +14,8 @@ use scribe_layout::PictureState;
 use scribe_store::{
     AssetResult, Closed, CopyResult, DocumentStore, SaveStatus, StoreError, Unsaved,
 };
-use scribe_text::Typesetter;
-use scribe_workspace::decoded;
+use scribe_text::{Fonts, Typesetter};
+use scribe_workspace::{PaneId, decoded};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -45,6 +45,12 @@ pub enum ChapterEvent {
     Disappeared,
 }
 
+pub struct ShownIn {
+    pub all: Vec<PaneId>,
+    pub with_this: Vec<PaneId>,
+    pub used: PaneId,
+}
+
 pub struct ChapterLook {
     pub styles: Arc<ResolvedStyles>,
     pub written: Arc<Styles>,
@@ -55,7 +61,8 @@ pub struct ChapterLook {
 
 pub struct Chapter {
     path: PathBuf,
-    view: Entity<EditorView>,
+    views: Vec<ChapterView>,
+    used: usize,
     computer: Arc<Computer>,
     saver: Option<Box<dyn Saver>>,
     left: Option<Unsaved>,
@@ -71,6 +78,11 @@ pub struct Chapter {
     bell: Sender<()>,
     showing_state: Option<Task<()>>,
     _listening: Task<()>,
+}
+
+struct ChapterView {
+    pane: PaneId,
+    view: Entity<EditorView>,
     _changes: [Subscription; 4],
 }
 
@@ -98,7 +110,7 @@ impl Chapter {
         let chapter = cx.new(|cx| Self::showing(page, path, is_shared, computer, window, cx));
         chapter.update(cx, |chapter, cx| {
             chapter
-                .view
+                .view()
                 .update(cx, |view, _| view.set_written_styles(look.written));
             chapter.start_saving(store, cx)
         })?;
@@ -122,23 +134,10 @@ impl Chapter {
                 }
             }
         });
-        let changes = [
-            cx.observe(&view, |chapter, _, cx| chapter.hand_over(cx)),
-            cx.subscribe(&view, |chapter, _, wanted: &PictureWanted, cx| {
-                chapter.load_picture(wanted.0.clone(), cx);
-            }),
-            cx.subscribe(&view, |chapter, _, copied: &PicturesCopied, cx| {
-                chapter.complete_copy(copied.0.clone(), cx);
-            }),
-            cx.subscribe(&view, |chapter, _, pasted: &PicturesPasted, cx| {
-                for (id, asset) in &pasted.0 {
-                    chapter.bring_picture(id, asset, cx);
-                }
-            }),
-        ];
         Self {
             path,
-            view,
+            views: vec![Self::follow_view(PaneId::default(), view, cx)],
+            used: 0,
             computer,
             saver: None,
             left: None,
@@ -154,7 +153,6 @@ impl Chapter {
             bell,
             showing_state: None,
             _listening: listening,
-            _changes: changes,
         }
     }
 
@@ -162,8 +160,85 @@ impl Chapter {
         &self.path
     }
 
+    fn follow_view(pane: PaneId, view: Entity<EditorView>, cx: &mut Context<Self>) -> ChapterView {
+        let changes = [
+            cx.observe(&view, |chapter, _, cx| chapter.hand_over(cx)),
+            cx.subscribe(&view, |chapter, _, wanted: &PictureWanted, cx| {
+                chapter.load_picture(wanted.0.clone(), cx);
+            }),
+            cx.subscribe(&view, |chapter, view, copied: &PicturesCopied, cx| {
+                chapter.complete_copy(&view, copied.0.clone(), cx);
+            }),
+            cx.subscribe(&view, |chapter, _, pasted: &PicturesPasted, cx| {
+                for (id, asset) in &pasted.0 {
+                    chapter.bring_picture(id, asset, cx);
+                }
+            }),
+        ];
+        ChapterView {
+            pane,
+            view,
+            _changes: changes,
+        }
+    }
+
     pub fn view(&self) -> &Entity<EditorView> {
-        &self.view
+        &self.views[self.used].view
+    }
+
+    pub fn views(&self) -> impl Iterator<Item = &Entity<EditorView>> {
+        self.views.iter().map(|shown| &shown.view)
+    }
+
+    pub fn view_in(&self, pane: PaneId) -> Option<&Entity<EditorView>> {
+        let shown = self.views.iter().find(|shown| shown.pane == pane);
+        shown.map(|shown| &shown.view)
+    }
+
+    fn in_every_view(
+        &self,
+        cx: &mut Context<Self>,
+        act: impl Fn(&mut EditorView, &mut Context<EditorView>),
+    ) {
+        for shown in &self.views {
+            shown.view.update(cx, &act);
+        }
+    }
+
+    pub fn appear_in(
+        &mut self,
+        panes: &ShownIn,
+        fonts: &Fonts,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        for pane in &panes.with_this {
+            if self.view_in(*pane).is_some() {
+                continue;
+            }
+            let is_on_screen = |shown: &ChapterView| panes.with_this.contains(&shown.pane);
+            if self.views.iter().any(is_on_screen) {
+                let typesetter = Typesetter::new(fonts.clone());
+                let view = EditorView::beside(self.view(), typesetter, window, cx);
+                self.views.push(Self::follow_view(*pane, view, cx));
+            } else {
+                self.views[self.used].pane = *pane;
+            }
+        }
+        let last_used = self.views[self.used].view.entity_id();
+        let is_kept = |shown: &ChapterView| panes.all.contains(&shown.pane);
+        if self.views.iter().any(is_kept) {
+            self.views.retain(is_kept);
+        } else {
+            self.views
+                .retain(|shown| shown.view.entity_id() == last_used);
+        }
+        let places = || self.views.iter().enumerate();
+        let in_used_pane = places()
+            .find(|(_, shown)| panes.with_this.contains(&panes.used) && shown.pane == panes.used);
+        let as_before = || places().find(|(_, shown)| shown.view.entity_id() == last_used);
+        let used = in_used_pane.or_else(as_before);
+        self.used = used.map_or(0, |(place, _)| place);
     }
 
     pub fn state(&self) -> SaveState {
@@ -192,7 +267,7 @@ impl Chapter {
     }
 
     pub fn head(&self, cx: &App) -> Option<EventRef> {
-        self.view.read(cx).page().head()
+        self.view().read(cx).page().head()
     }
 
     pub fn is_closing(&self) -> bool {
@@ -227,8 +302,7 @@ impl Chapter {
                 if let (Some(saver), Some(left)) = (&self.saver, self.left.take()) {
                     saver.save(left);
                 }
-                self.view
-                    .update(cx, |view, cx| view.load_missing_pictures_again(cx));
+                self.in_every_view(cx, EditorView::load_missing_pictures_again);
                 self.hand_over(cx);
                 Ok(())
             }
@@ -240,7 +314,8 @@ impl Chapter {
     }
 
     fn hand_over(&mut self, cx: &mut Context<Self>) {
-        let has_changes = self.view.read(cx).page().has_unsaved_changes();
+        self.in_every_view(cx, EditorView::follow_other_views);
+        let has_changes = self.view().read(cx).page().has_unsaved_changes();
         let has_news = has_changes || !self.brought_unsaved.is_empty();
         if !has_news || self.holds_back || self.closing.is_some() {
             return;
@@ -249,8 +324,8 @@ impl Chapter {
             cx.notify();
             return;
         };
-        let changes = self.view.update(cx, |view, _| view.take_changes());
-        let document = self.view.read(cx).page().document().clone();
+        let changes = self.view().update(cx, |view, _| view.take_changes());
+        let document = self.view().read(cx).page().document().clone();
         let assets = std::mem::take(&mut self.brought_unsaved);
         saver.save(Unsaved {
             document,
@@ -314,8 +389,7 @@ impl Chapter {
     }
 
     pub fn close(&mut self, cx: &mut Context<Self>) -> Task<Ended> {
-        let view = self.view.clone();
-        view.update(cx, |view, cx| view.finish_composing(cx));
+        self.in_every_view(cx, EditorView::finish_composing);
         let (sender, mut ended) = mailbox();
         if self.holds_back || self.pictures_on_their_way > 0 {
             self.close_when_back = Some(sender);
@@ -338,7 +412,7 @@ impl Chapter {
             saver.start_closing();
             self.closing = Some(sender);
             self.bell.send(());
-        } else if self.left.is_none() && !self.view.read(cx).page().has_unsaved_changes() {
+        } else if self.left.is_none() && !self.view().read(cx).page().has_unsaved_changes() {
             sender.send(Ended::Saved);
         } else {
             self.close_after_reconnecting(sender, cx);
@@ -384,7 +458,7 @@ impl Chapter {
                     quoted(&self.path)
                 );
                 cx.emit(ChapterEvent::Message(text.into()));
-                if !self.view.read(cx).page().has_unsaved_changes() {
+                if !self.view().read(cx).page().has_unsaved_changes() {
                     sender.send(Ended::OnThisComputerOnly(error));
                     return;
                 }
@@ -406,7 +480,7 @@ impl Chapter {
         sender: Sender<Ended>,
         cx: &mut Context<Self>,
     ) {
-        if !self.view.read(cx).page().has_unsaved_changes() {
+        if !self.view().read(cx).page().has_unsaved_changes() {
             sender.send(Ended::Saved);
             return;
         }
@@ -429,9 +503,10 @@ impl Chapter {
     }
 
     fn head_in_file(&self, cx: &Context<Self>) -> Option<EventRef> {
-        let page = self.view.read(cx).page();
+        let page = self.view().read(cx).page();
         let left = self.left.iter().flat_map(|left| &left.entries);
-        let oldest = left.chain(page.changes()).next();
+        let unsaved = page.changes();
+        let oldest = left.chain(&unsaved).next();
         oldest.map_or_else(|| page.head(), |entry| entry.parents.first().copied())
     }
 
@@ -477,7 +552,7 @@ impl Chapter {
     }
 
     pub fn copy_to(&mut self, path: PathBuf, cx: &mut Context<Self>) -> Task<CopyResult> {
-        self.view.update(cx, |view, cx| view.finish_composing(cx));
+        self.in_every_view(cx, EditorView::finish_composing);
         self.hand_over(cx);
         if let Some(saver) = &self.saver {
             let (sender, mut answer) = mailbox();
@@ -487,7 +562,7 @@ impl Chapter {
                 answer.next().await.unwrap_or_else(|| Err(stopped()))
             });
         }
-        let document = self.view.read(cx).page().document().clone();
+        let document = self.view().read(cx).page().document().clone();
         cx.background_spawn(async move {
             DocumentStore::create(&path, &document, &[])?.close()?;
             let used = scribe_interchange::assets_used_by(&document);
@@ -551,11 +626,11 @@ impl Chapter {
         cx.spawn(async move |_| answer.next().await.and_then(Result::ok).flatten())
     }
 
-    fn complete_copy(&self, fragment: Document, cx: &mut Context<Self>) {
+    fn complete_copy(&self, view: &Entity<EditorView>, fragment: Document, cx: &mut Context<Self>) {
         let used = assets_used_by(&fragment);
         let used: Vec<String> = used.into_iter().map(str::to_owned).collect();
         let readings: Vec<_> = used.iter().map(|id| self.read_picture(id, cx)).collect();
-        let view = self.view.downgrade();
+        let view = view.downgrade();
         cx.spawn(async move |_, cx| {
             let mut assets = Assets::new();
             for (id, reading) in used.into_iter().zip(readings) {
@@ -576,8 +651,7 @@ impl Chapter {
         }
         self.brought.insert(id.to_owned(), asset.clone());
         self.brought_unsaved.push(asset.clone());
-        self.view
-            .update(cx, |view, cx| view.load_missing_pictures_again(cx));
+        self.in_every_view(cx, EditorView::load_missing_pictures_again);
         self.hand_over(cx);
     }
 
@@ -610,8 +684,9 @@ impl Chapter {
     }
 
     fn show_picture(&self, asset: &str, picture: PictureState, cx: &mut Context<Self>) {
-        self.view
-            .update(cx, |view, cx| view.set_picture(asset, picture, cx));
+        self.in_every_view(cx, |view, cx| {
+            view.set_picture(asset, picture.clone(), cx);
+        });
     }
 
     pub fn end_at_once(&mut self, cx: &mut Context<Self>) {

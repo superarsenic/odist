@@ -138,7 +138,12 @@ impl MainWindow {
         }
     }
 
-    pub(super) fn find_bar(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn find_bar(
+        &self,
+        width: f32,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let fields = self.search.fields.as_ref()?;
         let view = self.view(cx).filter(|_| self.search.is_open())?;
         if self.is_start_shown(cx) {
@@ -146,7 +151,7 @@ impl MainWindow {
         }
         let theme = Theme::of(cx);
         let Covered { left, right } = view.read(cx).covered();
-        let room = f32::from(window.viewport_size().width) - left - right - 2.0 * MARGIN;
+        let room = width - left - right - 2.0 * MARGIN;
         let failed: Hsla = rgb(FAILED).into();
         let status = self.search_status(cx);
         let status_color = if self.search.has_failed() {

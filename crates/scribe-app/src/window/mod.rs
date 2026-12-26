@@ -27,6 +27,7 @@ mod settings_panel;
 mod shortcut_field;
 mod sidebar;
 mod size_picker;
+mod splits;
 mod start_screen;
 mod status;
 mod style_form;

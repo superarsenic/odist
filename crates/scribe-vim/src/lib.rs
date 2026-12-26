@@ -28,3 +28,4 @@ pub use engine::Engine;
 pub use host::{Host, ScreenPlace, SearchQuery};
 pub use keys::{BACKSPACE, ENTER, ESCAPE, control, parse_keys};
 pub use mode::Mode;
+pub use place::Place;

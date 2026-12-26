@@ -298,11 +298,15 @@ impl MainWindow {
     }
 
     pub(super) fn cover_view(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let covered = Covered {
-            left: self.side_width(window),
-            right: if self.settings.is_some() { WIDTH } else { 0.0 },
+        let covered = if self.is_divided(cx) {
+            Covered::default()
+        } else {
+            Covered {
+                left: self.side_width(window),
+                right: if self.settings.is_some() { WIDTH } else { 0.0 },
+            }
         };
-        if let Some(view) = self.view(cx) {
+        for view in self.views_on_screen() {
             view.update(cx, |view, cx| view.cover(covered, window, cx));
         }
     }

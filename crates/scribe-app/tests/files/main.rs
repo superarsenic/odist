@@ -20,6 +20,7 @@ mod paste_bar;
 mod settings_panel;
 mod shelf;
 mod sidebar;
+mod splits;
 mod style_shortcuts;
 mod styles;
 mod styles_dialog;

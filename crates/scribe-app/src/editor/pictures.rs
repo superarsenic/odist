@@ -6,7 +6,7 @@ const MOST_MEMORY_KEPT: usize = 256 << 20;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PictureWanted(pub Arc<str>);
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Pictures {
     known: Vec<(Arc<str>, PictureState)>,
 }

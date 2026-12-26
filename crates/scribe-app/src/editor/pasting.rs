@@ -56,6 +56,20 @@ struct Reading {
     _task: Task<()>,
 }
 
+impl Pasting {
+    #[must_use]
+    pub fn for_another_view(&self) -> Self {
+        Self {
+            written: Arc::clone(&self.written),
+            ..Self::default()
+        }
+    }
+
+    pub fn withdraw_offer(&mut self) {
+        self.offered = None;
+    }
+}
+
 impl Drop for Reading {
     fn drop(&mut self) {
         self.cancel.ask();

@@ -2,6 +2,7 @@ use super::boxes::BoxCommand;
 use super::commands::{EditorCommand, Step};
 use super::formatting::Shared;
 use super::input_text::InputText;
+use super::manuscript::Manuscript;
 use super::notice::Refusal;
 use super::selecting::paragraph_edge;
 use super::stepping::Stepping;
@@ -16,6 +17,7 @@ use scribe_interchange::{Paste, PasteContent, PasteLook};
 use scribe_layout::{Changes, Composition, DocumentLayout, Movement, Paper, Sheet};
 use scribe_scene::{Point, Rectangle};
 use scribe_text::Typesetter;
+use scribe_vim::Place;
 use std::ops::Range;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -26,7 +28,8 @@ const ROOM_AROUND_CARET: f32 = 24.0;
 const LONGEST_LAYOUT_STEP: Duration = Duration::from_millis(1);
 
 pub struct Page {
-    history: History,
+    manuscript: Manuscript,
+    resting: Option<Resting>,
     styles: Arc<ResolvedStyles>,
     layout: DocumentLayout,
     paper: Option<Paper>,
@@ -39,6 +42,12 @@ pub struct Page {
     covered_above: f32,
     pub(super) stepping: Stepping,
     preview: Option<Preview>,
+}
+
+struct Resting {
+    anchor: Place,
+    caret: Place,
+    shown: Selection,
 }
 
 struct Preview {
@@ -72,6 +81,32 @@ impl Page {
         styles: Arc<ResolvedStyles>,
         typesetter: Typesetter,
     ) -> Self {
+        let history = History::resume(
+            document,
+            writing.agent,
+            writing.author,
+            writing.next_sequence,
+            writing.head,
+        );
+        Self::showing(Manuscript::new(history), styles, typesetter)
+    }
+
+    #[must_use]
+    pub fn for_another_view(&self, typesetter: Typesetter) -> Self {
+        let manuscript = self.manuscript.for_another_view();
+        let mut page = Self::showing(manuscript, Arc::clone(&self.styles), typesetter);
+        page.paper = self.paper;
+        page.layout.set_note_place(self.note_place());
+        page.select_without_scrolling(self.selection);
+        page
+    }
+
+    fn showing(
+        manuscript: Manuscript,
+        styles: Arc<ResolvedStyles>,
+        typesetter: Typesetter,
+    ) -> Self {
+        let document = manuscript.document().clone();
         let start = document
             .first_block()
             .map_or(Position::new(Id::NIL, 0), |block| {
@@ -88,13 +123,8 @@ impl Page {
         Self {
             outline: Outline::of(&document, &|style| outline_level(&styles, style)),
             layout,
-            history: History::resume(
-                document,
-                writing.agent,
-                writing.author,
-                writing.next_sequence,
-                writing.head,
-            ),
+            manuscript,
+            resting: None,
             styles,
             paper: None,
             selection: Selection::at(start),
@@ -109,27 +139,27 @@ impl Page {
     }
 
     pub fn document(&self) -> &Document {
-        self.history.document()
+        self.manuscript.document()
     }
 
     pub fn head(&self) -> Option<EventRef> {
-        self.history.head()
+        self.manuscript.head()
     }
 
     pub fn has_unsaved_changes(&self) -> bool {
-        !self.history.log().is_empty()
+        self.manuscript.has_log()
     }
 
-    pub fn changes(&self) -> &[LogEntry] {
-        self.history.log()
+    pub fn changes(&self) -> Vec<LogEntry> {
+        self.manuscript.log()
     }
 
     pub fn take_changes(&mut self) -> Vec<LogEntry> {
-        self.history.take_log()
+        self.manuscript.take_log()
     }
 
     pub fn revision(&self) -> u64 {
-        self.history.next_sequence()
+        self.manuscript.revision()
     }
 
     pub fn styles(&self) -> &ResolvedStyles {
@@ -236,7 +266,7 @@ impl Page {
         let is_possible = self.document().holds_selection(selection);
         if is_possible {
             if selection.caret != self.selection.caret {
-                self.history.break_undo_group();
+                self.manuscript.break_undo_group();
                 self.pending_marks = None;
             }
             self.selection = selection;
@@ -260,8 +290,8 @@ impl Page {
     pub fn meets(&self, condition: Condition) -> bool {
         match condition {
             Condition::Always | Condition::HasChapter | Condition::CanType => true,
-            Condition::CanUndo => self.history.can_undo(),
-            Condition::CanRedo => self.history.can_redo(),
+            Condition::CanUndo => self.manuscript.can_undo(),
+            Condition::CanRedo => self.manuscript.can_redo(),
             Condition::HasSelection => !self.selection.is_empty(),
             Condition::HasCharacterStyle => self.character_style() != Shared::None,
             Condition::CanHoldBreak => edit::can_insert_break(self.document(), self.selection),
@@ -330,12 +360,12 @@ impl Page {
             EditorCommand::DeleteWordBackward => self.delete_word(false),
             EditorCommand::DeleteWordForward => self.delete_word(true),
             EditorCommand::Undo => {
-                let entry = self.history.undo(now())?;
+                let entry = self.manuscript.change(|history| history.undo(now()))?;
                 self.follow(entry);
                 Ok(())
             }
             EditorCommand::Redo => {
-                let entry = self.history.redo(now())?;
+                let entry = self.manuscript.change(|history| history.redo(now()))?;
                 self.follow(entry);
                 Ok(())
             }
@@ -615,10 +645,11 @@ impl Page {
     }
 
     pub(super) fn commit(&mut self, edit: Transaction) -> Result<(), Refusal> {
-        let entry = self.history.commit(Transaction {
+        let edit = Transaction {
             timestamp_ms: now(),
             ..edit
-        })?;
+        };
+        let entry = self.manuscript.change(|history| history.commit(edit))?;
         self.follow(entry);
         Ok(())
     }
@@ -648,10 +679,10 @@ impl Page {
         }
         let shown = self.layout.document().apply(&edit)?;
         self.layout.update(shown, &Changes::of(&edit));
-        let document = self
-            .preview
-            .take()
-            .map_or_else(|| self.history.document().clone(), |former| former.document);
+        let document = self.preview.take().map_or_else(
+            || self.manuscript.document().clone(),
+            |former| former.document,
+        );
         self.preview = Some(Preview { document, edit });
         Ok(())
     }
@@ -681,22 +712,82 @@ impl Page {
         self.unfollowed.len()
     }
 
-    fn follow(&mut self, entry: Option<LogEntry>) {
-        let Some(LogEntry { transaction, .. }) = entry else {
+    fn follow(&mut self, transaction: Option<Arc<Transaction>>) {
+        let Some(transaction) = transaction else {
             return;
         };
-        let document = self.history.document().clone();
-        let styles = &self.styles;
-        self.outline.follow(&document, &transaction, &|style| {
-            outline_level(styles, style)
-        });
-        self.end_preview();
-        self.layout.update(document, &Changes::of(&transaction));
-        self.pending_marks = None;
+        self.show_change(&transaction);
         self.wished_x = None;
         self.selection = self.selection_after(&transaction);
         self.unfollowed.push(transaction);
         self.show_caret();
+    }
+
+    pub fn has_news(&self) -> bool {
+        self.manuscript.has_news()
+    }
+
+    pub fn follow_other_views(&mut self) {
+        loop {
+            let index = self.document().block_index(self.selection.caret.node);
+            let Some(transaction) = self.manuscript.follow_next() else {
+                return;
+            };
+            self.show_change(&transaction);
+            self.rest(&transaction, index.unwrap_or(0));
+        }
+    }
+
+    fn rest(&mut self, transaction: &Transaction, index: usize) {
+        let selection = self.selection;
+        let resting = self
+            .resting
+            .take()
+            .filter(|resting| resting.shown == selection);
+        let mut resting = resting.unwrap_or_else(|| Resting {
+            anchor: Place::at(selection.anchor),
+            caret: Place::at(selection.caret),
+            shown: selection,
+        });
+        resting.anchor.follow(transaction);
+        resting.caret.follow(transaction);
+        let followed = Selection {
+            anchor: resting.anchor.position(),
+            caret: resting.caret.position(),
+        };
+        self.selection = if self.document().holds_selection(followed) {
+            followed
+        } else if self.document().holds_position(followed.caret) {
+            Selection::at(followed.caret)
+        } else {
+            self.start_of_block_near(index)
+        };
+        resting.shown = self.selection;
+        self.resting = Some(resting);
+    }
+
+    fn start_of_block_near(&self, index: usize) -> Selection {
+        let document = self.document();
+        let last = document.body_blocks().count().saturating_sub(1);
+        let near = document.block_at(index.min(last));
+        near.map(|block| Selection::at(Position::new(block.id, 0)))
+            .filter(|start| document.holds_selection(*start))
+            .or_else(|| {
+                let first = document.first_block()?;
+                Some(Selection::at(Position::new(first.id, 0)))
+            })
+            .unwrap_or(self.selection)
+    }
+
+    fn show_change(&mut self, transaction: &Transaction) {
+        let document = self.document().clone();
+        let styles = &self.styles;
+        self.outline.follow(&document, transaction, &|style| {
+            outline_level(styles, style)
+        });
+        self.end_preview();
+        self.layout.update(document, &Changes::of(transaction));
+        self.pending_marks = None;
     }
 
     fn selection_after(&self, transaction: &Transaction) -> Selection {
