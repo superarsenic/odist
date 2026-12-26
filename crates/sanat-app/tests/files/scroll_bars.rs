@@ -2,6 +2,7 @@ use crate::menus::finish;
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, point, px, size};
 use sanat_app::editor::Page;
+use sanat_app::theme::scroll_bar::{SHORTEST_THUMB, STRIP};
 
 fn in_a_long_chapter(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
     folder.write("One", &"A story that goes on and on.\n".repeat(400));
@@ -103,5 +104,52 @@ fn a_short_document_without_pages_has_no_bar(cx: &mut TestAppContext) {
     assert!(!shelf.has("scroll-bar"));
     shelf.cx.simulate_resize(size(px(1300.0), px(500.0)));
     assert!(shelf.has("scroll-bar"));
+    finish(&mut shelf);
+}
+
+const CHAPTERS: usize = 80;
+const FIRST: &str = "chapter-Part 01";
+const MIDDLE: &str = "chapter-Part 40";
+const LAST: &str = "chapter-Part 80";
+
+fn beside_many_chapters(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
+    folder.write("Part 01", &"A story that goes on and on.\n".repeat(400));
+    for number in 2..=CHAPTERS {
+        folder.write(&format!("Part {number:02}"), "text");
+    }
+    let mut shelf = Shelf::in_main_window(folder, cx);
+    shelf.open_book(folder);
+    shelf.cx.simulate_resize(size(px(1300.0), px(800.0)));
+    if !shelf.has("sidebar") {
+        shelf.strike("ctrl-shift-f");
+    }
+    shelf
+}
+
+#[gpui::test]
+fn the_bar_of_the_chapters_works_like_the_one_of_the_page(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = beside_many_chapters(&folder, cx);
+    let list = shelf.area("chapters").unwrap();
+    let opened = shelf.title();
+    assert!(shelf.has(FIRST));
+    assert!(!shelf.has(LAST));
+
+    let left_end_of_strip = list.right() - px(STRIP - 1.0);
+    let on_thumb = point(left_end_of_strip, list.top() + px(SHORTEST_THUMB / 2.0));
+    shelf.drag(on_thumb, point(px(-100.0), px(790.0)));
+    assert!(shelf.has(LAST));
+    assert_eq!(shelf.title(), opened);
+
+    let middle = point(left_end_of_strip, list.center().y);
+    shelf.cx.simulate_click(middle, Modifiers::none());
+    assert!(!shelf.has(FIRST));
+    assert!(!shelf.has(LAST));
+    assert!(shelf.has(MIDDLE));
+    assert_eq!(shelf.title(), opened);
+
+    let beside_strip = point(list.right() - px(STRIP + 3.0), list.center().y);
+    shelf.drag(beside_strip, point(px(0.0), px(790.0)));
+    assert!(!shelf.has(LAST));
     finish(&mut shelf);
 }

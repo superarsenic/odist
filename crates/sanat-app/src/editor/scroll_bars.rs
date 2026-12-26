@@ -1,20 +1,13 @@
 use super::view::EditorView;
 use crate::theme::Theme;
+use crate::theme::scroll_bar::{EDGE, SHORTEST_THUMB, STRIP, ThumbState};
 use gpui::{
     AnyElement, App, Context, CursorStyle, DispatchPhase, Entity, InteractiveElement, IntoElement,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Styled, Window,
     canvas, div, prelude::FluentBuilder, px, size,
 };
 
-const STRIP: f32 = 12.0;
-const EDGE: f32 = 2.0;
 const CLEAR_OF_A_PANEL: f32 = 6.0;
-const THIN: f32 = 5.0;
-const THICK: f32 = 8.0;
-const SHORTEST: f32 = 32.0;
-const AT_REST: f32 = 0.45;
-const BELOW_THE_MOUSE: f32 = 0.65;
-const PULLED: f32 = 0.85;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Way {
@@ -40,14 +33,14 @@ struct Bar {
 impl Bar {
     fn of(start: f32, end: f32, seen: f64, reached: f64, furthest: f64) -> Option<Self> {
         let room = end - start;
-        if furthest < 0.5 || room <= SHORTEST {
+        if furthest < 0.5 || room <= SHORTEST_THUMB {
             return None;
         }
         let share = (seen / (seen + furthest)) as f32;
         Some(Self {
             start,
             room,
-            length: (room * share).clamp(SHORTEST, room),
+            length: (room * share).clamp(SHORTEST_THUMB, room),
             furthest,
             reached: reached.clamp(0.0, furthest),
         })
@@ -173,45 +166,45 @@ impl EditorView {
     }
 
     fn drawn_bar(&self, way: Way, bar: Bar, cx: &mut Context<Self>) -> AnyElement {
-        let muted = Theme::of(cx).muted;
+        let theme = Theme::of(cx);
         let is_pulled = self.scroll_pull.is_some_and(|pull| pull.way == way);
         let (name, thumb_name) = match way {
             Way::Down => ("scroll-bar", "scroll-thumb"),
             Way::Sideways => ("side-scroll-bar", "side-scroll-thumb"),
         };
-        let thickness = if is_pulled { THICK } else { THIN };
-        let strength = if is_pulled { PULLED } else { AT_REST };
+        let look = theme.scroll_thumb(if is_pulled {
+            ThumbState::Pulled
+        } else {
+            ThumbState::AtRest
+        });
+        let below_the_mouse = theme.scroll_thumb(ThumbState::BelowTheMouse);
         let from_start = px(bar.thumb() - bar.start);
-        let thumb = div()
+        let drawn = div()
             .debug_selector(move || thumb_name.into())
             .absolute()
             .rounded_full()
-            .bg(muted.opacity(strength));
-        let thumb = match way {
-            Way::Down => thumb
-                .right_0()
-                .top(from_start)
-                .w(px(thickness))
-                .h(px(bar.length)),
-            Way::Sideways => thumb
-                .bottom_0()
-                .left(from_start)
-                .h(px(thickness))
-                .w(px(bar.length)),
-        };
-        let thumb = thumb.when(!is_pulled, |thumb| {
-            thumb.group_hover(name, move |style| {
-                let style = style.bg(muted.opacity(BELOW_THE_MOUSE));
-                match way {
-                    Way::Down => style.w(px(THICK)),
-                    Way::Sideways => style.h(px(THICK)),
-                }
+            .bg(look.color)
+            .map(|drawn| match way {
+                Way::Down => drawn.right_0().h_full().w(look.thickness),
+                Way::Sideways => drawn.bottom_0().w_full().h(look.thickness),
             })
-        });
+            .when(!is_pulled, |drawn| {
+                drawn.group_hover(thumb_name, move |style| {
+                    let style = style.bg(below_the_mouse.color);
+                    match way {
+                        Way::Down => style.w(below_the_mouse.thickness),
+                        Way::Sideways => style.h(below_the_mouse.thickness),
+                    }
+                })
+            });
+        let thumb = div().group(thumb_name).absolute().child(drawn);
+        let thumb = match way {
+            Way::Down => thumb.top(from_start).w_full().h(px(bar.length)),
+            Way::Sideways => thumb.left(from_start).h_full().w(px(bar.length)),
+        };
         let strip = div()
             .id(name)
             .debug_selector(move || name.into())
-            .group(name)
             .block_mouse_except_scroll()
             .cursor(CursorStyle::Arrow)
             .absolute()
@@ -310,11 +303,11 @@ mod tests {
     #[test]
     fn pulling_the_thumb_reaches_every_place_even_in_a_long_document() {
         let bar = Bar::of(0.0, 400.0, 500.0, 0.0, 1_000_000.0).unwrap();
-        assert_eq!(bar.length, SHORTEST);
+        assert_eq!(bar.length, SHORTEST_THUMB);
         assert_eq!(bar.reached_with_thumb_at(-50.0), 0.0);
         assert_eq!(bar.reached_with_thumb_at(184.0), 500_000.0);
         assert_eq!(bar.reached_with_thumb_at(900.0), 1_000_000.0);
         assert_eq!(bar.grab(10.0), 10.0);
-        assert_eq!(bar.grab(300.0), SHORTEST / 2.0);
+        assert_eq!(bar.grab(300.0), SHORTEST_THUMB / 2.0);
     }
 }

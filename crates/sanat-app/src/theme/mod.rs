@@ -1,4 +1,5 @@
 mod palettes;
+pub mod scroll_bar;
 
 use gpui::{App, Global, Hsla, Pixels, WindowAppearance, px, rgb};
 use gpui_component::theme::{Theme as WidgetTheme, ThemeMode};
@@ -171,6 +172,7 @@ impl Theme {
         };
         WidgetTheme::change(mode, None, cx);
         WidgetTheme::update(cx, |widgets| self.dress(widgets));
+        gpui_base::Theme::global_mut(cx).scrollbar = self.scroll_bars();
         cx.refresh_windows();
     }
 
@@ -211,6 +213,7 @@ impl Theme {
 mod tests {
     use super::*;
     use gpui::TestAppContext;
+    use gpui_component::scroll::ScrollbarMode;
 
     #[gpui::test]
     fn widgets_wear_the_chosen_palette(cx: &mut TestAppContext) {
@@ -225,6 +228,8 @@ mod tests {
                     assert_eq!(widgets.mode.is_dark(), is_dark, "{}", palette.id);
                     assert_eq!(widgets.colors.ring, theme.accent, "{}", palette.id);
                     assert_eq!(widgets.tokens.popover.color, theme.popup, "{}", palette.id);
+                    let bars = gpui_base::Theme::global(cx).scrollbar;
+                    assert_eq!(bars.mode(), ScrollbarMode::Always, "{}", palette.id);
                 }
             }
         });
