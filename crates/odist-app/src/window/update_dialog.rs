@@ -1,13 +1,13 @@
 use super::button::button;
 use super::dialogs::{Dismiss, frame, heading};
 use super::main_window::{MainWindow, NAME, Question};
-use crate::files::ProjectEvent;
 use crate::theme::{RADIUS, Theme};
 use crate::updates::{RELEASES_PAGE, Updates, VERSION, in_plain_words, updates};
+use gpui::accesskit::Live;
 use gpui::{
-    App, AppContext, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement,
-    IntoElement, ParentElement, Render, Role, Stateful, StatefulInteractiveElement, Styled, Task,
-    Window, div, px, relative,
+    AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    InteractiveElement, IntoElement, ParentElement, Render, Role, Stateful,
+    StatefulInteractiveElement, Styled, Task, Window, div, px, relative,
 };
 use gpui_component::FocusTrapElement;
 use odist_update::{Offer, UpdateError, Version};
@@ -22,6 +22,9 @@ const WIDTH: f32 = 440.0;
 const BAR_HEIGHT: f32 = 6.0;
 const BETWEEN_LOOKS: Duration = Duration::from_millis(100);
 const BYTES_PER_MEGABYTE: f64 = 1_000_000.0;
+const FOUND: &str = "New version found";
+const UPDATE: &str = "Update and restart";
+const LATER: &str = "Later";
 const NOT_ABLE: &str = "This copy of Odist can't update itself.";
 const NOT_STARTED: &str = "The new version could not be started, and neither could this one. \
                            Start Odist yourself.";
@@ -159,11 +162,7 @@ impl UpdateDialog {
         match &self.step {
             Step::Looking => "Looking for a new version…".into(),
             Step::UpToDate => format!("{NAME} {VERSION} is the newest version."),
-            Step::Found(offer) => format!(
-                "{NAME} {} is ready to download ({}). You have {VERSION}.",
-                offer.version,
-                megabytes(offer.file.size)
-            ),
+            Step::Found(_) => FOUND.into(),
             Step::Fetching(offer) => format!("Downloading {NAME} {}…", offer.version),
             Step::Starting(version) => format!("Starting {NAME} {version}…"),
             Step::Failed(problem) => problem.clone(),
@@ -213,12 +212,12 @@ impl UpdateDialog {
             Step::UpToDate => vec![closing("Close", first, cx)],
             Step::Found(offer) => {
                 let offer = offer.clone();
-                let update = button("update", "Update and restart", first, cx).on_click(
-                    cx.listener(move |dialog, _, window, cx| {
+                let update = button("update", UPDATE, first, cx).on_click(cx.listener(
+                    move |dialog, _, window, cx| {
                         dialog.fetch(offer.clone(), window, cx);
-                    }),
-                );
-                vec![update, closing("Later", second, cx)]
+                    },
+                ));
+                vec![update, closing(LATER, second, cx)]
             }
             Step::Starting(_) => vec![],
             Step::Failed(_) => {
@@ -273,6 +272,11 @@ impl Render for UpdateDialog {
     }
 }
 
+pub(super) struct FoundUpdate {
+    offer: Offer,
+    buttons: [FocusHandle; 2],
+}
+
 pub(super) struct Restart {
     version: Version,
     open: Option<PathBuf>,
@@ -284,7 +288,66 @@ impl MainWindow {
             return;
         }
         self.accept_typed_settings(window, cx);
+        self.found = None;
         let dialog = cx.new(UpdateDialog::looking);
+        self.show_updates(dialog, window, cx);
+    }
+
+    fn update_to_found(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.has_dialog() {
+            return;
+        }
+        let Some(found) = self.found.take() else {
+            return;
+        };
+        self.accept_typed_settings(window, cx);
+        let offer = found.offer;
+        let dialog = cx.new(|cx| UpdateDialog::at(Step::Found(offer.clone()), cx));
+        self.show_updates(dialog.clone(), window, cx);
+        dialog.update(cx, |dialog, cx| dialog.fetch(offer, window, cx));
+    }
+
+    fn dismiss_found(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.found = None;
+        self.settle_focus(window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn found_update(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let [first, second] = &self.found.as_ref()?.buttons;
+        let update = button("found-update", UPDATE, first, cx)
+            .on_click(cx.listener(|main, _, window, cx| main.update_to_found(window, cx)));
+        let later = button("found-later", LATER, second, cx)
+            .on_click(cx.listener(|main, _, window, cx| main.dismiss_found(window, cx)));
+        let theme = Theme::of(cx);
+        let notice = div()
+            .id("found-update-notice")
+            .debug_selector(|| "found-update".into())
+            .role(Role::Status)
+            .aria_label(FOUND)
+            .a11y_synthetic_children(|tree| tree.parent_node().set_live(Live::Polite))
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .px(px(12.0))
+            .py(px(8.0))
+            .rounded(RADIUS)
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.surface)
+            .text_color(theme.text)
+            .child(FOUND)
+            .child(update)
+            .child(later);
+        Some(notice.into_any_element())
+    }
+
+    fn show_updates(
+        &mut self,
+        dialog: Entity<UpdateDialog>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let answer = cx.subscribe_in(&dialog, window, |main, _, event, window, cx| {
             main.close_dialog(window, cx);
             if let UpdateEvent::Fetched(version) = event {
@@ -345,14 +408,13 @@ impl MainWindow {
             return;
         };
         let looking = cx.background_spawn(async move { updates.look() });
-        let project = self.project().downgrade();
-        cx.spawn(async move |_, cx| {
+        cx.spawn(async move |main, cx| {
             if let Ok(Some(offer)) = looking.await {
-                let text = format!(
-                    "{NAME} {} is out. “Check for updates…” installs it.",
-                    offer.version
-                );
-                let _ = project.update(cx, |_, cx| cx.emit(ProjectEvent::Message(text.into())));
+                let _ = main.update(cx, |main, cx| {
+                    let buttons = [cx.focus_handle(), cx.focus_handle()];
+                    main.found = Some(FoundUpdate { offer, buttons });
+                    cx.notify();
+                });
             }
         })
         .detach();

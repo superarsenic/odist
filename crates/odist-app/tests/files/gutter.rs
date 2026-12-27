@@ -5,6 +5,7 @@ use odist_app::editor::Aids;
 use std::time::Duration;
 
 const OPTIONS: &str = "tool-editorOptions";
+const VIM_MODE: &str = "ctrl-alt-shift-v";
 const NUMBERS: &str = "option-view.lineNumbers.toggle";
 const BARS: &str = "option-view.paragraphBars.toggle";
 
@@ -48,6 +49,7 @@ fn table_guides_are_turned_on_and_off(cx: &mut TestAppContext) {
 fn the_options_menu_stays_open_and_keeps_its_place(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
+    shelf.strike(VIM_MODE);
     shelf.point_and_click(OPTIONS);
     shelf.point_and_click(NUMBERS);
     assert!(shelf.has(NUMBERS));
@@ -62,7 +64,7 @@ fn the_options_menu_stays_open_and_keeps_its_place(cx: &mut TestAppContext) {
     assert!(gutter(&mut shelf).shows_bars);
     shelf.strike("escape");
     assert!(!shelf.has(NUMBERS));
-    shelf.strike("x");
+    shelf.strike("i x");
     assert_eq!(shelf.written(), "xtext");
     finish(&mut shelf);
 }
@@ -73,6 +75,7 @@ fn a_hint_goes_away_when_its_menu_or_list_opens(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.cx.simulate_resize(size(px(1300.0), px(900.0)));
+    shelf.strike(VIM_MODE);
     for tool in [OPTIONS, "tool-styles", "tool-text-colors"] {
         let place = shelf.area(tool).unwrap().center();
         let modifiers = Modifiers::none();

@@ -385,3 +385,13 @@ fn hidden_parts_leave_no_separator_at_an_edge_or_beside_another() {
     assert_eq!(count(&[Condition::OnLink, Condition::InTable]), (2, 0));
     assert_eq!(count(&[Condition::InTable]), (0, 0));
 }
+
+#[test]
+fn the_view_menu_has_line_numbers_and_paragraph_bars_without_vim() {
+    let view = MENUS.iter().find(|menu| menu.title == "View").unwrap();
+    let offered = rows(view.rows(|_| false));
+    let offered = commands_in(&offered);
+    for command in ["view.lineNumbers.toggle", "view.paragraphBars.toggle"] {
+        assert!(offered.contains(&command), "{command}");
+    }
+}

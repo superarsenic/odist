@@ -429,8 +429,7 @@ impl MainWindow {
             .map(|tool| width_of(std::slice::from_ref(*tool)))
             .sum();
         let width = f32::from(window.viewport_size().width);
-        let is_shown = |tool: &&'static Tool| self.is_tool_shown(tool, cx);
-        let fixed: Vec<&'static Tool> = FIXED_TOOLS.iter().filter(is_shown).collect();
+        let fixed = self.shown_tools(FIXED_TOOLS, cx);
         let fixed_width = fixed
             .iter()
             .map(|tool| width_of(std::slice::from_ref(*tool)))
@@ -448,8 +447,7 @@ impl MainWindow {
         let left = self.tools_in(LEFT_TOOLS.iter(), &layout, cx);
         let right = self.tools_in(right, &layout, cx);
         let (above, below) = fixed_tools_by_row();
-        let above = above.iter().filter(|tool| self.is_tool_shown(tool, cx));
-        let above: Vec<&'static Tool> = above.collect();
+        let above = self.shown_tools(above, cx);
         let in_middle = if layout.is_stacked {
             below.iter().collect()
         } else {
@@ -519,12 +517,24 @@ impl MainWindow {
         Some(bar.into_any_element())
     }
 
+    fn shown_tools(&self, tools: &'static [Tool], cx: &App) -> Vec<&'static Tool> {
+        let shown = tools.iter().filter(|tool| self.is_tool_shown(tool, cx));
+        let mut shown: Vec<_> = shown.collect();
+        let is_separator = |tool: &Tool| matches!(tool, Tool::Separator);
+        shown.dedup_by(|tool, before| is_separator(tool) && is_separator(before));
+        if shown.last().is_some_and(|last| is_separator(last)) {
+            shown.pop();
+        }
+        shown
+    }
+
     fn is_tool_shown(&self, tool: &Tool, cx: &App) -> bool {
-        let Tool::Button(ToolButton {
-            shown: Some(shown), ..
-        }) = tool
-        else {
-            return true;
+        let shown = match tool {
+            Tool::Button(ToolButton {
+                shown: Some(shown), ..
+            }) => shown,
+            Tool::Options { shown, .. } => shown,
+            _ => return true,
         };
         let holds = |condition: &Condition| match condition {
             Condition::HasDarkPages => self.has_dark_pages(cx),

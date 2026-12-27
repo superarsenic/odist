@@ -14,6 +14,7 @@ pub enum Tool {
     Options {
         hint: &'static str,
         menu: Menu,
+        shown: Shown,
     },
     Filled {
         contents: Contents,
@@ -114,6 +115,7 @@ pub const FIXED_TOOLS: &[Tool] = &[
     Tool::Options {
         hint: "Editor options",
         menu: EDITOR_OPTIONS,
+        shown: Shown::When(Condition::HasVim),
     },
     Tool::Separator,
     filled(Contents::ParagraphStyles, "editor.styles.edit"),

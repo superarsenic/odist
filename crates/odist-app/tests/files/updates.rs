@@ -12,7 +12,8 @@ use std::sync::{Arc, Mutex};
 const CHECK: &str = "app.checkForUpdates";
 const DIALOG: &str = "update-dialog";
 const FOUND: &str = "Update and restart";
-const OUT: &str = "Odist 9.0.0 is out. “Check for updates…” installs it.";
+const FOUND_TEXT: &str = "update-New version found";
+const NOTICE: &str = "found-update";
 
 #[derive(Default)]
 struct Plan {
@@ -129,7 +130,7 @@ fn an_offer_can_wait(cx: &mut TestAppContext) {
     let mut shelf = in_a_chapter(&folder, cx);
     for is_button in [false, true] {
         shelf.command(CHECK);
-        assert!(shelf.has(FOUND));
+        assert!(shelf.has(FOUND) && shelf.has(FOUND_TEXT));
         if is_button {
             shelf.strike("tab");
             shelf.press_enter();
@@ -229,12 +230,19 @@ fn odist_looks_by_itself_only_when_asked_to(cx: &mut TestAppContext) {
 
     let mut again = Shelf::in_main_window(&folder, cx);
     again.open_book(&folder);
-    again.wait_for("the message", |shelf| {
-        shelf.messages().iter().any(|text| text == OUT)
-    });
+    again.wait_for("the notice", |shelf| shelf.has(NOTICE));
     assert!(!again.has(DIALOG));
+    again.point_and_click("Later");
+    assert!(!again.has(NOTICE) && again.is_text_focused());
     assert_eq!(updates.counts(), (1, 0, 0));
     finish(&mut again);
+
+    let mut last = Shelf::in_main_window(&folder, cx);
+    last.open_book(&folder);
+    last.wait_for("the notice", |shelf| shelf.has(NOTICE));
+    last.point_and_click(FOUND);
+    last.wait_for("the restart", |_| updates.counts().2 == 1);
+    assert_eq!(updates.counts(), (2, 1, 1));
 }
 
 #[gpui::test]

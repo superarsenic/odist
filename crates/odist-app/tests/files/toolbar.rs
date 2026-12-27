@@ -59,6 +59,7 @@ fn the_formatting_tools_are_centred_between_the_sides(cx: &mut TestAppContext) {
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.resize(1900.0);
     assert!(!shelf.has("tool-editor.vim.toggle"));
+    assert!(!shelf.has("tool-editorOptions"));
     is_centred(&mut shelf);
     shelf.strike("ctrl-alt-shift-v");
     is_centred(&mut shelf);

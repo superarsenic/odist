@@ -2,6 +2,14 @@
 
 What is new for people who use Odist, newest version first.
 
+## Next
+
+**Changed**
+- When there is a new version, Odist just says "New version found" and offers the button "Update and restart", also when it looks by itself at the start.
+
+**Fixed**
+- The list beside the Vim button goes away together with the button when Vim Mode is off. Line numbers and paragraph bars are in the View menu.
+
 ## 0.3.0
 
 **New**

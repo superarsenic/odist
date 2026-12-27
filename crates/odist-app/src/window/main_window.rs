@@ -26,7 +26,7 @@ use super::style_key::StyleKey;
 use super::styles_dialog::{StylesClosed, StylesDialog};
 use super::text_tip::TextTip;
 use super::toolbar::{Toolbar, name_of_style};
-use super::update_dialog::{Restart, UpdateDialog};
+use super::update_dialog::{FoundUpdate, Restart, UpdateDialog};
 use super::vim::Vim;
 use super::window_title::centred_title;
 use super::word_count::WordCount;
@@ -142,6 +142,7 @@ pub struct MainWindow {
     is_finished: bool,
     pub(super) restart: Option<Restart>,
     pub(super) has_looked_for_updates: bool,
+    pub(super) found: Option<FoundUpdate>,
     _watching_keys: Task<()>,
     keyboard: Option<Entity<Keyboard<Self>>>,
     _changes: [Subscription; 9],
@@ -225,6 +226,7 @@ impl MainWindow {
             is_finished: false,
             restart: None,
             has_looked_for_updates: false,
+            found: None,
             _watching_keys: watching_keys,
             keyboard: None,
             _changes: changes,
@@ -1577,6 +1579,7 @@ impl Render for MainWindow {
             .flex_col()
             .items_start()
             .gap(px(8.0))
+            .children(self.found_update(cx))
             .child(self.messages.clone())
             .children(self.quiet_status(cx));
         let room = f32::from(window.viewport_size().width);
