@@ -214,8 +214,9 @@ fn every_text_menu() -> Vec<((bool, bool, bool), Vec<Row>)> {
         .collect()
 }
 
-const ADDED_ENTRIES: [&str; 3] = [
+const ADDED_ENTRIES: [&str; 4] = [
     "app.about",
+    "app.checkForUpdates",
     "view.footnotesOnPages.toggle",
     "editor.horizontalLine.insert",
 ];
@@ -241,7 +242,8 @@ fn the_menu_bar_has_the_menus_labels_and_order_of_the_cpp_version_and_the_named_
         assert_eq!(shown, rows_of_cpp(&expected["items"]));
         let expected = match menu.title {
             "View" => 4,
-            "Insert" | "Tools" => 1,
+            "Tools" => 2,
+            "Insert" => 1,
             _ => 0,
         };
         assert_eq!(added.len(), expected, "{}", menu.title);
