@@ -2,6 +2,7 @@ use super::aids::Aids;
 use super::border_pull::{BorderPull, cursor_over};
 use super::boxes::BoxCommand;
 use super::commands::EditorCommand;
+use super::comments::Remarks;
 use super::footnotes::FootnoteCommand;
 use super::image_files::can_drop;
 use super::image_pull::{ImagePull, cursor_over_handle};
@@ -103,6 +104,8 @@ pub struct EditorView {
     pub(super) pasting: Pasting,
     pub(super) paste_bar: FocusHandle,
     pub(super) revised: Revised,
+    pub(super) remarks: Remarks,
+    pub(super) room_for_comments: Option<f32>,
     reader: Reader,
     reading: Rc<RefCell<Option<(Reading, OnScreen)>>>,
     _focus_changes: [Subscription; 2],
@@ -151,6 +154,8 @@ impl EditorView {
             pasting: Pasting::default(),
             paste_bar: cx.focus_handle(),
             revised: Revised::default(),
+            remarks: Remarks::default(),
+            room_for_comments: None,
             reader: Reader::new(Places::OF_THIS_SYSTEM),
             reading: Rc::default(),
             _focus_changes: focus_changes,
@@ -503,7 +508,24 @@ impl EditorView {
     }
 
     fn room_beside_sheet(&self) -> RoomBeside {
-        self.page.layout().room_beside_sheet(self.shows_numbers)
+        let room = self.page.layout().room_beside_sheet(self.shows_numbers);
+        RoomBeside {
+            right: self
+                .room_for_comments
+                .map_or(room.right, |wanted| wanted.max(room.right)),
+            ..room
+        }
+    }
+
+    fn make_room_for_comments(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let left = self.room_beside_sheet().left;
+        let wanted = self.room_beside_for_comments(left, cx);
+        if wanted != self.room_for_comments {
+            self.room_for_comments = wanted;
+            self.fit_page();
+            window.invalidate_character_coordinates();
+            cx.on_next_frame(window, |_, _, cx| cx.notify());
+        }
     }
 
     fn fit_page_with(&mut self, room: RoomBeside) {
@@ -557,7 +579,7 @@ impl EditorView {
         cx.on_next_frame(window, |_, _, cx| cx.notify());
     }
 
-    fn origin(&self) -> Point {
+    pub(super) fn origin(&self) -> Point {
         self.sight.origin(self.page.paper())
     }
 
@@ -632,6 +654,7 @@ impl EditorView {
             self.apply_zoom(zoom);
             self.fit_page();
         }
+        self.make_room_for_comments(window, cx);
         let starts_at_caret = !self.sight.is_empty() && std::mem::take(&mut self.starts_at_caret);
         if starts_at_caret || keeps_caret {
             self.page.show_caret();
@@ -683,6 +706,7 @@ impl EditorView {
             };
             layout.draw_line_numbers(&mut frame, &request, &numbers);
         }
+        self.mark_comments(&mut frame, cx);
         frame
     }
 
@@ -773,6 +797,7 @@ impl EditorView {
         let is_composing = self.page.composed_text().is_some();
         match command {
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) if is_composing => {}
+            EditorCommand::Comment(command) => self.run_on_comment(command, window, cx),
             EditorCommand::Copy => {
                 self.copy(cx);
             }
@@ -819,7 +844,9 @@ impl EditorView {
     fn press_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let is_escape = event.keystroke.key == "escape" && !event.keystroke.modifiers.modified();
         if is_escape
-            && (self.close_paste_looks(window, cx) || self.return_from_footnote(window, cx))
+            && (self.close_paste_looks(window, cx)
+                || self.close_floating_comment(cx)
+                || self.return_from_footnote(window, cx))
         {
             cx.stop_propagation();
         } else {
@@ -851,7 +878,7 @@ fn follow_drag(view: &Entity<EditorView>, window: &mut Window) {
     });
 }
 
-fn color(color: Hsla) -> Color {
+pub(super) fn color(color: Hsla) -> Color {
     let Rgba { r, g, b, a } = color.into();
     Color {
         red: r,
@@ -911,6 +938,7 @@ impl Render for EditorView {
         let paste_bar = self.paste_bar(window, cx);
         let paste_bar = paste_bar.map(|bar| bar.element(&self.paste_bar.clone(), cx));
         let revisions = self.revision_marks(paste_bar.is_some(), cx);
+        let comments = self.comment_cards(window, cx);
         let view = cx.entity();
         let painted = view.clone();
         let painter = self.painter.clone();
@@ -925,7 +953,7 @@ impl Render for EditorView {
                 }
             }
         };
-        div()
+        let text = div()
             .id("text")
             .role(Role::MultilineTextInput)
             .aria_label("Document")
@@ -984,6 +1012,12 @@ impl Render for EditorView {
             )
             .child(scroll_bars(cx.entity()).top_0().left_0())
             .children(revisions)
-            .children(paste_bar)
+            .children(paste_bar);
+        div()
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .child(text)
+            .children(comments)
     }
 }

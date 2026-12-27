@@ -1,3 +1,4 @@
+use crate::command::{Category, Command};
 use crate::hints::Hint;
 use crate::key::{Key, Named};
 use crate::keymap::Keymap;
@@ -38,6 +39,20 @@ const KEYS_OF_TEXT_FIELDS: [&str; 24] = [
     "Mod+Shift+End",
 ];
 
+const CATEGORIES_BESIDE_A_COMMENT: [Category; 7] = [
+    Category::Application,
+    Category::Document,
+    Category::Navigation,
+    Category::Window,
+    Category::View,
+    Category::Chapters,
+    Category::Projects,
+];
+
+fn leaves_the_text_alone(id: &str) -> bool {
+    Command::find(id).is_some_and(|command| CATEGORIES_BESIDE_A_COMMENT.contains(&command.category))
+}
+
 fn edits_a_field(press: &KeyPress) -> bool {
     let strokes = press.strokes();
     KEYS_OF_TEXT_FIELDS
@@ -51,6 +66,7 @@ pub enum Focus {
     Document,
     Panel,
     TextField,
+    Comment,
     FindBar,
     Dialog,
 }
@@ -89,7 +105,7 @@ impl KeyInput {
         if focus == Focus::Document && vim.is_some_and(|takes| takes(press)) {
             return Outcome::Taken;
         }
-        if focus == Focus::TextField && edits_a_field(press) {
+        if matches!(focus, Focus::TextField | Focus::Comment) && edits_a_field(press) {
             return Outcome::Unused;
         }
         self.pressed.push(press.strokes());
@@ -99,6 +115,11 @@ impl KeyInput {
             found
                 .commands
                 .retain(|command| COMMANDS_OF_FIND_BAR.contains(&command.as_str()));
+        }
+        if focus == Focus::Comment {
+            found
+                .commands
+                .retain(|command| leaves_the_text_alone(command));
         }
         if found.continues {
             return Outcome::Waiting;

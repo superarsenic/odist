@@ -1,4 +1,5 @@
 use super::boxes::BoxCommand;
+use super::comments::CommentCommand;
 use super::footnotes::FootnoteCommand;
 use super::images::ImageCommand;
 use super::links::LinkCommand;
@@ -40,6 +41,7 @@ pub enum EditorCommand {
     HorizontalLine,
     RemoveBreaks,
     Box(BoxCommand),
+    Comment(CommentCommand),
     Image(ImageCommand),
     Footnote(FootnoteCommand),
     Link(LinkCommand),
@@ -237,6 +239,7 @@ impl EditorCommand {
         let edit = EDITS.iter().find(|(known, _)| *known == id);
         edit.map(|(_, command)| *command)
             .or_else(|| BoxCommand::called(id).map(Self::Box))
+            .or_else(|| CommentCommand::called(id).map(Self::Comment))
             .or_else(|| ImageCommand::called(id).map(Self::Image))
             .or_else(|| LinkCommand::called(id).map(Self::Link))
             .or_else(|| FootnoteCommand::called(id).map(Self::Footnote))

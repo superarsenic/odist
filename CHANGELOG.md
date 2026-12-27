@@ -6,6 +6,7 @@ What is new for people who use Odist, newest version first.
 
 **New**
 - Undo and redo still work after a chapter was closed and opened again, for its last 50 steps.
+- Comments. Select some words and press Ctrl+Alt+N, or choose "Add a comment" in the menus. Comments stand beside the page at the height of their words, with their author and time, and can be answered, changed, resolved, opened again and deleted. In a narrow window a comment opens when the cursor is in its words. Ctrl+Alt+Page Down and Page Up go from one comment to the next. Your name comes from Preferences under Author.
 - "Duplicate chapter" makes a full copy of a chapter beside it.
 - A first draft of the extension Revisions, turned on in Preferences under Extensions. Select a paragraph or a few words and press + to keep the old text and write another version. Marks beside the page show which parts have revisions. A click on a mark opens a window where revisions are named, previewed, compared, shown on the page and deleted.
 

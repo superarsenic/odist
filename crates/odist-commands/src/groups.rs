@@ -17,6 +17,7 @@ pub const LEADER_GROUPS: &[Group] = &[
     group("g", "go to"),
     group("i", "insert"),
     group("l", "list"),
+    group("m", "margin comments"),
     group("o", "outline"),
     group("s", "style"),
     group("S", "Split window"),

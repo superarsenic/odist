@@ -6,6 +6,7 @@ mod boxes;
 mod carried_pictures;
 mod character_styles;
 mod column_jumps;
+mod comments;
 mod counts;
 mod crash;
 mod details;

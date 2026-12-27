@@ -87,7 +87,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 131] = [
+const COMMANDS: [(&str, WindowCommand); 133] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -327,6 +327,14 @@ const COMMANDS: [(&str, WindowCommand); 131] = [
     (
         "app.extensions.revisions",
         WindowCommand::Turn(Switch::RevisionsExtension),
+    ),
+    (
+        "view.comments.toggle",
+        WindowCommand::Turn(Switch::Comments),
+    ),
+    (
+        "view.resolvedComments.toggle",
+        WindowCommand::Turn(Switch::ResolvedComments),
     ),
     ("editor.revision.create", WindowCommand::CreateRevision),
     ("editor.revision.show", WindowCommand::ShowRevisions),

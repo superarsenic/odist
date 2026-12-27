@@ -3,6 +3,7 @@ use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::{Choices, DISABLED_OPACITY, choice_field, named_choices, section, show_choice};
 use super::installed_extensions::InstalledList;
 use super::quiet::SWITCH_QUIET;
+use crate::editor::Writer;
 use crate::files::Project;
 use crate::keys::Keys;
 use crate::theme::{FIELD_HEIGHT, PALETTES, Palette, RADIUS, SMALL_FONT_SIZE, Theme};
@@ -83,6 +84,7 @@ impl Topic {
                     "TABLES",
                     &[Switch::TableGuides, Switch::TableSettingsInTables],
                 ),
+                ("COMMENTS", &[Switch::Comments, Switch::ResolvedComments]),
                 ("SETTINGS PANEL", &[Switch::PanelFollowsCursor]),
                 ("PASTING", &[Switch::PasteKeepsLook]),
             ],
@@ -117,6 +119,8 @@ const fn label(switch: Switch) -> &'static str {
         Switch::PasteKeepsLook => "Keep the original look",
         Switch::TypewriterScrolling => "Typewriter scrolling",
         Switch::DimOtherParagraphs => "Dim the other paragraphs",
+        Switch::Comments => "Comments",
+        Switch::ResolvedComments => "Resolved comments",
         Switch::RevisionsExtension => "Revisions",
         Switch::VimExtension => "Vim Mode",
         Switch::Vim => "Vim mode",
@@ -131,6 +135,7 @@ const fn needed_by(switch: Switch) -> Option<Switch> {
     match switch {
         Switch::ParagraphBars => Some(Switch::LineNumbers),
         Switch::RelativeLineNumbers => Some(Switch::LineNumbers),
+        Switch::ResolvedComments => Some(Switch::Comments),
         _ => None,
     }
 }
@@ -211,10 +216,15 @@ impl PreferencesDialog {
         }
     }
 
-    fn keep_author(&self, cx: &App) {
+    fn keep_author(&self, cx: &mut App) {
         let name = self.author.read(cx).value();
         if let Some(settings) = self.project.read(cx).settings() {
             settings.set_author_name(&name);
+            let writer = Writer {
+                id: settings.author_id(),
+                name: settings.author_name(),
+            };
+            cx.set_global(writer);
         }
     }
 

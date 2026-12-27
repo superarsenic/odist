@@ -34,7 +34,7 @@ use super::word_count::WordCount;
 use crate::commands::Run;
 use crate::editor::{
     Aids, BoxCommand, EditorCommand, EditorView, LabelWanted, LinkCommand, LinkEvent, MenuWanted,
-    NamedPart, RevisionsWanted, Shared, TableCommand, TypedOver, Zoom, ZoomStep,
+    NamedPart, RevisionsWanted, Shared, TableCommand, TypedOver, Writer, Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
@@ -280,6 +280,11 @@ impl MainWindow {
         cx.notify();
     }
 
+    fn is_writing_comment(&self, window: &Window, cx: &App) -> bool {
+        self.view(cx)
+            .is_some_and(|view| view.read(cx).is_writing_comment(window, cx))
+    }
+
     fn is_text_focused(&self, window: &Window, cx: &App) -> bool {
         self.view(cx)
             .is_some_and(|view| view.focus_handle(cx).is_focused(window))
@@ -462,6 +467,14 @@ impl MainWindow {
         }
         let aids = Aids::chosen(self.project.read(cx).settings(), self.is_quiet());
         cx.set_global(aids);
+        let settings = self.project.read(cx).settings();
+        let writer = settings.map(|settings| Writer {
+            id: settings.author_id(),
+            name: settings.author_name(),
+        });
+        if let Some(writer) = writer {
+            cx.set_global(writer);
+        }
         cx.global_mut::<Keys>().uses_vim = self.has_vim(cx);
         self.show_vim(cx);
         if let Some(view) = self.view(cx) {
@@ -1477,6 +1490,8 @@ impl CommandHost for MainWindow {
             Focus::Document
         } else if self.is_find_bar_focused(window, cx) {
             Focus::FindBar
+        } else if self.is_writing_comment(window, cx) {
+            Focus::Comment
         } else if is_in_text_field(window) {
             Focus::TextField
         } else {

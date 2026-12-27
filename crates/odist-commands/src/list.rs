@@ -35,6 +35,13 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.redo", "Redo", CanRedo, ["Mod+Y", "Alt+Shift+Backspace", "Mod+Shift+Z", "Redo"], "r";
         "editor.revision.create", "Create a revision", HasRevisions, ["Mod+Alt+R"], "er";
         "editor.revision.show", "Revisions…", HasRevisions, ["Mod+Alt+Shift+R"], "eR";
+        "editor.comment.add", "Add a comment", HasChapter, ["Mod+Alt+N"], "ma";
+        "editor.comment.answer", "Answer the comment", OnComment, ["Mod+Alt+Enter"], "mr";
+        "editor.comment.change", "Change the comment", OnComment, [], "mc";
+        "editor.comment.resolve", "Resolve the comment or open it again", OnComment, [], "mx";
+        "editor.comment.delete", "Delete the comment", OnComment, [], "md";
+        "editor.comment.next", "Next comment", HasComments, ["Mod+Alt+PgDown"], "mn";
+        "editor.comment.previous", "Previous comment", HasComments, ["Mod+Alt+PgUp"], "mp";
         "editor.selectAll", "Select all", HasChapter, ["Mod+A"], "ea";
         "editor.copy", "Copy", HasSelection, ["Mod+C", "Mod+Ins", "Copy"], "ec";
         "editor.cut", "Cut", HasSelection, ["Mod+X", "Shift+Del", "Cut"], "ex";
@@ -95,6 +102,8 @@ pub const COMMANDS: &[Command] = commands! {
         "view.paragraphBars.toggle", "Show or hide paragraph bars", Always, [], "v|";
         "view.whichKey.toggle", "Show or hide Vim key hints", HasVim, ["Mod+Alt+Shift+K"], "vh";
         "view.vimDisplayLines.toggle", "j and k go by lines on the screen in Vim mode", HasVim, [], "vj";
+        "view.comments.toggle", "Show or hide comments", Always, [], "ms";
+        "view.resolvedComments.toggle", "Show or hide resolved comments", Always, [], "mS";
         "view.tableGuides.toggle", "Show or hide guides in tables without borders", Always, [], "vg";
         "view.tableSettings.automatic", "Show table settings while the cursor is in a table", Always, [], "vt";
         "view.panelFollowsCursor.toggle", "Settings panel follows the cursor", Always, [], "vf";

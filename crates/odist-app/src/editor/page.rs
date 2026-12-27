@@ -1,5 +1,6 @@
 use super::boxes::BoxCommand;
 use super::commands::{EditorCommand, Step};
+use super::comments::Pinned;
 use super::formatting::Shared;
 use super::input_text::InputText;
 use super::manuscript::Manuscript;
@@ -7,7 +8,7 @@ use super::notice::Refusal;
 use super::selecting::paragraph_edge;
 use super::stepping::Stepping;
 use odist_commands::Condition;
-use odist_core::edit::{self, ChapterDetails, DetailsError, Outline, Side};
+use odist_core::edit::{self, ChapterDetails, Comment, DetailsError, Outline, Side};
 use odist_core::style::BlockType;
 use odist_core::{
     CharOffset, ColorChoice, Document, EventRef, History, Id, LogEntry, Look, Marks, NamedColor,
@@ -19,7 +20,9 @@ use odist_layout::{Changes, Composition, DocumentLayout, Movement, Paper, Sheet}
 use odist_scene::{Point, Rectangle};
 use odist_text::Typesetter;
 use odist_vim::Place;
+use std::cell::RefCell;
 use std::ops::Range;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -43,6 +46,8 @@ pub struct Page {
     covered_above: f32,
     pub(super) stepping: Stepping,
     preview: Option<Preview>,
+    pub(super) commented: RefCell<Option<(u64, Rc<[Comment]>)>>,
+    pub(super) pinned: Option<Pinned>,
 }
 
 struct Resting {
@@ -137,6 +142,8 @@ impl Page {
             covered_above: 0.0,
             stepping: Stepping::default(),
             preview: None,
+            commented: RefCell::default(),
+            pinned: None,
             wished_x: None,
             pending_marks: None,
         }
@@ -297,6 +304,8 @@ impl Page {
             Condition::CanUndo => self.manuscript.can_undo(),
             Condition::CanRedo => self.manuscript.can_redo(),
             Condition::HasSelection => !self.selection.is_empty(),
+            Condition::HasComments => !self.comments().is_empty(),
+            Condition::OnComment => self.comment_at_caret().is_some(),
             Condition::HasCharacterStyle => self.character_style() != Shared::None,
             Condition::InExtensionBlock => {
                 edit::extension_block_around(self.document(), self.selection).is_some()
@@ -437,6 +446,7 @@ impl Page {
             EditorCommand::Box(command) => self.run_in_box(command),
             EditorCommand::Image(command) => self.run_on_image(command),
             EditorCommand::Link(command) => self.run_on_link(command),
+            EditorCommand::Comment(_) => Ok(()),
             EditorCommand::Footnote(command) => self.run_on_footnote(command),
             EditorCommand::List(command) => self.run_in_list(command),
             EditorCommand::Table(command) => self.run_in_table(command),
@@ -836,6 +846,9 @@ impl Page {
         self.outline.follow(&document, transaction, &|style| {
             outline_level(styles, style)
         });
+        if let Some(pinned) = &mut self.pinned {
+            pinned.follow(transaction);
+        }
         self.end_preview();
         self.layout.update(document, &Changes::of(transaction));
         self.pending_marks = None;
@@ -1054,7 +1067,7 @@ pub(super) fn with_plain_line_ends(text: &str) -> String {
     text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
-fn now() -> i64 {
+pub(super) fn now() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_millis() as i64)

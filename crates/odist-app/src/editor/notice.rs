@@ -1,9 +1,10 @@
 use odist_core::ApplyError;
-use odist_core::edit::RevisionError;
+use odist_core::edit::{CommentError, RevisionError};
 use std::borrow::Cow;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
+    Comment(CommentError),
     ImagesRefused(Vec<String>),
     NothingChosen(String),
     NotChanged,
@@ -27,6 +28,7 @@ impl Notice {
             Self::NothingChosen(error) => {
                 return Cow::Owned(format!("The system's file window can't be opened: {error}"));
             }
+            Self::Comment(error) => return Cow::Owned(error.to_string()),
             Self::Revision(error) => return Cow::Owned(error.to_string()),
             Self::NotChanged => "The text could not be changed.",
             Self::NotCut => "The text could not be copied, so it was not cut.",
@@ -40,6 +42,7 @@ impl Notice {
 
 #[derive(Debug)]
 pub enum Refusal {
+    Comment(CommentError),
     Damaged(ApplyError),
     Revision(RevisionError),
     TableTooLarge,
@@ -48,6 +51,12 @@ pub enum Refusal {
 impl From<ApplyError> for Refusal {
     fn from(error: ApplyError) -> Self {
         Self::Damaged(error)
+    }
+}
+
+impl From<CommentError> for Refusal {
+    fn from(error: CommentError) -> Self {
+        Self::Comment(error)
     }
 }
 
@@ -60,6 +69,7 @@ impl From<RevisionError> for Refusal {
 impl From<&Refusal> for Notice {
     fn from(refusal: &Refusal) -> Self {
         match refusal {
+            Refusal::Comment(error) => Self::Comment(*error),
             Refusal::Damaged(_) => Self::NotChanged,
             Refusal::Revision(error) => Self::Revision(*error),
             Refusal::TableTooLarge => Self::TableTooLarge,

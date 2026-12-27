@@ -364,3 +364,18 @@ fn a_text_field_keeps_its_editing_keys_and_leaves_the_other_shortcuts() {
     }
     assert_eq!(outcome(Focus::TextField, "Mod+F"), run(&[FIND]));
 }
+
+#[test]
+fn keys_pressed_while_writing_a_comment_never_change_the_text() {
+    let keymap = Keymap::default();
+    let outcome = |focus, text: &str| KeyInput::default().press(&keymap, focus, &press(text), None);
+    for keys in ["Mod+B", "Mod+Enter", "Shift+Enter", "Mod+Alt+T", "Alt+1"] {
+        assert_eq!(outcome(Focus::Comment, keys), Outcome::Unused, "{keys}");
+        assert_ne!(outcome(Focus::TextField, keys), Outcome::Unused, "{keys}");
+    }
+    assert_eq!(outcome(Focus::Comment, "Mod+Z"), Outcome::Unused);
+    assert_eq!(
+        outcome(Focus::Comment, "Mod+N"),
+        run(&["workspace.newChapter"])
+    );
+}

@@ -95,6 +95,8 @@ pub enum Switch {
     PasteKeepsLook,
     TypewriterScrolling,
     DimOtherParagraphs,
+    Comments,
+    ResolvedComments,
     RevisionsExtension,
     VimExtension,
     Vim,
@@ -123,7 +125,7 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 22] = [
         Self::MenuBar,
         Self::StatusBar,
         Self::SystemTitleBar,
@@ -137,6 +139,8 @@ impl Switch {
         Self::PasteKeepsLook,
         Self::TypewriterScrolling,
         Self::DimOtherParagraphs,
+        Self::Comments,
+        Self::ResolvedComments,
         Self::RevisionsExtension,
         Self::VimExtension,
         Self::Vim,
@@ -206,6 +210,12 @@ impl Switch {
                 described("distractionFree/typewriterScrolling", false, None)
             }
             Self::DimOtherParagraphs => described("distractionFree/focusDimming", false, None),
+            Self::Comments => described("editor/comments", true, Some("view.comments.toggle")),
+            Self::ResolvedComments => described(
+                "editor/resolvedComments",
+                false,
+                Some("view.resolvedComments.toggle"),
+            ),
             Self::RevisionsExtension => described(
                 "extension/odist.revisions",
                 false,

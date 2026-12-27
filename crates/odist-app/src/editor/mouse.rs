@@ -59,6 +59,7 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.leave_empty_remark(cx);
         window.focus(&self.focus, cx);
         self.control_is_not_alone();
         self.point_at(None, cx);

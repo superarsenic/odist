@@ -150,7 +150,11 @@ impl Sight {
         if paper.is_some() {
             return self.room;
         }
-        let beside_column = ((self.width - self.shown_column_width()) / 2.0).floor();
+        let beside = self.width - self.shown_column_width();
+        if beside >= self.room.left + self.room.right {
+            return self.room;
+        }
+        let beside_column = (beside / 2.0).floor();
         RoomBeside {
             left: beside_column.clamp(0.0, self.room.left),
             right: beside_column.clamp(0.0, self.room.right),

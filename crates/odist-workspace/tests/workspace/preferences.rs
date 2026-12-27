@@ -6,13 +6,14 @@ use odist_workspace::{
 };
 use std::collections::BTreeSet;
 
-const ON_AT_FIRST: [Switch; 9] = [
+const ON_AT_FIRST: [Switch; 10] = [
     Switch::MenuBar,
     Switch::StatusBar,
     Switch::LineNumbers,
     Switch::RelativeLineNumbers,
     Switch::ParagraphBars,
     Switch::PanelFollowsCursor,
+    Switch::Comments,
     Switch::VimKeyHints,
     Switch::VimDisplayLines,
     Switch::WelcomeScreen,
