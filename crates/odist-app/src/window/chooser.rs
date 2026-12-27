@@ -655,7 +655,10 @@ impl Render for Chooser {
         };
         let input = self.typed.as_ref().map(|typed| {
             let input = Input::new(typed).aria_label(label);
-            div().flex().child(field(typed, input, window, cx))
+            let field = field(typed, input, window, cx).min_w_0();
+            div()
+                .flex()
+                .child(field.debug_selector(|| "chooser-field".into()))
         });
         let list = self.list(window, cx);
         let width = match self.offered {

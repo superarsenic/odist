@@ -168,6 +168,28 @@ fn a_font_is_searched_and_given_to_the_selected_text(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_field_for_a_size_or_font_stays_inside_its_box(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    for tool in ["tool-sizes", "tool-fonts"] {
+        shelf.point_and_click(tool);
+        let opened = shelf.area("chooser").unwrap();
+        let field = shelf.area("chooser-field").unwrap();
+        assert!(field.left() > opened.left(), "{tool}");
+        assert!(field.right() < opened.right(), "{tool}");
+        shelf.strike("escape");
+    }
+    let button = shelf.area("tool-sizes").unwrap();
+    shelf.point_and_click("tool-sizes");
+    let opened = shelf.area("chooser").unwrap();
+    assert!(opened.size.width <= button.size.width);
+    shelf.cx.simulate_input("14.5");
+    shelf.strike("enter");
+    assert!(shelf.has("shown-sizes-14.5"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
 fn the_list_closes_with_its_button_outside_and_with_escape(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);

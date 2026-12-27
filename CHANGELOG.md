@@ -15,6 +15,7 @@ What is new for people who use Odist, newest version first.
 - Updates no longer open a window over the text. A small box in the lower left corner says "New version found" and has the button "Update and restart". It stays until it is answered and shows the download, and you can go on writing meanwhile. "Check for updates…" uses the same box; choosing it again moves the keyboard into the box.
 
 **Fixed**
+- The field for the text size in the toolbar no longer sticks out of its box when it is clicked.
 - The list beside the Vim button goes away together with the button when Vim Mode is off. Line numbers and paragraph bars are in the View menu.
 
 ## 0.3.0
