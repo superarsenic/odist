@@ -121,6 +121,7 @@ const fn label(switch: Switch) -> &'static str {
         Switch::DimOtherParagraphs => "Dim the other paragraphs",
         Switch::Comments => "Comments",
         Switch::ResolvedComments => "Resolved comments",
+        Switch::ReviewExtension => "Review",
         Switch::RevisionsExtension => "Revisions",
         Switch::VimExtension => "Vim Mode",
         Switch::Vim => "Vim mode",
@@ -128,6 +129,13 @@ const fn label(switch: Switch) -> &'static str {
         Switch::VimDisplayLines => "j and k go by lines on the screen",
         Switch::WelcomeScreen => "Show the welcome screen",
         Switch::UpdateCheck => "Look for a new version",
+    }
+}
+
+const fn extension_of(switch: Switch) -> Option<Switch> {
+    match switch {
+        Switch::Comments | Switch::ResolvedComments => Some(Switch::ReviewExtension),
+        _ => None,
     }
 }
 
@@ -488,6 +496,10 @@ impl PreferencesDialog {
     fn groups(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut shown = Vec::new();
         for (index, (title, switches)) in self.topic.groups().iter().enumerate() {
+            let mut extensions = switches.iter().filter_map(|switch| extension_of(*switch));
+            if !extensions.all(|extension| self.is_on(extension, cx)) {
+                continue;
+            }
             shown.push(section(*title, cx));
             match self.topic {
                 Topic::Appearance if index == 0 => shown.push(self.colours(window, cx)),

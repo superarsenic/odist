@@ -1,5 +1,6 @@
 use crate::command::Condition::{
-    HasExtensionBlocks, HasRevisions, HasVim, InExtensionBlock, InTable, OnComment, OnImage, OnLink,
+    HasExtensionBlocks, HasReview, HasRevisions, HasVim, InExtensionBlock, InTable, OnComment,
+    OnImage, OnLink,
 };
 use crate::menu::MenuItem::{Part, Separator};
 use crate::menu::Shown::{Unless, When};
@@ -131,19 +132,7 @@ pub const MENUS: &[Menu] = &[
             entry("editor.section.moveUp"),
             entry("editor.section.moveDown"),
             Separator,
-            submenu(
-                "Comments",
-                &[
-                    entry("editor.comment.add"),
-                    entry("editor.comment.next"),
-                    entry("editor.comment.previous"),
-                    Separator,
-                    entry("editor.comment.answer"),
-                    entry("editor.comment.change"),
-                    entry("editor.comment.resolve"),
-                    entry("editor.comment.delete"),
-                ],
-            ),
+            Part(When(HasReview), COMMENTS),
             Part(When(HasRevisions), REVISIONS),
         ],
     ),
@@ -173,10 +162,7 @@ pub const MENUS: &[Menu] = &[
             switch("view.lineNumbers.toggle").named("Line numbers"),
             switch("view.paragraphBars.toggle").named("Paragraph bars"),
             switch("view.tableGuides.toggle").named("Table guides"),
-            switch("view.comments.toggle").named("Comments"),
-            switch("view.resolvedComments.toggle")
-                .named("Resolved comments")
-                .while_on(&["view.comments.toggle"]),
+            Part(When(HasReview), SHOWN_COMMENTS),
             switch("view.menuBar.toggle").named("Menu bar"),
             switch("view.statusBar.toggle").named("Status bar"),
             switch("view.systemTitleBar.toggle").named("System title bar"),
@@ -558,6 +544,39 @@ const NEW_OBJECTS: &[MenuItem] = &[
     entry("editor.table.fromText"),
 ];
 
+const COMMENTS: &[MenuItem] = &[submenu(
+    "Comments",
+    &[
+        entry("editor.comment.add"),
+        entry("editor.comment.next"),
+        entry("editor.comment.previous"),
+        Separator,
+        entry("editor.comment.answer"),
+        entry("editor.comment.change"),
+        entry("editor.comment.resolve"),
+        entry("editor.comment.delete"),
+    ],
+)];
+
+const SHOWN_COMMENTS: &[MenuItem] = &[
+    switch("view.comments.toggle").named("Comments"),
+    switch("view.resolvedComments.toggle")
+        .named("Resolved comments")
+        .while_on(&["view.comments.toggle"]),
+];
+
+const COMMENT_AT_CARET: &[MenuItem] = &[
+    entry("editor.comment.add"),
+    Part(
+        When(OnComment),
+        &[
+            entry("editor.comment.answer"),
+            entry("editor.comment.resolve"),
+            entry("editor.comment.delete"),
+        ],
+    ),
+];
+
 const REVISIONS: &[MenuItem] = &[
     entry("editor.revision.create"),
     entry("editor.revision.show"),
@@ -578,15 +597,7 @@ pub const TEXT_MENU: Menu = menu(
             &[entry("editor.link.open"), entry("editor.link.remove")],
         ),
         Separator,
-        entry("editor.comment.add"),
-        Part(
-            When(OnComment),
-            &[
-                entry("editor.comment.answer"),
-                entry("editor.comment.resolve"),
-                entry("editor.comment.delete"),
-            ],
-        ),
+        Part(When(HasReview), COMMENT_AT_CARET),
         Part(When(HasRevisions), REVISIONS),
         Separator,
         Part(When(OnImage), IMAGE),

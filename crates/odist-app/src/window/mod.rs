@@ -33,6 +33,7 @@ mod panel_widths;
 mod paragraph_fields;
 mod preferences_dialog;
 mod quiet;
+mod review_offer;
 mod revisions;
 mod revisions_dialog;
 mod search;

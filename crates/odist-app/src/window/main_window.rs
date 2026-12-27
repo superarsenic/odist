@@ -15,6 +15,7 @@ use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offe
 use super::panel_widths::{Pulled, SIDE_PANELS};
 use super::preferences_dialog::{PreferencesDialog, PreferencesEvent, Topic};
 use super::quiet::Quiet;
+use super::review_offer::ReviewOffer;
 use super::revisions_dialog::RevisionsDialog;
 use super::search::Search;
 use super::settings_panel::{SettingsInTable, SettingsPanel};
@@ -146,6 +147,7 @@ pub struct MainWindow {
     pub(super) restart: Option<Restart>,
     pub(super) has_looked_for_updates: bool,
     pub(super) updating: Option<Updating>,
+    pub(super) review_offer: ReviewOffer,
     _watching_keys: Task<()>,
     keyboard: Option<Entity<Keyboard<Self>>>,
     _changes: [Subscription; 9],
@@ -230,6 +232,7 @@ impl MainWindow {
             restart: None,
             has_looked_for_updates: false,
             updating: None,
+            review_offer: ReviewOffer::new(cx),
             _watching_keys: watching_keys,
             keyboard: None,
             _changes: changes,
@@ -315,6 +318,7 @@ impl MainWindow {
         }
         self.show_recent(cx);
         self.follow_own_styles(cx);
+        self.consider_review(cx);
         let is_covered = self.dialog.is_some() || self.is_start_shown(cx);
         let nothing_typed = self.start.read(cx).is_name_empty(cx);
         let is_astray = is_covered && self.is_text_focused(window, cx);
@@ -1222,6 +1226,7 @@ impl MainWindow {
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
             (_, Condition::HasVim) => self.offers_vim(cx),
             (WindowCommand::ShowRevisions, _) => self.has_revisions(cx),
+            (_, Condition::HasReview) => self.offers_review(cx),
             (_, Condition::HasRevisions) => self.offers_revisions(cx),
             (WindowCommand::ShowExtensionBlocks, _) => {
                 let view = self.view(cx).filter(|_| self.has_extension_blocks(cx));
@@ -1624,6 +1629,7 @@ impl Render for MainWindow {
             .items_start()
             .gap(px(8.0))
             .children(self.updating.as_ref().map(Updating::notice))
+            .children(self.review_offer(cx))
             .child(self.messages.clone())
             .children(self.quiet_status(cx));
         let room = f32::from(window.viewport_size().width);

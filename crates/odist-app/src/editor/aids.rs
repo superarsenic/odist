@@ -11,6 +11,7 @@ pub struct Aids {
     pub keeps_line_in_middle: bool,
     pub dims_others: bool,
     pub shows_revisions: bool,
+    pub offers_review: bool,
     pub shows_comments: bool,
     pub shows_resolved_comments: bool,
 }
@@ -27,7 +28,8 @@ impl Aids {
             shows_table_guides: is_on(Switch::TableGuides),
             keeps_pasted_look: is_on(Switch::PasteKeepsLook),
             keeps_line_in_middle: is_quiet && is_on(Switch::TypewriterScrolling),
-            shows_comments: !is_quiet && is_on(Switch::Comments),
+            offers_review: is_on(Switch::ReviewExtension),
+            shows_comments: !is_quiet && is_on(Switch::ReviewExtension) && is_on(Switch::Comments),
             shows_resolved_comments: is_on(Switch::ResolvedComments),
             shows_revisions: !is_quiet && is_on(Switch::RevisionsExtension),
             dims_others: is_quiet && is_on(Switch::DimOtherParagraphs),

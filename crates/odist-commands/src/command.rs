@@ -119,6 +119,7 @@ pub enum Condition {
     HasNumberedChapter,
     HasVim,
     HasRevisions,
+    HasReview,
     HasComments,
     OnComment,
     HasExtensionBlocks,

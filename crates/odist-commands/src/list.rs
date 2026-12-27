@@ -21,6 +21,7 @@ pub const COMMANDS: &[Command] = commands! {
         "app.preferences", "Preferences…", Always, ["Mod+Alt+,"], ",";
         "app.extensions", "Extensions…", Always, [], "X";
         "app.extensions.vim", "Turn the extension Vim Mode on or off", Always, [], "vV";
+        "app.extensions.review", "Turn the extension Review on or off", Always, [], "mR";
         "app.extensions.revisions", "Turn the extension Revisions on or off", Always, [], "vK";
         "app.keyBindings", "Edit the key bindings file", Always, [], "K";
         "app.welcome", "Welcome screen", Always, [], "W";
@@ -102,8 +103,8 @@ pub const COMMANDS: &[Command] = commands! {
         "view.paragraphBars.toggle", "Show or hide paragraph bars", Always, [], "v|";
         "view.whichKey.toggle", "Show or hide Vim key hints", HasVim, ["Mod+Alt+Shift+K"], "vh";
         "view.vimDisplayLines.toggle", "j and k go by lines on the screen in Vim mode", HasVim, [], "vj";
-        "view.comments.toggle", "Show or hide comments", Always, [], "ms";
-        "view.resolvedComments.toggle", "Show or hide resolved comments", Always, [], "mS";
+        "view.comments.toggle", "Show or hide comments", HasReview, [], "ms";
+        "view.resolvedComments.toggle", "Show or hide resolved comments", HasReview, [], "mS";
         "view.tableGuides.toggle", "Show or hide guides in tables without borders", Always, [], "vg";
         "view.tableSettings.automatic", "Show table settings while the cursor is in a table", Always, [], "vt";
         "view.panelFollowsCursor.toggle", "Settings panel follows the cursor", Always, [], "vf";

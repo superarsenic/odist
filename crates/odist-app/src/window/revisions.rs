@@ -6,6 +6,10 @@ use odist_core::edit::{has_revisions, revised_part_at, revised_parts};
 use odist_workspace::Switch;
 
 impl MainWindow {
+    pub(super) fn offers_review(&self, cx: &App) -> bool {
+        self.is_shown(Switch::ReviewExtension, cx) && self.view(cx).is_some()
+    }
+
     pub(super) fn offers_revisions(&self, cx: &App) -> bool {
         self.is_shown(Switch::RevisionsExtension, cx) && self.view(cx).is_some()
     }

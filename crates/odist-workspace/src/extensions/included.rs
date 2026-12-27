@@ -14,6 +14,11 @@ pub const INCLUDED_EXTENSIONS: &[IncludedExtension] = &[
         switch: Switch::VimExtension,
     },
     IncludedExtension {
+        id: "odist.review",
+        name: "Review",
+        switch: Switch::ReviewExtension,
+    },
+    IncludedExtension {
         id: "odist.revisions",
         name: "Revisions",
         switch: Switch::RevisionsExtension,

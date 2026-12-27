@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 
 const SETTINGS_TABS: [SettingsTab; 3] = [SettingsTab::Page, SettingsTab::Text, SettingsTab::Table];
 
-const IN_NO_MENU: [&str; 69] = [
+const IN_NO_MENU: [&str; 70] = [
+    "app.extensions.review",
     "app.extensions.revisions",
     "app.extensions.vim",
     "editor.findNext",
@@ -160,7 +161,7 @@ fn text_menu(on_link: bool, on_image: bool, in_table: bool) -> Vec<Row> {
         Condition::OnLink => on_link,
         Condition::OnImage => on_image,
         Condition::InTable => in_table,
-        Condition::HasRevisions | Condition::HasComments | Condition::OnComment => false,
+        Condition::HasReview | Condition::HasRevisions => false,
         other => panic!("{other:?}"),
     }))
 }
@@ -361,6 +362,26 @@ fn revisions_are_offered_only_while_their_extension_is_on() {
                 .all(|id| commands.contains(id))
         };
         assert!(offers(true) && !offers(false));
+    }
+}
+
+#[test]
+fn comments_are_offered_only_while_the_extension_review_is_on() {
+    let titled = |title: &str| *MENUS.iter().find(|menu| menu.title == title).unwrap();
+    let commented = [
+        (titled("Edit"), "editor.comment.next"),
+        (titled("View"), "view.comments.toggle"),
+        (TEXT_MENU, "editor.comment.answer"),
+    ];
+    for (menu, command) in commented {
+        let offers = |is_on: bool| {
+            let shown = rows(menu.rows(|condition| match condition {
+                Condition::HasReview => is_on,
+                _ => condition == Condition::OnComment,
+            }));
+            commands_in(&shown).contains(&command)
+        };
+        assert!(offers(true) && !offers(false), "{command}");
     }
 }
 

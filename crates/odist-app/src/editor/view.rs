@@ -912,8 +912,12 @@ impl CommandHost for EditorView {
         }
     }
 
-    fn can_run(&self, command: &Command, _: &App) -> bool {
+    fn can_run(&self, command: &Command, cx: &App) -> bool {
+        let is_offered = |command: &EditorCommand| {
+            !matches!(command, EditorCommand::Comment(_)) || Aids::of(cx).offers_review
+        };
         EditorCommand::called(command.id)
+            .filter(is_offered)
             .filter(|_| !command.needs.is_typing() || self.input_mode.takes_text())
             .is_some_and(|known| self.page.can_run(known, command.needs))
     }

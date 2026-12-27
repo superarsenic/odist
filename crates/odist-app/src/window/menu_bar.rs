@@ -107,6 +107,7 @@ impl MainWindow {
     fn offers_when(&self, condition: Condition, cx: &App) -> bool {
         match condition {
             Condition::HasVim => return self.offers_vim(cx),
+            Condition::HasReview => return self.offers_review(cx),
             Condition::HasRevisions => return self.offers_revisions(cx),
             Condition::HasExtensionBlocks => return self.has_extension_blocks(cx),
             _ => {}

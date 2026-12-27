@@ -4,6 +4,7 @@ use gpui::{TestAppContext, px, size};
 use odist_core::edit::Comment;
 use odist_workspace::Switch;
 
+const REVIEW: &str = "app.extensions.review";
 const FIRST: &str = "comment-1";
 const SECOND: &str = "comment-2";
 const NEW: &str = "new-comment";
@@ -14,6 +15,7 @@ const NARROW: f32 = 860.0;
 fn in_a_wide_window(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
     let mut shelf = in_a_chapter(folder, cx);
     shelf.cx.simulate_resize(size(px(WIDE), px(900.0)));
+    shelf.command(REVIEW);
     shelf.strike("end");
     shelf.cx.simulate_input(" of the chapter");
     shelf.strike("ctrl-shift-left");
@@ -204,5 +206,84 @@ fn a_comment_bears_the_name_of_its_author(cx: &mut TestAppContext) {
     shelf.command("view.comments.toggle");
     remark(&mut shelf, "Mine");
     assert_eq!(comments(&mut shelf)[0].remark.author_name, "Ada");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn comments_belong_to_an_extension_that_is_off_at_first(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    remark(&mut shelf, "Why?");
+    assert!(shelf.has(FIRST));
+    shelf.command(REVIEW);
+    assert!(!shelf.is_turned_on(Switch::ReviewExtension));
+    assert!(!shelf.has(FIRST));
+    shelf.strike("ctrl-alt-n");
+    assert!(!shelf.has(NEW));
+    shelf.command("app.preferences");
+    shelf.point_and_click("preferences-Editing");
+    assert!(shelf.has("preference-Paragraph bars"));
+    assert!(!shelf.has("preference-Resolved comments"));
+    shelf.strike("escape");
+    assert_eq!(texts(&mut shelf), ["Why?"]);
+    shelf.command(REVIEW);
+    assert!(shelf.has(FIRST));
+    shelf.command("app.preferences");
+    shelf.point_and_click("preferences-Editing");
+    assert!(shelf.has("preference-Resolved comments"));
+    shelf.strike("escape");
+    finish(&mut shelf);
+}
+
+const OFFER: &str = "review-offer";
+
+fn opened_again(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
+    let mut shelf = Shelf::in_main_window(folder, cx);
+    shelf.open_book(folder);
+    shelf.cx.simulate_resize(size(px(WIDE), px(900.0)));
+    shelf.cx.run_until_parked();
+    shelf
+}
+
+#[gpui::test]
+fn a_chapter_with_comments_says_so_while_review_is_off(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    remark(&mut shelf, "Why?");
+    shelf.command(REVIEW);
+    assert!(!shelf.has(OFFER), "whoever turns it off knows");
+    finish(&mut shelf);
+
+    let mut shelf = opened_again(&folder, cx);
+    assert!(shelf.has(OFFER) && !shelf.has(FIRST));
+    shelf.cx.simulate_input("x");
+    assert!(
+        shelf.written().contains('x'),
+        "the text could not be written"
+    );
+    shelf.point_and_click("Not now");
+    assert!(!shelf.has(OFFER) && !shelf.is_turned_on(Switch::ReviewExtension));
+    finish(&mut shelf);
+
+    let mut shelf = opened_again(&folder, cx);
+    shelf.point_and_click("Turn on Review");
+    assert!(shelf.is_turned_on(Switch::ReviewExtension));
+    assert!(!shelf.has(OFFER) && shelf.has(FIRST));
+    shelf.command(REVIEW);
+    assert!(!shelf.has(OFFER));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn only_open_comments_are_worth_a_word(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    remark(&mut shelf, "Why?");
+    shelf.point_and_click("comment-Resolve");
+    assert!(comments(&mut shelf)[0].is_resolved);
+    shelf.command(REVIEW);
+    finish(&mut shelf);
+    let mut shelf = opened_again(&folder, cx);
+    assert!(!shelf.has(OFFER));
     finish(&mut shelf);
 }

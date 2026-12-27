@@ -97,6 +97,7 @@ pub enum Switch {
     DimOtherParagraphs,
     Comments,
     ResolvedComments,
+    ReviewExtension,
     RevisionsExtension,
     VimExtension,
     Vim,
@@ -125,7 +126,7 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::MenuBar,
         Self::StatusBar,
         Self::SystemTitleBar,
@@ -141,6 +142,7 @@ impl Switch {
         Self::DimOtherParagraphs,
         Self::Comments,
         Self::ResolvedComments,
+        Self::ReviewExtension,
         Self::RevisionsExtension,
         Self::VimExtension,
         Self::Vim,
@@ -215,6 +217,11 @@ impl Switch {
                 "editor/resolvedComments",
                 false,
                 Some("view.resolvedComments.toggle"),
+            ),
+            Self::ReviewExtension => described(
+                "extension/odist.review",
+                false,
+                Some("app.extensions.review"),
             ),
             Self::RevisionsExtension => described(
                 "extension/odist.revisions",

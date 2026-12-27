@@ -87,7 +87,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 133] = [
+const COMMANDS: [(&str, WindowCommand); 134] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -323,6 +323,10 @@ const COMMANDS: [(&str, WindowCommand); 133] = [
     (
         "app.extensions.vim",
         WindowCommand::Turn(Switch::VimExtension),
+    ),
+    (
+        "app.extensions.review",
+        WindowCommand::Turn(Switch::ReviewExtension),
     ),
     (
         "app.extensions.revisions",
