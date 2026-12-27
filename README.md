@@ -1,39 +1,57 @@
 # Odist
 
-A fast, keyboard-driven structured document editor for writers, TTRPG creators and keyboard-centric power users.
+Odist is a document editor for Windows, Linux and macOS. You can use all of its functions with the keyboard.
 
-It is written in Rust with gpui, for Windows and Linux first and macOS after that. An earlier version in C++, called scribe, is on the branch `cpp`.
+## About
 
-| Where | What |
+*This section is not written yet.*
+
+## Download
+
+Test versions are on the [releases page](https://github.com/superarsenic/odist-alpha-releases/releases).
+
+| System | File |
 |---|---|
-| [SPEC.md](SPEC.md) | What the Rust version is, how it is built, and in which order |
-| [docs/progress.md](docs/progress.md) | What is done, what comes next, open problems |
-| [docs/parity.md](docs/parity.md) | The features of Phase 1, all finished |
-| [docs/stack.md](docs/stack.md) | Why Rust and not Odin, why these libraries, and the measurements behind it |
-| [docs/licensing.md](docs/licensing.md) | Licence policy and every dependency |
+| Windows 11, x86-64 | `odist-windows-x86_64.exe` |
+| Linux, x86-64, with glibc 2.36 or newer | `odist-linux-x86_64` |
+| macOS, Apple silicon | `Odist-macos-arm64.zip` |
 
-## Building
+Odist is one file. You do not install it. On Linux, make the file executable before you start it: `chmod +x odist-linux-x86_64`.
 
-### On Windows
+These are test versions. Keep a backup of your work.
 
-With [rustup](https://rustup.rs) and the Visual Studio build tools:
+## First steps
 
-```powershell
-./check.ps1                         # format, lints and all tests
-./check.ps1 -Package odist-core    # the same for one crate
-cargo run --package odist-app
-cargo xtask package                 # release program and licence texts in dist/windows
-```
+1. Start Odist.
+2. Click **Sample project** on the welcome screen. This project shows the functions of Odist.
+3. Push `Ctrl+Shift+P` to see all commands and their keys.
 
-The first `cargo xtask package` builds `cargo-about` inside the target folder.
+## Your files
 
-An older Rust that is installed without rustup ignores `rust-toolchain.toml`. If it comes first in `PATH`, call `%USERPROFILE%\.cargo\bin\cargo.exe`.
+- A project is a folder on your computer. Each chapter is one `.odist` file in this folder.
+- Odist can export PDF, Markdown, plain text and JSON.
+- Odist connects to GitHub only to look for a new version. It does this when you use the command **Check for updates…**. It also does this at each start if you set **Look for a new version** to on in Preferences.
 
-### On Linux
+## Build Odist
 
-1. Install the compiler tools and libraries.
+The file `rust-toolchain.toml` contains the necessary Rust version. [rustup](https://rustup.rs) installs this version automatically. The first build compiles all libraries and can take many minutes.
 
-   Arch Linux. If `rustup` conflicts with `rust`, let it replace `rust`.
+### Windows
+
+1. Install [rustup](https://rustup.rs) and the Visual Studio build tools for C++.
+2. Get the source and start Odist:
+
+   ```powershell
+   git clone https://github.com/superarsenic/odist.git
+   cd odist
+   cargo run --release --locked --package odist-app
+   ```
+
+### Linux
+
+1. Install the compiler tools and the libraries.
+
+   On Arch Linux, use this command. If `rustup` conflicts with `rust`, let it replace `rust`.
 
    ```bash
    sudo pacman -Syu --needed base-devel git rustup clang lld mold \
@@ -41,7 +59,7 @@ An older Rust that is installed without rustup ignores `rust-toolchain.toml`. If
        vulkan-icd-loader mesa
    ```
 
-   Debian 13 and Ubuntu 26.04, with [rustup](https://rustup.rs) installed from its own page:
+   On Debian 13 and Ubuntu 26.04, first install [rustup](https://rustup.rs) from its own page. Then use this command:
 
    ```bash
    sudo apt install build-essential clang lld mold git curl pkg-config \
@@ -49,7 +67,7 @@ An older Rust that is installed without rustup ignores `rust-toolchain.toml`. If
        libxkbcommon-x11-dev libxcb1-dev libvulkan1 mesa-vulkan-drivers
    ```
 
-   Fedora 45, with [rustup](https://rustup.rs) installed from its own page:
+   On Fedora 45, first install [rustup](https://rustup.rs) from its own page. Then use this command:
 
    ```bash
    sudo dnf install gcc gcc-c++ make clang lld mold git curl pkgconf-pkg-config \
@@ -57,9 +75,9 @@ An older Rust that is installed without rustup ignores `rust-toolchain.toml`. If
        libxkbcommon-x11-devel libxcb-devel vulkan-loader mesa-vulkan-drivers
    ```
 
-2. Odist draws with Vulkan, so the graphics card needs its driver. Debian, Ubuntu and Fedora get those for AMD and Intel above. On Arch, install `vulkan-radeon` for AMD, `vulkan-intel` for Intel or `nvidia-utils` for NVIDIA. Without a graphics card, `vulkan-swrast` draws with the processor.
+2. Install the Vulkan driver for your graphics card. The commands for Debian, Ubuntu and Fedora include the drivers for AMD and Intel. On Arch Linux, install `vulkan-radeon` for AMD, `vulkan-intel` for Intel or `nvidia-utils` for NVIDIA.
 
-3. Get the code and start the program. `rustup` installs the Rust version named in `rust-toolchain.toml`.
+3. Get the source and start Odist:
 
    ```bash
    git clone https://github.com/superarsenic/odist.git
@@ -68,25 +86,43 @@ An older Rust that is installed without rustup ignores `rust-toolchain.toml`. If
    cargo run --release --locked --package odist-app
    ```
 
-The first build compiles every dependency and takes a while. The program is then `target/release/odist-app`.
+We test Odist on Arch Linux and build the release program on Debian 12. For Debian 13, Ubuntu and Fedora, we examined only the names of the packages.
 
-```bash
-cargo test --workspace --locked     # all tests
-cargo xtask package                 # release program and licence texts in dist/linux
+### macOS
+
+1. Install Xcode and [rustup](https://rustup.rs).
+2. Get the source and make the program:
+
+   ```bash
+   git clone https://github.com/superarsenic/odist.git
+   cd odist
+   cargo xtask package
+   ```
+
+The program is `dist/macos/Odist.app`. We build it on macOS 15 with Apple silicon.
+
+## Make a release program
+
+This command makes a program with the licence texts of all libraries. It puts them in the folder `dist`.
+
+```
+cargo xtask package
 ```
 
-The automatic checks build on Arch Linux, and the release program on Debian 12. For Debian, Ubuntu and Fedora only the package names were checked.
+A program from `cargo build` does not contain these texts. Do not give such a program to other persons.
 
-### For Linux, from Windows
+## Do the tests
 
-With Docker Desktop running. The source is mounted read-only and copied inside; the build stays in a Docker volume named after the folder.
-
-```powershell
-docker/linux.ps1 check              # format, licences, lints and all tests
-docker/linux.ps1 test -p odist-core
-docker/linux.ps1 deny               # licences for Windows and Linux
-docker/linux.ps1 run                # opens the Linux app on the Windows desktop
-docker/linux.ps1 run -Display x11
-docker/linux.ps1 build              # release program for glibc 2.36 and newer, and licence texts, in dist/linux
-docker/linux.ps1 shell
 ```
+cargo test --workspace --locked
+```
+
+On Windows, `./check.ps1` also examines the format and the code. If you have Docker Desktop, `docker/linux.ps1 check` does the same for Linux.
+
+## Problems and ideas
+
+Write an [issue](https://github.com/superarsenic/odist/issues). Tell us your system, the version of Odist and the steps that cause the problem. The command **About Odist** shows the version.
+
+## Licence
+
+No licence is selected yet. Odist uses libraries and fonts of other persons. Their licence texts are in the window **About Odist**.
