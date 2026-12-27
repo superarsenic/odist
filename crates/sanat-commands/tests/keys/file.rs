@@ -20,6 +20,10 @@ fn shortcuts(keymap: &Keymap, command: &str) -> Vec<String> {
         .collect()
 }
 
+fn here(text: &str) -> String {
+    shortcut(text).to_string()
+}
+
 fn shortcut(text: &str) -> Shortcut {
     text.parse().unwrap()
 }
@@ -49,16 +53,19 @@ fn an_empty_or_new_file_changes_nothing() {
 fn only_what_is_written_differs_from_the_defaults() {
     let (keymap, mistakes) = keymap_and_mistakes(
         r#"{"leader": ",", "note": "mine",
-            "shortcuts": {"editor.format.italic": "Ctrl+B", "editor.undo": [], "editor.redo": ""},
+            "shortcuts": {"editor.format.italic": "Mod+B", "editor.undo": [], "editor.redo": ""},
             "leaderKeys": {"x": "editor.format.italic", "fb": ""}}"#,
     );
     assert_eq!(mistakes, [""; 0]);
-    assert_eq!(shortcuts(&keymap, ITALIC), ["Ctrl+B"]);
+    assert_eq!(shortcuts(&keymap, ITALIC), [here("Mod+B")]);
     assert_eq!(shortcuts(&keymap, BOLD), [""; 0]);
     assert_eq!(shortcuts(&keymap, "editor.undo"), [""; 0]);
     assert_eq!(shortcuts(&keymap, "editor.redo"), [""; 0]);
-    assert_eq!(shortcuts(&keymap, "editor.format.underline"), ["Ctrl+U"]);
-    assert_eq!(keymap.keys_of(ITALIC, true), "Ctrl+B · , x");
+    assert_eq!(
+        shortcuts(&keymap, "editor.format.underline"),
+        [here("Mod+U")]
+    );
+    assert_eq!(keymap.keys_of(ITALIC, true), here("Mod+B") + " · , x");
     assert_eq!(keymap.leader.keys_of(BOLD), None);
 }
 
@@ -78,7 +85,7 @@ fn a_wrong_entry_is_named_with_its_line_and_the_rest_applies() {
         r#"{
   "shortcuts": {
     "editor.format.bold": ["Ctrl+Nonsense"],
-    "editor.format.italic": ["Hyper+I", "Ctrl+Alt+Shift+I"],
+    "editor.format.italic": ["Hyper+I", "Mod+Alt+Shift+I"],
     "no.such": "F9",
     "editor.format.underline": 7,
     "editor.undo": "z",
@@ -107,8 +114,8 @@ fn a_wrong_entry_is_named_with_its_line_and_the_rest_applies() {
             "line 16, leader: the leader “ab” must be a single key",
         ]
     );
-    assert_eq!(shortcuts(&keymap, BOLD), ["Ctrl+B"]);
-    assert_eq!(shortcuts(&keymap, ITALIC), ["Ctrl+Alt+Shift+I"]);
+    assert_eq!(shortcuts(&keymap, BOLD), [here("Mod+B")]);
+    assert_eq!(shortcuts(&keymap, ITALIC), [here("Mod+Alt+Shift+I")]);
     assert_eq!(shortcuts(&keymap, "editor.redo"), ["F9"]);
     assert_eq!(
         keymap.leader.keys_of("editor.redo").as_deref(),
@@ -192,12 +199,12 @@ fn a_command_has_a_limited_number_of_shortcuts() {
 #[test]
 fn keys_of_own_styles_wait_until_their_project_is_open() {
     let own = "editor.style.apply.0193-a";
-    let text = json!({"shortcuts": {own: "Ctrl+B"}, "leaderKeys": {"sx": own}}).to_string();
+    let text = json!({"shortcuts": {own: "Mod+B"}, "leaderKeys": {"sx": own}}).to_string();
     let file = KeymapFile::read(&text).unwrap();
     assert_eq!(file.keymap(&[]), (Keymap::default(), vec![]));
     let (keymap, mistakes) = file.keymap(&[own]);
     assert!(mistakes.is_empty());
-    assert_eq!(keymap.keys_of(own, true), "Ctrl+B · Space s x");
+    assert_eq!(keymap.keys_of(own, true), here("Mod+B") + " · Space s x");
     assert_eq!(shortcuts(&keymap, BOLD), [""; 0]);
 }
 
@@ -208,14 +215,14 @@ fn changes_are_written_without_losing_what_is_not_understood() {
             "leaderKeys": {"x": 5}}"#,
     )
     .unwrap();
-    file.set_shortcuts(BOLD, &[shortcut("Ctrl+Alt+B")]).unwrap();
+    file.set_shortcuts(BOLD, &[shortcut("Mod+Alt+B")]).unwrap();
     file.bind_leader("y", BOLD).unwrap();
     file.set_leader(Some(','));
     assert_eq!(
         written(&file),
         json!({
             "note": {"by": ["me", 1.5]},
-            "shortcuts": {"no.such": "F9", "editor.undo": "Ctrl+Nonsense", BOLD: ["Ctrl+Alt+B"]},
+            "shortcuts": {"no.such": "F9", "editor.undo": "Ctrl+Nonsense", BOLD: [here("Mod+Alt+B")]},
             "leaderKeys": {"x": 5, "y": BOLD},
             "leader": ","
         })
@@ -239,7 +246,7 @@ fn what_equals_the_defaults_is_not_written() {
         written(&file),
         json!({"leader": "Space", "shortcuts": {BOLD: []}, "leaderKeys": {"fb": "", "qq": BOLD}})
     );
-    file.set_shortcuts(BOLD, &[shortcut("Ctrl+B")]).unwrap();
+    file.set_shortcuts(BOLD, &[shortcut("Mod+B")]).unwrap();
     file.bind_leader("fb", BOLD).unwrap();
     file.bind_leader("qq", "").unwrap();
     assert_eq!(file, KeymapFile::default());
@@ -251,19 +258,19 @@ fn what_equals_the_defaults_is_not_written() {
 #[test]
 fn a_shortcut_taken_from_another_command_stays_taken() {
     let mut file = KeymapFile::default();
-    let keys = [shortcut("Ctrl+Alt+X")];
+    let keys = [shortcut("Mod+Alt+X")];
     file.set_shortcuts(ITALIC, &[]).unwrap();
     file.set_shortcuts(BOLD, &keys).unwrap();
     file.set_shortcuts(ITALIC, &keys).unwrap();
     let (keymap, mistakes) = file.keymap(&[]);
     assert_eq!(mistakes, []);
-    assert_eq!(shortcuts(&keymap, ITALIC), ["Ctrl+Alt+X"]);
+    assert_eq!(shortcuts(&keymap, ITALIC), [here("Mod+Alt+X")]);
     assert_eq!(shortcuts(&keymap, BOLD), [""; 0]);
 
-    file.set_shortcuts(ITALIC, &[shortcut("Ctrl+B")]).unwrap();
+    file.set_shortcuts(ITALIC, &[shortcut("Mod+B")]).unwrap();
     file.reset_shortcuts(BOLD).unwrap();
     let (keymap, _) = file.keymap(&[]);
-    assert_eq!(shortcuts(&keymap, BOLD), ["Ctrl+B"]);
+    assert_eq!(shortcuts(&keymap, BOLD), [here("Mod+B")]);
     assert_eq!(shortcuts(&keymap, ITALIC), [""; 0]);
 }
 
@@ -306,7 +313,7 @@ fn the_file_of_defaults_names_every_command_and_changes_nothing() {
         COMMANDS.len()
     );
     assert_eq!(content["commands"][BOLD], "Bold");
-    assert_eq!(content["shortcuts"][BOLD], json!(["Ctrl+B"]));
+    assert_eq!(content["shortcuts"][BOLD], json!([here("Mod+B")]));
     assert_eq!(content["leaderKeys"]["fb"], BOLD);
     let (keymap, mistakes) = KeymapFile::read(&text).unwrap().keymap(&[]);
     assert_eq!((keymap, mistakes), (Keymap::default(), vec![]));
@@ -349,7 +356,7 @@ proptest! {
             let lines = text.lines().count();
             let (_, mistakes) = file.keymap(&[]);
             prop_assert!(mistakes.iter().all(|mistake| (1..=lines).contains(&mistake.line)));
-            let _ = file.set_shortcuts(BOLD, &[shortcut("Ctrl+B")]);
+            let _ = file.set_shortcuts(BOLD, &[shortcut("Mod+B")]);
             let _ = file.bind_leader("x", BOLD);
             prop_assert!(KeymapFile::read(&file.write()).is_ok());
         }

@@ -45,5 +45,5 @@ pub use preferences::{
 };
 pub use project_path::ProjectPath;
 pub use project_place::ProjectPlace;
-pub use sample_project::{SampleError, SampleProject, write_sample_project};
+pub use sample_project::{SampleError, SampleProject, Spelling, write_sample_project};
 pub use sanat_pdf::{Cancel, Date, Progress};

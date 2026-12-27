@@ -35,7 +35,7 @@ pub use menus::{
 };
 pub use press::{KeyPress, Typed};
 pub use shortcut::{MAX_STROKES, Modifiers, NotAKey, Shortcut, Stroke};
-pub use system::System;
+pub use system::{System, advice_for, key_for};
 pub use toolbar::{
     COMFORTABLE_PICKER, ColorTool, Contents, FIXED_TOOLS, Face, LEFT_TOOLS, NARROWEST_PICKER,
     RIGHT_TOOLS, TOOL_GROUPS, Tool, ToolButton, ToolGroup, ToolbarRoom, ToolbarRows,

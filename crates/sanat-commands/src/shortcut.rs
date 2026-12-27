@@ -6,14 +6,19 @@ use std::str::FromStr;
 pub const MAX_STROKES: usize = 4;
 
 const KEYPAD: &str = "num";
-const COMMAND_KEY: &str = match System::CURRENT {
-    System::Mac => "Cmd",
-    System::Other => "Meta",
-};
-const ALT_KEY: &str = match System::CURRENT {
-    System::Mac => "Option",
-    System::Other => "Alt",
-};
+const fn command_key(system: System) -> &'static str {
+    match system {
+        System::Mac => "Cmd",
+        System::Other => "Meta",
+    }
+}
+
+const fn alt_key(system: System) -> &'static str {
+    match system {
+        System::Mac => "Option",
+        System::Other => "Alt",
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Modifiers {
@@ -174,34 +179,39 @@ fn read_stroke(text: &str, system: System) -> Option<Stroke> {
 
 impl fmt::Display for Stroke {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.written_on(System::CURRENT))
+    }
+}
+
+impl Stroke {
+    pub fn written_on(&self, system: System) -> String {
         let Modifiers {
             control,
             alt,
             shift,
             command,
         } = self.modifiers;
-        for (held, name) in [
-            (command, COMMAND_KEY),
+        let held = [
+            (command, command_key(system)),
             (control, "Ctrl"),
-            (alt, ALT_KEY),
+            (alt, alt_key(system)),
             (shift, "Shift"),
-        ] {
-            if held {
-                write!(formatter, "{name}+")?;
-            }
-        }
-        write!(formatter, "{}", self.key)
+        ];
+        let held = held.into_iter().filter(|(is_held, _)| *is_held);
+        let held: String = held.map(|(_, name)| format!("{name}+")).collect();
+        format!("{held}{}", self.key)
     }
 }
 
 impl fmt::Display for Shortcut {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        for (index, stroke) in self.0.iter().enumerate() {
-            if index > 0 {
-                formatter.write_str(" ")?;
-            }
-            write!(formatter, "{stroke}")?;
-        }
-        Ok(())
+        formatter.write_str(&self.written_on(System::CURRENT))
+    }
+}
+
+impl Shortcut {
+    pub fn written_on(&self, system: System) -> String {
+        let strokes = self.0.iter().map(|stroke| stroke.written_on(system));
+        strokes.collect::<Vec<_>>().join(" ")
     }
 }

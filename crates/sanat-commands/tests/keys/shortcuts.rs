@@ -1,5 +1,5 @@
 use proptest::prelude::*;
-use sanat_commands::{Key, Modifiers, Named, Shortcut, Stroke};
+use sanat_commands::{Key, Modifiers, Named, Shortcut, Stroke, System};
 
 fn stroke(text: &str) -> Stroke {
     text.parse().unwrap()
@@ -25,7 +25,9 @@ fn shortcuts_are_read_the_way_the_cpp_version_writes_them() {
 
 #[test]
 fn keys_of_a_mac_can_be_written() {
-    assert_eq!(stroke("Mod+B"), stroke("Ctrl+B"));
+    let read = |text, system| Stroke::read(text, system).unwrap();
+    assert_eq!(read("Mod+B", System::Other), stroke("Ctrl+B"));
+    assert_eq!(read("Mod+B", System::Mac), stroke("Cmd+B"));
     let command = Modifiers {
         command: true,
         ..Modifiers::NONE
@@ -33,7 +35,9 @@ fn keys_of_a_mac_can_be_written() {
     for text in ["Cmd+B", "Meta+B", "Super+B"] {
         assert_eq!(stroke(text).modifiers, command, "{text}");
     }
-    assert_eq!(stroke("Cmd+Option+B").to_string(), "Meta+Alt+B");
+    let written = |system| stroke("Cmd+Option+B").written_on(system);
+    assert_eq!(written(System::Other), "Meta+Alt+B");
+    assert_eq!(written(System::Mac), "Cmd+Option+B");
 }
 
 #[test]

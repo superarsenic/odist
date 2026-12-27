@@ -1,6 +1,6 @@
 use crate::folder::Folder;
 use sanat_commands::{
-    COMMANDS, Command, DEFAULT_LEADER, Leader, best_matches, default_shortcuts, spelled,
+    COMMANDS, Command, DEFAULT_LEADER, Leader, System, advice_for, best_matches, key_for, spelled,
 };
 use sanat_core::style::Styles;
 use sanat_core::{Document, MarkRun, Node, StyleRef, StyleSheet, Text};
@@ -8,7 +8,7 @@ use sanat_interchange::{Assets, assets_used_by, to_json};
 use sanat_search::{Options, Pattern};
 use sanat_store::{DocumentStore, PROJECT_FILE_NAME, ProjectFile, Settings, SettingsKind};
 use sanat_workspace::{
-    ProjectPath, ProjectPlace, SampleProject, chapters_in, decoded, write_sample_project,
+    ProjectPath, ProjectPlace, SampleProject, Spelling, chapters_in, decoded, write_sample_project,
 };
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
@@ -184,9 +184,22 @@ fn settings_of(project: &Path) -> Settings {
         .settings()
 }
 
+const AS_WRITTEN: Spelling = Spelling {
+    key: str::to_owned,
+    advice: str::to_owned,
+};
+const FOR_A_MAC: Spelling = Spelling {
+    key: |key| key_for(System::Mac, key),
+    advice: |text| advice_for(System::Mac, text),
+};
+
 fn sample() -> Sample {
+    spelled_sample(AS_WRITTEN)
+}
+
+fn spelled_sample(spelling: Spelling) -> Sample {
     let folder = Folder::new();
-    let project = write_sample_project(folder.path()).unwrap();
+    let project = write_sample_project(folder.path(), spelling).unwrap();
     let read = |chapter: &ProjectPath| {
         let store = DocumentStore::open(&chapter.inside(&project.folder)).unwrap();
         let document = store.document().clone();
@@ -252,8 +265,8 @@ fn every_copy_is_a_project_of_its_own() {
     let projects = Folder::new();
     let folder = projects.path().join("projects");
     fs::create_dir_all(folder.join("sample project 2")).unwrap();
-    let first = write_sample_project(&folder).unwrap();
-    let second = write_sample_project(&folder).unwrap();
+    let first = write_sample_project(&folder, AS_WRITTEN).unwrap();
+    let second = write_sample_project(&folder, AS_WRITTEN).unwrap();
     assert_eq!(first.folder, folder.join("Sample project"));
     let is_case_sensitive = !folder.join("SAMPLE PROJECT").exists();
     let number = if is_case_sensitive { 2 } else { 3 };
@@ -284,7 +297,7 @@ fn every_copy_is_a_project_of_its_own() {
 fn a_sample_that_cannot_be_written_leaves_nothing() {
     let folder = Folder::new();
     folder.write("file");
-    assert!(write_sample_project(&folder.path().join("file")).is_err());
+    assert!(write_sample_project(&folder.path().join("file"), AS_WRITTEN).is_err());
     assert_eq!(names_in(folder.path()), ["file"]);
 }
 
@@ -358,11 +371,12 @@ fn every_key_in_the_text_still_does_what_the_text_says() {
     let leader = Leader::standard();
     for (key, command) in KEYS {
         assert!(Command::find(command).is_some(), "{command}");
-        let shortcuts = default_shortcuts(command);
+        let command = Command::find(command).unwrap();
+        let shortcuts = command.default_shortcuts_on(System::Other);
         let has_key = shortcuts
             .iter()
-            .any(|shortcut| shortcut.to_string() == *key);
-        assert!(has_key, "{key} is not a key of {command}");
+            .any(|shortcut| shortcut.written_on(System::Other) == *key);
+        assert!(has_key, "{key} is not a key of {}", command.id);
     }
     for (keys, command) in LEADER_KEYS {
         assert_eq!(leader.keys_of(command).as_deref(), Some(*keys));
@@ -372,6 +386,26 @@ fn every_key_in_the_text_still_does_what_the_text_says() {
     known.extend(KEYS_WITHOUT_A_COMMAND.map(str::to_owned));
     known.insert(spelled(&DEFAULT_LEADER.to_string()));
     assert_eq!(sample().written_in("Key"), known);
+}
+
+#[test]
+fn a_mac_gets_its_own_keys_and_nothing_else_changes() {
+    let (written, on_mac) = (sample(), spelled_sample(FOR_A_MAC));
+    let keys = written.written_in("Key").into_iter();
+    let keys: BTreeSet<String> = keys.map(|key| key_for(System::Mac, &key)).collect();
+    assert_eq!(on_mac.written_in("Key"), keys);
+    assert!(keys.contains("Cmd+Option+0") && !keys.contains("Alt+0"));
+    assert_eq!(on_mac.written_in("Command"), written.written_in("Command"));
+    let text = |sample: &Sample| -> String {
+        let paragraphs = sample.paragraphs().filter_map(Node::text);
+        paragraphs
+            .map(|text| text.as_str().to_owned() + "\n")
+            .collect()
+    };
+    let (written, on_mac) = (text(&written), text(&on_mac));
+    assert_eq!(written.lines().count(), on_mac.lines().count());
+    assert!(written.contains("Hold Ctrl and click"));
+    assert!(on_mac.contains("Hold Cmd and click") && !on_mac.contains("Hold Ctrl"));
 }
 
 #[test]

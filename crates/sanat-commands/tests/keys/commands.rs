@@ -1,4 +1,4 @@
-use sanat_commands::{COMMANDS, Command, LEADER_GROUPS, Shortcut, belongs_to_project};
+use sanat_commands::{COMMANDS, Command, LEADER_GROUPS, Shortcut, System, belongs_to_project};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -123,7 +123,9 @@ fn the_default_shortcuts_are_those_of_the_cpp_version() {
                 expected.insert(shortcut.parse().unwrap());
             }
         }
-        assert_eq!(shortcuts_of(command), expected, "{}", command.id);
+        let shortcuts = command.default_shortcuts_on(System::Other);
+        let shortcuts: BTreeSet<Shortcut> = shortcuts.into_iter().collect();
+        assert_eq!(shortcuts, expected, "{}", command.id);
     }
 }
 

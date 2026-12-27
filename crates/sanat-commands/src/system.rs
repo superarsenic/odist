@@ -1,5 +1,6 @@
 use crate::command::Command;
 use crate::keymap::Keymap;
+use crate::list::COMMANDS;
 use crate::shortcut::Shortcut;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,6 +16,8 @@ impl System {
         Self::Other
     };
 }
+
+const FOLLOWING_LINKS: [&str; 2] = ["Hold Ctrl", "Hold Cmd"];
 
 const ON_MAC: &[(&str, &[&str])] = &[
     ("app.preferences", &["Mod+,"]),
@@ -86,6 +89,31 @@ const ON_MAC: &[(&str, &[&str])] = &[
     ("editor.delete.word.forward", &["Alt+Del"]),
 ];
 
+pub fn key_for(system: System, written: &str) -> String {
+    let same = || written.to_owned();
+    let Ok(shortcut) = Shortcut::read(written, System::Other) else {
+        return same();
+    };
+    let user = COMMANDS.iter().find(|command| {
+        let shortcuts = command.default_shortcuts_on(System::Other);
+        shortcuts.contains(&shortcut)
+    });
+    let here = user.map(|command| command.default_shortcuts_on(system));
+    let here = here.as_ref().and_then(|shortcuts| shortcuts.first());
+    match system {
+        System::Mac => here.map_or_else(same, |shortcut| shortcut.written_on(system)),
+        System::Other => same(),
+    }
+}
+
+pub fn advice_for(system: System, text: &str) -> String {
+    let [elsewhere, on_mac] = FOLLOWING_LINKS;
+    match system {
+        System::Mac => text.replace(elsewhere, on_mac),
+        System::Other => text.to_owned(),
+    }
+}
+
 impl Command {
     pub fn keys(&self) -> &'static [&'static str] {
         self.keys_on(System::CURRENT)
@@ -116,7 +144,6 @@ impl Keymap {
 mod tests {
     use super::*;
     use crate::key::{Key, Named};
-    use crate::list::COMMANDS;
     use crate::local::{LOCAL_COMMANDS, Place};
     use crate::shortcut::{Modifiers, Stroke};
     use std::collections::HashMap;
@@ -209,6 +236,22 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_key_written_for_other_systems_becomes_the_one_of_a_mac() {
+        for (written, on_mac) in [
+            ("Ctrl+B", "Cmd+B"),
+            ("Alt+0", "Cmd+Option+0"),
+            ("Ctrl+H", "Ctrl+H"),
+            ("Shift+F3", "Cmd+Shift+G"),
+            ("Alt+Enter", "Option+Enter"),
+            ("Tab", "Tab"),
+            ("Space f b", "Space f b"),
+        ] {
+            assert_eq!(key_for(System::Mac, written), on_mac);
+            assert_eq!(key_for(System::Other, written), written);
         }
     }
 

@@ -15,6 +15,7 @@ use gpui::{
     App, AppContext, AsyncWindowContext, Context, Entity, EventEmitter, Focusable, SharedString,
     Subscription, Task, WeakEntity, Window,
 };
+use sanat_commands::{System, advice_for, key_for};
 use sanat_core::style::Styles;
 use sanat_core::{EventRef, Id, PageSetup, ResolvedStyles};
 use sanat_store::{
@@ -25,12 +26,16 @@ use sanat_store::{
 };
 use sanat_text::{Fonts, Typesetter};
 use sanat_workspace::{
-    ComputerSettings, Panes, ProjectPath, Switch, chapters_in, write_sample_project,
+    ComputerSettings, Panes, ProjectPath, Spelling, Switch, chapters_in, write_sample_project,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+const SPELLING: Spelling = Spelling {
+    key: |key| key_for(System::CURRENT, key),
+    advice: |text| advice_for(System::CURRENT, text),
+};
 const NEW_CHAPTER: &str = "Untitled";
 const PROJECTS_FOLDER: &str = "Sanat";
 const NAME_RULE: &str =
@@ -1281,7 +1286,7 @@ impl Project {
 
     pub fn open_sample(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let projects = self.projects_folder();
-        let writing = cx.background_spawn(async move { write_sample_project(&projects) });
+        let writing = cx.background_spawn(async move { write_sample_project(&projects, SPELLING) });
         cx.spawn_in(window, async move |project, cx| {
             let written = writing.await;
             let _ = project.update_in(cx, |project, window, cx| match written {

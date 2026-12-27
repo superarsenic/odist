@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use sanat_commands::{
     CannotAssign, Focus, Key, KeyInput, KeyPress, Keymap, Modifiers, Named, Outcome, Shortcut,
-    Stroke, Typed,
+    Stroke, System, Typed,
 };
 
 const FIND: &str = "editor.find";
@@ -26,7 +26,7 @@ fn run(commands: &[&str]) -> Outcome {
 }
 
 fn keymap_with(command: &str, shortcuts: &[&str]) -> Keymap {
-    let mut keymap = Keymap::default();
+    let mut keymap = Keymap::of_system(System::Other);
     keymap.assign(
         command,
         shortcuts.iter().map(|text| shortcut(text)).collect(),
@@ -36,7 +36,7 @@ fn keymap_with(command: &str, shortcuts: &[&str]) -> Keymap {
 
 #[test]
 fn a_shortcut_runs_its_command_and_other_keys_are_left_alone() {
-    let keymap = Keymap::default();
+    let keymap = Keymap::of_system(System::Other);
     assert_eq!(
         pressed(&keymap, &press("Ctrl+B")),
         run(&["editor.format.bold"])
@@ -51,7 +51,7 @@ fn a_shortcut_runs_its_command_and_other_keys_are_left_alone() {
 
 #[test]
 fn a_shared_shortcut_names_the_more_specific_command_first() {
-    let keymap = Keymap::default();
+    let keymap = Keymap::of_system(System::Other);
     assert_eq!(
         pressed(&keymap, &press("Alt+Shift+Up")),
         run(&["editor.table.moveRowUp", "editor.section.moveUp"])
@@ -71,7 +71,7 @@ fn rebinding_a_shortcut_moves_it_from_its_previous_command() {
 
 #[test]
 fn list_shortcuts_follow_the_number_row_on_every_keyboard_layout() {
-    let keymap = Keymap::default();
+    let keymap = Keymap::of_system(System::Other);
     let finnish = press("Ctrl+Shift+/").at_us_key('7');
     let french = press("Ctrl+Shift+7").at_us_key('7');
     let american = press("Ctrl+Shift+&").at_us_key('7');
@@ -82,7 +82,7 @@ fn list_shortcuts_follow_the_number_row_on_every_keyboard_layout() {
 
 #[test]
 fn digits_work_where_the_number_row_types_letters() {
-    let keymap = Keymap::default();
+    let keymap = Keymap::of_system(System::Other);
     let french = press("Alt+é").typing('é').at_us_key('2');
     let french_quote = press("Alt+\"").typing('"').at_us_key('3');
     assert_eq!(
@@ -99,7 +99,7 @@ fn digits_work_where_the_number_row_types_letters() {
 
 #[test]
 fn a_key_named_by_its_character_comes_before_its_place() {
-    let keymap = Keymap::default();
+    let keymap = Keymap::of_system(System::Other);
     let french_minus = press("Ctrl+-").at_us_key('6');
     assert_eq!(pressed(&keymap, &french_minus), run(&["view.zoomOut"]));
     let german_z = press("Ctrl+z").at_us_key('y');
@@ -110,7 +110,7 @@ fn a_key_named_by_its_character_comes_before_its_place() {
 
 #[test]
 fn letters_are_found_by_place_on_layouts_without_latin_letters() {
-    let keymap = Keymap::default();
+    let keymap = Keymap::of_system(System::Other);
     for (key, us_key, command) in [
         ("Ctrl+и", 'b', "editor.format.bold"),
         ("Ctrl+β", 'b', "editor.format.bold"),
@@ -136,7 +136,7 @@ fn letters_are_found_by_place_on_layouts_without_latin_letters() {
 
 #[test]
 fn shifted_symbols_match_with_and_without_shift() {
-    let keymap = Keymap::default();
+    let keymap = Keymap::of_system(System::Other);
     let larger = run(&["editor.format.larger"]);
     assert_eq!(
         pressed(&keymap, &press("Ctrl+Shift+>").at_us_key('.')),
@@ -162,7 +162,7 @@ fn shifted_symbols_match_with_and_without_shift() {
 
 #[test]
 fn alt_graph_types_and_ctrl_with_alt_runs() {
-    let keymap = Keymap::default();
+    let keymap = Keymap::of_system(System::Other);
     let micro = press("Ctrl+Alt+M").typing('µ');
     assert_eq!(pressed(&keymap, &micro), run(&["editor.paragraph.outdent"]));
     let with_alt_graph = KeyPress {
@@ -182,7 +182,7 @@ fn alt_graph_types_and_ctrl_with_alt_runs() {
 
 #[test]
 fn dead_keys_go_on_to_the_input_method() {
-    let keymap = Keymap::default();
+    let keymap = Keymap::of_system(System::Other);
     let dead = KeyPress {
         typed: Typed::Dead('´'),
         ..press("´").at_us_key('=')
@@ -200,7 +200,11 @@ fn several_keys_in_a_row_wait_for_the_next() {
     };
     assert_eq!(
         feed("Ctrl+Alt+X"),
-        (Outcome::Waiting, true, "Ctrl+Alt+X".into())
+        (
+            Outcome::Waiting,
+            true,
+            press("Ctrl+Alt+X").strokes()[0].to_string()
+        )
     );
     assert_eq!(feed("Ctrl+S"), (run(&[FIND]), false, String::new()));
     feed("Ctrl+Alt+X");
@@ -209,13 +213,13 @@ fn several_keys_in_a_row_wait_for_the_next() {
     assert_eq!(feed("Esc"), (Outcome::Taken, false, String::new()));
     assert_eq!(feed("Ctrl+S").0, run(&["document.checkpoint"]));
     feed("Ctrl+Alt+X");
-    assert_eq!(feed("Ctrl+T").2, "Ctrl+Alt+X Ctrl+T");
+    assert_eq!(feed("Ctrl+T").2, shortcut("Ctrl+Alt+X Ctrl+T").to_string());
     assert_eq!(feed("Ctrl+U").0, run(&[FIND]));
 }
 
 #[test]
 fn a_shortcut_that_begins_another_runs_when_time_is_up_or_another_key_follows() {
-    let mut keymap = Keymap::default();
+    let mut keymap = Keymap::of_system(System::Other);
     keymap.assign(FIND, vec![shortcut("Ctrl+K Ctrl+S")]);
     let mut input = KeyInput::default();
     let mut feed = |text: &str| input.press(&keymap, Focus::Document, &press(text), None);
@@ -246,7 +250,7 @@ fn hints_name_the_keys_that_can_follow() {
 
 #[test]
 fn vim_comes_before_shortcuts_and_only_in_the_document() {
-    let keymap = Keymap::default();
+    let keymap = Keymap::of_system(System::Other);
     let find = press("Ctrl+F");
     let ask = |focus, takes: bool| {
         let mut asked = 0;
@@ -280,7 +284,7 @@ fn a_begun_shortcut_is_finished_before_vim_is_asked() {
 
 #[test]
 fn the_find_bar_runs_only_commands_for_finding() {
-    let keymap = Keymap::default();
+    let keymap = Keymap::of_system(System::Other);
     let outcome =
         |text: &str| KeyInput::default().press(&keymap, Focus::FindBar, &press(text), None);
     assert_eq!(outcome("F3"), run(&["editor.findNext"]));
@@ -303,7 +307,7 @@ fn a_dialog_forgets_a_begun_shortcut() {
 
 #[test]
 fn a_new_shortcut_needs_a_modifier_and_a_free_key() {
-    let keymap = Keymap::default();
+    let keymap = Keymap::of_system(System::Other);
     let assign = |text: &str| keymap.stroke_for(FIND, &press(text));
     assert_eq!(
         assign("Ctrl+Alt+Shift+F"),
@@ -320,7 +324,7 @@ fn a_new_shortcut_needs_a_modifier_and_a_free_key() {
 
 #[test]
 fn keys_are_shown_with_the_leader_only_in_vim_mode() {
-    let mut keymap = Keymap::default();
+    let mut keymap = Keymap::of_system(System::Other);
     let rename = "workspace.renameChapter";
     assert_eq!(keymap.keys_of(rename, false), "F2");
     assert_eq!(keymap.keys_of(rename, true), "F2 · Space c r");
@@ -354,9 +358,9 @@ proptest! {
 fn a_text_field_keeps_its_editing_keys_and_leaves_the_other_shortcuts() {
     let keymap = Keymap::default();
     let outcome = |focus, text: &str| KeyInput::default().press(&keymap, focus, &press(text), None);
-    for keys in ["Ctrl+A", "Ctrl+C", "Ctrl+X", "Ctrl+V", "Ctrl+Z", "Ctrl+Y"] {
+    for keys in ["Mod+A", "Mod+C", "Mod+X", "Mod+V", "Mod+Z", "Mod+Y"] {
         assert_eq!(outcome(Focus::TextField, keys), Outcome::Unused, "{keys}");
         assert_ne!(outcome(Focus::Panel, keys), Outcome::Unused, "{keys}");
     }
-    assert_eq!(outcome(Focus::TextField, "Ctrl+F"), run(&[FIND]));
+    assert_eq!(outcome(Focus::TextField, "Mod+F"), run(&[FIND]));
 }

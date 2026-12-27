@@ -4,13 +4,14 @@ use sanat_interchange::{Asset, Import, ImportError, from_json};
 use sanat_store::{
     DOCUMENT_EXTENSION, DocumentStore, PROJECT_FILE_NAME, ProjectFile, SettingsKind, StoreError,
 };
-use serde_json::Value;
+use serde_json::{Map, Value};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use thiserror::Error;
 
+const KEY_STYLE: &str = "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863";
 const NAME: &str = "Sample project";
 const LANGUAGE: &str = "language";
 const SAMPLE_LANGUAGE: &str = "en";
@@ -47,6 +48,12 @@ const CHAPTERS: &[Chapter] = chapters! {
     "8 Import and export", "3d66b2f4-bb71-5de8-9111-27a5f5a0f20b", "chapter8.json";
 };
 
+#[derive(Clone, Copy)]
+pub struct Spelling {
+    pub key: fn(&str) -> String,
+    pub advice: fn(&str) -> String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SampleProject {
     pub folder: PathBuf,
@@ -57,6 +64,8 @@ pub struct SampleProject {
 pub enum SampleError {
     #[error("the sample project in this program is damaged: {0}")]
     Damaged(#[from] ImportError),
+    #[error("a chapter of the sample project in this program is damaged: {0}")]
+    DamagedChapter(serde_json::Error),
     #[error("the styles of the sample project in this program are damaged: {0}")]
     DamagedStyles(#[from] serde_json::Error),
     #[error("the sample project cannot be saved: {0}")]
@@ -73,7 +82,10 @@ impl Drop for Unfinished {
     }
 }
 
-pub fn write_sample_project(projects: &Path) -> Result<SampleProject, SampleError> {
+pub fn write_sample_project(
+    projects: &Path,
+    spelling: Spelling,
+) -> Result<SampleProject, SampleError> {
     let failed = |error| SampleError::Folder {
         folder: projects.to_owned(),
         error,
@@ -82,13 +94,13 @@ pub fn write_sample_project(projects: &Path) -> Result<SampleProject, SampleErro
     let hidden = projects.join(format!(".sanat-sample-{}", Id::generate()));
     fs::create_dir(&hidden).map_err(failed)?;
     let unfinished = Unfinished(hidden);
-    let chapters = write_chapters(&unfinished.0)?;
+    let chapters = write_chapters(&unfinished.0, spelling)?;
     write_settings(&unfinished.0)?;
     let folder = move_to_free_name(&unfinished.0, projects).map_err(failed)?;
     Ok(SampleProject { folder, chapters })
 }
 
-fn write_chapters(folder: &Path) -> Result<Vec<ProjectPath>, SampleError> {
+fn write_chapters(folder: &Path, spelling: Spelling) -> Result<Vec<ProjectPath>, SampleError> {
     let ids: Vec<Id> = CHAPTERS.iter().map(|_| Id::generate()).collect();
     let mut written = Vec::new();
     for (chapter, id) in CHAPTERS.iter().zip(&ids) {
@@ -96,6 +108,7 @@ fn write_chapters(folder: &Path) -> Result<Vec<ProjectPath>, SampleError> {
         for (target, new) in CHAPTERS.iter().zip(&ids) {
             content = content.replace(target.id, &new.to_string());
         }
+        let content = spelled(&content, spelling).map_err(SampleError::DamagedChapter)?;
         let Import {
             document, assets, ..
         } = from_json(content.as_bytes())?;
@@ -105,6 +118,48 @@ fn write_chapters(folder: &Path) -> Result<Vec<ProjectPath>, SampleError> {
         written.extend(ProjectPath::new(&file));
     }
     Ok(written)
+}
+
+fn spelled(content: &str, spelling: Spelling) -> Result<String, serde_json::Error> {
+    let mut content: Value = serde_json::from_str(content)?;
+    spell(&mut content, spelling);
+    serde_json::to_string(&content)
+}
+
+fn spell(value: &mut Value, spelling: Spelling) {
+    match value {
+        Value::Array(values) => values.iter_mut().for_each(|value| spell(value, spelling)),
+        Value::Object(fields) => {
+            if let Some((text, runs)) = spelled_text(fields, spelling) {
+                fields.insert("text".to_owned(), text.into());
+                fields.insert("runs".to_owned(), runs);
+            }
+            let values = fields.values_mut();
+            values.for_each(|value| spell(value, spelling));
+        }
+        _ => {}
+    }
+}
+
+fn spelled_text(fields: &Map<String, Value>, spelling: Spelling) -> Option<(String, Value)> {
+    let mut letters = fields.get("text")?.as_str()?.chars();
+    let mut runs = fields.get("runs")?.as_array()?.clone();
+    let mut text = String::new();
+    for run in &mut runs {
+        let run = run.as_object_mut()?;
+        let length = usize::try_from(run.get("length")?.as_u64()?).ok()?;
+        let before: String = letters.by_ref().take(length).collect();
+        let is_key = run.get("style").and_then(Value::as_str) == Some(KEY_STYLE);
+        let after = if is_key {
+            (spelling.key)(&before)
+        } else {
+            (spelling.advice)(&before)
+        };
+        run.insert("length".to_owned(), after.chars().count().into());
+        text += &after;
+    }
+    text.extend(letters);
+    Some((text, runs.into()))
 }
 
 fn write_settings(folder: &Path) -> Result<(), SampleError> {

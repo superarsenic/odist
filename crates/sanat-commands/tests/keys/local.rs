@@ -1,5 +1,5 @@
 use sanat_commands::{
-    COMMANDS, KeyPress, LOCAL_COMMANDS, LocalCommand, Place, Shortcut, Stroke, Typed,
+    COMMANDS, KeyPress, LOCAL_COMMANDS, LocalCommand, Place, Shortcut, Stroke, System, Typed,
 };
 use std::collections::BTreeSet;
 
@@ -75,6 +75,10 @@ fn the_keys_of_the_text_never_hide_or_repeat_a_shortcut() {
 #[test]
 fn a_key_runs_the_command_of_the_place_that_has_the_focus() {
     let erase = press("Backspace");
+    let word_left = match System::CURRENT {
+        System::Mac => "Option+Shift+Left",
+        System::Other => "Ctrl+Shift+Left",
+    };
     assert_eq!(pressed(Place::Text, &erase), Some("editor.delete.backward"));
     assert_eq!(
         pressed(Place::BorderEdges, &erase),
@@ -82,7 +86,7 @@ fn a_key_runs_the_command_of_the_place_that_has_the_focus() {
     );
     assert_eq!(pressed(Place::BorderLine, &erase), None);
     assert_eq!(
-        pressed(Place::Text, &press("Ctrl+Shift+Left")),
+        pressed(Place::Text, &press(word_left)),
         Some("editor.select.word.left")
     );
     assert_eq!(pressed(Place::Text, &press("a").typing('a')), None);
