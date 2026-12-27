@@ -62,7 +62,7 @@ An older Rust that is installed without rustup ignores `rust-toolchain.toml`. If
 3. Get the code and start the program. `rustup` installs the Rust version named in `rust-toolchain.toml`.
 
    ```bash
-   git clone https://github.com/superarsenic/sanat.git
+   git clone https://github.com/superarsenic/odist.git
    cd odist
    rustup toolchain install
    cargo run --release --locked --package odist-app
