@@ -8,6 +8,7 @@ use sanat_update::{
 };
 use sha2::{Digest, Sha256};
 use std::fs;
+use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -149,7 +150,11 @@ fn a_download_is_kept_only_when_it_is_the_released_program() {
     let folder = Folder::new();
     let target = folder.0.join("download");
     let mut seen = 0;
-    receive(PROGRAM, &program_file(), &target, |size| seen = size).unwrap();
+    receive(PROGRAM, &program_file(), &target, |size| {
+        seen = size;
+        ControlFlow::Continue(())
+    })
+    .unwrap();
     assert_eq!((fs::read(&target).unwrap(), seen), (PROGRAM.to_vec(), 15));
     for wrong in [
         &b"the bad program"[..],
@@ -157,7 +162,9 @@ fn a_download_is_kept_only_when_it_is_the_released_program() {
         b"the new program and more",
         b"",
     ] {
-        let received = receive(wrong, &program_file(), &target, |_| {});
+        let received = receive(wrong, &program_file(), &target, |_| {
+            ControlFlow::Continue(())
+        });
         assert!(matches!(received, Err(UpdateError::Changed)));
         assert!(folder.names().is_empty());
     }

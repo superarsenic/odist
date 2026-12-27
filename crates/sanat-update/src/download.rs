@@ -3,6 +3,7 @@ use crate::release::ReleaseFile;
 use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
+use std::ops::ControlFlow;
 use std::path::Path;
 
 const PIECE: usize = 64 * 1024;
@@ -11,7 +12,7 @@ pub fn receive(
     mut from: impl Read,
     file: &ReleaseFile,
     to: &Path,
-    mut progress: impl FnMut(u64),
+    mut progress: impl FnMut(u64) -> ControlFlow<()>,
 ) -> Result<(), UpdateError> {
     let received = write_checked(&mut from, file, to, &mut progress);
     if received.is_err() {
@@ -24,7 +25,7 @@ fn write_checked(
     from: &mut impl Read,
     file: &ReleaseFile,
     to: &Path,
-    progress: &mut impl FnMut(u64),
+    progress: &mut impl FnMut(u64) -> ControlFlow<()>,
 ) -> Result<(), UpdateError> {
     let mut target = File::create(to)?;
     let mut hash = Sha256::new();
@@ -35,7 +36,7 @@ fn write_checked(
             Ok(0) => break,
             Ok(length) => length,
             Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(error.into()),
+            Err(error) => return Err(UpdateError::Download(error)),
         };
         size += length as u64;
         if size > file.size {
@@ -43,7 +44,9 @@ fn write_checked(
         }
         hash.update(&piece[..length]);
         target.write_all(&piece[..length])?;
-        progress(size);
+        if progress(size).is_break() {
+            return Err(UpdateError::Stopped);
+        }
     }
     let is_released = size == file.size && hash.finalize()[..] == file.hash;
     if !is_released {
