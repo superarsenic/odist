@@ -1026,6 +1026,13 @@ impl MainWindow {
             WindowCommand::ShowAbout => self.show_about(window, cx),
             WindowCommand::CheckForUpdates => self.check_for_updates(window, cx),
             WindowCommand::Export(scope) => self.show_export(scope, window, cx),
+            WindowCommand::DuplicateChapter => {
+                if let Some(path) = self.chapter_meant(window, cx) {
+                    self.project.update(cx, |project, cx| {
+                        project.duplicate_chapter(path, window, cx);
+                    });
+                }
+            }
             WindowCommand::DeleteChapter => {
                 if let Some(path) = self.chapter_meant(window, cx) {
                     self.ask_to_delete(&path, window, cx);
@@ -1179,9 +1186,12 @@ impl MainWindow {
                 | WindowCommand::GoToOutline,
                 _,
             ) => !self.is_start_shown(cx),
-            (WindowCommand::RenameChapter | WindowCommand::DeleteChapter, _) => {
-                project.current().is_some() || self.side.has_target()
-            }
+            (
+                WindowCommand::RenameChapter
+                | WindowCommand::DuplicateChapter
+                | WindowCommand::DeleteChapter,
+                _,
+            ) => project.current().is_some() || self.side.has_target(),
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
             (_, Condition::HasVim) => self.offers_vim(cx),

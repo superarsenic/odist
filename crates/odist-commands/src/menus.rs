@@ -82,6 +82,7 @@ pub const MENUS: &[Menu] = &[
         &[
             entry("workspace.newChapter"),
             entry("workspace.renameChapter"),
+            entry("workspace.duplicateChapter"),
             entry("workspace.chapterDetails"),
             entry("workspace.deleteChapter"),
             entry("workspace.closeChapter"),
@@ -564,6 +565,7 @@ pub const CHAPTER_MENU: Menu = menu(
     "",
     &[
         entry("workspace.renameChapter"),
+        entry("workspace.duplicateChapter"),
         entry("workspace.deleteChapter"),
     ],
 );

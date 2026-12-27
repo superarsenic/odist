@@ -342,6 +342,7 @@ pub const COMMANDS: &[Command] = commands! {
     Chapters {
         "workspace.newChapter", "New chapter", Always, ["Mod+N"], "cn";
         "workspace.renameChapter", "Rename chapter…", HasChapter, ["F2"], "cr";
+        "workspace.duplicateChapter", "Duplicate chapter", HasChapter, [], "cu";
         "workspace.chapterDetails", "Chapter details…", HasChapter, ["Mod+Alt+I"], "ca";
         "workspace.closeChapter", "Close chapter", HasChapter, ["Mod+W"], "cc";
         "workspace.deleteChapter", "Delete chapter…", HasChapter, ["Mod+Shift+Del"], "cd";

@@ -17,6 +17,14 @@ pub struct Document {
     pub(crate) tables: Arc<KnownTables>,
 }
 
+fn has_link_to(text: &Text, document: &str) -> bool {
+    let mut links = text
+        .runs()
+        .iter()
+        .filter_map(|run| run.marks.link.as_deref());
+    links.any(|link| link.contains(document))
+}
+
 #[derive(Clone, Debug)]
 pub struct DocumentParts {
     pub id: Id,
@@ -116,6 +124,30 @@ impl Document {
     pub(crate) fn drop_node(&mut self, id: Id) {
         self.nodes.remove_mut(&id);
         self.noted.remove_mut(&id);
+    }
+
+    #[must_use]
+    pub fn duplicate(&self) -> Self {
+        let id = Id::generate();
+        let (former, own) = (self.id.to_string(), id.to_string());
+        let mut copy = self.with_id(id);
+        for node in self.nodes.values() {
+            let Some(text) = node.text().filter(|text| has_link_to(text, &former)) else {
+                continue;
+            };
+            let runs = text.runs().iter().map(|run| {
+                let mut run = run.clone();
+                let link = run.marks.link.as_deref();
+                run.marks.link = link.map(|link| link.replace(&former, &own).into());
+                run
+            });
+            if let Some(text) = Text::from_runs(text.as_str(), runs.collect()) {
+                let content = Content::Text(text);
+                let node = Node::clone(node);
+                copy.put_node(Arc::new(Node { content, ..node }));
+            }
+        }
+        copy
     }
 
     pub fn with_id(&self, id: Id) -> Self {

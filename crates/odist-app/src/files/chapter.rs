@@ -12,7 +12,7 @@ use odist_core::{Document, EventRef, Id, LogEntry, PageSetup, ResolvedStyles};
 use odist_interchange::{Asset, Assets, assets_used_by};
 use odist_layout::PictureState;
 use odist_store::{
-    AssetResult, Closed, CopyResult, DocumentStore, SaveStatus, StoreError, Unsaved,
+    AssetResult, Closed, CopyAs, CopyResult, DocumentStore, SaveStatus, StoreError, Unsaved,
 };
 use odist_text::{Fonts, Typesetter};
 use odist_workspace::{PaneId, decoded};
@@ -574,18 +574,23 @@ impl Chapter {
         })
     }
 
-    pub fn copy_to(&mut self, path: PathBuf, cx: &mut Context<Self>) -> Task<CopyResult> {
+    pub fn copy_to(
+        &mut self,
+        path: PathBuf,
+        copy_as: CopyAs,
+        cx: &mut Context<Self>,
+    ) -> Task<CopyResult> {
         self.in_every_view(cx, EditorView::finish_composing);
         self.hand_over(cx);
         if let Some(saver) = &self.saver {
             let (sender, mut answer) = mailbox();
-            saver.request_copy(path, Box::new(move |copied| sender.send(copied)));
+            saver.request_copy(path, copy_as, Box::new(move |copied| sender.send(copied)));
             return cx.spawn(async move |_, _| {
                 let stopped = || StoreError::Unreachable("saving has stopped".into());
                 answer.next().await.unwrap_or_else(|| Err(stopped()))
             });
         }
-        let document = self.view().read(cx).page().document().clone();
+        let document = copy_as.document(self.view().read(cx).page().document());
         cx.background_spawn(async move {
             DocumentStore::create(&path, &document, &[])?.close()?;
             let used = odist_interchange::assets_used_by(&document);
@@ -604,9 +609,9 @@ impl Chapter {
             let made = made.await.map_err(StoreError::from);
             let gone = || StoreError::Unreachable("the window is closed".into());
             let copied = match made {
-                Ok(()) => match chapter
-                    .update(cx, |chapter, cx| chapter.copy_to(chapter.path.clone(), cx))
-                {
+                Ok(()) => match chapter.update(cx, |chapter, cx| {
+                    chapter.copy_to(chapter.path.clone(), CopyAs::SameChapter, cx)
+                }) {
                     Ok(copying) => copying.await,
                     Err(_) => return Err(gone()),
                 },

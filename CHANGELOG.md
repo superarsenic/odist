@@ -6,6 +6,7 @@ What is new for people who use Odist, newest version first.
 
 **New**
 - Undo and redo still work after a chapter was closed and opened again, for its last 50 steps.
+- "Duplicate chapter" makes a full copy of a chapter beside it.
 
 **Changed**
 - Chapter files stay small: they no longer keep every change ever made, only the last ones. A file that has grown shrinks when it is next changed and closed.

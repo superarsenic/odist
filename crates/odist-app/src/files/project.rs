@@ -19,7 +19,7 @@ use odist_core::style::BlockType;
 use odist_core::style::Styles;
 use odist_core::{EventRef, Id, PageSetup, ResolvedStyles};
 use odist_store::{
-    DOCUMENT_EXTENSION, DocumentStore, ProjectStore, RecoveredFile, StoreError,
+    CopyAs, DOCUMENT_EXTENSION, DocumentStore, ProjectStore, RecoveredFile, StoreError,
     discard_working_copy, files_beside, is_document_name, move_document, recover_working_copies,
     resolved_path, set_journals_aside, without_document_ending,
 };
@@ -1034,7 +1034,10 @@ impl Project {
             let target = with_extension(target);
             let to = target.clone();
             let (copying, head) = chapter.update(cx, |chapter, cx| {
-                (chapter.copy_to(to, cx), chapter.head(cx))
+                (
+                    chapter.copy_to(to, CopyAs::SameChapter, cx),
+                    chapter.head(cx),
+                )
             });
             let copied = copying.await;
             let is_copied = copied.is_ok();
@@ -1085,6 +1088,57 @@ impl Project {
                 }
                 Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(
                     "The chapter was not created",
+                    in_plain_words(&error),
+                ))),
+            });
+        })
+        .detach();
+    }
+
+    pub fn duplicate_chapter(
+        &mut self,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(folder) = path.parent().map(Path::to_owned) else {
+            return;
+        };
+        let target = free_chapter(&folder, &format!("{} copy", name_of(&path)));
+        let to = target.clone();
+        let computer = self.computer.clone();
+        let copying = match self.chapter_at(&path, cx) {
+            Some(chapter) => chapter.update(cx, |chapter, cx| {
+                chapter.copy_to(to, CopyAs::NewChapter, cx)
+            }),
+            None => cx.background_spawn(async move {
+                let store = computer.open(&path)?.store;
+                let document = CopyAs::NewChapter.document(store.document());
+                let copied = store.save_copy(&to, &document, &[]);
+                store.close()?;
+                copied
+            }),
+        };
+        let computer = self.computer.clone();
+        cx.spawn_in(window, async move |project, cx| {
+            let copied = copying.await;
+            let path = target.clone();
+            let opened = match copied {
+                Ok(missing) => {
+                    let opening = cx.background_spawn(async move { computer.open(&path) });
+                    opening.await.map(|opened| (opened, missing))
+                }
+                Err(error) => Err(error),
+            };
+            let _ = project.update_in(cx, |project, window, cx| match opened {
+                Ok((opened, missing)) => {
+                    project.list_again(cx);
+                    project.add(target.clone(), Ok(opened), window, cx);
+                    tell_about_copy(&target, &missing, cx);
+                    cx.emit(ProjectEvent::Named(target));
+                }
+                Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(
+                    "The chapter was not duplicated",
                     in_plain_words(&error),
                 ))),
             });

@@ -266,7 +266,11 @@ fn what_belongs_to_vim_is_offered_only_while_it_is_on() {
 fn chapters_and_headings_have_their_own_small_menus() {
     assert_eq!(
         commands_in(&rows(CHAPTER_MENU.rows(|_| true))),
-        ["workspace.renameChapter", "workspace.deleteChapter"]
+        [
+            "workspace.renameChapter",
+            "workspace.duplicateChapter",
+            "workspace.deleteChapter"
+        ]
     );
     assert_eq!(
         commands_in(&rows(OUTLINE_MENU.rows(|_| true))),
@@ -379,10 +383,17 @@ fn hidden_parts_leave_no_separator_at_an_edge_or_beside_another() {
             .count();
         (rows.len(), separators)
     };
-    assert_eq!(count(&[]), (2, 0));
-    assert_eq!(count(&[Condition::OnLink]), (5, 1));
-    assert_eq!(count(&[Condition::OnLink, Condition::OnImage]), (8, 2));
-    assert_eq!(count(&[Condition::OnLink, Condition::InTable]), (2, 0));
+    let (chapter, outline) = (CHAPTER_MENU.items.len(), OUTLINE_MENU.items.len());
+    assert_eq!(count(&[]), (chapter, 0));
+    assert_eq!(count(&[Condition::OnLink]), (2 * chapter + 1, 1));
+    assert_eq!(
+        count(&[Condition::OnLink, Condition::OnImage]),
+        (2 * chapter + outline + 2, 2)
+    );
+    assert_eq!(
+        count(&[Condition::OnLink, Condition::InTable]),
+        (chapter, 0)
+    );
     assert_eq!(count(&[Condition::InTable]), (0, 0));
 }
 

@@ -2,7 +2,7 @@ use crate::folder::Folder;
 use crate::sample::{caret, commit, history_of, picture, plain, rich};
 use crate::working_copy::{Cloud, first_text, text_in};
 use odist_core::{History, edit};
-use odist_store::{Closed, DocumentStore, DocumentWriter, Pace, StoreError};
+use odist_store::{Closed, CopyAs, DocumentStore, DocumentWriter, Pace, StoreError};
 use std::fs;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -105,7 +105,9 @@ fn text_that_cannot_be_saved_is_reported_and_handed_back() {
 
     let (send, receive) = mpsc::channel();
     let copy = folder.file("rescued.odist");
-    writer.request_copy(copy.clone(), move |copied| send.send(copied).unwrap());
+    writer.request_copy(copy.clone(), CopyAs::SameChapter, move |copied| {
+        send.send(copied).unwrap()
+    });
     let missing = receive.recv_timeout(PATIENCE).unwrap().unwrap();
     assert!(missing.is_empty());
     let rescued = DocumentStore::open(&copy).unwrap();

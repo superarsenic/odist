@@ -1,7 +1,7 @@
 use crate::page::Page;
-use crate::sample::{build, paragraph};
+use crate::sample::{at, build, paragraph};
 use odist_core::edit::{self, LinkedText};
-use odist_core::{CharOffset, Document, Look, Marks, Position, Selection};
+use odist_core::{CharOffset, Document, Id, Look, Marks, Position, Selection};
 
 const MAP: &str = "https://example.org/a";
 const OTHER: &str = "https://example.org/b";
@@ -116,4 +116,35 @@ fn a_name_is_inserted_as_a_link() {
         edit::insert_linked_text(document, end, "the map", MAP, &Marks::default())
     });
     assert_eq!(linked_part(&page.document, MAP), "----the map");
+}
+
+#[test]
+fn a_duplicate_is_another_document_whose_own_links_lead_into_itself() {
+    let mut document = build(vec![paragraph("to a heading"), paragraph("elsewhere")]).unwrap();
+    let other = Id::generate();
+    let own = format!(
+        "odist:{}#{}",
+        document.id(),
+        document.block_at(1).unwrap().id
+    );
+    let foreign = format!("odist:{other}");
+    for (index, address) in [&own, &foreign].into_iter().enumerate() {
+        let selection = Selection {
+            anchor: at(&document, index, 0),
+            caret: at(&document, index, 2),
+        };
+        let linked = edit::set_link(&document, selection, Some(address));
+        document = document.apply(&linked).unwrap();
+    }
+    let copy = document.duplicate();
+    assert_ne!(copy.id(), document.id());
+    let link = |document: &Document, index: usize| {
+        let node = document.block_at(index).unwrap();
+        node.text().unwrap().runs()[0].marks.link.clone().unwrap()
+    };
+    let expected = own.replace(&document.id().to_string(), &copy.id().to_string());
+    assert_eq!(*link(&copy, 0), *expected);
+    assert_eq!(*link(&copy, 1), *foreign);
+    assert_eq!(*link(&document, 0), *own);
+    assert_eq!(copy.plain_text(), document.plain_text());
 }

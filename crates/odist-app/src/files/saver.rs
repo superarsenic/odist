@@ -1,6 +1,6 @@
 use odist_store::{
-    AssetResult, Closed, CopyResult, DocumentStore, DocumentWriter, Pace, Publication, SaveStatus,
-    StoreError, Unsaved,
+    AssetResult, Closed, CopyAs, CopyResult, DocumentStore, DocumentWriter, Pace, Publication,
+    SaveStatus, StoreError, Unsaved,
 };
 use std::path::PathBuf;
 
@@ -10,7 +10,12 @@ pub trait Saver {
     fn status(&self) -> SaveStatus;
     fn take_publications(&self) -> Vec<Publication>;
     fn request_asset(&self, id: &str, receive: Box<dyn FnOnce(AssetResult) + Send>);
-    fn request_copy(&self, path: PathBuf, receive: Box<dyn FnOnce(CopyResult) + Send>);
+    fn request_copy(
+        &self,
+        path: PathBuf,
+        copy_as: CopyAs,
+        receive: Box<dyn FnOnce(CopyResult) + Send>,
+    );
     fn start_closing(&self);
     fn is_ready_to_close(&self) -> bool;
     fn close(self: Box<Self>) -> Closed;
@@ -45,8 +50,13 @@ impl Saver for DocumentWriter {
         Self::request_asset(self, id, receive);
     }
 
-    fn request_copy(&self, path: PathBuf, receive: Box<dyn FnOnce(CopyResult) + Send>) {
-        Self::request_copy(self, path, receive);
+    fn request_copy(
+        &self,
+        path: PathBuf,
+        copy_as: CopyAs,
+        receive: Box<dyn FnOnce(CopyResult) + Send>,
+    ) {
+        Self::request_copy(self, path, copy_as, receive);
     }
 
     fn start_closing(&self) {

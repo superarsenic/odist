@@ -15,8 +15,8 @@ use odist_app::start::prepare;
 use odist_app::window::MainWindow;
 use odist_core::{Document, DocumentParts, Id, Node, Text};
 use odist_store::{
-    AssetResult, Closed, CopyResult, DocumentStore, Pace, Publication, SaveStatus, StoreError,
-    Unsaved, entries_of,
+    AssetResult, Closed, CopyAs, CopyResult, DocumentStore, Pace, Publication, SaveStatus,
+    StoreError, Unsaved, entries_of,
 };
 use odist_text::{FontSources, Fonts};
 use odist_workspace::ProjectPath;
@@ -114,13 +114,18 @@ impl Saver for FaultySaver {
         self.inner.request_asset(id, receive);
     }
 
-    fn request_copy(&self, path: PathBuf, receive: Box<dyn FnOnce(CopyResult) + Send>) {
+    fn request_copy(
+        &self,
+        path: PathBuf,
+        copy_as: CopyAs,
+        receive: Box<dyn FnOnce(CopyResult) + Send>,
+    ) {
         match &*self.kept.lock().unwrap() {
             Some(kept) => {
-                let copy = DocumentStore::create(&path, &kept.document, &[]);
+                let copy = DocumentStore::create(&path, &copy_as.document(&kept.document), &[]);
                 receive(copy.and_then(DocumentStore::close).map(|_| Vec::new()));
             }
-            None => self.inner.request_copy(path, receive),
+            None => self.inner.request_copy(path, copy_as, receive),
         }
     }
 

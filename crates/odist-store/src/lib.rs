@@ -33,7 +33,7 @@ mod writer_faults;
 pub use database::set_journals_aside;
 pub use document_store::DocumentStore;
 pub use document_writer::{
-    AssetResult, Closed, CopyResult, DocumentWriter, Pace, SaveStatus, Unsaved,
+    AssetResult, Closed, CopyAs, CopyResult, DocumentWriter, Pace, SaveStatus, Unsaved,
 };
 pub use error::StoreError;
 pub use odist_interchange::Asset;

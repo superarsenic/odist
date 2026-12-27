@@ -480,3 +480,43 @@ fn a_title_without_room_in_the_middle_is_set_apart_from_the_menus(cx: &mut TestA
     assert!(!shelf.has("window-title"));
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn a_chapter_is_duplicated_with_what_was_just_written(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["First", "Second"], cx);
+    shelf.strike("ctrl-shift-f");
+    shelf.act(|project, window, cx| {
+        let path = project.current().unwrap().read(cx).path().to_owned();
+        project.duplicate_chapter(path, window, cx);
+    });
+    shelf.wait_for_title(Some("First copy"));
+    shelf.strike("escape");
+    shelf.cx.simulate_input("x");
+    assert_eq!(shelf.written(), "xFirst");
+    shelf.wait_until_saved();
+
+    press_mouse(&mut shelf, "chapter-First copy", MouseButton::Right, 1);
+    shelf.point_and_click("option-workspace.duplicateChapter");
+    shelf.wait_for_title(Some("First copy copy"));
+    assert_eq!(shelf.written(), "xFirst");
+    shelf.strike("escape");
+
+    press_mouse(&mut shelf, "chapter-Second", MouseButton::Right, 1);
+    shelf.point_and_click("option-workspace.duplicateChapter");
+    shelf.wait_for_title(Some("Second copy"));
+    assert_eq!(shelf.written(), "Second");
+    shelf.strike("escape");
+    finish(&mut shelf);
+
+    assert_eq!(text_in(&folder.chapter("First")), "First");
+    assert_eq!(text_in(&folder.chapter("First copy")), "xFirst");
+    let id_of = |name: &str| {
+        let store = odist_store::DocumentStore::open(&folder.chapter(name)).unwrap();
+        let id = store.document().id();
+        store.close().unwrap();
+        id
+    };
+    assert_ne!(id_of("First"), id_of("First copy"));
+    assert_ne!(id_of("Second"), id_of("Second copy"));
+}

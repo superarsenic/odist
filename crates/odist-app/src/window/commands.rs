@@ -34,6 +34,7 @@ pub enum WindowCommand {
     NewChapter,
     ImportChapters,
     RenameChapter,
+    DuplicateChapter,
     ShowDetails,
     ShowLanguages,
     ShowPreferences,
@@ -84,7 +85,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 127] = [
+const COMMANDS: [(&str, WindowCommand); 128] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -124,6 +125,10 @@ const COMMANDS: [(&str, WindowCommand); 127] = [
         WindowCommand::Export(ExportScope::Project),
     ),
     ("workspace.renameChapter", WindowCommand::RenameChapter),
+    (
+        "workspace.duplicateChapter",
+        WindowCommand::DuplicateChapter,
+    ),
     ("workspace.language", WindowCommand::ShowLanguages),
     ("workspace.chapterDetails", WindowCommand::ShowDetails),
     (

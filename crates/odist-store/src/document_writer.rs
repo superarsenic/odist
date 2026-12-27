@@ -72,9 +72,24 @@ type Ending = (Option<DocumentStore>, Result<Publication, StoreError>);
 type AssetReceiver = Box<dyn FnOnce(AssetResult) + Send>;
 type CopyReceiver = Box<dyn FnOnce(CopyResult) + Send>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopyAs {
+    SameChapter,
+    NewChapter,
+}
+
+impl CopyAs {
+    pub fn document(self, document: &Document) -> Document {
+        match self {
+            Self::SameChapter => document.clone(),
+            Self::NewChapter => document.duplicate(),
+        }
+    }
+}
+
 enum Request {
     ReadAsset(String, AssetReceiver),
-    SaveCopy(PathBuf, CopyReceiver),
+    SaveCopy(PathBuf, CopyAs, CopyReceiver),
 }
 
 #[derive(Default)]
@@ -205,8 +220,13 @@ impl DocumentWriter {
         self.request(Request::ReadAsset(id.to_owned(), Box::new(receive)));
     }
 
-    pub fn request_copy(&self, path: PathBuf, receive: impl FnOnce(CopyResult) + Send + 'static) {
-        self.request(Request::SaveCopy(path, Box::new(receive)));
+    pub fn request_copy(
+        &self,
+        path: PathBuf,
+        copy_as: CopyAs,
+        receive: impl FnOnce(CopyResult) + Send + 'static,
+    ) {
+        self.request(Request::SaveCopy(path, copy_as, Box::new(receive)));
     }
 
     fn request(&self, request: Request) {
@@ -274,7 +294,7 @@ impl Request {
     fn refuse(self) {
         match self {
             Self::ReadAsset(_, receive) => receive(Err(stopped())),
-            Self::SaveCopy(_, receive) => receive(Err(stopped())),
+            Self::SaveCopy(_, _, receive) => receive(Err(stopped())),
         }
     }
 }
@@ -504,14 +524,17 @@ impl Worker {
     fn answer(&self, request: Request) {
         match request {
             Request::ReadAsset(id, receive) => receive(self.store.asset(&id)),
-            Request::SaveCopy(path, receive) => {
+            Request::SaveCopy(path, copy_as, receive) => {
                 let newest = self.meeting.shared().newest.clone();
                 let copied = match newest {
                     Some(unsaved) => {
-                        self.store
-                            .save_copy(&path, &unsaved.document, &unsaved.assets)
+                        let document = copy_as.document(&unsaved.document);
+                        self.store.save_copy(&path, &document, &unsaved.assets)
                     }
-                    None => self.store.save_copy(&path, self.store.document(), &[]),
+                    None => {
+                        let document = copy_as.document(self.store.document());
+                        self.store.save_copy(&path, &document, &[])
+                    }
                 };
                 receive(copied);
             }
