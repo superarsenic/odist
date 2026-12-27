@@ -1,6 +1,7 @@
 use super::boxes::BoxCommand;
 use super::changes::ChangeCommand;
 use super::comments::CommentCommand;
+use super::contents::ContentsCommand;
 use super::footnotes::FootnoteCommand;
 use super::images::ImageCommand;
 use super::links::LinkCommand;
@@ -40,8 +41,7 @@ pub enum EditorCommand {
     GoToColumn(i32),
     Break(ParagraphBreak),
     HorizontalLine,
-    InsertContents,
-    OpenContents,
+    Contents(ContentsCommand),
     RemoveBreaks,
     Box(BoxCommand),
     Change(ChangeCommand),
@@ -83,7 +83,7 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 65] = [
+const EDITS: [(&str, EditorCommand); 68] = [
     (
         "editor.character.apply.emphasis",
         EditorCommand::CharacterStyle(Some(CharacterStyleRef::Emphasis)),
@@ -116,8 +116,26 @@ const EDITS: [(&str, EditorCommand); 65] = [
         "editor.horizontalLine.insert",
         EditorCommand::HorizontalLine,
     ),
-    ("editor.contents.insert", EditorCommand::InsertContents),
-    ("editor.contents.open", EditorCommand::OpenContents),
+    (
+        "editor.contents.insert",
+        EditorCommand::Contents(ContentsCommand::Insert),
+    ),
+    (
+        "editor.contents.project",
+        EditorCommand::Contents(ContentsCommand::Project),
+    ),
+    (
+        "editor.contents.moreLevels",
+        EditorCommand::Contents(ContentsCommand::MoreLevels),
+    ),
+    (
+        "editor.contents.fewerLevels",
+        EditorCommand::Contents(ContentsCommand::FewerLevels),
+    ),
+    (
+        "editor.contents.open",
+        EditorCommand::Contents(ContentsCommand::Open),
+    ),
     ("editor.break.remove", EditorCommand::RemoveBreaks),
     (
         "editor.extensionBlock.remove",

@@ -457,13 +457,7 @@ impl Page {
                 });
                 self.commit(edit)
             }
-            EditorCommand::InsertContents => {
-                let edit = edit::insert_contents(document, selection, &|style| {
-                    self.styles.is_followed_by_body(style)
-                });
-                self.commit(edit)
-            }
-            EditorCommand::OpenContents => Ok(()),
+            EditorCommand::Contents(command) => self.run_on_contents(command),
             EditorCommand::RemoveExtensionBlock => {
                 self.commit(edit::remove_extension_block(document, selection))
             }

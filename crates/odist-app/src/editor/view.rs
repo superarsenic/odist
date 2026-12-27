@@ -3,6 +3,7 @@ use super::border_pull::{BorderPull, cursor_over};
 use super::boxes::BoxCommand;
 use super::commands::EditorCommand;
 use super::comments::{CommentCommand, Remarks, Writer};
+use super::contents::ContentsCommand;
 use super::cursor::Cursor;
 use super::footnotes::FootnoteCommand;
 use super::image_files::can_drop;
@@ -837,7 +838,7 @@ impl EditorView {
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) if is_composing => {}
             EditorCommand::Comment(command) => self.run_on_comment(command, window, cx),
             EditorCommand::Change(command) => self.run_on_change(command, window, cx),
-            EditorCommand::OpenContents => cx.emit(LinkEvent::ChooseHeading),
+            EditorCommand::Contents(ContentsCommand::Open) => cx.emit(LinkEvent::ChooseHeading),
             EditorCommand::Copy => {
                 self.copy(cx);
             }

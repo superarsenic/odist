@@ -62,7 +62,10 @@ pub use formatting::{
     text_columns_of, toggle_look,
 };
 pub use fragment::{copy_fragment, copy_table_part, paste_fragment, paste_nested};
-pub use lines::{contents_at, horizontal_line_at, insert_contents, insert_horizontal_line};
+pub use lines::{
+    ContentsSetting, contents_at, horizontal_line_at, insert_contents, insert_horizontal_line,
+    set_contents,
+};
 pub use links::{LinkedText, insert_linked_text, link_at, link_in, set_link};
 pub use lists::{
     can_change_list_level, change_list_level, is_list, remove_list, set_list_start,

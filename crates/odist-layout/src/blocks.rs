@@ -1,7 +1,7 @@
 use crate::background::Finished;
 use crate::boxes::{Area, BOX_MARGIN, Framing, Labels};
 use crate::changes::{Changes, Extent};
-use crate::contents_block::is_contents;
+use crate::contents_block::{Headings, is_contents};
 use crate::flow::{Content, Edge, Flow, Key, Leaf, LineMark, Lines, Part, Unit, on_grid};
 use crate::footnotes::{Counted, NOTES_GAP, holds_marks};
 use crate::grid::{CellFrame, Grid, share_above};
@@ -13,8 +13,8 @@ use crate::units::layout_units;
 use crate::written::{Room, Shape, Source, WrittenParagraph, is_caption};
 use odist_core::style::ParagraphLook;
 use odist_core::{
-    CharOffset, ContentsEntry, Document, Id, IdMap, Look, Marks, Node, NodeKind, NotePlace,
-    Numbers, ParagraphBreak, ResolvedStyles, TextDirection,
+    CharOffset, Document, Id, IdMap, Look, Marks, Node, NodeKind, NotePlace, Numbers,
+    ParagraphBreak, ResolvedStyles, TextDirection,
 };
 use odist_text::Typesetter;
 use std::cell::Cell;
@@ -33,7 +33,7 @@ pub(crate) struct Settings {
     pub(crate) longest_turned_line: f32,
     pub(crate) column_height: Option<f32>,
     pub(crate) epoch: u64,
-    pub(crate) entries: Arc<[ContentsEntry]>,
+    pub(crate) entries: Arc<Headings>,
 }
 
 #[derive(Clone, Debug)]
@@ -946,6 +946,11 @@ impl Blocks {
 
     pub(crate) fn has_contents(&self) -> bool {
         !self.contents.is_empty()
+    }
+
+    pub(crate) fn lists_project(&self) -> bool {
+        let mut contents = self.contents.iter().filter_map(|id| self.blocks.get(id));
+        contents.any(|block| block.node.lists_project())
     }
 
     pub(crate) fn mark_contents_stale(&mut self) {

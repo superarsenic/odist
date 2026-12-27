@@ -2,6 +2,13 @@
 
 What is new for people who use Odist, newest version first.
 
+## After 0.6
+
+**New**
+- A table of contents can be put anywhere in a chapter, from the menu Insert. It lists the headings of the chapter or of the whole project and follows every change to them. Ctrl+click an entry to go to its heading, or press Alt+Enter to choose one.
+- "New contents chapter" makes a chapter that lists the headings of the whole project.
+- The Contents tab of the settings panel sets what is listed and how many levels of headings. Each level has its own paragraph style, Contents 1 to Contents 6.
+
 ## Next
 
 **New**

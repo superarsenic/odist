@@ -176,7 +176,10 @@ impl ResolvedStyles {
 
     pub fn is_followed_by_body(&self, style: StyleRef) -> bool {
         let base = self.built_in_base(style);
-        !matches!(base, StyleRef::Body | StyleRef::Quote | StyleRef::Footnote)
+        !matches!(
+            base,
+            StyleRef::Body | StyleRef::Quote | StyleRef::Footnote | StyleRef::Contents(_)
+        )
     }
 
     pub fn is_heading(&self, style: StyleRef) -> bool {

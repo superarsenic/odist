@@ -236,7 +236,10 @@ impl TestFolder {
     }
 
     pub fn write(&self, name: &str, text: &str) {
-        let nodes = vec![Node::paragraph(Text::plain(text))];
+        self.write_nodes(name, vec![Node::paragraph(Text::plain(text))]);
+    }
+
+    pub fn write_nodes(&self, name: &str, nodes: Vec<Node>) {
         let parts = DocumentParts::in_order(Id::generate(), nodes);
         let document = Document::from_parts(parts).unwrap();
         let store = DocumentStore::create(&self.chapter(name), &document, &[]).unwrap();

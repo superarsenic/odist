@@ -284,6 +284,10 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.link.edit", "Link…", CanHoldLink, ["Mod+K"], "kk";
         "editor.horizontalLine.insert", "Horizontal line", HasChapter, [], "i-";
         "editor.contents.insert", "Table of contents", HasChapter, [], "iT";
+        "editor.contents.project", "List the whole project", OnContents, [], "iL";
+        "editor.contents.moreLevels", "List one more level", OnContents, [], "i>";
+        "editor.contents.fewerLevels", "List one level fewer", OnContents, [], "i<";
+        "editor.contents.properties", "Contents settings", OnContents, [], "iE";
         "editor.contents.open", "Go to listed heading…", OnContents, ["Alt+Enter"], "iO";
         "editor.extensionBlock.insert", "Block…", HasExtensionBlocks, [], "ix";
         "editor.extensionBlock.remove", "Remove block", InExtensionBlock, [], "iX";
@@ -414,6 +418,7 @@ pub const COMMANDS: &[Command] = commands! {
     }
     Chapters {
         "workspace.newChapter", "New chapter", Always, ["Mod+N"], "cn";
+        "workspace.newContents", "New contents chapter", Always, [], "ct";
         "workspace.renameChapter", "Rename chapter…", HasChapter, ["F2"], "cr";
         "workspace.duplicateChapter", "Duplicate chapter", HasChapter, [], "cu";
         "workspace.chapterDetails", "Chapter details…", HasChapter, ["Mod+Alt+I"], "ca";

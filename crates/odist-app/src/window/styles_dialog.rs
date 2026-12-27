@@ -777,7 +777,11 @@ impl StylesDialog {
             .flex_col()
             .gap(space(10.0))
             .child(self.title_row(window, cx))
-            .child(self.shortcut.clone())
+            .children(
+                self.current
+                    .is_applied_by_hand()
+                    .then(|| self.shortcut.clone()),
+            )
             .child(preview)
             .child(form)
             .child(bottom)

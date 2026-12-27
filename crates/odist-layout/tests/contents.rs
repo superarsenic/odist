@@ -4,7 +4,11 @@
 mod support;
 
 use odist_core::edit;
-use odist_core::{Id, Node, PageSetup, Position, Selection, StyleRef, Transaction, attribute};
+use odist_core::style::ParagraphChanges;
+use odist_core::{
+    ChapterHeadings, ContentsEntry, Document, Id, Node, PageSetup, Position, Selection, StyleRef,
+    StyleSheet, Transaction, attribute,
+};
 use odist_layout::{Changes, DocumentLayout, Movement, Sheet};
 use odist_scene::{Layer, Point};
 use support::*;
@@ -112,7 +116,7 @@ fn a_point_on_an_entry_finds_its_heading_and_the_caret_stays_on_the_block() {
                 y: area.y + area.height / 2.0,
             };
             let (found, _) = layout.contents_entry_at(point).unwrap();
-            assert_eq!(found, block(&layout, heading));
+            assert_eq!(found, (layout.document().id(), block(&layout, heading)));
             let hit = layout.hit_test(point).unwrap();
             assert_eq!(hit, Position::new(contents, 0));
             let beside = Point {
@@ -165,4 +169,61 @@ fn a_block_without_entries_says_what_it_is() {
     let runs = &shown.layer(Layer::Text).glyphs;
     let text: String = runs.iter().map(|run| &*run.text).collect();
     assert!(text.contains("contents"), "{text}");
+}
+
+#[test]
+fn a_list_of_the_project_takes_its_own_chapter_from_the_page() {
+    let other = document_of(vec![heading(1, "Other"), heading(2, "Deeper")]);
+    let mut nodes = book();
+    nodes[0] = Node::contents_of_project();
+    let mut layout = lay_out_all(&document_of(nodes));
+    assert!(layout.lists_project());
+    assert_eq!(listed(&mut layout), "First\nSecond");
+    let styles = StyleSheet::default();
+    let headings_of = |document: &Document| ChapterHeadings {
+        document: document.id(),
+        entries: ContentsEntry::all_of(document, styles.resolved()),
+    };
+    let headings = [headings_of(&other), headings_of(layout.document())];
+    assert!(layout.show_project_headings(headings.clone().into()));
+    assert!(!layout.show_project_headings(headings.into()));
+    assert_eq!(listed(&mut layout), "Other\nDeeper\nFirst\nSecond");
+    let end = Position::new(block(&layout, 1), 5);
+    let typed = edit::insert_text(layout.document(), Selection::at(end), " part");
+    apply(&mut layout, &typed);
+    assert_eq!(listed(&mut layout), "Other\nDeeper\nFirst part\nSecond");
+    let contents = block(&layout, 0);
+    let area = layout.line_area(contents, 0).unwrap().area;
+    let point = Point {
+        x: area.x + 4.0,
+        y: area.y + area.height / 2.0,
+    };
+    let (found, _) = layout.contents_entry_at(point).unwrap();
+    assert_eq!(found, (other.id(), other.block_at(0).unwrap().id));
+}
+
+#[test]
+fn every_level_wears_its_own_style() {
+    let document = document_of(book());
+    let mut sheet = StyleSheet::default();
+    let changes = ParagraphChanges {
+        font_size: Some(30.0),
+        ..ParagraphChanges::default()
+    };
+    sheet.change(|styles| {
+        styles
+            .paragraphs
+            .set_changes(StyleRef::Contents(2), changes);
+    });
+    let mut layout = lay_out_all(&document);
+    let heights = |layout: &mut DocumentLayout| {
+        let id = block(layout, 0);
+        [0, 1].map(|line| layout.line_area(id, line).unwrap().area.height)
+    };
+    let before = heights(&mut layout);
+    layout.set_styles(sheet.resolved().clone());
+    finish(&mut layout);
+    let after = heights(&mut layout);
+    assert_near(before[0].into(), after[0].into(), 0.01);
+    assert!(after[1] > before[1] * 1.5, "{before:?} {after:?}");
 }

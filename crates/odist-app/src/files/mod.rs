@@ -1,6 +1,7 @@
 mod chapter;
 mod computer;
 mod export;
+mod headings;
 mod import;
 mod mailbox;
 mod outlines;

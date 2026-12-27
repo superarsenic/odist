@@ -1,5 +1,5 @@
 use crate::contents_block::{
-    WrittenContents, WrittenEntry, indent_of, is_contents, label_without_entries, shown_entries,
+    Headings, WrittenContents, WrittenEntry, is_contents, label_without_entries, shown_entries,
 };
 use crate::custom_block::custom_block_label;
 use crate::footnotes::{Counted, write_mark};
@@ -9,8 +9,8 @@ use crate::turned::{TurnedText, Turning};
 use crate::units::layout_units;
 use odist_core::style::{LineSpacingRule, ParagraphLook};
 use odist_core::{
-    Alignment, CharOffset, ColorChoice, ContentsEntry, Id, InlineObject, Look, Marks, Node,
-    NodeKind, ResolvedStyles, StyleRef,
+    Alignment, CharOffset, ColorChoice, Id, InlineObject, Look, Marks, Node, NodeKind,
+    ResolvedStyles, StyleRef,
 };
 use odist_scene::{Point, Rectangle};
 use odist_text::{
@@ -101,7 +101,7 @@ pub(crate) struct Source<'a> {
     pub(crate) counted: &'a Counted,
     pub(crate) insertion: Option<Insertion>,
     pub(crate) with_other_number: Option<Arc<WrittenParagraph>>,
-    pub(crate) entries: &'a Arc<[ContentsEntry]>,
+    pub(crate) entries: &'a Arc<Headings>,
 }
 
 #[derive(Clone, Debug)]
@@ -207,7 +207,7 @@ impl WrittenParagraph {
             return Self::of_picture(typesetter, picture, (look, style), (&column, room));
         }
         if is_contents(node)
-            && let Some(written) = Self::of_contents(typesetter, entries, (node, &style), &column)
+            && let Some(written) = Self::of_contents(typesetter, styles, entries, (node, room))
         {
             return written;
         }
@@ -350,42 +350,46 @@ impl WrittenParagraph {
 
     fn of_contents(
         typesetter: &mut Typesetter,
-        source: &Arc<[ContentsEntry]>,
-        (node, style): (&Node, &LayoutStyle),
-        column: &Column,
+        styles: &ResolvedStyles,
+        source: &Arc<Headings>,
+        (node, room): (&Node, &Room),
     ) -> Option<Self> {
-        let style = LayoutStyle {
-            first_line_indent: 0.0,
-            alignment: TextAlignment::Start,
-            ..style.clone()
-        };
         let mut entries = Vec::new();
         let mut parts = Vec::new();
         let mut lines = 0;
+        let mut space_below = 0.0;
         for entry in shown_entries(node, source) {
-            let indent = indent_of(entry, style.size).min(column.width * LARGEST_INDENT_SHARE);
-            let width = (column.width - indent).max(NARROWEST_TEXT);
-            let layout = typesetter.lay_out(&entry.title, &style, &[], Some(width));
+            let look = styles.paragraph(StyleRef::Contents(entry.level));
+            let look = &*text_look(styles, Cow::Borrowed(look), &room.text);
+            let column = Column::of(styles, look, node, room);
+            let style = layout_style(look, &column);
+            let layout = typesetter.lay_out(&entry.title, &style, &[], Some(column.width));
             let first = lines;
             lines += layout.lines().len();
             entries.push(WrittenEntry {
+                document: entry.document,
                 heading: entry.heading,
                 lines: first..lines,
             });
             parts.push(StackedPart {
                 left: if layout.is_right_to_left() {
-                    0.0
+                    column.end
                 } else {
-                    indent
+                    column.start
                 },
                 layout,
-                space_above: 0.0,
+                space_above: if first == 0 {
+                    0.0
+                } else {
+                    space_below + layout_units(look.space_before)
+                },
             });
+            space_below = layout_units(look.space_after);
         }
-        let layout = ParagraphLayout::stacked(parts, column.width)?;
+        let layout = ParagraphLayout::stacked(parts, room.width.max(NARROWEST_TEXT))?;
         Some(Self {
             layout: Arc::new(layout),
-            left: column.start,
+            left: 0.0,
             marker: None,
             note_number: None,
             turned: None,
@@ -406,7 +410,7 @@ impl WrittenParagraph {
         self.contents.as_ref()
     }
 
-    pub(crate) fn lists(&self, entries: &Arc<[ContentsEntry]>) -> bool {
+    pub(crate) fn lists(&self, entries: &Arc<Headings>) -> bool {
         let contents = self.contents.as_ref();
         contents.is_none_or(|contents| Arc::ptr_eq(&contents.source, entries))
     }

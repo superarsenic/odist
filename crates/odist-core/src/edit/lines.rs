@@ -1,7 +1,8 @@
 use super::builder::{Builder, plain_style};
 use super::pictures::place_on_own_lines;
 use crate::{
-    Document, Id, Node, NodeKind, Position, Selection, StyleRef, Transaction, UndoGrouping,
+    Document, Id, MAX_HEADING_LEVEL, Node, NodeKind, Position, Selection, StyleRef, Transaction,
+    UndoGrouping, attribute,
 };
 
 const DRAWN_WITH: [char; 2] = ['-', '_'];
@@ -24,6 +25,33 @@ pub fn insert_horizontal_line(
 pub fn contents_at(document: &Document, selection: Selection) -> Option<Id> {
     let node = document.node(selection.caret.node)?;
     (selection.is_empty() && node.kind == NodeKind::Contents).then_some(node.id)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContentsSetting {
+    Levels(u8),
+    OfProject(bool),
+}
+
+pub fn set_contents(
+    document: &Document,
+    selection: Selection,
+    setting: ContentsSetting,
+) -> Transaction {
+    let mut builder = Builder::new(document, selection);
+    if let Some(id) = contents_at(document, selection) {
+        let (name, value) = match setting {
+            ContentsSetting::Levels(levels) => {
+                let levels = levels.clamp(1, MAX_HEADING_LEVEL);
+                (attribute::CONTENTS_LEVELS, Some(levels.into()))
+            }
+            ContentsSetting::OfProject(is_on) => {
+                (attribute::CONTENTS_OF_PROJECT, is_on.then(|| true.into()))
+            }
+        };
+        builder.set_attribute(id, name, value);
+    }
+    builder.finish_keeping_selection()
 }
 
 pub fn insert_contents(

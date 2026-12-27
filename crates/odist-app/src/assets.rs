@@ -10,7 +10,7 @@ macro_rules! icons {
     };
 }
 
-const FILES: [(&str, &[u8]); 45] = icons![
+const FILES: [(&str, &[u8]); 46] = icons![
     "align-center",
     "align-end",
     "align-justify",
@@ -35,6 +35,7 @@ const FILES: [(&str, &[u8]); 45] = icons![
     "minus",
     "moon",
     "more",
+    "contents",
     "note",
     "outdent",
     "page",

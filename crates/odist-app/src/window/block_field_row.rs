@@ -71,7 +71,8 @@ impl BlockFieldRow {
         cx: &mut Context<Self>,
     ) -> Self {
         let project = project.read(cx);
-        let styles: Vec<StyleRef> = project.styles().paragraphs.keys().collect();
+        let styles = project.styles().paragraphs.keys();
+        let styles: Vec<StyleRef> = styles.filter(|style| !style.is_of_contents()).collect();
         let names = styles.iter().map(|style| name_of_style(project, *style));
         let names: Vec<String> = names.collect();
         let (kind, style, values) = match &content.content {

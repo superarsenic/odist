@@ -1,5 +1,6 @@
 use super::box_tab::BoxTab;
 use super::commands::{TablePlace, WindowCommand};
+use super::contents_tab::ContentsTab;
 use super::image_tab::ImageTab;
 use super::main_window::MainWindow;
 use super::menu_bar::MenuPlace;
@@ -41,6 +42,7 @@ const fn label_of(tab: SettingsTab) -> &'static str {
         SettingsTab::Table => "Table",
         SettingsTab::Image => "Image",
         SettingsTab::Box => "Box",
+        SettingsTab::Contents => "Contents",
         SettingsTab::Comments => "Comments",
         SettingsTab::Revisions => "Revisions",
     }
@@ -53,6 +55,7 @@ const fn icon_of(tab: SettingsTab) -> &'static str {
         SettingsTab::Table => "table",
         SettingsTab::Image => "image",
         SettingsTab::Box => "note",
+        SettingsTab::Contents => "contents",
         SettingsTab::Comments => "comment",
         SettingsTab::Revisions => "revisions",
     }
@@ -61,6 +64,9 @@ const fn icon_of(tab: SettingsTab) -> &'static str {
 fn tab_for(page: &Page) -> Option<SettingsTab> {
     if page.meets(Condition::OnImage) {
         return Some(SettingsTab::Image);
+    }
+    if page.meets(Condition::OnContents) {
+        return Some(SettingsTab::Contents);
     }
     let has_selected_text = !page.selection().is_empty() && !page.has_selected_cells();
     if has_selected_text {
@@ -122,6 +128,7 @@ pub struct SettingsPanel {
     text: Entity<TextForm>,
     table: Entity<TableForm>,
     image: Entity<ImageTab>,
+    contents: Entity<ContentsTab>,
     boxes: Entity<BoxTab>,
     comments: Entity<Overview>,
     revisions: Entity<Overview>,
@@ -129,7 +136,7 @@ pub struct SettingsPanel {
     rail: [FocusHandle; SettingsTab::ALL.len()],
     form: FocusHandle,
     scroll: ScrollHandle,
-    _wishes: [Subscription; 6],
+    _wishes: [Subscription; 7],
 }
 
 #[derive(Default)]
@@ -147,6 +154,9 @@ impl SettingsPanel {
                 table.focus(TablePlace::Size, window, cx);
             }),
             SettingsTab::Image => self.image.update(cx, |image, cx| image.focus(window, cx)),
+            SettingsTab::Contents => self
+                .contents
+                .update(cx, |contents, cx| contents.focus(window, cx)),
             SettingsTab::Box => self.boxes.update(cx, |boxes, cx| boxes.focus(window, cx)),
             SettingsTab::Comments => self
                 .comments
@@ -190,6 +200,7 @@ impl MainWindow {
         let scroll = ScrollHandle::new();
         let table = cx.new(|cx| TableForm::new(project.clone(), scroll.clone(), window, cx));
         let image = cx.new(|cx| ImageTab::new(window, cx));
+        let contents = cx.new(|cx| ContentsTab::new(window, cx));
         let boxes = cx.new(|cx| BoxTab::new(project, window, cx));
         let [comments, revisions] = [Listed::Comments, Listed::Revisions]
             .map(|listed| cx.new(|cx| Overview::new(listed, scroll.clone(), cx)));
@@ -199,6 +210,7 @@ impl MainWindow {
             }),
             cx.subscribe_in(&table, window, Self::run_from_tab),
             cx.subscribe_in(&image, window, Self::run_from_tab),
+            cx.subscribe_in(&contents, window, Self::run_from_tab),
             cx.subscribe_in(&boxes, window, Self::run_from_tab),
             cx.subscribe_in(&comments, window, Self::run_from_tab),
             cx.subscribe_in(&revisions, window, Self::run_from_tab),
@@ -211,6 +223,7 @@ impl MainWindow {
             text,
             table,
             image,
+            contents,
             boxes,
             comments,
             revisions,
@@ -243,6 +256,7 @@ impl MainWindow {
             SettingsTab::Page | SettingsTab::Text | SettingsTab::Table => true,
             SettingsTab::Image => is_at(Condition::OnImage),
             SettingsTab::Box => is_at(Condition::InBox),
+            SettingsTab::Contents => is_at(Condition::OnContents),
             SettingsTab::Comments => self.offers_review(cx),
             SettingsTab::Revisions => self.offers_revisions(cx),
         }
@@ -350,6 +364,9 @@ impl MainWindow {
             panel
                 .image
                 .update(cx, |image, cx| image.accept_typed(window, cx));
+            panel.contents.update(cx, |contents, cx| {
+                contents.accept_typed(window, cx);
+            });
             panel
                 .boxes
                 .update(cx, |boxes, cx| boxes.accept_typed(window, cx));
@@ -395,6 +412,9 @@ impl MainWindow {
         panel
             .image
             .update(cx, |image, cx| image.follow(view.clone(), window, cx));
+        panel.contents.update(cx, |contents, cx| {
+            contents.follow(view.clone(), window, cx);
+        });
         panel
             .boxes
             .update(cx, |boxes, cx| boxes.follow(view, window, cx));
@@ -540,6 +560,7 @@ impl MainWindow {
                 SettingsTab::Table => "settingsTable",
                 SettingsTab::Image => "settingsImage",
                 SettingsTab::Box => "settingsBox",
+                SettingsTab::Contents => "settingsContents",
                 SettingsTab::Comments => "settingsComments",
                 SettingsTab::Revisions => "settingsRevisions",
             };
@@ -614,6 +635,7 @@ impl MainWindow {
             SettingsTab::Table => panel.table.clone().into_any_element(),
             SettingsTab::Image => panel.image.clone().into_any_element(),
             SettingsTab::Box => panel.boxes.clone().into_any_element(),
+            SettingsTab::Contents => panel.contents.clone().into_any_element(),
             SettingsTab::Comments => panel.comments.clone().into_any_element(),
             SettingsTab::Revisions => panel.revisions.clone().into_any_element(),
         };

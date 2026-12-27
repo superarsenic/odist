@@ -84,3 +84,22 @@ fn a_contents_block_is_inserted_and_deleted_as_a_whole() {
         assert!(!kinds(&left).contains(&true), "{from:?} {forward}");
     }
 }
+
+#[test]
+fn the_settings_of_the_block_are_changed_only_on_the_block() {
+    use odist_core::edit::ContentsSetting;
+    let mut page = Page {
+        document: build(vec![Node::contents(), paragraph("one")]).unwrap(),
+    };
+    let on = page.caret(0, 0);
+    page.change(|document| edit::set_contents(document, on, ContentsSetting::Levels(9)));
+    assert_eq!(page.block(0).contents_levels(), 6);
+    page.change(|document| edit::set_contents(document, on, ContentsSetting::OfProject(true)));
+    assert!(page.block(0).lists_project());
+    page.change(|document| edit::set_contents(document, on, ContentsSetting::OfProject(false)));
+    assert!(!page.block(0).lists_project());
+    let beside = page.caret(1, 0);
+    page.assert_unchanged_by(|document| {
+        edit::set_contents(document, beside, ContentsSetting::Levels(2))
+    });
+}

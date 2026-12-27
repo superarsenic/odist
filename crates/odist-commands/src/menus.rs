@@ -79,11 +79,21 @@ const IMAGE: &[MenuItem] = &[
     Separator,
     entry("editor.image.properties"),
 ];
+const CONTENTS: &[MenuItem] = &[
+    entry("editor.contents.open"),
+    Separator,
+    switch("editor.contents.project"),
+    entry("editor.contents.moreLevels"),
+    entry("editor.contents.fewerLevels"),
+    Separator,
+    entry("editor.contents.properties"),
+];
 pub const MENUS: &[Menu] = &[
     menu(
         "File",
         &[
             entry("workspace.newChapter"),
+            entry("workspace.newContents"),
             entry("workspace.renameChapter"),
             entry("workspace.duplicateChapter"),
             entry("workspace.chapterDetails"),
@@ -293,6 +303,7 @@ pub const MENUS: &[Menu] = &[
             submenu("Selected image", IMAGE),
             entry("editor.horizontalLine.insert"),
             entry("editor.contents.insert"),
+            submenu("Selected contents", CONTENTS),
             Separator,
             entry("editor.callout.choose"),
             submenu(
@@ -703,7 +714,7 @@ pub const TEXT_MENU: Menu = menu(
         Separator,
         Part(When(HasReview), COMMENT_AT_CARET),
         Part(When(HasReview), CHANGE_AT_CARET),
-        Part(When(OnContents), &[entry("editor.contents.open")]),
+        Part(When(OnContents), CONTENTS),
         Part(When(HasRevisions), REVISIONS),
         Separator,
         Part(When(OnImage), IMAGE),
@@ -739,6 +750,7 @@ pub enum SettingsTab {
     Table,
     Image,
     Box,
+    Contents,
     Comments,
     Revisions,
 }
@@ -774,12 +786,13 @@ const REVISIONS_TAB: Menu = menu("", REVISIONS_IN_TAB);
 const PLAIN_TAB: Menu = menu("", &[FOLLOW_THE_CURSOR]);
 
 impl SettingsTab {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Page,
         Self::Text,
         Self::Table,
         Self::Image,
         Self::Box,
+        Self::Contents,
         Self::Comments,
         Self::Revisions,
     ];
@@ -792,7 +805,7 @@ impl SettingsTab {
         match self {
             Self::Page => PAGE_TAB,
             Self::Text => TEXT_TAB,
-            Self::Table | Self::Image => PLAIN_TAB,
+            Self::Table | Self::Image | Self::Contents => PLAIN_TAB,
             Self::Box => BOX_TAB,
             Self::Comments => COMMENTS_TAB,
             Self::Revisions => REVISIONS_TAB,

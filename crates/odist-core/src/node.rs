@@ -3,6 +3,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 pub const MAX_HEADING_LEVEL: u8 = 6;
+const CONTENTS_PREFIX: &str = "Contents ";
 
 const CUSTOM_STYLE_PREFIX: &str = "custom:";
 const HEADING_PREFIX: &str = "Heading ";
@@ -84,6 +85,7 @@ pub enum StyleRef {
     Caption,
     Quote,
     Footnote,
+    Contents(u8),
     Custom(Id),
 }
 
@@ -102,6 +104,10 @@ impl StyleRef {
         }
     }
 
+    pub const fn is_of_contents(self) -> bool {
+        matches!(self, Self::Contents(_))
+    }
+
     pub fn name(self) -> Cow<'static, str> {
         Cow::Borrowed(match self {
             Self::Body => "Body",
@@ -111,6 +117,7 @@ impl StyleRef {
             Self::Quote => "Quote",
             Self::Footnote => "Footnote",
             Self::Heading(level) => return Cow::Owned(format!("{HEADING_PREFIX}{level}")),
+            Self::Contents(level) => return Cow::Owned(format!("{CONTENTS_PREFIX}{level}")),
             Self::Custom(id) => return Cow::Owned(format!("{CUSTOM_STYLE_PREFIX}{id}")),
         })
     }
@@ -129,12 +136,15 @@ impl StyleRef {
         ]
         .into_iter()
         .chain((1..=MAX_HEADING_LEVEL).map(Self::Heading))
+        .chain((1..=MAX_HEADING_LEVEL).map(Self::Contents))
         .find(|style| style.name() == name)
     }
 
     pub(crate) fn is_valid(self) -> bool {
         match self {
-            Self::Heading(level) => (1..=MAX_HEADING_LEVEL).contains(&level),
+            Self::Heading(level) | Self::Contents(level) => {
+                (1..=MAX_HEADING_LEVEL).contains(&level)
+            }
             _ => true,
         }
     }
@@ -260,6 +270,8 @@ mod tests {
             StyleRef::Caption,
             StyleRef::Quote,
             StyleRef::Footnote,
+            StyleRef::Contents(1),
+            StyleRef::Contents(6),
             StyleRef::Custom(Id::generate()),
         ] {
             assert_eq!(style.heading_level(), 0);

@@ -31,7 +31,7 @@ mod walk;
 
 pub use annotation::{Annotation, AnnotationMark, AnnotationRole, AnnotationSet, Reviewer};
 pub use attributes::Attributes;
-pub use contents::ContentsEntry;
+pub use contents::{ChapterHeadings, ContentsEntry};
 pub use document::{Document, DocumentParts};
 pub use footnote::FOOTNOTE_OBJECT;
 pub use formula::{FormulaError, is_formula, stored_formula};

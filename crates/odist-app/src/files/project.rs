@@ -1,6 +1,7 @@
 use super::chapter::{Chapter, ChapterEvent, ChapterLook, Ended, SaveState};
-use super::computer::{Computer, Opened, OpeningNotes, blank_document, free_chapter};
+use super::computer::{Computer, Opened, OpeningNotes, blank_document, document_of, free_chapter};
 use super::export::Exporting;
+use super::headings::ClosedHeadings;
 use super::mailbox::{Sender, mailbox};
 use super::outlines::AwaitedPlace;
 use super::problem::{
@@ -17,7 +18,7 @@ use gpui::{
 use odist_commands::{System, advice_for, key_for};
 use odist_core::style::BlockType;
 use odist_core::style::Styles;
-use odist_core::{EventRef, Id, PageSetup, ResolvedStyles};
+use odist_core::{EventRef, Id, Node, PageSetup, ResolvedStyles, StyleRef, Text};
 use odist_store::{
     CopyAs, DOCUMENT_EXTENSION, DocumentStore, PROJECT_FILE_NAME, ProjectStore, RecoveredFile,
     StoreError, discard_working_copy, files_beside, is_document_name, move_document,
@@ -41,6 +42,7 @@ const NOT_OF_A_PROJECT: &str = "This file does not belong to an Odist project";
 const FILES_OF_A_PROJECT: &str =
     "Choose a chapter, whose name ends in “.odist”, or the file “project.odist-project”.";
 const NEW_CHAPTER: &str = "Untitled";
+const CONTENTS: &str = "Contents";
 const PROJECTS_FOLDER: &str = "Odist";
 const NAME_RULE: &str =
     "A name can't be empty, start or end with a dot or contain / \\ : * ? \" < > |";
@@ -104,6 +106,7 @@ pub struct Project {
     awaited: Option<AwaitedPlace>,
     plan: Option<Plan>,
     pub(super) exporting: Option<Exporting>,
+    pub(super) closed_headings: ClosedHeadings,
 }
 
 impl EventEmitter<ProjectEvent> for Project {}
@@ -211,6 +214,7 @@ impl Project {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        cx.observe_self(Self::follow_headings).detach();
         cx.on_app_quit(|project, cx| {
             project.end_at_once(cx);
             async {}
@@ -268,6 +272,7 @@ impl Project {
             current: None,
             awaited: None,
             plan: None,
+            closed_headings: ClosedHeadings::default(),
             exporting: None,
         };
         project.open_settings(window, cx);
@@ -449,13 +454,17 @@ impl Project {
         let Some(folder) = self.folder.clone() else {
             return;
         };
+        self.closed_headings.forget();
         let listing = cx.background_spawn(async move { (listed_in(&folder), folder) });
         cx.spawn(async move |project, cx| {
             let (listed, folder) = listing.await;
             let _ = project.update(cx, |project, cx| {
-                if project.folder.as_ref() == Some(&folder) && project.listed != listed {
-                    project.listed = listed;
-                    cx.notify();
+                if project.folder.as_ref() == Some(&folder) {
+                    if project.listed != listed {
+                        project.listed = listed;
+                        cx.notify();
+                    }
+                    project.follow_headings(cx);
                 }
             });
         })
@@ -1094,15 +1103,35 @@ impl Project {
     }
 
     pub fn create_chapter(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let empty = vec![Node::paragraph(Text::plain(""))];
+        self.create_with((NEW_CHAPTER, empty), true, window, cx);
+    }
+
+    pub fn create_contents(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let nodes = vec![
+            Node::paragraph(Text::plain(CONTENTS)).styled(StyleRef::Title),
+            Node::contents_of_project(),
+            Node::paragraph(Text::plain("")),
+        ];
+        self.create_with((CONTENTS, nodes), false, window, cx);
+    }
+
+    fn create_with(
+        &mut self,
+        (name, nodes): (&'static str, Vec<Node>),
+        is_named_next: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(folder) = self.folder.clone() else {
             return;
         };
         let computer = self.computer.clone();
         let author = self.author_name();
         let creating = cx.background_spawn(async move {
-            let path = free_chapter(&folder, NEW_CHAPTER);
+            let path = free_chapter(&folder, name);
             let created =
-                blank_document(&author).and_then(|blank| computer.create(&path, &blank, &[]));
+                document_of(nodes, &author).and_then(|blank| computer.create(&path, &blank, &[]));
             (path, created)
         });
         cx.spawn_in(window, async move |project, cx| {
@@ -1112,7 +1141,9 @@ impl Project {
                     let notes = OpeningNotes::default();
                     let opened = Ok(Opened { store, notes });
                     project.add(path.clone(), opened, window, cx);
-                    cx.emit(ProjectEvent::Named(path));
+                    if is_named_next {
+                        cx.emit(ProjectEvent::Named(path));
+                    }
                 }
                 Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(
                     "The chapter was not created",
@@ -1438,7 +1469,8 @@ impl Project {
         &self.computer
     }
 
-    fn show_look(&self, cx: &mut Context<Self>) {
+    fn show_look(&mut self, cx: &mut Context<Self>) {
+        self.closed_headings.forget();
         for open in &self.open {
             let views: Vec<_> = open.chapter.read(cx).views().cloned().collect();
             for view in views {

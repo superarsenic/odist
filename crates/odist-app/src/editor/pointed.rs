@@ -28,9 +28,9 @@ impl EditorView {
     }
 
     fn contents_entry_at(&mut self, point: Point) -> Option<(Target, Rectangle)> {
-        let (heading, area) = self.page.layout_mut().contents_entry_at(point)?;
+        let ((document, heading), area) = self.page.layout_mut().contents_entry_at(point)?;
         let place = ProjectPlace {
-            document: self.page.document().id(),
+            document,
             paragraph: Some(heading),
         };
         Some((Target::Link(place.to_string().into()), area))

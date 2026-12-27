@@ -1,7 +1,11 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{Modifiers, TestAppContext, point, px};
-use odist_core::NodeKind;
+use odist_core::{Node, NodeKind, StyleRef, Text};
+
+fn heading(text: &str) -> Node {
+    Node::paragraph(Text::plain(text)).styled(StyleRef::Heading(1))
+}
 
 fn with_contents(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
     let mut shelf = in_a_chapter(folder, cx);
@@ -58,5 +62,58 @@ fn alt_enter_on_the_contents_offers_the_headings(cx: &mut TestAppContext) {
     shelf.cx.simulate_input("Later");
     shelf.strike("enter");
     assert!(is_in_heading(&mut shelf));
+    finish(&mut shelf);
+}
+
+fn shown_contents(shelf: &mut Shelf) -> String {
+    shelf.view(|view, _, cx| {
+        view.step(cx, |page| {
+            let mut blocks = page.document().blocks();
+            let id = blocks
+                .find(|node| node.kind == NodeKind::Contents)
+                .unwrap()
+                .id;
+            let written = page.layout_mut().paragraph(id).unwrap();
+            written.layout().shown_text().to_owned()
+        })
+    })
+}
+
+#[gpui::test]
+fn a_contents_chapter_lists_the_whole_project(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write_nodes("Closed", vec![heading("Far away")]);
+    let mut shelf = with_contents(&folder, cx);
+    shelf.command("workspace.newContents");
+    shelf.wait_for("the list has both chapters", |shelf| {
+        let is_open = shelf.view(|view, _, _| {
+            let mut blocks = view.page().document().blocks();
+            blocks.any(|node| node.lists_project())
+        });
+        is_open && {
+            let shown = shown_contents(shelf);
+            shown.contains("Far away") && shown.contains("Later")
+        }
+    });
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_tab_appears_on_the_contents_and_changes_them(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_contents(&folder, cx);
+    shelf.command("view.pageSetup.toggle");
+    assert!(!shelf.has("tool-settingsContents"));
+    put_caret_on_contents(&mut shelf);
+    assert!(shelf.has("tool-settingsContents"));
+    let values =
+        |shelf: &mut Shelf| shelf.view(|view, _, _| view.page().contents_values().unwrap());
+    shelf.command("editor.contents.fewerLevels");
+    assert_eq!(values(&mut shelf).levels, 2);
+    shelf.command("editor.contents.properties");
+    assert!(!shelf.has("tool-settingsContents"));
+    shelf.command("editor.contents.properties");
+    shelf.point_and_click("switch-Whole project");
+    assert!(values(&mut shelf).of_project);
     finish(&mut shelf);
 }

@@ -96,8 +96,11 @@ impl Computer {
 }
 
 pub fn blank_document(author: &str) -> Result<Document, StoreError> {
-    let paragraph = Node::paragraph(Text::plain(""));
-    let parts = DocumentParts::in_order(Id::generate(), vec![paragraph]);
+    document_of(vec![Node::paragraph(Text::plain(""))], author)
+}
+
+pub fn document_of(nodes: Vec<Node>, author: &str) -> Result<Document, StoreError> {
+    let parts = DocumentParts::in_order(Id::generate(), nodes);
     let document = Document::from_parts(parts)?;
     let details = ChapterDetails {
         author: author.to_owned(),

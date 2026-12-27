@@ -37,9 +37,9 @@ use super::{SMALLEST_HEIGHT, SMALLEST_WIDTH};
 use crate::commands::Run;
 use crate::editor::Cursor;
 use crate::editor::{
-    Aids, BoxCommand, ChangeCommand, EditorCommand, EditorView, LabelWanted, LinkCommand,
-    LinkEvent, MenuWanted, NamedPart, RevisionsWanted, Shared, TableCommand, TypedOver, Writer,
-    Zoom, ZoomStep,
+    Aids, BoxCommand, ChangeCommand, ContentsCommand, EditorCommand, EditorView, LabelWanted,
+    LinkCommand, LinkEvent, MenuWanted, NamedPart, RevisionsWanted, Shared, TableCommand,
+    TypedOver, Writer, Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
@@ -1312,9 +1312,12 @@ impl MainWindow {
             (WindowCommand::Splits(command), _) => {
                 !self.is_start_shown(cx) && project.can_run_split(command)
             }
-            (WindowCommand::NewChapter | WindowCommand::ImportChapters, _) => {
-                project.folder().is_some()
-            }
+            (
+                WindowCommand::NewChapter
+                | WindowCommand::NewContents
+                | WindowCommand::ImportChapters,
+                _,
+            ) => project.folder().is_some(),
             (WindowCommand::ShowLanguages, _) => {
                 project.can_change_look() && !self.is_start_shown(cx)
             }
@@ -1634,6 +1637,10 @@ impl MainWindow {
                         view.read(cx).page().shows_accepted()
                     }
                     EditorCommand::Box(command) => view.read(cx).page().is_on_in_box(command),
+                    EditorCommand::Contents(ContentsCommand::Project) => {
+                        let values = view.read(cx).page().contents_values();
+                        values.is_some_and(|values| values.of_project)
+                    }
                     EditorCommand::Image(command) => view.read(cx).page().is_on_on_image(command),
                     EditorCommand::List(command) => view.read(cx).page().is_on_in_list(command),
                     EditorCommand::Table(command) => view.read(cx).page().is_on_in_table(command),
@@ -1682,6 +1689,7 @@ fn run_in_project(
         WindowCommand::OpenProjectFile => project.choose_project_file(window, cx),
         WindowCommand::OpenSample => project.open_sample(window, cx),
         WindowCommand::NewChapter => project.create_chapter(window, cx),
+        WindowCommand::NewContents => project.create_contents(window, cx),
         WindowCommand::ImportChapters => project.choose_chapters_to_import(window, cx),
         WindowCommand::CloseChapter => project.close_current(window, cx),
         WindowCommand::NextChapter => project.step(true, window, cx),

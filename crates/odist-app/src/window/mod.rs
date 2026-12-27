@@ -13,6 +13,7 @@ mod chooser;
 mod color_chooser;
 mod color_mixer;
 mod commands;
+mod contents_tab;
 mod details_dialog;
 mod dialogs;
 mod export_dialog;

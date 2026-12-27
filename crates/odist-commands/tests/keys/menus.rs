@@ -4,7 +4,7 @@ use odist_commands::{
 };
 use std::collections::BTreeSet;
 
-const SETTINGS_TABS: [SettingsTab; 7] = SettingsTab::ALL;
+const SETTINGS_TABS: [SettingsTab; 8] = SettingsTab::ALL;
 
 const IN_NO_MENU: [&str; 70] = [
     "app.extensions.review",
@@ -327,6 +327,7 @@ fn the_settings_panel_resets_what_its_tab_shows() {
             vec![follow()],
             vec![follow()],
             reset("editor.callout.styles", "Edit box styles…"),
+            vec![follow()],
         ]
     );
 }

@@ -36,6 +36,7 @@ pub enum WindowCommand {
     OpenProjectFile,
     OpenSample,
     NewChapter,
+    NewContents,
     ImportChapters,
     RenameChapter,
     DuplicateChapter,
@@ -105,7 +106,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 184] = [
+const COMMANDS: [(&str, WindowCommand); 186] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -138,6 +139,7 @@ const COMMANDS: [(&str, WindowCommand); 184] = [
     ("workspace.openProjectFile", WindowCommand::OpenProjectFile),
     ("workspace.openSample", WindowCommand::OpenSample),
     ("workspace.newChapter", WindowCommand::NewChapter),
+    ("workspace.newContents", WindowCommand::NewContents),
     ("workspace.importChapter", WindowCommand::ImportChapters),
     (
         "workspace.exportChapter",
@@ -498,6 +500,10 @@ const COMMANDS: [(&str, WindowCommand); 184] = [
     (
         "editor.image.properties",
         WindowCommand::ShowTab(SettingsTab::Image),
+    ),
+    (
+        "editor.contents.properties",
+        WindowCommand::ShowTab(SettingsTab::Contents),
     ),
     (
         "editor.callout.properties",

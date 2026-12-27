@@ -51,6 +51,10 @@ fn own_commands(project: &Project) -> Vec<OwnCommand> {
 }
 
 impl StyleKey {
+    pub const fn is_applied_by_hand(self) -> bool {
+        !matches!(self, Self::Paragraph(style) if style.is_of_contents())
+    }
+
     pub fn command(self) -> String {
         let prefix = prefix_of(self.tab());
         match self {
@@ -135,6 +139,10 @@ mod tests {
         for tab in StyleTab::ALL {
             for style in tab.keys(&Styles::default()) {
                 let command = style.command();
+                if !style.is_applied_by_hand() {
+                    assert_eq!(command, "");
+                    continue;
+                }
                 assert!(Command::find(&command).is_some(), "{style:?}: {command}");
                 assert_eq!(own_style_called(&command), None);
             }

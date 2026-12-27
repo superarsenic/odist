@@ -134,6 +134,12 @@ impl StyleKind for ParagraphStyleKind {
         StyleRef::Quote,
         StyleRef::Caption,
         StyleRef::Footnote,
+        StyleRef::Contents(1),
+        StyleRef::Contents(2),
+        StyleRef::Contents(3),
+        StyleRef::Contents(4),
+        StyleRef::Contents(5),
+        StyleRef::Contents(6),
     ];
     const FALLBACK: Option<StyleRef> = Some(StyleRef::Body);
 
@@ -249,10 +255,11 @@ struct Shape {
     italic: bool,
     space_before: f64,
     space_after: f64,
-    indent: f64,
+    indents: [f64; 2],
 }
 
 const UNITS_PER_BODY_SIZE: f64 = 18.0;
+const CONTENTS_INDENT: f64 = 1.5;
 
 impl Shape {
     const fn new(font_size: f64, bold: bool, space_before: f64, space_after: f64) -> Self {
@@ -262,7 +269,7 @@ impl Shape {
             italic: false,
             space_before: space_before / UNITS_PER_BODY_SIZE,
             space_after: space_after / UNITS_PER_BODY_SIZE,
-            indent: 0.0,
+            indents: [0.0; 2],
         }
     }
 
@@ -275,8 +282,8 @@ impl Shape {
             line_spacing: body.line_spacing.scaled(self.font_size),
             space_before: body.font_size * self.space_before,
             space_after: body.font_size * self.space_after,
-            indent_start: body.font_size * self.indent,
-            indent_end: body.font_size * self.indent,
+            indent_start: body.font_size * self.indents[0],
+            indent_end: body.font_size * self.indents[1],
             ..ParagraphLook::default()
         }
     }
@@ -295,9 +302,13 @@ fn shape_of(style: StyleRef) -> Option<Shape> {
         StyleRef::Subtitle => Shape::new(22.0, false, 0.0, 22.0),
         StyleRef::Caption => Shape::new(15.0, true, 12.0, 6.0),
         StyleRef::Footnote => Shape::new(15.0, false, 0.0, 3.0),
+        StyleRef::Contents(level) => Shape {
+            indents: [f64::from(level.saturating_sub(1)) * CONTENTS_INDENT, 0.0],
+            ..Shape::new(18.0, false, 0.0, 4.0)
+        },
         StyleRef::Quote => Shape {
             italic: true,
-            indent: 2.0,
+            indents: [2.0; 2],
             ..Shape::new(18.0, false, 6.0, 6.0)
         },
     })

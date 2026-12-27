@@ -9,7 +9,9 @@ use crate::sheet::Sheet;
 use crate::turned::LONGEST_LINE_WITHOUT_PAGES;
 use crate::view::Anchor;
 use crate::written::{Insertion, Source, WrittenParagraph};
-use odist_core::{Document, Id, NotePlace, Numbers, Position, ResolvedStyles, Transaction};
+use odist_core::{
+    ChapterHeadings, Document, Id, NotePlace, Numbers, Position, ResolvedStyles, Transaction,
+};
 use odist_text::Typesetter;
 use std::collections::{HashSet, VecDeque};
 use std::ops::RangeInclusive;
@@ -41,6 +43,7 @@ pub struct DocumentLayout {
     background: Background,
     laid_out: u64,
     pub(crate) note_place: NotePlace,
+    pub(crate) project_headings: Arc<[ChapterHeadings]>,
     waiting: VecDeque<(usize, Id)>,
     longest_step: Option<Duration>,
     searches: u64,
@@ -73,6 +76,7 @@ impl DocumentLayout {
                 epoch: 0,
                 entries: Arc::default(),
             },
+            project_headings: Arc::default(),
             marginalia: Marginalia::default(),
             background: Background::new(&typesetter),
             typesetter,

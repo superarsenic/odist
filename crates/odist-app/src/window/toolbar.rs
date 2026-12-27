@@ -969,6 +969,7 @@ impl MainWindow {
         let selected = view.and_then(|view| view.read(cx).page().selected_look());
         let can_change = project.can_change_look() && selected.is_some();
         let styles = project.styles().paragraphs.keys();
+        let styles = styles.filter(|style| !style.is_of_contents());
         let offers = styles.map(|style| StyleOffer {
             style,
             name: self.style_name(style, cx),
