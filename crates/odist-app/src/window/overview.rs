@@ -1,5 +1,7 @@
 use super::fields::section;
-use super::panel_actions::{Action, CommandAsked, action, action_button, in_two_columns};
+use super::panel_actions::{
+    Action, CommandAsked, action, action_button, command_switch, in_two_columns,
+};
 use super::versions::VersionList;
 use crate::editor::{EditorView, Wanted, Writer, time_of};
 use crate::theme::{Theme, font_size, small_font_size};
@@ -22,10 +24,7 @@ const RESOLVED: &str = "RESOLVED";
 const CHANGES: &str = "CHANGES";
 const PARTS: &str = "PARTS";
 
-const FOR_COMMENTS: [Action; 2] = [
-    action("editor.comment.add", "Add comment"),
-    action("editor.change.track", "Track changes"),
-];
+const FOR_COMMENTS: [Action; 1] = [action("editor.comment.add", "Add comment")];
 const FOR_CHANGES: [Action; 2] = [
     action("editor.change.accept", "Accept"),
     action("editor.change.reject", "Reject"),
@@ -89,13 +88,17 @@ fn row_of_comment(document: &Document, comment: &Comment, writer: &Writer) -> Ro
     }
 }
 
-fn row_of_change(change: &Change, writer: &Writer) -> Row {
+fn row_of_change(document: &Document, change: &Change, writer: &Writer) -> Row {
     let text = change.text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let node = document.node(change.start.node);
+    let is_paragraph = node.is_some_and(|node| node.text().is_some());
     let done = match (change.kind, text.is_empty()) {
         (ChangeKind::Insertion, false) => "Inserted",
-        (ChangeKind::Insertion, true) => "Inserted a paragraph or an image",
+        (ChangeKind::Insertion, true) if is_paragraph => "Inserted a paragraph",
+        (ChangeKind::Insertion, true) => "Inserted an image or a line",
         (ChangeKind::Deletion, false) => "Deleted",
-        (ChangeKind::Deletion, true) => "Deleted a paragraph or an image",
+        (ChangeKind::Deletion, true) if is_paragraph => "Deleted a paragraph",
+        (ChangeKind::Deletion, true) => "Deleted an image or a line",
         (ChangeKind::Formatting, _) => "Formatted",
     };
     Row {
@@ -207,7 +210,9 @@ impl Overview {
                     comments.sort_by_key(|comment| comment.is_resolved);
                     let comments = comments.into_iter();
                     let changes = page.tracked_changes();
-                    let changes = changes.iter().map(|change| row_of_change(change, &writer));
+                    let changes = changes
+                        .iter()
+                        .map(|change| row_of_change(document, change, &writer));
                     comments
                         .map(|comment| row_of_comment(document, comment, &writer))
                         .chain(changes)
@@ -462,9 +467,16 @@ impl Overview {
         let mut actions = Vec::new();
         match self.listed {
             Listed::Comments => {
-                let [add, track] = FOR_COMMENTS;
+                let [add] = FOR_COMMENTS;
                 actions.extend(action_button(add, true, Some(&self.first_action), cx));
-                actions.extend(action_button(track, true, None, cx));
+                let view = self.view.as_ref();
+                let is_on = view.is_some_and(|view| view.read(cx).page().tracks_changes());
+                actions.push(command_switch(
+                    "Track changes",
+                    is_on,
+                    "editor.change.track",
+                    cx,
+                ));
             }
             Listed::Revisions => {
                 let [create, show, save] = FOR_REVISIONS;

@@ -373,8 +373,7 @@ impl EditorView {
         }
         let document = self.page.document();
         let previous = document.previous_block(mark.anchor.node);
-        let before = previous.filter(|_| mark.role == AnnotationRole::Deletion);
-        let place = before.map_or(mark.anchor, |node| {
+        let place = previous.map_or(mark.anchor, |node| {
             Position::new(node.id, CharOffset(node.text_length()).0)
         });
         let caret = self.page.layout_mut().caret_rectangle(place);

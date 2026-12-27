@@ -102,6 +102,11 @@ fn the_comments_tab_lists_changes_and_resolves_them(cx: &mut TestAppContext) {
     shelf.strike("home ctrl-delete");
     shelf.command("editor.comment.list");
     assert_eq!(shelf.tab(), "Comments");
+    let tracks = |shelf: &mut Shelf| shelf.view(|view, _, _| view.page().tracks_changes());
+    shelf.point_and_click("switch-Track changes");
+    assert!(!tracks(&mut shelf));
+    shelf.point_and_click("switch-Track changes");
+    assert!(tracks(&mut shelf));
     assert!(shelf.has(FIRST_ROW) && shelf.has(SECOND_ROW));
     shelf.point_and_click(SECOND_ROW);
     shelf.point_and_click("action-editor.change.accept");
