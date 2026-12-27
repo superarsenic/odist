@@ -47,6 +47,7 @@ mod table_sample;
 mod text_form;
 mod text_tip;
 mod toolbar;
+mod update_dialog;
 mod vim;
 mod window_title;
 mod word_count;
@@ -55,6 +56,7 @@ use crate::commands::bindings_in;
 use crate::files::{Computer, Project};
 use crate::platform::TitleBarKind;
 use crate::start::after_first_frame;
+use crate::updates::updates;
 use gpui::{
     App, AppContext, Bounds, Result, Task, TitlebarOptions, WindowBounds, WindowHandle,
     WindowOptions, px, size,
@@ -63,9 +65,11 @@ use gpui_component::{Root, TitleBar};
 use main_window::NAME;
 use sanat_commands::Place;
 use sanat_text::Fonts;
+use sanat_update::has_update_failed;
 use sanat_workspace::{ComputerSettings, Switch};
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 pub use export_dialog::ExportDialog;
 pub use main_window::MainWindow;
@@ -74,6 +78,9 @@ const WIDTH: f32 = 1120.0;
 const HEIGHT: f32 = 800.0;
 const SMALLEST_WIDTH: f32 = 640.0;
 const SMALLEST_HEIGHT: f32 = 320.0;
+const TIMES_TO_TIDY: usize = 10;
+const BETWEEN_TIDYING: Duration = Duration::from_secs(1);
+const UPDATE_FAILED: &str = "The new version could not be started. This is the former one.";
 
 pub fn bind_keys(cx: &mut App) -> Result<()> {
     let bindings = bindings_in(Place::Window, main_window::KEYS, cx)?;
@@ -127,6 +134,7 @@ pub fn open(
         after_first_frame(window, move |cx| {
             let reading = cx.background_spawn(async { families.read_every_family() });
             reading.detach();
+            finish_update(cx);
         });
         let project = cx.new(|cx| Project::new(computer, fonts, window, cx));
         project.update(cx, |project, cx| {
@@ -138,6 +146,28 @@ pub fn open(
             }
         });
         let main = cx.new(|cx| MainWindow::new(project, bar, window, cx));
+        if has_update_failed() {
+            main.update(cx, |main, cx| main.tell(UPDATE_FAILED, cx));
+        }
         cx.new(|cx| Root::new(main, window, cx))
     })
+}
+
+fn finish_update(cx: &App) {
+    let Some(updates) = updates(cx) else {
+        return;
+    };
+    let pause = cx.background_executor().clone();
+    cx.background_spawn(async move {
+        if let Err(error) = updates.confirm_start() {
+            eprintln!("The former version cannot be told that this one started: {error}");
+        }
+        for _ in 0..TIMES_TO_TIDY {
+            if updates.tidy().is_ok() {
+                return;
+            }
+            pause.timer(BETWEEN_TIDYING).await;
+        }
+    })
+    .detach();
 }

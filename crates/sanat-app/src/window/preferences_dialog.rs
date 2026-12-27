@@ -98,7 +98,10 @@ impl Topic {
                     Switch::VimDisplayLines,
                 ],
             )],
-            Self::Start => &[("WHEN SANAT STARTS", &[Switch::WelcomeScreen])],
+            Self::Start => &[(
+                "WHEN SANAT STARTS",
+                &[Switch::WelcomeScreen, Switch::UpdateCheck],
+            )],
             Self::Author => &[("YOUR DETAILS", &[])],
         }
     }
@@ -125,6 +128,7 @@ const fn label(switch: Switch) -> &'static str {
         Switch::VimKeyHints => "Key hints",
         Switch::VimDisplayLines => "j and k go by lines on the screen",
         Switch::WelcomeScreen => "Show the welcome screen",
+        Switch::UpdateCheck => "Look for a new version",
     }
 }
 

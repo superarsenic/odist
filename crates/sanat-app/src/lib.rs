@@ -12,4 +12,5 @@ pub mod platform;
 pub mod start;
 pub mod theme;
 pub mod trial;
+pub mod updates;
 pub mod window;

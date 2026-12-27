@@ -3,6 +3,7 @@
 
 use sanat_app::files::Computer;
 use sanat_app::platform::FoldersOfThisComputer;
+use sanat_app::updates::{UpdatesOfThisProgram, use_updates};
 use sanat_app::{start, window};
 use sanat_text::{FontSources, Fonts};
 use std::path::PathBuf;
@@ -21,6 +22,9 @@ fn main() -> ExitCode {
         let Some(folders) = FoldersOfThisComputer::find() else {
             return start::give_up("Sanat could not find the user's folders", cx);
         };
+        if let Ok(updates) = UpdatesOfThisProgram::find() {
+            use_updates(updates, cx);
+        }
         let fonts = Fonts::new(FontSources::BundledAndSystem);
         let computer = Arc::new(Computer::new(folders));
         let opening = window::open(computer, fonts, wanted, cx);

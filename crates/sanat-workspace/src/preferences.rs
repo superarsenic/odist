@@ -99,6 +99,7 @@ pub enum Switch {
     VimKeyHints,
     VimDisplayLines,
     WelcomeScreen,
+    UpdateCheck,
 }
 
 struct Description {
@@ -120,7 +121,7 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::MenuBar,
         Self::StatusBar,
         Self::SystemTitleBar,
@@ -138,6 +139,7 @@ impl Switch {
         Self::VimKeyHints,
         Self::VimDisplayLines,
         Self::WelcomeScreen,
+        Self::UpdateCheck,
     ];
 
     fn is_on_with(self, kept: Option<&Value>) -> bool {
@@ -204,6 +206,7 @@ impl Switch {
             Self::VimKeyHints => described("editor/whichKey", true, Some("view.whichKey.toggle")),
             Self::VimDisplayLines => described("editor/vimDisplayLines", true, None),
             Self::WelcomeScreen => described("application/welcomeScreen", true, None),
+            Self::UpdateCheck => described("application/updateCheck", false, None),
         }
     }
 

@@ -25,6 +25,7 @@ use super::style_key::StyleKey;
 use super::styles_dialog::{StylesClosed, StylesDialog};
 use super::text_tip::TextTip;
 use super::toolbar::{Toolbar, name_of_style};
+use super::update_dialog::{Restart, UpdateDialog};
 use super::vim::Vim;
 use super::window_title::centred_title;
 use super::word_count::WordCount;
@@ -75,6 +76,7 @@ pub(super) enum Question {
     Preferences(Entity<PreferencesDialog>),
     About(Entity<AboutDialog>),
     Export(Entity<ExportDialog>),
+    Update(Entity<UpdateDialog>),
     Size(Entity<SizePicker>),
     Label(Entity<LabelField>),
 }
@@ -95,6 +97,7 @@ impl Dialog {
             Question::Preferences(dialog) => dialog.focus_handle(cx),
             Question::About(dialog) => dialog.focus_handle(cx),
             Question::Export(dialog) => dialog.focus_handle(cx),
+            Question::Update(dialog) => dialog.focus_handle(cx),
             Question::Size(picker) => picker.focus_handle(cx),
             Question::Label(label) => label.focus_handle(cx),
         }
@@ -134,6 +137,8 @@ pub struct MainWindow {
     renaming: Option<Task<()>>,
     empty_buttons: [FocusHandle; 2],
     is_finished: bool,
+    pub(super) restart: Option<Restart>,
+    pub(super) has_looked_for_updates: bool,
     _watching_keys: Task<()>,
     keyboard: Option<Entity<Keyboard<Self>>>,
     _changes: [Subscription; 9],
@@ -215,6 +220,8 @@ impl MainWindow {
             renaming: None,
             empty_buttons: [cx.focus_handle(), cx.focus_handle()],
             is_finished: false,
+            restart: None,
+            has_looked_for_updates: false,
             _watching_keys: watching_keys,
             keyboard: None,
             _changes: changes,
@@ -386,12 +393,27 @@ impl MainWindow {
                 self.wear_title_bar(window, cx);
                 self.wear_zoom(window, cx);
                 self.cover_view(window, cx);
+                self.look_for_updates_at_start(cx);
             }
             ProjectEvent::Finished => {
-                self.is_finished = true;
-                window.remove_window();
+                if !self.restart_updated(window, cx) {
+                    self.leave(window);
+                }
             }
         }
+    }
+
+    pub(super) fn leave(&mut self, window: &mut Window) {
+        self.is_finished = true;
+        window.remove_window();
+    }
+
+    pub(super) fn tell(&self, text: &'static str, cx: &mut Context<Self>) {
+        self.messages.update(cx, |bar, cx| bar.show(text, cx));
+    }
+
+    pub(super) fn drop_dialog(&mut self) {
+        self.dialog = None;
     }
 
     fn title_bar_shown(&self, window: &Window, cx: &App) -> TitleBarKind {
@@ -482,6 +504,9 @@ impl MainWindow {
         let dialog = cx.new(|cx| ProblemDialog::new(problem, cx));
         let choice = cx.subscribe_in(&dialog, window, |main, _, remedy: &Remedy, window, cx| {
             main.close_dialog(window, cx);
+            if *remedy == Remedy::KeepOpen {
+                main.restart = None;
+            }
             let remedy = remedy.clone();
             main.project
                 .update(cx, |project, cx| project.apply(remedy, window, cx));
@@ -968,6 +993,7 @@ impl MainWindow {
             WindowCommand::ShowLanguages => self.offer_languages(window, cx),
             WindowCommand::ShowPreferences => self.show_preferences(window, cx),
             WindowCommand::ShowAbout => self.show_about(window, cx),
+            WindowCommand::CheckForUpdates => self.check_for_updates(window, cx),
             WindowCommand::Export(scope) => self.show_export(scope, window, cx),
             WindowCommand::DeleteChapter => {
                 if let Some(path) = self.chapter_meant(window, cx) {
@@ -1492,6 +1518,7 @@ impl Render for MainWindow {
             Question::Preferences(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::About(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Export(dialog) => shaded(dialog.clone()).into_any_element(),
+            Question::Update(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Size(picker) => picker.clone().into_any_element(),
             Question::Label(label) => label.clone().into_any_element(),
         });

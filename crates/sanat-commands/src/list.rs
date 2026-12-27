@@ -22,6 +22,7 @@ pub const COMMANDS: &[Command] = commands! {
         "app.keyBindings", "Edit the key bindings file", Always, [], "K";
         "app.welcome", "Welcome screen", Always, [], "W";
         "app.about", "About Sanat", Always, [], "?";
+        "app.checkForUpdates", "Check for updates…", Always, [], "U";
     }
     Document {
         "document.checkpoint", "Save checkpoint", HasChapter, ["Mod+S", "Save"], "w";

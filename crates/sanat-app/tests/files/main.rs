@@ -46,6 +46,7 @@ mod themes;
 mod title_bar;
 mod toolbar;
 mod trouble;
+mod updates;
 mod vim;
 mod window;
 mod writing;

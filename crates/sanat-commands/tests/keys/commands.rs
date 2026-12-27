@@ -17,8 +17,9 @@ const SHARED_SHORTCUTS: [(&str, &str, &str); 3] = [
     ),
 ];
 const WITHOUT_LEADER_KEY_IN_CPP: usize = 76;
-const ADDED_TO_THE_CPP_LIST: [(&str, &str); 21] = [
+const ADDED_TO_THE_CPP_LIST: [(&str, &str); 22] = [
     ("app.about", "About Sanat"),
+    ("app.checkForUpdates", "Check for updates…"),
     ("editor.style.reset", "Reset the style to its defaults"),
     (
         "view.footnotesOnPages.toggle",

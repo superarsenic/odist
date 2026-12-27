@@ -24,6 +24,7 @@ sanat-scene.workspace = true
 sanat-search.workspace = true
 sanat-store.workspace = true
 sanat-text.workspace = true
+sanat-update.workspace = true
 sanat-vim.workspace = true
 sanat-workspace.workspace = true
 serde_json.workspace = true

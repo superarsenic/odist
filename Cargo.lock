@@ -6013,6 +6013,7 @@ dependencies = [
  "sanat-search",
  "sanat-store",
  "sanat-text",
+ "sanat-update",
  "sanat-vim",
  "sanat-workspace",
  "serde_json",

@@ -83,6 +83,7 @@ fn every_control_has_a_name_for_screen_readers(cx: &mut TestAppContext) {
         "workspace.switchProject",
         "app.preferences",
         "app.about",
+        "app.checkForUpdates",
         "editor.styles.edit",
         "workspace.chapterDetails",
         "workspace.exportProject",
