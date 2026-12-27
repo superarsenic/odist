@@ -3,7 +3,7 @@ use crate::shelf::{Shelf, TestFolder};
 use gpui::{TestAppContext, px, size};
 use odist_core::style::{BlockType, FieldContent};
 
-const STAT_BLOCKS: &str = include_str!("../../../../extensions/stat-blocks.odist-extension");
+const STAT_BLOCKS: &str = include_str!("../../../odist-workspace/tests/samples/stat-blocks.odist-extension");
 const ROW: &str = "extension-odist.stat-blocks";
 const REMOVE: &str = "remove-odist.stat-blocks";
 const INSERT: &str = "editor.extensionBlock.insert";

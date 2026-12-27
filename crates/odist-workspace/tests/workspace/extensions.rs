@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use std::fs;
 use std::path::PathBuf;
 
-const STAT_BLOCKS: &[u8] = include_bytes!("../../../../extensions/stat-blocks.odist-extension");
+const STAT_BLOCKS: &[u8] = include_bytes!("../samples/stat-blocks.odist-extension");
 
 fn manifest() -> Value {
     json!({
