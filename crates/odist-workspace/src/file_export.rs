@@ -1,4 +1,5 @@
 use crate::contents::CheckedContents;
+use crate::listed_chapters::ListedChapters;
 use crate::{ChapterContents, FileExport, Format, MissingPicture, ProjectPath, text_of};
 use odist_core::StyleSheet;
 use std::fs::{self, File};
@@ -54,8 +55,9 @@ where
     R: FnMut(&ProjectPath) -> Result<ChapterContents, String>,
 {
     let mut done = WrittenFiles::default();
+    let chapters = ListedChapters::read(exports, sheet, &mut read);
     for export in exports {
-        if let Err(problem) = write_chapter(export, sheet, &mut read, &mut done) {
+        if let Err(problem) = write_chapter(export, (sheet, &chapters), &mut read, &mut done) {
             return Err(ExportStopped {
                 problem,
                 written: done.files,
@@ -67,7 +69,7 @@ where
 
 fn write_chapter<R>(
     export: &FileExport,
-    sheet: &StyleSheet,
+    (sheet, chapters): (&StyleSheet, &ListedChapters),
     read: &mut R,
     done: &mut WrittenFiles,
 ) -> Result<(), FileProblem>
@@ -103,6 +105,7 @@ where
         sheet,
         &contents.assets,
         image_folder,
+        &chapters.listed_in(&contents.document, sheet, &export.file),
     );
     let not_a_text = || problem_with(&export.file, ErrorKind::InvalidInput.into());
     let text = text.ok_or_else(not_a_text)?;

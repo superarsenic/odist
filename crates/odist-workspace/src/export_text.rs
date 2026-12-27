@@ -1,6 +1,6 @@
 use crate::Format;
 use odist_core::{Document, StyleSheet};
-use odist_interchange::{Assets, to_json, to_markdown, to_plain_text};
+use odist_interchange::{Assets, Listed, markdown_with, plain_text_with, to_json};
 
 const PREVIEW_LENGTH: usize = 6000;
 
@@ -10,12 +10,17 @@ pub fn text_of(
     sheet: &StyleSheet,
     assets: &Assets,
     image_folder: Option<&str>,
+    listed: &Listed,
 ) -> Option<String> {
     match (format, image_folder) {
         (Format::Pdf, _) => None,
-        (Format::Markdown, Some(folder)) => Some(to_markdown(document, sheet, assets, folder)),
-        (Format::Markdown, None) => Some(to_markdown(document, sheet, &Assets::new(), "")),
-        (Format::Text, _) => Some(to_plain_text(document)),
+        (Format::Markdown, Some(folder)) => {
+            Some(markdown_with(document, sheet, assets, folder, listed))
+        }
+        (Format::Markdown, None) => {
+            Some(markdown_with(document, sheet, &Assets::new(), "", listed))
+        }
+        (Format::Text, _) => Some(plain_text_with(document, listed)),
         (Format::Json, _) => Some(to_json(document, assets)),
     }
 }

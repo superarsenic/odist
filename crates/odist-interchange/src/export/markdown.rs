@@ -1,4 +1,5 @@
 use super::content::ContentOf;
+use super::contents::{Listed, NestedEntry};
 use super::inline::{Letters, LineEnd, render};
 use super::joined_blocks;
 use super::lists::Lists;
@@ -6,7 +7,8 @@ use crate::asset::Assets;
 use odist_core::Picture;
 use odist_core::style::BoxStyleRef;
 use odist_core::{
-    Document, Id, InlineObject, ListKind, Look, Node, NodeKind, StyleSheet, Table, attribute,
+    ContentsEntry, Document, Id, InlineObject, ListKind, Look, Node, NodeKind, StyleSheet, Table,
+    attribute,
 };
 use serde_json::Value;
 use std::collections::HashMap;
@@ -16,6 +18,7 @@ pub const DEFAULT_IMAGE_FOLDER: &str = "images";
 
 const NOTE_CONTINUATION: &str = "    ";
 const RULE: &str = "---\n";
+const SPACES_PER_LEVEL: usize = 2;
 
 pub fn to_markdown(
     document: &Document,
@@ -23,12 +26,24 @@ pub fn to_markdown(
     images: &Assets,
     image_folder: &str,
 ) -> String {
+    let listed = Listed::own(document, sheet);
+    markdown_with(document, sheet, images, image_folder, &listed)
+}
+
+pub fn markdown_with(
+    document: &Document,
+    sheet: &StyleSheet,
+    images: &Assets,
+    image_folder: &str,
+    listed: &Listed,
+) -> String {
     let path = |(id, asset): (&String, &crate::Asset)| {
         let file = asset.file_name(id);
         (id.clone(), format!("{image_folder}/{file}"))
     };
     let source = Source {
         content: ContentOf::new(document, sheet),
+        listed,
         images: images.iter().map(path).collect(),
     };
     let mut out = source.markdown_of(&source.content.body(), true);
@@ -38,6 +53,7 @@ pub fn to_markdown(
 
 struct Source<'a> {
     content: ContentOf<'a>,
+    listed: &'a Listed,
     images: HashMap<String, String>,
 }
 
@@ -94,6 +110,8 @@ impl<'a> Source<'a> {
                 parts.add(&self.field(node));
             } else if node.is_framed() {
                 parts.add(&self.callout(node));
+            } else if node.kind == NodeKind::Contents {
+                parts.add(&self.contents(node));
             } else if node.kind == NodeKind::HorizontalLine {
                 parts.add(RULE);
             } else if let Some(picture) = Picture::of_block(node) {
@@ -170,6 +188,24 @@ impl<'a> Source<'a> {
         }
     }
 
+    fn entry(&self, entry: &ContentsEntry) -> String {
+        let letters = Letters::plain(&entry.title, Look::default());
+        let label = self.letters(&letters, LineEnd::Space);
+        match self.listed.address_of(entry) {
+            Some(address) => format!("[{label}](<{}>)", escaped_path(address)),
+            None => label,
+        }
+    }
+
+    fn contents(&self, contents: &Node) -> String {
+        let entries = self.listed.entries_of(contents).into_iter();
+        let lines = entries.map(|NestedEntry { depth, entry }| {
+            let indent = " ".repeat(depth * SPACES_PER_LEVEL);
+            format!("{indent}- {}\n", self.entry(&entry))
+        });
+        lines.collect()
+    }
+
     fn callout(&self, callout: &Node) -> String {
         let named = |name| callout.attributes.get(name).and_then(Value::as_str);
         let kind = named(attribute::CALLOUT_KIND).unwrap_or_default();
@@ -233,6 +269,11 @@ impl<'a> Source<'a> {
             "<br>",
             |node| match Picture::of_block(node) {
                 Some(picture) => self.picture(&picture),
+                None if node.kind == NodeKind::Contents => {
+                    let entries = self.listed.entries_of(node).into_iter();
+                    let entries = entries.map(|nested| self.entry(&nested.entry));
+                    entries.collect::<Vec<_>>().join("<br>")
+                }
                 None => self.inline(node, LineEnd::Tag),
             },
         )

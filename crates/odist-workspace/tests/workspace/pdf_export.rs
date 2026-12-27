@@ -613,3 +613,58 @@ fn only_the_last_page_and_the_open_chapter_hold_pictures() {
     assert_eq!(pdf.page_count(), usize::from(count));
     assert!(most <= 2, "{most}");
 }
+
+#[test]
+fn a_table_of_contents_has_the_pages_of_its_headings_and_links_to_them() {
+    let far = heading("Far", 1);
+    let mut later = long_text(1_200);
+    later.push(far);
+    let front = document(vec![Node::contents_of_project(), heading("Near", 1)]);
+    let own = document(vec![Node::contents(), heading("Last", 1)]);
+    let book = book(vec![("a", front), ("b", document(later)), ("c", own)]);
+    let setup = PageSetup {
+        first_page_number: 5,
+        ..PageSetup::default()
+    };
+    let pdf = read(&book, setup);
+    let (target, end) = (page_of(&pdf, "Far"), pdf.pages().len() - 1);
+    assert!(target > 1 && target < end);
+    let pages = link_places(&pdf)
+        .into_iter()
+        .map(|(from, to, _)| (from, to));
+    let pages: Vec<_> = pages.collect();
+    let expected = [
+        (0, 0),
+        (0, 0),
+        (0, 1),
+        (0, target),
+        (0, end),
+        (0, end),
+        (end, end),
+    ];
+    assert_eq!(pages, expected);
+    let front = pdf.text(0);
+    let numbers = front.split(". ").filter_map(|part| part.strip_prefix('.'));
+    let numbers: Vec<&str> = numbers.map(str::trim).collect();
+    let mut expected = [0, 0, 1, target, end, end].map(|page| (page + 5).to_string());
+    expected[5] += "Near5";
+    assert_eq!(numbers, expected, "{front}");
+    assert!(front.contains(". . . . ."), "{front}");
+}
+
+#[test]
+fn page_numbers_can_be_left_out_of_a_table_of_contents() {
+    let contents = Node::contents();
+    let attributes = contents.attributes.with(
+        odist_core::attribute::CONTENTS_PAGE_NUMBERS,
+        Some(false.into()),
+    );
+    let contents = Node {
+        attributes,
+        ..contents
+    };
+    let book = book(vec![("a", document(vec![contents, heading("Near", 1)]))]);
+    let pdf = read(&book, PageSetup::default());
+    assert!(!pdf.text(0).contains(". ."));
+    assert_eq!(link_places(&pdf).len(), 1);
+}

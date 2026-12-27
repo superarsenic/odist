@@ -10,7 +10,8 @@ use crate::turned::LONGEST_LINE_WITHOUT_PAGES;
 use crate::view::Anchor;
 use crate::written::{Insertion, Source, WrittenParagraph};
 use odist_core::{
-    ChapterHeadings, Document, Id, NotePlace, Numbers, Position, ResolvedStyles, Transaction,
+    ChapterHeadings, Document, Id, NotePlace, Numbers, PagesOfHeadings, Position, ResolvedStyles,
+    Transaction,
 };
 use odist_text::Typesetter;
 use std::collections::{HashSet, VecDeque};
@@ -44,6 +45,7 @@ pub struct DocumentLayout {
     laid_out: u64,
     pub(crate) note_place: NotePlace,
     pub(crate) project_headings: Arc<[ChapterHeadings]>,
+    pub(crate) heading_pages: Option<Arc<PagesOfHeadings>>,
     waiting: VecDeque<(usize, Id)>,
     longest_step: Option<Duration>,
     searches: u64,
@@ -77,6 +79,7 @@ impl DocumentLayout {
                 entries: Arc::default(),
             },
             project_headings: Arc::default(),
+            heading_pages: None,
             marginalia: Marginalia::default(),
             background: Background::new(&typesetter),
             typesetter,

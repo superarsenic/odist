@@ -288,12 +288,24 @@ impl PageSetup {
         if !self.page_numbers || (page_index == 0 && !self.number_first_page) {
             return None;
         }
+        Some(self.number_of_page(page_index))
+    }
+
+    pub fn number_of_page(&self, page_index: u32) -> String {
         let number = self.first_page_number.saturating_add(page_index);
-        Some(match self.page_number_format {
+        match self.page_number_format {
             PageNumberFormat::Arabic => number.to_string(),
             PageNumberFormat::LowerRoman => roman_numeral(number).to_lowercase(),
             PageNumberFormat::UpperRoman => roman_numeral(number),
-        })
+        }
+    }
+
+    pub const fn wide_page_number(&self) -> &'static str {
+        match self.page_number_format {
+            PageNumberFormat::Arabic => "0000",
+            PageNumberFormat::LowerRoman => "lxxxviii",
+            PageNumberFormat::UpperRoman => "LXXXVIII",
+        }
     }
 
     pub fn to_json(&self) -> Value {

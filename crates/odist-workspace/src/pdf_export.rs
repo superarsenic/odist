@@ -3,8 +3,8 @@ use crate::pictures::ChapterPictures;
 use crate::{ChapterContents, MissingPicture, PdfPlan, ProjectPath, ProjectPlace};
 use odist_core::edit::{Outline, heading_title};
 use odist_core::{
-    CharOffset, Document, Id, Marks, Operation, PageSetup, Position, ResolvedStyles, Selection,
-    Transaction,
+    ChapterHeadings, CharOffset, Document, Headings, Id, Marks, NodeKind, Operation, PageSetup,
+    PagesOfHeadings, Position, ResolvedStyles, Selection, Transaction,
 };
 use odist_interchange::{Assets, assets_used_by, is_external};
 use odist_layout::{DocumentLayout, FrameRequest, Overlays, Palette, Paper, Pool, Sheet, Wake};
@@ -99,6 +99,7 @@ pub struct PdfExport<R> {
     details: Details,
     wanted: HashSet<Target>,
     places: HashMap<Target, Place>,
+    headings: Arc<[ChapterHeadings]>,
     pages_before: u32,
     has_several_chapters: bool,
     with_outline: bool,
@@ -176,6 +177,7 @@ where
             open: None,
             wanted: HashSet::new(),
             places: HashMap::new(),
+            headings: Arc::default(),
             pages_before: 0,
             missing_pictures: Vec::new(),
             look,
@@ -285,9 +287,66 @@ where
                 }
             }
         }
+        self.headings = self.headings_of_chapters();
+        for index in 0..self.chapters.len() {
+            for target in self.listed_by(index) {
+                self.wanted.insert(target);
+                if target.chapter >= index {
+                    last = last.max(Some(target.chapter));
+                }
+            }
+        }
         match last {
             Some(last) => self.stage = Stage::FindingPlaces { last },
             None => self.start_writing(),
+        }
+    }
+
+    fn headings_of_chapters(&self) -> Arc<[ChapterHeadings]> {
+        let chapters = self.chapters.iter();
+        let headings = chapters.map(|chapter| {
+            let name = chapter.path.title().into();
+            ChapterHeadings::of(&chapter.document, name, &self.look.styles)
+        });
+        headings.collect()
+    }
+
+    fn listed_by(&self, index: usize) -> Vec<Target> {
+        let Some(chapter) = self.chapters.get(index) else {
+            return Vec::new();
+        };
+        let blocks = chapter.document.blocks();
+        let mut blocks = blocks
+            .filter(|node| node.kind == NodeKind::Contents)
+            .peekable();
+        if blocks.peek().is_none() {
+            return Vec::new();
+        }
+        let headings = Headings::of(&chapter.document, &self.look.styles, &self.headings);
+        let entries = blocks.flat_map(|contents| headings.shown(contents).collect::<Vec<_>>());
+        entries
+            .filter_map(|entry| self.target_in((entry.document, entry.heading), index))
+            .collect()
+    }
+
+    fn target_in(&self, (document, heading): (Id, Id), from: usize) -> Option<Target> {
+        let place = ProjectPlace {
+            document,
+            paragraph: Some(heading),
+        };
+        self.target_of(&place.to_string(), from)
+    }
+
+    fn pages_of_headings(&self, index: usize) -> PagesOfHeadings {
+        let numbers = self.listed_by(index).into_iter().filter_map(|target| {
+            let page = u32::try_from(self.places.get(&target)?.page).ok()?;
+            let document = self.chapters.get(target.chapter)?.document.id();
+            let number = self.look.setup.number_of_page(page);
+            Some(((document, target.paragraph?), number))
+        });
+        PagesOfHeadings {
+            numbers: numbers.collect(),
+            widest: self.look.setup.wide_page_number().into(),
         }
     }
 
@@ -370,6 +429,7 @@ where
 
     fn opened(&mut self) -> Result<Option<OpenChapter>, PdfExportError> {
         let index = self.next;
+        let pages = Arc::new(self.pages_of_headings(index));
         let Some(chapter) = self.chapters.get_mut(index) else {
             return Ok(None);
         };
@@ -393,6 +453,8 @@ where
             self.look.typesetter.clone(),
         );
         layout.set_note_place(self.look.setup.note_place);
+        layout.show_project_headings(Arc::clone(&self.headings));
+        layout.show_pages_of_headings(Some(pages));
         Ok(Some(OpenChapter {
             index,
             path,
@@ -487,12 +549,20 @@ where
         };
         let frame = layout.frame_with_pictures(&request, &|asset| open.pictures.state_of(asset));
         let on_page = open.links.iter().filter(|link| link.pages.contains(&page));
-        let links: Vec<Link> = on_page
+        let mut links: Vec<Link> = on_page
             .map(|placed| Link {
                 areas: layout.selection_rectangles(placed.selection),
                 target: placed.target.clone(),
             })
             .collect();
+        for (heading, area) in layout.listed_lines_on(page) {
+            let target = self.target_in(heading, open.index);
+            let place = target.and_then(|target| self.places.get(&target));
+            links.extend(place.map(|place| Link {
+                areas: vec![area],
+                target: LinkTarget::Place(*place),
+            }));
+        }
         let geometry = self.look.setup.in_points();
         pdf.add_page(&Page {
             frame: &frame,

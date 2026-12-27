@@ -112,6 +112,12 @@ impl Render for ContentsTab {
                     cx,
                 ));
             }
+            rows.push(command_switch(
+                "Page numbers",
+                values.page_numbers,
+                "editor.contents.pageNumbers",
+                cx,
+            ));
             rows.push(labelled(LEVELS.label, self.levels.clone(), cx));
             let actions = ACTIONS.iter();
             let actions = actions.filter_map(|action| action_button(*action, true, None, cx));

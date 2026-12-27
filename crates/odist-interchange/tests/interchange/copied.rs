@@ -5,10 +5,15 @@ use odist_interchange::{
     Asset, Assets, Cancel, ClipboardContents, CopiedText, Picture, read_fragment, to_json,
 };
 use serde_json::json;
+use std::sync::Arc;
 
 fn copied(fragment: &odist_core::Document) -> ClipboardContents {
-    let CopiedText { html, text } =
-        CopiedText::of(fragment, &StyleSheet::default(), &Assets::new());
+    let CopiedText { html, text } = CopiedText::of(
+        fragment,
+        &StyleSheet::default(),
+        &Assets::new(),
+        &Arc::default(),
+    );
     ClipboardContents::new(Some(html), Some(text))
 }
 
@@ -52,7 +57,8 @@ fn pictures_travel_with_the_copied_text() {
     };
     let fragment = build(vec![paragraph("one"), picture.to_block()]);
     let assets: Assets = [(asset.id(), asset)].into();
-    let CopiedText { html, .. } = CopiedText::of(&fragment, &StyleSheet::default(), &assets);
+    let CopiedText { html, .. } =
+        CopiedText::of(&fragment, &StyleSheet::default(), &assets, &Arc::default());
     let contents = ClipboardContents::new(Some(html), None);
     let found = read_fragment(&contents, &Cancel::default()).unwrap();
     assert_eq!(found, (fragment, assets));

@@ -1,9 +1,11 @@
 use crate::budget::{Budget, Cancel};
-use crate::export::to_html_fragment;
+use crate::export::{Listed, plain_text_with, to_html_fragment};
 use crate::html::{changed, from_html_within};
 use crate::json::from_json_within;
-use crate::{Assets, ClipboardContents, base64, to_json, to_plain_text, without_own_look};
-use odist_core::{Document, DocumentParts, Id, Node, StyleSheet, Text, attribute};
+use crate::{Assets, ClipboardContents, base64, to_json, without_own_look};
+use odist_core::{Document, DocumentParts, Headings, Id, Node, StyleSheet, Text, attribute};
+use std::collections::HashMap;
+use std::sync::Arc;
 
 const OWN_START: &str = "<meta name=\"odist-fragment\" content=\"";
 const OWN_END: char = '"';
@@ -15,11 +17,20 @@ pub struct CopiedText {
 }
 
 impl CopiedText {
-    pub fn of(fragment: &Document, sheet: &StyleSheet, assets: &Assets) -> Self {
+    pub fn of(
+        fragment: &Document,
+        sheet: &StyleSheet,
+        assets: &Assets,
+        headings: &Arc<Headings>,
+    ) -> Self {
+        let listed = Listed {
+            headings: Arc::clone(headings),
+            addresses: HashMap::new(),
+        };
         let fragment = &without_list_of_a_single_paragraph(fragment);
         let own = base64::encode(to_json(fragment, assets).as_bytes());
-        let shown = to_html_fragment(fragment, sheet, assets);
-        let mut text = to_plain_text(fragment);
+        let shown = to_html_fragment(fragment, sheet, assets, &listed);
+        let mut text = plain_text_with(fragment, &listed);
         text.pop();
         Self {
             html: format!("<meta charset=\"utf-8\">{OWN_START}{own}{OWN_END}>{shown}"),

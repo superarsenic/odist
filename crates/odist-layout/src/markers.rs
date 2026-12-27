@@ -30,6 +30,9 @@ pub(crate) struct Tick {
     pub(crate) place: Point,
 }
 
+const DOTS: &str = " .";
+const FEWEST_DOTS: f32 = 2.0;
+
 #[derive(Debug)]
 pub(crate) struct Marker {
     pub(crate) sign: Sign,
@@ -65,6 +68,61 @@ impl Marker {
             sign: Sign::Label(label),
             area,
         })
+    }
+
+    pub(crate) fn of_page(
+        text: &ParagraphLayout,
+        typesetter: &mut Typesetter,
+        style: &LayoutStyle,
+        (number, last_line): (&str, usize),
+        ((left, right), starts_right): ((f32, f32), bool),
+    ) -> Vec<Self> {
+        let style = LayoutStyle {
+            alignment: TextAlignment::Start,
+            first_line_indent: 0.0,
+            look: without_underline(style.look),
+            ..style.clone()
+        };
+        let Some(line) = text.lines().get(last_line) else {
+            return Vec::new();
+        };
+        let mut label = |text: &str| {
+            let layout = typesetter.lay_out(text, &style, &[], None);
+            let first = layout.lines().first()?;
+            let (width, baseline, height) = (ink_end(first)?, first.baseline, first.height);
+            let place = move |x: f32| Rectangle::new(x, line.baseline - baseline, width, height);
+            Some((layout, width, place))
+        };
+        let Some((number, width, place)) = label(number) else {
+            return Vec::new();
+        };
+        let gap = GAP * style.size;
+        let number_at = if starts_right { left } else { right - width };
+        let mut markers = vec![Self {
+            sign: Sign::Label(number),
+            area: place(number_at),
+        }];
+        let (from, to) = if starts_right {
+            let start = line.runs.first().map_or(right, |run| run.x);
+            (left + width + gap, start - gap)
+        } else {
+            (ink_end(line).unwrap_or(left) + gap, right - width - gap)
+        };
+        let Some((_, ten_dots, _)) = label(&DOTS.repeat(10)) else {
+            return markers;
+        };
+        let count = ((to - from) * 10.0 / ten_dots).floor();
+        if count >= FEWEST_DOTS
+            && let Some((dots, width, place)) = label(&DOTS.repeat(count as usize))
+        {
+            let x = if starts_right { from } else { to - width };
+            let dots = Self {
+                sign: Sign::Label(dots),
+                area: place(x),
+            };
+            markers.insert(0, dots);
+        }
+        markers
     }
 
     pub(crate) fn beside(
@@ -158,8 +216,15 @@ impl Shown {
     pub(crate) fn markers(&self) -> impl Iterator<Item = (&Marker, Rectangle)> {
         let markers = [self.written.marker(), self.written.note_number()];
         let markers = markers.into_iter().flatten();
+        let entries = self.written.contents().into_iter();
+        let entries = entries.flat_map(|contents| &contents.entries);
+        let shown = entries.filter(|entry| {
+            let last = entry.lines.end.checked_sub(1);
+            last.is_some_and(|line| self.lines.contains(&line))
+        });
         markers
             .filter(|_| self.lines.start == 0)
+            .chain(shown.flat_map(|entry| &entry.page_number))
             .map(|marker| (marker, self.place(marker.area)))
     }
 }

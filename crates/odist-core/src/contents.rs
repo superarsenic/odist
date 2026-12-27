@@ -2,6 +2,7 @@ use crate::edit::heading_title;
 use crate::{
     Content, Document, Id, MAX_HEADING_LEVEL, Node, NodeKind, ResolvedStyles, StyleRef, attribute,
 };
+use std::collections::HashMap;
 use std::sync::Arc;
 
 const USUAL_LEVELS: u8 = 3;
@@ -72,6 +73,62 @@ impl ContentsEntry {
     }
 }
 
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Headings {
+    chapter: Arc<[ContentsEntry]>,
+    project: Arc<[ContentsEntry]>,
+    pub pages: Option<Arc<PagesOfHeadings>>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PagesOfHeadings {
+    pub numbers: HashMap<(Id, Id), String>,
+    pub widest: Arc<str>,
+}
+
+impl Headings {
+    pub fn of(document: &Document, styles: &ResolvedStyles, project: &[ChapterHeadings]) -> Self {
+        let chapter = ContentsEntry::all_of(document, styles);
+        if project.is_empty() {
+            return Self {
+                project: Arc::clone(&chapter),
+                chapter,
+                pages: None,
+            };
+        }
+        let mut entries = Vec::new();
+        for listed in project {
+            let current = (listed.document == document.id())
+                .then(|| ChapterHeadings::of(document, Arc::clone(&listed.name), styles));
+            let listed = current.as_ref().unwrap_or(listed);
+            entries.extend(listed.title.clone());
+            entries.extend(listed.entries.iter().cloned());
+        }
+        Self {
+            chapter,
+            project: entries.into(),
+            pages: None,
+        }
+    }
+
+    pub fn shown(&self, contents: &Node) -> impl Iterator<Item = ContentsEntry> + '_ {
+        let levels = contents.contents_levels();
+        let entries = if contents.lists_project() {
+            &self.project
+        } else {
+            &self.chapter
+        };
+        let first = u8::from(!contents.lists_chapter_titles());
+        let shown = entries
+            .iter()
+            .filter(move |entry| (first..=levels).contains(&entry.level));
+        shown.map(move |entry| ContentsEntry {
+            level: (entry.level + 1 - first).min(MAX_HEADING_LEVEL),
+            ..entry.clone()
+        })
+    }
+}
+
 impl Node {
     pub fn contents() -> Self {
         Self::new(NodeKind::Contents, Content::Leaf)
@@ -97,6 +154,12 @@ impl Node {
     pub fn lists_chapter_titles(&self) -> bool {
         let titles = self.attributes.get(attribute::CONTENTS_CHAPTER_TITLES);
         self.lists_project() && titles.and_then(serde_json::Value::as_bool) != Some(false)
+    }
+
+    pub fn shows_page_numbers(&self) -> bool {
+        let numbers = self.attributes.get(attribute::CONTENTS_PAGE_NUMBERS);
+        self.kind == NodeKind::Contents
+            && numbers.and_then(serde_json::Value::as_bool) != Some(false)
     }
 
     pub fn contents_levels(&self) -> u8 {

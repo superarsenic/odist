@@ -32,6 +32,7 @@ pub enum ContentsSetting {
     Levels(u8),
     OfProject(bool),
     ChapterTitles(bool),
+    PageNumbers(bool),
 }
 
 pub fn set_contents(
@@ -46,6 +47,10 @@ pub fn set_contents(
                 let levels = levels.clamp(1, MAX_HEADING_LEVEL);
                 (attribute::CONTENTS_LEVELS, Some(levels.into()))
             }
+            ContentsSetting::PageNumbers(is_on) => (
+                attribute::CONTENTS_PAGE_NUMBERS,
+                (!is_on).then(|| false.into()),
+            ),
             ContentsSetting::ChapterTitles(is_on) => (
                 attribute::CONTENTS_CHAPTER_TITLES,
                 (!is_on).then(|| false.into()),

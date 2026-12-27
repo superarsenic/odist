@@ -124,7 +124,12 @@ impl EditorView {
     }
 
     pub fn put_on_clipboard(&self, fragment: &Document, cx: &mut Context<Self>) -> bool {
-        let copied = CopiedText::of(fragment, &self.sheet(), &Assets::new());
+        let copied = CopiedText::of(
+            fragment,
+            &self.sheet(),
+            &Assets::new(),
+            self.page.layout().headings(),
+        );
         let is_written = clipboard(cx).is_some_and(|clipboard| clipboard.write(&copied, cx));
         if is_written && !assets_used_by(fragment).is_empty() {
             cx.emit(PicturesCopied(fragment.clone()));
@@ -142,10 +147,11 @@ impl EditorView {
         let Some(clipboard) = clipboard(cx) else {
             return;
         };
-        let without = CopiedText::of(fragment, &sheet, &Assets::new());
+        let headings = self.page.layout().headings();
+        let without = CopiedText::of(fragment, &sheet, &Assets::new(), headings);
         let without = ClipboardContents::new(Some(without.html), Some(without.text));
         if clipboard.read(cx).own == without.own {
-            clipboard.write(&CopiedText::of(fragment, &sheet, assets), cx);
+            clipboard.write(&CopiedText::of(fragment, &sheet, assets, headings), cx);
         }
     }
 

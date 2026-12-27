@@ -3,6 +3,7 @@ mod lists;
 mod table;
 
 use super::content::ContentOf;
+use super::contents::{Listed, NestedEntry};
 use crate::asset::Assets;
 use crate::base64;
 use crate::print_colors::{SHADING_COLORS, TEXT_COLORS};
@@ -27,16 +28,23 @@ const INLINE_IMAGE_HEIGHTS: [u64; 2] = [25, 4000];
 const FULL_HEIGHT: u64 = 100;
 
 pub fn to_html(document: &Document, sheet: &StyleSheet, images: &Assets) -> String {
-    let body = to_html_fragment(document, sheet, images);
+    let listed = Listed::own(document, sheet);
+    let body = to_html_fragment(document, sheet, images, &listed);
     format!(
         "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"></head><body>\n{body}</body></html>\n"
     )
 }
 
-pub fn to_html_fragment(document: &Document, sheet: &StyleSheet, images: &Assets) -> String {
+pub fn to_html_fragment(
+    document: &Document,
+    sheet: &StyleSheet,
+    images: &Assets,
+    listed: &Listed,
+) -> String {
     let source = Source {
         content: ContentOf::new(document, sheet),
         images,
+        listed,
     };
     let body = source.html_of(&source.content.body());
     body + &source.footnotes()
@@ -45,6 +53,7 @@ pub fn to_html_fragment(document: &Document, sheet: &StyleSheet, images: &Assets
 struct Source<'a> {
     content: ContentOf<'a>,
     images: &'a Assets,
+    listed: &'a Listed,
 }
 
 impl Source<'_> {
@@ -82,6 +91,8 @@ impl Source<'_> {
                 out += &self.callout(node);
             } else if node.kind == NodeKind::Image {
                 out += &self.picture(node);
+            } else if node.kind == NodeKind::Contents {
+                out += &self.contents(node);
             } else if node.kind == NodeKind::HorizontalLine {
                 out += &self.line(node);
             } else {
@@ -141,6 +152,22 @@ impl Source<'_> {
             escaped(&asset.media_type),
             base64::encode(&asset.bytes)
         )
+    }
+
+    fn contents(&self, node: &Node) -> String {
+        let mut out = String::new();
+        let mut open = 0;
+        for NestedEntry { depth, entry } in self.listed.entries_of(node) {
+            if open > depth {
+                out += &"</li></ul>".repeat(open - depth - 1);
+                out += "</li>\n<li>";
+            } else {
+                out += "<ul>\n<li>";
+            }
+            out += &escaped(&entry.title);
+            open = depth + 1;
+        }
+        out + &"</li></ul>\n".repeat(open)
     }
 
     fn line(&self, node: &Node) -> String {

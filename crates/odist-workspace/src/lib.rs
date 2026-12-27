@@ -13,6 +13,7 @@ mod file_export;
 mod gradient;
 mod known_projects;
 mod languages;
+mod listed_chapters;
 mod panes;
 mod panes_json;
 mod pdf_export;

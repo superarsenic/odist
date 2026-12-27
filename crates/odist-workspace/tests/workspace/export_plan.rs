@@ -276,7 +276,16 @@ fn the_text_of_a_chapter_can_leave_the_pictures_out() {
     let image = from_markdown(b"text\n\n![map](map.png)", &mut |_| Some(picture.clone())).unwrap();
     let assets = Assets::from([(asset.id(), asset)]);
     let sheet = StyleSheet::default();
-    let written = |format, folder| text_of(format, &image.document, &sheet, &assets, folder);
+    let written = |format, folder| {
+        text_of(
+            format,
+            &image.document,
+            &sheet,
+            &assets,
+            folder,
+            &Default::default(),
+        )
+    };
     let with = written(Format::Markdown, Some("One-images")).unwrap();
     assert!(with.contains("One-images/"), "{with}");
     let without = written(Format::Markdown, None).unwrap();
@@ -301,6 +310,13 @@ fn plain_text_is_written_for_txt() {
     let nodes = vec![Node::paragraph(Text::plain("The end."))];
     let document = Document::from_parts(DocumentParts::in_order(Id::generate(), nodes)).unwrap();
     let sheet = StyleSheet::default();
-    let text = text_of(Format::Text, &document, &sheet, &Assets::new(), None);
+    let text = text_of(
+        Format::Text,
+        &document,
+        &sheet,
+        &Assets::new(),
+        None,
+        &Default::default(),
+    );
     assert_eq!(text.unwrap(), "The end.\n");
 }

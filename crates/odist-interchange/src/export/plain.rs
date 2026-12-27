@@ -1,3 +1,4 @@
+use super::contents::{Listed, NestedEntry};
 use super::{joined_blocks, list_label};
 use odist_core::Picture;
 use odist_core::{Document, Id, LINE_BREAK, MarkRun, Node, NodeKind, Numbers, Table};
@@ -6,8 +7,13 @@ const SPACES_PER_LEVEL: usize = 2;
 const HORIZONTAL_LINE: &str = "---";
 
 pub fn to_plain_text(document: &Document) -> String {
+    plain_text_with(document, &Listed::default())
+}
+
+pub fn plain_text_with(document: &Document, listed: &Listed) -> String {
     let mut writer = Writer {
         document,
+        listed,
         numbers: Numbers::of(document),
         out: String::new(),
     };
@@ -17,6 +23,7 @@ pub fn to_plain_text(document: &Document) -> String {
 
 struct Writer<'a> {
     document: &'a Document,
+    listed: &'a Listed,
     numbers: Numbers,
     out: String,
 }
@@ -44,6 +51,14 @@ impl Writer<'_> {
     }
 
     fn write_block(&mut self, node: &Node) {
+        if node.kind == NodeKind::Contents {
+            for NestedEntry { depth, entry } in self.listed.entries_of(node) {
+                self.out += &" ".repeat(depth * SPACES_PER_LEVEL);
+                self.out += &entry.title;
+                self.out.push('\n');
+            }
+            return;
+        }
         let level = node.list().map_or(0, |item| usize::from(item.level));
         self.out += &" ".repeat(level * SPACES_PER_LEVEL);
         self.out += &list_label(&self.numbers, node);
@@ -68,6 +83,11 @@ impl Writer<'_> {
     fn readable(&self, node: &Node) -> String {
         if node.kind == NodeKind::HorizontalLine {
             return HORIZONTAL_LINE.to_owned();
+        }
+        if node.kind == NodeKind::Contents {
+            let entries = self.listed.entries_of(node).into_iter();
+            let titles: Vec<String> = entries.map(|nested| nested.entry.title).collect();
+            return titles.join(", ");
         }
         let Some(text) = node.text() else {
             return String::new();

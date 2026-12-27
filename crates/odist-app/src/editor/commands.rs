@@ -83,7 +83,7 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 69] = [
+const EDITS: [(&str, EditorCommand); 70] = [
     (
         "editor.character.apply.emphasis",
         EditorCommand::CharacterStyle(Some(CharacterStyleRef::Emphasis)),
@@ -127,6 +127,10 @@ const EDITS: [(&str, EditorCommand); 69] = [
     (
         "editor.contents.chapterTitles",
         EditorCommand::Contents(ContentsCommand::ChapterTitles),
+    ),
+    (
+        "editor.contents.pageNumbers",
+        EditorCommand::Contents(ContentsCommand::PageNumbers),
     ),
     (
         "editor.contents.moreLevels",

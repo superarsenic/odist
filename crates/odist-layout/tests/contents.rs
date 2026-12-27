@@ -6,11 +6,12 @@ mod support;
 use odist_core::edit::{self, ContentsSetting};
 use odist_core::style::ParagraphChanges;
 use odist_core::{
-    ChapterHeadings, Document, Id, Node, PageSetup, Position, Selection, StyleRef, StyleSheet,
-    Transaction, attribute,
+    ChapterHeadings, Document, Id, Node, PageSetup, PagesOfHeadings, Position, Selection, StyleRef,
+    StyleSheet, Transaction, attribute,
 };
 use odist_layout::{Changes, DocumentLayout, Movement, Sheet};
 use odist_scene::{Layer, Point};
+use std::sync::Arc;
 use support::*;
 
 fn heading(level: u8, text: &str) -> Node {
@@ -249,4 +250,59 @@ fn every_level_wears_its_own_style() {
     let after = heights(&mut layout);
     assert_near(before[0].into(), after[0].into(), 0.01);
     assert!(after[1] > before[1] * 1.5, "{before:?} {after:?}");
+}
+
+#[test]
+fn page_numbers_stand_at_the_edge_and_never_move_the_entries() {
+    let mut nodes = book();
+    let long = "word ".repeat(60);
+    nodes.push(heading(1, &long));
+    let mut layout = lay_out_all(&document_of(nodes));
+    let document = layout.document().id();
+    let headings = [block(&layout, 1), block(&layout, 3), block(&layout, 5)];
+    let pages = |numbers: [&str; 3]| {
+        let numbers = headings.into_iter().zip(numbers);
+        let numbers = numbers.map(|(id, number)| ((document, id), number.to_owned()));
+        Some(Arc::new(PagesOfHeadings {
+            numbers: numbers.collect(),
+            widest: "0000".into(),
+        }))
+    };
+    let edges = |layout: &DocumentLayout| {
+        let shown = frame(layout);
+        let runs = &shown.layer(Layer::Text).glyphs;
+        let ends = |number: &str| {
+            let run = runs.iter().find(|run| *run.text == *number).unwrap();
+            run.origin.x
+        };
+        (ends("7"), ends("8"), ends("9"))
+    };
+    assert!(layout.show_pages_of_headings(pages(["7", "8", "9"])));
+    finish(&mut layout);
+    let (first, second, third) = edges(&layout);
+    assert_near(first.into(), second.into(), 1.0);
+    assert_near(first.into(), third.into(), 1.0);
+    assert!(first > WIDTH * 0.9, "{first}");
+    let height = layout.content_height();
+    assert!(layout.show_pages_of_headings(pages(["1007", "1008", "1009"])));
+    finish(&mut layout);
+    assert_eq!(layout.content_height(), height);
+}
+
+#[test]
+fn the_page_number_of_an_arabic_heading_stands_at_the_left() {
+    let mut nodes = book();
+    nodes.push(heading(1, "مرحبا"));
+    let mut layout = lay_out_all(&document_of(nodes));
+    let place = (layout.document().id(), block(&layout, 5));
+    let pages = PagesOfHeadings {
+        numbers: [(place, "7".to_owned())].into(),
+        widest: "0000".into(),
+    };
+    layout.show_pages_of_headings(Some(Arc::new(pages)));
+    finish(&mut layout);
+    let shown = frame(&layout);
+    let runs = &shown.layer(Layer::Text).glyphs;
+    let number = runs.iter().find(|run| *run.text == *"7").unwrap();
+    assert!(number.origin.x < WIDTH * 0.2, "{}", number.origin.x);
 }

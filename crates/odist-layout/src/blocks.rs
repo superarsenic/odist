@@ -1,7 +1,7 @@
 use crate::background::Finished;
 use crate::boxes::{Area, BOX_MARGIN, Framing, Labels};
 use crate::changes::{Changes, Extent};
-use crate::contents_block::{Headings, is_contents};
+use crate::contents_block::is_contents;
 use crate::flow::{Content, Edge, Flow, Key, Leaf, LineMark, Lines, Part, Unit, on_grid};
 use crate::footnotes::{Counted, NOTES_GAP, holds_marks};
 use crate::grid::{CellFrame, Grid, share_above};
@@ -13,7 +13,7 @@ use crate::units::layout_units;
 use crate::written::{Room, Shape, Source, WrittenParagraph, is_caption};
 use odist_core::style::ParagraphLook;
 use odist_core::{
-    CharOffset, Document, Id, IdMap, Look, Marks, Node, NodeKind, NotePlace, Numbers,
+    CharOffset, Document, Headings, Id, IdMap, Look, Marks, Node, NodeKind, NotePlace, Numbers,
     ParagraphBreak, ResolvedStyles, TextDirection,
 };
 use odist_text::Typesetter;

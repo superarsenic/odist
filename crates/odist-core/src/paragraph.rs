@@ -8,6 +8,7 @@ pub mod attribute {
     pub const ALIGNMENT: &str = "alignment";
     pub const CONTENTS_LEVELS: &str = "contentsLevels";
     pub const CONTENTS_OF_PROJECT: &str = "contentsOfProject";
+    pub const CONTENTS_PAGE_NUMBERS: &str = "contentsPageNumbers";
     pub const CONTENTS_CHAPTER_TITLES: &str = "contentsChapterTitles";
     pub const COLUMNS: &str = "columns";
     pub const LIST: &str = "list";

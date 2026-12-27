@@ -17,7 +17,7 @@ use gpui_base::A11yDisabledExt;
 use gpui_component::FocusTrapElement;
 use gpui_component::scroll::ScrollableElement;
 use odist_core::StyleSheet;
-use odist_interchange::assets_used_by;
+use odist_interchange::{Listed, assets_used_by};
 use odist_text::BUNDLED_FIXED_WIDTH;
 use odist_workspace::{
     ChapterContents, ExportPlan, ExportTarget, Format, ProjectPath, image_folder_for, preview_of,
@@ -256,7 +256,9 @@ impl ExportDialog {
             let ChapterContents {
                 document, assets, ..
             } = contents;
-            text_of(format, &document, &sheet, &assets, images.as_deref()).map(preview_of)
+            let listed = Listed::own(&document, &sheet);
+            let images = images.as_deref();
+            text_of(format, &document, &sheet, &assets, images, &listed).map(preview_of)
         });
         self.writing_text = Some(cx.spawn(async move |dialog, cx| {
             let text = writing.await.unwrap_or_default();

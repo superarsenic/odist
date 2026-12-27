@@ -1,15 +1,13 @@
-use crate::contents_block::{
-    Headings, WrittenContents, WrittenEntry, is_contents, label_without_entries, shown_entries,
-};
+use crate::contents_block::{WrittenContents, WrittenEntry, is_contents, label_without_entries};
 use crate::custom_block::custom_block_label;
 use crate::footnotes::{Counted, write_mark};
-use crate::markers::Marker;
+use crate::markers::{Marker, ink_end};
 use crate::picture::{Picture, PictureInText, Size};
 use crate::turned::{TurnedText, Turning};
 use crate::units::layout_units;
 use odist_core::style::{LineSpacingRule, ParagraphLook};
 use odist_core::{
-    Alignment, CharOffset, ColorChoice, Id, InlineObject, Look, Marks, Node, NodeKind,
+    Alignment, CharOffset, ColorChoice, Headings, Id, InlineObject, Look, Marks, Node, NodeKind,
     ResolvedStyles, StyleRef,
 };
 use odist_scene::{Point, Rectangle};
@@ -22,6 +20,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 const TENTHS_OF_A_POINT: f64 = 10.0;
+const SPACE_BEFORE_PAGE_NUMBER: f32 = 1.0;
 pub(crate) const UNWRAPPED: f32 = 100_000.0;
 const NARROWEST_TEXT: f32 = 8.0;
 const LARGEST_INDENT_SHARE: f32 = 0.6;
@@ -358,24 +357,46 @@ impl WrittenParagraph {
         let mut parts = Vec::new();
         let mut lines = 0;
         let mut space_below = 0.0;
-        for entry in shown_entries(node, source) {
+        let mut numbered = Vec::new();
+        let has_numbers = node.shows_page_numbers() && room.turned.is_none();
+        let pages = source.pages.as_ref().filter(|_| has_numbers);
+        for entry in source.shown(node) {
             let look = styles.paragraph(StyleRef::Contents(entry.level));
             let look = &*text_look(styles, Cow::Borrowed(look), &room.text);
             let column = Column::of(styles, look, node, room);
             let style = layout_style(look, &column);
-            let layout = typesetter.lay_out(&entry.title, &style, &[], Some(column.width));
+            let reserved = pages.map_or(0.0, |pages| {
+                let widest = typesetter.lay_out(&pages.widest, &style, &[], None);
+                let widest = widest.lines().first().and_then(ink_end);
+                widest.unwrap_or(0.0) + style.size * SPACE_BEFORE_PAGE_NUMBER
+            });
+            let width = (column.width - reserved).max(NARROWEST_TEXT);
+            let layout = typesetter.lay_out(&entry.title, &style, &[], Some(width));
+            let is_right_to_left = layout.is_right_to_left();
+            let edge = if is_right_to_left {
+                column.end
+            } else {
+                column.start
+            };
             let first = lines;
             lines += layout.lines().len();
             entries.push(WrittenEntry {
                 document: entry.document,
                 heading: entry.heading,
                 lines: first..lines,
+                page_number: Vec::new(),
             });
+            let number = pages.and_then(|pages| {
+                let place = (entry.document, entry.heading);
+                pages.numbers.get(&place).cloned()
+            });
+            let edges = (edge, edge + column.width);
+            numbered.push((number, style, (edges, is_right_to_left)));
             parts.push(StackedPart {
-                left: if layout.is_right_to_left() {
-                    column.end
+                left: if is_right_to_left {
+                    edge + column.width - width
                 } else {
-                    column.start
+                    edge
                 },
                 layout,
                 space_above: if first == 0 {
@@ -387,6 +408,12 @@ impl WrittenParagraph {
             space_below = layout_units(look.space_after);
         }
         let layout = ParagraphLayout::stacked(parts, room.width.max(NARROWEST_TEXT))?;
+        for (entry, (number, style, edges)) in entries.iter_mut().zip(&numbered) {
+            if let (Some(number), Some(last)) = (number, entry.lines.end.checked_sub(1)) {
+                let number = (number.as_str(), last);
+                entry.page_number = Marker::of_page(&layout, typesetter, style, number, *edges);
+            }
+        }
         Some(Self {
             layout: Arc::new(layout),
             left: 0.0,

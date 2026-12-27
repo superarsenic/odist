@@ -8,6 +8,7 @@ What is new for people who use Odist, newest version first.
 - A table of contents can be put anywhere in a chapter, from the menu Insert. It lists the headings of the chapter or of the whole project and follows every change to them. Ctrl+click an entry to go to its heading, or press Alt+Enter to choose one.
 - "New contents chapter" makes a chapter that lists the whole project: every chapter with its headings below it. "Chapter titles" in the Contents tab leaves the chapters out.
 - The Contents tab of the settings panel sets what is listed and how many levels of headings. Each level has its own paragraph style, Contents 1 to Contents 6.
+- In a PDF, a table of contents has page numbers after a dotted line, and each entry leads to its heading. "Page numbers" in the Contents tab leaves them out. Markdown gets a linked list and plain text a simple one.
 
 ## Next
 

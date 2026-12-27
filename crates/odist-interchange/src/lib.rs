@@ -17,7 +17,10 @@ pub use asset::{Asset, Assets, MAX_ASSET_BYTES, assets_placed_by, assets_used_by
 pub use budget::Cancel;
 pub use copied::{CopiedText, read_fragment};
 pub use error::ImportError;
-pub use export::{DEFAULT_IMAGE_FOLDER, to_html, to_markdown, to_plain_text};
+pub use export::{
+    DEFAULT_IMAGE_FOLDER, Listed, markdown_anchors, markdown_with, plain_text_with, to_html,
+    to_markdown, to_plain_text,
+};
 pub use file_name::portable_name;
 pub use html::{
     HtmlImport, MAX_HTML_BYTES, from_html, has_own_look, without_look_of_styles, without_own_look,

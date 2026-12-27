@@ -11,6 +11,7 @@ pub enum ContentsCommand {
     Insert,
     Project,
     ChapterTitles,
+    PageNumbers,
     MoreLevels,
     FewerLevels,
     Open,
@@ -21,6 +22,7 @@ pub struct ContentsValues {
     pub levels: u8,
     pub of_project: bool,
     pub chapter_titles: bool,
+    pub page_numbers: bool,
 }
 
 impl Page {
@@ -31,6 +33,7 @@ impl Page {
             levels: node.contents_levels(),
             of_project: node.lists_project(),
             chapter_titles: node.lists_chapter_titles(),
+            page_numbers: node.shows_page_numbers(),
         })
     }
 
@@ -58,6 +61,7 @@ impl Page {
             ContentsCommand::ChapterTitles => {
                 ContentsSetting::ChapterTitles(!values.chapter_titles)
             }
+            ContentsCommand::PageNumbers => ContentsSetting::PageNumbers(!values.page_numbers),
             ContentsCommand::MoreLevels => ContentsSetting::Levels(values.levels + 1),
             ContentsCommand::FewerLevels => ContentsSetting::Levels(values.levels - 1),
             ContentsCommand::Insert | ContentsCommand::Open => return Ok(()),

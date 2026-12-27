@@ -1,6 +1,6 @@
 use crate::folder::Folder;
 use crate::path;
-use odist_core::{Document, DocumentParts, Id, Node, StyleSheet, Text};
+use odist_core::{Document, DocumentParts, Id, Node, StyleRef, StyleSheet, Text};
 use odist_interchange::{Asset, Assets, Picture};
 use odist_workspace::{
     ChapterContents, ExportStopped, FileExport, FileProblem, Format, ProjectPath, WrittenFiles,
@@ -166,4 +166,42 @@ fn a_file_that_cannot_be_written_leaves_nothing_behind() {
         FileProblem::File { .. } | FileProblem::Exists(_)
     ));
     assert_eq!(names_in(folder.path()), ["part"]);
+}
+
+#[test]
+fn a_list_of_the_project_links_to_the_files_of_the_exported_chapters() {
+    let folder = Folder::new();
+    let heading = |text| Node::paragraph(Text::plain(text)).styled(StyleRef::Heading(1));
+    let documents = [
+        ("list.md", vec![Node::contents_of_project()]),
+        ("one.md", vec![heading("First")]),
+        ("bare.md", vec![Node::paragraph(Text::plain("words"))]),
+    ]
+    .map(|(name, nodes)| {
+        let parts = DocumentParts::in_order(Id::generate(), nodes);
+        (
+            path(&format!("{name}.odist")),
+            Document::from_parts(parts).unwrap(),
+        )
+    });
+    let exports = ["list.md", "one.md", "bare.md"].map(|name| FileExport {
+        image_folder: None,
+        ..export(&folder, name, Format::Markdown)
+    });
+    let read = |chapter: &ProjectPath| {
+        let found = documents.iter().find(|(name, _)| name == chapter);
+        Ok(ChapterContents::new(
+            found.unwrap().1.clone(),
+            Assets::new(),
+        ))
+    };
+    write_files(&exports, &StyleSheet::default(), read).unwrap();
+    let written = fs::read_to_string(folder.path().join("list.md")).unwrap();
+    let title = |name: &str| path(&format!("{name}.odist")).title().to_owned();
+    let expected = format!(
+        "- [{}](<one.md#first>)\n  - [First](<one.md#first>)\n- [{}](<bare.md>)\n",
+        title("one.md"),
+        title("bare.md")
+    );
+    assert_eq!(written, expected);
 }

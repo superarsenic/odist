@@ -822,7 +822,14 @@ impl MainWindow {
     }
 
     pub(super) fn show_styles_at_caret(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let current = StyleKey::Paragraph(self.style_at_caret(cx));
+        let is_on_contents = self
+            .view(cx)
+            .is_some_and(|view| view.read(cx).page().meets(Condition::OnContents));
+        let current = StyleKey::Paragraph(if is_on_contents {
+            StyleRef::Contents(1)
+        } else {
+            self.style_at_caret(cx)
+        });
         self.show_styles(current, window, cx);
     }
 
@@ -1638,6 +1645,10 @@ impl MainWindow {
                         view.read(cx).page().shows_accepted()
                     }
                     EditorCommand::Box(command) => view.read(cx).page().is_on_in_box(command),
+                    EditorCommand::Contents(ContentsCommand::PageNumbers) => {
+                        let values = view.read(cx).page().contents_values();
+                        values.is_some_and(|values| values.page_numbers)
+                    }
                     EditorCommand::Contents(ContentsCommand::ChapterTitles) => {
                         let values = view.read(cx).page().contents_values();
                         values.is_some_and(|values| values.chapter_titles)
