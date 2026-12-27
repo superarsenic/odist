@@ -23,14 +23,19 @@ if ($Display -notin 'wayland', 'x11') {
     throw "Unknown display: $Display (use wayland or x11)"
 }
 
+$isRelease = $Command -eq 'build'
+$dockerfile = if ($isRelease) { 'Dockerfile.release' } else { 'Dockerfile' }
+$tag = if ($isRelease) { 'odist-rust-release' } else { 'odist-rust-linux' }
+$target = if ($isRelease) { "$Volume-release-target" } else { "$Volume-target" }
+
 $options = @(
     '--rm', '--init',
     '--volume', "${root}:/source:ro",
-    '--volume', "$Volume-target:/target",
+    '--volume', "${target}:/target",
     '--volume', 'odist-rust-cargo:/cache/cargo',
     '--env', "CARGO_BUILD_JOBS=$Jobs"
 )
-if ($Command -eq 'build') {
+if ($isRelease) {
     $out = Join-Path $root 'dist/linux'
     New-Item -ItemType Directory -Force $out | Out-Null
     $options += '--volume', "${out}:/out"
@@ -64,7 +69,7 @@ try {
             Write-Host 'Waiting until another Linux build is finished'
         }
     }
-    $image = docker build --quiet --tag odist-rust-linux --file "$PSScriptRoot/Dockerfile" $root | Select-Object -Last 1
+    $image = docker build --quiet --tag $tag --file "$PSScriptRoot/$dockerfile" $root | Select-Object -Last 1
     if ($LASTEXITCODE -ne 0) {
         throw 'The image could not be built. Is Docker Desktop running?'
     }

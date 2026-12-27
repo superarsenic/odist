@@ -75,7 +75,7 @@ cargo test --workspace --locked     # all tests
 cargo xtask package                 # release program and licence texts in dist/linux
 ```
 
-The automatic checks build on Arch Linux. For Debian, Ubuntu and Fedora only the package names were checked.
+The automatic checks build on Arch Linux, and the release program on Debian 12. For Debian, Ubuntu and Fedora only the package names were checked.
 
 ### For Linux, from Windows
 
@@ -87,6 +87,6 @@ docker/linux.ps1 test -p odist-core
 docker/linux.ps1 deny               # licences for Windows and Linux
 docker/linux.ps1 run                # opens the Linux app on the Windows desktop
 docker/linux.ps1 run -Display x11
-docker/linux.ps1 build              # release program and licence texts in dist/linux
+docker/linux.ps1 build              # release program for glibc 2.36 and newer, and licence texts, in dist/linux
 docker/linux.ps1 shell
 ```
