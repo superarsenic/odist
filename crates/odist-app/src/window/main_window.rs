@@ -153,6 +153,24 @@ pub struct MainWindow {
     _changes: [Subscription; 9],
 }
 
+const FURTHER_SWITCHES: [&str; 9] = [
+    "view.theme.system",
+    "editor.paragraph.keepWithNext",
+    "editor.table.headerRow",
+    "editor.table.rowBreaks",
+    "editor.table.totalRow",
+    "editor.table.stripedRows",
+    "editor.table.stripedColumns",
+    "editor.table.firstColumn",
+    "editor.table.lastColumn",
+];
+
+fn is_switch(command: &Command) -> bool {
+    command.id.ends_with(".toggle")
+        || FURTHER_SWITCHES.contains(&command.id)
+        || Switch::of_command(command.id).is_some()
+}
+
 impl MainWindow {
     pub fn new(
         project: Entity<Project>,
@@ -697,6 +715,8 @@ impl MainWindow {
             .filter(|command| command.id != SHOW_COMMANDS && self.can_run(command, cx))
             .map(|command| (command, keymap.keys_of(command.id, false)))
             .collect();
+        let switches = KNOWN_COMMANDS.iter().filter(|command| is_switch(command));
+        let states = switches.map(|command| (command.id, self.is_on(command, cx)));
         let own = cx.global::<Keys>().own_commands().iter();
         let own = own
             .filter(|own| self.can_run_own(&own.id, cx))
@@ -721,6 +741,7 @@ impl MainWindow {
             links: None,
             pick: None,
             commands,
+            states: states.collect(),
             own,
             chapters,
             document: page.map(|page| page.document().clone()),
@@ -1378,6 +1399,7 @@ impl MainWindow {
         let project = self.project.read(cx);
         let setup = project.page_setup();
         match WindowCommand::called(command.id) {
+            Some(WindowCommand::Turn(Switch::WhitePages)) => !self.is_shown(Switch::WhitePages, cx),
             Some(WindowCommand::Turn(switch)) => self.is_shown(switch, cx),
             Some(WindowCommand::Search(command)) => self.is_search_option_on(command),
             Some(WindowCommand::SwitchPageless) => setup.pageless,

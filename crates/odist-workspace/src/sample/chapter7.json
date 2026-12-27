@@ -317,7 +317,7 @@
       "id": "c5396cfd-1a46-54fc-9b28-efbee68c5887",
       "kind": "paragraph",
       "parent": "69e95b38-0441-57c7-bb1b-e5e703f8184e",
-      "text": "White pages in the dark theme"
+      "text": "Dark pages"
     },
     {
       "id": "1e41ac4c-4062-59a2-82d3-7ec945a61640",
@@ -462,30 +462,30 @@
     {
       "id": "6d35f20a-9d12-596b-9c11-2bc05a7eed8c",
       "kind": "paragraph",
-      "text": "Ctrl+Alt+, opens Preferences. Edit the key bindings file opens a text file for changing any key, and puts a list of all commands beside it.",
+      "text": "Ctrl+Alt+, opens Preferences. Key bindings file opens a text file for changing any key, and puts a list of all commands beside it.",
       "runs": [
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 20},
-        {"length": 26, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 83}
       ]
     },
     {
       "id": "0d985c0f-807b-5e3d-a4d1-e18eada18060",
       "kind": "paragraph",
-      "text": "Language of the project… sets the language you write in. PDFs contain it for screen readers.",
+      "text": "Project language… sets the language you write in. PDFs contain it for screen readers.",
       "runs": [
-        {"length": 24, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 68}
       ]
     },
     {
       "id": "cc9a94ab-08c6-5ff6-bb90-5c95585cc8c9",
       "kind": "paragraph",
-      "text": "If you know Vim, Turn Vim mode on or off turns its keys on. Every command then has a short sequence too, such as Space f b for bold. Press Space and wait a moment to see them. Everything in this project works without it.",
+      "text": "If you know Vim, Vim mode turns its keys on. Every command then has a short sequence too, such as Space f b for bold. Press Space and wait a moment to see them. Everything in this project works without it.",
       "runs": [
         {"length": 17},
-        {"length": 23, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 8, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 73},
         {"length": 9, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 17},

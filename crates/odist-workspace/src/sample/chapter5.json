@@ -34,21 +34,21 @@
     {
       "id": "220675d9-7c8b-5a76-8a11-12beaf90786c",
       "kind": "paragraph",
-      "text": "Paste a picture, drop a file on the text or choose one with Image… A click selects it; drag a corner to resize it. Alignment works as for text. Caption below the image adds a caption, and Describe the image… a description for screen readers.",
+      "text": "Paste a picture, drop a file on the text or choose one with Image… A click selects it; drag a corner to resize it. Alignment works as for text. Image caption adds a caption, and Image description… a description for screen readers.",
       "runs": [
         {"length": 60},
         {"length": 6, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 78},
-        {"length": 23, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 21},
-        {"length": 19, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 18, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 34}
       ]
     },
     {
       "id": "8e78a8c3-9838-5d0a-ae56-911c60a9123c",
       "kind": "paragraph",
-      "text": "A picture can also stand in the text ￼ like a letter. It moves with the words and follows their size: here it is larger ￼. Image in the text… adds one.",
+      "text": "A picture can also stand in the text ￼ like a letter. It moves with the words and follows their size: here it is larger ￼. Image in text… adds one.",
       "runs": [
         {"length": 37},
         {"length": 1, "object": {"type":"odist.core/image","data":{"asset":"d9309602d0760c9187cb83efb0fecdf4f82cac858422a8c641c832a7381f94ac","pixelWidth":96,"pixelHeight":96,"height":140,"position":"center","description":"Lighthouse"}}},
@@ -56,7 +56,7 @@
         {"length": 18, "size": 20},
         {"length": 1, "size": 20, "object": {"type":"odist.core/image","data":{"asset":"d9309602d0760c9187cb83efb0fecdf4f82cac858422a8c641c832a7381f94ac","pixelWidth":96,"pixelHeight":96,"height":140,"position":"center","description":"Lighthouse"}}},
         {"length": 2},
-        {"length": 18, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 10}
       ]
     },
@@ -69,10 +69,10 @@
       "id": "f4bdbc9e-5081-5713-87f9-7b018bd80cad",
       "kind": "paragraph",
       "parent": "aff84621-e207-5900-9cee-2782cd212b1e",
-      "text": "Click the small lighthouse above and use the command Move between the text and a line of its own.",
+      "text": "Click the small lighthouse above and use the command Move image in or out of text.",
       "runs": [
         {"length": 53},
-        {"length": 43, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 28, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 1}
       ]
     },

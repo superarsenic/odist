@@ -92,7 +92,7 @@ pub const MENUS: &[Menu] = &[
             entry("workspace.exportProject"),
             entry("workspace.importChapter"),
             Separator,
-            entry("workspace.switchProject").named("Open project…"),
+            entry("workspace.switchProject"),
             entry("app.welcome"),
             entry("document.checkpoint"),
             Separator,
@@ -116,17 +116,17 @@ pub const MENUS: &[Menu] = &[
                     entry("editor.pasteOriginal").named("Original look"),
                     entry("editor.pastePlain").named("Text only"),
                     Separator,
-                    switch("editor.pasteKeepsLook.toggle").named("Always keep the original look"),
+                    switch("editor.pasteKeepsLook.toggle"),
                 ],
             ),
             entry("editor.selectAll"),
             Separator,
-            entry("editor.find").named("Find…"),
-            entry("editor.replace").named("Find and replace…"),
+            entry("editor.find"),
+            entry("editor.replace"),
             Separator,
-            entry("palette.commands").named("Command palette…"),
-            entry("palette.navigate").named("Go to chapter…"),
-            entry("palette.headings").named("Go to heading…"),
+            entry("palette.commands"),
+            entry("palette.navigate"),
+            entry("palette.headings"),
             entry("view.outline.focus"),
             Separator,
             entry("editor.section.moveUp"),
@@ -139,14 +139,14 @@ pub const MENUS: &[Menu] = &[
     menu(
         "View",
         &[
-            switch("view.sidebar.toggle").named("Chapters sidebar"),
-            switch("view.outline.toggle").named("Outline"),
-            switch("view.pageless.toggle").named("Pageless"),
+            switch("view.sidebar.toggle"),
+            switch("view.outline.toggle"),
+            switch("view.pageless.toggle"),
             switch("view.footnotesOnPages.toggle"),
-            switch("view.whitePages.toggle").named("White pages"),
-            switch("view.pageSetup.toggle").named("Settings panel"),
+            switch("view.whitePages.toggle"),
+            switch("view.pageSetup.toggle"),
             switch("view.panelFollowsCursor.toggle"),
-            switch("view.tableSettings.automatic").named("Table settings inside tables"),
+            switch("view.tableSettings.automatic"),
             submenu(
                 "Panel widths",
                 &[
@@ -159,13 +159,13 @@ pub const MENUS: &[Menu] = &[
                 ],
             ),
             Separator,
-            switch("view.lineNumbers.toggle").named("Line numbers"),
-            switch("view.paragraphBars.toggle").named("Paragraph bars"),
-            switch("view.tableGuides.toggle").named("Table guides"),
+            switch("view.lineNumbers.toggle"),
+            switch("view.paragraphBars.toggle"),
+            switch("view.tableGuides.toggle"),
             Part(When(HasReview), SHOWN_COMMENTS),
-            switch("view.menuBar.toggle").named("Menu bar"),
-            switch("view.statusBar.toggle").named("Status bar"),
-            switch("view.systemTitleBar.toggle").named("System title bar"),
+            switch("view.menuBar.toggle"),
+            switch("view.statusBar.toggle"),
+            switch("view.systemTitleBar.toggle"),
             Separator,
             entry("view.split.right"),
             entry("view.split.down"),
@@ -200,15 +200,15 @@ pub const MENUS: &[Menu] = &[
                     switch("view.palette.rosepine").named("Rosé Pine"),
                 ],
             ),
-            switch("view.theme.toggle").named("Dark theme"),
-            switch("view.theme.system").named("Theme like the system"),
+            switch("view.theme.toggle"),
+            switch("view.theme.system"),
         ],
     ),
     menu(
         "Insert",
         &[
             entry("editor.table.insertSized").named("Table…"),
-            entry("editor.table.fromText").named("Table from paragraphs"),
+            entry("editor.table.fromText"),
             Separator,
             submenu("Link", LINK),
             entry("editor.footnote.insert"),
@@ -257,10 +257,10 @@ pub const MENUS: &[Menu] = &[
             Separator,
             entry("editor.table.rowAbove").named("Row above"),
             entry("editor.table.rowBelow").named("Row below"),
-            entry("editor.table.columnBefore").named("Column to the left"),
-            entry("editor.table.columnAfter").named("Column to the right"),
+            entry("editor.table.columnBefore").named("Column left"),
+            entry("editor.table.columnAfter").named("Column right"),
             Separator,
-            entry("editor.lineBreak").named("Line break"),
+            entry("editor.lineBreak"),
         ],
     ),
     menu(
@@ -275,9 +275,9 @@ pub const MENUS: &[Menu] = &[
             entry("editor.style.apply.heading2"),
             entry("editor.style.apply.heading3"),
             entry("editor.style.update"),
-            entry("editor.styles.edit").named("Edit styles…"),
+            entry("editor.styles.edit"),
             Separator,
-            entry("editor.format.font").named("Font…"),
+            entry("editor.format.font"),
             switch("editor.format.bold"),
             switch("editor.format.italic"),
             switch("editor.format.underline"),
@@ -291,7 +291,7 @@ pub const MENUS: &[Menu] = &[
                     switch("editor.format.allCaps"),
                     switch("editor.format.smallCaps"),
                     Separator,
-                    entry("editor.format.size").named("Text size…"),
+                    entry("editor.format.size"),
                     Separator,
                     entry("editor.format.clear"),
                 ],
@@ -418,7 +418,7 @@ pub const MENUS: &[Menu] = &[
                 &[
                     entry("editor.table.caption"),
                     Separator,
-                    entry("editor.table.formula").named("Formula…"),
+                    entry("editor.table.formula"),
                     entry("editor.table.sum"),
                     Separator,
                     entry("editor.table.sortAscending"),
@@ -433,8 +433,8 @@ pub const MENUS: &[Menu] = &[
             submenu(
                 "Table appearance",
                 &[
-                    entry("editor.table.styles").named("Table styles…"),
-                    entry("editor.table.look").named("Borders and shading…"),
+                    entry("editor.table.styles"),
+                    entry("editor.table.look"),
                     switch("editor.table.headerRow"),
                     Separator,
                     entry("editor.table.shade.none"),
@@ -466,13 +466,13 @@ pub const MENUS: &[Menu] = &[
         "Tools",
         &[
             entry("app.extensions"),
-            switch("editor.vim.toggle").named("Vim mode"),
+            switch("editor.vim.toggle"),
             Part(
                 When(HasVim),
                 &[
-                    switch("view.whichKey.toggle").named("Key hints (which-key)"),
-                    switch("view.relativeLineNumbers.toggle").named("Relative line numbers"),
-                    switch("view.vimDisplayLines.toggle").named(DISPLAY_LINES),
+                    switch("view.whichKey.toggle"),
+                    switch("view.relativeLineNumbers.toggle"),
+                    switch("view.vimDisplayLines.toggle"),
                 ],
             ),
             Separator,
@@ -484,28 +484,22 @@ pub const MENUS: &[Menu] = &[
     ),
 ];
 
-const DISPLAY_LINES: &str = "j and k go by lines on the screen";
-
 pub const EDITOR_OPTIONS: Menu = Menu {
     title: "EDITOR",
     items: &[
         Part(
             When(HasVim),
             &[
-                switch("editor.vim.toggle").named("Vim mode"),
-                switch("view.whichKey.toggle").named("Key hints (which-key)"),
-                switch("view.vimDisplayLines.toggle").named(DISPLAY_LINES),
+                switch("editor.vim.toggle"),
+                switch("view.whichKey.toggle"),
+                switch("view.vimDisplayLines.toggle"),
             ],
         ),
-        switch("view.lineNumbers.toggle").named("Line numbers"),
-        switch("view.paragraphBars.toggle")
-            .named("Paragraph bars")
-            .while_on(&["view.lineNumbers.toggle"]),
+        switch("view.lineNumbers.toggle"),
+        switch("view.paragraphBars.toggle").while_on(&["view.lineNumbers.toggle"]),
         Part(
             When(HasVim),
-            &[switch("view.relativeLineNumbers.toggle")
-                .named("Relative line numbers")
-                .while_on(&["view.lineNumbers.toggle"])],
+            &[switch("view.relativeLineNumbers.toggle").while_on(&["view.lineNumbers.toggle"])],
         ),
     ],
     stays_open: true,
@@ -559,10 +553,8 @@ const COMMENTS: &[MenuItem] = &[submenu(
 )];
 
 const SHOWN_COMMENTS: &[MenuItem] = &[
-    switch("view.comments.toggle").named("Comments"),
-    switch("view.resolvedComments.toggle")
-        .named("Resolved comments")
-        .while_on(&["view.comments.toggle"]),
+    switch("view.comments.toggle"),
+    switch("view.resolvedComments.toggle").while_on(&["view.comments.toggle"]),
 ];
 
 const COMMENT_AT_CARET: &[MenuItem] = &[
@@ -624,8 +616,7 @@ pub const OUTLINE_MENU: Menu = menu(
     ],
 );
 
-const FOLLOW_THE_CURSOR: MenuItem =
-    switch("view.panelFollowsCursor.toggle").named("Tabs follow the cursor");
+const FOLLOW_THE_CURSOR: MenuItem = switch("view.panelFollowsCursor.toggle");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SettingsTab {
@@ -644,11 +635,7 @@ const PAGE_TAB: Menu = menu(
 );
 const TEXT_TAB: Menu = menu(
     "",
-    &[
-        entry("editor.style.reset").named("Reset the style"),
-        Separator,
-        FOLLOW_THE_CURSOR,
-    ],
+    &[entry("editor.style.reset"), Separator, FOLLOW_THE_CURSOR],
 );
 const TABLE_TAB: Menu = menu("", &[FOLLOW_THE_CURSOR]);
 

@@ -145,7 +145,7 @@ fn distraction_free_mode_starts_and_ends_from_its_page(cx: &mut TestAppContext) 
     let mut shelf = with_preferences(&folder, cx);
     shelf.point_and_click("preferences-Distraction-free");
     shelf.point_and_click("preference-Typewriter scrolling");
-    shelf.point_and_click("preference-Dim the other paragraphs");
+    shelf.point_and_click("preference-Dim other paragraphs");
     assert!(!shelf.cx.read(Aids::of).dims_others);
     shelf.point_and_click("Start distraction-free mode");
     assert!(!shelf.has(DIALOG) && !shelf.has("commands"));
@@ -188,10 +188,10 @@ fn every_option_takes_one_line(cx: &mut TestAppContext) {
     let height = shelf.area("preference-Line numbers").unwrap().size.height;
     for option in [
         "preference-Paragraph bars",
-        "preference-Guides in tables without borders",
-        "preference-Show table settings while the cursor is in a table",
-        "preference-Follow the cursor",
-        "preference-Keep the original look",
+        "preference-Table guides",
+        "preference-Automatic table settings",
+        "preference-Settings follow cursor",
+        "preference-Always keep original look",
     ] {
         assert_eq!(shelf.area(option).unwrap().size.height, height, "{option}");
     }

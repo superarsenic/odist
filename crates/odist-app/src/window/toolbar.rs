@@ -253,7 +253,11 @@ fn separator(theme: &Theme) -> AnyElement {
 
 pub fn described(title: &str, command: &str, cx: &App) -> String {
     let keys = cx.global::<Keys>().shown_for(command);
-    format!("{title}  {keys}").trim_end().to_owned()
+    let named = format!("{title}  {keys}").trim_end().to_owned();
+    match Command::find(command).and_then(Command::explanation) {
+        Some(explanation) => format!("{named}\n{explanation}"),
+        None => named,
+    }
 }
 
 fn style_hint(cx: &App) -> String {

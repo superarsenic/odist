@@ -6,6 +6,7 @@ use odist_core::style::BoxStyleRef;
 use odist_core::{CharacterStyleRef, ColorChoice, Document, Id, Text};
 use odist_interchange::{external, typed_address};
 use odist_workspace::{ChapterOutline, ProjectPath};
+use std::collections::HashMap;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -43,6 +44,8 @@ pub struct Entry {
     pub detail: String,
     pub badge: String,
     pub indent: u8,
+    pub state: Option<bool>,
+    pub explanation: Option<&'static str>,
     pub choice: Option<Choice>,
 }
 
@@ -133,7 +136,7 @@ impl Links {
             .current
             .as_ref()
             .filter(|current| is_unchanged(current));
-        let removal = removal.map(|_| Entry::new("Remove the link".to_owned(), Choice::RemoveLink));
+        let removal = removal.map(|_| Entry::new("Remove link".to_owned(), Choice::RemoveLink));
         let places = filtered(query, self.places.clone());
         typed.into_iter().chain(removal).chain(places).collect()
     }
@@ -197,6 +200,7 @@ pub struct Offered {
     pub links: Option<Links>,
     pub pick: Option<Pick>,
     pub commands: Vec<(&'static Command, String)>,
+    pub states: HashMap<&'static str, bool>,
     pub own: Vec<(OwnCommand, String)>,
     pub chapters: Vec<(ProjectPath, bool)>,
     pub document: Option<Document>,
@@ -288,7 +292,11 @@ impl Offered {
         };
         let known = self.commands.iter().map(|(command, keys)| {
             let choice = Choice::Command(command);
-            entry(command.category, command.title, keys, choice)
+            Entry {
+                state: self.states.get(command.id).copied(),
+                explanation: command.explanation(),
+                ..entry(command.category, command.title, keys, choice)
+            }
         });
         let own = self.own.iter().map(|(own, keys)| {
             let choice = Choice::OwnCommand(own.id.clone());
@@ -348,8 +356,22 @@ impl Offered {
 }
 
 impl Entry {
+    pub fn described(&self) -> String {
+        let state = match self.state {
+            Some(true) => "On",
+            Some(false) => "Off",
+            None => "",
+        };
+        let explanation = self.explanation.unwrap_or_default();
+        let parts = [state, &self.detail, &self.badge, explanation].into_iter();
+        let parts: Vec<&str> = parts.filter(|part| !part.is_empty()).collect();
+        parts.join(" ")
+    }
+
     fn titled(title: String) -> Self {
         Self {
+            state: None,
+            explanation: None,
             title,
             matched: Vec::new(),
             detail: String::new(),
@@ -470,6 +492,7 @@ mod tests {
         let document = Document::from_parts(DocumentParts::in_order(Id::generate(), nodes));
         let chapter = |path: &str, is_open| (ProjectPath::new(path).unwrap(), is_open);
         Offered {
+            states: HashMap::new(),
             projects: None,
             links: None,
             pick: None,
@@ -582,11 +605,8 @@ mod tests {
         assert_eq!(links.shown_address().as_deref(), Some("https://a.org"));
         let offered = Offered::linking(links);
         let shown = |query| titles(&offered.entries(query)).join("|");
-        assert_eq!(shown(""), "Remove the link|Harbour|The pier");
-        assert_eq!(
-            shown("https://a.org"),
-            "Link to https://a.org|Remove the link"
-        );
+        assert_eq!(shown(""), "Remove link|Harbour|The pier");
+        assert_eq!(shown("https://a.org"), "Link to https://a.org|Remove link");
         assert_eq!(shown("b.org/x"), "Link to https://b.org/x");
         assert_eq!(shown("pier"), "The pier");
         let entries = offered.entries("pier");
@@ -612,5 +632,20 @@ mod tests {
             assert_eq!((&*entry(wrong).title, entry(wrong).choice), (hint, None));
         }
         assert!(Offered::default().entries(":1").is_empty());
+    }
+
+    #[test]
+    fn a_switch_is_described_by_its_state_and_its_explanation() {
+        let command = Command::find("view.whitePages.toggle").unwrap();
+        let offered = Offered {
+            commands: vec![(command, "Ctrl+P".to_owned())],
+            states: HashMap::from([(command.id, true)]),
+            ..offered()
+        };
+        let entries = offered.entries(">Dark pages");
+        assert_eq!(
+            entries[0].described(),
+            format!("On View Ctrl+P {}", command.explanation().unwrap())
+        );
     }
 }

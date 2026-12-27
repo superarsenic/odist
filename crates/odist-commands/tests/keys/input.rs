@@ -245,7 +245,7 @@ fn hints_name_the_keys_that_can_follow() {
         .iter()
         .map(|hint| (hint.keys.as_str(), hint.label.as_str(), hint.group))
         .collect();
-    assert_eq!(shown, [("Ctrl+S", "Find", false), ("A", "more", true)]);
+    assert_eq!(shown, [("Ctrl+S", "Find…", false), ("A", "more", true)]);
 }
 
 #[test]

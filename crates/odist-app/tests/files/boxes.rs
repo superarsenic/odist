@@ -77,7 +77,7 @@ fn a_box_is_chosen_by_its_name_and_taken_apart_in_the_list(cx: &mut TestAppConte
     let names = ["Note", "Tip", "Warning", "Sidebar", "Read-aloud text"];
     let shown: Vec<_> = titles.iter().map(|(title, _)| title.as_str()).collect();
     assert_eq!(shown[..names.len()], names);
-    assert!(!shown.contains(&"Unbox, keep the text"));
+    assert!(!shown.contains(&"Remove box"));
     shelf.cx.simulate_input("war");
     shelf.strike("enter");
     assert!(!shelf.has("palette"));
@@ -87,7 +87,7 @@ fn a_box_is_chosen_by_its_name_and_taken_apart_in_the_list(cx: &mut TestAppConte
     shelf.strike(CHOOSE);
     let warning = ("Warning".to_owned(), "current".to_owned());
     assert!(shelf.offered_titles().contains(&warning));
-    shelf.cx.simulate_input("unbox");
+    shelf.cx.simulate_input("remove box");
     shelf.strike("enter");
     assert_eq!(shelf.callout(), None);
     finish(&mut shelf);
@@ -130,7 +130,7 @@ fn one_box_gets_its_own_colour_and_goes_back_to_that_of_its_style(cx: &mut TestA
     shelf.strike(CHOOSE);
     shelf.strike("enter");
     assert!(shelf.is_boxed_as(BoxStyleRef::Note));
-    shelf.ask_in_palette("colour of the box");
+    shelf.ask_in_palette("box colour");
     let titles = shelf.offered_titles();
     assert_eq!(titles.len(), 8);
     assert_eq!(titles[0], ("As in the style".into(), "current".into()));
@@ -138,7 +138,7 @@ fn one_box_gets_its_own_colour_and_goes_back_to_that_of_its_style(cx: &mut TestA
     shelf.strike("enter");
     let color = shelf.of_callout(attribute::CALLOUT_COLOR);
     assert_eq!(color.as_deref(), Some("purple"));
-    shelf.ask_in_palette("colour of the box");
+    shelf.ask_in_palette("box colour");
     shelf.strike("enter");
     assert_eq!(shelf.of_callout(attribute::CALLOUT_COLOR), None);
     finish(&mut shelf);
@@ -204,7 +204,7 @@ fn a_box_without_a_label_is_given_one_by_command(cx: &mut TestAppContext) {
         shelf.view(|view, _, _| view.page().layout().box_label_area(callout).is_some())
     };
     assert!(!has_label(&mut shelf));
-    shelf.ask_in_palette("label of the box");
+    shelf.ask_in_palette("box label");
     assert!(shelf.has(FIELD));
     shelf.cx.simulate_input("Aside");
     shelf.strike("enter");
@@ -212,7 +212,7 @@ fn a_box_without_a_label_is_given_one_by_command(cx: &mut TestAppContext) {
     finish(&mut shelf);
 }
 
-const OPEN_STYLES: &str = "Edit box styles";
+const OPEN_STYLES: &str = "Edit box styles…";
 const SAMPLE: &str =
     "The storm had passed by morning, and the lighthouse stood quiet above the bay.";
 

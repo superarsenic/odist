@@ -15,6 +15,8 @@ What is new for people who use Odist, newest version first.
 - A first draft of the extension Revisions, turned on in Preferences under Extensions. Select a paragraph or a few words and press + to keep the old text and write another version. Marks beside the page show which parts have revisions. A click on a mark opens a window where revisions are named, previewed, compared, shown on the page and deleted.
 
 **Changed**
+- Commands have short names, such as "Dark mode" instead of "Switch between dark and light theme". Where a name leaves something open, an explanation appears when the mouse rests on it. The command palette says whether a switch is on or off.
+- "White pages" is now called "Dark pages" and works the other way round: on means dark pages. Your pages keep their colour.
 - Chapter files stay small: they no longer keep every change ever made, only the last ones. A file that has grown shrinks when it is next changed and closed.
 - Updates no longer open a window over the text. A small box in the lower left corner says "New version found" and has the button "Update and restart". It stays until it is answered and shows the download, and you can go on writing meanwhile. "Check for updates…" uses the same box; choosing it again moves the keyboard into the box.
 

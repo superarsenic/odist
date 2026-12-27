@@ -38,7 +38,7 @@ fn table_guides_are_turned_on_and_off(cx: &mut TestAppContext) {
     assert!(!gutter(&mut shelf).shows_table_guides);
     for is_shown in [true, false] {
         shelf.strike("ctrl-shift-p");
-        shelf.cx.simulate_input("guides in tables");
+        shelf.cx.simulate_input("table guides");
         shelf.strike("enter");
         assert_eq!(gutter(&mut shelf).shows_table_guides, is_shown);
     }

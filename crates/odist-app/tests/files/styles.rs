@@ -66,7 +66,7 @@ fn a_changed_style_is_reset_from_the_palette_of_commands(cx: &mut TestAppContext
     let usual = shelf.style(StyleRef::Body);
     let reset = |shelf: &mut Shelf| {
         shelf.strike("ctrl-shift-p");
-        shelf.cx.simulate_input("Reset the style to its defaults");
+        shelf.cx.simulate_input("Reset style");
         shelf.strike("enter escape");
     };
     shelf.strike("ctrl-a ctrl-b");

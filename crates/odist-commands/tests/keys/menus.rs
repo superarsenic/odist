@@ -302,7 +302,7 @@ fn the_project_menu_lists_projects_before_ways_to_add_one() {
 fn the_settings_panel_resets_what_its_tab_shows() {
     let follow = || Row::Entry {
         command: "view.panelFollowsCursor.toggle".to_owned(),
-        label: "Tabs follow the cursor".to_owned(),
+        label: "Settings follow cursor".to_owned(),
         is_switch: true,
     };
     let reset = |command: &str, label: &str| {
@@ -321,7 +321,7 @@ fn the_settings_panel_resets_what_its_tab_shows() {
         shown,
         [
             reset("view.pageSetup.reset", "Reset to defaults"),
-            reset("editor.style.reset", "Reset the style"),
+            reset("editor.style.reset", "Reset style"),
             vec![follow()]
         ]
     );

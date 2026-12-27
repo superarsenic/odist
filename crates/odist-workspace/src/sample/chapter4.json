@@ -12,11 +12,11 @@
     {
       "id": "f1c5d559-2bfd-5421-958b-f397d5015d6f",
       "kind": "paragraph",
-      "text": "Ctrl+Alt+T inserts a table, and Insert table with a chosen size lets you choose how large it is. Tab goes to the next cell and, in the last one, adds a row.",
+      "text": "Ctrl+Alt+T inserts a table, and Insert table… lets you choose how large it is. Tab goes to the next cell and, in the last one, adds a row.",
       "runs": [
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 22},
-        {"length": 31, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 34},
         {"length": 3, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 56}
@@ -360,14 +360,14 @@
     {
       "id": "85b0029b-c454-5f93-8f3b-66b46c33f959",
       "kind": "paragraph",
-      "text": "The last column above is worked out. A formula refers to cells by column and row, such as =B2*C2, or by direction, such as =SUM(ABOVE). The functions are SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND and ABS. Formula in this cell edits the formula of a cell.",
+      "text": "The last column above is worked out. A formula refers to cells by column and row, such as =B2*C2, or by direction, such as =SUM(ABOVE). The functions are SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND and ABS. Formula… edits the formula of a cell.",
       "runs": [
         {"length": 90},
         {"length": 6, "style": "Code"},
         {"length": 27},
         {"length": 11, "style": "Code"},
         {"length": 75},
-        {"length": 20, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 8, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 29}
       ]
     },
@@ -432,17 +432,17 @@
       "id": "f31d83b5-5848-5179-ada3-4024fcf84329",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Sort rows by this column, A to Z puts a table in order, and Table caption gives it a numbered caption. Split table above this row makes two tables of one. Turn table into paragraphs makes it ordinary text, and Turn paragraphs into a table goes the other way.",
+      "text": "Sort rows A to Z puts a table in order, and Table caption gives it a numbered caption. Split table makes two tables of one. Table to paragraphs makes it ordinary text, and Paragraphs to table goes the other way.",
       "runs": [
-        {"length": 32, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 28},
         {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 30},
-        {"length": 26, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 11, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 26},
-        {"length": 26, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 19, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 29},
-        {"length": 28, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 19, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 20}
       ]
     },
@@ -541,9 +541,9 @@
     {
       "id": "8849429e-299e-548a-9d2c-b13d6b32c832",
       "kind": "paragraph",
-      "text": "Choose a table style shows a gallery of ready-made looks. A look has parts that can be switched on and off, such as striped rows or a total row. You can save the look of any table as a style of your own.",
+      "text": "Table styles… shows a gallery of ready-made looks. A look has parts that can be switched on and off, such as striped rows or a total row. You can save the look of any table as a style of your own.",
       "runs": [
-        {"length": 20, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 183}
       ]
     },

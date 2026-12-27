@@ -4,10 +4,11 @@ use crate::theme::{RADIUS, Theme};
 use gpui::{
     AnyElement, App, Context, DismissEvent, Entity, Focusable, InteractiveElement, IntoElement,
     KeyDownEvent, MouseButton, ParentElement, Pixels, Point, Role, StatefulInteractiveElement,
-    Styled, Subscription, WeakEntity, Window, anchored, deferred, div, px,
+    Styled, Subscription, WeakEntity, Window, anchored, deferred, div, prelude::FluentBuilder, px,
 };
 use gpui_base::actions::SelectDown;
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
+use gpui_component::tooltip::Tooltip;
 use odist_commands::{
     CHAPTER_MENU, Command, Condition, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow,
     OUTLINE_MENU, SettingsTab, TEXT_MENU,
@@ -361,7 +362,11 @@ fn item(offer: Offer, main: WeakEntity<MainWindow>) -> PopupMenuItem {
     } = offer;
     let shown = move |_: &mut Window, cx: &mut App| {
         div()
+            .id(command.id)
             .debug_selector(|| format!("option-{}", command.id))
+            .when_some(command.explanation(), |row, explanation| {
+                row.tooltip(move |window, cx| Tooltip::new(explanation).build(window, cx))
+            })
             .flex_1()
             .flex()
             .justify_between()

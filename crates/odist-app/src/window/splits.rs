@@ -315,12 +315,12 @@ fn split_title(
     cx: &mut Context<MainWindow>,
 ) -> impl IntoElement + use<> {
     let theme = Theme::of(cx);
-    let hint = SharedString::from(described("Close the split", "view.split.close", cx));
+    let hint = SharedString::from(described("Close split", "view.split.close", cx));
     let close = div()
         .id(("close-split", place))
         .debug_selector(move || format!("close-split-{place}"))
         .role(Role::Button)
-        .aria_label("Close the split")
+        .aria_label("Close split")
         .flex_none()
         .p(px(5.0))
         .rounded(RADIUS)

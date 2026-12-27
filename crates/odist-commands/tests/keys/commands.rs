@@ -1,4 +1,6 @@
-use odist_commands::{COMMANDS, Command, LEADER_GROUPS, Shortcut, System, belongs_to_project};
+use odist_commands::{
+    COMMANDS, Command, EXPLANATIONS, LEADER_GROUPS, Shortcut, System, belongs_to_project,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 const SHARED_SHORTCUTS: [(&str, &str, &str); 3] = [
@@ -143,4 +145,31 @@ fn commands_of_own_styles_belong_to_the_project() {
     ));
     assert!(!belongs_to_project("editor.style.apply."));
     assert!(!belongs_to_project("editor.table.insert"));
+}
+
+#[test]
+fn names_of_commands_are_short_and_differ_from_each_other() {
+    const LONGEST: usize = 28;
+    let mut names = BTreeSet::new();
+    for command in COMMANDS {
+        let length = command.title.chars().count();
+        assert!(length <= LONGEST, "{}: {length}", command.title);
+        assert!(
+            names.insert((command.category.title(), command.title)),
+            "{}",
+            command.title
+        );
+    }
+}
+
+#[test]
+fn explanations_belong_to_commands_and_are_one_sentence() {
+    for (id, words) in EXPLANATIONS {
+        let command = Command::find(id).unwrap_or_else(|| panic!("{id}"));
+        assert_eq!(command.explanation(), Some(words));
+        assert!(
+            words.ends_with('.') && words.matches(". ").count() == 0,
+            "{words}"
+        );
+    }
 }

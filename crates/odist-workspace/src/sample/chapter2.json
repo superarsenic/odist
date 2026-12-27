@@ -466,12 +466,12 @@
     {
       "id": "d72f8ce7-956c-4aaa-a480-90e9c32008ea",
       "kind": "paragraph",
-      "text": "The Text tab of the settings panel Ctrl+Alt+Shift+L sets all of this for the paragraph you are in, together with the space above and below it and the distance between its lines. It can also keep a paragraph on the same page as the next one, and so can the command Keep on the same page as the next paragraph.",
+      "text": "The Text tab of the settings panel Ctrl+Alt+Shift+L sets all of this for the paragraph you are in, together with the space above and below it and the distance between its lines. It can also keep a paragraph on the same page as the next one, and so can the command Keep with next paragraph.",
       "runs": [
         {"length": 35},
         {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 213},
-        {"length": 43, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 24, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 1}
       ]
     },
@@ -489,14 +489,14 @@
     {
       "id": "4919b868-277c-5157-ba33-e6b5b05e986e",
       "kind": "paragraph",
-      "text": "Pasted text takes the look of your document. Ctrl+Alt+V keeps its original look, and Ctrl+Shift+V pastes only the letters. Keep the original look when pasting makes the original look the usual way.",
+      "text": "Pasted text takes the look of your document. Ctrl+Alt+V keeps its original look, and Ctrl+Shift+V pastes only the letters. Always keep original look makes the original look the usual way.",
       "runs": [
         {"length": 45},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 30},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 26},
-        {"length": 35, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 25, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 39}
       ]
     }

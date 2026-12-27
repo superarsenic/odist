@@ -48,6 +48,22 @@ fn pages_can_be_white_while_the_rest_of_the_dark_theme_stays_dark(cx: &mut TestA
 }
 
 #[gpui::test]
+fn the_palette_says_whether_dark_pages_are_on(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    go_dark(&mut shelf);
+    for (state, other) in [("state-On", "state-Off"), ("state-Off", "state-On")] {
+        shelf.strike("ctrl-shift-p");
+        shelf.cx.simulate_input("Dark pages");
+        shelf.cx.run_until_parked();
+        assert!(shelf.has(state) && !shelf.has(other), "{state}");
+        shelf.strike("enter");
+    }
+    assert_ne!(pages(&mut shelf).paper, white());
+    finish(&mut shelf);
+}
+
+#[gpui::test]
 fn a_colour_scheme_is_chosen_from_the_palette_of_commands_and_kept(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);

@@ -1,0 +1,127 @@
+use crate::command::Command;
+
+pub const EXPLANATIONS: [(&str, &str); 39] = [
+    ("app.extensions.review", "Comments beside the page."),
+    (
+        "app.extensions.revisions",
+        "Several versions of a part of the text.",
+    ),
+    (
+        "app.keyBindings",
+        "Opens the file in which keys are changed.",
+    ),
+    (
+        "editor.revision.create",
+        "Keeps the selected text and starts another version of it.",
+    ),
+    (
+        "editor.comment.resolve",
+        "Opens it again if it is resolved.",
+    ),
+    (
+        "editor.pasteKeepsLook.toggle",
+        "Pasted text looks as it did where it was copied.",
+    ),
+    (
+        "editor.column.next",
+        "Moves the cursor to the column on the right.",
+    ),
+    (
+        "editor.column.previous",
+        "Moves the cursor to the column on the left.",
+    ),
+    (
+        "window.toggleMaximized",
+        "Restores its size if it is maximized.",
+    ),
+    (
+        "view.pageSetup.toggle",
+        "Page setup, text and table settings.",
+    ),
+    ("view.theme.system", "Dark or light, as the system is."),
+    (
+        "view.whitePages.toggle",
+        "Turned off, pages stay white in dark mode, as they are printed.",
+    ),
+    ("view.pageless.toggle", "One long page without breaks."),
+    (
+        "view.footnotesOnPages.toggle",
+        "Footnotes stand at the bottom of their page.",
+    ),
+    (
+        "view.relativeLineNumbers.toggle",
+        "In Vim mode, lines are counted from the cursor.",
+    ),
+    (
+        "view.whichKey.toggle",
+        "Shows which keys can follow in Vim mode.",
+    ),
+    (
+        "view.vimDisplayLines.toggle",
+        "In Vim mode, j and k go by lines on the screen.",
+    ),
+    (
+        "view.tableGuides.toggle",
+        "Thin lines in tables without borders.",
+    ),
+    (
+        "view.tableSettings.automatic",
+        "Shows the table settings while the cursor is in a table.",
+    ),
+    (
+        "view.panelFollowsCursor.toggle",
+        "The settings panel shows the page that fits the cursor.",
+    ),
+    (
+        "editor.style.update",
+        "Changes the style to match the text at the cursor.",
+    ),
+    (
+        "editor.paragraph.keepWithNext",
+        "Both stay on the same page.",
+    ),
+    (
+        "editor.paragraph.clear",
+        "Removes the paragraph's own spacing and indents.",
+    ),
+    ("editor.columns.0", "As in the style or the page setup."),
+    ("editor.callout.remove", "The text stays."),
+    (
+        "editor.footnote.follow",
+        "Inside a footnote, goes back to the text.",
+    ),
+    (
+        "editor.image.move",
+        "Outside the text, it has a line of its own.",
+    ),
+    (
+        "editor.list.continuation",
+        "Belongs to the list item above.",
+    ),
+    ("editor.list.check", "Unticks it if it is ticked."),
+    ("editor.table.insertSized", "Asks for its size."),
+    ("editor.table.headerRow", "Shows it again on every page."),
+    ("editor.table.divide", "Into rows and columns."),
+    ("editor.table.sortAscending", "By the column at the cursor."),
+    (
+        "editor.table.sortDescending",
+        "By the column at the cursor.",
+    ),
+    (
+        "editor.table.sum",
+        "Adds up the numbers above or to the left.",
+    ),
+    ("editor.table.splitTable", "Above the row at the cursor."),
+    ("editor.table.joinTables", "With the table below."),
+    ("workspace.switchProject", "Finds a project or creates one."),
+    ("workspace.openSample", "Opens a new copy."),
+];
+
+impl Command {
+    pub fn explanation(&self) -> Option<&'static str> {
+        let mut known = EXPLANATIONS.iter();
+        known
+            .find(|(id, _)| *id == self.id)
+            .map(|(_, words)| *words)
+    }
+}

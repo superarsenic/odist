@@ -153,7 +153,7 @@ impl EditorView {
             .id("create-revision")
             .debug_selector(|| "create-revision".into())
             .role(Role::Button)
-            .aria_label("Create a revision")
+            .aria_label("New revision")
             .absolute()
             .left(left)
             .top(top)
@@ -170,7 +170,7 @@ impl EditorView {
             .text_color(theme.text)
             .hover(|style| style.bg(theme.hover))
             .child("+")
-            .tooltip(|window, cx| Tooltip::new("Create a revision").build(window, cx))
+            .tooltip(|window, cx| Tooltip::new("New revision").build(window, cx))
             .on_mouse_down(MouseButton::Left, |_, window, cx| {
                 window.prevent_default();
                 cx.stop_propagation();

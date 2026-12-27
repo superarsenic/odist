@@ -130,8 +130,8 @@ fn pages_and_footnotes_are_switched_by_commands(cx: &mut TestAppContext) {
     shelf.cx.simulate_keystrokes("ctrl-alt-l");
     assert!(shown(&mut shelf).0);
     for (query, place) in [
-        ("footnotes at the bottom", NotePlace::FootOfPage),
-        ("reset the page setup", NotePlace::EndOfChapter),
+        ("footnotes on pages", NotePlace::FootOfPage),
+        ("reset page setup", NotePlace::EndOfChapter),
     ] {
         shelf.cx.simulate_keystrokes("ctrl-shift-p");
         shelf.cx.simulate_input(query);

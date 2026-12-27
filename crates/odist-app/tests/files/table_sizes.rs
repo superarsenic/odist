@@ -20,7 +20,7 @@ fn ask(shelf: &mut Shelf, command: &str) {
 fn arrows_choose_the_size_of_a_new_table(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    ask(&mut shelf, "table with a chosen size");
+    ask(&mut shelf, "insert table…");
     assert!(shelf.has("size-picker"));
     shelf.strike("right up enter");
     assert!(!shelf.has("size-picker"));
@@ -34,11 +34,11 @@ fn arrows_choose_the_size_of_a_new_table(cx: &mut TestAppContext) {
 fn a_size_never_falls_below_one_and_escape_changes_nothing(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    ask(&mut shelf, "table with a chosen size");
+    ask(&mut shelf, "insert table…");
     shelf.strike("escape");
     assert!(!shelf.has("size-picker"));
     assert_eq!(size_of_table(&mut shelf), None);
-    ask(&mut shelf, "table with a chosen size");
+    ask(&mut shelf, "insert table…");
     shelf.strike("up up up up left left left left enter");
     assert_eq!(size_of_table(&mut shelf), Some((1, 1)));
     finish(&mut shelf);
@@ -48,10 +48,10 @@ fn a_size_never_falls_below_one_and_escape_changes_nothing(cx: &mut TestAppConte
 fn a_click_inserts_a_table_and_a_cell_is_split_by_keys(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    ask(&mut shelf, "table with a chosen size");
+    ask(&mut shelf, "insert table…");
     shelf.point_and_click("size-2x5");
     assert_eq!(size_of_table(&mut shelf), Some((2, 5)));
-    ask(&mut shelf, "split cell into rows");
+    ask(&mut shelf, "split cell…");
     assert!(shelf.has("size-picker"));
     shelf.strike("down enter");
     assert_eq!(size_of_table(&mut shelf), Some((3, 6)));
@@ -62,14 +62,14 @@ fn a_click_inserts_a_table_and_a_cell_is_split_by_keys(cx: &mut TestAppContext) 
 fn the_size_follows_the_mouse_only_once_it_moves(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    ask(&mut shelf, "table with a chosen size");
+    ask(&mut shelf, "insert table…");
     let over = shelf.area("size-4x2").unwrap().center();
     let none = Modifiers::none();
     shelf.cx.simulate_mouse_move(over, None, none);
     shelf.strike("enter");
     assert_eq!(size_of_table(&mut shelf), Some((3, 3)));
     shelf.strike("ctrl-z");
-    ask(&mut shelf, "table with a chosen size");
+    ask(&mut shelf, "insert table…");
     shelf.cx.simulate_mouse_move(over, None, none);
     let beside = over + point(px(2.0), px(2.0));
     shelf.cx.simulate_mouse_move(beside, None, none);

@@ -18,6 +18,8 @@ use gpui_component::FocusTrapElement;
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::scroll::ScrollableElement;
 use gpui_component::select::{SelectEvent, SelectState};
+use gpui_component::tooltip::Tooltip;
+use odist_commands::Command;
 use odist_workspace::{INCLUDED_EXTENSIONS, LightOrDark, Switch};
 
 const WIDTH: f32 = 960.0;
@@ -109,16 +111,16 @@ const fn label(switch: Switch) -> &'static str {
         Switch::MenuBar => "Menu bar",
         Switch::StatusBar => "Status bar",
         Switch::SystemTitleBar => "System title bar",
-        Switch::WhitePages => "White pages in the dark theme",
+        Switch::WhitePages => "Dark pages",
         Switch::LineNumbers => "Line numbers",
         Switch::RelativeLineNumbers => "Relative line numbers",
         Switch::ParagraphBars => "Paragraph bars",
-        Switch::TableGuides => "Guides in tables without borders",
-        Switch::TableSettingsInTables => "Show table settings while the cursor is in a table",
-        Switch::PanelFollowsCursor => "Follow the cursor",
-        Switch::PasteKeepsLook => "Keep the original look",
+        Switch::TableGuides => "Table guides",
+        Switch::TableSettingsInTables => "Automatic table settings",
+        Switch::PanelFollowsCursor => "Settings follow cursor",
+        Switch::PasteKeepsLook => "Always keep original look",
         Switch::TypewriterScrolling => "Typewriter scrolling",
-        Switch::DimOtherParagraphs => "Dim the other paragraphs",
+        Switch::DimOtherParagraphs => "Dim other paragraphs",
         Switch::Comments => "Comments",
         Switch::ResolvedComments => "Resolved comments",
         Switch::ReviewExtension => "Review",
@@ -126,7 +128,7 @@ const fn label(switch: Switch) -> &'static str {
         Switch::VimExtension => "Vim Mode",
         Switch::Vim => "Vim mode",
         Switch::VimKeyHints => "Key hints",
-        Switch::VimDisplayLines => "j and k go by lines on the screen",
+        Switch::VimDisplayLines => "Move by screen lines",
         Switch::WelcomeScreen => "Show the welcome screen",
         Switch::UpdateCheck => "Look for a new version",
     }
@@ -329,7 +331,8 @@ impl PreferencesDialog {
 
     fn switch(&self, switch: Switch, focus: &FocusHandle, cx: &mut Context<Self>) -> AnyElement {
         let theme = Theme::of(cx);
-        let is_on = self.is_on(switch, cx);
+        let is_named_by_opposite = switch == Switch::WhitePages;
+        let is_on = self.is_on(switch, cx) != is_named_by_opposite;
         let is_enabled = needed_by(switch).is_none_or(|needed| self.is_on(needed, cx));
         let name = label(switch);
         let keys = switch.command();
@@ -358,6 +361,13 @@ impl PreferencesDialog {
                     .text_color(theme.muted)
                     .child(keys)
             }));
+        let command = switch.command().and_then(Command::find);
+        let row = row.when_some(
+            command.and_then(Command::explanation),
+            |row, explanation| {
+                row.tooltip(move |window, cx| Tooltip::new(explanation).build(window, cx))
+            },
+        );
         if is_enabled {
             row.hover(|style| style.bg(theme.hover))
                 .on_click(

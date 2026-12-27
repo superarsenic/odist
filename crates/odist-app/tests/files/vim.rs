@@ -653,7 +653,7 @@ fn hints_list_what_can_follow_after_a_moment(cx: &mut TestAppContext) {
     shelf.feed("ihello\u{1b} ");
     assert!(!shelf.has(HINTS));
     assert!(hints_come(&mut shelf));
-    assert!(shelf.has("hint-+chapter") && shelf.has("hint-Go to chapter"));
+    assert!(shelf.has("hint-+chapter") && shelf.has("hint-Go to chapter…"));
     assert!(shelf.has("hints-Groups") && shelf.has("hints-Navigation"));
     shelf.feed("c");
     assert!(shelf.has("hint-New chapter") && !shelf.has("hint-+chapter"));

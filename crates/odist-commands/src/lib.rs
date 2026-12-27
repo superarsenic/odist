@@ -1,5 +1,6 @@
 mod command;
 mod entry_lines;
+mod explanations;
 mod file;
 mod fuzzy;
 mod groups;
@@ -18,6 +19,7 @@ mod system;
 mod toolbar;
 
 pub use command::{Category, Command, Condition, belongs_to_project};
+pub use explanations::EXPLANATIONS;
 pub use file::{KeymapError, KeymapFile, Mistake, Problem, defaults_as_file};
 pub use fuzzy::{FuzzyMatch, best_matches};
 pub use groups::{Group, LEADER_GROUPS};

@@ -9,6 +9,7 @@ use gpui::{
 };
 use gpui_component::FocusTrapElement;
 use gpui_component::input::{Input, InputEvent, InputState, Position};
+use gpui_component::tooltip::Tooltip;
 
 actions!(palette, [Next, Previous, Dismiss]);
 
@@ -167,7 +168,7 @@ impl Palette {
             .debug_selector(move || format!("entry-{index}"))
             .role(Role::ListBoxOption)
             .aria_label(entry.title.clone())
-            .aria_description(format!("{} {}", entry.detail, entry.badge))
+            .aria_description(entry.described())
             .aria_selected(is_selected)
             .aria_position_in_set(index + 1)
             .aria_size_of_set(self.entries.len())
@@ -191,8 +192,24 @@ impl Palette {
                 }
             })
             .child(div().flex_1().min_w_0().truncate().child(title))
+            .children(entry.state.map(|is_on| {
+                let state = if is_on { "On" } else { "Off" };
+                div()
+                    .debug_selector(move || format!("state-{state}"))
+                    .flex_none()
+                    .text_size(SMALL_FONT_SIZE)
+                    .text_color(if is_on {
+                        theme.accent
+                    } else {
+                        theme.detail(is_selected)
+                    })
+                    .child(state)
+            }))
             .child(detail)
             .children(badge)
+            .when_some(entry.explanation, |row, explanation| {
+                row.tooltip(move |window, cx| Tooltip::new(explanation).build(window, cx))
+            })
             .on_click(cx.listener(move |palette, _, _, cx| palette.choose(index, cx)))
     }
 

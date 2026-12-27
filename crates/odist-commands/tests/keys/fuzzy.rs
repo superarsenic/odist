@@ -70,7 +70,7 @@ fn neighbouring_letters_are_highlighted_together() {
 
 #[test]
 fn the_palette_finds_commands_by_their_words() {
-    assert_eq!(best_commands("go to heading")[0], "Go to heading");
+    assert_eq!(best_commands("go to heading")[0], "Go to heading…");
     assert_eq!(best_commands("rename chapter")[0], "Rename chapter…");
     assert_eq!(best_commands("bold")[0], "Bold");
 }
