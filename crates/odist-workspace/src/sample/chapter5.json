@@ -34,26 +34,26 @@
     {
       "id": "220675d9-7c8b-5a76-8a11-12beaf90786c",
       "kind": "paragraph",
-      "text": "Paste a picture, drop a file on the text or choose one with Image… A click selects it; drag a corner to resize it. Alignment works as for text. Image caption adds a caption, and Image description… a description for screen readers.",
+      "text": "Paste a picture, drop a file on the text or choose one with Image… Click a picture to select it, and drag a corner to resize it. Alignment works as for text. Image caption adds a caption, and Image description… adds a description for screen readers.",
       "runs": [
         {"length": 60},
         {"length": 6, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 78},
+        {"length": 92},
         {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 21},
         {"length": 18, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 34}
+        {"length": 39}
       ]
     },
     {
       "id": "8e78a8c3-9838-5d0a-ae56-911c60a9123c",
       "kind": "paragraph",
-      "text": "A picture can also stand in the text ￼ like a letter. It moves with the words and follows their size: here it is larger ￼. Image in text… adds one.",
+      "text": "A picture can also stand in a line of text ￼ and then moves with the words. Its size follows the size of the text: this one is larger ￼. Image in text… adds one.",
       "runs": [
-        {"length": 37},
+        {"length": 43},
         {"length": 1, "object": {"type":"odist.core/image","data":{"asset":"d9309602d0760c9187cb83efb0fecdf4f82cac858422a8c641c832a7381f94ac","pixelWidth":96,"pixelHeight":96,"height":140,"position":"center","description":"Lighthouse"}}},
-        {"length": 64},
-        {"length": 18, "size": 20},
+        {"length": 71},
+        {"length": 19, "size": 20},
         {"length": 1, "size": 20, "object": {"type":"odist.core/image","data":{"asset":"d9309602d0760c9187cb83efb0fecdf4f82cac858422a8c641c832a7381f94ac","pixelWidth":96,"pixelHeight":96,"height":140,"position":"center","description":"Lighthouse"}}},
         {"length": 2},
         {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
@@ -69,7 +69,7 @@
       "id": "f4bdbc9e-5081-5713-87f9-7b018bd80cad",
       "kind": "paragraph",
       "parent": "aff84621-e207-5900-9cee-2782cd212b1e",
-      "text": "Click the small lighthouse above and use the command Move image in or out of text.",
+      "text": "Click the small lighthouse above and run the command Move image in or out of text.",
       "runs": [
         {"length": 53},
         {"length": 28, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
@@ -85,19 +85,19 @@
     {
       "id": "698f3487-a62a-58f2-8ec9-35010b24d4b6",
       "kind": "paragraph",
-      "text": "Ctrl+K links the selected text to a web or email address, a chapter or a heading. Pasting an address over selected words works too.",
+      "text": "Ctrl+K links the selected text to a web or email address, a chapter or a heading. You can also paste an address over selected words.",
       "runs": [
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 125}
+        {"length": 126}
       ]
     },
     {
       "id": "03ba651a-66a9-5f4e-9da3-38b9d260583c",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "To the web: Project Gutenberg",
+      "text": "Web address: Project Gutenberg",
       "runs": [
-        {"length": 12},
+        {"length": 13},
         {"length": 17, "link": "https://www.gutenberg.org"}
       ]
     },
@@ -105,9 +105,9 @@
       "id": "c6ebe0da-1cb1-5d2a-92b1-4a5c7888d30b",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "To a chapter: Tables",
+      "text": "Chapter: Tables",
       "runs": [
-        {"length": 14},
+        {"length": 9},
         {"length": 6, "link": "odist:0b69234b-eb80-57b3-b54b-ba274c275b38"}
       ]
     },
@@ -115,20 +115,20 @@
       "id": "9f6724da-c53f-5a8a-896f-25b04ae77a70",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "To a heading: Paragraph styles",
+      "text": "Heading: Paragraph styles",
       "runs": [
-        {"length": 14},
+        {"length": 9},
         {"length": 16, "link": "odist:21dbede4-f71b-574e-ac56-2b6f9cf56562#56fe779d-495f-5632-9809-5f8bfb2f3bb2"}
       ]
     },
     {
       "id": "fd8a919b-ef00-5337-be46-99da8017ce9b",
       "kind": "paragraph",
-      "text": "Links to chapters and headings keep working when those are renamed or moved. Hold Ctrl and click a link to open it, or press Alt+Enter with the cursor in it.",
+      "text": "Links to chapters and headings still work after those are renamed or moved. Hold Ctrl and click a link to open it, or place the cursor in it and press Alt+Enter.",
       "runs": [
-        {"length": 125},
+        {"length": 151},
         {"length": 9, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 23}
+        {"length": 1}
       ]
     },
     {
@@ -140,14 +140,14 @@
     {
       "id": "b31866c5-ad01-55b9-be2d-2a1b7b5f7cd3",
       "kind": "paragraph",
-      "text": "Footnote puts a mark in the text￼ and takes you to the note at the end of the chapter. The numbers follow the order of the marks,￼ and deleting a mark deletes its note. Hold Ctrl and click a mark to go to its note, or point at it to read the note where you are.",
+      "text": "Footnote inserts a mark in the text￼ and a note at the end of the chapter. The notes are numbered in the order of their marks,￼ and deleting a mark deletes its note. Point at a mark to read its note, or hold Ctrl and click it to go there.",
       "runs": [
         {"length": 8, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 24},
+        {"length": 27},
         {"length": 1, "object": {"type":"footnote-mark","data":{"note":"d6620d21-1f0f-52a6-92d6-385d9bb570a9"}}},
-        {"length": 96},
+        {"length": 90},
         {"length": 1, "object": {"type":"footnote-mark","data":{"note":"ea9bb5e2-68a7-5d53-8924-5a32d1dcdd0f"}}},
-        {"length": 131}
+        {"length": 111}
       ]
     },
     {
@@ -164,11 +164,11 @@
       "kind": "paragraph",
       "parent": "d6620d21-1f0f-52a6-92d6-385d9bb570a9",
       "style": "Footnote",
-      "text": "This is the note. Esc or a click on its number takes you back to the text.",
+      "text": "This is a footnote. Press Esc or click its number to go back to the text.",
       "runs": [
-        {"length": 18},
+        {"length": 26},
         {"length": 3, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 53}
+        {"length": 44}
       ]
     },
     {
@@ -181,11 +181,11 @@
       "kind": "paragraph",
       "parent": "ea9bb5e2-68a7-5d53-8924-5a32d1dcdd0f",
       "style": "Footnote",
-      "text": "Notes are ordinary text: they can have formatting, links and lists, and they are searched like the rest of the chapter.",
+      "text": "Footnotes can contain formatting, links and lists. Search includes them.",
       "runs": [
-        {"length": 39},
+        {"length": 22},
         {"length": 10, "marks": ["bold"]},
-        {"length": 70}
+        {"length": 40}
       ]
     }
   ]

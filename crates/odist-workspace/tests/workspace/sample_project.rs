@@ -525,26 +525,29 @@ fn every_included_extension_has_a_heading_in_its_chapter() {
     let headings = headings.filter(|node| node.style == StyleRef::Heading(1));
     let headings: Vec<&str> = headings.map(|node| node.text().unwrap().as_str()).collect();
     for extension in INCLUDED_EXTENSIONS {
-        assert!(headings.contains(&extension.name), "{}", extension.name);
+        let title = format!("{}: ", extension.name);
+        assert!(
+            headings.iter().any(|heading| heading.starts_with(&title)),
+            "{}",
+            extension.name
+        );
     }
 }
 
 #[test]
-fn the_story_about_revisions_has_two_versions_that_can_be_shown() {
+fn the_example_of_revisions_has_two_versions_that_can_be_shown() {
     let sample = sample();
     let document = chapter_about_extensions(&sample);
     let versions = Versions::of(document);
     let names: Vec<&str> = versions.list.iter().map(|one| one.name.as_str()).collect();
-    assert_eq!(names, ["Calm", "Tense"]);
+    assert_eq!(names, ["Players", "Game master"]);
     assert_eq!(versions.shown, Some(versions.list[0].id));
     assert!(!versions.list[0].is_changed(document));
     let start = Selection::at(Position::new(document.first_block().unwrap().id, 0));
     let edit = show_version(document, start, versions.list[1].id).unwrap();
-    let (calm, tense) = (
-        document.plain_text(),
-        document.apply(&edit).unwrap().plain_text(),
-    );
-    assert!(calm.contains("stood open") && calm.contains("asleep"));
-    assert!(tense.contains("was locked") && tense.contains("looked straight at her"));
-    assert!(calm.contains("Mira held her breath") && tense.contains("Mira held her breath"));
+    let players = document.plain_text();
+    let master = document.apply(&edit).unwrap().plain_text();
+    assert!(!players.contains("The key is in the desk") && players.contains("Something is"));
+    assert!(master.contains("The key is in the desk") && master.contains("A cat is"));
+    assert!(players.contains("two chairs") && master.contains("two chairs"));
 }

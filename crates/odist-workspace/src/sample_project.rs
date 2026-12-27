@@ -44,7 +44,7 @@ const CHAPTERS: &[Chapter] = chapters! {
     "4 Tables", "0b69234b-eb80-57b3-b54b-ba274c275b38", "chapter4.json";
     "5 Pictures, links and footnotes", "694e121b-fb0f-5324-a073-d533ae0ff8e1", "chapter5.json";
     "6 Pages and columns", "6b6c4849-b6a9-5316-8790-773f4be8b7c1", "chapter6.json";
-    "7 Finding your way", "cca6063e-fbb5-571b-8339-886062bd159c", "chapter7.json";
+    "7 Search, views and settings", "cca6063e-fbb5-571b-8339-886062bd159c", "chapter7.json";
     "8 Import and export", "3d66b2f4-bb71-5de8-9111-27a5f5a0f20b", "chapter8.json";
     "9 Included extensions", "48e5c128-cac7-5476-914a-f37bacb039a0", "chapter9.json";
 };

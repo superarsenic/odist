@@ -13,26 +13,25 @@
       "id": "defdbd1c-b246-50a1-849c-73cdfdcdcd10",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Paper"
+      "text": "Paper size and page view"
     },
     {
       "id": "bd2aa0b5-2222-5afd-8caa-dddb54f86ad1",
       "kind": "paragraph",
-      "text": "What you see are the pages as a PDF will have them. The Page tab of the settings panel Ctrl+Alt+Shift+L sets the paper, margins, columns and page numbers for the whole project.",
+      "text": "Pages look as they will in a PDF. The Page tab of the settings panel Ctrl+Alt+Shift+L sets the paper size, margins, columns and page numbers for the whole project.",
       "runs": [
-        {"length": 87},
+        {"length": 69},
         {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 73}
+        {"length": 78}
       ]
     },
     {
       "id": "5dbc1ef9-aa50-5a23-a8d2-8fe8df0983eb",
       "kind": "paragraph",
-      "text": "If pages are in your way, Ctrl+Alt+L shows the text as one long column. The same key brings the pages back.",
+      "text": "Ctrl+Alt+L turns the pages off and shows the text as one long column. Press it again to turn them on.",
       "runs": [
-        {"length": 26},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 71}
+        {"length": 91}
       ]
     },
     {
@@ -44,82 +43,83 @@
     {
       "id": "00d773a3-94d3-529c-8d9e-7420c64c3d05",
       "kind": "paragraph",
-      "text": "The whole project can have two or three columns, and so can single paragraphs, like the next ones: Two columns",
+      "text": "The Page tab sets the columns of the whole project. Two columns sets them for the selected paragraphs, as in this passage from Moby-Dick by Herman Melville:",
       "runs": [
-        {"length": 99},
-        {"length": 11, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"}
+        {"length": 52},
+        {"length": 11, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 93}
       ]
     },
     {
       "id": "2d1bb340-ab7b-54bc-8bc2-68efc5924fc1",
       "kind": "paragraph",
       "attributes": {"columns":2},
-      "text": "The keeper climbed the stairs at dusk, as every evening, and counted them, as every evening. There were a hundred and twelve. Some nights he counted a hundred and thirteen, and on those nights he slept badly."
+      "text": "Call me Ishmael. Some years ago—never mind how long precisely—having little or no money in my purse, and nothing particular to interest me on shore, I thought I would sail about a little and see the watery part of the world."
     },
     {
       "id": "a5ef14e2-1104-58cf-8913-64c81d395a6c",
       "kind": "paragraph",
       "attributes": {"columns":2},
-      "text": "From the gallery he could see the whole bay. Two fishing boats were coming home, low in the water, with gulls behind them like torn paper. He waved, though nobody could have seen it."
+      "text": "It is a way I have of driving off the spleen and regulating the circulation. Whenever I find myself growing grim about the mouth; whenever it is a damp, drizzly November in my soul […] then, I account it high time to get to sea as soon as I can."
     },
     {
       "id": "a6b1797f-6555-557e-b53d-b89691141b87",
       "kind": "paragraph",
       "attributes": {"columns":2},
-      "text": "Then he lit the lamp, wound the clockwork that turned it, and sat down with his book. The light went round. The sea went on."
+      "text": "There is nothing surprising in this. If they but knew it, almost all men in their degree, some time or other, cherish very nearly the same feelings towards the ocean with me."
     },
     {
       "id": "f38ed0cd-ca04-56e4-9d28-255d4a620121",
       "kind": "paragraph",
-      "text": "Below the columns the text goes on over the full width."
+      "text": "The text after the columns uses the full width again."
     },
     {
       "id": "74b27b4c-6230-5634-88b1-74a71f91b491",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Breaks"
+      "text": "Page and section breaks"
     },
     {
       "id": "b9a45c6b-f0ac-57ce-aed9-2b06886f9885",
       "kind": "paragraph",
-      "text": "Ctrl+Enter starts a new page. Section break, new page starts a new section on a new page, and Continuous section break starts one on the same page. Backspace at the start of the paragraph removes the break.",
+      "text": "Ctrl+Enter inserts a page break. Section break, new page starts a section on a new page, and Continuous section break starts one on the same page. To remove a break, press Backspace at the start of the paragraph after it.",
       "runs": [
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 20},
+        {"length": 23},
         {"length": 23, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 41},
+        {"length": 37},
         {"length": 24, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 88}
+        {"length": 104}
       ]
     },
     {
       "id": "a4c61b86-fbe1-5c64-b893-f04875a2a00d",
       "kind": "paragraph",
-      "text": "A style can bring its own break: in the styles window, a heading can be set to start on a new page every time."
+      "text": "A style can include a page break. For example, every heading of one style can start on a new page."
     },
     {
       "id": "fe5eb804-8ae0-5945-ba56-fc42066690ee",
       "kind": "paragraph",
       "style": "Heading 1",
       "attributes": {"break":"page"},
-      "text": "A new page"
+      "text": "Example: page break"
     },
     {
       "id": "f0792d5d-a18b-5287-b274-29f05e397235",
       "kind": "paragraph",
-      "text": "There is a page break before this heading."
+      "text": "This heading starts on a new page because of a page break."
     },
     {
       "id": "bca74cb1-6771-5bec-a526-f35be653dd73",
       "kind": "paragraph",
       "style": "Heading 2",
       "attributes": {"break":"section"},
-      "text": "A new section"
+      "text": "Example: section break"
     },
     {
       "id": "3f9fe539-62f9-5085-ab84-a8781425d473",
       "kind": "paragraph",
-      "text": "On the screen, the thin line above marks a section that continues on the same page."
+      "text": "The thin line above is a continuous section break. It is only shown on the screen."
     }
   ]
 }

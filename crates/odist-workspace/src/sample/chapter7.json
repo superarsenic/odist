@@ -7,18 +7,18 @@
       "id": "4c1b57f9-8c4e-520e-9ea4-f5b89de0dac4",
       "kind": "paragraph",
       "style": "Title",
-      "text": "Finding your way"
+      "text": "Search, views and settings"
     },
     {
       "id": "ba01b524-a393-5462-8ed3-e5509aa15ff3",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Search"
+      "text": "Find and replace"
     },
     {
       "id": "35e298e6-a67d-5d17-ac16-5f47133cf421",
       "kind": "paragraph",
-      "text": "Ctrl+F searches the chapter while you type. F3 and Shift+F3 go to the next and previous match. Ctrl+H also replaces. The search can match case, whole words or a regular expression.",
+      "text": "Ctrl+F searches the chapter while you type. F3 and Shift+F3 go to the next and previous match. Ctrl+H opens find and replace. Options are matching case, whole words and regular expressions.",
       "runs": [
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 38},
@@ -27,7 +27,7 @@
         {"length": 8, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 36},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 79}
+        {"length": 88}
       ]
     },
     {
@@ -39,15 +39,15 @@
       "id": "45253d20-b763-5b92-af55-81b49ca930d1",
       "kind": "paragraph",
       "parent": "53e806a1-ce66-5a18-994a-916291f654db",
-      "text": "Press Ctrl+H, turn on regular expressions, and swap the names below: find (\\w+) (\\w+) and replace it with $2, $1. Go through the matches one at a time, or the whole chapter changes.",
+      "text": "Press Ctrl+H, turn on regular expressions, and reverse the names below: find (\\w+) (\\w+) and replace it with $2, $1. Replace the matches one at a time, because replacing all of them changes the whole chapter.",
       "runs": [
         {"length": 6},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 62},
+        {"length": 65},
         {"length": 11, "style": "Code"},
         {"length": 21},
         {"length": 6, "style": "Code"},
-        {"length": 69}
+        {"length": 93}
       ]
     },
     {
@@ -66,87 +66,87 @@
       "id": "297091bb-51d6-5a17-9f5d-f13acc681912",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Headings and the outline"
+      "text": "Outline and sections"
     },
     {
       "id": "e3eec56d-9a95-5814-9aae-60eb0f2f6641",
       "kind": "paragraph",
-      "text": "Ctrl+Shift+O goes to a heading. Ctrl+Alt+O opens the outline, a list of all headings, on the left.",
+      "text": "Ctrl+Shift+O goes to a heading. Ctrl+Alt+O opens the outline on the left, which lists all headings.",
       "runs": [
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 20},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 56}
+        {"length": 57}
       ]
     },
     {
       "id": "dd445aef-47b7-5aa6-9e90-a7d1403b796b",
       "kind": "paragraph",
-      "text": "A heading and the text under it form a section. Alt+Shift+Up and Alt+Shift+Down move the section you are in, outside tables.",
+      "text": "A section is a heading and the text under it. Outside tables, Alt+Shift+Up and Alt+Shift+Down move the current section.",
       "runs": [
-        {"length": 48},
+        {"length": 62},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 5},
         {"length": 14, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 45}
+        {"length": 26}
       ]
     },
     {
       "id": "4fbcc35a-57d1-5393-9744-6bca3c2d2c24",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "More than one view"
+      "text": "Split views"
     },
     {
       "id": "585fe082-4d17-57c7-b303-0001a8003c4f",
       "kind": "paragraph",
-      "text": "Ctrl+Alt+Right splits the window to the right and Ctrl+Alt+Down downwards, up to eight views. Each can show its own chapter, or the same one at another place. F6 goes to the next view and Ctrl+Shift+W closes one. This computer remembers the views of each project.",
+      "text": "Ctrl+Alt+Right splits the window to the right and Ctrl+Alt+Down splits it downwards, up to eight views. Views can show different chapters or different places in one chapter. F6 goes to the next view and Ctrl+Shift+W closes the current one. The views of each project are remembered on this computer.",
       "runs": [
         {"length": 14, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 36},
         {"length": 13, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 96},
+        {"length": 111},
         {"length": 2, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 27},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 63}
+        {"length": 83}
       ]
     },
     {
       "id": "ad2a031a-4464-5db3-a8b0-d61ac248dfa5",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "The window"
+      "text": "Display and zoom"
     },
     {
       "id": "7b747d41-a5cf-5e19-8f2a-ca412b1d8213",
       "kind": "paragraph",
-      "text": "Distraction-free mode fills the screen with nothing but the text. F11 also leaves it. In Preferences it can keep your line in the middle of the screen and dim the other paragraphs.",
+      "text": "Distraction-free mode hides everything except the text. F11 turns it on and off. In Preferences it can also keep the current line in the middle of the screen and dim the other paragraphs.",
       "runs": [
-        {"length": 66},
+        {"length": 56},
         {"length": 3, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 111}
+        {"length": 128}
       ]
     },
     {
       "id": "f8c79b5b-7f31-4720-a970-feb2e5695e2d",
       "kind": "paragraph",
-      "text": "Preferences also has a list of colour schemes, among them Nord, Solarized and Gruvbox. Each has light and dark colours."
+      "text": "Preferences has a list of colour schemes, such as Nord, Solarized and Gruvbox, each with light and dark colours."
     },
     {
       "id": "5aa5bc5e-2f8a-529b-8762-7b1397b348ca",
       "kind": "paragraph",
-      "text": "Drag with the middle mouse button to move the pages anywhere; Ctrl+Alt+C centres them again.",
+      "text": "Drag with the middle mouse button to move the pages, and press Ctrl+Alt+C to centre them again.",
       "runs": [
-        {"length": 62},
+        {"length": 63},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 20}
+        {"length": 22}
       ]
     },
     {
       "id": "2630e01d-dfb5-58c7-8dea-6dd273f14198",
       "kind": "paragraph",
-      "text": "The status bar counts the words, or those you have selected."
+      "text": "The status bar shows the number of words in the chapter or in the selection."
     },
     {
       "id": "a73cc054-c1e7-51a6-affe-4af0ca3581d0",
@@ -168,7 +168,7 @@
       "id": "8f46f102-6a83-51a4-9c97-af874bc15029",
       "kind": "paragraph",
       "parent": "6d31982a-b4e3-5f7d-b989-79dec1e45c19",
-      "text": "What"
+      "text": "Action"
     },
     {
       "id": "4a8ebe7a-23f5-54e0-9bba-b27555ab7ae3",
@@ -195,7 +195,7 @@
       "id": "5206c2a6-48b6-5bc2-8c13-e19cd8b067f5",
       "kind": "paragraph",
       "parent": "b3e70117-a2f5-5efb-a389-1058db9c45da",
-      "text": "Larger and smaller"
+      "text": "Zoom in and out"
     },
     {
       "id": "e9c26475-ee23-5065-b119-c06f72262e10",
@@ -257,7 +257,7 @@
       "id": "eead0e84-4941-5c3a-8f57-a1562f0310dd",
       "kind": "paragraph",
       "parent": "178a6252-9f8b-539a-8d91-cfa92ee16d6e",
-      "text": "As wide as the page"
+      "text": "Fit page width"
     },
     {
       "id": "1a80363e-bdf8-5a4c-beea-cec360a031af",
@@ -287,7 +287,7 @@
       "id": "765b4bab-33fd-50e6-b27b-6e65e5196cc3",
       "kind": "paragraph",
       "parent": "8d2f12cc-9385-5701-b95e-bb42fbbb7214",
-      "text": "Light or dark"
+      "text": "Light or dark colours"
     },
     {
       "id": "78b8981a-189e-5e50-bde3-f26dea1ec9ed",
@@ -457,40 +457,39 @@
       "id": "0c63f2c7-0cf8-5006-85b4-366aa8895b70",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Settings and keys"
+      "text": "Preferences, shortcuts and language"
     },
     {
       "id": "6d35f20a-9d12-596b-9c11-2bc05a7eed8c",
       "kind": "paragraph",
-      "text": "Ctrl+Alt+, opens Preferences. Key bindings file opens a text file for changing any key, and puts a list of all commands beside it.",
+      "text": "Ctrl+Alt+, opens Preferences. Key bindings file opens the text file for changing keys, with a list of all commands beside it.",
       "runs": [
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 20},
         {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 83}
+        {"length": 78}
       ]
     },
     {
       "id": "0d985c0f-807b-5e3d-a4d1-e18eada18060",
       "kind": "paragraph",
-      "text": "Project language… sets the language you write in. PDFs contain it for screen readers.",
+      "text": "Project language… sets the language of the text. It is included in PDFs for screen readers.",
       "runs": [
         {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 68}
+        {"length": 74}
       ]
     },
     {
       "id": "cc9a94ab-08c6-5ff6-bb90-5c95585cc8c9",
       "kind": "paragraph",
-      "text": "If you know Vim, Vim mode turns its keys on. Every command then has a short sequence too, such as Space f b for bold. Press Space and wait a moment to see them. Everything in this project works without it.",
+      "text": "Vim mode turns on the keys of the editor Vim. In this mode every command also has a short key sequence, such as Space f b for bold. Press Space and wait to see the sequences.",
       "runs": [
-        {"length": 17},
         {"length": 8, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 73},
+        {"length": 104},
         {"length": 9, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 17},
         {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 76}
+        {"length": 31}
       ]
     }
   ]

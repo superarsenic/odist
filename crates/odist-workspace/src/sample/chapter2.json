@@ -13,7 +13,7 @@
       "id": "a178ceb6-fae5-5899-ae5d-cac3a85b2210",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Letters"
+      "text": "Character formatting"
     },
     {
       "id": "487f6de4-0d63-5945-a1f2-0a7e670db035",
@@ -76,9 +76,9 @@
     {
       "id": "8f179f2c-77c8-516a-8884-c8cdc48653ec",
       "kind": "paragraph",
-      "text": "Text has seven named colours, red, orange, yellow, green, blue, purple and grey, which adapt to light and dark pages. It can also have any exact colour. The same goes for highlights: Ctrl+Shift+H is the yellow one, and Green highlight and Blue highlight are two of the other colours.",
+      "text": "There are seven named text colours, red, orange, yellow, green, blue, purple and grey, which adapt to light and dark pages. You can also choose any exact colour. Highlighting works the same way: Ctrl+Shift+H is yellow, and Green highlight and Blue highlight are two of the other colours.",
       "runs": [
-        {"length": 30},
+        {"length": 36},
         {"length": 3, "color": "red"},
         {"length": 2},
         {"length": 6, "color": "orange"},
@@ -92,13 +92,13 @@
         {"length": 6, "color": "purple"},
         {"length": 5},
         {"length": 4, "color": "grey"},
-        {"length": 56},
+        {"length": 59},
         {"length": 16, "color": "#008080"},
-        {"length": 20},
-        {"length": 10, "highlight": "yellow"},
         {"length": 2},
+        {"length": 12, "highlight": "yellow"},
+        {"length": 21},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 24},
+        {"length": 16},
         {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 5},
         {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
@@ -118,14 +118,14 @@
       "id": "b979aa91-a407-54f9-97de-5ba6439ff5be",
       "kind": "paragraph",
       "parent": "87100235-13a4-5ab2-99f5-aff55cbc1584",
-      "text": "Select this rather overdone sentence and press Ctrl+\\. All its character formatting is gone.",
+      "text": "Select this rather formatted sentence and press Ctrl+\\ to remove its character formatting.",
       "runs": [
         {"length": 12},
         {"length": 7, "color": "red", "marks": ["bold"]},
-        {"length": 8, "color": "red", "marks": ["bold"], "size": 16},
+        {"length": 9, "color": "red", "marks": ["bold"], "size": 16},
         {"length": 20},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 39}
+        {"length": 36}
       ]
     },
     {
@@ -137,7 +137,7 @@
     {
       "id": "5063bff7-708a-5364-b106-4cfbd7e0830d",
       "kind": "paragraph",
-      "text": "A style is a named look for whole paragraphs. Use one for every heading, and changing the style changes all of them."
+      "text": "A paragraph style sets the look of whole paragraphs. When you change a style, all paragraphs that use it change."
     },
     {
       "id": "dbd16e29-e404-50ac-833d-714b2a093233",
@@ -327,11 +327,11 @@
     {
       "id": "02ce5d36-964f-5901-b0d4-84df1d5f2748",
       "kind": "paragraph",
-      "text": "The list at the left of the toolbar has every style. Ctrl+Alt+S opens the styles window, where you change them and add your own. The next paragraph is in a style made for this project, called Remark:",
+      "text": "The list at the left of the toolbar contains all styles. Ctrl+Alt+S opens the styles window, where you can change them and add your own. The next paragraph uses a style made for this project, called Remark:",
       "runs": [
-        {"length": 53},
+        {"length": 57},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 136}
+        {"length": 139}
       ]
     },
     {
@@ -349,11 +349,11 @@
       "id": "d84fec01-a9ee-5963-87c6-917283e58ecd",
       "kind": "paragraph",
       "parent": "61da4258-c1af-5ee9-9bbc-6064dfa30507",
-      "text": "Select a heading in this chapter, make it larger or italic, keep it selected and press Ctrl+Alt+U. The style takes over the look, and all headings of that kind follow.",
+      "text": "Select a heading in this chapter, make it larger or italic, keep it selected and press Ctrl+Alt+U. This updates the style, and all headings of that level change.",
       "runs": [
         {"length": 87},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 70}
+        {"length": 64}
       ]
     },
     {
@@ -365,15 +365,15 @@
     {
       "id": "e7b9640e-cf49-5c0c-b562-fdb7e1148fa5",
       "kind": "paragraph",
-      "text": "A character style does the same for part of a paragraph. Emphasis, Strong and Code are built in. The keys and commands in this project use styles called Key and Command. Change one in the styles window, and it changes everywhere. Ctrl+Alt+K lists the character styles.",
+      "text": "A character style sets the look of part of a paragraph. Emphasis, Strong and Code are built in. The keys and commands in this project use two added styles, Key and Command. Ctrl+Alt+K lists the character styles.",
       "runs": [
-        {"length": 57},
+        {"length": 56},
         {"length": 8, "style": "Emphasis"},
         {"length": 2},
         {"length": 6, "style": "Strong"},
         {"length": 5},
         {"length": 4, "style": "Code"},
-        {"length": 148},
+        {"length": 92},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 28}
       ]
@@ -382,14 +382,14 @@
       "id": "1a0637b4-5f63-5434-8691-a5e3437128cf",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Alignment and lines"
+      "text": "Alignment and line breaks"
     },
     {
       "id": "2b5379b4-d286-5a39-98b8-4df8917cae9d",
       "kind": "paragraph",
-      "text": "Left is the usual side. Ctrl+Shift+L",
+      "text": "Left-aligned: Ctrl+Shift+L",
       "runs": [
-        {"length": 24},
+        {"length": 14},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
       ]
     },
@@ -397,9 +397,9 @@
       "id": "a051f59d-1d29-5fb0-8fb4-da191294ced0",
       "kind": "paragraph",
       "attributes": {"alignment":"center"},
-      "text": "This line is centred. Ctrl+Shift+E",
+      "text": "Centred: Ctrl+Shift+E",
       "runs": [
-        {"length": 22},
+        {"length": 9},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
       ]
     },
@@ -407,9 +407,9 @@
       "id": "e846115a-7b49-59ef-b96f-e87683bc410e",
       "kind": "paragraph",
       "attributes": {"alignment":"end"},
-      "text": "This one stands on the right. Ctrl+Shift+R",
+      "text": "Right-aligned: Ctrl+Shift+R",
       "runs": [
-        {"length": 30},
+        {"length": 15},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
       ]
     },
@@ -417,16 +417,17 @@
       "id": "b5ffb3a6-14ac-542d-aa7a-ae3d4195a91d",
       "kind": "paragraph",
       "attributes": {"alignment":"justify"},
-      "text": "Justified text fills the line from edge to edge by stretching the spaces between the words. Only the last line of the paragraph keeps its natural length, as you can see at the end of this one. Ctrl+Shift+J",
+      "text": "Justified: Ctrl+Shift+J. The spaces between the words are widened so that every line fills the full width. The last line of the paragraph is not widened, which is why this one ends earlier than the lines above it.",
       "runs": [
-        {"length": 193},
-        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+        {"length": 11},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 190}
       ]
     },
     {
       "id": "05046212-ea90-55e1-afc4-b26ff417311b",
       "kind": "paragraph",
-      "text": "Shift+Enter starts a new line\u2028inside the same paragraph.",
+      "text": "Shift+Enter starts a new line inside the same paragraph.",
       "runs": [
         {"length": 11, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 45}
@@ -436,41 +437,41 @@
       "id": "3518adac-43a0-480f-adc5-0df73300531b",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Spacing and indents"
+      "text": "Indents and spacing"
     },
     {
       "id": "b59a853c-f3d1-4bda-816d-8196dd8e7372",
       "kind": "paragraph",
       "attributes": {"indentStart":36},
-      "text": "This paragraph stands half an inch further in. Ctrl+M moves a paragraph in and Ctrl+Alt+M moves it back. In a list, the same keys change the level.",
+      "text": "This paragraph is indented by half an inch. Ctrl+M increases the indent and Ctrl+Alt+M decreases it. In a list, the same keys change the level.",
       "runs": [
-        {"length": 47},
+        {"length": 44},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 26},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 58}
+        {"length": 57}
       ]
     },
     {
       "id": "b4a68103-ce58-4e0e-912a-7f2d3e2c71e9",
       "kind": "paragraph",
       "attributes": {"firstLineIndent":24},
-      "text": "Here only the first line is moved in, as in many novels. It sets the paragraphs apart, so that they need no space between them."
+      "text": "This paragraph has a first-line indent: only the first line is moved in. Novels often use it instead of space between paragraphs."
     },
     {
       "id": "e9e6dcac-03b6-4ed2-94a8-a76878d8cb62",
       "kind": "paragraph",
       "attributes": {"firstLineIndent":-36,"indentStart":36},
-      "text": "And here the first line hangs out to the left, while all the others stand further in. That suits lists of sources and definitions, where the eye looks for the first word."
+      "text": "This paragraph has a hanging indent: the first line starts at the left, and all other lines are moved in. It is common in bibliographies and glossaries."
     },
     {
       "id": "d72f8ce7-956c-4aaa-a480-90e9c32008ea",
       "kind": "paragraph",
-      "text": "The Text tab of the settings panel Ctrl+Alt+Shift+L sets all of this for the paragraph you are in, together with the space above and below it and the distance between its lines. It can also keep a paragraph on the same page as the next one, and so can the command Keep with next paragraph.",
+      "text": "The Text tab of the settings panel Ctrl+Alt+Shift+L sets the indents, the space above and below the paragraph and the line spacing. It can also keep a paragraph on the same page as the next one, as does the command Keep with next paragraph.",
       "runs": [
         {"length": 35},
         {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 213},
+        {"length": 164},
         {"length": 24, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 1}
       ]
@@ -478,26 +479,26 @@
     {
       "id": "52a53a34-4b65-4454-9088-1fc235522003",
       "kind": "paragraph",
-      "text": "If you want it everywhere, change the style instead. The styles window has the same settings."
+      "text": "To change all paragraphs of a kind, change their style. The styles window has the same settings."
     },
     {
       "id": "d088b263-c1cc-55e1-83a9-1a140d494cb3",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Copy and paste"
+      "text": "Pasting text"
     },
     {
       "id": "4919b868-277c-5157-ba33-e6b5b05e986e",
       "kind": "paragraph",
-      "text": "Pasted text takes the look of your document. Ctrl+Alt+V keeps its original look, and Ctrl+Shift+V pastes only the letters. Always keep original look makes the original look the usual way.",
+      "text": "Pasted text takes the look of your document. Ctrl+Alt+V pastes it with its original look, and Ctrl+Shift+V pastes it without formatting. Always keep original look makes the original look the default.",
       "runs": [
         {"length": 45},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 30},
+        {"length": 39},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 26},
+        {"length": 31},
         {"length": 25, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 39}
+        {"length": 37}
       ]
     }
   ]

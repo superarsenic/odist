@@ -13,12 +13,12 @@
       "id": "72e2e87f-5e94-5352-818a-f3bfc646f528",
       "kind": "paragraph",
       "style": "Subtitle",
-      "text": "A sample project to read, change and take apart"
+      "text": "An overview of what Odist can do"
     },
     {
       "id": "babd13dd-e01d-5f25-82ff-c896a01bfcc3",
       "kind": "paragraph",
-      "text": "This project shows what Odist can do. It is your own copy: type in it, delete from it, break it. The welcome screen makes a new copy whenever you want one."
+      "text": "This is your own copy, so you can change or delete anything in it. To get a new copy, click Sample project on the welcome screen."
     },
     {
       "id": "f12db1e1-20f2-5446-9e7a-5bfa5623c1b0",
@@ -38,86 +38,86 @@
       "id": "4b192582-2dd1-5fdd-9ddd-33bf299814d3",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "The chapters"
+      "text": "Chapters in this project"
     },
     {
       "id": "70943dc2-d9be-5fca-bbef-b40efaef74fd",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number","start":2}},
-      "text": "Writing and formatting: text, styles, colours and alignment",
+      "text": "Writing and formatting: character formatting, styles, alignment, indents and pasting",
       "runs": [
         {"length": 22, "link": "odist:21dbede4-f71b-574e-ac56-2b6f9cf56562"},
-        {"length": 37}
+        {"length": 62}
       ]
     },
     {
       "id": "e87d1139-980a-5893-8007-ffdd81f35715",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Lists, quotes and boxes: lists, tasks, quotes and boxes",
+      "text": "Lists, quotes and boxes: bulleted, numbered and task lists, quotes and boxes",
       "runs": [
         {"length": 23, "link": "odist:81660160-82a8-5e51-8b53-4a5e22759f88"},
-        {"length": 32}
+        {"length": 53}
       ]
     },
     {
       "id": "46e17555-6455-5e46-aa2b-32c68b4f0912",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Tables: tables, their looks and formulas",
+      "text": "Tables: formulas, rows and columns, table styles",
       "runs": [
         {"length": 6, "link": "odist:0b69234b-eb80-57b3-b54b-ba274c275b38"},
-        {"length": 34}
+        {"length": 42}
       ]
     },
     {
       "id": "ee7f57b6-e1be-5a72-b383-0143410b143e",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Pictures, links and footnotes: pictures, links and footnotes",
+      "text": "Pictures, links and footnotes: captions, links to chapters and headings, footnotes",
       "runs": [
         {"length": 29, "link": "odist:694e121b-fb0f-5324-a073-d533ae0ff8e1"},
-        {"length": 31}
+        {"length": 53}
       ]
     },
     {
       "id": "8ff13fb4-7706-53a3-bc90-52ef38f4e7f3",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Pages and columns: paper, breaks and columns",
+      "text": "Pages and columns: paper size, columns, page and section breaks",
       "runs": [
         {"length": 17, "link": "odist:6b6c4849-b6a9-5316-8790-773f4be8b7c1"},
-        {"length": 27}
+        {"length": 46}
       ]
     },
     {
       "id": "cab70c91-1b38-559d-b70a-c37501caf075",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Finding your way: search, outline, split views and settings",
+      "text": "Search, views and settings: find and replace, outline, split views, preferences",
       "runs": [
-        {"length": 16, "link": "odist:cca6063e-fbb5-571b-8339-886062bd159c"},
-        {"length": 43}
+        {"length": 26, "link": "odist:cca6063e-fbb5-571b-8339-886062bd159c"},
+        {"length": 53}
       ]
     },
     {
       "id": "e0bffff1-a04e-5df5-9897-2dae354eed46",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Import and export: files in and out, and where they are kept",
+      "text": "Import and export: PDF, Markdown, plain text and JSON, project files",
       "runs": [
         {"length": 17, "link": "odist:3d66b2f4-bb71-5de8-9111-27a5f5a0f20b"},
-        {"length": 43}
+        {"length": 51}
       ]
     },
     {
       "id": "8ec4cb62-8fc9-526d-8e19-0e9df214a1d0",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Included extensions: comments, revisions and Vim keys",
+      "text": "Included extensions: Review, Revisions and Vim Mode",
       "runs": [
         {"length": 19, "link": "odist:48e5c128-cac7-5476-914a-f37bacb039a0"},
-        {"length": 34}
+        {"length": 32}
       ]
     },
     {
@@ -134,16 +134,16 @@
       "id": "d1d03d77-e54f-5e38-8357-a79bfed218f6",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Four things to know first"
+      "text": "Saving, commands and undo"
     },
     {
       "id": "396d13ed-da44-5836-a29a-4e852bc1d7bf",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Everything is saved as you type. The status bar says when. Ctrl+S adds a checkpoint to the file’s history.",
+      "text": "Saving is automatic. The status bar shows when the chapter was last saved. Ctrl+S adds a checkpoint to the file’s history.",
       "runs": [
-        {"length": 32, "style": "Strong"},
-        {"length": 27},
+        {"length": 20, "style": "Strong"},
+        {"length": 55},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 41}
       ]
@@ -152,36 +152,36 @@
       "id": "71485ac3-ee51-52d9-80bc-57c818a12d36",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Ctrl+Shift+P finds every command. Type a few letters of its name. The list also shows its keys.",
+      "text": "Ctrl+Shift+P opens the command list. Type part of a name to find a command. The list also shows its keys.",
       "runs": [
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 1},
-        {"length": 20, "style": "Strong"},
-        {"length": 62}
+        {"length": 23, "style": "Strong"},
+        {"length": 69}
       ]
     },
     {
       "id": "ea1c88e7-98d4-5fa5-80d2-1ddc36c318e2",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Ctrl+Z undoes and Ctrl+Shift+Z redoes, as many steps as you like.",
+      "text": "Ctrl+Z undoes a change and Ctrl+Shift+Z redoes it.",
       "runs": [
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 1},
         {"length": 6, "style": "Strong"},
-        {"length": 5},
+        {"length": 14},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 35}
+        {"length": 11}
       ]
     },
     {
       "id": "ec35898b-4f98-57b8-a9b3-da5bd2e0ea51",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Point at any button to see what it does and which keys do the same.",
+      "text": "Point at a button to see its name and its keys.",
       "runs": [
-        {"length": 19, "style": "Strong"},
-        {"length": 48}
+        {"length": 17, "style": "Strong"},
+        {"length": 30}
       ]
     },
     {
@@ -226,17 +226,17 @@
       "id": "85b4e7d2-a829-5e48-be41-1feea14cd005",
       "kind": "paragraph",
       "parent": "996fcc64-9a6a-5d4c-84c8-252bb722d372",
-      "text": "Press Ctrl+P, type “tab” and press Enter. That opens the chapter about tables. Ctrl+1 brings you back here, and Ctrl+Tab goes through the chapters one by one.",
+      "text": "Press Ctrl+P, type “tab” and press Enter to open the chapter about tables. Ctrl+1 opens this chapter again, and Ctrl+Tab goes to the next one.",
       "runs": [
         {"length": 6},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 23},
         {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 39},
+        {"length": 35},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 27},
+        {"length": 31},
         {"length": 8, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 38}
+        {"length": 22}
       ]
     }
   ]

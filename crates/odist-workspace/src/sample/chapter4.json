@@ -12,14 +12,14 @@
     {
       "id": "f1c5d559-2bfd-5421-958b-f397d5015d6f",
       "kind": "paragraph",
-      "text": "Ctrl+Alt+T inserts a table, and Insert table… lets you choose how large it is. Tab goes to the next cell and, in the last one, adds a row.",
+      "text": "Ctrl+Alt+T inserts a table, and Insert table… lets you choose its size. Tab goes to the next cell. In the last cell it adds a row.",
       "runs": [
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 22},
         {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 34},
+        {"length": 27},
         {"length": 3, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 56}
+        {"length": 55}
       ]
     },
     {
@@ -312,7 +312,7 @@
       "id": "f0299cfb-48c6-5767-9aaa-70868a36d40c",
       "kind": "paragraph",
       "parent": "fad4fb36-9a57-5f22-b34d-3cc864192d8c",
-      "text": "Together"
+      "text": "Sum"
     },
     {
       "id": "1c77bf1e-1dd2-5acb-b5c6-bd8a8a7d1034",
@@ -360,9 +360,9 @@
     {
       "id": "85b0029b-c454-5f93-8f3b-66b46c33f959",
       "kind": "paragraph",
-      "text": "The last column above is worked out. A formula refers to cells by column and row, such as =B2*C2, or by direction, such as =SUM(ABOVE). The functions are SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND and ABS. Formula… edits the formula of a cell.",
+      "text": "The last column of the table above is calculated. A formula refers to cells by column and row, such as =B2*C2, or by direction, such as =SUM(ABOVE). The functions are SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, ROUND and ABS. Formula… edits the formula of a cell.",
       "runs": [
-        {"length": 90},
+        {"length": 103},
         {"length": 6, "style": "Code"},
         {"length": 27},
         {"length": 11, "style": "Code"},
@@ -380,7 +380,7 @@
       "id": "cf7b765d-00b6-5111-909f-2e1af46ad652",
       "kind": "paragraph",
       "parent": "6d7bf4b3-b1a8-54ad-867b-5828b38b4df2",
-      "text": "Change the amount of rope in the table. Its total and the sum follow at once."
+      "text": "Change the amount of rope in the table. Its total and the sum are updated."
     },
     {
       "id": "5107bb64-b8ae-58ff-94e1-05bc25aff182",
@@ -414,16 +414,16 @@
       "id": "6000e35f-7604-5dd0-baaa-9dd4179c91b4",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Select row, Duplicate row and Delete row have partners for columns. Merge cells makes one cell of those you have selected, and Split merged cell takes it apart again.",
+      "text": "Select row, Duplicate row and Delete row also exist for columns. Merge cells joins the selected cells, and Split merged cell separates them again.",
       "runs": [
         {"length": 10, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 2},
         {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 5},
         {"length": 10, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 28},
+        {"length": 25},
         {"length": 11, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 48},
+        {"length": 31},
         {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 22}
       ]
@@ -432,30 +432,30 @@
       "id": "f31d83b5-5848-5179-ada3-4024fcf84329",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Sort rows A to Z puts a table in order, and Table caption gives it a numbered caption. Split table makes two tables of one. Table to paragraphs makes it ordinary text, and Paragraphs to table goes the other way.",
+      "text": "Sort rows A to Z sorts a table, and Table caption adds a numbered caption. Split table divides a table in two. Table to paragraphs turns a table into text, and Paragraphs to table turns text into a table.",
       "runs": [
         {"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 28},
+        {"length": 20},
         {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 30},
-        {"length": 11, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 26},
+        {"length": 11, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 25},
         {"length": 19, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 29},
+        {"length": 30},
         {"length": 19, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 20}
+        {"length": 25}
       ]
     },
     {
       "id": "2b066515-ed21-5fd4-a6d8-63392c5fc30b",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "A header row is repeated on every page the table reaches."
+      "text": "Header rows are repeated on every page of a long table."
     },
     {
       "id": "b942593c-87c4-5567-8a0e-d527241e0fe5",
       "kind": "paragraph",
-      "text": "Cells can be merged, their text can be turned, and they can hold lists, boxes, pictures and other tables:"
+      "text": "Cells can be merged, contain rotated text, and hold lists, boxes, pictures and other tables:"
     },
     {
       "id": "2bf846df-c325-5984-acdf-0d3210f41c8a",
@@ -536,15 +536,15 @@
       "id": "db02329e-7008-5add-9d2e-d7277aca13a5",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Looks"
+      "text": "Table styles"
     },
     {
       "id": "8849429e-299e-548a-9d2c-b13d6b32c832",
       "kind": "paragraph",
-      "text": "Table styles… shows a gallery of ready-made looks. A look has parts that can be switched on and off, such as striped rows or a total row. You can save the look of any table as a style of your own.",
+      "text": "Table styles… opens a gallery of table styles. Parts of a style, such as striped rows or a total row, can be turned on and off. You can save the look of any table as a style of your own.",
       "runs": [
         {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 183}
+        {"length": 173}
       ]
     },
     {
@@ -708,11 +708,11 @@
     {
       "id": "6bd5d5d7-5fdf-5dd6-9032-fa2da5878d59",
       "kind": "paragraph",
-      "text": "The Table tab of the settings panel has everything in one place: borders, shading, sizes and the space around the text. Ctrl+Alt+Shift+L opens the panel. Single cells can differ from the style:",
+      "text": "The Table tab of the settings panel Ctrl+Alt+Shift+L sets borders, shading, sizes and the space around the text. Single cells can have their own settings:",
       "runs": [
-        {"length": 120},
+        {"length": 36},
         {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 57}
+        {"length": 102}
       ]
     },
     {
@@ -759,7 +759,7 @@
       "id": "bb3a52e8-8e8f-5249-9f72-83633a5c2d69",
       "kind": "paragraph",
       "parent": "6b246767-3801-5399-8823-f8de11f4a2cd",
-      "text": "Yellow and spacious"
+      "text": "Yellow, with more space"
     }
   ]
 }
