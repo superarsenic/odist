@@ -1,19 +1,44 @@
 use super::notice::Refusal;
 use super::page::Page;
+use super::view::EditorView;
 use odist_commands::Condition;
 use odist_core::edit;
 use odist_core::{
     BlockPicture, Document, Id, NodeKind, Picture, Position, Selection, TextPicture, Transaction,
 };
 
-const STEP_OF_WIDTH: f32 = 10.0;
-const STEP_OF_HEIGHT: f32 = 25.0;
+const STEP_OF_WIDTH: u16 = 10;
+const STEP_OF_HEIGHT: u16 = 25;
 const HALF: u16 = 50;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ImageForm {
     OnItsOwnLine,
     InText,
+}
+
+impl ImageForm {
+    pub const fn step(self) -> u16 {
+        match self {
+            Self::OnItsOwnLine => STEP_OF_WIDTH,
+            Self::InText => STEP_OF_HEIGHT,
+        }
+    }
+
+    pub const fn percents(self) -> (u16, u16) {
+        match self {
+            Self::OnItsOwnLine => (BlockPicture::SMALLEST_WIDTH, BlockPicture::FULL_WIDTH),
+            Self::InText => (TextPicture::SMALLEST_HEIGHT, TextPicture::LARGEST_HEIGHT),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PictureValues {
+    pub place: Position,
+    pub form: ImageForm,
+    pub percent: f64,
+    revision: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,10 +93,10 @@ impl Stored {
         Some(Self::InText(place, node.picture_in_text(place.offset)?))
     }
 
-    fn step(&self) -> f32 {
+    fn form(&self) -> ImageForm {
         match self {
-            Self::Block(..) => STEP_OF_WIDTH,
-            Self::InText(..) => STEP_OF_HEIGHT,
+            Self::Block(..) => ImageForm::OnItsOwnLine,
+            Self::InText(..) => ImageForm::InText,
         }
     }
 
@@ -125,6 +150,12 @@ pub fn resized(
     };
     stored.resize(percent);
     stored.set(document, selection)
+}
+
+impl EditorView {
+    pub fn picture_values(&mut self) -> Option<PictureValues> {
+        self.page_mut().picture_values()
+    }
 }
 
 impl Page {
@@ -194,14 +225,38 @@ impl Page {
         let Some(stored) = Stored::at(self.document(), place) else {
             return Ok(());
         };
-        let current = match &stored {
-            Stored::Block(..) => self.layout_mut().picture_percent(place).map(f32::round),
-            Stored::InText(_, stored) => Some(f32::from(stored.height_percent)),
-        };
-        let Some(current) = current else {
+        let Some(current) = self.percent_of(place, &stored) else {
             return Ok(());
         };
-        let wanted = current + f32::from(steps) * stored.step();
+        let wanted = current + f32::from(steps) * f32::from(stored.form().step());
+        self.commit(resized(self.document(), self.selection(), place, wanted))
+    }
+
+    fn percent_of(&mut self, place: Position, stored: &Stored) -> Option<f32> {
+        match stored {
+            Stored::Block(..) => self.layout_mut().picture_percent(place).map(f32::round),
+            Stored::InText(_, stored) => Some(f32::from(stored.height_percent)),
+        }
+    }
+
+    fn picture_values(&mut self) -> Option<PictureValues> {
+        let place = self.chosen_picture()?;
+        let stored = Stored::at(self.document(), place)?;
+        let form = stored.form();
+        let percent = self.percent_of(place, &stored);
+        Some(PictureValues {
+            place,
+            form,
+            percent: f64::from(percent.unwrap_or_else(|| f32::from(form.percents().1))),
+            revision: self.revision(),
+        })
+    }
+
+    pub fn resize_picture(&mut self, percent: f64) -> Result<(), Refusal> {
+        let Some(place) = self.chosen_picture() else {
+            return Ok(());
+        };
+        let wanted = percent as f32;
         self.commit(resized(self.document(), self.selection(), place, wanted))
     }
 

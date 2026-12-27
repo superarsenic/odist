@@ -1,11 +1,10 @@
-use super::box_choices::{BoxColor, box_color_swatches, name_of_box};
 use super::button::button;
 use super::character_choices::name_of_character_style;
 use super::chooser::{Chooser, ChooserEvent, FontOffer, Picked};
 use super::color_chooser::{ColorChooser, ColorEvent};
 use super::fields::{
     Choices, DISABLED_OPACITY, NumberEdited, NumberField, NumberKind, Shown, choice_field, choices,
-    labelled, named_choices, section, show_choice,
+    labelled, section, show_choice,
 };
 use super::menu_bar::below;
 use super::paragraph_fields::{
@@ -13,9 +12,10 @@ use super::paragraph_fields::{
     switch_button,
 };
 use super::style_form::{StyleForm, StylePlace};
+use super::style_offer::StyleOffer;
 use super::toolbar::{color_on_page, described, icon, name_of_style, swatches_for, title_of};
 use crate::editor::{
-    BoxCommand, EditorCommand, EditorView, Formatting, FormattingPlace, Page, Refusal, Shared,
+    EditorCommand, EditorView, Formatting, FormattingPlace, Page, Refusal, Shared,
 };
 use crate::files::Project;
 use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
@@ -28,7 +28,7 @@ use gpui_base::A11yDisabledExt;
 use gpui_component::select::{SelectEvent, SelectState};
 use odist_commands::Contents;
 use odist_core::edit::ParagraphValue;
-use odist_core::style::{BoxStyleRef, LineSpacingRule, ParagraphLook};
+use odist_core::style::{LineSpacingRule, ParagraphLook};
 use odist_core::{CharacterStyleRef, ColorChoice};
 use std::sync::Arc;
 
@@ -106,7 +106,6 @@ fn set_in_text(
 enum Popup {
     Fonts(Entity<Chooser>),
     Colors(Contents, Entity<ColorChooser>),
-    BoxColor(Entity<ColorChooser>),
 }
 
 struct OpenPopup {
@@ -114,18 +113,7 @@ struct OpenPopup {
     _answer: Subscription,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StylesWanted {
-    All,
-    OfBoxes,
-}
-
-struct StyleOffer<T> {
-    styles: Vec<T>,
-    names: Vec<String>,
-    select: Entity<SelectState<Choices>>,
-    _change: Subscription,
-}
+pub struct StylesWanted;
 
 pub struct TextForm {
     project: Entity<Project>,
@@ -139,9 +127,8 @@ pub struct TextForm {
     numbers: Vec<Entity<NumberField>>,
     line_rule: Entity<SelectState<Choices>>,
     font: FocusHandle,
-    buttons: [FocusHandle; 4],
+    buttons: [FocusHandle; 3],
     characters: Option<StyleOffer<Shared<CharacterStyleRef>>>,
-    boxes: Option<StyleOffer<BoxStyleRef>>,
     open: Option<OpenPopup>,
     _changes: Vec<Subscription>,
 }
@@ -189,9 +176,8 @@ impl TextForm {
             numbers,
             line_rule,
             font: cx.focus_handle().tab_stop(true),
-            buttons: [(); 4].map(|()| cx.focus_handle()),
+            buttons: [(); 3].map(|()| cx.focus_handle()),
             characters: None,
-            boxes: None,
             open: None,
             _changes: changes,
         }
@@ -241,7 +227,6 @@ impl TextForm {
         let rule = Trait::LineRule.chosen(&self.paragraph);
         show_choice(&self.line_rule, rule, window, cx);
         self.follow_characters(window, cx);
-        self.follow_box(window, cx);
         cx.notify();
     }
 
@@ -262,81 +247,22 @@ impl TextForm {
             Shared::Every(style) => name_of_character_style(project, *style),
         };
         let names: Vec<_> = styles.iter().map(name).collect();
-        let chosen = styles.iter().position(|style| *style == current);
-        let chosen = chosen.unwrap_or(0);
-        let known = self.characters.as_ref();
-        if let Some(known) = known.filter(|known| known.styles == styles && known.names == names) {
-            show_choice(&known.select, chosen, window, cx);
-            return;
-        }
-        let select = named_choices(names.clone(), chosen, window, cx);
-        let change = cx.subscribe_in(&select, window, |form, _, event, window, cx| {
-            if let SelectEvent::Confirm(Some(index)) = event {
-                form.choose_characters(*index, window, cx);
-            }
-        });
-        self.characters = Some(StyleOffer {
-            styles,
-            names,
-            select,
-            _change: change,
-        });
+        let former = self.characters.take();
+        let choose = Self::choose_characters;
+        let offered = (styles, names);
+        let characters = StyleOffer::following(former, offered, current, choose, window, cx);
+        self.characters = Some(characters);
     }
 
-    fn choose_characters(&self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+    fn choose_characters(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let offered = self.characters.as_ref();
-        let chosen = offered.and_then(|offered| offered.styles.get(index).copied());
+        let chosen = offered.and_then(|offered| offered.style(index));
         let style = match chosen {
             Some(Shared::Every(style)) => Some(style),
             Some(Shared::None) => None,
             Some(Shared::Mixed) | None => return,
         };
         self.change_text(window, cx, |page| page.set_character_style(style));
-    }
-
-    fn follow_box(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let page = self.view.as_ref().map(|view| view.read(cx).page());
-        let Some(style) = page.and_then(Page::box_style) else {
-            self.boxes = None;
-            return;
-        };
-        let project = self.project.read(cx);
-        let styles: Vec<_> = project.styles().boxes.keys().collect();
-        let names: Vec<_> = styles
-            .iter()
-            .map(|key| name_of_box(project, *key))
-            .collect();
-        let chosen = styles.iter().position(|key| *key == style).unwrap_or(0);
-        let known = self.boxes.as_ref();
-        if let Some(known) = known.filter(|known| known.styles == styles && known.names == names) {
-            show_choice(&known.select, chosen, window, cx);
-            return;
-        }
-        let select = named_choices(names.clone(), chosen, window, cx);
-        let change = cx.subscribe_in(&select, window, |form, _, event, window, cx| {
-            if let SelectEvent::Confirm(Some(index)) = event {
-                form.choose_box(*index, window, cx);
-            }
-        });
-        self.boxes = Some(StyleOffer {
-            styles,
-            names,
-            select,
-            _change: change,
-        });
-    }
-
-    fn choose_box(&self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let boxes = self.boxes.as_ref();
-        let Some(style) = boxes.and_then(|boxes| boxes.styles.get(index).copied()) else {
-            return;
-        };
-        self.change_text(window, cx, |page| {
-            if page.box_style() == Some(style) {
-                return Ok(());
-            }
-            page.run(EditorCommand::Box(BoxCommand::Toggle(style)))
-        });
     }
 
     pub fn accept_typed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -448,74 +374,6 @@ impl TextForm {
             _answer: answer,
         });
         cx.notify();
-    }
-
-    fn own_color_of_box(&self, cx: &App) -> Option<ColorChoice> {
-        let view = self.view.as_ref()?;
-        view.read(cx).page().box_color()
-    }
-
-    fn switch_box_colors(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let before = window.focused(cx);
-        let is_open = |open: &OpenPopup| matches!(open.popup, Popup::BoxColor(_));
-        if self.open.as_ref().is_some_and(is_open) {
-            self.open = None;
-            return cx.notify();
-        }
-        let has_pages = !self.project.read(cx).page_setup().pageless;
-        let color = BoxColor::OfOneBox;
-        let swatches = box_color_swatches(color, has_pages, cx);
-        let current = self.own_color_of_box(cx);
-        let colors = cx.new(|cx| ColorChooser::new(color.label(), swatches, current, window, cx));
-        window.focus(&colors.focus_handle(cx), cx);
-        let answer = cx.subscribe_in(&colors, window, move |form, _, event, window, cx| {
-            if let Some(before) = &before {
-                form.close_popup(before, window, cx);
-            }
-            form.open = None;
-            if let ColorEvent::Picked(color) = event {
-                let command = EditorCommand::Box(BoxCommand::Color(*color));
-                form.change_text(window, cx, |page| page.run(command));
-            }
-        });
-        self.open = Some(OpenPopup {
-            popup: Popup::BoxColor(colors),
-            _answer: answer,
-        });
-        cx.notify();
-    }
-
-    fn box_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let Some(boxes) = &self.boxes else {
-            return Vec::new();
-        };
-        let color = BoxColor::OfOneBox;
-        let has_pages = !self.project.read(cx).page_setup().pageless;
-        let own = self.own_color_of_box(cx);
-        let shown = own.map(|own| color.on_page(own, has_pages, cx));
-        let text = own.map_or_else(|| color.without().to_owned(), |own| own.text().into_owned());
-        let popup = self.open.as_ref().and_then(|open| match &open.popup {
-            Popup::BoxColor(colors) => {
-                Some(below(BELOW_A_FIELD, colors.clone()).into_any_element())
-            }
-            _ => None,
-        });
-        let own = color_field(color.label(), shown, text, popup, cx)
-            .on_click(cx.listener(|form, _, window, cx| form.switch_box_colors(window, cx)))
-            .a11y_disabled(false);
-        let style = choice_field(&boxes.select, "", "Box style", true, cx);
-        let mut rows = vec![
-            section("BOX", cx),
-            labelled("Box style", style, cx),
-            labelled(color.label(), own, cx),
-        ];
-        if self.project.read(cx).can_change_look() {
-            let edit = button("box-styles", "Edit box styles…", &self.buttons[3], cx)
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(StylesWanted::OfBoxes)))
-                .a11y_disabled(false);
-            rows.push(div().flex().child(edit).into_any_element());
-        }
-        rows
     }
 
     fn number(&self, measure: Measure, cx: &App) -> AnyElement {
@@ -714,7 +572,7 @@ impl TextForm {
         ];
         if self.project.read(cx).can_change_look() {
             let all = button("all-styles", "All styles…", &self.buttons[2], cx)
-                .on_click(cx.listener(|_, _, _, cx| cx.emit(StylesWanted::All)))
+                .on_click(cx.listener(|_, _, _, cx| cx.emit(StylesWanted)))
                 .a11y_disabled(false);
             rows.push(div().flex().child(all).into_any_element());
         }
@@ -727,7 +585,6 @@ impl Render for TextForm {
         let mut rows = Vec::new();
         if self.view.is_some() {
             rows = self.text_rows(cx);
-            rows.extend(self.box_rows(cx));
         }
         rows.extend(self.style_rows(cx));
         div()

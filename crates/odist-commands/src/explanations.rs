@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 39] = [
+pub const EXPLANATIONS: [(&str, &str); 41] = [
     ("app.extensions.review", "Comments beside the page."),
     (
         "app.extensions.revisions",
@@ -13,6 +13,14 @@ pub const EXPLANATIONS: [(&str, &str); 39] = [
     (
         "editor.revision.create",
         "Keeps the selected text and starts another version of it.",
+    ),
+    (
+        "editor.revision.list",
+        "Every part of the chapter that has revisions.",
+    ),
+    (
+        "editor.comment.list",
+        "Every comment of the chapter, open or resolved.",
     ),
     (
         "editor.comment.resolve",

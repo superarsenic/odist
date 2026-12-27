@@ -3,7 +3,7 @@ use super::page::Page;
 use super::view::EditorView;
 use gpui::{App, AppContext, Context, Entity, Focusable, Global, Subscription, Window};
 use gpui_component::input::{InputEvent, TextareaState};
-use odist_core::edit::{self, Author, Comment};
+use odist_core::edit::{self, Author, Comment, Remark};
 use odist_core::{Id, Position, Selection};
 use odist_vim::Place;
 use std::cmp::Ordering;
@@ -51,6 +51,14 @@ impl Writer {
             id: Id::NIL,
             name: String::new(),
         })
+    }
+
+    pub fn name_on(&self, remark: &Remark) -> String {
+        match (remark.author_name.as_str(), remark.author == self.id) {
+            ("", true) => "You".to_owned(),
+            ("", false) => "Unknown author".to_owned(),
+            (name, _) => name.to_owned(),
+        }
     }
 
     fn author(&self) -> Author<'_> {
@@ -197,6 +205,18 @@ impl EditorView {
             .cloned()
             .or_else(|| self.page.comment_at_caret_among(shown));
         active.map(|comment| comment.remark.id)
+    }
+
+    pub fn comment_in_use(&self) -> Option<Id> {
+        self.active_comment(&self.page.comments())
+    }
+
+    pub fn go_to_words_of_comment(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        let comments = self.page.comments();
+        let comment = comments.iter().find(|comment| comment.remark.id == id);
+        if let Some(comment) = comment {
+            self.choose_comment(id, comment.start, window, cx);
+        }
     }
 
     fn comment_to_act_on(&self, cx: &App) -> Option<Comment> {

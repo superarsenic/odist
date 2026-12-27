@@ -287,3 +287,67 @@ fn only_open_comments_are_worth_a_word(cx: &mut TestAppContext) {
     assert!(!shelf.has(OFFER));
     finish(&mut shelf);
 }
+
+const FIRST_ROW: &str = "comment-row-1";
+const SECOND_ROW: &str = "comment-row-2";
+
+fn caret(shelf: &mut Shelf) -> u32 {
+    shelf.view(|view, _, _| view.page().selection().caret.offset.0)
+}
+
+#[gpui::test]
+fn the_comments_tab_lists_open_and_resolved_ones_and_leads_to_the_words(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    shelf.command("editor.comment.list");
+    assert_eq!(shelf.tab(), "Comments");
+    assert!(!shelf.has(FIRST_ROW));
+    shelf.press_and_release_enter();
+    assert!(shelf.has(NEW), "the button had no focus");
+    shelf.cx.simulate_input("last word");
+    shelf.strike("enter");
+    shelf.strike("home ctrl-shift-right");
+    remark(&mut shelf, "first word");
+    assert!(shelf.has(FIRST_ROW) && shelf.has(SECOND_ROW));
+
+    shelf.point_and_click(SECOND_ROW);
+    assert_eq!(caret(&mut shelf), 12);
+    shelf.point_and_click(FIRST_ROW);
+    assert_eq!(caret(&mut shelf), 0);
+    shelf.command("editor.comment.resolve");
+    assert!(shelf.has(SECOND_ROW), "the resolved comment is gone");
+    shelf.point_and_click(FIRST_ROW);
+    assert_eq!(caret(&mut shelf), 12, "resolved ones do not come last");
+    shelf.point_and_click(SECOND_ROW);
+    assert_eq!(caret(&mut shelf), 0);
+    assert!(shelf.is_text_focused());
+    shelf.command(REVIEW);
+    assert!(!shelf.has("tool-settingsComments"));
+    assert_eq!(shelf.tab(), "Page");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_list_of_comments_is_walked_with_the_arrows_and_stays_open(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    shelf.cx.simulate_resize(size(px(WIDE), px(420.0)));
+    for number in 1..=12 {
+        remark(&mut shelf, &format!("remark {number}"));
+    }
+    shelf.strike("home");
+    shelf.command("editor.comment.list");
+    shelf.strike("end");
+    let form = shelf.area("settings-form").unwrap();
+    let last = shelf.area("comment-row-12").unwrap();
+    assert!(last.top() >= form.top() && last.bottom() <= form.bottom() + px(1.0));
+    shelf.strike("home");
+    let first = shelf.area(FIRST_ROW).unwrap();
+    assert!(first.top() >= form.top(), "{first:?} {form:?} {last:?}");
+    shelf.strike("down");
+    shelf.press_and_release_enter();
+    assert_eq!(caret(&mut shelf), 12);
+    shelf.strike("shift-end");
+    assert_eq!(shelf.tab(), "Comments");
+    finish(&mut shelf);
+}

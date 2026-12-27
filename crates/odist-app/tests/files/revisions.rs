@@ -121,3 +121,27 @@ fn deleting_the_last_other_revision_closes_the_window(cx: &mut TestAppContext) {
     assert_eq!(shelf.written(), "text of the chapter");
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn the_revisions_tab_lists_the_parts_and_the_version_the_page_shows(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_revisions(&folder, cx);
+    shelf.command("editor.revision.list");
+    assert_eq!(shelf.tab(), "Revisions");
+    assert!(!shelf.has("part-row-1"));
+    shelf.point_and_click("action-editor.revision.create");
+    shelf.cx.simulate_input("book");
+    assert_eq!(shelf.written(), "text of the book");
+    shelf.strike("home");
+    assert!(shelf.has("part-row-1") && !shelf.has("part-row-2"));
+    shelf.point_and_click("part-row-1");
+    let caret = shelf.view(|view, _, _| view.page().selection().caret.offset.0);
+    assert_eq!(caret, 12);
+    shelf.point_and_click("action-editor.revision.show");
+    assert!(shelf.has(WINDOW));
+    shelf.strike("escape");
+    shelf.command("app.extensions.revisions");
+    assert!(!shelf.has("tool-settingsRevisions"));
+    assert_eq!(shelf.tab(), "Page");
+    finish(&mut shelf);
+}

@@ -1,20 +1,11 @@
 use super::fields::NumberKind;
+use super::panel_actions::{Action, action};
 use crate::editor::{TableValue, TableValues};
 use odist_core::{CellSide, TableAlignment, TextDirection};
 
 const WHOLE_PAGE: f64 = 100.0;
 const TALLEST_ROW: f64 = 1_000.0;
 const WIDEST_PADDING: f64 = 100.0;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Action {
-    pub command: &'static str,
-    pub label: &'static str,
-}
-
-const fn action(command: &'static str, label: &'static str) -> Action {
-    Action { command, label }
-}
 
 pub const ACTIONS: [Action; 12] = [
     action("editor.table.rowAbove", "Row above"),

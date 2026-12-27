@@ -1,8 +1,12 @@
+use super::box_tab::BoxTab;
 use super::commands::{TablePlace, WindowCommand};
+use super::image_tab::ImageTab;
 use super::main_window::MainWindow;
 use super::menu_bar::MenuPlace;
+use super::overview::{Listed, Overview};
 use super::page_form::PageForm;
-use super::table_form::{TableCommandAsked, TableForm};
+use super::panel_actions::CommandAsked;
+use super::table_form::TableForm;
 use super::text_form::{StylesWanted, TextForm};
 use super::toolbar::{BELOW_A_TOOL, frame, icon};
 use crate::editor::{Covered, Page};
@@ -14,7 +18,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, Subscription, Window, actions, div, px,
 };
 use gpui_component::scroll::ScrollableElement;
-use odist_commands::SettingsTab;
+use odist_commands::{Condition, SettingsTab};
 use odist_workspace::{SidePanel, Switch};
 
 actions!(settings_panel, [Leave]);
@@ -23,7 +27,7 @@ const CONTEXT: &str = "OdistSettings";
 const RAIL: f32 = 40.0;
 const BUTTON: f32 = 30.0;
 const ICON: f32 = 18.0;
-const TABS: [SettingsTab; 3] = [SettingsTab::Page, SettingsTab::Text, SettingsTab::Table];
+const ALWAYS_OFFERED: [SettingsTab; 3] = [SettingsTab::Page, SettingsTab::Text, SettingsTab::Table];
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("escape", Leave, Some(CONTEXT))]);
@@ -34,6 +38,10 @@ const fn label_of(tab: SettingsTab) -> &'static str {
         SettingsTab::Page => "Page",
         SettingsTab::Text => "Text",
         SettingsTab::Table => "Table",
+        SettingsTab::Image => "Image",
+        SettingsTab::Box => "Box",
+        SettingsTab::Comments => "Comments",
+        SettingsTab::Revisions => "Revisions",
     }
 }
 
@@ -42,13 +50,22 @@ const fn icon_of(tab: SettingsTab) -> &'static str {
         SettingsTab::Page => "page",
         SettingsTab::Text => "text",
         SettingsTab::Table => "table",
+        SettingsTab::Image => "image",
+        SettingsTab::Box => "note",
+        SettingsTab::Comments => "comment",
+        SettingsTab::Revisions => "revisions",
     }
 }
 
 fn tab_for(page: &Page) -> Option<SettingsTab> {
+    if page.meets(Condition::OnImage) {
+        return Some(SettingsTab::Image);
+    }
     let has_selected_text = !page.selection().is_empty() && !page.has_selected_cells();
     if has_selected_text {
         Some(SettingsTab::Text)
+    } else if page.meets(Condition::InBox) {
+        Some(SettingsTab::Box)
     } else {
         page.is_in_table().then_some(SettingsTab::Table)
     }
@@ -78,11 +95,23 @@ impl Tabs {
             self.own = self.shown;
         }
         match wanted {
+            Some(_) if self.shown.is_list() => {}
             Some(wanted) => self.shown = wanted,
             None if Some(self.shown) == self.followed => self.shown = self.own,
             None => {}
         }
         self.followed = wanted;
+    }
+
+    fn keep_to(&mut self, offered: &[SettingsTab]) {
+        if offered.contains(&self.shown) {
+            return;
+        }
+        self.shown = if offered.contains(&self.own) {
+            self.own
+        } else {
+            SettingsTab::Page
+        };
     }
 }
 
@@ -91,9 +120,15 @@ pub struct SettingsPanel {
     page: Entity<PageForm>,
     text: Entity<TextForm>,
     table: Entity<TableForm>,
-    rail: [FocusHandle; TABS.len()],
+    image: Entity<ImageTab>,
+    boxes: Entity<BoxTab>,
+    comments: Entity<Overview>,
+    revisions: Entity<Overview>,
+    offered: Vec<SettingsTab>,
+    rail: [FocusHandle; SettingsTab::ALL.len()],
+    form: FocusHandle,
     scroll: ScrollHandle,
-    _wishes: [Subscription; 2],
+    _wishes: [Subscription; 6],
 }
 
 #[derive(Default)]
@@ -110,6 +145,14 @@ impl SettingsPanel {
             SettingsTab::Table => self.table.update(cx, |table, cx| {
                 table.focus(TablePlace::Size, window, cx);
             }),
+            SettingsTab::Image => self.image.update(cx, |image, cx| image.focus(window, cx)),
+            SettingsTab::Box => self.boxes.update(cx, |boxes, cx| boxes.focus(window, cx)),
+            SettingsTab::Comments => self
+                .comments
+                .update(cx, |comments, cx| comments.focus(window, cx)),
+            SettingsTab::Revisions => self
+                .revisions
+                .update(cx, |revisions, cx| revisions.focus(window, cx)),
         }
     }
 }
@@ -144,23 +187,20 @@ impl MainWindow {
         let page = cx.new(|cx| PageForm::new(project.clone(), window, cx));
         let text = cx.new(|cx| TextForm::new(project.clone(), window, cx));
         let scroll = ScrollHandle::new();
-        let table = cx.new(|cx| TableForm::new(project, scroll.clone(), window, cx));
+        let table = cx.new(|cx| TableForm::new(project.clone(), scroll.clone(), window, cx));
+        let image = cx.new(|cx| ImageTab::new(window, cx));
+        let boxes = cx.new(|cx| BoxTab::new(project, window, cx));
+        let [comments, revisions] = [Listed::Comments, Listed::Revisions]
+            .map(|listed| cx.new(|cx| Overview::new(listed, scroll.clone(), cx)));
         let wishes = [
-            cx.subscribe_in(
-                &text,
-                window,
-                |main, _, wanted: &StylesWanted, window, cx| match wanted {
-                    StylesWanted::All => main.show_styles_at_caret(window, cx),
-                    StylesWanted::OfBoxes => main.show_box_styles(window, cx),
-                },
-            ),
-            cx.subscribe_in(
-                &table,
-                window,
-                |main, _, asked: &TableCommandAsked, window, cx| {
-                    main.run_command(asked.0, window, cx);
-                },
-            ),
+            cx.subscribe_in(&text, window, |main, _, _: &StylesWanted, window, cx| {
+                main.show_styles_at_caret(window, cx)
+            }),
+            cx.subscribe_in(&table, window, Self::run_from_tab),
+            cx.subscribe_in(&image, window, Self::run_from_tab),
+            cx.subscribe_in(&boxes, window, Self::run_from_tab),
+            cx.subscribe_in(&comments, window, Self::run_from_tab),
+            cx.subscribe_in(&revisions, window, Self::run_from_tab),
         ];
         self.settings_in_table.opened_itself = false;
         self.settings = Some(SettingsPanel {
@@ -169,12 +209,65 @@ impl MainWindow {
             page,
             text,
             table,
-            rail: [(); TABS.len()].map(|()| cx.focus_handle().tab_stop(true)),
+            image,
+            boxes,
+            comments,
+            revisions,
+            offered: ALWAYS_OFFERED.into(),
+            rail: SettingsTab::ALL.map(|_| cx.focus_handle().tab_stop(true)),
+            form: cx.focus_handle(),
             scroll,
         });
         self.settings_follow_text(window, cx);
         self.cover_view(window, cx);
         cx.notify();
+    }
+
+    fn run_from_tab<T>(
+        &mut self,
+        _: &Entity<T>,
+        asked: &CommandAsked,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.run_command(asked.0, window, cx);
+    }
+
+    pub(super) fn offers_tab(&self, tab: SettingsTab, cx: &App) -> bool {
+        let is_at = |condition| {
+            self.view(cx)
+                .is_some_and(|view| view.read(cx).page().meets(condition))
+        };
+        match tab {
+            SettingsTab::Page | SettingsTab::Text | SettingsTab::Table => true,
+            SettingsTab::Image => is_at(Condition::OnImage),
+            SettingsTab::Box => is_at(Condition::InBox),
+            SettingsTab::Comments => self.offers_review(cx),
+            SettingsTab::Revisions => self.offers_revisions(cx),
+        }
+    }
+
+    pub(super) fn shows_settings_of(&self, tab: SettingsTab) -> bool {
+        self.settings.is_some() && self.settings_tab() == tab
+    }
+
+    pub(super) fn show_settings_of(
+        &mut self,
+        tab: SettingsTab,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.shows_settings_of(tab) {
+            self.close_settings(window, cx);
+            return;
+        }
+        if self.settings.is_none() {
+            self.open_settings(window, cx);
+        }
+        self.show_tab(tab, window, cx);
+        if let Some(panel) = &self.settings {
+            panel.focus_first_field(window, cx);
+        }
     }
 
     fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -187,7 +280,7 @@ impl MainWindow {
     }
 
     pub(super) fn shows_table_settings(&self) -> bool {
-        self.settings.is_some() && self.settings_tab() == SettingsTab::Table
+        self.shows_settings_of(SettingsTab::Table)
     }
 
     pub(super) fn show_table_settings(
@@ -240,6 +333,12 @@ impl MainWindow {
             panel
                 .table
                 .update(cx, |table, cx| table.accept_typed(window, cx));
+            panel
+                .image
+                .update(cx, |image, cx| image.accept_typed(window, cx));
+            panel
+                .boxes
+                .update(cx, |boxes, cx| boxes.accept_typed(window, cx));
         }
     }
 
@@ -254,6 +353,8 @@ impl MainWindow {
             self.open_settings_in_tables(is_in_table, window, cx);
         }
         let follows = self.is_shown(Switch::PanelFollowsCursor, cx);
+        let offered = SettingsTab::ALL.into_iter();
+        let offered: Vec<_> = offered.filter(|tab| self.offers_tab(*tab, cx)).collect();
         let Some(panel) = &mut self.settings else {
             return;
         };
@@ -263,15 +364,47 @@ impl MainWindow {
         } else if is_settled && view.is_some() {
             panel.tabs.follow(wanted);
         }
+        let mut has_lost_focus = false;
+        if is_settled && panel.offered != offered {
+            has_lost_focus = !offered.contains(&shown) && panel.form.contains_focused(window, cx);
+            panel.tabs.keep_to(&offered);
+            panel.offered = offered;
+            cx.notify();
+        }
         let is_other = shown != panel.tabs.shown;
         panel.text.update(cx, |text, cx| {
             text.follow(view.clone(), window, cx);
         });
         panel
             .table
-            .update(cx, |table, cx| table.follow(view, window, cx));
+            .update(cx, |table, cx| table.follow(view.clone(), window, cx));
+        panel
+            .image
+            .update(cx, |image, cx| image.follow(view.clone(), window, cx));
+        panel
+            .boxes
+            .update(cx, |boxes, cx| boxes.follow(view, window, cx));
+        self.shown_list_follows(cx);
         if is_other {
             cx.notify();
+        }
+        if has_lost_focus {
+            self.settle_focus(window, cx);
+        }
+    }
+
+    fn shown_list_follows(&self, cx: &mut Context<Self>) {
+        let list = self
+            .settings
+            .as_ref()
+            .and_then(|panel| match panel.tabs.shown {
+                SettingsTab::Comments => Some(&panel.comments),
+                SettingsTab::Revisions => Some(&panel.revisions),
+                _ => None,
+            });
+        if let Some(list) = list {
+            let view = self.view(cx);
+            list.update(cx, |list, cx| list.follow(view, cx));
         }
     }
 
@@ -297,6 +430,7 @@ impl MainWindow {
             panel.tabs.shown = tab;
             panel.scroll.set_offset(gpui::Point::default());
         }
+        self.shown_list_follows(cx);
         cx.notify();
     }
 
@@ -357,7 +491,12 @@ impl MainWindow {
     fn rail(&self, panel: &SettingsPanel, cx: &mut Context<Self>) -> AnyElement {
         let theme = Theme::of(cx);
         let mut buttons = Vec::new();
-        for (index, tab) in TABS.into_iter().enumerate() {
+        let mut handles = Vec::new();
+        for (tab, handle) in SettingsTab::ALL.into_iter().zip(&panel.rail) {
+            if !panel.offered.contains(&tab) {
+                continue;
+            }
+            handles.push(handle.clone());
             let is_shown = tab == panel.tabs.shown;
             let label = label_of(tab);
             let hint = match (is_shown, tab) {
@@ -369,12 +508,16 @@ impl MainWindow {
                 SettingsTab::Page => "settingsPage",
                 SettingsTab::Text => "settingsText",
                 SettingsTab::Table => "settingsTable",
+                SettingsTab::Image => "settingsImage",
+                SettingsTab::Box => "settingsBox",
+                SettingsTab::Comments => "settingsComments",
+                SettingsTab::Revisions => "settingsRevisions",
             };
             let color = if is_shown { theme.accent } else { theme.text };
             let button = frame(id, label.into(), Some(hint), true, is_shown, cx)
                 .role(Role::Tab)
                 .aria_selected(is_shown)
-                .track_focus(&panel.rail[index])
+                .track_focus(handle)
                 .border_1()
                 .border_color(theme.border.opacity(0.0))
                 .focus(|style| style.border_color(theme.accent))
@@ -383,7 +526,6 @@ impl MainWindow {
                 .on_click(cx.listener(move |main, _, window, cx| main.press_tab(tab, window, cx)));
             buttons.push(button);
         }
-        let handles = panel.rail.clone();
         div()
             .id("settings-rail")
             .role(Role::TabList)
@@ -440,10 +582,16 @@ impl MainWindow {
             SettingsTab::Page => panel.page.clone().into_any_element(),
             SettingsTab::Text => panel.text.clone().into_any_element(),
             SettingsTab::Table => panel.table.clone().into_any_element(),
+            SettingsTab::Image => panel.image.clone().into_any_element(),
+            SettingsTab::Box => panel.boxes.clone().into_any_element(),
+            SettingsTab::Comments => panel.comments.clone().into_any_element(),
+            SettingsTab::Revisions => panel.revisions.clone().into_any_element(),
         };
         let form = div()
             .id("settings-form")
             .debug_selector(|| "settings-form".into())
+            .track_focus(&panel.form)
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .flex_1()
             .min_h_0()
             .track_scroll(&panel.scroll)
@@ -516,5 +664,23 @@ mod tests {
         tabs.shown = SettingsTab::Page;
         tabs.follow(None);
         assert_eq!(tabs.shown, SettingsTab::Page);
+    }
+
+    #[test]
+    fn an_open_list_stays_and_a_tab_that_is_gone_gives_way() {
+        let mut tabs = Tabs::new();
+        tabs.shown = SettingsTab::Comments;
+        tabs.follow(Some(SettingsTab::Table));
+        assert_eq!(tabs.shown, SettingsTab::Comments);
+        tabs.shown = SettingsTab::Table;
+        tabs.follow(None);
+        assert_eq!(tabs.shown, SettingsTab::Comments);
+
+        tabs.keep_to(&ALWAYS_OFFERED);
+        assert_eq!(tabs.shown, SettingsTab::Page);
+        tabs.own = SettingsTab::Text;
+        tabs.shown = SettingsTab::Image;
+        tabs.keep_to(&ALWAYS_OFFERED);
+        assert_eq!(tabs.shown, SettingsTab::Text);
     }
 }

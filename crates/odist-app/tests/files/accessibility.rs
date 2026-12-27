@@ -76,6 +76,16 @@ fn every_control_has_a_name_for_screen_readers(cx: &mut TestAppContext) {
     shelf.command("editor.table.insert");
     assert!(shelf.has("settings"));
     look(&mut shelf, "table settings");
+    shelf.strike("ctrl-end");
+    shelf.command("app.extensions.review");
+    shelf.command("app.extensions.revisions");
+    shelf.command("editor.callout.tip");
+    assert_eq!(shelf.tab(), "Box");
+    look(&mut shelf, "box settings");
+    shelf.command("editor.revision.list");
+    look(&mut shelf, "list of revisions");
+    shelf.command("editor.comment.list");
+    look(&mut shelf, "list of comments");
     for command in [
         "editor.find",
         "editor.replace",

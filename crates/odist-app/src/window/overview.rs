@@ -1,0 +1,402 @@
+use super::fields::section;
+use super::panel_actions::{Action, CommandAsked, action, action_button, in_two_columns};
+use crate::editor::{EditorView, Writer, time_of};
+use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use gpui::{
+    AnyElement, Context, Entity, EventEmitter, FocusHandle, FontWeight, InteractiveElement,
+    IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, Role, ScrollHandle,
+    StatefulInteractiveElement, Styled, Window, canvas, div, point, prelude::FluentBuilder, px,
+};
+use odist_core::edit::{Comment, RevisedPart, revised_part_at, revised_parts};
+use odist_core::{Document, Id, Position, Selection};
+
+const LONGEST_EXCERPT: usize = 120;
+const AROUND_ROW: f32 = 4.0;
+const LINES_OF_TEXT: usize = 3;
+const OPEN: &str = "OPEN";
+const RESOLVED: &str = "RESOLVED";
+
+const FOR_COMMENTS: [Action; 1] = [action("editor.comment.add", "Add comment")];
+const FOR_REVISIONS: [Action; 2] = [
+    action("editor.revision.create", "New revision"),
+    action("editor.revision.show", "Revisions…"),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Listed {
+    Comments,
+    Revisions,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Row {
+    id: Id,
+    group: &'static str,
+    title: String,
+    detail: String,
+    created_ms: Option<i64>,
+    words: String,
+    text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Seen {
+    document: Id,
+    revision: u64,
+    selection: Selection,
+    current: Option<Id>,
+}
+
+fn excerpt(document: &Document, anchor: Position, caret: Position) -> String {
+    let words = document.selected_text(Selection { anchor, caret });
+    let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+    if words.chars().count() <= LONGEST_EXCERPT {
+        return words;
+    }
+    let mut short: String = words.chars().take(LONGEST_EXCERPT).collect();
+    short.push('…');
+    short
+}
+
+fn row_of_comment(document: &Document, comment: &Comment, writer: &Writer) -> Row {
+    Row {
+        id: comment.remark.id,
+        group: if comment.is_resolved { RESOLVED } else { OPEN },
+        title: writer.name_on(&comment.remark),
+        detail: match comment.replies.len() {
+            0 => String::new(),
+            1 => "1 answer".to_owned(),
+            count => format!("{count} answers"),
+        },
+        created_ms: Some(comment.remark.created_ms),
+        words: excerpt(document, comment.start, comment.end),
+        text: comment.remark.text.clone(),
+    }
+}
+
+fn row_of_part(document: &Document, part: &RevisedPart) -> Row {
+    let shown = part.revisions.iter().position(|one| one.id == part.shown);
+    let name = shown.and_then(|shown| part.revisions.get(shown));
+    let range = part.place.range(document);
+    Row {
+        id: part.id,
+        group: "",
+        title: name.map_or_else(String::new, |revision| revision.name.clone()),
+        detail: shown.map_or_else(String::new, |shown| {
+            format!("{} of {}", shown + 1, part.revisions.len())
+        }),
+        created_ms: None,
+        words: String::new(),
+        text: range.map_or_else(String::new, |(from, to)| excerpt(document, from, to)),
+    }
+}
+
+pub struct Overview {
+    listed: Listed,
+    view: Option<Entity<EditorView>>,
+    seen: Option<Seen>,
+    rows: Vec<Row>,
+    handles: Vec<FocusHandle>,
+    reached: usize,
+    wanted_in_sight: Option<usize>,
+    scroll: ScrollHandle,
+    first_action: FocusHandle,
+}
+
+impl EventEmitter<CommandAsked> for Overview {}
+
+impl Overview {
+    pub fn new(listed: Listed, scroll: ScrollHandle, cx: &mut Context<Self>) -> Self {
+        Self {
+            listed,
+            view: None,
+            seen: None,
+            rows: Vec::new(),
+            handles: Vec::new(),
+            reached: 0,
+            wanted_in_sight: None,
+            scroll,
+            first_action: cx.focus_handle(),
+        }
+    }
+
+    pub fn focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.rows.is_empty() {
+            window.focus(&self.first_action, cx);
+        } else {
+            self.reach(self.reached, window, cx);
+        }
+    }
+
+    pub fn follow(&mut self, view: Option<Entity<EditorView>>, cx: &mut Context<Self>) {
+        let seen = view.as_ref().map(|view| {
+            let view = view.read(cx);
+            let page = view.page();
+            Seen {
+                document: page.document().id(),
+                revision: page.revision(),
+                selection: page.selection(),
+                current: match self.listed {
+                    Listed::Comments => view.comment_in_use(),
+                    Listed::Revisions => None,
+                },
+            }
+        });
+        if self.view == view && self.seen == seen {
+            return;
+        }
+        self.rows = view.as_ref().map_or_else(Vec::new, |view| {
+            let page = view.read(cx).page();
+            let document = page.document();
+            match self.listed {
+                Listed::Comments => {
+                    let writer = Writer::of(cx);
+                    let comments = page.comments();
+                    let mut comments: Vec<&Comment> = comments.iter().collect();
+                    comments.sort_by_key(|comment| comment.is_resolved);
+                    let comments = comments.into_iter();
+                    comments
+                        .map(|comment| row_of_comment(document, comment, &writer))
+                        .collect()
+                }
+                Listed::Revisions => {
+                    let parts = revised_parts(document);
+                    let rows = parts.iter().map(|part| row_of_part(document, part));
+                    rows.collect()
+                }
+            }
+        });
+        let mut seen = seen;
+        if let (Some(seen), Some(view), Listed::Revisions) = (&mut seen, &view, self.listed) {
+            let document = view.read(cx).page().document();
+            seen.current = revised_part_at(document, seen.selection).map(|part| part.id);
+        }
+        self.handles
+            .resize_with(self.rows.len(), || cx.focus_handle());
+        let current = seen.as_ref().and_then(|seen| seen.current);
+        let current = self.rows.iter().position(|row| Some(row.id) == current);
+        let last = self.rows.len().saturating_sub(1);
+        self.reached = current.unwrap_or(self.reached).min(last);
+        self.view = view;
+        self.seen = seen;
+        cx.notify();
+    }
+
+    fn reach(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(handle) = self.handles.get(index) {
+            window.focus(handle, cx);
+            self.reached = index;
+            self.wanted_in_sight = Some(index);
+            cx.notify();
+        }
+    }
+
+    fn step(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if event.keystroke.modifiers.modified() {
+            return;
+        }
+        let next = match event.keystroke.key.as_str() {
+            "down" => self.reached + 1,
+            "up" => self.reached.saturating_sub(1),
+            "home" => 0,
+            "end" => self.rows.len().saturating_sub(1),
+            _ => return,
+        };
+        cx.stop_propagation();
+        self.reach(next, window, cx);
+    }
+
+    fn go_to(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let (Some(row), Some(view)) = (self.rows.get(index), self.view.clone()) else {
+            return;
+        };
+        let (listed, id) = (self.listed, row.id);
+        self.reached = index;
+        view.update(cx, |view, cx| match listed {
+            Listed::Comments => view.go_to_words_of_comment(id, window, cx),
+            Listed::Revisions => view.go_to_revised_part(id, window, cx),
+        });
+    }
+
+    fn bringing_into_sight(&self, index: usize, cx: &Context<Self>) -> Option<AnyElement> {
+        if self.wanted_in_sight != Some(index) {
+            return None;
+        }
+        let list = cx.weak_entity();
+        let scroll = self.scroll.clone();
+        let place = canvas(
+            move |row, window, cx| {
+                let seen = scroll.bounds();
+                let above = (seen.top() + px(AROUND_ROW) - row.top()).max(px(0.0));
+                let below = (row.bottom() + px(AROUND_ROW) - seen.bottom()).max(px(0.0));
+                window.defer(cx, move |_, cx| {
+                    let offset = scroll.offset();
+                    let by = if above > px(0.0) { above } else { -below };
+                    scroll.set_offset(point(offset.x, offset.y + by));
+                    let _ = list.update(cx, |list, cx| {
+                        list.wanted_in_sight = None;
+                        cx.notify();
+                    });
+                });
+            },
+            |_, (), _, _| {},
+        );
+        Some(
+            place
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .into_any_element(),
+        )
+    }
+
+    fn row(&self, index: usize, row: &Row, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let theme = Theme::of(cx);
+        let handle = self.handles.get(index)?.clone();
+        let current = self.seen.as_ref().and_then(|seen| seen.current);
+        let is_current = current == Some(row.id);
+        let details = row.created_ms.map(time_of).into_iter();
+        let details = details.chain((!row.detail.is_empty()).then(|| row.detail.clone()));
+        let detail = details.collect::<Vec<_>>().join(" · ");
+        let parts = [&row.title, &detail, &row.words, &row.text];
+        let parts = parts.into_iter().filter(|part| !part.is_empty());
+        let label = parts.cloned().collect::<Vec<_>>().join(", ");
+        let kind = match self.listed {
+            Listed::Comments => "comment",
+            Listed::Revisions => "part",
+        };
+        let head = div()
+            .flex()
+            .justify_between()
+            .gap(px(8.0))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(row.title.clone()),
+            )
+            .child(div().flex_none().text_color(theme.muted).child(detail));
+        let words = (!row.words.is_empty()).then(|| {
+            let words = div().truncate().text_color(theme.muted);
+            words.child(format!("“{}”", row.words))
+        });
+        let shown = div()
+            .id(("overview-row", index))
+            .debug_selector(move || format!("{kind}-row-{}", index + 1))
+            .role(Role::ListBoxOption)
+            .aria_label(label)
+            .aria_selected(is_current)
+            .track_focus(&handle.tab_stop(index == self.reached))
+            .relative()
+            .w_full()
+            .p(px(8.0))
+            .flex()
+            .flex_col()
+            .gap(px(3.0))
+            .rounded(RADIUS)
+            .border_1()
+            .border_color(theme.border)
+            .cursor_pointer()
+            .text_size(SMALL_FONT_SIZE)
+            .map(|shown| match is_current {
+                true => shown.bg(theme.accent_soft),
+                false => shown.hover(|style| style.bg(theme.hover)),
+            })
+            .focus(|style| style.border_color(theme.accent))
+            .children(self.bringing_into_sight(index, cx))
+            .child(head)
+            .children(words)
+            .child(div().line_clamp(LINES_OF_TEXT).child(row.text.clone()))
+            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            .on_click(cx.listener(move |list, _, window, cx| list.go_to(index, window, cx)));
+        Some(shown.into_any_element())
+    }
+
+    fn actions(&self, cx: &mut Context<Self>) -> AnyElement {
+        let has_rows = !self.rows.is_empty();
+        let mut actions = Vec::new();
+        match self.listed {
+            Listed::Comments => {
+                let [add] = FOR_COMMENTS;
+                actions.extend(action_button(add, true, Some(&self.first_action), cx));
+            }
+            Listed::Revisions => {
+                let [create, show] = FOR_REVISIONS;
+                actions.extend(action_button(create, true, Some(&self.first_action), cx));
+                actions.extend(action_button(show, has_rows, None, cx));
+            }
+        }
+        in_two_columns(actions)
+    }
+}
+
+impl Render for Overview {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (name, nothing) = match self.listed {
+            Listed::Comments => ("Comments", "No comments"),
+            Listed::Revisions => ("Revisions", "No revisions"),
+        };
+        let mut rows = Vec::new();
+        let mut group = "";
+        for (index, row) in self.rows.iter().enumerate() {
+            if row.group != group {
+                group = row.group;
+                let count = self.rows.iter().filter(|row| row.group == group).count();
+                rows.push(section(format!("{group} · {count}"), cx));
+            }
+            rows.extend(self.row(index, row, cx));
+        }
+        let list = div()
+            .id("overview")
+            .role(Role::ListBox)
+            .aria_label(name)
+            .on_key_down(cx.listener(Self::step))
+            .flex()
+            .flex_col()
+            .gap(px(6.0))
+            .children(rows);
+        let muted = Theme::of(cx).muted;
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .text_size(FONT_SIZE)
+            .child(self.actions(cx))
+            .map(|tab| match self.rows.is_empty() {
+                true => tab.child(div().text_color(muted).child(nothing)),
+                false => tab.child(list),
+            })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use odist_core::{DocumentParts, Node, Text};
+
+    #[test]
+    fn an_excerpt_is_one_line_and_ends_early() {
+        let nodes = vec![
+            Node::paragraph(Text::plain("one  two")),
+            Node::paragraph(Text::plain(&"long ".repeat(100))),
+        ];
+        let document = Document::from_parts(DocumentParts::in_order(Id::generate(), nodes));
+        let document = document.unwrap();
+        let first = document.block_at(0).unwrap().id;
+        let last = document.block_at(1).unwrap().id;
+        let to = |node, offset| {
+            excerpt(
+                &document,
+                Position::new(first, 0),
+                Position::new(node, offset),
+            )
+        };
+        assert_eq!(to(first, 8), "one two");
+        assert_eq!(to(last, 4), "one two long");
+        let long = to(last, 400);
+        assert_eq!(long.chars().count(), LONGEST_EXCERPT + 1);
+        assert!(long.ends_with('…'));
+    }
+}

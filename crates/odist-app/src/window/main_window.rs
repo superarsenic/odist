@@ -1134,6 +1134,7 @@ impl MainWindow {
             }
             WindowCommand::EditStyles => self.show_styles_at_caret(window, cx),
             WindowCommand::EditBoxStyles => self.show_box_styles(window, cx),
+            WindowCommand::ShowTab(tab) => self.show_settings_of(tab, window, cx),
             WindowCommand::ShowTable(place) => self.show_table_settings(place, window, cx),
             WindowCommand::AskForSize(purpose) => self.ask_for_size(purpose, window, cx),
             WindowCommand::SwitchChapters => self.switch_chapters(window, cx),
@@ -1247,6 +1248,9 @@ impl MainWindow {
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
             (_, Condition::HasVim) => self.offers_vim(cx),
             (WindowCommand::ShowRevisions, _) => self.has_revisions(cx),
+            (WindowCommand::ShowTab(tab), _) => {
+                !self.is_start_shown(cx) && self.offers_tab(tab, cx)
+            }
             (_, Condition::HasReview) => self.offers_review(cx),
             (_, Condition::HasRevisions) => self.offers_revisions(cx),
             (WindowCommand::ShowExtensionBlocks, _) => {
@@ -1419,6 +1423,7 @@ impl MainWindow {
                 .is_none_or(|settings| settings.light_or_dark() == LightOrDark::System),
             Some(WindowCommand::SwitchMoreTools) => self.tools.shows_more(),
             Some(WindowCommand::SwitchSettings) => self.settings.is_some(),
+            Some(WindowCommand::ShowTab(tab)) => self.shows_settings_of(tab),
             Some(WindowCommand::ShowTable(TablePlace::Size)) => self.shows_table_settings(),
             Some(WindowCommand::SwitchQuiet) => self.is_quiet(),
             Some(WindowCommand::SwitchChapters) => self.side.shows_chapters(),

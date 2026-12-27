@@ -4,8 +4,8 @@ use super::page::Page;
 use super::view::EditorView;
 use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
-    AnyElement, Bounds, Context, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    Pixels, Role, StatefulInteractiveElement, Styled, Window, div, point, px, size,
+    AnyElement, Bounds, Context, Focusable, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Pixels, Role, StatefulInteractiveElement, Styled, Window, div, point, px, size,
 };
 use gpui_component::tooltip::Tooltip;
 use odist_core::edit::{RevisedPart, RevisedPlace, RevisionError, revised_parts};
@@ -50,6 +50,21 @@ struct Marked {
 impl EditorView {
     pub fn create_revision(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.change(window, cx, Page::create_revision);
+    }
+
+    pub fn go_to_revised_part(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        self.accept_composition(window, cx);
+        let parts = revised_parts(self.page.document());
+        let part = parts.iter().find(|part| part.id == id);
+        let range = part.and_then(|part| part.place.range(self.page.document()));
+        if let Some((start, _)) = range {
+            self.change(window, cx, |page| {
+                page.select(Selection::at(start));
+                page.show_caret();
+                Ok(())
+            });
+        }
+        window.focus(&self.focus_handle(cx), cx);
     }
 
     pub fn tell_of_revisions(&self, error: RevisionError, cx: &mut Context<Self>) {

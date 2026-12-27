@@ -43,6 +43,8 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.comment.delete", "Delete comment", OnComment, [], "md";
         "editor.comment.next", "Next comment", HasComments, ["Mod+Alt+PgDown"], "mn";
         "editor.comment.previous", "Previous comment", HasComments, ["Mod+Alt+PgUp"], "mp";
+        "editor.revision.list", "Revision list", HasRevisions, [], "ev";
+        "editor.comment.list", "Comment list", HasReview, [], "ml";
         "editor.selectAll", "Select all", HasChapter, ["Mod+A"], "ea";
         "editor.copy", "Copy", HasSelection, ["Mod+C", "Mod+Ins", "Copy"], "ec";
         "editor.cut", "Cut", HasSelection, ["Mod+X", "Shift+Del", "Cut"], "ex";
@@ -202,6 +204,7 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.callout.remove", "Remove box", InBox, [], "bu";
         "editor.callout.paragraphBefore", "Paragraph above box", InBox, [], "ba";
         "editor.callout.paragraphAfter", "Paragraph below box", InBox, [], "bb";
+        "editor.callout.properties", "Box settings", InBox, [], "bp";
         "editor.callout.styles", "Edit box styles…", Always, [], "be";
     }
     Footnote {
@@ -220,6 +223,7 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.image.original", "Original image size", OnBlockImage, [], "io";
         "editor.image.textHigh", "Image as high as text", OnInlineImage, [], "ih";
         "editor.image.centered", "Centre image on text", OnInlineImage, [], "iv";
+        "editor.image.properties", "Image settings", OnImage, [], "iP";
         "editor.image.move", "Move image in or out of text", OnImage, [], "im";
     }
     Insert {

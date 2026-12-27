@@ -58,11 +58,15 @@ impl Shelf {
         })
     }
 
-    fn tab(&mut self) -> &'static str {
+    pub fn tab(&mut self) -> &'static str {
         let headings = [
             ("settings-heading-Page", "Page"),
             ("settings-heading-Text", "Text"),
             ("settings-heading-Table", "Table"),
+            ("settings-heading-Image", "Image"),
+            ("settings-heading-Box", "Box"),
+            ("settings-heading-Comments", "Comments"),
+            ("settings-heading-Revisions", "Revisions"),
         ];
         let shown = headings.into_iter().find(|(name, _)| self.has(name));
         shown.map_or("", |(_, tab)| tab)

@@ -76,6 +76,8 @@ const IMAGE: &[MenuItem] = &[
     entry("editor.image.textHigh"),
     switch("editor.image.centered"),
     entry("editor.image.move"),
+    Separator,
+    entry("editor.image.properties"),
 ];
 pub const MENUS: &[Menu] = &[
     menu(
@@ -230,6 +232,7 @@ pub const MENUS: &[Menu] = &[
                     entry("editor.callout.paragraphAfter"),
                     Separator,
                     entry("editor.callout.remove"),
+                    entry("editor.callout.properties"),
                     entry("editor.callout.styles"),
                 ],
             ),
@@ -544,6 +547,7 @@ const COMMENTS: &[MenuItem] = &[submenu(
         entry("editor.comment.add"),
         entry("editor.comment.next"),
         entry("editor.comment.previous"),
+        entry("editor.comment.list"),
         Separator,
         entry("editor.comment.answer"),
         entry("editor.comment.change"),
@@ -570,6 +574,12 @@ const COMMENT_AT_CARET: &[MenuItem] = &[
 ];
 
 const REVISIONS: &[MenuItem] = &[
+    entry("editor.revision.create"),
+    entry("editor.revision.show"),
+    entry("editor.revision.list"),
+];
+
+const REVISIONS_IN_TAB: &[MenuItem] = &[
     entry("editor.revision.create"),
     entry("editor.revision.show"),
 ];
@@ -623,6 +633,10 @@ pub enum SettingsTab {
     Page,
     Text,
     Table,
+    Image,
+    Box,
+    Comments,
+    Revisions,
 }
 
 const PAGE_TAB: Menu = menu(
@@ -637,14 +651,37 @@ const TEXT_TAB: Menu = menu(
     "",
     &[entry("editor.style.reset"), Separator, FOLLOW_THE_CURSOR],
 );
-const TABLE_TAB: Menu = menu("", &[FOLLOW_THE_CURSOR]);
+const BOX_TAB: Menu = menu(
+    "",
+    &[entry("editor.callout.styles"), Separator, FOLLOW_THE_CURSOR],
+);
+const COMMENTS_TAB: Menu = menu("", SHOWN_COMMENTS);
+const REVISIONS_TAB: Menu = menu("", REVISIONS_IN_TAB);
+const PLAIN_TAB: Menu = menu("", &[FOLLOW_THE_CURSOR]);
 
 impl SettingsTab {
+    pub const ALL: [Self; 7] = [
+        Self::Page,
+        Self::Text,
+        Self::Table,
+        Self::Image,
+        Self::Box,
+        Self::Comments,
+        Self::Revisions,
+    ];
+
+    pub const fn is_list(self) -> bool {
+        matches!(self, Self::Comments | Self::Revisions)
+    }
+
     pub const fn menu(self) -> Menu {
         match self {
             Self::Page => PAGE_TAB,
             Self::Text => TEXT_TAB,
-            Self::Table => TABLE_TAB,
+            Self::Table | Self::Image => PLAIN_TAB,
+            Self::Box => BOX_TAB,
+            Self::Comments => COMMENTS_TAB,
+            Self::Revisions => REVISIONS_TAB,
         }
     }
 }

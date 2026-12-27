@@ -10,7 +10,7 @@ macro_rules! icons {
     };
 }
 
-const FILES: [(&str, &[u8]); 43] = icons![
+const FILES: [(&str, &[u8]); 45] = icons![
     "align-center",
     "align-end",
     "align-justify",
@@ -21,6 +21,7 @@ const FILES: [(&str, &[u8]); 43] = icons![
     "chevron-right",
     "chevron-up",
     "clear-format",
+    "comment",
     "file",
     "fit-width",
     "folder",
@@ -41,6 +42,7 @@ const FILES: [(&str, &[u8]); 43] = icons![
     "plus",
     "quote",
     "redo",
+    "revisions",
     "sidebar",
     "sliders",
     "strikethrough",

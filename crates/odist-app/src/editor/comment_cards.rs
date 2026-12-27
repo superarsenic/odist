@@ -1,5 +1,6 @@
 use super::aids::Aids;
 use super::comments::{Wanted, Writer, Written};
+use super::page::now;
 use super::view::EditorView;
 use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
@@ -13,7 +14,6 @@ use gpui_component::input::Textarea;
 use odist_core::edit::{Comment, Remark};
 use odist_core::{Id, Selection};
 use odist_scene::{Frame, Rectangle};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 actions!(comment, [LeaveComment]);
 
@@ -68,6 +68,10 @@ fn quiet(button: Stateful<gpui::Div>) -> Stateful<gpui::Div> {
         .border_color(transparent_black())
         .px(px(QUIET_PADDING))
         .py(px(0.0))
+}
+
+pub fn time_of(created_ms: i64) -> String {
+    when(created_ms, now())
 }
 
 fn when(created_ms: i64, now_ms: i64) -> String {
@@ -482,13 +486,7 @@ impl EditorView {
         let theme = Theme::of(cx);
         let writer = Writer::of(cx);
         let is_own = remark.author == writer.id;
-        let name = match (remark.author_name.as_str(), is_own) {
-            ("", true) => "You".to_owned(),
-            ("", false) => "Unknown author".to_owned(),
-            (name, _) => name.to_owned(),
-        };
-        let now = SystemTime::now().duration_since(UNIX_EPOCH);
-        let now = now.map_or(0, |since| since.as_millis() as i64);
+        let name = writer.name_on(remark);
         let head = div()
             .flex()
             .justify_between()
@@ -504,7 +502,7 @@ impl EditorView {
                 div()
                     .flex_none()
                     .text_color(theme.muted)
-                    .child(when(remark.created_ms, now)),
+                    .child(time_of(remark.created_ms)),
             );
         let body = if is_changed {
             self.field_of_remark("Save", window, cx)

@@ -2,7 +2,7 @@ use super::panel_widths::PanelStep;
 use super::search::SearchCommand;
 use super::size_picker::SizeFor;
 use crate::files::SplitCommand;
-use odist_commands::Contents;
+use odist_commands::{Contents, SettingsTab};
 use odist_core::edit::Side;
 use odist_workspace::{Direction, ExportScope, Resize, SidePanel, SplitDirection, Switch};
 
@@ -73,6 +73,7 @@ pub enum WindowCommand {
     EditBoxStyles,
     AskForSize(SizeFor),
     ShowTable(TablePlace),
+    ShowTab(SettingsTab),
     UpdateStyle,
     ResetStyle,
     SwitchPageless,
@@ -87,7 +88,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 134] = [
+const COMMANDS: [(&str, WindowCommand); 138] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -339,6 +340,22 @@ const COMMANDS: [(&str, WindowCommand); 134] = [
     (
         "view.resolvedComments.toggle",
         WindowCommand::Turn(Switch::ResolvedComments),
+    ),
+    (
+        "editor.revision.list",
+        WindowCommand::ShowTab(SettingsTab::Revisions),
+    ),
+    (
+        "editor.comment.list",
+        WindowCommand::ShowTab(SettingsTab::Comments),
+    ),
+    (
+        "editor.image.properties",
+        WindowCommand::ShowTab(SettingsTab::Image),
+    ),
+    (
+        "editor.callout.properties",
+        WindowCommand::ShowTab(SettingsTab::Box),
     ),
     ("editor.revision.create", WindowCommand::CreateRevision),
     ("editor.revision.show", WindowCommand::ShowRevisions),

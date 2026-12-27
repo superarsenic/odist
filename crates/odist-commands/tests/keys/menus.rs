@@ -4,7 +4,7 @@ use odist_commands::{
 };
 use std::collections::BTreeSet;
 
-const SETTINGS_TABS: [SettingsTab; 3] = [SettingsTab::Page, SettingsTab::Text, SettingsTab::Table];
+const SETTINGS_TABS: [SettingsTab; 7] = SettingsTab::ALL;
 
 const IN_NO_MENU: [&str; 70] = [
     "app.extensions.review",
@@ -316,13 +316,16 @@ fn the_settings_panel_resets_what_its_tab_shows() {
             follow(),
         ]
     };
-    let shown = SETTINGS_TABS.map(|tab| rows(tab.menu().rows(|_| true)));
+    let shown = SETTINGS_TABS.into_iter().filter(|tab| !tab.is_list());
+    let shown: Vec<_> = shown.map(|tab| rows(tab.menu().rows(|_| true))).collect();
     assert_eq!(
         shown,
         [
             reset("view.pageSetup.reset", "Reset to defaults"),
             reset("editor.style.reset", "Reset style"),
-            vec![follow()]
+            vec![follow()],
+            vec![follow()],
+            reset("editor.callout.styles", "Edit box styles…"),
         ]
     );
 }

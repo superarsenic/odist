@@ -1,6 +1,6 @@
 use super::main_window::{MainWindow, Question};
 use super::revisions_dialog::{RevisionsClosed, RevisionsDialog};
-use gpui::{App, AppContext, Context, Window};
+use gpui::{App, AppContext, Context, Focusable, Window};
 use odist_core::Id;
 use odist_core::edit::{has_revisions, revised_part_at, revised_parts};
 use odist_workspace::Switch;
@@ -22,6 +22,7 @@ impl MainWindow {
     pub(super) fn create_revision(&self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(view) = self.view(cx) {
             view.update(cx, |view, cx| view.create_revision(window, cx));
+            window.focus(&view.focus_handle(cx), cx);
         }
     }
 

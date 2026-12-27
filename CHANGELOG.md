@@ -10,6 +10,8 @@ What is new for people who use Odist, newest version first.
 - A chapter with comments says so while Review is off, with a button that turns it on.
 - Every block is a command of its own in the command palette: type "stat block" to insert one. Your own block styles are there too, and all of them can get keys in the key bindings file.
 - The toolbar has a button for blocks beside the one for boxes. It opens the list of blocks, and is shown while there are blocks to choose from. The list also has "Remove block".
+- The settings panel has more tabs. Image and Box appear while the cursor is on an image or in a box: size, alignment and description of the image, and style, colour and label of the box, which were in the Text tab before.
+- The tabs Comments and Revisions list every comment of the chapter, also the resolved ones, and every part with revisions. A click goes to the words. They are there while their extension is on, and stay open while the cursor moves.
 - In Vim mode, copied text lights up for a moment, so you can see what `y` took.
 - "Duplicate chapter" makes a full copy of a chapter beside it.
 - A first draft of the extension Revisions, turned on in Preferences under Extensions. Select a paragraph or a few words and press + to keep the old text and write another version. Marks beside the page show which parts have revisions. A click on a mark opens a window where revisions are named, previewed, compared, shown on the page and deleted.

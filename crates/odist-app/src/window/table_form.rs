@@ -5,10 +5,13 @@ use super::fields::{
     show_choice,
 };
 use super::menu_bar::below;
+use super::panel_actions::{
+    Action, CommandAsked, action, action_button, command_switch, in_two_columns,
+};
 use super::paragraph_fields::{BELOW_A_FIELD, color_field};
-use super::table_fields::{ACTIONS, Action, Number, PARTS, PLACES, Section, TURNS, chosen_in};
+use super::table_fields::{ACTIONS, Number, PARTS, PLACES, Section, TURNS, chosen_in};
 use super::table_gallery::TableGallery;
-use super::toolbar::{described, icon, shading_on_page, shading_swatches, title_of};
+use super::toolbar::{icon, shading_on_page, shading_swatches};
 use crate::borders::{BorderEdit, BorderPicker, BorderTarget, Edges, SharedLook};
 use crate::editor::{
     EditorCommand, EditorView, FormattingPlace, Page, Refusal, TableCommand, TableValue,
@@ -23,33 +26,19 @@ use gpui::{
     prelude::FluentBuilder, px,
 };
 use gpui_base::A11yDisabledExt;
-use gpui_component::checkbox::Checkbox;
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::select::{SelectEvent, SelectState};
-use gpui_component::tooltip::Tooltip;
 use odist_commands::Command;
 use odist_workspace::Switch;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-const INSERT: Action = Action {
-    command: "editor.table.insertSized",
-    label: "Insert table…",
-};
-const SUM: Action = Action {
-    command: "editor.table.sum",
-    label: "Sum",
-};
+const INSERT: Action = action("editor.table.insertSized", "Insert table…");
+const SUM: Action = action("editor.table.sum", "Sum");
 const FITTING: [Action; 2] = [
-    Action {
-        command: "editor.table.fitContent",
-        label: "Fit to content",
-    },
-    Action {
-        command: "editor.table.fitPage",
-        label: "Fit to page width",
-    },
+    action("editor.table.fitContent", "Fit to content"),
+    action("editor.table.fitPage", "Fit to page width"),
 ];
 const ROW_BREAKS: &str = "editor.table.rowBreaks";
 const OPENS_IN_TABLES: &str = "view.tableSettings.automatic";
@@ -57,8 +46,6 @@ const USUAL_FORMULA: &str = "=SUM(ABOVE)";
 const REFUSED_FORMULA: &str =
     "This formula is not complete. Try =SUM(ABOVE), =B2*C2 or =ROUND(AVERAGE(A1:A5); 2).";
 const CHEVRON: f32 = 12.0;
-
-pub struct TableCommandAsked(pub &'static Command);
 
 #[derive(Default)]
 struct BordersOfView(RefCell<Option<Entity<EditorView>>>);
@@ -105,7 +92,7 @@ pub struct TableForm {
     _changes: Vec<Subscription>,
 }
 
-impl EventEmitter<TableCommandAsked> for TableForm {}
+impl EventEmitter<CommandAsked> for TableForm {}
 
 impl TableForm {
     pub fn new(
@@ -421,43 +408,8 @@ impl TableForm {
         let command = Command::find(action.command)?;
         let page = self.view.as_ref()?.read(cx).page();
         let is_enabled = page.meets(command.needs);
-        let theme = Theme::of(cx);
-        let hint = described(title_of(action.command), action.command, cx);
-        let button = div()
-            .id(action.command)
-            .debug_selector(move || format!("action-{}", action.command))
-            .role(Role::Button)
-            .aria_label(action.label)
-            .h(FIELD_HEIGHT)
-            .px(px(6.0))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(RADIUS)
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.control)
-            .child(action.label)
-            .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
-            .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-            .map(|button| {
-                if is_enabled {
-                    button
-                        .tab_index(0)
-                        .hover(|style| style.bg(theme.hover))
-                        .focus(|style| style.border_color(theme.accent))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(TableCommandAsked(command));
-                        }))
-                } else {
-                    button.opacity(DISABLED_OPACITY)
-                }
-            })
-            .when(action == INSERT, |button| {
-                button.track_focus(&self.insert.clone().tab_stop(true))
-            })
-            .a11y_disabled(!is_enabled);
-        Some(button.into_any_element())
+        let focus = (action == INSERT).then_some(&self.insert);
+        action_button(action, is_enabled, focus, cx)
     }
 
     fn actions(&self, actions: &[Action], cx: &mut Context<Self>) -> AnyElement {
@@ -465,12 +417,7 @@ impl TableForm {
         for action in actions {
             shown.extend(self.action(*action, cx));
         }
-        div()
-            .grid()
-            .grid_cols(2)
-            .gap(px(6.0))
-            .children(shown)
-            .into_any_element()
+        in_two_columns(shown)
     }
 
     fn number(&self, number: Number, cx: &App) -> AnyElement {
@@ -513,27 +460,6 @@ impl TableForm {
         rows
     }
 
-    fn switch(
-        &self,
-        label: &'static str,
-        is_on: bool,
-        command: &'static str,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let switch = Checkbox::new(label)
-            .label(label)
-            .checked(is_on)
-            .on_click(cx.listener(move |_, _: &bool, _, cx| {
-                if let Some(command) = Command::find(command) {
-                    cx.emit(TableCommandAsked(command));
-                }
-            }));
-        div()
-            .debug_selector(move || format!("switch-{label}"))
-            .child(switch)
-            .into_any_element()
-    }
-
     fn parts(&self, cx: &mut Context<Self>) -> AnyElement {
         let mut switches = Vec::new();
         for (label, command) in PARTS {
@@ -541,14 +467,9 @@ impl TableForm {
             let is_on = TableCommand::called(command)
                 .zip(page)
                 .is_some_and(|(part, page)| page.is_on_in_table(part));
-            switches.push(self.switch(label, is_on, command, cx));
+            switches.push(command_switch(label, is_on, command, cx));
         }
-        div()
-            .grid()
-            .grid_cols(2)
-            .gap(px(6.0))
-            .children(switches)
-            .into_any_element()
+        in_two_columns(switches)
     }
 
     fn shading(&self, values: &TableValues, cx: &mut Context<Self>) -> AnyElement {
@@ -588,7 +509,7 @@ impl TableForm {
                 self.number(Number::Indent, cx),
                 self.number(Number::ColumnWidth, cx),
                 self.number(Number::RowHeight, cx),
-                self.switch(
+                command_switch(
                     "Rows may break across pages",
                     values.breaks_across_pages,
                     ROW_BREAKS,
@@ -621,7 +542,7 @@ impl Render for TableForm {
         }
         let settings = self.project.read(cx).settings();
         let opens = settings.is_some_and(|settings| settings.is_on(Switch::TableSettingsInTables));
-        rows.push(self.switch(
+        rows.push(command_switch(
             "Show these settings inside tables",
             opens,
             OPENS_IN_TABLES,

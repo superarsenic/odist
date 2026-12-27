@@ -366,18 +366,17 @@ fn what_is_typed_counts_for_the_box_style_it_was_typed_for(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn the_text_tab_shows_and_changes_the_box_around_the_caret(cx: &mut TestAppContext) {
+fn the_box_tab_shows_and_changes_the_box_around_the_caret(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_large_window(&folder, cx);
     shelf.cx.simulate_resize(size(px(1300.0), px(2200.0)));
     shelf.strike("ctrl-alt-shift-l");
-    shelf.point_and_click("tool-settingsText");
-    assert!(!shelf.has("field-Box style"));
+    assert!(!shelf.has("tool-settingsBox"));
     shelf.view(|view, window, cx| {
         let boxed = EditorCommand::Box(BoxCommand::Toggle(BoxStyleRef::Note));
         view.format(window, cx, |page| page.run(boxed));
     });
-    assert!(shelf.has("field-Box style"));
+    assert_eq!(shelf.tab(), "Box");
     shelf.point_and_click("field-Box style");
     shelf.strike("down enter");
     assert!(shelf.is_boxed_as(BoxStyleRef::Tip));
@@ -388,8 +387,31 @@ fn the_text_tab_shows_and_changes_the_box_around_the_caret(cx: &mut TestAppConte
     shelf.point_and_click("field-Own colour");
     shelf.point_and_click("swatch-As in the box style");
     assert_eq!(shelf.of_callout(attribute::CALLOUT_COLOR), None);
-    shelf.point_and_click("Edit box styles…");
+    shelf.point_and_click("field-Label");
+    shelf.strike("ctrl-a");
+    shelf.cx.simulate_input("Secret");
+    shelf.strike("enter");
+    let title = shelf.of_callout(attribute::CALLOUT_TITLE);
+    assert_eq!(title.as_deref(), Some("Secret"));
+    shelf.point_and_click("action-editor.callout.styles");
     assert!(shelf.has("style-row-Tip"));
     assert!(shelf.shows_preview("Noto Serif", "Tip: "));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_box_tab_leaves_with_the_box_and_returns_the_keyboard_to_the_text(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_large_window(&folder, cx);
+    shelf.put_into_box("tip");
+    shelf.command("editor.callout.properties");
+    assert_eq!(shelf.tab(), "Box");
+    shelf.point_and_click("field-Label");
+    shelf.cx.simulate_input("half");
+    shelf.command("editor.callout.remove");
+    assert!(!shelf.is_boxed_as(BoxStyleRef::Tip));
+    assert!(!shelf.has("tool-settingsBox"));
+    assert_eq!(shelf.tab(), "Page");
+    assert!(shelf.is_text_focused());
     finish(&mut shelf);
 }
