@@ -81,3 +81,4 @@ strip = true
 
 [patch.crates-io]
 option-ext = { path = "crates/option-ext" }
+wayland-protocols-plasma = { path = "crates/wayland-protocols-plasma" }

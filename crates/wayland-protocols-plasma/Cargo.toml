@@ -1,0 +1,17 @@
+[package]
+name = "wayland-protocols-plasma"
+version = "0.3.12"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+client = []
+
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+wayland-backend = "0.3.15"
+wayland-client = "0.31.14"
+wayland-scanner = "0.31.10"
+
+[lints]
+workspace = true

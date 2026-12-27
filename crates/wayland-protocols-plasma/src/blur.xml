@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="kwin_blur">
+  <interface name="org_kde_kwin_blur_manager" version="1">
+    <request name="create">
+      <arg name="blur" type="new_id" interface="org_kde_kwin_blur"/>
+      <arg name="target" type="object" interface="wl_surface"/>
+    </request>
+    <request name="unset">
+      <arg name="target" type="object" interface="wl_surface"/>
+    </request>
+  </interface>
+  <interface name="org_kde_kwin_blur" version="1">
+    <request name="commit"/>
+    <request name="set_region">
+      <arg name="area" type="object" interface="wl_region" allow-null="true"/>
+    </request>
+    <request name="release" type="destructor"/>
+  </interface>
+</protocol>
