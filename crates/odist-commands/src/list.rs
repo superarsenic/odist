@@ -40,6 +40,7 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.comment.answer", "Answer comment", OnComment, ["Mod+Alt+Enter"], "mr";
         "editor.comment.change", "Change comment", OnComment, [], "mc";
         "editor.comment.resolve", "Resolve comment", OnComment, [], "mx";
+        "editor.comment.revise", "New revision from comment", OnComment, [], "mv";
         "editor.comment.delete", "Delete comment", OnComment, [], "md";
         "editor.comment.next", "Next comment", HasComments, ["Mod+Alt+PgDown"], "mn";
         "editor.comment.previous", "Previous comment", HasComments, ["Mod+Alt+PgUp"], "mp";

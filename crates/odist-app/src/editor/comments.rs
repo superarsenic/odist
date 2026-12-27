@@ -17,6 +17,7 @@ pub enum CommentCommand {
     Answer,
     Change,
     Resolve,
+    Revise,
     Delete,
     Next,
     Previous,
@@ -29,6 +30,7 @@ impl CommentCommand {
             "answer" => Some(Self::Answer),
             "change" => Some(Self::Change),
             "resolve" => Some(Self::Resolve),
+            "revise" => Some(Self::Revise),
             "delete" => Some(Self::Delete),
             "next" => Some(Self::Next),
             "previous" => Some(Self::Previous),
@@ -153,6 +155,15 @@ impl Page {
         innermost.cloned()
     }
 
+    fn revise_comment(&mut self, comment: Id) -> Result<(), Refusal> {
+        let (document, selection) = (self.document(), self.selection());
+        let now = super::page::now();
+        let edit = edit::create_revision_for_comment(document, selection, comment, Id::NIL, now)?;
+        self.commit(edit)?;
+        self.show_caret();
+        Ok(())
+    }
+
     fn write_comment(
         &mut self,
         wanted: Wanted,
@@ -271,6 +282,7 @@ impl EditorView {
                     CommentCommand::Resolve => {
                         self.resolve_comment(thread, !comment.is_resolved, window, cx);
                     }
+                    CommentCommand::Revise => self.revise_comment(thread, window, cx),
                     _ => self.delete_remark(thread, window, cx),
                 }
             }
@@ -462,6 +474,15 @@ impl EditorView {
             let edit = edit::resolve_comment(page.document(), page.selection(), id, is_resolved)?;
             page.commit(edit)
         });
+    }
+
+    pub(super) fn revise_comment(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        if self.returns_to_unfinished_remark(window, cx) {
+            return;
+        }
+        self.leave_remark(window, cx);
+        self.remarks.chosen = Some(id);
+        self.change(window, cx, |page| page.revise_comment(id));
     }
 
     pub fn point_at_comment(&mut self, id: Id, is_over: bool, cx: &mut Context<Self>) {

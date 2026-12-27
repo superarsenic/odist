@@ -75,7 +75,10 @@ pub(super) fn released_annotations(operations: &[Operation]) -> HashSet<Id> {
 
 pub(super) fn remove_lost_records(builder: &mut Builder, mut released: HashSet<Id>) {
     let document = builder.document();
-    released.retain(|id| document.annotation(*id).is_some());
+    released.retain(|id| {
+        let record = document.annotation(*id);
+        record.is_some_and(|record| record.parent.is_none())
+    });
     let touched = builder.changed_nodes().filter_map(|id| document.node(id));
     for node in touched.chain(document.nodes.values()) {
         if released.is_empty() {

@@ -389,6 +389,23 @@ fn comments_are_offered_only_while_the_extension_review_is_on() {
 }
 
 #[test]
+fn a_revision_from_a_comment_needs_both_extensions() {
+    let edit = MENUS.iter().find(|menu| menu.title == "Edit").unwrap();
+    for menu in [*edit, TEXT_MENU] {
+        let offers = |on: &[Condition]| {
+            let met = |condition| condition == Condition::OnComment || on.contains(&condition);
+            let shown = menu.rows(met).into_iter().flat_map(|row| match row {
+                MenuRow::Submenu(submenu) => submenu.rows(met),
+                row => vec![row],
+            });
+            commands_in(&rows(shown.collect())).contains(&"editor.comment.revise")
+        };
+        assert!(offers(&[Condition::HasReview, Condition::HasRevisions]));
+        assert!(!offers(&[Condition::HasReview]) && !offers(&[Condition::HasRevisions]));
+    }
+}
+
+#[test]
 fn no_command_appears_twice_in_one_menu() {
     let bar = MENUS.iter().map(|menu| rows(menu.rows(|_| true)));
     let text = every_text_menu().into_iter().map(|(_, menu)| menu);

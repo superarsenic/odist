@@ -1,3 +1,4 @@
+mod asked;
 mod changing;
 mod comparison;
 mod marks;
@@ -6,6 +7,7 @@ mod record;
 mod settling;
 mod versions;
 
+pub use asked::create_revision_for_comment;
 pub use changing::{
     RevisionError, create_revision, delete_revision, rename_revision, revision_content,
     show_revision,

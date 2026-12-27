@@ -86,6 +86,11 @@ fn arbitrary_comment(document: &Document, range: Selection, detail: u32) -> Tran
             let reply = comment.replies.first().unwrap_or(&comment.remark);
             edit::delete_comment(document, range, reply.id)
         }
+        (Some(comment), 3) => {
+            let id = comment.remark.id;
+            let revised = edit::create_revision_for_comment(document, range, id, Id::NIL, 0);
+            return revised.unwrap_or_else(|_| Transaction::new(Vec::new()));
+        }
         _ => edit::add_comment(document, range, author, "Why?", 0),
     };
     changed.unwrap_or_else(|_| Transaction::new(Vec::new()))
@@ -296,6 +301,19 @@ fn reply_to_any(document: &Document, detail: u32) -> Transaction {
     Transaction::new(replies.into_iter().collect())
 }
 
+fn assert_revised_comments_are_listed(document: &Document) {
+    let is_part = |id: Id| {
+        let record = document.annotation(id);
+        record.is_some_and(|record| &*record.kind == edit::REVISIONS)
+    };
+    let listed = edit::comments(document);
+    for record in document.annotations() {
+        if &*record.kind == edit::COMMENT && record.parent.is_some_and(is_part) {
+            assert!(listed.iter().any(|known| known.remark.id == record.id));
+        }
+    }
+}
+
 fn assert_captions_in_order(document: &Document) {
     let captions = document
         .blocks()
@@ -358,6 +376,7 @@ proptest! {
             let caret = transaction.selection_after;
             let document = history.document();
             assert_settled(document);
+            assert_revised_comments_are_listed(document);
             assert_encoded(&transaction);
             prop_assert!(caret.is_none_or(|selection| document.holds_selection(selection)));
             prop_assert!(watched.is_none_or(|position| document.holds_position(position)));

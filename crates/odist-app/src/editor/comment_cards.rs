@@ -490,7 +490,14 @@ impl EditorView {
             let resolve = resolve.on_click(cx.listener(move |view, _, window, cx| {
                 view.resolve_comment(id, is_resolved, window, cx);
             }));
-            let buttons = div().flex().gap(px(6.0)).child(answer).child(resolve);
+            let revise = Aids::of(cx).shows_revisions.then(|| {
+                let revise = self.small_button(id, "New revision", cx);
+                revise.on_click(cx.listener(move |view, _, window, cx| {
+                    view.revise_comment(id, window, cx);
+                }))
+            });
+            let buttons = div().flex().flex_wrap().gap(px(6.0));
+            let buttons = buttons.child(answer).child(resolve).children(revise);
             parts.push(buttons.into_any_element());
         }
         parts

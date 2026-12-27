@@ -111,11 +111,13 @@
     {
       "id": "0cde0a98-e744-5bcd-abd1-79f20da6b467",
       "kind": "paragraph",
-      "text": "Revisions keeps several wordings of the same part. Select a paragraph or a few words and press Ctrl+Alt+R. The old wording is kept, and you write the new one in its place. Dots beside the page show which parts have revisions. A click on them opens a window that compares the wordings and shows another one on the page.",
+      "text": "Revisions keeps several wordings of the same part. Select a paragraph or a few words and press Ctrl+Alt+R. The old wording is kept, and you write the new one in its place. Dots beside the page show which parts have revisions. A click on them opens a window that compares the wordings and shows another one on the page. If Review is on as well, New revision from comment makes a revision of the words a comment is about.",
       "runs": [
         {"length": 95},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 213}
+        {"length": 239},
+        {"length": 25, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 50}
       ]
     },
     {

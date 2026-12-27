@@ -2,7 +2,7 @@ use super::aids::Aids;
 use super::border_pull::{BorderPull, cursor_over};
 use super::boxes::BoxCommand;
 use super::commands::EditorCommand;
-use super::comments::Remarks;
+use super::comments::{CommentCommand, Remarks};
 use super::footnotes::FootnoteCommand;
 use super::image_files::can_drop;
 use super::image_pull::{ImagePull, cursor_over_handle};
@@ -917,7 +917,14 @@ impl CommandHost for EditorView {
 
     fn can_run(&self, command: &Command, cx: &App) -> bool {
         let is_offered = |command: &EditorCommand| {
-            !matches!(command, EditorCommand::Comment(_)) || Aids::of(cx).offers_review
+            let aids = Aids::of(cx);
+            match command {
+                EditorCommand::Comment(CommentCommand::Revise) => {
+                    aids.offers_review && aids.shows_revisions
+                }
+                EditorCommand::Comment(_) => aids.offers_review,
+                _ => true,
+            }
         };
         EditorCommand::called(command.id)
             .filter(is_offered)

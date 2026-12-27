@@ -1,10 +1,12 @@
 use super::annotating::{annotate, unmark, with_replies};
 use super::builder::Builder;
+use super::revisions::{REVISIONS, revised_parts};
 use crate::{
     Annotation, AnnotationRole, Document, Id, Operation, Position, Selection, Transaction,
 };
 use serde_json::{Map, Value};
-use std::collections::{HashMap, HashSet};
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -71,8 +73,11 @@ pub fn reply_to_comment(
     now_ms: i64,
 ) -> Result<Transaction, CommentError> {
     let answered = known(document, comment)?;
-    let thread = answered.parent.unwrap_or(answered.id);
-    known(document, thread)?;
+    let thread = if starts_a_thread(document, answered) {
+        answered.id
+    } else {
+        known(document, answered.parent.unwrap_or(answered.id))?.id
+    };
     let record = record_of(Some(thread), author, text, now_ms)?;
     let mut builder = Builder::new(document, selection);
     builder.push(Operation::InsertAnnotation(Arc::new(record)));
@@ -131,14 +136,16 @@ pub fn delete_comment(
 }
 
 pub fn comments(document: &Document) -> Vec<Comment> {
-    let mut threads: HashMap<Id, &Arc<Annotation>> = HashMap::new();
+    let mut threads: BTreeMap<Id, &Arc<Annotation>> = BTreeMap::new();
     let mut replies: HashMap<Id, Vec<Remark>> = HashMap::new();
     for record in document.annotations().filter(|record| is_comment(record)) {
         match record.parent {
-            None => {
+            Some(thread) if !starts_a_thread(document, record) => {
+                replies.entry(thread).or_default().push(remark_of(record));
+            }
+            _ => {
                 threads.insert(record.id, record);
             }
-            Some(thread) => replies.entry(thread).or_default().push(remark_of(record)),
         }
     }
     if threads.is_empty() {
@@ -146,7 +153,8 @@ pub fn comments(document: &Document) -> Vec<Comment> {
     }
     let mut places: Vec<(Id, Position, Position)> = Vec::new();
     let mut place = |id: Id, start: Position, end: Position| {
-        if threads.contains_key(&id) {
+        let is_on_words = |record: &&Arc<Annotation>| record.parent.is_none();
+        if threads.get(&id).is_some_and(is_on_words) {
             match places.iter_mut().find(|(known, ..)| *known == id) {
                 Some((_, _, last)) => *last = end,
                 None => places.push((id, start, end)),
@@ -170,6 +178,19 @@ pub fn comments(document: &Document) -> Vec<Comment> {
         }
         open.extend(node.children().iter().rev().copied());
     }
+    if threads.values().any(|record| record.parent.is_some()) {
+        for part in revised_parts(document) {
+            let asked = threads.values();
+            let asked = asked.filter(|record| record.parent == Some(part.id));
+            if let Some((start, end)) = part.place.range(document) {
+                places.extend(asked.map(|record| (record.id, start, end)));
+            }
+        }
+        places.sort_by(|one, other| {
+            let order = document.compare_positions(one.1, other.1);
+            order.unwrap_or(Ordering::Equal)
+        });
+    }
     let comment = |(id, start, end)| {
         let record = threads.get(&id)?;
         let mut replies = replies.remove(&id).unwrap_or_default();
@@ -187,6 +208,13 @@ pub fn comments(document: &Document) -> Vec<Comment> {
 
 fn is_comment(record: &Annotation) -> bool {
     &*record.kind == COMMENT
+}
+
+fn starts_a_thread(document: &Document, record: &Annotation) -> bool {
+    record.parent.is_none_or(|parent| {
+        let parent = document.annotation(parent);
+        parent.is_some_and(|parent| &*parent.kind == REVISIONS)
+    })
 }
 
 fn known(document: &Document, id: Id) -> Result<&Arc<Annotation>, CommentError> {

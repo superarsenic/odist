@@ -552,6 +552,7 @@ const COMMENTS: &[MenuItem] = &[submenu(
         entry("editor.comment.answer"),
         entry("editor.comment.change"),
         entry("editor.comment.resolve"),
+        Part(When(HasRevisions), REVISION_FROM_COMMENT),
         entry("editor.comment.delete"),
     ],
 )];
@@ -561,6 +562,8 @@ const SHOWN_COMMENTS: &[MenuItem] = &[
     switch("view.resolvedComments.toggle").while_on(&["view.comments.toggle"]),
 ];
 
+const REVISION_FROM_COMMENT: &[MenuItem] = &[entry("editor.comment.revise")];
+
 const COMMENT_AT_CARET: &[MenuItem] = &[
     entry("editor.comment.add"),
     Part(
@@ -568,6 +571,7 @@ const COMMENT_AT_CARET: &[MenuItem] = &[
         &[
             entry("editor.comment.answer"),
             entry("editor.comment.resolve"),
+            Part(When(HasRevisions), REVISION_FROM_COMMENT),
             entry("editor.comment.delete"),
         ],
     ),

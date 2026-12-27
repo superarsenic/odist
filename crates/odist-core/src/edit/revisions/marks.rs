@@ -99,7 +99,10 @@ pub(super) fn restore_marks(builder: &mut Builder, place: &RevisedPlace, kept: &
         };
         let document = builder.document();
         let known = marks.iter().copied();
-        let known = known.filter(|mark| document.annotation(mark.annotation).is_some());
+        let known = known.filter(|mark| {
+            let record = document.annotation(mark.annotation);
+            record.is_some_and(|record| record.parent.is_none())
+        });
         let marks: AnnotationSet = known.collect();
         match number(FROM).zip(number(TO)) {
             None => builder.add_annotations(stretch.node, &marks),

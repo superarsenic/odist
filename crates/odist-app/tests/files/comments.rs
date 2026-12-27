@@ -9,6 +9,7 @@ const FIRST: &str = "comment-1";
 const SECOND: &str = "comment-2";
 const NEW: &str = "new-comment";
 const FIELD: &str = "comment-field";
+const REVISE: &str = "comment-New revision";
 const WIDE: f32 = 1500.0;
 const NARROW: f32 = 860.0;
 
@@ -437,5 +438,54 @@ fn a_new_comment_and_the_one_at_the_cursor_come_into_sight_in_the_tab(cx: &mut T
     shelf.command("editor.comment.add");
     assert!(is_seen(&mut shelf, NEW));
     shelf.strike("escape");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_comment_starts_another_wording_and_stays_with_both(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    remark(&mut shelf, "Too dull");
+    assert!(!shelf.has(REVISE));
+    shelf.command("editor.comment.revise");
+    shelf.strike("escape");
+    let parts =
+        shelf.view(|view, _, _| odist_core::edit::revised_parts(view.page().document()).len());
+    assert_eq!(parts, 0, "revisions are off");
+    assert!(shelf.has(FIRST) && shelf.has("comment-Resolve"));
+    shelf.command("app.extensions.revisions");
+    shelf.point_and_click(REVISE);
+    assert!(shelf.has("revisions-1"));
+    shelf.cx.simulate_input("book");
+    assert_eq!(shelf.written(), "text of the book");
+    assert_eq!(texts(&mut shelf), ["Too dull"]);
+
+    shelf.point_and_click("revisions-1");
+    shelf.point_and_click("revision-Revision 1");
+    shelf.point_and_click("Show on the page");
+    shelf.strike("escape");
+    assert_eq!(shelf.written(), "text of the chapter");
+    let comment = comments(&mut shelf).remove(0);
+    assert_eq!((comment.start.offset.0, comment.end.offset.0), (12, 19));
+    assert!(shelf.has(FIRST) && !comment.is_resolved);
+    finish(&mut shelf);
+
+    let mut again = opened_again(&folder, cx);
+    assert_eq!(texts(&mut again), ["Too dull"]);
+    finish(&mut again);
+}
+
+#[gpui::test]
+fn a_comment_in_the_tab_starts_another_wording_from_the_keyboard(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    shelf.command("app.extensions.revisions");
+    remark(&mut shelf, "Too dull");
+    shelf.command("editor.comment.list");
+    assert!(shelf.has(REVISE));
+    shelf.command("editor.comment.revise");
+    shelf.cx.simulate_input("book");
+    assert_eq!(shelf.written(), "text of the book");
+    assert_eq!(texts(&mut shelf), ["Too dull"]);
     finish(&mut shelf);
 }

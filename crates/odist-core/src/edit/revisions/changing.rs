@@ -1,3 +1,4 @@
+use super::asked::leave_comments_on_words;
 use super::marks::{kept_marks, restore_marks};
 use super::place::{RevisedPart, RevisedPlace, place_of_selection, revised_parts};
 use super::record::{
@@ -184,6 +185,13 @@ pub fn delete_revision(
     if record.has_a_choice() {
         return Ok(builder.finish_keeping_selection());
     }
+    let place = revised_parts(document)
+        .into_iter()
+        .find(|known| known.id == part)
+        .map(|known| known.place);
+    if let Some(place) = place {
+        leave_comments_on_words(&mut builder, part, &place);
+    }
     unmark(&mut builder, part);
     Ok(builder.finish_keeping_selection())
 }
@@ -258,7 +266,7 @@ fn mark(part: Id) -> AnnotationMark {
     }
 }
 
-fn mark_place(builder: &mut Builder, part: Id, place: &RevisedPlace) {
+pub(super) fn mark_place(builder: &mut Builder, part: Id, place: &RevisedPlace) {
     match place {
         RevisedPlace::Blocks(blocks) => {
             for block in blocks {
