@@ -13,6 +13,7 @@ What is new for people who use Odist, newest version first.
 - The settings panel has more tabs. Image and Box appear while the cursor is on an image or in a box: size, alignment and description of the image, and style, colour and label of the box, which were in the Text tab before.
 - The tabs Comments and Revisions list every comment of the chapter, also the resolved ones, and every part with revisions. A click goes to the words. They are there while their extension is on, and stay open while the cursor moves. While the tab Comments is open, comments are written, answered and resolved in it, and no longer stand beside the page.
 - Versions of a chapter: "Save version…" remembers which revision every part shows, and a click on a version in the tab Revisions, or "Switch version…", shows them all again. This way one chapter can hold two endings, or a text for players and one for the game master.
+- The words of a comment are highlighted more strongly while the mouse rests on its card or on its entry in the Comments tab. This also shows which words a resolved comment is about.
 - The sample project has a chapter about the included extensions: what they are, how to turn them on, and what Review, Revisions and Vim Mode do. A short story in it has two versions to try.
 - In Vim mode, copied text lights up for a moment, so you can see what `y` took.
 - "Duplicate chapter" makes a full copy of a chapter beside it.

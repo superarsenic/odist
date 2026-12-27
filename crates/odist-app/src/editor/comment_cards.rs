@@ -198,15 +198,24 @@ impl EditorView {
 
     pub(super) fn mark_comments(&mut self, frame: &mut Frame, cx: &App) {
         let shown = self.shown_comments(cx);
-        let active = self.active_comment(&shown);
-        let mut marked: Vec<(Selection, bool)> = shown
+        let active = if self.remarks.are_in_panel {
+            self.comment_in_use()
+        } else {
+            self.active_comment(&shown)
+        };
+        let is_strong = |id: Id| Some(id) == active || Some(id) == self.remarks.pointed;
+        let is_shown = |id: Id| shown.iter().any(|comment| comment.remark.id == id);
+        let mut marked: Vec<(Selection, bool)> = self
+            .page
+            .comments()
             .iter()
+            .filter(|comment| is_shown(comment.remark.id) || is_strong(comment.remark.id))
             .map(|comment| {
                 let selection = Selection {
                     anchor: comment.start,
                     caret: comment.end,
                 };
-                (selection, active == Some(comment.remark.id))
+                (selection, is_strong(comment.remark.id))
             })
             .collect();
         marked.extend(self.pinned_selection().map(|pinned| (pinned, true)));
@@ -388,6 +397,9 @@ impl EditorView {
             is_active,
             cx,
         )
+        .on_hover(cx.listener(move |view, is_over: &bool, _, cx| {
+            view.point_at_comment(id, *is_over, cx);
+        }))
         .children(self.thread(comment, is_active, window, cx));
         if !is_active {
             card = card
@@ -648,7 +660,7 @@ mod tests {
     use super::*;
     use crate::editor::Page;
     use gpui::{Point, TestAppContext, VisualTestContext};
-    use odist_core::edit::{Author, add_comment};
+    use odist_core::edit::{Author, add_comment, resolve_comment};
     use odist_core::{Document, DocumentParts, Node, Position, Text};
     use odist_scene::Layer;
     use odist_text::Typesetter;
@@ -688,16 +700,44 @@ mod tests {
         let view = window.root(cx).unwrap();
         let mut cx = VisualTestContext::from_window(window.into(), cx);
         cx.run_until_parked();
-        let frame = cx.update(|window, cx| {
-            let bounds = Bounds::new(Point::default(), area);
-            view.update(cx, |view, cx| view.frame(bounds, window, cx))
-        });
+        let mut frame_after = |change: &dyn Fn(&mut EditorView, &mut Context<EditorView>)| {
+            cx.update(|window, cx| {
+                let bounds = Bounds::new(Point::default(), area);
+                view.update(cx, |view, cx| {
+                    change(view, cx);
+                    view.frame(bounds, window, cx)
+                })
+            })
+        };
+        let frame = frame_after(&|_, _| ());
         let marks = &frame.layer(Layer::Highlights).fills;
         assert_eq!(marks.len(), 2);
         assert!(marks[0].area.right() < marks[1].area.x);
         assert!(marks[0].color.alpha < marks[1].color.alpha);
         let letters = &frame.layer(Layer::Text).glyphs[0];
         assert!((letters.origin.x - marks[0].area.x).abs() < 1.0);
+
+        let strong = marks[1].color.alpha;
+        let first = |view: &EditorView| view.page().comments()[0].remark.id;
+        let pointed = frame_after(&|view, cx| view.point_at_comment(first(view), true, cx));
+        let marks = &pointed.layer(Layer::Highlights).fills;
+        assert!((marks[0].color.alpha - strong).abs() < f32::EPSILON);
+        let resolved = frame_after(&|view, cx| {
+            let id = first(view);
+            view.point_at_comment(id, false, cx);
+            let page = view.page();
+            let edit = resolve_comment(page.document(), page.selection(), id, true).unwrap();
+            view.page.commit(edit).unwrap();
+        });
+        assert_eq!(resolved.layer(Layer::Highlights).fills.len(), 1);
+        let pointed = frame_after(&|view, cx| view.point_at_comment(first(view), true, cx));
+        assert_eq!(pointed.layer(Layer::Highlights).fills.len(), 2);
+        let in_the_tab = frame_after(&|view, cx| {
+            view.point_at_comment(first(view), false, cx);
+            view.show_comments_in_panel(true, cx);
+            view.page.select(Selection::at(at(1)));
+        });
+        assert_eq!(in_the_tab.layer(Layer::Highlights).fills.len(), 2);
     }
 
     #[test]

@@ -376,15 +376,15 @@ impl Overview {
             .children(summary)
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(cx.listener(move |list, _, window, cx| list.go_to(index, window, cx)))
-            .when(self.listed == Listed::Revisions, |shown| {
-                shown.on_hover(cx.listener(move |list, is_over: &bool, _, cx| {
-                    if let Some(view) = &list.view {
-                        view.update(cx, |view, cx| {
-                            view.point_at_revised_part(id, *is_over, cx);
-                        });
-                    }
-                }))
-            });
+            .on_hover(cx.listener(move |list, is_over: &bool, _, cx| {
+                if let Some(view) = &list.view {
+                    let listed = list.listed;
+                    view.update(cx, |view, cx| match listed {
+                        Listed::Comments => view.point_at_comment(id, *is_over, cx),
+                        Listed::Revisions => view.point_at_revised_part(id, *is_over, cx),
+                    });
+                }
+            }));
         let thread = thread.map(|thread| {
             let below_words = div().px(px(PADDING_OF_ROW)).pb(px(PADDING_OF_ROW));
             below_words.child(thread)

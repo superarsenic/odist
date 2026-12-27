@@ -184,6 +184,7 @@ pub(super) struct Remarks {
     pub(super) written: Option<Written>,
     pub(super) chosen: Option<Id>,
     pub(super) closed: Option<Id>,
+    pub(super) pointed: Option<Id>,
     pub(super) are_in_panel: bool,
     pub(super) buttons: std::collections::HashMap<(Id, &'static str), gpui::FocusHandle>,
 }
@@ -461,6 +462,16 @@ impl EditorView {
             let edit = edit::resolve_comment(page.document(), page.selection(), id, is_resolved)?;
             page.commit(edit)
         });
+    }
+
+    pub fn point_at_comment(&mut self, id: Id, is_over: bool, cx: &mut Context<Self>) {
+        let pointed = &mut self.remarks.pointed;
+        if is_over {
+            *pointed = Some(id);
+        } else if *pointed == Some(id) {
+            *pointed = None;
+        }
+        cx.notify();
     }
 
     pub(super) fn delete_remark(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {

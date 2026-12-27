@@ -390,6 +390,7 @@ impl EditorView {
         self.drop_image(cx);
         self.point_at(None, cx);
         self.revised.forget_pointed();
+        self.remarks.pointed = None;
         if let Err(refusal) = change(&mut self.page) {
             if let Refusal::Damaged(error) = &refusal {
                 eprintln!("The text could not be changed: {error}");
