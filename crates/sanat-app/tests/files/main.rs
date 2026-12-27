@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used)]
 
 mod about;
+mod accessibility;
 mod boxes;
 mod carried_pictures;
 mod character_styles;

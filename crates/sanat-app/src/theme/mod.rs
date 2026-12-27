@@ -12,7 +12,8 @@ pub const FONT_SIZE: Pixels = px(13.0);
 const WIDGET_TEXT_SHARE: f32 = 0.875;
 pub const SMALL_FONT_SIZE: Pixels = px(12.0);
 pub const FIELD_HEIGHT: Pixels = px(28.0);
-pub const FAILED: u32 = 0x00e5_534b;
+const FAILED_ON_LIGHT: u32 = 0x00a5_1d17;
+const FAILED_ON_DARK: u32 = 0x00ff_9a92;
 pub const SAVED: u32 = 0x003f_b950;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,6 +59,7 @@ pub struct Theme {
     pub accent_soft: Hsla,
     pub selection: Hsla,
     pub desk: Hsla,
+    pub failed: Hsla,
     pages: PageColors,
     pageless: PageColors,
 }
@@ -132,6 +134,11 @@ impl Theme {
             accent_soft: accent.opacity(if is_dark { 0.16 } else { 0.12 }),
             selection: selection(accent, is_dark),
             desk: color(shades.desk),
+            failed: color(if is_dark {
+                FAILED_ON_DARK
+            } else {
+                FAILED_ON_LIGHT
+            }),
             pages,
             pageless,
         }
@@ -276,6 +283,7 @@ mod tests {
                     }
                 }
                 for surface in [theme.surface, theme.popup] {
+                    assert!(contrast(theme.failed, surface) >= FOR_TEXT);
                     let selected = surface.blend(theme.accent_soft);
                     assert!(contrast(theme.detail(true), selected) >= FOR_TEXT);
                     assert!(contrast(theme.accent, selected) >= FOR_ICONS);

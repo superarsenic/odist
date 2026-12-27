@@ -5,7 +5,7 @@ use super::word_count::CountText;
 use crate::editor::{CaretPage, Zoom};
 use crate::files::{Chapter, SaveState};
 use crate::keys::Keys;
-use crate::theme::{FAILED, RADIUS, SAVED, SMALL_FONT_SIZE, Theme};
+use crate::theme::{RADIUS, SAVED, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
@@ -106,7 +106,7 @@ fn state_dot(state: &SaveState, cx: &App) -> impl IntoElement + use<> {
         SaveState::Saved => ("dot-saved", rgb(SAVED).into()),
         SaveState::Saving => ("dot-saving", Theme::of(cx).muted),
         SaveState::OnThisComputerOnly | SaveState::Gone | SaveState::NotSaved(_) => {
-            ("dot-failed", rgb(FAILED).into())
+            ("dot-failed", Theme::of(cx).failed)
         }
     };
     div()

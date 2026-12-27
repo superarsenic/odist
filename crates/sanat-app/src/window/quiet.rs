@@ -2,10 +2,10 @@ use super::main_window::MainWindow;
 use super::status::state_text;
 use crate::files::SaveState;
 use crate::keys::Keys;
-use crate::theme::{FAILED, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, Context, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
-    StatefulInteractiveElement, Styled, Task, Window, div, px, rgb,
+    StatefulInteractiveElement, Styled, Task, Window, div, px,
 };
 use std::time::Duration;
 
@@ -144,7 +144,7 @@ impl MainWindow {
             .rounded(RADIUS)
             .border_1()
             .border_color(if has_failed {
-                rgb(FAILED).into()
+                theme.failed
             } else {
                 theme.border
             })

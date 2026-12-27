@@ -6,11 +6,11 @@ use super::toolbar::{frame, icon};
 use crate::commands::bindings_in;
 use crate::editor::Covered;
 use crate::keys::{CommandHost, Keys};
-use crate::theme::{FAILED, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, FocusHandle, Hsla, InteractiveElement,
-    IntoElement, ParentElement, Result, Role, StatefulInteractiveElement, Styled, Subscription,
-    Toggled, Window, div, prelude::FluentBuilder, px, rgb,
+    AnyElement, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
+    ParentElement, Result, Role, StatefulInteractiveElement, Styled, Subscription, Toggled, Window,
+    div, prelude::FluentBuilder, px,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use sanat_commands::{Command, LocalCommand, Place};
@@ -151,7 +151,7 @@ impl MainWindow {
         let theme = Theme::of(cx);
         let Covered { left, right } = view.read(cx).covered();
         let room = width - left - right - 2.0 * MARGIN;
-        let failed: Hsla = rgb(FAILED).into();
+        let failed = theme.failed;
         let status = self.search_status(cx);
         let status_color = if self.search.has_failed() {
             failed
