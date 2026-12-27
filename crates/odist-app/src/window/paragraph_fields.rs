@@ -1,7 +1,7 @@
 use super::fields::NumberKind;
 use super::toolbar::icon;
-use crate::theme::px;
 use crate::theme::{Theme, field_height};
+use crate::theme::{px, row_height, space};
 use gpui::{
     AnyElement, App, Div, FocusHandle, FontWeight, Hsla, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
@@ -291,8 +291,8 @@ pub fn switch_button(id: String, hint: String, is_on: bool, cx: &App) -> Statefu
         .aria_label(hint.clone())
         .aria_toggled(Toggled::from(is_on))
         .tab_index(0)
-        .min_w(px(LETTER_BUTTON))
-        .h(px(LETTER_BUTTON))
+        .min_w(px(row_height(LETTER_BUTTON)))
+        .h(px(row_height(LETTER_BUTTON)))
         .px(px(4.0))
         .flex()
         .flex_none()
@@ -334,7 +334,7 @@ pub fn color_field(
         .px(px(9.0))
         .flex()
         .items_center()
-        .gap(px(8.0))
+        .gap(space(8.0))
         .rounded(theme.radius)
         .border_1()
         .border_color(theme.border)

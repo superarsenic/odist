@@ -1,8 +1,13 @@
 use gpui::Pixels;
 use std::cell::Cell;
 
+const COMPACT_ROW: f32 = 0.82;
+const COMPACT_SPACE: f32 = 0.7;
+const LOWEST_ROW: f32 = 24.0;
+
 thread_local! {
     static SCALE: Cell<f32> = const { Cell::new(1.0) };
+    static IS_COMPACT: Cell<bool> = const { Cell::new(false) };
 }
 
 pub fn scale() -> f32 {
@@ -11,6 +16,26 @@ pub fn scale() -> f32 {
 
 pub fn set_scale(scale: f32) -> bool {
     SCALE.replace(scale) != scale
+}
+
+pub fn set_compact(is_compact: bool) -> bool {
+    IS_COMPACT.replace(is_compact) != is_compact
+}
+
+pub fn row_height(height: f32) -> f32 {
+    if IS_COMPACT.get() {
+        (height * COMPACT_ROW).round().max(LOWEST_ROW.min(height))
+    } else {
+        height
+    }
+}
+
+pub fn space(length: f32) -> Pixels {
+    px(if IS_COMPACT.get() {
+        (length * COMPACT_SPACE).round()
+    } else {
+        length
+    })
 }
 
 pub fn px(length: f32) -> Pixels {
@@ -41,6 +66,19 @@ mod tests {
         assert_eq!(px(10.0), gpui::px(15.0));
         assert_eq!(in_units(px(10.0)), 10.0);
         set_scale(1.0);
+    }
+
+    #[test]
+    fn compact_rows_stay_high_enough_to_be_clicked() {
+        assert_eq!((row_height(34.0), space(10.0)), (34.0, px(10.0)));
+        assert!(set_compact(true));
+        for height in 20..=60u8 {
+            let height = f32::from(height);
+            assert!(row_height(height) <= height);
+            assert!(row_height(height) >= height.min(LOWEST_ROW));
+        }
+        assert!(row_height(34.0) < 34.0 && space(10.0) < px(10.0));
+        set_compact(false);
     }
 
     #[test]

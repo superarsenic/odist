@@ -6,6 +6,7 @@ What is new for people who use Odist, newest version first.
 
 **New**
 - The size of the interface is Small, Normal, Large, Very large or Largest, which is twice the normal size. Menus, toolbar, panels, windows and comments grow together, and pages keep their own zoom. A window that is too small for the chosen size shows a smaller one until it has room. It is at the top of Preferences under Appearance, and under View.
+- The interface can be compact: rows, fields, bars and the gaps between them are lower, and the text keeps its size. It is in Preferences under Appearance, and under View.
 - Preferences, Appearance: the interface style is Standard, Blocky with square corners and stronger lines, or Round.
 - The accent colour comes from the colour scheme or is one of eight others: blue, teal, green, yellow, orange, red, pink and purple. You can also mix your own. Odist makes it lighter or darker where it would be hard to read.
 - Every list of colours has a colour picker, a field for the colour code and "Your colours". Save a colour there to have it for texts, highlights, tables, borders, boxes, styles and the accent, in every project. Press Delete on a saved colour, or "Remove", to take it out.
@@ -23,6 +24,7 @@ What is new for people who use Odist, newest version first.
 
 **Fixed**
 - A problem that comes up while Preferences are open is told at once, not only after they are closed.
+- The export window always shows how many pages the chapter has. The number could be missing until the mouse moved.
 - The lists of fonts, sizes, styles and colours open by command in distraction-free mode, where nothing appeared before.
 - Fields with numbers are as high as lists, and the tabs of the styles window have room around their words.
 

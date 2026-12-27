@@ -324,3 +324,32 @@ fn a_small_window_limits_the_size_until_it_has_room(cx: &mut TestAppContext) {
     run(&mut shelf, "Interface size: Normal");
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn a_compact_interface_has_lower_rows_and_the_same_uses(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    let names = ["tool-text-colors", TOOLBAR];
+    let before = names.map(|name| height_of(&mut shelf, name));
+    run(&mut shelf, "Compact interface");
+    let compact = names.map(|name| height_of(&mut shelf, name));
+    for (now, before) in compact.into_iter().zip(before) {
+        assert!((24.0..before).contains(&now), "{now} of {before}");
+    }
+    shelf.select(0, 2);
+    shelf.point_and_click("tool-text-colors");
+    shelf.point_and_click("swatch-Red");
+    let red = ColorChoice::from_text("red").unwrap();
+    assert_eq!(shelf.formatting().color, Shared::Every(red));
+    shelf.strike("ctrl-s");
+    finish(&mut shelf);
+    let mut again = Shelf::in_main_window(&folder, cx);
+    again.open_book(&folder);
+    again.cx.simulate_resize(size(px(1300.0), px(900.0)));
+    assert_eq!(names.map(|name| height_of(&mut again, name)), compact);
+    again.strike(OPEN);
+    again.point_and_click("preference-Compact");
+    again.point_and_click("Done");
+    assert_eq!(names.map(|name| height_of(&mut again, name)), before);
+    finish(&mut again);
+}

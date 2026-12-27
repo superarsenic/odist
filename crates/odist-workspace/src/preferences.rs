@@ -87,6 +87,7 @@ pub fn smaller_zoom(zoom: f64) -> f64 {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Switch {
+    Compact,
     MenuBar,
     Toolbar,
     StatusBar,
@@ -131,7 +132,8 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
+        Self::Compact,
         Self::MenuBar,
         Self::Toolbar,
         Self::StatusBar,
@@ -164,6 +166,7 @@ impl Switch {
 
     const fn description(self) -> Description {
         match self {
+            Self::Compact => described("interface/compact", false, Some("view.compact.toggle")),
             Self::MenuBar => described(
                 "interface/menuBarVisible",
                 true,

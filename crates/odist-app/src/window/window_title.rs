@@ -1,6 +1,6 @@
 use super::toolbar::icon;
 use crate::theme::Theme;
-use crate::theme::px;
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, InteractiveElement, IntoElement, ParentElement,
     Pixels, SharedString, Styled, Window, canvas, div, point, size,
@@ -76,7 +76,7 @@ fn beside_the_menus(title: SharedString, width: Pixels, theme: &Theme) -> AnyEle
         .min_w_0()
         .flex()
         .items_center()
-        .gap(px(6.0))
+        .gap(space(6.0))
         .child(div().flex_none().child(icon("file", ICON, theme.muted)))
         .child(div().min_w_0().truncate().child(title));
     div()

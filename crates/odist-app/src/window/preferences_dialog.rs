@@ -13,11 +13,11 @@ use crate::editor::Writer;
 use crate::files::Project;
 use crate::keys::Keys;
 use crate::platform::backdrops;
-use crate::theme::in_units;
 use crate::theme::px;
 use crate::theme::{
     ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT, PALETTES, Palette, Theme, small_font_size,
 };
+use crate::theme::{in_units, row_height, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
@@ -132,7 +132,7 @@ impl Topic {
     const fn groups(self) -> &'static [Group] {
         match self {
             Self::Appearance => &[
-                ("SIZE", &[]),
+                ("SIZE", &[Switch::Compact]),
                 ("COLOURS", &[Switch::WhitePages]),
                 (
                     "WINDOW",
@@ -171,6 +171,7 @@ type Group = (&'static str, &'static [Switch]);
 const fn label(switch: Switch) -> &'static str {
     match switch {
         Switch::MenuBar => "Menu bar",
+        Switch::Compact => "Compact",
         Switch::Toolbar => "Toolbar",
         Switch::StatusBar => "Status bar",
         Switch::WhitePages => "Dark pages",
@@ -345,7 +346,7 @@ impl PreferencesDialog {
                 .aria_selected(is_shown)
                 .when(is_shown, StatefulInteractiveElement::aria_active_descendant)
                 .flex_none()
-                .h(px(ROW))
+                .h(px(row_height(ROW)))
                 .px(px(10.0))
                 .flex()
                 .items_center()
@@ -388,10 +389,11 @@ impl PreferencesDialog {
             .aria_label(name)
             .aria_toggled(Toggled::from(is_on))
             .track_focus(&focus.clone().tab_stop(is_enabled))
-            .p(px(8.0))
+            .min_h(px(row_height(ROW)))
+            .px(px(8.0))
             .flex()
             .items_center()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .rounded(theme.radius)
             .border_1()
             .border_color(theme.border.opacity(0.0))
@@ -432,7 +434,7 @@ impl PreferencesDialog {
             .py(px(4.0))
             .flex()
             .items_center()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .child(div().flex_none().w(px(LABEL_WIDTH)).child(name))
             .child(content)
     }
@@ -480,7 +482,7 @@ impl PreferencesDialog {
                 .debug_selector(|| "schemes".into())
                 .occlude()
                 .w(px(SCHEMES_WIDTH))
-                .p(px(10.0))
+                .p(space(10.0))
                 .rounded(theme.popup_radius)
                 .border_1()
                 .border_color(theme.border)
@@ -510,7 +512,7 @@ impl PreferencesDialog {
             .pr(px(10.0))
             .flex()
             .items_center()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .rounded(theme.radius)
             .border_1()
             .border_color(theme.border)
@@ -693,10 +695,10 @@ impl PreferencesDialog {
             .on_click(cx.listener(|_, _, _, cx| cx.emit(PreferencesEvent::SwitchQuiet)))
             .a11y_disabled(false);
         div()
-            .p(px(8.0))
+            .p(space(8.0))
             .flex()
             .items_center()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .child(start)
             .child(
                 div()
@@ -768,10 +770,10 @@ impl PreferencesDialog {
             .flex_none()
             .w(px(LIST_WIDTH))
             .h_full()
-            .p(px(14.0))
+            .p(space(14.0))
             .flex()
             .flex_col()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .border_r_1()
             .border_color(Theme::of(cx).border)
             .child(heading("Preferences"))
@@ -807,10 +809,10 @@ impl PreferencesDialog {
             .flex_1()
             .min_w_0()
             .h_full()
-            .p(px(14.0))
+            .p(space(14.0))
             .flex()
             .flex_col()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .child(
                 div()
                     .flex_none()
@@ -829,7 +831,7 @@ impl PreferencesDialog {
                 div()
                     .flex_none()
                     .flex()
-                    .gap(px(6.0))
+                    .gap(space(6.0))
                     .children(files)
                     .child(div().flex_1())
                     .child(done),

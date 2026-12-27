@@ -1,7 +1,7 @@
 use super::dialogs::{error_text, field};
 use super::palette_entries::{Choice, Entry, Offered};
-use crate::theme::px;
 use crate::theme::{Theme, font_size, small_font_size};
+use crate::theme::{px, row_height, space};
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     HighlightStyle, InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role,
@@ -177,13 +177,13 @@ impl Palette {
                 is_selected,
                 StatefulInteractiveElement::aria_active_descendant,
             )
-            .h(px(ROW_HEIGHT))
+            .h(px(row_height(ROW_HEIGHT)))
             .w_full()
             .pl(px(10.0 + INDENT * f32::from(entry.indent)))
             .pr(px(10.0))
             .flex()
             .items_center()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .rounded(theme.radius)
             .map(|row| {
                 if is_selected {
@@ -227,7 +227,7 @@ impl Palette {
             .id("palette-results")
             .role(Role::ListBox)
             .aria_label("Results")
-            .h(px(ROW_HEIGHT * shown_rows(count)))
+            .h(px(row_height(ROW_HEIGHT) * shown_rows(count)))
             .child(
                 uniform_list("palette-list", count, rows)
                     .track_scroll(&self.scroll)
@@ -252,7 +252,7 @@ impl Render for Palette {
         let input = Input::new(&self.query).aria_label("Search");
         let nothing = self.entries.is_empty().then(|| {
             div()
-                .p(px(8.0))
+                .p(space(8.0))
                 .text_color(theme.muted)
                 .child(self.offered.nothing_found(&self.query.read(cx).value()))
         });

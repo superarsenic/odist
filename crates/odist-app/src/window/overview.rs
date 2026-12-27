@@ -2,8 +2,8 @@ use super::fields::section;
 use super::panel_actions::{Action, CommandAsked, action, action_button, in_two_columns};
 use super::versions::VersionList;
 use crate::editor::{EditorView, Wanted, Writer, time_of};
-use crate::theme::px;
 use crate::theme::{Theme, font_size, small_font_size};
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, FontWeight,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Point, Render, Role,
@@ -333,7 +333,7 @@ impl Overview {
         let head = div()
             .flex()
             .justify_between()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .child(
                 div()
                     .min_w_0()
@@ -456,7 +456,7 @@ impl Render for Overview {
             .on_key_down(cx.listener(Self::step))
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .children(rows);
         let muted = Theme::of(cx).muted;
         let new_comment = self.new_comment(window, cx);
@@ -466,7 +466,7 @@ impl Render for Overview {
         div()
             .flex()
             .flex_col()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .text_size(font_size())
             .child(self.actions(cx))
             .children(new_comment)

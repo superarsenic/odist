@@ -3,7 +3,7 @@ use super::fields::{
     show_choice,
 };
 use crate::files::Project;
-use crate::theme::px;
+use crate::theme::space;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
     Render, Styled, Subscription, Window, div,
@@ -351,7 +351,7 @@ impl Render for PageForm {
                 ),
             ]);
         }
-        div().flex().flex_col().gap(px(6.0)).children(rows)
+        div().flex().flex_col().gap(space(6.0)).children(rows)
     }
 }
 

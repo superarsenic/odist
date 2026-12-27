@@ -231,6 +231,7 @@ pub const MENUS: &[Menu] = &[
                     switch("view.interfaceSize.largest").named("Largest"),
                 ],
             ),
+            switch("view.compact.toggle"),
             submenu(
                 "Interface style",
                 &[

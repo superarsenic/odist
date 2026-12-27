@@ -6,7 +6,9 @@ mod size;
 
 use gpui::{App, Global, Hsla, Pixels, WindowAppearance, rgb, transparent_black};
 use gpui_component::theme::{Theme as WidgetTheme, ThemeMode};
-pub use size::{fitting, in_units, on_screen, px, scale, set_scale};
+pub use size::{
+    fitting, in_units, on_screen, px, row_height, scale, set_compact, set_scale, space,
+};
 
 use crate::platform::backdrops;
 pub use accents::{ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT};
@@ -24,7 +26,7 @@ pub fn small_font_size() -> Pixels {
 }
 
 pub fn field_height() -> Pixels {
-    px(28.0)
+    px(row_height(28.0))
 }
 
 const FAILED_ON_LIGHT: u32 = 0x00a5_1d17;

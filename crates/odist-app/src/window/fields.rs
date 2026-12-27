@@ -1,6 +1,6 @@
 use super::dialogs::field;
-use crate::theme::px;
 use crate::theme::{Theme, field_height, font_size, small_font_size};
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, MouseButton, ParentElement, Render, Role,
@@ -390,7 +390,7 @@ pub fn labelled_in(
         .w_full()
         .flex()
         .items_center()
-        .gap(px(12.0))
+        .gap(space(12.0))
         .child(
             div()
                 .flex_none()
@@ -405,7 +405,7 @@ pub fn labelled_in(
 
 pub fn section(title: impl Into<SharedString>, cx: &App) -> AnyElement {
     div()
-        .pt(px(10.0))
+        .pt(space(10.0))
         .text_size(small_font_size())
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(Theme::of(cx).muted)

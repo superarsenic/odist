@@ -12,7 +12,7 @@ use super::toolbar::{BELOW_A_TOOL, frame, icon};
 use crate::editor::{Covered, Page};
 use crate::keys::CommandHost;
 use crate::theme::Theme;
-use crate::theme::{on_screen, px};
+use crate::theme::{on_screen, px, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, FontWeight, InteractiveElement,
     IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement, Role, ScrollHandle,
@@ -562,7 +562,7 @@ impl MainWindow {
             .flex_none()
             .w(px(RAIL))
             .h_full()
-            .pt(px(10.0))
+            .pt(space(10.0))
             .flex()
             .flex_col()
             .items_center()
@@ -641,10 +641,10 @@ impl MainWindow {
             .min_w_0()
             .h_full()
             .pl(px(14.0))
-            .py(px(10.0))
+            .py(space(10.0))
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .child(heading)
             .child(form);
         let shown = div()

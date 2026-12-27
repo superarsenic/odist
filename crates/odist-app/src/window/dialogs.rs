@@ -1,7 +1,7 @@
 use super::button::button;
 use crate::files::{Problem, Remedy, name_of};
-use crate::theme::px;
 use crate::theme::{Theme, field_height, font_size};
+use crate::theme::{px, space};
 use gpui::{
     App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role, SharedString,
@@ -90,7 +90,7 @@ impl Render for ProblemDialog {
                     .flex()
                     .flex_wrap()
                     .justify_end()
-                    .gap(px(8.0))
+                    .gap(space(8.0))
                     .children(buttons),
             )
             .focus_trap("problem", &self.container)
@@ -167,7 +167,7 @@ impl Render for NameDialog {
                 div()
                     .flex()
                     .justify_end()
-                    .gap(px(8.0))
+                    .gap(space(8.0))
                     .child(cancel)
                     .child(rename),
             )
@@ -220,10 +220,10 @@ pub fn shaded(dialog: impl IntoElement) -> impl IntoElement {
 
 pub fn frame(width: f32, cx: &App) -> Stateful<Div> {
     styled_frame(width, cx)
-        .p(px(18.0))
+        .p(space(18.0))
         .flex()
         .flex_col()
-        .gap(px(12.0))
+        .gap(space(12.0))
 }
 
 pub fn styled_frame(width: f32, cx: &App) -> Stateful<Div> {

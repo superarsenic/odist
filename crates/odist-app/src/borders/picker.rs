@@ -4,8 +4,8 @@ use super::{
     action_of,
 };
 use crate::commands::{Run, bindings_in};
-use crate::theme::px;
 use crate::theme::{Theme, field_height, font_size};
+use crate::theme::{px, space};
 use crate::window::{ColorChooser, ColorEvent, below, button};
 use gpui::{
     AnyElement, App, AppContext, Bounds, ClickEvent, Context, Entity, FocusHandle, Focusable,
@@ -464,7 +464,7 @@ impl BorderPicker {
             }))
             .flex()
             .flex_wrap()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .children(buttons)
     }
 
@@ -627,9 +627,9 @@ impl Render for BorderPicker {
         let colors = div()
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .child(self.color_row(window, cx))
-            .child(div().flex().gap(px(6.0)).child(code).child(more));
+            .child(div().flex().gap(space(6.0)).child(code).child(more));
         div()
             .id("border-picker")
             .role(Role::Group)
@@ -637,7 +637,7 @@ impl Render for BorderPicker {
             .on_action(cx.listener(Self::run))
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .text_size(font_size())
             .text_color(theme.text)
             .when(!self.is_enabled, |picker| picker.opacity(DISABLED_OPACITY))
@@ -709,7 +709,7 @@ fn field(label: &'static str, content: impl IntoElement, theme: &Theme) -> gpui:
     div()
         .flex()
         .items_center()
-        .gap(px(12.0))
+        .gap(space(12.0))
         .child(name)
         .child(div().flex_1().min_w_0().child(content))
 }

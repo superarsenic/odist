@@ -2,8 +2,8 @@ use super::button::button;
 use super::fields::DISABLED_OPACITY;
 use crate::files::Project;
 use crate::keys::{KeyFile, Keys};
-use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
+use crate::theme::{px, space};
 use gpui::{
     AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, KeystrokeEvent,
     ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window, div,
@@ -202,7 +202,7 @@ impl Render for ShortcutField {
             .flex_none()
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .child("Shortcut")
             .child(recorder)
             .children(remover)

@@ -12,9 +12,9 @@ use super::style_form::{StyleForm, StylePlace};
 use super::style_key::{StyleKey, StyleTab};
 use crate::editor::{EditorView, Sample, StylePreview, StyledWords};
 use crate::files::Project;
-use crate::theme::in_units;
 use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
+use crate::theme::{in_units, row_height, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
@@ -534,12 +534,12 @@ impl StylesDialog {
                     StatefulInteractiveElement::aria_active_descendant,
                 )
                 .flex_none()
-                .min_h(px(ROW))
+                .min_h(px(row_height(ROW)))
                 .px(px(9.0))
                 .flex()
                 .items_center()
                 .justify_between()
-                .gap(px(6.0))
+                .gap(space(6.0))
                 .rounded(theme.radius)
                 .border_1()
                 .border_color(if is_current && is_focused {
@@ -646,10 +646,10 @@ impl StylesDialog {
             .flex_none()
             .w(px(LIST_WIDTH))
             .h_full()
-            .p(px(14.0))
+            .p(space(14.0))
             .flex()
             .flex_col()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .border_r_1()
             .border_color(Theme::of(cx).border)
             .child(heading("Styles"))
@@ -704,7 +704,7 @@ impl StylesDialog {
                 .flex_none()
                 .flex()
                 .items_center()
-                .gap(px(8.0))
+                .gap(space(8.0))
                 .child(div().text_color(Theme::of(cx).muted).child("Based on"))
                 .child(div().w(px(BASE_WIDTH)).child(choice_field(
                     &bases.select,
@@ -718,7 +718,7 @@ impl StylesDialog {
             .flex_none()
             .flex()
             .items_center()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .child(title)
             .children(base)
             .child(self.button(Act::Revert, "Revert to default", hint.into(), cx))
@@ -758,7 +758,7 @@ impl StylesDialog {
         let bottom = div()
             .flex_none()
             .flex()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .child(self.button(Act::RevertAll, "Revert all styles", all.into(), cx))
             .child(self.button(Act::Undo, "Undo changes", undo.into(), cx))
             .child(div().flex_1())
@@ -772,10 +772,10 @@ impl StylesDialog {
             .flex_1()
             .min_w_0()
             .h_full()
-            .p(px(14.0))
+            .p(space(14.0))
             .flex()
             .flex_col()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .child(self.title_row(window, cx))
             .child(self.shortcut.clone())
             .child(preview)
@@ -818,7 +818,7 @@ fn box_in_its_look(look: &BoxLook, has_pages: bool, name: SharedString, cx: &App
         .min_w_0()
         .flex()
         .items_center()
-        .gap(px(8.0))
+        .gap(space(8.0))
         .child(swatch)
         .child(title)
         .into_any_element()

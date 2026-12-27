@@ -4,9 +4,9 @@ use super::fields::{DISABLED_OPACITY, section};
 use crate::editor::PagePreview;
 use crate::files::{ExportEnd, Problem, Project, ProjectEvent};
 use crate::platform::{Chosen, dialogs};
-use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
 use crate::theme::{in_units, on_screen};
+use crate::theme::{px, row_height, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, Role,
@@ -531,11 +531,11 @@ impl ExportDialog {
             .id(SharedString::from(name.clone()))
             .debug_selector(move || name)
             .flex_none()
-            .h(px(ROW))
+            .h(px(row_height(ROW)))
             .px(px(8.0))
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .rounded(theme.radius)
             .border_1()
             .border_color(if is_shown && is_focused {
@@ -688,10 +688,10 @@ impl ExportDialog {
             .flex_none()
             .w(px(LIST_WIDTH))
             .h_full()
-            .p(px(14.0))
+            .p(space(14.0))
             .flex()
             .flex_col()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .border_r_1()
             .border_color(Theme::of(cx).border)
             .child(heading("Export"))
@@ -716,7 +716,7 @@ impl ExportDialog {
             div()
                 .debug_selector(|| "export-preview-problem".into())
                 .size_full()
-                .p(px(30.0))
+                .p(space(30.0))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -730,7 +730,7 @@ impl ExportDialog {
             let selector = format!("export-text-{}", self.text);
             div()
                 .size_full()
-                .p(px(14.0))
+                .p(space(14.0))
                 .font_family(BUNDLED_FIXED_WIDTH)
                 .child(
                     div()
@@ -784,7 +784,7 @@ impl ExportDialog {
             .p(px(4.0))
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .rounded(theme.radius)
             .border_1()
             .border_color(theme.border.opacity(0.0))
@@ -844,7 +844,7 @@ impl ExportDialog {
     }
 
     fn bottom(&self, cx: &mut Context<Self>) -> AnyElement {
-        let line = div().flex_none().flex().items_center().gap(px(8.0));
+        let line = div().flex_none().flex().items_center().gap(space(8.0));
         if let Some(replacing) = &self.replacing {
             let keep = button("keep", "Don’t replace", &self.keep, cx)
                 .on_click(cx.listener(|dialog, _, window, cx| dialog.keep_files(window, cx)))
@@ -914,16 +914,16 @@ impl ExportDialog {
             .flex_1()
             .min_w_0()
             .h_full()
-            .p(px(14.0))
+            .p(space(14.0))
             .flex()
             .flex_col()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .child(
                 div()
                     .flex_none()
                     .flex()
                     .items_center()
-                    .gap(px(10.0))
+                    .gap(space(10.0))
                     .child(
                         div()
                             .debug_selector(move || selector)

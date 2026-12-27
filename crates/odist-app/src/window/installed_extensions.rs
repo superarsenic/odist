@@ -3,8 +3,8 @@ use super::dialogs::error_text;
 use super::fields::{DISABLED_OPACITY, section};
 use crate::files::{Project, name_of};
 use crate::platform::dialogs;
-use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div,
@@ -137,10 +137,10 @@ impl InstalledList {
             .track_focus(&row.switch.clone().tab_stop(is_usable))
             .flex_1()
             .min_w_0()
-            .p(px(8.0))
+            .p(space(8.0))
             .flex()
             .items_center()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .rounded(theme.radius)
             .border_1()
             .border_color(theme.border.opacity(0.0))
@@ -173,7 +173,7 @@ impl InstalledList {
         div()
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .child(switch)
             .child(remove)
             .into_any_element()
@@ -196,7 +196,7 @@ impl Render for InstalledList {
                 page.child(section("INSTALLED", cx))
             })
             .children(rows)
-            .child(div().p(px(8.0)).flex().child(install))
+            .child(div().p(space(8.0)).flex().child(install))
             .children(self.refused.iter().cloned().map(|text| {
                 div()
                     .debug_selector(|| "extension-refused".into())

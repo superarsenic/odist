@@ -3,7 +3,7 @@ use super::comments::{Wanted, Writer, Written};
 use super::page::now;
 use super::view::EditorView;
 use crate::theme::{Theme, small_font_size};
-use crate::theme::{on_screen, px};
+use crate::theme::{on_screen, px, space};
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, Context, FontWeight, Hsla, InteractiveElement,
     IntoElement, KeyBinding, ParentElement, Pixels, Role, SharedString, Stateful,
@@ -363,10 +363,10 @@ impl EditorView {
             .on_scroll(cx.listener(Self::scroll))
             .occlude()
             .w(px(WIDTH))
-            .p(px(10.0))
+            .p(space(10.0))
             .flex()
             .flex_col()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .rounded(theme.radius)
             .border_1()
             .border_color(if is_active {
@@ -451,7 +451,7 @@ impl EditorView {
             }))
             .flex()
             .flex_col()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .text_size(small_font_size())
     }
 
@@ -498,7 +498,7 @@ impl EditorView {
                     view.revise_comment(id, window, cx);
                 }))
             });
-            let buttons = div().flex().flex_wrap().gap(px(6.0));
+            let buttons = div().flex().flex_wrap().gap(space(6.0));
             let buttons = buttons.child(answer).child(resolve).children(revise);
             parts.push(buttons.into_any_element());
         }
@@ -548,9 +548,9 @@ impl EditorView {
         let field = div()
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .child(input)
-            .child(div().flex().gap(px(6.0)).child(keep).child(cancel));
+            .child(div().flex().gap(space(6.0)).child(keep).child(cancel));
         Some(field.into_any_element())
     }
 
@@ -569,7 +569,7 @@ impl EditorView {
         let head = div()
             .flex()
             .justify_between()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .child(
                 div()
                     .min_w_0()

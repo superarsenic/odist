@@ -2,7 +2,7 @@ use super::button::button;
 use super::dialogs::{Dismiss, frame};
 use super::main_window::{MainWindow, NAME, Question};
 use crate::theme::Theme;
-use crate::theme::px;
+use crate::theme::{px, space};
 use crate::updates::{RELEASES_PAGE, Updates, VERSION, in_plain_words, updates};
 use gpui::accesskit::Live;
 use gpui::{
@@ -198,7 +198,7 @@ impl UpdateNotice {
             .aria_label(told.clone())
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .child(bar)
             .child(div().text_color(theme.muted).child(told));
         Some(shown)
@@ -253,7 +253,7 @@ impl Render for UpdateNotice {
             .flex_1()
             .min_w(px(120.0))
             .child(text.clone());
-        let buttons = div().flex().gap(px(8.0)).children(self.buttons(cx));
+        let buttons = div().flex().gap(space(8.0)).children(self.buttons(cx));
         frame(WIDTH, cx)
             .p(px(AROUND))
             .occlude()
@@ -269,7 +269,7 @@ impl Render for UpdateNotice {
                     .flex_wrap()
                     .items_center()
                     .justify_end()
-                    .gap(px(8.0))
+                    .gap(space(8.0))
                     .child(told)
                     .child(buttons),
             )

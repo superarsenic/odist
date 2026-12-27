@@ -1,7 +1,7 @@
 use super::main_window::MainWindow;
 use crate::keys::{CommandHost, Keys};
 use crate::theme::Theme;
-use crate::theme::px;
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, App, Context, DismissEvent, Entity, Focusable, InteractiveElement, IntoElement,
     KeyDownEvent, MouseButton, ParentElement, Pixels, Point, Role, StatefulInteractiveElement,
@@ -371,7 +371,7 @@ fn item(offer: Offer, main: WeakEntity<MainWindow>) -> PopupMenuItem {
             .flex_1()
             .flex()
             .justify_between()
-            .gap(px(24.0))
+            .gap(space(24.0))
             .child(label)
             .child(
                 div()

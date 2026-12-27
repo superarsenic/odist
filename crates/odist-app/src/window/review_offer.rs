@@ -2,7 +2,7 @@ use super::button::button;
 use super::commands::WindowCommand;
 use super::dialogs::{Dismiss, frame};
 use super::main_window::MainWindow;
-use crate::theme::px;
+use crate::theme::{px, space};
 use gpui::accesskit::Live;
 use gpui::{
     App, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Role,
@@ -82,9 +82,9 @@ impl MainWindow {
                     .flex_wrap()
                     .items_center()
                     .justify_end()
-                    .gap(px(8.0))
+                    .gap(space(8.0))
                     .child(div().flex_1().min_w(px(120.0)).child(HAS_COMMENTS))
-                    .child(div().flex().gap(px(8.0)).child(accept).child(decline)),
+                    .child(div().flex().gap(space(8.0)).child(accept).child(decline)),
             );
         Some(offer)
     }

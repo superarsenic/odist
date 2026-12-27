@@ -1,6 +1,6 @@
 use crate::editor::TableSize;
-use crate::theme::px;
 use crate::theme::{Theme, font_size, small_font_size};
+use crate::theme::{px, space};
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement, IntoElement,
     KeyBinding, MouseMoveEvent, ParentElement, Pixels, Point, Render, Role,
@@ -192,11 +192,11 @@ impl Render for SizePicker {
             .on_action(cx.listener(|_, _: &Dismiss, _, cx| cx.emit(SizeEvent::Dismissed)))
             .on_mouse_down_out(cx.listener(|_, _, _, cx| cx.emit(SizeEvent::Dismissed)))
             .occlude()
-            .p(px(12.0))
+            .p(space(12.0))
             .flex()
             .flex_col()
             .items_center()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .rounded(theme.popup_radius)
             .border_1()
             .border_color(theme.border)

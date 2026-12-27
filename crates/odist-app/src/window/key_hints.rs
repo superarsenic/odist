@@ -1,9 +1,9 @@
 use super::main_window::MainWindow;
 use super::vim::written;
 use crate::keys::CommandHost;
-use crate::theme::in_units;
 use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
+use crate::theme::{in_units, space};
 use gpui::{
     App, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, Role,
     StatefulInteractiveElement, Styled, Task, Window, div,
@@ -124,7 +124,7 @@ impl MainWindow {
             .flex()
             .gap(px(COLUMN_GAP))
             .px(px(PADDING))
-            .py(px(14.0))
+            .py(space(14.0))
             .rounded(theme.radius)
             .border_1()
             .border_color(theme.border)
@@ -134,7 +134,7 @@ impl MainWindow {
                     .w(px(COLUMN_WIDTH))
                     .flex()
                     .flex_col()
-                    .gap(px(12.0))
+                    .gap(space(12.0))
                     .children(
                         column
                             .into_iter()
@@ -217,7 +217,7 @@ fn row_of(hint: &Hint, can_follow: bool, theme: &Theme) -> impl IntoElement + us
         .debug_selector(move || format!("hint-{selector}"))
         .flex()
         .items_center()
-        .gap(px(8.0))
+        .gap(space(8.0))
         .child(key)
         .child(
             div()

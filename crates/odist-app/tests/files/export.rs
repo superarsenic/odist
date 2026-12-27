@@ -5,8 +5,11 @@ use gpui::{App, TestAppContext, px, size};
 use odist_app::files::{ExportEnd, Project};
 use odist_app::window::ExportDialog;
 use odist_core::edit::ChapterDetails;
-use odist_interchange::assets_used_by;
-use odist_workspace::{ExportPlan, ExportScope, ExportTarget, Format, ProjectPath};
+use odist_core::{Document, Id, PageSetup};
+use odist_interchange::{Assets, assets_used_by};
+use odist_workspace::{
+    ChapterContents, ExportPlan, ExportScope, ExportTarget, Format, ProjectPath,
+};
 use std::path::Path;
 
 const DIALOG: &str = "export-dialog";
@@ -411,4 +414,30 @@ fn the_program_ends_while_a_pdf_is_written_and_leaves_no_half_file(cx: &mut Test
     shelf.finish_and_wait();
     let is_whole = |bytes: Vec<u8>| bytes.starts_with(b"%PDF") && bytes.ends_with(b"%%EOF");
     assert!(std::fs::read(&file).map_or(true, is_whole));
+}
+
+#[gpui::test]
+fn the_number_of_pages_appears_in_a_preview_that_was_drawn_empty(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_two_chapters(&folder, cx);
+    shelf.command("workspace.exportProject");
+    shelf.wait_for_sight_of("export-1 page");
+    let pages = shelf.export_window(|dialog, _| dialog.pages().clone());
+    shelf
+        .cx
+        .update(|_, cx| pages.update(cx, |pages, cx| pages.clear(cx)));
+    assert!(!shelf.has("export-1 page"));
+    let contents = ChapterContents {
+        document: Document::empty(Id::generate()),
+        assets: Assets::new(),
+    };
+    let project = shelf.project.clone();
+    shelf.cx.update(|_, cx| {
+        let styles = project.read(cx).shared_styles().clone();
+        let setup = PageSetup::default();
+        pages.update(cx, |pages, cx| pages.show(contents, &setup, &styles, cx));
+    });
+    assert!(shelf.has("export-1 page"));
+    shelf.strike("escape");
+    finish(&mut shelf);
 }

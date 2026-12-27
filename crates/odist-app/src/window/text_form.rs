@@ -18,7 +18,7 @@ use crate::editor::{
     EditorCommand, EditorView, Formatting, FormattingPlace, Page, Refusal, Shared,
 };
 use crate::files::Project;
-use crate::theme::px;
+use crate::theme::space;
 use crate::theme::{Theme, font_size, small_font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
@@ -591,7 +591,7 @@ impl Render for TextForm {
         div()
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .text_size(font_size())
             .children(rows)
     }

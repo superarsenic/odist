@@ -5,8 +5,8 @@ use super::word_count::CountText;
 use crate::editor::{CaretPage, Zoom};
 use crate::files::{Chapter, SaveState};
 use crate::keys::Keys;
-use crate::theme::px;
 use crate::theme::{SAVED, Theme, small_font_size};
+use crate::theme::{px, row_height, space};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
@@ -51,12 +51,12 @@ pub fn status_bar(
         .id("status-bar")
         .role(Role::Group)
         .aria_label("Status")
-        .h(px(HEIGHT))
+        .h(px(row_height(HEIGHT)))
         .flex_none()
         .px(px(12.0))
         .flex()
         .items_center()
-        .gap(px(12.0))
+        .gap(space(12.0))
         .border_t_1()
         .border_color(theme.border)
         .bg(theme.bar)
@@ -66,7 +66,7 @@ pub fn status_bar(
             side()
                 .flex()
                 .items_center()
-                .gap(px(10.0))
+                .gap(space(10.0))
                 .children(told.vim.into_iter().flat_map(|vim| vim_part(vim, cx)))
                 .child(label("styles", told.styles).min_w_0().truncate())
                 .children(page.map(page_label))
@@ -82,7 +82,7 @@ pub fn status_bar(
                 .flex()
                 .items_center()
                 .justify_end()
-                .gap(px(10.0))
+                .gap(space(10.0))
                 .children(told.language.map(|tag| language_button(&tag, cx)))
                 .children(told.words.map(counts))
                 .child(
@@ -90,7 +90,7 @@ pub fn status_bar(
                         .flex()
                         .flex_none()
                         .items_center()
-                        .gap(px(6.0))
+                        .gap(space(6.0))
                         .child(state_dot(&state, cx))
                         .child(label("save-state", state_name.to_owned())),
                 ),

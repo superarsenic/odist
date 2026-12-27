@@ -186,7 +186,8 @@ impl PagePreview {
             self.load_picture(asset, cx);
         }
         if self.page_count().is_some() != was_finished {
-            cx.notify();
+            let preview = cx.entity();
+            cx.defer(move |cx| preview.update(cx, |_, cx| cx.notify()));
         }
         Some(frame)
     }

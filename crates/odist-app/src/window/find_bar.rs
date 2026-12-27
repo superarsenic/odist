@@ -7,7 +7,7 @@ use crate::commands::bindings_in;
 use crate::editor::Covered;
 use crate::keys::{CommandHost, Keys};
 use crate::theme::{Theme, small_font_size};
-use crate::theme::{on_screen, px, scale};
+use crate::theme::{on_screen, px, row_height, scale};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, Result, Role, StatefulInteractiveElement, Styled, Subscription, Toggled, Window,
@@ -132,7 +132,7 @@ impl MainWindow {
         let is_shown = self.search.is_open() && !self.is_start_shown(cx);
         let rows = if self.search.is_replacing() { 2.0 } else { 1.0 };
         if is_shown {
-            on_screen(TOP + PADDING + rows * (ROW + PADDING))
+            on_screen(TOP + PADDING + rows * (row_height(ROW) + PADDING))
         } else {
             0.0
         }

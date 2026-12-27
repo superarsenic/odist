@@ -10,7 +10,7 @@ use super::toolbar::{color_on_page, swatches_for};
 use crate::editor::EditorView;
 use crate::files::Project;
 use crate::theme::font_size;
-use crate::theme::px;
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement,
     IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window,
@@ -395,7 +395,7 @@ impl Render for CharacterForm {
         div()
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .pr(px(14.0))
             .text_size(font_size())
             .child(section("TEXT", cx))

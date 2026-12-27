@@ -4,8 +4,8 @@ use super::menu_bar::MenuPlace;
 use super::palette_entries::Choice;
 use super::toolbar::{described, frame, icon, title_of};
 use crate::files::{SaveState, title};
-use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
+use crate::theme::{px, row_height, space};
 use gpui::{
     AnyElement, App, ClickEvent, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement,
     KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Role,
@@ -113,7 +113,7 @@ fn row(
         .pr(px(EDGE))
         .flex()
         .items_center()
-        .gap(px(6.0))
+        .gap(space(6.0))
         .border_1()
         .border_color(if look.is_marked {
             theme.accent
@@ -308,7 +308,7 @@ impl MainWindow {
                 (_, Some((index, ChapterRow::Chapter { path, .. }))) if wants_menu => {
                     self.open_chapter_menu(
                         path,
-                        below_row(&self.side.chapters_scroll, index, CHAPTER_ROW),
+                        below_row(&self.side.chapters_scroll, index, row_height(CHAPTER_ROW)),
                         window,
                         cx,
                     );
@@ -440,7 +440,7 @@ impl MainWindow {
                 .as_ref()
                 .is_some_and(|place| place.as_str() == shown.path()),
             is_marked: is_focused && self.side.chosen_row.as_deref() == Some(shown.path()),
-            height: CHAPTER_ROW,
+            height: row_height(CHAPTER_ROW),
             depth: u16::try_from(shown.depth()).map_or(0.0, f32::from),
         };
         let opened = match shown {
@@ -571,7 +571,7 @@ impl MainWindow {
         .tab_index(0)
         .m(px(6.0))
         .px(px(8.0))
-        .gap(px(8.0))
+        .gap(space(8.0))
         .border_1()
         .border_color(theme.border.opacity(0.0))
         .focus(|style| style.border_color(theme.accent))
@@ -592,8 +592,8 @@ impl MainWindow {
         let hint = described(label, NEW_CHAPTER, cx);
         let new_chapter = frame("newChapter", label.to_owned(), Some(hint), true, false, cx)
             .tab_index(0)
-            .w(px(HEADING_ROW))
-            .h(px(HEADING_ROW))
+            .w(px(row_height(HEADING_ROW)))
+            .h(px(row_height(HEADING_ROW)))
             .border_1()
             .border_color(theme.border.opacity(0.0))
             .focus(|style| style.border_color(theme.accent))
@@ -603,7 +603,7 @@ impl MainWindow {
             }));
         let heading = div()
             .flex_none()
-            .h(px(CHAPTER_ROW))
+            .h(px(row_height(CHAPTER_ROW)))
             .pl(px(EDGE))
             .pr(px(6.0))
             .flex()
@@ -736,7 +736,7 @@ impl MainWindow {
                 ("move up", _) => self.move_section(Side::Before, window, cx),
                 ("move down", _) => self.move_section(Side::After, window, cx),
                 ("menu", Some(row)) => {
-                    let at = below_row(&self.side.outline_scroll, row, HEADING_ROW);
+                    let at = below_row(&self.side.outline_scroll, row, row_height(HEADING_ROW));
                     self.open_heading_menu(headings[row].place, at, window, cx);
                 }
                 ("enter" | "space", Some(row)) => {
@@ -766,7 +766,7 @@ impl MainWindow {
             let look = RowLook {
                 is_current: current == Some(index),
                 is_marked: is_focused && self.side.chosen_heading == Some(place),
-                height: HEADING_ROW,
+                height: row_height(HEADING_ROW),
                 depth: f32::from(heading.depth),
             };
             let selector = heading.title.clone();
@@ -801,7 +801,7 @@ impl MainWindow {
         });
         let heading = div()
             .flex_none()
-            .h(px(CHAPTER_ROW))
+            .h(px(row_height(CHAPTER_ROW)))
             .px(px(EDGE))
             .flex()
             .items_center()
@@ -848,7 +848,7 @@ impl MainWindow {
         .tab_index(0)
         .m(px(6.0))
         .px(px(8.0))
-        .gap(px(8.0))
+        .gap(space(8.0))
         .justify_start()
         .border_1()
         .border_color(theme.border.opacity(0.0))

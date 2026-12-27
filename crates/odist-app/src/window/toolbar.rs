@@ -6,9 +6,9 @@ use crate::borders::{BorderAction, COLOR_COMMANDS};
 use crate::editor::{EditorCommand, EditorView, Formatting, FormattingPlace, Shared, palette};
 use crate::files::Project;
 use crate::keys::{CommandHost, Keys};
-use crate::theme::in_units;
 use crate::theme::px;
 use crate::theme::{Theme, font_size, small_font_size};
+use crate::theme::{in_units, row_height, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FocusHandle, Focusable, FontWeight, Hsla,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Role, SharedString, Stateful,
@@ -387,7 +387,7 @@ pub fn frame(
         .aria_label(label)
         .relative()
         .flex_none()
-        .h(px(BUTTON))
+        .h(px(row_height(BUTTON)))
         .flex()
         .items_center()
         .justify_center()
@@ -486,12 +486,12 @@ impl MainWindow {
         let lower_row = || {
             div()
                 .px(px(MARGIN))
-                .pb(px(BELOW_A_ROW))
+                .pb(space(BELOW_A_ROW))
                 .flex()
                 .justify_center()
                 .gap(px(GAP))
         };
-        let first = div().h(px(HEIGHT)).mx(px(MARGIN));
+        let first = div().h(px(row_height(HEIGHT))).mx(px(MARGIN));
         let rows = if layout.is_stacked {
             let part = || div().flex_none().flex().items_center().gap(px(GAP));
             let above = self.tools_in(above, &layout, cx);

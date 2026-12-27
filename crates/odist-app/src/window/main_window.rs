@@ -43,11 +43,11 @@ use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, tit
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
 use crate::platform::{backdrop_of, backdrops, has_own_title_bar};
-use crate::theme::px;
 use crate::theme::{
     ACCENT_OF_SCHEME, Accent, OWN_ACCENT, Palette as ColorScheme, Theme, font_size, small_font_size,
 };
-use crate::theme::{fitting, in_units, set_scale};
+use crate::theme::{fitting, in_units, set_compact, set_scale};
+use crate::theme::{px, row_height, space};
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
@@ -510,7 +510,9 @@ impl MainWindow {
         let room = window.viewport_size();
         let room = [room.width, room.height].map(f32::from);
         let least = [SMALLEST_WIDTH, SMALLEST_HEIGHT];
-        if set_scale(fitting(size.unwrap_or_default().scale(), room, least)) {
+        let is_compact = settings.is_some_and(|settings| settings.is_on(Switch::Compact));
+        let is_resized = set_scale(fitting(size.unwrap_or_default().scale(), room, least));
+        if set_compact(is_compact) || is_resized {
             Theme::chosen(settings, cx).apply(cx);
             self.cover_view(window, cx);
             self.show_matches(cx);
@@ -1140,6 +1142,7 @@ impl MainWindow {
                     settings.flip(switch);
                 }
                 self.wear_settings(cx);
+                self.wear_size(window, cx);
                 self.settings_follow_text(window, cx);
                 match switch {
                     Switch::Vim | Switch::VimExtension => {
@@ -1438,7 +1441,7 @@ impl MainWindow {
             .flex_col()
             .items_center()
             .justify_center()
-            .gap(px(14.0))
+            .gap(space(14.0))
             .child(
                 div()
                     .text_size(px(20.0))
@@ -1446,7 +1449,7 @@ impl MainWindow {
                     .child("No chapter open"),
             )
             .child(div().text_color(theme.muted).child(advice))
-            .child(div().flex().gap(px(8.0)).children(buttons))
+            .child(div().flex().gap(space(8.0)).children(buttons))
             .into_any_element()
     }
 
@@ -1753,7 +1756,7 @@ impl Render for MainWindow {
         };
         let bar = TitleBar::new()
             .bg(theme.bar)
-            .h(px(TITLE_BAR_HEIGHT))
+            .h(px(row_height(TITLE_BAR_HEIGHT)))
             .window_controls(has_own_bar)
             .on_close_window(cx.listener(|main, _, window, cx| {
                 main.may_close(window, cx);
@@ -1785,7 +1788,7 @@ impl Render for MainWindow {
             .flex()
             .flex_col()
             .items_start()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .children(self.updating.as_ref().map(Updating::notice))
             .children(self.review_offer(cx))
             .child(self.messages.clone())

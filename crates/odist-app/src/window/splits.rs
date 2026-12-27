@@ -2,9 +2,9 @@ use super::main_window::MainWindow;
 use super::toolbar::{described, icon};
 use crate::editor::{EditorView, Notice, ZoomStep};
 use crate::files::SplitCommand;
-use crate::theme::in_units;
 use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
+use crate::theme::{in_units, row_height, space};
 use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Context, CursorStyle, DispatchPhase, Entity, Focusable,
@@ -345,12 +345,12 @@ fn split_title(
     div()
         .debug_selector(move || format!("split-title-{place}"))
         .flex_none()
-        .h(px(TITLE_HEIGHT))
+        .h(px(row_height(TITLE_HEIGHT)))
         .flex()
         .items_center()
         .pl(px(10.0))
         .pr(px(2.0))
-        .gap(px(6.0))
+        .gap(space(6.0))
         .bg(theme.background)
         .border_color(if is_active {
             theme.accent

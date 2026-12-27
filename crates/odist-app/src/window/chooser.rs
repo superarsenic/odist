@@ -3,9 +3,9 @@ use super::fields::DISABLED_OPACITY;
 use super::toolbar::{described, icon};
 use crate::editor::Page;
 use crate::files::Project;
-use crate::theme::in_units;
 use crate::theme::px;
 use crate::theme::{Theme, font_size, small_font_size};
+use crate::theme::{in_units, row_height, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EntityInputHandler, EventEmitter, FocusHandle,
     Focusable, FontWeight, InteractiveElement, IntoElement, KeyBinding, ParentElement, Render,
@@ -36,7 +36,6 @@ const ROW_HEIGHT: f32 = 34.0;
 const SIZE_ROW_HEIGHT: f32 = 26.0;
 const TALLEST_LIST: f32 = 420.0;
 const ROOM_ABOVE_AND_BELOW: f32 = 140.0;
-const FOOTER_HEIGHT: f32 = ROW_HEIGHT + 2.0 * PADDING + 1.0;
 const FOOTER_ICON: f32 = 16.0;
 const PADDING: f32 = 4.0;
 const PAGE: usize = 7;
@@ -204,9 +203,9 @@ impl Offered {
 
     fn row_height(&self) -> f32 {
         if matches!(self, Self::Sizes(_)) {
-            SIZE_ROW_HEIGHT
+            row_height(SIZE_ROW_HEIGHT)
         } else {
-            ROW_HEIGHT
+            row_height(ROW_HEIGHT)
         }
     }
 
@@ -471,7 +470,7 @@ impl Chooser {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .when(is_size, Styled::justify_center)
             .rounded(theme.radius)
             .when(is_selected, |row| row.bg(theme.accent_soft))
@@ -540,11 +539,11 @@ impl Chooser {
                 is_selected,
                 StatefulInteractiveElement::aria_active_descendant,
             )
-            .h(px(ROW_HEIGHT))
+            .h(px(row_height(ROW_HEIGHT)))
             .px(px(8.0))
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .rounded(theme.radius)
             .when(is_selected, |button| button.bg(theme.accent_soft))
             .when(!is_selected, |button| {
@@ -578,7 +577,7 @@ impl Chooser {
             rows
         });
         let footer = if self.has_footer() {
-            FOOTER_HEIGHT
+            row_height(ROW_HEIGHT) + 2.0 * PADDING + 1.0
         } else {
             0.0
         };
@@ -592,7 +591,7 @@ impl Chooser {
             .h(px(wanted.min(TALLEST_LIST).min(room).max(row)))
             .when(count == 0, |list| {
                 let theme = Theme::of(cx);
-                let nothing = div().p(px(8.0)).text_color(theme.muted);
+                let nothing = div().p(space(8.0)).text_color(theme.muted);
                 list.child(nothing.child("No fonts match"))
             })
             .when(count > 0, |list| {

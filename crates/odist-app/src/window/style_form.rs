@@ -10,7 +10,7 @@ use super::paragraph_fields::{
 use crate::editor::EditorView;
 use crate::files::Project;
 use crate::theme::font_size;
-use crate::theme::px;
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, Focusable, IntoElement,
     ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window, div,
@@ -302,7 +302,7 @@ impl Render for StyleForm {
         div()
             .flex()
             .flex_wrap()
-            .gap_y(px(6.0))
+            .gap_y(space(6.0))
             .text_size(font_size())
             .when(is_wide, |form| form.child(whole(section("FONT", cx))))
             .child(whole(self.font(cx)))

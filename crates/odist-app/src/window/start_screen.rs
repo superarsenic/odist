@@ -1,8 +1,8 @@
 use super::button::{button, tick_mark};
 use super::dialogs::{error_text, field};
 use crate::files::title;
-use crate::theme::px;
 use crate::theme::{Theme, font_size, small_font_size};
+use crate::theme::{px, row_height, space};
 use gpui::{
     App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role, SharedString,
@@ -159,7 +159,7 @@ impl StartScreen {
             .aria_label(name.clone())
             .aria_description(place.clone())
             .track_focus(&focus.clone().tab_stop(true))
-            .h(px(ROW_HEIGHT))
+            .h(px(row_height(ROW_HEIGHT)))
             .flex_none()
             .px(px(10.0))
             .flex()
@@ -203,7 +203,7 @@ impl StartScreen {
             .on_action(cx.listener(|screen, _: &Previous, window, cx| {
                 screen.step(false, window, cx);
             }))
-            .max_h(px(MOST_ROWS * ROW_HEIGHT))
+            .max_h(px(MOST_ROWS * row_height(ROW_HEIGHT)))
             .overflow_y_scroll()
             .flex()
             .flex_col()
@@ -212,8 +212,8 @@ impl StartScreen {
             div()
                 .flex()
                 .flex_col()
-                .gap(px(6.0))
-                .min_h(px(ROW_HEIGHT))
+                .gap(space(6.0))
+                .min_h(px(row_height(ROW_HEIGHT)))
                 .child(div().text_color(theme.muted).child("Recent projects"))
                 .child(list),
         )
@@ -231,7 +231,7 @@ impl StartScreen {
             .p(px(4.0))
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .rounded(theme.radius)
             .border_1()
             .border_color(transparent_black())
@@ -255,7 +255,7 @@ impl StartScreen {
         div()
             .flex()
             .flex_wrap()
-            .gap(px(16.0))
+            .gap(space(16.0))
             .child(at_start)
             .child(vim)
     }
@@ -291,7 +291,7 @@ impl Render for StartScreen {
             .flex()
             .flex_wrap()
             .items_center()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .child(field(&self.name, input, window, cx).debug_selector(|| "project-name".into()))
             .child(create)
             .child(open)
@@ -301,7 +301,7 @@ impl Render for StartScreen {
             .key_context(CONTEXT)
             .on_action(cx.listener(|_, _: &Dismiss, _, cx| cx.emit(StartEvent::Dismissed)))
             .size_full()
-            .p(px(24.0))
+            .p(space(24.0))
             .flex()
             .items_center()
             .justify_center()
@@ -315,7 +315,7 @@ impl Render for StartScreen {
                     .max_h_full()
                     .flex()
                     .flex_col()
-                    .gap(px(14.0))
+                    .gap(space(14.0))
                     .child(name)
                     .children(recent)
                     .child(actions)

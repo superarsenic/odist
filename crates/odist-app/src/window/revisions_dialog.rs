@@ -4,8 +4,8 @@ use super::fields::DISABLED_OPACITY;
 use crate::editor::{EditorView, PagePreview};
 use crate::files::Chapter;
 use crate::theme::Theme;
-use crate::theme::in_units;
 use crate::theme::px;
+use crate::theme::{in_units, row_height, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
@@ -344,7 +344,7 @@ impl RevisionsDialog {
         };
         let graph = div()
             .flex_none()
-            .h(px(ROW))
+            .h(px(row_height(ROW)))
             .w(px(DOT))
             .flex()
             .flex_col()
@@ -371,11 +371,11 @@ impl RevisionsDialog {
                 StatefulInteractiveElement::aria_active_descendant,
             )
             .flex_none()
-            .h(px(ROW))
+            .h(px(row_height(ROW)))
             .px(px(9.0))
             .flex()
             .items_center()
-            .gap(px(9.0))
+            .gap(space(9.0))
             .rounded(theme.radius)
             .border_1()
             .border_color(if is_chosen && self.list.is_focused(window) {
@@ -435,10 +435,10 @@ impl RevisionsDialog {
             .flex_none()
             .w(px(LIST_WIDTH))
             .h_full()
-            .p(px(14.0))
+            .p(space(14.0))
             .flex()
             .flex_col()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .border_r_1()
             .border_color(Theme::of(cx).border)
             .child(heading("Revisions"))
@@ -461,7 +461,7 @@ impl RevisionsDialog {
             .track_focus(&self.buttons[Act::Changes as usize].clone().tab_stop(true))
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .px(px(4.0))
             .rounded(theme.radius)
             .border_1()
@@ -497,7 +497,7 @@ impl RevisionsDialog {
             .flex_none()
             .flex()
             .items_center()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .child(
                 div()
                     .flex_1()
@@ -510,10 +510,10 @@ impl RevisionsDialog {
             .flex_1()
             .min_w_0()
             .h_full()
-            .p(px(14.0))
+            .p(space(14.0))
             .flex()
             .flex_col()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .child(name)
             .child(preview)
             .child(bottom)

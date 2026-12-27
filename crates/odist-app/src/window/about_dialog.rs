@@ -3,9 +3,9 @@ use super::dialogs::{Dismiss, field, frame, heading};
 use super::fields::section;
 use super::main_window::NAME;
 use crate::licences::{Licences, Part, licences};
-use crate::theme::in_units;
 use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
+use crate::theme::{in_units, row_height, space};
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyBinding, ListAlignment, ListState, MouseButton, ParentElement, Render, Role,
@@ -127,7 +127,7 @@ impl AboutDialog {
                 is_selected,
                 StatefulInteractiveElement::aria_active_descendant,
             )
-            .h(px(ROW_HEIGHT))
+            .h(px(row_height(ROW_HEIGHT)))
             .w_full()
             .px(px(8.0))
             .flex()
@@ -197,7 +197,7 @@ impl AboutDialog {
             .flex_1()
             .min_w_0()
             .h(px(height))
-            .p(px(10.0))
+            .p(space(10.0))
             .rounded(theme.radius)
             .border_1()
             .border_color(theme.border)
@@ -233,13 +233,13 @@ impl Render for AboutDialog {
             let search = div().flex().child(field(&self.query, input, window, cx));
             let both = div()
                 .flex()
-                .gap(px(12.0))
+                .gap(space(12.0))
                 .child(self.parts(height, cx))
                 .child(self.licence_text(height, cx));
             div()
                 .flex()
                 .flex_col()
-                .gap(px(8.0))
+                .gap(space(8.0))
                 .child(search)
                 .child(both)
         });
@@ -258,7 +258,7 @@ impl Render for AboutDialog {
             .on_action(cx.listener(|dialog, _: &PageUp, _, cx| dialog.turn_page(-1.0, cx)))
             .flex()
             .flex_col()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .child(heading(NAME))
             .child(div().text_color(muted).child(format!("Version {VERSION}")))
             .child(section("LICENCES OF THE PARTS", cx))

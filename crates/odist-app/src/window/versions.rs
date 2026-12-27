@@ -4,8 +4,8 @@ use super::fields::section;
 use super::main_window::MainWindow;
 use super::palette_entries::{Choice, Entry, Offered, Pick, PickSearch};
 use crate::editor::EditorView;
-use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement, Render, Role,
@@ -269,7 +269,7 @@ impl VersionList {
         for act in acts {
             buttons.push(self.button(*act, cx));
         }
-        let row = div().flex().flex_wrap().gap(px(6.0));
+        let row = div().flex().flex_wrap().gap(space(6.0));
         row.children(buttons).into_any_element()
     }
 
@@ -284,7 +284,7 @@ impl VersionList {
             }))
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .child(
                 div()
                     .flex()
@@ -382,14 +382,14 @@ impl Render for VersionList {
                 .on_key_down(cx.listener(Self::step))
                 .flex()
                 .flex_col()
-                .gap(px(6.0))
+                .gap(space(6.0))
                 .children(rows)
         });
         let heading = (!self.is_empty()).then(|| section(heading_for(count), cx));
         div()
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .children(heading)
             .children(new_name.take())
             .children(list)

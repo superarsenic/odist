@@ -6,7 +6,7 @@ use super::panel_actions::{
 use super::paragraph_fields::{in_a_row, switch_button};
 use super::toolbar::{described, icon, title_of};
 use crate::editor::{EditorCommand, EditorView, ImageForm, NamedPart, Page, PictureValues};
-use crate::theme::px;
+use crate::theme::space;
 use crate::theme::{Theme, font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, Focusable, IntoElement,
@@ -184,7 +184,7 @@ impl Render for ImageTab {
         div()
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .text_size(font_size())
             .children(rows)
     }

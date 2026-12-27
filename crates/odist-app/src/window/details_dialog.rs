@@ -2,7 +2,7 @@ use super::button::button;
 use super::dialogs::{Dismiss, error_text, field, frame, heading};
 use super::fields::section;
 use crate::theme::Theme;
-use crate::theme::px;
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, ParentElement, Render, Role, ScrollHandle, SharedString,
@@ -158,7 +158,7 @@ impl DetailsDialog {
         div()
             .flex()
             .items_center()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .child(
                 div()
                     .flex_none()
@@ -188,7 +188,7 @@ impl DetailsDialog {
                 .flex_none()
                 .flex()
                 .items_center()
-                .gap(px(6.0))
+                .gap(space(6.0))
                 .child(
                     div().flex_none().flex().w(px(NAME_WIDTH)).child(
                         field(&row.name.text, name, window, cx)
@@ -229,7 +229,7 @@ impl Render for DetailsDialog {
                 .overflow_y_scroll()
                 .flex()
                 .flex_col()
-                .gap(px(6.0))
+                .gap(space(6.0))
                 .children(rows)
         });
         let add = button("add-field", "Add a field", &self.add, cx)
@@ -255,7 +255,7 @@ impl Render for DetailsDialog {
                 div()
                     .flex()
                     .justify_end()
-                    .gap(px(8.0))
+                    .gap(space(8.0))
                     .child(cancel)
                     .child(save),
             )

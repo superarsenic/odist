@@ -18,8 +18,8 @@ use crate::editor::{
     TableValues, can_be_formula,
 };
 use crate::files::Project;
-use crate::theme::px;
 use crate::theme::{Theme, field_height, font_size, small_font_size};
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role, ScrollHandle,
@@ -552,7 +552,7 @@ impl Render for TableForm {
         div()
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .text_size(font_size())
             .children(rows)
     }

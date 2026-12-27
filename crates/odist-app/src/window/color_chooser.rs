@@ -2,8 +2,8 @@ use super::button::button;
 use super::color_mixer::{ColorMixer, MixerEvent, WIDTH, number_of, text_of};
 use super::dialogs::field;
 use super::fields::section;
-use crate::theme::px;
 use crate::theme::{Theme, font_size};
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, Global,
     Hsla, InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role,
@@ -396,7 +396,7 @@ impl Render for ColorChooser {
             }))
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .children(ready)
             .children(own_title)
             .children(own);
@@ -429,7 +429,7 @@ impl Render for ColorChooser {
             .p(px(PADDING))
             .flex()
             .flex_col()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .rounded(theme.popup_radius)
             .border_1()
             .border_color(theme.border)
@@ -438,8 +438,8 @@ impl Render for ColorChooser {
             .text_size(font_size())
             .text_color(theme.text)
             .children(has_swatches.then_some(swatches))
-            .child(div().flex().gap(px(6.0)).child(code).child(mix))
+            .child(div().flex().gap(space(6.0)).child(code).child(mix))
             .children(self.is_mixing.then(|| self.mixer.clone()))
-            .children(has_acts.then(|| div().flex().gap(px(6.0)).children(buttons)))
+            .children(has_acts.then(|| div().flex().gap(space(6.0)).children(buttons)))
     }
 }

@@ -114,6 +114,7 @@ pub const COMMANDS: &[Command] = commands! {
         "view.interfaceSize.large", "Interface size: Large", Always, [], "vIl";
         "view.interfaceSize.veryLarge", "Interface size: Very large", Always, [], "vIv";
         "view.interfaceSize.largest", "Interface size: Largest", Always, [], "vIx";
+        "view.compact.toggle", "Compact interface", Always, [], "vIc";
         "view.interfaceStyle.standard", "Interface style: Standard", Always, [], "vSs";
         "view.interfaceStyle.blocky", "Interface style: Blocky", Always, [], "vSb";
         "view.interfaceStyle.round", "Interface style: Round", Always, [], "vSr";

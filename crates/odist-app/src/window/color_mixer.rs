@@ -1,6 +1,6 @@
 use super::color_chooser::{color_of_code, is_part_of_code};
 use crate::theme::Theme;
-use crate::theme::px;
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, AppContext, Bounds, Context, DispatchPhase, Entity, EventEmitter, FocusHandle,
     Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
@@ -382,7 +382,7 @@ impl Render for ColorMixer {
             .w(px(WIDTH))
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .child(self.part(Part::Field, FIELD, field_content, cx))
             .child(self.part(Part::Hue, STRIP, hue_content, cx))
     }

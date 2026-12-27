@@ -1,7 +1,7 @@
 use super::fields::DISABLED_OPACITY;
 use super::toolbar::{described, title_of};
-use crate::theme::px;
 use crate::theme::{Theme, field_height};
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, MouseButton,
     ParentElement, Role, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder,
@@ -71,7 +71,7 @@ pub fn in_two_columns(content: Vec<AnyElement>) -> AnyElement {
     div()
         .grid()
         .grid_cols(2)
-        .gap(px(6.0))
+        .gap(space(6.0))
         .children(content)
         .into_any_element()
 }

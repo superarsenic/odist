@@ -5,9 +5,9 @@ use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::{Choices, DISABLED_OPACITY, choice_field, named_choices, section};
 use crate::editor::StylePreview;
 use crate::files::Project;
-use crate::theme::in_units;
 use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
+use crate::theme::{in_units, row_height, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
@@ -450,11 +450,11 @@ impl BlockStylesDialog {
                 StatefulInteractiveElement::aria_active_descendant,
             )
             .flex_none()
-            .min_h(px(ROW))
+            .min_h(px(row_height(ROW)))
             .px(px(9.0))
             .flex()
             .items_center()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .rounded(theme.radius)
             .border_1()
             .border_color(if is_current && self.list.is_focused(window) {
@@ -507,10 +507,10 @@ impl BlockStylesDialog {
             .flex_none()
             .w(px(LIST_WIDTH))
             .h_full()
-            .p(px(14.0))
+            .p(space(14.0))
             .flex()
             .flex_col()
-            .gap(px(8.0))
+            .gap(space(8.0))
             .border_r_1()
             .border_color(Theme::of(cx).border)
             .child(heading("Block styles"))
@@ -534,7 +534,7 @@ impl BlockStylesDialog {
             .flex_none()
             .flex()
             .items_center()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .child(name)
             .child(div().text_color(Theme::of(cx).muted).child("Box style"))
             .child(div().w(px(BOX_WIDTH)).child(style))
@@ -561,7 +561,7 @@ impl BlockStylesDialog {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .children(rows.map(|row| row.row.clone()));
         let rows = div()
             .relative()
@@ -572,7 +572,7 @@ impl BlockStylesDialog {
         let bottom = div()
             .flex_none()
             .flex()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .child(self.button(Act::AddField, "Add a field", cx))
             .child(self.button(Act::Undo, "Undo changes", cx))
             .child(div().flex_1())
@@ -581,10 +581,10 @@ impl BlockStylesDialog {
             .flex_1()
             .min_w_0()
             .h_full()
-            .p(px(14.0))
+            .p(space(14.0))
             .flex()
             .flex_col()
-            .gap(px(10.0))
+            .gap(space(10.0))
             .children(title)
             .child(preview)
             .child(section("FIELDS", cx))

@@ -3,7 +3,7 @@ use super::dialogs::field;
 use super::fields::{Choices, DISABLED_OPACITY, choice_field, choices, named_choices};
 use super::toolbar::name_of_style;
 use crate::files::Project;
-use crate::theme::px;
+use crate::theme::{px, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled,
@@ -231,7 +231,7 @@ impl Render for BlockFieldRow {
         div()
             .flex()
             .items_center()
-            .gap(px(6.0))
+            .gap(space(6.0))
             .child(title)
             .child(
                 div()
