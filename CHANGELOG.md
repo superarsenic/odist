@@ -4,7 +4,11 @@ What is new for people who use Odist, newest version first.
 
 ## Next
 
+**New**
+- Undo and redo still work after a chapter was closed and opened again, for its last 50 steps.
+
 **Changed**
+- Chapter files stay small: they no longer keep every change ever made, only the last ones. A file that has grown shrinks when it is next changed and closed.
 - When there is a new version, Odist just says "New version found" and offers the button "Update and restart", also when it looks by itself at the start.
 
 **Fixed**

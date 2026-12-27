@@ -83,8 +83,15 @@ CREATE TABLE log (
     origin TEXT NOT NULL,
     timestamp_ms INTEGER NOT NULL,
     operations TEXT NOT NULL,
+    step TEXT,
+    selections TEXT,
     UNIQUE (agent, seq)
 ) STRICT;
+";
+
+pub(crate) const ADD_STEPS: &str = "
+ALTER TABLE log ADD COLUMN step TEXT;
+ALTER TABLE log ADD COLUMN selections TEXT;
 ";
 
 const HEADER_LENGTH: usize = 100;

@@ -66,7 +66,7 @@ fn edits_go_on_while_the_writer_saves() {
     assert_closed(writer.close());
     let store = DocumentStore::open(&path).unwrap();
     assert_eq!(store.document(), history.document());
-    assert_eq!(store.log().unwrap().len(), 200);
+    assert_eq!(store.log().unwrap().len(), 50);
 }
 
 #[test]

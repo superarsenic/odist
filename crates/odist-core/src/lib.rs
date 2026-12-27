@@ -33,7 +33,7 @@ pub use attributes::Attributes;
 pub use document::{Document, DocumentParts};
 pub use footnote::FOOTNOTE_OBJECT;
 pub use formula::{FormulaError, is_formula, stored_formula};
-pub use history::{GROUPING_WINDOW_MS, History, LogEntry};
+pub use history::{GROUPING_WINDOW_MS, History, LogEntry, UndoStep};
 pub use id::Id;
 pub use id_map::IdMap;
 pub use marks::{CharacterStyleRef, ColorChoice, InlineObject, Look, Marks, NamedColor, Rgb};

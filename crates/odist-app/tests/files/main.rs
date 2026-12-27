@@ -46,6 +46,7 @@ mod themes;
 mod title_bar;
 mod toolbar;
 mod trouble;
+mod undo_after_opening;
 mod updates;
 mod vim;
 mod window;

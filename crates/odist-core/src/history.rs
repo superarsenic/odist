@@ -8,11 +8,18 @@ pub const GROUPING_WINDOW_MS: i64 = 2000;
 
 const NO_BREAK_SPACE: char = '\u{A0}';
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UndoStep {
+    Starts,
+    Continues,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LogEntry {
     pub event: EventRef,
     pub parents: Vec<EventRef>,
     pub transaction: Arc<Transaction>,
+    pub step: Option<UndoStep>,
 }
 
 #[derive(Clone, Debug)]
@@ -20,6 +27,55 @@ struct UndoGroup {
     transactions: Vec<Arc<Transaction>>,
     selection_before: Option<Selection>,
     selection_after: Option<Selection>,
+}
+
+impl UndoGroup {
+    fn of(transaction: &Arc<Transaction>) -> Self {
+        Self {
+            transactions: vec![Arc::clone(transaction)],
+            selection_before: transaction.selection_before,
+            selection_after: transaction.selection_after,
+        }
+    }
+
+    fn undone_by(undo: &Transaction) -> Self {
+        Self::of(&Arc::new(Transaction {
+            selection_before: undo.selection_after,
+            selection_after: undo.selection_before,
+            ..Transaction::new(undo.inverted_operations().collect())
+        }))
+    }
+
+    fn undoing(&self) -> Vec<Operation> {
+        let transactions = self.transactions.iter().rev();
+        transactions
+            .flat_map(|transaction| transaction.inverted_operations())
+            .collect()
+    }
+
+    fn redoing(&self) -> Vec<Operation> {
+        let transactions = self.transactions.iter();
+        transactions
+            .flat_map(|transaction| transaction.operations.iter().cloned())
+            .collect()
+    }
+}
+
+fn keep_what_applies(
+    document: &Document,
+    groups: &mut Vec<UndoGroup>,
+    operations: impl Fn(&UndoGroup) -> Vec<Operation>,
+) {
+    let mut document = document.clone();
+    let mut kept = 0;
+    for group in groups.iter().rev() {
+        match document.apply(&Transaction::new(operations(group))) {
+            Ok(next) => document = next,
+            Err(_) => break,
+        }
+        kept += 1;
+    }
+    groups.drain(..groups.len() - kept);
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -67,6 +123,50 @@ impl History {
         }
     }
 
+    #[must_use]
+    pub fn remembering(mut self, recent: &[LogEntry]) -> Self {
+        for entry in recent {
+            self.remember(entry);
+        }
+        keep_what_applies(&self.document, &mut self.undo_groups, UndoGroup::undoing);
+        keep_what_applies(&self.document, &mut self.redo_groups, UndoGroup::redoing);
+        self
+    }
+
+    fn remember(&mut self, entry: &LogEntry) {
+        let transaction = &entry.transaction;
+        let Some(step) = entry.step else {
+            self.undo_groups.clear();
+            self.redo_groups.clear();
+            return;
+        };
+        match transaction.origin {
+            Origin::Undo => {
+                let undone = self.undo_groups.pop();
+                let undone = undone.unwrap_or_else(|| UndoGroup::undone_by(transaction));
+                self.redo_groups.push(undone);
+            }
+            Origin::Redo => {
+                let redone = self.redo_groups.pop();
+                let redone = redone.unwrap_or_else(|| UndoGroup::of(transaction));
+                self.undo_groups.push(redone);
+            }
+            _ => self.add_to_undo(transaction, step),
+        }
+    }
+
+    fn add_to_undo(&mut self, transaction: &Arc<Transaction>, step: UndoStep) {
+        self.redo_groups.clear();
+        let last = self.undo_groups.last_mut();
+        match last.filter(|_| step == UndoStep::Continues) {
+            Some(group) => {
+                group.transactions.push(Arc::clone(transaction));
+                group.selection_after = transaction.selection_after;
+            }
+            None => self.undo_groups.push(UndoGroup::of(transaction)),
+        }
+    }
+
     pub fn document(&self) -> &Document {
         &self.document
     }
@@ -108,21 +208,14 @@ impl History {
             return Ok(None);
         }
         let transaction = edit::settled(&self.document, transaction);
-        let continues = self.continues_group(&transaction);
-        let entry = self.record(transaction)?;
+        let step = if self.continues_group(&transaction) {
+            UndoStep::Continues
+        } else {
+            UndoStep::Starts
+        };
+        let entry = self.record(transaction, step)?;
         let transaction = &entry.transaction;
-        self.redo_groups.clear();
-        match self.undo_groups.last_mut().filter(|_| continues) {
-            Some(group) => {
-                group.transactions.push(Arc::clone(transaction));
-                group.selection_after = transaction.selection_after;
-            }
-            None => self.undo_groups.push(UndoGroup {
-                transactions: vec![Arc::clone(transaction)],
-                selection_before: transaction.selection_before,
-                selection_after: transaction.selection_after,
-            }),
-        }
+        self.add_to_undo(transaction, step);
         self.open_group = transaction
             .selection_after
             .filter(|_| transaction.grouping != UndoGrouping::Separate)
@@ -138,20 +231,14 @@ impl History {
         let Some(group) = self.undo_groups.last() else {
             return Ok(None);
         };
-        let operations = group
-            .transactions
-            .iter()
-            .rev()
-            .flat_map(|transaction| transaction.inverted_operations())
-            .collect();
         let transaction = Transaction {
             origin: Origin::Undo,
             timestamp_ms,
             selection_before: group.selection_after,
             selection_after: group.selection_before,
-            ..Transaction::new(operations)
+            ..Transaction::new(group.undoing())
         };
-        let entry = self.record(transaction)?;
+        let entry = self.record(transaction, UndoStep::Starts)?;
         self.redo_groups.extend(self.undo_groups.pop());
         self.open_group = None;
         Ok(Some(entry))
@@ -161,25 +248,24 @@ impl History {
         let Some(group) = self.redo_groups.last() else {
             return Ok(None);
         };
-        let operations = group
-            .transactions
-            .iter()
-            .flat_map(|transaction| transaction.operations.iter().cloned())
-            .collect();
         let transaction = Transaction {
             origin: Origin::Redo,
             timestamp_ms,
             selection_before: group.selection_before,
             selection_after: group.selection_after,
-            ..Transaction::new(operations)
+            ..Transaction::new(group.redoing())
         };
-        let entry = self.record(transaction)?;
+        let entry = self.record(transaction, UndoStep::Starts)?;
         self.undo_groups.extend(self.redo_groups.pop());
         self.open_group = None;
         Ok(Some(entry))
     }
 
-    fn record(&mut self, mut transaction: Transaction) -> Result<LogEntry, ApplyError> {
+    fn record(
+        &mut self,
+        mut transaction: Transaction,
+        step: UndoStep,
+    ) -> Result<LogEntry, ApplyError> {
         self.document = self.document.apply(&transaction)?;
         if transaction.author == Id::NIL {
             transaction.author = self.author;
@@ -193,6 +279,7 @@ impl History {
             event,
             parents: self.head.replace(event).into_iter().collect(),
             transaction: Arc::new(transaction),
+            step: Some(step),
         };
         self.log.push(entry.clone());
         Ok(entry)

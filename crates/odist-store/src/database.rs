@@ -22,6 +22,7 @@ const LONGEST_PLAIN_PATH: usize = 200;
 const VERBATIM: &str = r"\\?\";
 const VERBATIM_SHARE: &str = r"\\?\UNC\";
 const SHARE: &str = r"\\";
+const WORTH_GIVING_BACK: u64 = 1_000_000;
 const LONGEST_JOURNAL: u64 = if cfg!(test) { 200_000 } else { 4_000_000 };
 
 pub(crate) struct Database {
@@ -133,6 +134,7 @@ impl Database {
         database.set("locking_mode", "EXCLUSIVE")?;
         database.set("synchronous", "FULL")?;
         database.set("wal_autocheckpoint", "0")?;
+        database.set("secure_delete", "ON")?;
         Ok(database)
     }
 
@@ -327,8 +329,19 @@ impl Database {
         if self.is_read_only || is_untouched || !self.keeps_a_journal()? {
             return Ok(());
         }
+        self.give_back_space().ok();
         self.settle()?;
         self.set("journal_mode", "DELETE")
+    }
+
+    fn give_back_space(&self) -> Result<(), StoreError> {
+        let size = u64::from(self.number("PRAGMA page_size")?);
+        let unused = u64::from(self.number("PRAGMA freelist_count")?);
+        let all = u64::from(self.number("PRAGMA page_count")?);
+        if unused * size >= WORTH_GIVING_BACK && unused * 4 >= all {
+            self.connection.execute_batch("VACUUM")?;
+        }
+        Ok(())
     }
 }
 

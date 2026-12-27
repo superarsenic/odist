@@ -1,9 +1,10 @@
 use crate::StoreError;
 use crate::loading::{StoredId, json};
+use crate::schema::ADD_STEPS;
 use odist_core::encoding::{operations_from, operations_value};
-use odist_core::{EventRef, Id, LogEntry, Origin};
+use odist_core::{EventRef, Id, LogEntry, Origin, Position, Selection, UndoStep};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
-use serde_json::Value;
+use serde_json::{Value, json as value};
 use std::sync::Arc;
 
 const ORIGINS: [(Origin, &str); 6] = [
@@ -14,6 +15,12 @@ const ORIGINS: [(Origin, &str); 6] = [
     (Origin::Import, "import"),
     (Origin::Remote, "remote"),
 ];
+
+pub(crate) const KEPT_STEPS: i64 = 50;
+const LONGEST_LOG: i64 = 2000;
+const STARTS: &str = "starts";
+const CONTINUES: &str = "continues";
+const NO_OPERATIONS: &str = "[]";
 
 fn unreadable() -> StoreError {
     StoreError::Unreadable("the log of changes".to_owned())
@@ -55,6 +62,104 @@ fn parents_from(value: &Value) -> Option<Vec<EventRef>> {
     value.as_array()?.iter().map(read).collect()
 }
 
+fn step_name(step: UndoStep) -> &'static str {
+    match step {
+        UndoStep::Starts => STARTS,
+        UndoStep::Continues => CONTINUES,
+    }
+}
+
+fn step_from(name: &str) -> Option<UndoStep> {
+    let known = [UndoStep::Starts, UndoStep::Continues];
+    known.into_iter().find(|step| step_name(*step) == name)
+}
+
+fn selections_value(change: &odist_core::Transaction) -> Value {
+    let place = |at: Position| value!([at.node.to_string(), at.offset.0]);
+    let written = |selection: Option<Selection>| {
+        selection.map(|selection| value!([place(selection.anchor), place(selection.caret)]))
+    };
+    value!([
+        written(change.selection_before),
+        written(change.selection_after)
+    ])
+}
+
+fn selection_from(value: &Value) -> Option<Selection> {
+    let place = |value: &Value| {
+        let node = Id::parse(value[0].as_str()?)?;
+        let offset = value[1].as_u64()?.try_into().ok()?;
+        Some(Position::new(node, offset))
+    };
+    Some(Selection {
+        anchor: place(&value[0])?,
+        caret: place(&value[1])?,
+    })
+}
+
+fn knows_steps(connection: &Connection) -> Result<bool, StoreError> {
+    let query = "SELECT count(*) FROM pragma_table_info('log') WHERE name = 'step'";
+    let found: i64 = connection.query_row(query, [], |row| row.get(0))?;
+    Ok(found > 0)
+}
+
+fn first_recent(connection: &Connection, document: Id) -> Result<i64, StoreError> {
+    let id = document.to_bytes();
+    let query = "SELECT coalesce(max(ord), 0) + 1 FROM log WHERE doc_id = ? AND step IS NULL";
+    let known: i64 = connection.query_row(query, [id], |row| row.get(0))?;
+    let query = "SELECT ord FROM log WHERE doc_id = ? AND ord >= ? AND step = ? \
+        ORDER BY ord DESC LIMIT 1 OFFSET ?";
+    let bounds = params![id, known, STARTS, KEPT_STEPS - 1];
+    let first = connection.query_row(query, bounds, |row| row.get(0));
+    Ok(first.optional()?.unwrap_or(known))
+}
+
+pub(crate) fn recent(connection: &Connection, document: Id) -> Result<Vec<LogEntry>, StoreError> {
+    if !knows_steps(connection)? {
+        return Ok(Vec::new());
+    }
+    read_from(connection, document, first_recent(connection, document)?)
+}
+
+pub(crate) fn is_too_long(connection: &Connection, document: Id) -> Result<bool, StoreError> {
+    let query = "SELECT log_length FROM documents WHERE doc_id = ?";
+    let length: i64 = connection.query_row(query, [document.to_bytes()], |row| row.get(0))?;
+    Ok(length > LONGEST_LOG)
+}
+
+pub(crate) fn holds_old_changes(connection: &Connection, document: Id) -> Result<bool, StoreError> {
+    if !knows_steps(connection)? {
+        return Ok(false);
+    }
+    let first = first_recent(connection, document)?;
+    let query = "SELECT EXISTS (SELECT 1 FROM log WHERE doc_id = ? AND ord < ? \
+        AND operations <> ?)";
+    let bounds = params![document.to_bytes(), first, NO_OPERATIONS];
+    Ok(connection.query_row(query, bounds, |row| row.get(0))?)
+}
+
+pub(crate) fn forget_old_changes(
+    transaction: &Transaction,
+    document: Id,
+) -> Result<(), StoreError> {
+    let id = document.to_bytes();
+    let first = first_recent(transaction, document)?;
+    transaction.execute(
+        "DELETE FROM log WHERE doc_id = ? AND ord < ? \
+         AND ord NOT IN (SELECT max(ord) FROM log GROUP BY agent)",
+        params![id, first],
+    )?;
+    transaction.execute(
+        "UPDATE log SET operations = ?, step = NULL, selections = NULL \
+         WHERE doc_id = ? AND ord < ?",
+        params![NO_OPERATIONS, id, first],
+    )?;
+    let query = "UPDATE documents SET log_length = \
+        (SELECT count(*) FROM log WHERE doc_id = ?1) WHERE doc_id = ?1";
+    transaction.execute(query, [id])?;
+    Ok(())
+}
+
 pub(crate) fn append(
     transaction: &Transaction,
     document: Id,
@@ -63,9 +168,12 @@ pub(crate) fn append(
     let Some(newest) = entries.last() else {
         return Ok(());
     };
+    if !knows_steps(transaction)? {
+        transaction.execute_batch(ADD_STEPS)?;
+    }
     let mut write = transaction.prepare_cached(
         "INSERT INTO log (doc_id, agent, seq, seq_len, transaction_id, author, parents, origin, \
-         timestamp_ms, operations) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         timestamp_ms, operations, step, selections) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )?;
     for entry in entries {
         let change = &entry.transaction;
@@ -80,6 +188,8 @@ pub(crate) fn append(
             origin_name(change.origin),
             change.timestamp_ms,
             operations_value(&change.operations).to_string(),
+            entry.step.map(step_name),
+            selections_value(change).to_string(),
         ])?;
     }
     let query = "UPDATE documents SET log_length = log_length + ?, log_agent = ?, log_seq = ? \
@@ -125,11 +235,24 @@ pub(crate) fn next_sequence(connection: &Connection, agent: Id) -> Result<u64, S
 }
 
 pub(crate) fn read(connection: &Connection, document: Id) -> Result<Vec<LogEntry>, StoreError> {
-    let mut query = connection.prepare(
-        "SELECT agent, seq, transaction_id, author, parents, origin, timestamp_ms, operations \
-         FROM log WHERE doc_id = ? ORDER BY ord",
-    )?;
-    let mut rows = query.query([document.to_bytes()])?;
+    read_from(connection, document, 0)
+}
+
+fn read_from(
+    connection: &Connection,
+    document: Id,
+    first: i64,
+) -> Result<Vec<LogEntry>, StoreError> {
+    let steps = if knows_steps(connection)? {
+        "step, selections"
+    } else {
+        "NULL, NULL"
+    };
+    let mut query = connection.prepare(&format!(
+        "SELECT agent, seq, transaction_id, author, parents, origin, timestamp_ms, operations, \
+         {steps} FROM log WHERE doc_id = ? AND ord >= ? ORDER BY ord"
+    ))?;
+    let mut rows = query.query(params![document.to_bytes(), first])?;
     let mut entries = Vec::new();
     while let Some(row) = rows.next()? {
         entries.push(entry_from(row)?);
@@ -141,6 +264,11 @@ fn entry_from(row: &Row) -> Result<LogEntry, StoreError> {
     let parents = parents_from(&json(row, 4)?).ok_or_else(unreadable)?;
     let origin = origin_from(&row.get::<_, String>(5)?).ok_or_else(unreadable)?;
     let operations = operations_from(json(row, 7)?)?;
+    let step: Option<String> = row.get(8)?;
+    let selections: Option<String> = row.get(9)?;
+    let selections: Value = selections
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
     Ok(LogEntry {
         event: EventRef {
             agent: row.get::<_, StoredId>(0)?.0,
@@ -152,7 +280,10 @@ fn entry_from(row: &Row) -> Result<LogEntry, StoreError> {
             author: row.get::<_, StoredId>(3)?.0,
             origin,
             timestamp_ms: row.get(6)?,
+            selection_before: selection_from(&selections[0]),
+            selection_after: selection_from(&selections[1]),
             ..odist_core::Transaction::new(operations)
         }),
+        step: step.as_deref().and_then(step_from),
     })
 }

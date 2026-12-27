@@ -463,7 +463,10 @@ fn a_merge_that_fails_at_any_step_loses_nothing() {
     println!("{failures} steps of a merge failed in turn");
     assert!(failures > 5);
     store.close().unwrap();
-    assert_holds(&path, &original, &[history.document()]);
+    let store = DocumentStore::open(&path).unwrap();
+    assert_eq!(store.document(), history.document());
+    let kept = store.log().unwrap().len();
+    assert_eq!(kept, (failures + 1).min(crate::log::KEPT_STEPS as usize));
 }
 
 fn left_behind(folder: &Folder, path: &Path) -> Vec<u8> {

@@ -8,7 +8,7 @@ use gpui::{
     WeakEntity, Window,
 };
 use odist_core::style::Styles;
-use odist_core::{Document, EventRef, Id, PageSetup, ResolvedStyles};
+use odist_core::{Document, EventRef, Id, LogEntry, PageSetup, ResolvedStyles};
 use odist_interchange::{Asset, Assets, assets_used_by};
 use odist_layout::PictureState;
 use odist_store::{
@@ -87,6 +87,16 @@ struct ChapterView {
     _changes: [Subscription; 4],
 }
 
+fn recent_changes(store: &DocumentStore) -> Vec<LogEntry> {
+    if store.is_read_only() {
+        return Vec::new();
+    }
+    store.recent_changes().unwrap_or_else(|error| {
+        eprintln!("The recent changes of a chapter can't be undone: {error}");
+        Vec::new()
+    })
+}
+
 impl EventEmitter<ChapterEvent> for Chapter {}
 
 impl Chapter {
@@ -103,6 +113,7 @@ impl Chapter {
             author: look.author,
             next_sequence: store.next_sequence(look.author)?,
             head: store.head(),
+            recent: recent_changes(&store),
         };
         let document = store.document().clone();
         let page =

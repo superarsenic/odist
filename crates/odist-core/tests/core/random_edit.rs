@@ -12,7 +12,7 @@ use odist_core::style::{BoxStyleRef, TableStyles};
 use odist_core::{
     Alignment, Annotation, AnnotationRole, Bias, BorderPreset, CharOffset, ColorChoice, Document,
     History, Id, ListItem, ListKind, Look, Marks, NamedColor, NodeKind, Numbers, Operation,
-    ParagraphBreak, Position, Selection, StyleRef, TableExtent, Transaction, attribute,
+    ParagraphBreak, Position, Selection, StyleRef, TableExtent, Transaction, UndoStep, attribute,
 };
 use proptest::prelude::*;
 use std::sync::Arc;
@@ -320,5 +320,44 @@ proptest! {
             assert_marks_found(history.document());
         }
         prop_assert_eq!(history.document(), &last);
+    }
+
+    #[test]
+    fn a_history_that_remembers_its_log_undoes_and_redoes_the_same(
+        choices in proptest::collection::vec((any::<Choice>(), 0..6u8), 1..30),
+        forgotten in 0..10usize,
+    ) {
+        let original = with_notes_and_comments();
+        let mut history = History::new(original, Id::generate(), Id::generate());
+        for (choice, action) in choices {
+            match action {
+                0 => drop(history.undo(0).unwrap()),
+                1 => drop(history.redo(0).unwrap()),
+                _ => {
+                    let edit = arbitrary_edit(history.document(), choice);
+                    history.commit(edit).unwrap();
+                }
+            }
+        }
+        let log = history.take_log();
+        let starts: Vec<usize> = (0..log.len())
+            .filter(|index| log[*index].step == Some(UndoStep::Starts))
+            .collect();
+        let first = starts.get(forgotten).copied().unwrap_or(0);
+        let document = history.document().clone();
+        let resumed = History::resume(document, Id::generate(), Id::NIL, 0, None);
+        let resumed = resumed.remembering(&log[first..]);
+        for is_undo in [true, false] {
+            let mut whole = history.clone();
+            let mut kept = resumed.clone();
+            let turn = |history: &mut History| {
+                if is_undo { history.undo(0) } else { history.redo(0) }
+            };
+            while turn(&mut kept).unwrap().is_some() {
+                prop_assert!(turn(&mut whole).unwrap().is_some());
+                prop_assert_eq!(kept.document(), whole.document());
+            }
+            prop_assert!(first > 0 || turn(&mut whole).unwrap().is_none());
+        }
     }
 }

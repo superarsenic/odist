@@ -17,6 +17,7 @@ pub struct DocumentStore {
     saved: Document,
     rows: SavedRows,
     head: Option<EventRef>,
+    has_saved: bool,
     set_aside: Vec<PathBuf>,
     copy: Option<WorkingCopy>,
     leftover: Leftover,
@@ -89,6 +90,7 @@ impl DocumentStore {
             saved: document.clone(),
             rows,
             head: file.log.last().map(|newest| newest.event),
+            has_saved: false,
             set_aside,
             copy: None,
             leftover: Leftover::default(),
@@ -101,6 +103,7 @@ impl DocumentStore {
         let loaded = load(connection)?;
         Ok(Self {
             head: log::head(connection, loaded.document.id())?,
+            has_saved: false,
             saved: loaded.document,
             rows: loaded.rows,
             set_aside: Vec::new(),
@@ -174,13 +177,21 @@ impl DocumentStore {
     }
 
     pub fn publish(&mut self) -> Result<Publication, StoreError> {
+        self.shorten_what_is_published();
         match (&mut self.copy, &mut self.database) {
             (Some(copy), Some(database)) => copy.publish(database),
             _ => Ok(Publication::default()),
         }
     }
 
+    fn shorten_what_is_published(&mut self) {
+        if self.has_unpublished_changes() == Ok(true) {
+            self.forget_old_changes().ok();
+        }
+    }
+
     pub(crate) fn start_publishing(&mut self) -> Result<Option<Outgoing>, StoreError> {
+        self.shorten_what_is_published();
         match (&self.copy, &mut self.database) {
             (Some(copy), Some(database)) => copy.start_publishing(database),
             _ => Ok(None),
@@ -259,6 +270,22 @@ impl DocumentStore {
         log::read(self.connection()?, self.saved.id())
     }
 
+    pub fn recent_changes(&self) -> Result<Vec<LogEntry>, StoreError> {
+        log::recent(self.connection()?, self.saved.id())
+    }
+
+    fn forget_old_changes(&mut self) -> Result<(), StoreError> {
+        let id = self.saved.id();
+        if self.is_read_only() || !self.has_saved {
+            return Ok(());
+        }
+        let database = self.database_mut()?;
+        if log::holds_old_changes(database.connection(), id)? {
+            database.write(|transaction| log::forget_old_changes(transaction, id))?;
+        }
+        Ok(())
+    }
+
     pub fn save(
         &mut self,
         document: &Document,
@@ -284,13 +311,18 @@ impl DocumentStore {
             if entries.is_empty() && !changed.is_empty() {
                 return Err(StoreError::ChangeWithoutLog);
             }
-            log::append(transaction, document.id(), entries)
+            log::append(transaction, document.id(), entries)?;
+            if log::is_too_long(transaction, document.id())? {
+                log::forget_old_changes(transaction, document.id())?;
+            }
+            Ok(())
         });
         if committed.is_err() && !self.holds(entries) {
             return committed;
         }
         self.rows.apply(changed);
         self.saved = document.clone();
+        self.has_saved = true;
         self.head = entries.last().map(|newest| newest.event).or(self.head);
         Ok(())
     }
@@ -345,6 +377,9 @@ impl DocumentStore {
     }
 
     fn finish(&mut self) -> Result<Publication, StoreError> {
+        if self.copy.is_none() {
+            self.forget_old_changes().ok();
+        }
         let published = self.publish();
         let Some(database) = self.database.take() else {
             return published;

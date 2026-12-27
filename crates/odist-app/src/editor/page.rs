@@ -56,12 +56,13 @@ struct Preview {
     edit: Transaction,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Writing {
     pub agent: Id,
     pub author: Id,
     pub next_sequence: u64,
     pub head: Option<EventRef>,
+    pub recent: Vec<LogEntry>,
 }
 
 impl Page {
@@ -71,6 +72,7 @@ impl Page {
             author: Id::generate(),
             next_sequence: 0,
             head: None,
+            recent: Vec::new(),
         };
         let styles = Arc::clone(StyleSheet::default().resolved());
         Self::resume(document, writing, styles, typesetter)
@@ -88,7 +90,8 @@ impl Page {
             writing.author,
             writing.next_sequence,
             writing.head,
-        );
+        )
+        .remembering(&writing.recent);
         Self::showing(Manuscript::new(history), styles, typesetter)
     }
 
