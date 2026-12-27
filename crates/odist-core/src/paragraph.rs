@@ -21,6 +21,7 @@ pub mod attribute {
     pub const CALLOUT_KIND: &str = "kind";
     pub const CALLOUT_TITLE: &str = "title";
     pub const CALLOUT_COLOR: &str = "color";
+    pub const FIELD_NAME: &str = "name";
 
     pub const COLUMN_SPAN: &str = "colspan";
     pub const ROW_SPAN: &str = "rowspan";

@@ -48,6 +48,8 @@ impl InstalledList {
             remove: cx.focus_handle(),
         });
         self.rows = rows.collect();
+        self.project
+            .update(cx, |project, cx| project.read_extensions(cx));
         cx.notify();
     }
 
@@ -105,6 +107,8 @@ impl InstalledList {
         if let Some(settings) = self.project.read(cx).settings() {
             settings.turn_extension(id, !settings.is_extension_on(id));
         }
+        self.project
+            .update(cx, |project, cx| project.read_extensions(cx));
         cx.notify();
     }
 

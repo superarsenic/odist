@@ -1,4 +1,6 @@
+use super::blocks::blocks_of;
 use super::included::INCLUDED_EXTENSIONS;
+use odist_core::edit::BlockType;
 use serde_json::{Map, Value};
 use std::io;
 use thiserror::Error;
@@ -34,6 +36,7 @@ pub struct ExtensionPackage {
     pub version: String,
     pub author: String,
     pub licence: String,
+    pub blocks: Vec<BlockType>,
 }
 
 impl ExtensionPackage {
@@ -61,6 +64,7 @@ impl ExtensionPackage {
             return Err(ExtensionProblem::Included(known.name));
         }
         Ok(Self {
+            blocks: blocks_of(&manifest, &id)?,
             id,
             name: line(&manifest, "name")?,
             version: line(&manifest, "version")?,
@@ -70,15 +74,20 @@ impl ExtensionPackage {
     }
 }
 
-fn line(manifest: &Map<String, Value>, field: &'static str) -> Result<String, ExtensionProblem> {
-    let text = manifest.get(field).and_then(Value::as_str).map(str::trim);
-    text.filter(|text| {
-        !text.is_empty()
-            && text.chars().count() <= LONGEST_NAME
-            && !text.chars().any(char::is_control)
-    })
-    .map(str::to_owned)
-    .ok_or(ExtensionProblem::Damaged(field))
+pub(super) fn line(
+    manifest: &Map<String, Value>,
+    field: &'static str,
+) -> Result<String, ExtensionProblem> {
+    let text = manifest.get(field).and_then(Value::as_str);
+    text.and_then(short_line)
+        .map(str::to_owned)
+        .ok_or(ExtensionProblem::Damaged(field))
+}
+
+pub(super) fn short_line(text: &str) -> Option<&str> {
+    let text = text.trim();
+    let is_short = !text.is_empty() && text.chars().count() <= LONGEST_NAME;
+    (is_short && !text.chars().any(char::is_control)).then_some(text)
 }
 
 pub(super) fn is_extension_id(id: &str) -> bool {
@@ -89,7 +98,7 @@ pub(super) fn is_extension_id(id: &str) -> bool {
     has_two && parts.next().is_none()
 }
 
-fn is_part(part: &str) -> bool {
+pub(super) fn is_part(part: &str) -> bool {
     part.len() <= LONGEST_PART
         && !part.is_empty()
         && !part.starts_with('-')

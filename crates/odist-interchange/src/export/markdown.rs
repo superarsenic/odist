@@ -90,7 +90,9 @@ impl<'a> Source<'a> {
             }
             if let Some(table) = self.content.document.table(node.id) {
                 parts.add(&self.table(&table));
-            } else if node.kind == NodeKind::Callout {
+            } else if node.is_field() {
+                parts.add(&self.field(node));
+            } else if node.is_framed() {
                 parts.add(&self.callout(node));
             } else if node.kind == NodeKind::HorizontalLine {
                 parts.add(RULE);
@@ -184,12 +186,21 @@ impl<'a> Source<'a> {
         };
         let label = self.content.sheet.resolved().callout(callout).label;
         let title = label.filter(|title| mark.is_empty() || **title != *usual_title);
-        let title = title.map_or_else(String::new, |title| {
-            self.letters(&Letters::plain(&title, Look::BOLD), LineEnd::Space) + "\n\n"
-        });
+        let title = title.map_or_else(String::new, |title| self.bold_line(&title));
         let items = self.content.items(callout.children().iter().copied());
         let content = self.markdown_of(&items, true);
         quote(&[mark, &title, &content].concat())
+    }
+
+    fn field(&self, field: &Node) -> String {
+        let label = self.content.sheet.resolved().callout(field).label;
+        let title = label.map_or_else(String::new, |label| self.bold_line(&label));
+        let items = self.content.items(field.children().iter().copied());
+        title + &self.markdown_of(&items, true)
+    }
+
+    fn bold_line(&self, text: &str) -> String {
+        self.letters(&Letters::plain(text, Look::BOLD), LineEnd::Space) + "\n\n"
     }
 
     fn table(&self, table: &Table) -> String {

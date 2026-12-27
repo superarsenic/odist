@@ -163,3 +163,32 @@ fn zoom_moves_in_steps_also_from_between_them() {
         assert_eq!(smaller_zoom(from), to, "{from}");
     }
 }
+
+#[test]
+fn turning_vim_mode_off_keeps_its_extension() {
+    let computer = Computer::new();
+    let window = computer.window();
+    let state = || [Switch::VimExtension, Switch::Vim].map(|switch| window.is_in_use(switch));
+    window.flip(Switch::VimExtension);
+    assert_eq!(state(), [true, true]);
+    window.flip(Switch::Vim);
+    assert_eq!(state(), [true, false]);
+    window.flip(Switch::VimExtension);
+    assert_eq!(state(), [false, false]);
+    window.flip(Switch::Vim);
+    assert_eq!(state(), [true, true]);
+    window.flip(Switch::VimExtension);
+    assert_eq!(state(), [false, false]);
+    window.close().unwrap();
+}
+
+#[test]
+fn vim_that_was_on_in_an_older_version_is_an_extension_in_use() {
+    let computer = Computer::new();
+    let window = computer.window();
+    window.turn(Switch::Vim, true);
+    assert!(window.is_in_use(Switch::VimExtension));
+    window.flip(Switch::Vim);
+    assert!(window.is_in_use(Switch::VimExtension));
+    window.close().unwrap();
+}

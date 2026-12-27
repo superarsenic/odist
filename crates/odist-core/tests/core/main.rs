@@ -6,6 +6,7 @@ mod callout;
 mod details;
 mod edit;
 mod encoding;
+mod extension_block;
 mod formula;
 mod fragment;
 mod history;

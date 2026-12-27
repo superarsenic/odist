@@ -1,4 +1,4 @@
-use crate::{AnnotationSet, Attributes, Id, Text};
+use crate::{AnnotationSet, Attributes, Id, Text, attribute};
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -22,6 +22,8 @@ pub enum NodeKind {
 }
 
 impl NodeKind {
+    pub const FIELD: &str = "field";
+
     const KNOWN: [Self; 9] = [
         Self::Paragraph,
         Self::Callout,
@@ -213,6 +215,23 @@ impl Node {
 
     pub fn is_container(&self) -> bool {
         matches!(self.content, Content::Children(_))
+    }
+
+    pub fn is_field(&self) -> bool {
+        matches!(&self.kind, NodeKind::Unknown(name) if **name == *NodeKind::FIELD)
+    }
+
+    pub fn is_framed(&self) -> bool {
+        let has_title = || {
+            let title = self.attributes.get(attribute::CALLOUT_TITLE);
+            title.is_some_and(serde_json::Value::is_string)
+        };
+        self.is_container()
+            && match self.kind {
+                NodeKind::Callout => true,
+                NodeKind::Unknown(_) => has_title(),
+                _ => false,
+            }
     }
 
     pub fn is_unknown(&self) -> bool {

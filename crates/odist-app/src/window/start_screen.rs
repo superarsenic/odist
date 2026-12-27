@@ -19,7 +19,7 @@ const WIDTH: f32 = 600.0;
 const ROW_HEIGHT: f32 = 46.0;
 const MOST_ROWS: f32 = 7.0;
 const AT_START: &str = "Show this when Odist starts";
-const USE_VIM: &str = "Use Vim's keys";
+const USE_VIM: &str = "Use Vim mode";
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([

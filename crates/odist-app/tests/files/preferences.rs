@@ -6,6 +6,7 @@ use odist_app::theme::{PALETTES, Theme};
 use odist_core::edit::ChapterDetails;
 use odist_workspace::{LightOrDark, Switch};
 
+const VIM_BUTTON: &str = "tool-editor.vim.toggle";
 const OPEN: &str = "ctrl-alt-,";
 const DIALOG: &str = "preferences-dialog";
 
@@ -82,21 +83,27 @@ fn a_colour_scheme_is_chosen_from_a_list_and_kept(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_keys_of_vim_are_turned_on_without_leaving_the_window(cx: &mut TestAppContext) {
+fn vim_mode_is_an_extension_whose_button_stays_while_the_mode_is_off(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = with_preferences(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1300.0), px(850.0)));
+    assert!(!shelf.has(VIM_BUTTON));
     shelf.point_and_click("preferences-Extensions");
-    let had_hints = shelf.is_turned_on(Switch::VimKeyHints);
-    assert!(!shelf.has("preference-Key hints"));
-    shelf.point_and_click("preference-Vim");
+    shelf.point_and_click("preference-Vim Mode");
     assert!(shelf.is_turned_on(Switch::Vim) && shelf.has(DIALOG));
-    shelf.point_and_click("preference-Key hints");
-    assert_ne!(shelf.is_turned_on(Switch::VimKeyHints), had_hints);
+    assert!(!shelf.has("preference-Key hints"));
     shelf.strike("escape");
+    assert!(shelf.has("NORMAL") && shelf.has(VIM_BUTTON));
+    shelf.point_and_click(VIM_BUTTON);
+    assert!(!shelf.is_turned_on(Switch::Vim));
+    assert!(!shelf.has("NORMAL") && shelf.has(VIM_BUTTON));
+    shelf.point_and_click(VIM_BUTTON);
     assert!(shelf.has("NORMAL"));
     shelf.strike("space ,");
-    assert!(shelf.has(DIALOG));
+    shelf.point_and_click("preferences-Extensions");
+    shelf.point_and_click("preference-Vim Mode");
     shelf.strike("escape");
+    assert!(!shelf.is_turned_on(Switch::Vim) && !shelf.has(VIM_BUTTON));
     finish(&mut shelf);
 }
 
@@ -114,22 +121,20 @@ fn the_page_of_extensions_has_a_command_and_works_by_keyboard(cx: &mut TestAppCo
     let hints = shelf.is_turned_on(Switch::VimKeyHints);
     assert!(hints, "a command of an extension that is off ran");
     shelf.strike("escape escape");
-    find(&mut shelf, "Extensions");
+    find(&mut shelf, "Extensions…");
     assert!(shelf.has("preferences-title-Extensions"));
     shelf.strike("tab");
     shelf.cx.simulate_keystrokes("space");
     shelf.release("space");
     assert!(shelf.is_turned_on(Switch::Vim));
-    assert!(shelf.has("preference-Relative line numbers"));
     shelf.cx.simulate_keystrokes("space");
     shelf.release("space");
     assert!(!shelf.is_turned_on(Switch::Vim));
-    assert!(!shelf.has("preference-Relative line numbers"));
     shelf.strike("escape");
     find(&mut shelf, "Welcome screen");
-    shelf.point_and_click("Use Vim's keys");
+    shelf.point_and_click("Use Vim mode");
     assert!(shelf.is_turned_on(Switch::Vim));
-    shelf.point_and_click("Use Vim's keys");
+    shelf.point_and_click("Use Vim mode");
     assert!(!shelf.is_turned_on(Switch::Vim));
     finish(&mut shelf);
 }

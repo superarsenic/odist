@@ -87,6 +87,11 @@ pub(super) fn written(keys: &[char]) -> String {
 }
 
 impl MainWindow {
+    pub(super) fn offers_vim(&self, cx: &gpui::App) -> bool {
+        let settings = self.project().read(cx).settings();
+        settings.is_some_and(|settings| settings.is_in_use(Switch::VimExtension))
+    }
+
     pub(super) fn has_vim(&self, cx: &gpui::App) -> bool {
         let settings = self.project().read(cx).settings();
         settings.is_some_and(|settings| settings.is_on(Switch::Vim))

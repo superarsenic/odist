@@ -117,6 +117,8 @@ pub enum Condition {
     HasChapters,
     HasNumberedChapter,
     HasVim,
+    HasExtensionBlocks,
+    InExtensionBlock,
 }
 
 impl Condition {

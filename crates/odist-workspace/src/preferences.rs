@@ -95,6 +95,7 @@ pub enum Switch {
     PasteKeepsLook,
     TypewriterScrolling,
     DimOtherParagraphs,
+    VimExtension,
     Vim,
     VimKeyHints,
     VimDisplayLines,
@@ -121,7 +122,7 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 19] = [
         Self::MenuBar,
         Self::StatusBar,
         Self::SystemTitleBar,
@@ -135,6 +136,7 @@ impl Switch {
         Self::PasteKeepsLook,
         Self::TypewriterScrolling,
         Self::DimOtherParagraphs,
+        Self::VimExtension,
         Self::Vim,
         Self::VimKeyHints,
         Self::VimDisplayLines,
@@ -202,9 +204,16 @@ impl Switch {
                 described("distractionFree/typewriterScrolling", false, None)
             }
             Self::DimOtherParagraphs => described("distractionFree/focusDimming", false, None),
+            Self::VimExtension => {
+                described("extension/odist.vim", false, Some("app.extensions.vim"))
+            }
             Self::Vim => described("editor/vimEnabled", false, Some("editor.vim.toggle")),
             Self::VimKeyHints => described("editor/whichKey", true, Some("view.whichKey.toggle")),
-            Self::VimDisplayLines => described("editor/vimDisplayLines", true, None),
+            Self::VimDisplayLines => described(
+                "editor/vimDisplayLines",
+                true,
+                Some("view.vimDisplayLines.toggle"),
+            ),
             Self::WelcomeScreen => described("application/welcomeScreen", true, None),
             Self::UpdateCheck => described("application/updateCheck", false, None),
         }
@@ -243,6 +252,21 @@ impl LightOrDark {
 impl ComputerSettings {
     pub fn is_on(&self, switch: Switch) -> bool {
         switch.is_on_with(self.get(switch.description().key).as_ref())
+    }
+
+    pub fn is_in_use(&self, switch: Switch) -> bool {
+        let needs_it = switch == Switch::VimExtension && self.is_on(Switch::Vim);
+        needs_it || self.is_on(switch)
+    }
+
+    pub fn flip(&self, switch: Switch) {
+        let on = !self.is_in_use(switch);
+        self.turn(switch, on);
+        match switch {
+            Switch::VimExtension => self.turn(Switch::Vim, on),
+            Switch::Vim => self.turn(Switch::VimExtension, true),
+            _ => {}
+        }
     }
 
     pub fn was_on(data_folder: &Path, work_folder: &Path, switch: Switch) -> bool {

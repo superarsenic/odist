@@ -105,8 +105,10 @@ impl MainWindow {
     }
 
     fn offers_when(&self, condition: Condition, cx: &App) -> bool {
-        if condition == Condition::HasVim {
-            return self.has_vim(cx);
+        match condition {
+            Condition::HasVim => return self.offers_vim(cx),
+            Condition::HasExtensionBlocks => return self.has_extension_blocks(cx),
+            _ => {}
         }
         self.view(cx)
             .is_some_and(|view| view.read(cx).page().meets(condition))

@@ -1,4 +1,3 @@
-use crate::boxes::SIDE_PADDING;
 use crate::document_layout::DocumentLayout;
 use crate::units::points;
 use crate::written::{Source, natural_width};
@@ -79,8 +78,11 @@ impl DocumentLayout {
             };
             match node.kind {
                 NodeKind::Table => self.blocks.width_of_table(child),
-                NodeKind::Callout => self.natural_width_inside(child) + 2.0 * SIDE_PADDING,
-                _ if node.is_container() => self.natural_width_inside(child),
+                _ if node.is_container() => {
+                    let framing = self.blocks.framing(child);
+                    let side = framing.map_or(0.0, |framing| framing.spacing.side);
+                    self.natural_width_inside(child) + 2.0 * side
+                }
                 _ => {
                     let Some(area) = self.blocks.area_of(child) else {
                         return 0.0;

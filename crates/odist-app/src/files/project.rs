@@ -15,6 +15,7 @@ use gpui::{
     Subscription, Task, WeakEntity, Window,
 };
 use odist_commands::{System, advice_for, key_for};
+use odist_core::edit::BlockType;
 use odist_core::style::Styles;
 use odist_core::{EventRef, Id, PageSetup, ResolvedStyles};
 use odist_store::{
@@ -24,7 +25,8 @@ use odist_store::{
 };
 use odist_text::{Fonts, Typesetter};
 use odist_workspace::{
-    ComputerSettings, Panes, ProjectPath, Spelling, Switch, chapters_in, write_sample_project,
+    ComputerSettings, InstalledExtensions, Panes, ProjectPath, Spelling, Switch, chapters_in,
+    write_sample_project,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -75,6 +77,8 @@ struct Contents {
 pub struct Project {
     computer: Arc<Computer>,
     settings: Option<Arc<ComputerSettings>>,
+    extension_blocks: Vec<BlockType>,
+    reading_extensions: Option<Task<()>>,
     recent: Vec<PathBuf>,
     pub(super) panes: Panes,
     is_reading: bool,
@@ -202,6 +206,7 @@ impl Project {
             while rings.next().await.is_some() {
                 let heard = project.update(cx, |project, cx| {
                     project.read_recent_projects(cx);
+                    project.read_extensions(cx);
                     cx.emit(ProjectEvent::SettingsChanged);
                 });
                 if heard.is_err() {
@@ -226,6 +231,8 @@ impl Project {
         let project = Self {
             computer,
             settings: None,
+            extension_blocks: Vec::new(),
+            reading_extensions: None,
             recent: Vec::new(),
             panes: Panes::plain(None),
             is_reading: false,
@@ -264,6 +271,7 @@ impl Project {
             let kept = settings.clone();
             let used = project.update_in(cx, |project, window, cx| {
                 project.settings = Some(settings);
+                project.read_extensions(cx);
                 project.recent = recent;
                 if let Some(notice) = notice {
                     let problem = Problem::plain("Preferences", notice.to_string());
@@ -300,6 +308,27 @@ impl Project {
 
     pub fn data_folder(&self) -> PathBuf {
         self.computer.folders.data()
+    }
+
+    pub fn extension_blocks(&self) -> &[BlockType] {
+        &self.extension_blocks
+    }
+
+    pub fn read_extensions(&mut self, cx: &mut Context<Self>) {
+        let Some(settings) = self.settings.clone() else {
+            return;
+        };
+        let installed = InstalledExtensions::in_folder(&self.data_folder());
+        let reading = cx.background_spawn(async move { settings.offered_blocks(&installed) });
+        self.reading_extensions = Some(cx.spawn(async move |project, cx| {
+            let blocks = reading.await;
+            let _ = project.update(cx, |project, cx| {
+                if project.extension_blocks != blocks {
+                    project.extension_blocks = blocks;
+                    cx.notify();
+                }
+            });
+        }));
     }
 
     pub fn settings(&self) -> Option<&ComputerSettings> {

@@ -510,3 +510,19 @@ fn unknown_blocks_show_their_content() {
     let nodes = holding(Node::container(unknown), vec![paragraph("inside")]);
     holds(&html(nodes), &[">inside</p>"]);
 }
+
+#[test]
+fn a_block_of_an_extension_is_a_box_with_labelled_fields() {
+    let written = html(crate::export::monster());
+    holds(
+        &written,
+        &[
+            "<div data-callout=\"sidebar\"",
+            "Monster",
+            ">Goblin</p>",
+            "<p><b>Traits</b></p>",
+            ">Sneaky</p>",
+        ],
+    );
+    assert_eq!(written.matches("<div").count(), 1);
+}

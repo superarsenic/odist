@@ -5,12 +5,13 @@ What is new for people who use Odist, newest version first.
 ## Next
 
 **New**
-- Preferences has a page for extensions, also reached with the command "Extensions…". Vim is the first one.
+- Preferences has a page for extensions, also reached with the command "Extensions…". Vim Mode is the first one.
 - Extensions can be installed from a file, switched on and off, and removed on that page.
-- The welcome screen offers Vim's keys.
+- Extensions can bring blocks with named fields. The first one is a stat block with name, type, armour, health, speed, ability scores, traits and actions. “Block from an extension…” in the Insert menu puts it into the chapter, and exports show it as a box with its labels. It stays as it is when the extension is removed.
+- The welcome screen offers Vim mode.
 
 **Changed**
-- While Vim is off, its button, settings and commands are hidden. The command that turns it on stays, with its shortcut.
+- The Vim button is there only while the extension Vim Mode is on. It turns the mode on and off, and the list beside it holds all settings of the mode, now also how j and k move. The shortcut for Vim mode works always and turns the extension on when needed.
 
 ## 0.2.0
 

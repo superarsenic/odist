@@ -22,14 +22,14 @@ pub fn can_hold_table(document: &Document, selection: Selection) -> bool {
     place.is_some_and(|place| may_hold_table(document, place.parent))
 }
 
-struct NewTable {
-    nodes: Vec<Node>,
-    id: Id,
-    first_paragraph: Option<Id>,
+pub(super) struct NewTree {
+    pub(super) nodes: Vec<Node>,
+    pub(super) id: Id,
+    pub(super) first_paragraph: Option<Id>,
 }
 
-impl NewTable {
-    fn of(parent: Option<Id>, rows: impl IntoIterator<Item = Vec<Node>>) -> Self {
+impl NewTree {
+    pub(super) fn table(parent: Option<Id>, rows: impl IntoIterator<Item = Vec<Node>>) -> Self {
         let table = Node::container(NodeKind::Table).inside(parent);
         let id = table.id;
         let mut nodes = vec![table];
@@ -65,6 +65,47 @@ impl NewTable {
         });
         builder.push_all(operations.collect());
     }
+
+    pub(super) fn insert_at_caret(
+        self,
+        builder: &mut Builder,
+        document: &Document,
+        at: Position,
+    ) -> Position {
+        let (Some(caret), Some(place)) = (document.node(at.node), document.place_of(at.node))
+        else {
+            return at;
+        };
+        let is_empty = caret.kind == NodeKind::Paragraph && caret.text_length() == 0;
+        let previous = place.after.and_then(|previous| document.node(previous));
+        let follows_a_block = previous.is_some_and(|previous| is_block(previous));
+        let starts_a_container = place.parent.is_some() && place.after.is_none();
+        let stands_before_the_caret = is_empty && (follows_a_block || starts_a_container);
+        let next = next_sibling(document, caret.id);
+        let takes_the_place =
+            is_empty && follows_a_block && next.is_some_and(|next| is_block(next));
+
+        let (id, first) = (self.id, self.first_paragraph);
+        let after = if stands_before_the_caret {
+            place.after
+        } else {
+            Some(caret.id)
+        };
+        self.insert(builder, after);
+        if place.parent.is_none() {
+            let text_columns = text_columns_of(document, caret.id).map(Into::into);
+            builder.set_attribute(id, attribute::COLUMNS, text_columns);
+        }
+        if takes_the_place {
+            let own_break = caret.attributes.get(attribute::BREAK).cloned();
+            if place.parent.is_none() {
+                builder.set_attribute(id, attribute::BREAK, own_break);
+            }
+            builder.remove_node(caret.id);
+        }
+        builder.ensure_paragraph_after(id);
+        first.map_or(at, |first| Position::new(first, 0))
+    }
 }
 
 fn next_sibling(document: &Document, id: Id) -> Option<&Arc<Node>> {
@@ -85,44 +126,16 @@ pub fn insert_table(
     columns: usize,
 ) -> Transaction {
     let mut builder = Builder::new(document, selection);
-    let caret = document.node(selection.caret.node);
     let place = document.place_of(selection.caret.node);
     let places = rows.checked_mul(columns);
     let is_size = places.is_some_and(|places| (1..=MAX_PLACES_AT_ONCE).contains(&places));
     let is_possible = |place: &Place| is_size && may_hold_table(document, place.parent);
-    let (Some(caret), Some(place)) = (caret, place.filter(is_possible)) else {
+    let Some(place) = place.filter(is_possible) else {
         return builder.finish_keeping_selection();
     };
-    let is_empty = caret.kind == NodeKind::Paragraph && caret.text_length() == 0;
-    let previous = place.after.and_then(|previous| document.node(previous));
-    let follows_a_block = previous.is_some_and(|previous| is_block(previous));
-    let starts_a_container = place.parent.is_some() && place.after.is_none();
-    let stands_before_the_caret = is_empty && (follows_a_block || starts_a_container);
-    let next = next_sibling(document, caret.id);
-    let takes_the_place = is_empty && follows_a_block && next.is_some_and(|next| is_block(next));
-
     let row = || (0..columns).map(|_| empty_paragraph(None)).collect();
-    let table = NewTable::of(place.parent, std::iter::repeat_with(row).take(rows));
-    let (id, first) = (table.id, table.first_paragraph);
-    let after = if stands_before_the_caret {
-        place.after
-    } else {
-        Some(caret.id)
-    };
-    table.insert(&mut builder, after);
-    if place.parent.is_none() {
-        let text_columns = text_columns_of(document, caret.id).map(Into::into);
-        builder.set_attribute(id, attribute::COLUMNS, text_columns);
-    }
-    if takes_the_place {
-        let own_break = caret.attributes.get(attribute::BREAK).cloned();
-        if place.parent.is_none() {
-            builder.set_attribute(id, attribute::BREAK, own_break);
-        }
-        builder.remove_node(caret.id);
-    }
-    builder.ensure_paragraph_after(id);
-    let landing = first.map_or(selection.caret, |first| Position::new(first, 0));
+    let table = NewTree::table(place.parent, std::iter::repeat_with(row).take(rows));
+    let landing = table.insert_at_caret(&mut builder, document, selection.caret);
     builder.finish(UndoGrouping::Separate, landing)
 }
 
@@ -254,7 +267,7 @@ pub fn text_to_table(document: &Document, selection: Selection) -> Transaction {
         builder.insert_nodes(Some(after), vec![between]);
         after = id;
     }
-    let table = NewTable::of(first.parent, rows);
+    let table = NewTree::table(first.parent, rows);
     let (id, landing) = (table.id, table.first_paragraph);
     table.insert(&mut builder, Some(after));
     if first.parent.is_none() {
@@ -497,6 +510,6 @@ pub fn table_from_tabs(text: &str) -> Option<Document> {
             .map(|cell| Node::paragraph(Text::plain(cell)))
             .collect()
     });
-    let table = NewTable::of(None, padded(rows.collect()));
+    let table = NewTree::table(None, padded(rows.collect()));
     Document::from_parts(DocumentParts::in_order(Id::generate(), table.nodes)).ok()
 }

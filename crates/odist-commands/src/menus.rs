@@ -1,4 +1,6 @@
-use crate::command::Condition::{HasVim, InTable, OnImage, OnLink};
+use crate::command::Condition::{
+    HasExtensionBlocks, HasVim, InExtensionBlock, InTable, OnImage, OnLink,
+};
 use crate::menu::MenuItem::{Part, Separator};
 use crate::menu::Shown::{Unless, When};
 use crate::menu::{Menu, MenuEntry, MenuItem, Submenu};
@@ -224,6 +226,14 @@ pub const MENUS: &[Menu] = &[
                     entry("editor.callout.remove"),
                     entry("editor.callout.styles"),
                 ],
+            ),
+            Part(
+                When(HasExtensionBlocks),
+                &[entry("editor.extensionBlock.insert")],
+            ),
+            Part(
+                When(InExtensionBlock),
+                &[entry("editor.extensionBlock.remove")],
             ),
             Separator,
             entry("editor.break.page"),
@@ -453,6 +463,7 @@ pub const MENUS: &[Menu] = &[
                 &[
                     switch("view.whichKey.toggle").named("Key hints (which-key)"),
                     switch("view.relativeLineNumbers.toggle").named("Relative line numbers"),
+                    switch("view.vimDisplayLines.toggle").named(DISPLAY_LINES),
                 ],
             ),
             Separator,
@@ -464,6 +475,8 @@ pub const MENUS: &[Menu] = &[
     ),
 ];
 
+const DISPLAY_LINES: &str = "j and k go by lines on the screen";
+
 pub const EDITOR_OPTIONS: Menu = Menu {
     title: "EDITOR",
     items: &[
@@ -472,6 +485,7 @@ pub const EDITOR_OPTIONS: Menu = Menu {
             &[
                 switch("editor.vim.toggle").named("Vim mode"),
                 switch("view.whichKey.toggle").named("Key hints (which-key)"),
+                switch("view.vimDisplayLines.toggle").named(DISPLAY_LINES),
             ],
         ),
         switch("view.lineNumbers.toggle").named("Line numbers"),

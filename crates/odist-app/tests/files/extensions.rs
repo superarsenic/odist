@@ -2,11 +2,11 @@ use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{TestAppContext, px, size};
 
-const STAT_BLOCKS: &str = r#"{"format": "odist-extension", "formatVersion": 1,
-    "id": "odist.stat-blocks", "name": "Stat blocks", "version": "1.0",
-    "author": "Odist", "licence": "CC0-1.0"}"#;
+const STAT_BLOCKS: &str = include_str!("../../../../extensions/stat-blocks.odist-extension");
 const ROW: &str = "extension-odist.stat-blocks";
 const REMOVE: &str = "remove-odist.stat-blocks";
+const INSERT: &str = "editor.extensionBlock.insert";
+const REMOVE_BLOCK: &str = "editor.extensionBlock.remove";
 const INSTALL: &str = "Install from a file…";
 
 impl Shelf {
@@ -57,5 +57,52 @@ fn a_file_that_is_no_extension_is_refused_on_the_page(cx: &mut TestAppContext) {
     shelf.point_and_click(INSTALL);
     assert!(shelf.has(ROW) && !shelf.has("extension-refused"));
     shelf.strike("escape");
+    finish(&mut shelf);
+}
+
+impl Shelf {
+    fn install_stat_blocks(&mut self, folder: &TestFolder) {
+        self.command("app.extensions");
+        self.will_choose(folder.beside("stat blocks.odist-extension", STAT_BLOCKS));
+        self.point_and_click(INSTALL);
+        self.strike("escape");
+    }
+
+    fn offers_blocks(&mut self) -> bool {
+        self.cx.run_until_parked();
+        let project = self.project.clone();
+        self.cx
+            .read(|cx| !project.read(cx).extension_blocks().is_empty())
+    }
+}
+
+#[gpui::test]
+fn a_stat_block_is_filled_in_a_chapter_and_stays_without_its_extension(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1300.0), px(850.0)));
+    assert!(!shelf.offers_blocks());
+    shelf.command(REMOVE_BLOCK);
+    shelf.strike("escape");
+    assert_eq!(shelf.written(), "text");
+    shelf.install_stat_blocks(&folder);
+    assert!(shelf.offers_blocks());
+    shelf.command(INSERT);
+    shelf.strike("enter");
+    shelf.write("Goblin");
+    let filled = shelf.written();
+    assert!(
+        filled.contains("Goblin") && filled.contains("Armour"),
+        "{filled:?}"
+    );
+    shelf.command("app.extensions");
+    shelf.point_and_click(REMOVE);
+    shelf.strike("escape");
+    assert!(!shelf.offers_blocks());
+    assert_eq!(shelf.written(), filled);
+    shelf.write(" boss");
+    assert!(shelf.written().contains("Goblin boss"));
+    shelf.command(REMOVE_BLOCK);
+    assert_eq!(shelf.written().trim(), "text");
     finish(&mut shelf);
 }

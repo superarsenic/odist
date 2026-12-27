@@ -5,7 +5,9 @@ use crate::units::layout_units;
 use crate::written::{Room, text_look};
 use odist_core::style::BoxEdge;
 use odist_core::style::ResolvedBox;
-use odist_core::{ColorChoice, Id, Look, Marks, Node, ResolvedStyles, StyleRef, attribute};
+use odist_core::{
+    ColorChoice, Id, Look, Marks, Node, NodeKind, ResolvedStyles, StyleRef, attribute,
+};
 use odist_scene::{Point, Rectangle};
 use odist_text::{LayoutStyle, ParagraphLayout, Typesetter};
 use std::borrow::Cow;
@@ -13,8 +15,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 pub(crate) const BOX_MARGIN: f32 = 6.0;
-pub(crate) const BOX_PADDING: f32 = 8.0;
-pub(crate) const SIDE_PADDING: f32 = 14.0;
+const BOX_PADDING: f32 = 8.0;
+const SIDE_PADDING: f32 = 14.0;
+const FIELD_MARGIN: f32 = 4.0;
 const BAR: f32 = 3.0;
 const LABEL_SIZE: f32 = 0.85;
 const NARROWEST_BOX_TEXT: f32 = 8.0;
@@ -30,11 +33,11 @@ pub(crate) struct Area {
 }
 
 impl Area {
-    fn inside_box(&self, boxed: Marks) -> Self {
+    fn inside_box(&self, boxed: Marks, side: f32) -> Self {
         let boxed = Arc::new(boxed);
-        let width = (self.room.width - 2.0 * SIDE_PADDING).max(NARROWEST_BOX_TEXT);
+        let width = (self.room.width - 2.0 * side).max(NARROWEST_BOX_TEXT);
         Self {
-            left: self.left + SIDE_PADDING,
+            left: self.left + side,
             columns: self.columns,
             room: Room {
                 is_in_note: self.room.is_in_note,
@@ -66,8 +69,33 @@ pub(crate) fn emphasized(boxed: &Arc<Marks>, emphasis: Look) -> Arc<Marks> {
     Arc::new(marks)
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Spacing {
+    pub(crate) margin: f32,
+    pub(crate) padding: f32,
+    pub(crate) side: f32,
+}
+
+impl Spacing {
+    fn of(node: &Node) -> Self {
+        if node.is_field() {
+            return Self {
+                margin: FIELD_MARGIN,
+                padding: 0.0,
+                side: 0.0,
+            };
+        }
+        Self {
+            margin: BOX_MARGIN,
+            padding: BOX_PADDING,
+            side: SIDE_PADDING,
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Framing {
+    pub(crate) spacing: Spacing,
     pub(crate) style: ResolvedBox,
     pub(crate) has_own_color: bool,
     left: f32,
@@ -83,10 +111,13 @@ impl Framing {
         labels: &mut Labels,
     ) -> (Self, Area) {
         let style = styles.callout(callout);
-        let inside = outer.inside_box(style.look.text_within((*outer.boxed).clone()));
+        let spacing = Spacing::of(callout);
+        let text = style.look.text_within((*outer.boxed).clone());
+        let inside = outer.inside_box(text, spacing.side);
         let label = style.label.as_ref();
         let own = callout.attributes.get(attribute::CALLOUT_COLOR);
         let framing = Self {
+            spacing,
             left: outer.left,
             width: outer.room.width,
             label: label.map(|text| labels.written(styles, text, &inside.room)),
@@ -104,7 +135,7 @@ impl Framing {
     }
 
     pub(crate) fn height_above_text(&self) -> f32 {
-        BOX_PADDING + self.label.as_ref().map_or(0.0, |label| label.height())
+        self.spacing.padding + self.label.as_ref().map_or(0.0, |label| label.height())
     }
 }
 
@@ -188,10 +219,11 @@ impl ShownBox<'_> {
     pub(crate) fn label(&self) -> Option<(&Arc<ParagraphLayout>, PlacedArea)> {
         let label = self.framing.label.as_ref()?;
         let first = self.areas.first()?;
+        let Spacing { padding, side, .. } = self.framing.spacing;
         let area = PlacedArea {
-            x: first.x + SIDE_PADDING,
-            top: first.top + f64::from(BOX_PADDING),
-            width: (first.width - 2.0 * SIDE_PADDING).max(NARROWEST_BOX_TEXT),
+            x: first.x + side,
+            top: first.top + f64::from(padding),
+            width: (first.width - 2.0 * side).max(NARROWEST_BOX_TEXT),
             height: label.height(),
         };
         Some((label, area))
@@ -249,7 +281,10 @@ impl DocumentLayout {
 
     pub fn box_label_at(&self, point: Point) -> Option<Id> {
         let is_hit = |shown: &ShownBox<'_>| {
-            shown.label().is_some_and(|(_, area)| {
+            let is_box = self.blocks.node(shown.id);
+            let is_box = is_box.is_some_and(|node| node.kind == NodeKind::Callout);
+            let label = shown.label().filter(|_| is_box);
+            label.is_some_and(|(_, area)| {
                 let area = area.seen_from(self.top);
                 (area.x..area.right()).contains(&point.x)
                     && (area.y..area.bottom()).contains(&point.y)
@@ -328,7 +363,7 @@ impl DocumentLayout {
             x: x + framing.left,
             top: top + f64::from(above),
             width: framing.width,
-            height: self.blocks.height_of(id) - above - BOX_MARGIN,
+            height: self.blocks.height_of(id) - above - framing.spacing.margin,
         })
     }
 }

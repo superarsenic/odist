@@ -20,6 +20,7 @@ pub const COMMANDS: &[Command] = commands! {
         "app.quit", "Quit", Always, ["Mod+Q"], "Q";
         "app.preferences", "Preferences…", Always, ["Mod+Alt+,"], ",";
         "app.extensions", "Extensions…", Always, [], "X";
+        "app.extensions.vim", "Turn the extension Vim Mode on or off", Always, [], "vV";
         "app.keyBindings", "Edit the key bindings file", Always, [], "K";
         "app.welcome", "Welcome screen", Always, [], "W";
         "app.about", "About Odist", Always, [], "?";
@@ -90,6 +91,7 @@ pub const COMMANDS: &[Command] = commands! {
         "view.relativeLineNumbers.toggle", "Relative line numbers in Vim mode", HasVim, ["Mod+Alt+Shift+N"], "vr";
         "view.paragraphBars.toggle", "Show or hide paragraph bars", Always, [], "v|";
         "view.whichKey.toggle", "Show or hide Vim key hints", HasVim, ["Mod+Alt+Shift+K"], "vh";
+        "view.vimDisplayLines.toggle", "j and k go by lines on the screen in Vim mode", HasVim, [], "vj";
         "view.tableGuides.toggle", "Show or hide guides in tables without borders", Always, [], "vg";
         "view.tableSettings.automatic", "Show table settings while the cursor is in a table", Always, [], "vt";
         "view.panelFollowsCursor.toggle", "Settings panel follows the cursor", Always, [], "vf";
@@ -210,6 +212,8 @@ pub const COMMANDS: &[Command] = commands! {
     Insert {
         "editor.link.edit", "Link…", CanHoldLink, ["Mod+K"], "kk";
         "editor.horizontalLine.insert", "Horizontal line", HasChapter, [], "i-";
+        "editor.extensionBlock.insert", "Block from an extension…", HasExtensionBlocks, [], "ix";
+        "editor.extensionBlock.remove", "Remove the block of an extension", InExtensionBlock, [], "iX";
         "editor.break.page", "Page break", CanHoldBreak, ["Mod+Enter"], "ip";
         "editor.break.section", "Section break, new page", CanHoldBreak, [], "is";
         "editor.break.continuous", "Continuous section break", CanHoldBreak, [], "ic";

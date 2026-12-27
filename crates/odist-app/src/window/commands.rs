@@ -23,6 +23,7 @@ pub enum WindowCommand {
     ShowCharacterStyles,
     ShowBoxStyles,
     ShowBoxColors,
+    ShowExtensionBlocks,
     ShowStart,
     ShowProjects,
     EditKeys,
@@ -82,7 +83,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 123] = [
+const COMMANDS: [(&str, WindowCommand); 126] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -92,6 +93,10 @@ const COMMANDS: [(&str, WindowCommand); 123] = [
     ),
     ("editor.callout.choose", WindowCommand::ShowBoxStyles),
     ("editor.callout.color", WindowCommand::ShowBoxColors),
+    (
+        "editor.extensionBlock.insert",
+        WindowCommand::ShowExtensionBlocks,
+    ),
     ("app.quit", WindowCommand::Quit),
     ("app.welcome", WindowCommand::ShowStart),
     ("app.preferences", WindowCommand::ShowPreferences),
@@ -303,6 +308,14 @@ const COMMANDS: [(&str, WindowCommand); 123] = [
     ),
     ("view.distractionFree.toggle", WindowCommand::SwitchQuiet),
     ("editor.vim.toggle", WindowCommand::Turn(Switch::Vim)),
+    (
+        "app.extensions.vim",
+        WindowCommand::Turn(Switch::VimExtension),
+    ),
+    (
+        "view.vimDisplayLines.toggle",
+        WindowCommand::Turn(Switch::VimDisplayLines),
+    ),
     (
         "view.whichKey.toggle",
         WindowCommand::Turn(Switch::VimKeyHints),

@@ -2,6 +2,7 @@ use super::package::{
     EXTENSION_ENDING, ExtensionPackage, ExtensionProblem, MAX_EXTENSION_BYTES, is_extension_id,
 };
 use crate::ComputerSettings;
+use odist_core::edit::BlockType;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read};
 use std::path::{Path, PathBuf};
@@ -94,6 +95,14 @@ fn read_small(file: &Path) -> Result<Vec<u8>, ExtensionProblem> {
 }
 
 impl ComputerSettings {
+    pub fn offered_blocks(&self, extensions: &InstalledExtensions) -> Vec<BlockType> {
+        let list = extensions.list().into_iter();
+        let on = list.filter(|extension| self.is_extension_on(&extension.id));
+        on.filter_map(|extension| extension.package.ok())
+            .flat_map(|package| package.blocks)
+            .collect()
+    }
+
     pub fn is_extension_on(&self, id: &str) -> bool {
         let kept = self.get(&format!("{SWITCHED}{id}"));
         kept.and_then(|kept| kept.as_bool()).unwrap_or(true)

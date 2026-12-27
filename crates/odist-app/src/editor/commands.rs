@@ -11,6 +11,7 @@ use odist_layout::Movement;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EditorCommand {
+    RemoveExtensionBlock,
     Move(Step),
     Select(Step),
     SelectAll,
@@ -76,7 +77,7 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 62] = [
+const EDITS: [(&str, EditorCommand); 63] = [
     (
         "editor.character.apply.emphasis",
         EditorCommand::CharacterStyle(Some(CharacterStyleRef::Emphasis)),
@@ -110,6 +111,10 @@ const EDITS: [(&str, EditorCommand); 62] = [
         EditorCommand::HorizontalLine,
     ),
     ("editor.break.remove", EditorCommand::RemoveBreaks),
+    (
+        "editor.extensionBlock.remove",
+        EditorCommand::RemoveExtensionBlock,
+    ),
     ("editor.delete.backward", EditorCommand::DeleteBackward),
     ("editor.delete.forward", EditorCommand::DeleteForward),
     (

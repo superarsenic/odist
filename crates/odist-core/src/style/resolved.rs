@@ -6,8 +6,7 @@ use super::{
     ParagraphStyles, TableStyle, TableStyles,
 };
 use crate::{
-    CharacterStyleRef, ColorChoice, Document, Id, Marks, NamedColor, Node, NodeKind, StyleRef,
-    attribute,
+    CharacterStyleRef, ColorChoice, Document, Id, Marks, NamedColor, Node, StyleRef, attribute,
 };
 use serde_json::Value;
 use std::borrow::Cow;
@@ -200,6 +199,14 @@ impl ResolvedStyles {
 
     pub fn callout(&self, callout: &Node) -> ResolvedBox {
         let named = |name| callout.attributes.get(name).and_then(Value::as_str);
+        let title = named(attribute::CALLOUT_TITLE);
+        let own_label = title.filter(|title| !title.is_empty()).map(Arc::from);
+        if callout.is_field() {
+            return ResolvedBox {
+                look: BoxLook::bare(),
+                label: own_label,
+            };
+        }
         let kind = named(attribute::CALLOUT_KIND).filter(|kind| !kind.is_empty());
         let styled = match kind.map(|kind| (kind, BoxStyleRef::from_name(kind))) {
             Some((kind, None)) => unknown_box(kind),
@@ -207,17 +214,16 @@ impl ResolvedStyles {
             None => self.note.clone(),
         };
         let own = named(attribute::CALLOUT_COLOR).and_then(ColorChoice::from_text);
-        let title = named(attribute::CALLOUT_TITLE).filter(|title| !title.is_empty());
         ResolvedBox {
             look: styled.look.colored(own),
-            label: title.map(Arc::from).or(styled.label),
+            label: own_label.or(styled.label.filter(|_| !callout.is_unknown())),
         }
     }
 
     pub fn box_text_at(&self, document: &Document, block: Id) -> Marks {
         let around: Vec<_> = document
             .ancestors(block)
-            .filter(|node| node.kind == NodeKind::Callout)
+            .filter(|node| node.is_framed())
             .collect();
         around
             .iter()

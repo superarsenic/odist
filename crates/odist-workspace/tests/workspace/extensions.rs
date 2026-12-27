@@ -1,10 +1,14 @@
 use crate::computer_settings::Computer;
+use odist_core::StyleRef;
+use odist_core::edit::FieldContent;
 use odist_workspace::{
     ExtensionPackage, ExtensionProblem, InstalledExtensions, MAX_EXTENSION_BYTES,
 };
 use serde_json::{Value, json};
 use std::fs;
 use std::path::PathBuf;
+
+const STAT_BLOCKS: &[u8] = include_bytes!("../../../../extensions/stat-blocks.odist-extension");
 
 fn manifest() -> Value {
     json!({
@@ -77,7 +81,10 @@ fn only_sound_extensions_are_read() {
     let newer = read(&with("formatVersion", json!(2)));
     assert!(matches!(newer, Err(ExtensionProblem::NewerFormat)));
     let included = read(&with("id", json!("odist.vim")));
-    assert!(matches!(included, Err(ExtensionProblem::Included("Vim"))));
+    assert!(matches!(
+        included,
+        Err(ExtensionProblem::Included("Vim Mode"))
+    ));
     let large = read(&vec![b' '; MAX_EXTENSION_BYTES + 1]);
     assert!(matches!(large, Err(ExtensionProblem::TooLarge)));
     let long = "a".repeat(65);
@@ -131,4 +138,64 @@ fn an_extension_is_on_until_it_is_turned_off() {
     again.forget_extension("a.b");
     assert!(again.is_extension_on("a.b"));
     again.close().unwrap();
+}
+
+#[test]
+fn the_stat_block_of_the_repository_is_an_extension() {
+    let package = ExtensionPackage::read(STAT_BLOCKS).unwrap();
+    assert_eq!(package.id, "odist.stat-blocks");
+    let block = &package.blocks[0];
+    assert_eq!(&*block.id, "odist.stat-blocks/stat-block");
+    assert_eq!(block.box_style.as_deref(), Some("sidebar"));
+    let names: Vec<&str> = block.fields.iter().map(|field| &*field.name).collect();
+    let expected = ["name", "type", "defences", "abilities", "traits", "actions"];
+    assert_eq!(names, expected);
+    assert_eq!(
+        block.fields[0].content,
+        FieldContent::Text(StyleRef::Heading(3))
+    );
+    assert!(matches!(&block.fields[3].content, FieldContent::Values(values) if values.len() == 6));
+    assert_eq!(&*block.fields[4].title, "Traits");
+}
+
+#[test]
+fn blocks_that_are_not_sound_are_refused() {
+    let field = json!({"name": "a", "kind": "text"});
+    let block = |fields: Value| json!([{"type": "b", "name": "B", "fields": fields}]);
+    assert!(ExtensionPackage::read(&with("blocks", block(json!([field])))).is_ok());
+    let twice = block(json!([field]));
+    let twice = json!([twice[0], twice[0]]);
+    for wrong in [
+        json!({}),
+        json!([1]),
+        twice,
+        block(json!([])),
+        block(json!([field, field])),
+        block(json!([{"name": "A b", "kind": "text"}])),
+        block(json!([{"name": "a", "kind": "sum"}])),
+        block(json!([{"name": "a", "kind": "text", "style": "Huge"}])),
+        block(json!([{"name": "a", "kind": "text", "title": ""}])),
+        block(json!([{"name": "a", "kind": "values", "values": []}])),
+        block(json!([{"name": "a", "kind": "values", "values": vec!["x"; 21]}])),
+        json!([{"type": "b", "name": "B", "boxStyle": "custom", "fields": [field]}]),
+    ] {
+        let refused = ExtensionPackage::read(&with("blocks", wrong.clone()));
+        assert!(
+            matches!(refused, Err(ExtensionProblem::Damaged("blocks"))),
+            "{wrong}"
+        );
+    }
+}
+
+#[test]
+fn only_extensions_that_are_on_offer_their_blocks() {
+    let computer = Computer::new();
+    let extensions = InstalledExtensions::in_folder(&computer.data());
+    let window = computer.window();
+    assert!(window.offered_blocks(&extensions).is_empty());
+    extensions.install(&chosen(&computer, STAT_BLOCKS)).unwrap();
+    assert_eq!(window.offered_blocks(&extensions).len(), 1);
+    window.turn_extension("odist.stat-blocks", false);
+    assert!(window.offered_blocks(&extensions).is_empty());
+    window.close().unwrap();
 }

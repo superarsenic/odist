@@ -8,6 +8,7 @@ mod captions;
 mod copying;
 mod deleting;
 mod details;
+mod extension_block;
 mod footnotes;
 mod formatting;
 mod fragment;
@@ -42,6 +43,10 @@ pub use callout::{
 pub use captions::add_table_caption;
 pub use deleting::{delete_backward, delete_forward, delete_selection};
 pub use details::{ChapterDetails, DetailsError, OwnField, set_details};
+pub use extension_block::{
+    BlockField, BlockType, FieldContent, extension_block_around, insert_extension_block,
+    remove_extension_block,
+};
 pub(crate) use footnotes::changes_footnotes;
 pub use footnotes::insert_footnote;
 pub use formatting::{

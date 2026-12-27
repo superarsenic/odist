@@ -426,7 +426,11 @@ impl DocumentLayout {
                 } else {
                     area.x
                 };
-                let ink = palette.backdrop(Some(framing), framing.style.look.label_color);
+                let around = self.blocks.ancestors(shown.id);
+                let filled = std::iter::once(framing)
+                    .chain(around.filter_map(|id| self.blocks.framing(id)))
+                    .find(|framing| framing.style.look.background.is_some());
+                let ink = palette.backdrop(filled, framing.style.look.label_color);
                 write_label(frame, grid, layer, label, (left, area.top), ink.text);
             }
         }

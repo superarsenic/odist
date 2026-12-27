@@ -27,7 +27,6 @@ const ROW: f32 = 34.0;
 const LABEL_WIDTH: f32 = 112.0;
 const CHOICE_WIDTH: f32 = 200.0;
 const NAME_WIDTH: f32 = 320.0;
-const BELONGS_TO: f32 = 26.0;
 
 const LIGHT_OR_DARK: [(LightOrDark, &str); 3] = [
     (LightOrDark::System, "Like the system"),
@@ -118,7 +117,8 @@ const fn label(switch: Switch) -> &'static str {
         Switch::PasteKeepsLook => "Keep the original look",
         Switch::TypewriterScrolling => "Typewriter scrolling",
         Switch::DimOtherParagraphs => "Dim the other paragraphs",
-        Switch::Vim => "Vim",
+        Switch::VimExtension => "Vim Mode",
+        Switch::Vim => "Vim mode",
         Switch::VimKeyHints => "Key hints",
         Switch::VimDisplayLines => "j and k go by lines on the screen",
         Switch::WelcomeScreen => "Show the welcome screen",
@@ -219,7 +219,7 @@ impl PreferencesDialog {
 
     fn is_on(&self, switch: Switch, cx: &App) -> bool {
         let settings = self.project.read(cx).settings();
-        settings.is_some_and(|settings| settings.is_on(switch))
+        settings.is_some_and(|settings| settings.is_in_use(switch))
     }
 
     fn show(&mut self, topic: Topic, cx: &mut Context<Self>) {
@@ -460,19 +460,9 @@ impl PreferencesDialog {
     }
 
     fn extensions(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut shown = vec![section("INCLUDED", cx)];
+        let mut shown = vec![section("NATIVE", cx)];
         for extension in INCLUDED_EXTENSIONS {
             shown.extend(self.wanted(extension.switch, cx));
-            if self.is_on(extension.switch, cx) {
-                let settings = extension.settings.iter();
-                let settings: Vec<_> = settings.filter_map(|one| self.wanted(*one, cx)).collect();
-                shown.push(
-                    div()
-                        .pl(px(BELONGS_TO))
-                        .children(settings)
-                        .into_any_element(),
-                );
-            }
         }
         shown.push(self.installed.clone().into_any_element());
         shown
@@ -618,15 +608,28 @@ impl Render for PreferencesDialog {
 mod tests {
     use super::*;
 
+    const OPTIONS_OF_VIM: [Switch; 4] = [
+        Switch::Vim,
+        Switch::VimKeyHints,
+        Switch::VimDisplayLines,
+        Switch::RelativeLineNumbers,
+    ];
+
     #[test]
     fn every_setting_is_on_exactly_one_page() {
         for switch in Switch::ALL {
             let groups = Topic::ALL.iter().flat_map(|topic| topic.groups());
             let places = groups.filter(|(_, switches)| switches.contains(&switch));
-            let extensions = INCLUDED_EXTENSIONS.iter().filter(|extension| {
-                extension.switch == switch || extension.settings.contains(&switch)
-            });
-            assert_eq!(places.count() + extensions.count(), 1, "{switch:?}");
+            let extensions = INCLUDED_EXTENSIONS
+                .iter()
+                .filter(|extension| extension.switch == switch);
+            let is_in_the_list_of_its_button = OPTIONS_OF_VIM.contains(&switch);
+            let count = places.count() + extensions.count();
+            assert_eq!(
+                count + usize::from(is_in_the_list_of_its_button),
+                1,
+                "{switch:?}"
+            );
         }
     }
 }

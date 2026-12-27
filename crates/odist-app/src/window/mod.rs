@@ -12,6 +12,7 @@ mod details_dialog;
 mod dialogs;
 mod export_dialog;
 mod exporting;
+mod extension_blocks;
 mod fields;
 mod find_bar;
 mod installed_extensions;

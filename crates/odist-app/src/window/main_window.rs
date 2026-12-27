@@ -320,7 +320,7 @@ impl MainWindow {
         let at_start = project
             .settings()
             .is_none_or(|settings| settings.is_on(Switch::WelcomeScreen));
-        let uses_vim = self.has_vim(cx);
+        let uses_vim = self.offers_vim(cx);
         self.start
             .update(cx, |start, cx| start.show(&recent, at_start, uses_vim, cx));
     }
@@ -838,6 +838,7 @@ impl MainWindow {
                     });
                 }
             }
+            Choice::ExtensionBlock(kind) => self.insert_extension_block(&kind, window, cx),
             Choice::BoxColor(color) => self.change_box(BoxCommand::Color(color), window, cx),
             Choice::Place(place) => {
                 self.remember_place(window, cx);
@@ -953,7 +954,7 @@ impl MainWindow {
                 }
             }
             StartEvent::UseVim => {
-                self.run_in_window(WindowCommand::Turn(Switch::Vim), window, cx);
+                self.run_in_window(WindowCommand::Turn(Switch::VimExtension), window, cx);
             }
             StartEvent::Dismissed => self.leave_start(window, cx),
         }
@@ -969,6 +970,7 @@ impl MainWindow {
             WindowCommand::ShowCommands => self.show_palette(COMMANDS, window, cx),
             WindowCommand::ShowCharacterStyles => self.offer_character_styles(window, cx),
             WindowCommand::ShowBoxStyles => self.offer_box_styles(window, cx),
+            WindowCommand::ShowExtensionBlocks => self.offer_extension_blocks(window, cx),
             WindowCommand::ShowBoxColors => self.offer_box_colors(window, cx),
             WindowCommand::ShowHeadings => self.show_palette(HEADINGS, window, cx),
             WindowCommand::ShowChapters => self.show_palette(CHAPTERS, window, cx),
@@ -1019,12 +1021,12 @@ impl MainWindow {
             WindowCommand::ThemeOfSystem => self.choose_theme(LightOrDark::System, cx),
             WindowCommand::Turn(switch) => {
                 if let Some(settings) = self.project.read(cx).settings() {
-                    settings.turn(switch, !settings.is_on(switch));
+                    settings.flip(switch);
                 }
                 self.wear_settings(cx);
                 self.settings_follow_text(window, cx);
                 match switch {
-                    Switch::Vim => {
+                    Switch::Vim | Switch::VimExtension => {
                         self.restart_vim(window, cx);
                         self.show_recent(cx);
                     }
@@ -1155,7 +1157,8 @@ impl MainWindow {
             }
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
-            (_, Condition::HasVim) => self.has_vim(cx),
+            (_, Condition::HasVim) => self.offers_vim(cx),
+            (_, Condition::HasExtensionBlocks) => self.has_extension_blocks(cx),
             (_, Condition::HasDarkPages) => self.has_dark_pages(cx),
             (_, Condition::HasPages) => {
                 project.current().is_some() && !project.page_setup().pageless

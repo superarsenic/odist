@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 
 const SETTINGS_TABS: [SettingsTab; 3] = [SettingsTab::Page, SettingsTab::Text, SettingsTab::Table];
 
-const IN_NO_MENU: [&str; 67] = [
+const IN_NO_MENU: [&str; 68] = [
+    "app.extensions.vim",
     "editor.findNext",
     "editor.findPrevious",
     "editor.column.next",
@@ -223,7 +224,8 @@ fn the_editor_options_are_switches_and_stay_open() {
         .iter()
         .map(|entry| entry.needs_switched_on)
         .collect();
-    let expected: [&[&str]; 5] = [
+    let expected: [&[&str]; 6] = [
+        &[],
         &[],
         &[],
         &[],
@@ -241,7 +243,11 @@ fn what_belongs_to_vim_is_offered_only_while_it_is_on() {
             let holds = |condition| has_vim && condition == Condition::HasVim;
             rows(menu.rows(holds))
         };
-        for command in ["view.whichKey.toggle", "view.relativeLineNumbers.toggle"] {
+        for command in [
+            "view.whichKey.toggle",
+            "view.relativeLineNumbers.toggle",
+            "view.vimDisplayLines.toggle",
+        ] {
             assert!(commands_in(&offered(true)).contains(&command), "{command}");
             assert!(
                 !commands_in(&offered(false)).contains(&command),

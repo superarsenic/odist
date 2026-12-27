@@ -76,7 +76,9 @@ impl Source<'_> {
             out += &lists.close_all();
             if let Some(table) = self.content.document.table(node.id) {
                 out += &self.table(&table);
-            } else if node.kind == NodeKind::Callout {
+            } else if node.is_field() {
+                out += &self.field(node);
+            } else if node.is_framed() {
                 out += &self.callout(node);
             } else if node.kind == NodeKind::Image {
                 out += &self.picture(node);
@@ -190,6 +192,14 @@ impl Source<'_> {
             whole % FULL_HEIGHT
         );
         self.embedded(&picture, &style)
+    }
+
+    fn field(&self, field: &Node) -> String {
+        let label = self.content.sheet.resolved().callout(field).label;
+        let label = label.map_or_else(String::new, |label| {
+            format!("<p><b>{}</b></p>\n", escaped(&label))
+        });
+        label + &self.children_of(field)
     }
 
     fn callout(&self, callout: &Node) -> String {

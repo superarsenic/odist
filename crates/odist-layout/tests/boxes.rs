@@ -301,3 +301,47 @@ fn up_and_down_keep_the_place_across_the_edge_of_a_box() {
     assert!((carets[0] - carets[1]).abs() < 10.0);
     assert!(down.offset.0 < 3);
 }
+
+#[test]
+fn a_block_of_an_extension_has_a_frame_and_its_fields_have_labels() {
+    for sheet in sheets() {
+        let titled = |kind: &str, title: &str| {
+            let node = Node::container(NodeKind::from_name(kind));
+            with(node, attribute::CALLOUT_TITLE, title)
+        };
+        let block = with(
+            titled("acme.ttrpg/monster", "Monster"),
+            attribute::CALLOUT_KIND,
+            "sidebar",
+        );
+        let named = titled(NodeKind::FIELD, "").inside(block.id);
+        let traits = titled(NodeKind::FIELD, "Traits").inside(block.id);
+        let (block_id, named_id, traits_id) = (block.id, named.id, traits.id);
+        let nodes = vec![
+            plain("before"),
+            block,
+            named,
+            plain("Goblin").inside(named_id),
+            traits,
+            plain("Sneaky").inside(traits_id),
+            plain("after"),
+        ];
+        let mut layout = lay_out_on(&document_of(nodes), sheet);
+        let area = layout.box_areas(block_id)[0];
+        let lines: Vec<Rectangle> = (0..4).map(|block| line(&mut layout, block)).collect();
+        assert!(contains(area, lines[1]) && contains(area, lines[2]));
+        assert_eq!(lines[1].x, lines[0].x + PADDING);
+        assert_eq!(lines[2].x, lines[1].x);
+        assert_eq!(layout.box_label_area(named_id), None);
+        let title = layout.box_label_area(block_id).unwrap();
+        let label = layout.box_label_area(traits_id).unwrap();
+        assert!(lines[1].y >= title.bottom() - 0.05);
+        assert!(label.y >= lines[1].bottom() && lines[2].y >= label.bottom() - 0.05);
+        let on_label = Point {
+            x: label.x + 3.0,
+            y: label.y + 3.0,
+        };
+        assert_eq!(layout.box_label_at(on_label), None);
+        assert_eq!(fills(&layout, Layer::Shading).len(), 1);
+    }
+}

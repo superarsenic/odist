@@ -5,18 +5,12 @@ pub struct IncludedExtension {
     pub id: &'static str,
     pub name: &'static str,
     pub switch: Switch,
-    pub settings: &'static [Switch],
 }
 
 pub const INCLUDED_EXTENSIONS: &[IncludedExtension] = &[IncludedExtension {
     id: "odist.vim",
-    name: "Vim",
-    switch: Switch::Vim,
-    settings: &[
-        Switch::VimKeyHints,
-        Switch::RelativeLineNumbers,
-        Switch::VimDisplayLines,
-    ],
+    name: "Vim Mode",
+    switch: Switch::VimExtension,
 }];
 
 #[cfg(test)]
@@ -28,7 +22,6 @@ mod tests {
         for extension in INCLUDED_EXTENSIONS {
             assert!(!extension.switch.is_on_at_first(), "{}", extension.name);
             assert!(extension.switch.command().is_some(), "{}", extension.name);
-            assert!(!extension.settings.contains(&extension.switch));
         }
     }
 }

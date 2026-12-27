@@ -565,3 +565,28 @@ fn a_break_and_a_quote_end_what_came_before() {
     let nodes = vec![listed("a", item), quote("b"), listed("c", item)];
     assert_eq!(markdown(nodes), "- a\n\n> b\n\n- c\n");
 }
+
+pub fn monster() -> Vec<Node> {
+    let titled = |kind: &str, title: &str| {
+        let node = Node::container(NodeKind::from_name(kind));
+        with(node, attribute::CALLOUT_TITLE, title)
+    };
+    let block = titled("acme.ttrpg/monster", "Monster");
+    let block = with(block, attribute::CALLOUT_KIND, "sidebar");
+    let name = holding(titled(NodeKind::FIELD, ""), vec![paragraph("Goblin")]);
+    let traits = holding(titled(NodeKind::FIELD, "Traits"), vec![paragraph("Sneaky")]);
+    holding(block, [name, traits].concat())
+}
+
+#[test]
+fn a_block_of_an_extension_is_written_with_its_labels() {
+    let nodes = [
+        vec![paragraph("before")],
+        monster(),
+        vec![paragraph("after")],
+    ];
+    assert_eq!(
+        exported(&build(nodes.concat()), &StyleSheet::default()),
+        "before\n\n> **Monster**\n>\n> Goblin\n>\n> **Traits**\n>\n> Sneaky\n\nafter\n"
+    );
+}

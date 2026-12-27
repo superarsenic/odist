@@ -7,7 +7,7 @@ use super::notice::Refusal;
 use super::selecting::paragraph_edge;
 use super::stepping::Stepping;
 use odist_commands::Condition;
-use odist_core::edit::{self, ChapterDetails, DetailsError, Outline, Side};
+use odist_core::edit::{self, BlockType, ChapterDetails, DetailsError, Outline, Side};
 use odist_core::{
     CharOffset, ColorChoice, Document, EventRef, History, Id, LogEntry, Look, Marks, NamedColor,
     Node, NotePlace, PageSetup, Position, ResolvedStyles, Selection, StyleRef, StyleSheet,
@@ -294,6 +294,9 @@ impl Page {
             Condition::CanRedo => self.manuscript.can_redo(),
             Condition::HasSelection => !self.selection.is_empty(),
             Condition::HasCharacterStyle => self.character_style() != Shared::None,
+            Condition::InExtensionBlock => {
+                edit::extension_block_around(self.document(), self.selection).is_some()
+            }
             Condition::CanHoldBreak => edit::can_insert_break(self.document(), self.selection),
             Condition::HasBreak => !edit::remove_breaks(self.document(), self.selection).is_empty(),
             _ => {
@@ -422,6 +425,9 @@ impl Page {
                     self.styles.is_followed_by_body(style)
                 });
                 self.commit(edit)
+            }
+            EditorCommand::RemoveExtensionBlock => {
+                self.commit(edit::remove_extension_block(document, selection))
             }
             EditorCommand::RemoveBreaks => self.commit(edit::remove_breaks(document, selection)),
             EditorCommand::Box(command) => self.run_in_box(command),
@@ -663,6 +669,17 @@ impl Page {
         let entry = self.manuscript.change(|history| history.commit(edit))?;
         self.follow(entry);
         Ok(())
+    }
+
+    pub fn insert_extension_block(&mut self, kind: &BlockType) -> Result<(), Refusal> {
+        if self.composed_text().is_some() {
+            return Ok(());
+        }
+        let edit = edit::insert_extension_block(self.document(), self.selection, kind);
+        if edit.is_empty() {
+            return Ok(());
+        }
+        self.commit(edit)
     }
 
     pub fn check_details(&self, details: &ChapterDetails) -> Result<(), DetailsError> {

@@ -1,5 +1,5 @@
 use crate::background::Finished;
-use crate::boxes::{Area, BOX_MARGIN, BOX_PADDING, Framing, Labels};
+use crate::boxes::{Area, BOX_MARGIN, Framing, Labels};
 use crate::changes::{Changes, Extent};
 use crate::flow::{Content, Edge, Flow, Key, Leaf, LineMark, Lines, Part, Unit, on_grid};
 use crate::footnotes::{Counted, NOTES_GAP, holds_marks};
@@ -754,7 +754,7 @@ impl Blocks {
             shape.space_after = 0.0;
         }
         outer.room.is_in_note |= node.kind == NodeKind::Footnote;
-        let (framing, area) = if node.kind == NodeKind::Callout {
+        let (framing, area) = if node.is_framed() {
             let (framing, inside) = Framing::around(styles, &node, &outer, &mut self.labels);
             (Some(Box::new(framing)), inside)
         } else {
@@ -770,8 +770,8 @@ impl Blocks {
         let break_height = block.break_before.map_or(0.0, |_| settings.break_height);
         (block.above, block.below) = match &framing {
             Some(framing) => (
-                break_height + BOX_MARGIN + framing.height_above_text(),
-                BOX_PADDING + BOX_MARGIN,
+                break_height + framing.spacing.margin + framing.height_above_text(),
+                framing.spacing.padding + framing.spacing.margin,
             ),
             None => match (&block.body, &block.cell) {
                 (Body::Table(_), _) => (break_height + BOX_MARGIN, BOX_MARGIN),
@@ -1199,11 +1199,13 @@ impl Blocks {
             return self.unit_of_rows(key.id, likely_row);
         }
         let block = self.blocks.get(&key.id)?;
-        let has_margin = block.framing.is_some() || matches!(block.body, Body::Table(_));
+        let spacing = block.framing.as_ref().map(|framing| framing.spacing);
+        let is_table = matches!(block.body, Body::Table(_));
+        let margin = spacing.map_or(if is_table { BOX_MARGIN } else { 0.0 }, |own| own.margin);
         let edge = |inside: f32| Edge {
-            outside: if has_margin { BOX_MARGIN } else { 0.0 },
+            outside: margin,
             inside: on_grid(inside),
-            kept_below: block.framing.as_ref().map(|_| BOX_PADDING),
+            kept_below: spacing.map(|spacing| spacing.padding),
         };
         let content = match key.part {
             Part::Text | Part::Rows | Part::Turned => {
@@ -1221,10 +1223,7 @@ impl Blocks {
                     above.map_or(0.0, |framing| framing.height_above_text()),
                 ))
             }
-            Part::End => {
-                let below = block.framing.as_ref();
-                Content::End(edge(below.map_or(0.0, |_| BOX_PADDING)))
-            }
+            Part::End => Content::End(edge(spacing.map_or(0.0, |spacing| spacing.padding))),
         };
         let break_before = block.break_before.filter(|_| key.part != Part::End);
         Some(Unit::new(content, block.area.columns, break_before))

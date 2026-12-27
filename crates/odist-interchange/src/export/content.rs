@@ -25,7 +25,7 @@ impl<'a> ContentOf<'a> {
     pub fn items(&self, nodes: impl Iterator<Item = Id>) -> Vec<&'a Arc<Node>> {
         let mut items = Vec::new();
         for node in nodes.filter_map(|id| self.document.node(id)) {
-            let is_frame = matches!(node.kind, NodeKind::Callout | NodeKind::Table);
+            let is_frame = node.is_framed() || node.kind == NodeKind::Table;
             if node.is_container() && !is_frame {
                 items.extend(self.items(node.children().iter().copied()));
             } else {
@@ -36,9 +36,9 @@ impl<'a> ContentOf<'a> {
     }
 
     pub fn break_before(&self, node: &Node) -> Option<ParagraphBreak> {
-        let is_frame = matches!(node.kind, NodeKind::Callout | NodeKind::Table);
+        let is_frame = node.is_framed() || node.kind == NodeKind::Table;
         let mut around = self.document.ancestors(node.id);
-        let is_in_the_flow = around.all(|holder| holder.is_unknown());
+        let is_in_the_flow = around.all(|holder| holder.is_unknown() && !holder.is_framed());
         let may_break = is_in_the_flow && (is_frame || node.parent.is_none());
         node.own_break().filter(|_| may_break)
     }

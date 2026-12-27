@@ -1,3 +1,4 @@
+mod blocks;
 mod included;
 mod installed;
 mod package;

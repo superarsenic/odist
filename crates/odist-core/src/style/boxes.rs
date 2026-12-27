@@ -105,6 +105,15 @@ impl BoxLook {
         }
     }
 
+    pub(super) fn bare() -> Self {
+        Self {
+            background: None,
+            edge_color: None,
+            label_color: None,
+            ..Self::of(NamedColor::Blue, BoxEdge::None, true)
+        }
+    }
+
     pub fn usual() -> Self {
         built_in_look(BoxStyleRef::default())
     }
