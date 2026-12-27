@@ -577,11 +577,15 @@ const REVISIONS: &[MenuItem] = &[
     entry("editor.revision.create"),
     entry("editor.revision.show"),
     entry("editor.revision.list"),
+    entry("editor.version.save"),
+    entry("editor.version.switch"),
 ];
 
 const REVISIONS_IN_TAB: &[MenuItem] = &[
     entry("editor.revision.create"),
     entry("editor.revision.show"),
+    entry("editor.version.save"),
+    entry("editor.version.switch"),
 ];
 
 pub const TEXT_MENU: Menu = menu(

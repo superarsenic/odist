@@ -1,10 +1,10 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 41] = [
+pub const EXPLANATIONS: [(&str, &str); 43] = [
     ("app.extensions.review", "Comments beside the page."),
     (
         "app.extensions.revisions",
-        "Several versions of a part of the text.",
+        "Other wordings for parts of the text.",
     ),
     (
         "app.keyBindings",
@@ -12,11 +12,19 @@ pub const EXPLANATIONS: [(&str, &str); 41] = [
     ),
     (
         "editor.revision.create",
-        "Keeps the selected text and starts another version of it.",
+        "Keeps the selected text and starts another wording of it.",
     ),
     (
         "editor.revision.list",
         "Every part of the chapter that has revisions.",
+    ),
+    (
+        "editor.version.save",
+        "Remembers which revision every part of the chapter shows.",
+    ),
+    (
+        "editor.version.switch",
+        "Shows the revisions that a saved version remembers.",
     ),
     (
         "editor.comment.list",

@@ -894,6 +894,11 @@ impl MainWindow {
             Choice::OwnCommand(id) => {
                 self.run_own(&id, window, cx);
             }
+            Choice::Version(version) => {
+                if let Some(view) = self.view(cx) {
+                    view.update(cx, |view, cx| view.show_version(version, window, cx));
+                }
+            }
             Choice::Language(tag) => {
                 self.project
                     .update(cx, |project, cx| project.choose_language(&tag, cx));
@@ -1047,6 +1052,8 @@ impl MainWindow {
             WindowCommand::EditBlockStyles => self.edit_block_styles(window, cx),
             WindowCommand::CreateRevision => self.create_revision(window, cx),
             WindowCommand::ShowRevisions => self.show_revisions_at_caret(window, cx),
+            WindowCommand::SaveVersion => self.save_version(window, cx),
+            WindowCommand::OfferVersions => self.offer_versions(window, cx),
             WindowCommand::ShowExtensionBlocks => self.offer_extension_blocks(window, cx),
             WindowCommand::ShowBoxColors => self.offer_box_colors(window, cx),
             WindowCommand::ShowHeadings => self.show_palette(HEADINGS, window, cx),
@@ -1249,7 +1256,10 @@ impl MainWindow {
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
             (_, Condition::HasVim) => self.offers_vim(cx),
-            (WindowCommand::ShowRevisions, _) => self.has_revisions(cx),
+            (WindowCommand::ShowRevisions | WindowCommand::SaveVersion, _) => {
+                self.has_revisions(cx)
+            }
+            (WindowCommand::OfferVersions, _) => self.has_versions(cx),
             (WindowCommand::ShowTab(tab), _) => {
                 !self.is_start_shown(cx) && self.offers_tab(tab, cx)
             }

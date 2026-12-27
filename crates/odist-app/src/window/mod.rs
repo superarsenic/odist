@@ -61,6 +61,7 @@ mod text_form;
 mod text_tip;
 mod toolbar;
 mod update_notice;
+mod versions;
 mod vim;
 mod window_title;
 mod word_count;
@@ -107,6 +108,7 @@ pub fn bind_keys(cx: &mut App) -> Result<()> {
     find_bar::bind_keys(cx)?;
     palette::bind_keys(cx);
     settings_panel::bind_keys(cx);
+    versions::bind_keys(cx);
     label_field::bind_keys(cx);
     size_picker::bind_keys(cx);
     start_screen::bind_keys(cx);

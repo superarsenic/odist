@@ -9,8 +9,8 @@ use gpui::{
     prelude::FluentBuilder, px, size,
 };
 use gpui_component::tooltip::Tooltip;
-use odist_core::edit::{RevisedPart, RevisedPlace, RevisionError, revised_parts};
-use odist_core::{Id, Selection};
+use odist_core::edit::{self, RevisedPart, RevisedPlace, RevisionError, revised_parts};
+use odist_core::{Document, Id, Selection, Transaction};
 use odist_scene::{Frame, Rectangle};
 use std::rc::Rc;
 
@@ -89,6 +89,32 @@ impl EditorView {
         self.change(window, cx, Page::create_revision);
     }
 
+    pub fn change_revisions(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&Document, Selection) -> Result<Transaction, RevisionError>,
+    ) -> bool {
+        self.accept_composition(window, cx);
+        match change(self.page.document(), self.page.selection()) {
+            Ok(edit) if edit.is_empty() => true,
+            Ok(edit) => {
+                self.commit(edit, window, cx);
+                true
+            }
+            Err(error) => {
+                cx.emit(Notice::Revision(error));
+                false
+            }
+        }
+    }
+
+    pub fn show_version(&mut self, version: Id, window: &mut Window, cx: &mut Context<Self>) {
+        self.change_revisions(window, cx, |document, selection| {
+            edit::show_version(document, selection, version)
+        });
+    }
+
     pub fn go_to_revised_part(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
         self.accept_composition(window, cx);
         let parts = revised_parts(self.page.document());
@@ -138,10 +164,6 @@ impl EditorView {
             }
             self.tint(frame, areas, tint);
         }
-    }
-
-    pub fn tell_of_revisions(&self, error: RevisionError, cx: &mut Context<Self>) {
-        cx.emit(Notice::Revision(error));
     }
 
     pub(super) fn revision_marks(

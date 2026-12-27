@@ -44,6 +44,8 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.comment.next", "Next comment", HasComments, ["Mod+Alt+PgDown"], "mn";
         "editor.comment.previous", "Previous comment", HasComments, ["Mod+Alt+PgUp"], "mp";
         "editor.revision.list", "Revision list", HasRevisions, [], "ev";
+        "editor.version.save", "Save version…", HasRevisions, [], "eV";
+        "editor.version.switch", "Switch version…", HasRevisions, [], "es";
         "editor.comment.list", "Comment list", HasReview, [], "ml";
         "editor.selectAll", "Select all", HasChapter, ["Mod+A"], "ea";
         "editor.copy", "Copy", HasSelection, ["Mod+C", "Mod+Ins", "Copy"], "ec";

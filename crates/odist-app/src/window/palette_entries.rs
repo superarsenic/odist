@@ -33,6 +33,7 @@ pub enum Choice {
     RemoveLink,
     ExtensionBlock(BlockType),
     Language(String),
+    Version(Id),
     Project(PathBuf),
     NewProject(String),
 }

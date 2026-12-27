@@ -1,7 +1,7 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder, text_in};
 use gpui::{TestAppContext, px, size};
-use odist_core::edit::{RevisedPart, revised_parts};
+use odist_core::edit::{RevisedPart, Versions, revised_parts};
 use odist_workspace::Switch;
 
 const ADD: &str = "create-revision";
@@ -143,5 +143,120 @@ fn the_revisions_tab_lists_the_parts_and_the_version_the_page_shows(cx: &mut Tes
     shelf.command("app.extensions.revisions");
     assert!(!shelf.has("tool-settingsRevisions"));
     assert_eq!(shelf.tab(), "Page");
+    finish(&mut shelf);
+}
+
+const NAME: &str = "version-name";
+const FIRST_VERSION: &str = "version-row-1";
+const SECOND_VERSION: &str = "version-row-2";
+
+fn versions(shelf: &mut Shelf) -> (Vec<String>, Option<String>) {
+    shelf.cx.run_until_parked();
+    shelf.view(|view, _, _| {
+        let versions = Versions::of(view.page().document());
+        let shown = versions
+            .list
+            .iter()
+            .find(|one| Some(one.id) == versions.shown);
+        let shown = shown.map(|one| one.name.clone());
+        let names = versions.list.iter().map(|one| one.name.clone());
+        (names.collect(), shown)
+    })
+}
+
+fn show_first_revision(shelf: &mut Shelf) {
+    shelf.point_and_click(MARK);
+    shelf.point_and_click("revision-Revision 1");
+    shelf.point_and_click("Show on the page");
+    shelf.strike("escape");
+}
+
+fn with_two_versions(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
+    let mut shelf = with_revisions(folder, cx);
+    shelf.strike("ctrl-alt-r");
+    shelf.cx.simulate_input("book");
+    shelf.command("editor.version.save");
+    assert!(shelf.has(NAME));
+    shelf.cx.simulate_input("Of the book");
+    shelf.strike("enter");
+    show_first_revision(&mut shelf);
+    shelf.point_and_click("action-editor.version.save");
+    shelf.strike("enter");
+    let (names, shown) = versions(&mut shelf);
+    assert_eq!(names, ["Of the book", "Version 2"]);
+    assert_eq!(shown.as_deref(), Some("Version 2"));
+    shelf
+}
+
+#[gpui::test]
+fn a_version_is_saved_and_chosen_in_the_revisions_tab(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_two_versions(&folder, cx);
+    assert_eq!(shelf.written(), "text of the chapter");
+    shelf.point_and_click(FIRST_VERSION);
+    assert_eq!(shelf.written(), "text of the book");
+    shelf.point_and_click(SECOND_VERSION);
+    assert_eq!(shelf.written(), "text of the chapter");
+    shelf.strike("up");
+    shelf.press_and_release_enter();
+    assert_eq!(shelf.written(), "text of the book");
+    shelf.strike("ctrl-z");
+    assert_eq!(shelf.written(), "text of the chapter");
+    let (_, shown) = versions(&mut shelf);
+    assert_eq!(shown.as_deref(), Some("Version 2"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_version_is_updated_only_by_its_button_and_can_be_renamed_and_deleted(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_two_versions(&folder, cx);
+    shelf.point_and_click(FIRST_VERSION);
+    assert!(!shelf.has("version-Update"));
+    show_first_revision(&mut shelf);
+    assert!(shelf.has("version-Update"));
+    shelf.point_and_click(FIRST_VERSION);
+    assert_eq!(shelf.written(), "text of the book");
+    show_first_revision(&mut shelf);
+    shelf.point_and_click("version-Update");
+    assert!(!shelf.has("version-Update"));
+
+    shelf.point_and_click("version-Rename");
+    shelf.cx.simulate_input("Version 2");
+    shelf.strike("enter");
+    assert!(shelf.has(NAME), "two versions have one name");
+    shelf.strike("ctrl-a");
+    shelf.cx.simulate_input("Short");
+    shelf.point_and_click("version-Save");
+    assert!(!shelf.has(NAME));
+    assert_eq!(versions(&mut shelf).0, ["Short", "Version 2"]);
+    shelf.strike("tab");
+    shelf.press_and_release_enter();
+    assert!(shelf.has(NAME), "Rename cannot be reached by keyboard");
+    shelf.cx.simulate_input("Other");
+    shelf.strike("escape");
+    assert!(!shelf.has(NAME));
+    shelf.strike("delete");
+    assert_eq!(versions(&mut shelf), (vec!["Version 2".to_owned()], None));
+    shelf.point_and_click("version-Delete");
+    assert!(!shelf.has(FIRST_VERSION));
+    assert_eq!(shelf.written(), "text of the chapter");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn versions_are_switched_with_the_keyboard_and_are_there_after_opening(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_two_versions(&folder, cx);
+    finish(&mut shelf);
+    let mut shelf = Shelf::in_main_window(&folder, cx);
+    shelf.open_book(&folder);
+    assert_eq!(versions(&mut shelf).1.as_deref(), Some("Version 2"));
+    shelf.command("editor.version.switch");
+    shelf.cx.simulate_input("book");
+    shelf.strike("enter");
+    shelf.cx.run_until_parked();
+    assert_eq!(shelf.written(), "text of the book");
+    assert_eq!(versions(&mut shelf).1.as_deref(), Some("Of the book"));
     finish(&mut shelf);
 }

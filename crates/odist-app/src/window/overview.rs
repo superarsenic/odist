@@ -1,12 +1,13 @@
 use super::fields::section;
 use super::panel_actions::{Action, CommandAsked, action, action_button, in_two_columns};
+use super::versions::VersionList;
 use crate::editor::{EditorView, Wanted, Writer, time_of};
 use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
-    AnyElement, Context, Entity, EventEmitter, FocusHandle, FontWeight, InteractiveElement,
-    IntoElement, KeyDownEvent, MouseButton, ParentElement, Point, Render, Role, ScrollHandle,
-    StatefulInteractiveElement, Styled, Window, canvas, div, point, prelude::FluentBuilder, px,
-    transparent_black,
+    AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, FontWeight,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Point, Render, Role,
+    ScrollHandle, StatefulInteractiveElement, Styled, Window, canvas, div, point,
+    prelude::FluentBuilder, px, transparent_black,
 };
 use odist_core::edit::{Comment, RevisedPart, revised_part_at, revised_parts};
 use odist_core::{Document, Id, Position, Selection};
@@ -17,11 +18,13 @@ const LINES_OF_TEXT: usize = 3;
 const PADDING_OF_ROW: f32 = 8.0;
 const OPEN: &str = "OPEN";
 const RESOLVED: &str = "RESOLVED";
+const PARTS: &str = "PARTS";
 
 const FOR_COMMENTS: [Action; 1] = [action("editor.comment.add", "Add comment")];
-const FOR_REVISIONS: [Action; 2] = [
+const FOR_REVISIONS: [Action; 3] = [
     action("editor.revision.create", "New revision"),
     action("editor.revision.show", "Revisions…"),
+    action("editor.version.save", "Save version…"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,7 +86,7 @@ fn row_of_part(document: &Document, part: &RevisedPart) -> Row {
     let range = part.place.range(document);
     Row {
         id: part.id,
-        group: "",
+        group: PARTS,
         title: name.map_or_else(String::new, |revision| revision.name.clone()),
         detail: shown.map_or_else(String::new, |shown| {
             format!("{} of {}", shown + 1, part.revisions.len())
@@ -104,6 +107,7 @@ pub struct Overview {
     wanted_in_sight: Option<usize>,
     scroll: ScrollHandle,
     first_action: FocusHandle,
+    versions: Option<Entity<VersionList>>,
 }
 
 impl EventEmitter<CommandAsked> for Overview {}
@@ -120,6 +124,14 @@ impl Overview {
             wanted_in_sight: None,
             scroll,
             first_action: cx.focus_handle(),
+            versions: (listed == Listed::Revisions).then(|| cx.new(VersionList::new)),
+        }
+    }
+
+    pub fn name_a_version(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.scroll.set_offset(Point::default());
+        if let Some(versions) = &self.versions {
+            versions.update(cx, |versions, cx| versions.name_a_new_one(window, cx));
         }
     }
 
@@ -132,6 +144,9 @@ impl Overview {
     }
 
     pub fn follow(&mut self, view: Option<Entity<EditorView>>, cx: &mut Context<Self>) {
+        if let Some(versions) = &self.versions {
+            versions.update(cx, |versions, cx| versions.follow(view.clone(), cx));
+        }
         let seen = view.as_ref().map(|view| {
             let view = view.read(cx);
             let page = view.page();
@@ -379,9 +394,19 @@ impl Overview {
             .w_full()
             .rounded(RADIUS)
             .border_1()
-            .border_color(theme.border)
+            .border_color(if is_opened {
+                theme.accent
+            } else {
+                theme.border
+            })
             .text_size(SMALL_FONT_SIZE)
-            .when(is_current, |framed| framed.bg(theme.accent_soft))
+            .when(is_current, |framed| {
+                framed.bg(if is_opened {
+                    theme.popup
+                } else {
+                    theme.accent_soft
+                })
+            })
             .children(self.bringing_into_sight(index, cx))
             .child(shown)
             .children(thread);
@@ -397,9 +422,10 @@ impl Overview {
                 actions.extend(action_button(add, true, Some(&self.first_action), cx));
             }
             Listed::Revisions => {
-                let [create, show] = FOR_REVISIONS;
+                let [create, show, save] = FOR_REVISIONS;
                 actions.extend(action_button(create, true, Some(&self.first_action), cx));
                 actions.extend(action_button(show, has_rows, None, cx));
+                actions.extend(action_button(save, has_rows, None, cx));
             }
         }
         in_two_columns(actions)
@@ -434,6 +460,8 @@ impl Render for Overview {
         let muted = Theme::of(cx).muted;
         let new_comment = self.new_comment(window, cx);
         let is_writing = new_comment.is_some();
+        let versions = self.versions.clone();
+        let versions = versions.filter(|versions| !versions.read(cx).is_empty());
         div()
             .flex()
             .flex_col()
@@ -441,6 +469,7 @@ impl Render for Overview {
             .text_size(FONT_SIZE)
             .child(self.actions(cx))
             .children(new_comment)
+            .children(versions)
             .map(|tab| match self.rows.is_empty() {
                 true if is_writing => tab,
                 true => tab.child(div().text_color(muted).child(nothing)),

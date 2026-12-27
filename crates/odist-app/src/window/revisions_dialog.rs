@@ -177,14 +177,8 @@ impl RevisionsDialog {
         cx: &mut Context<Self>,
         change: impl FnOnce(&Document, Selection) -> Result<Transaction, RevisionError>,
     ) {
-        self.view.update(cx, |view, cx| {
-            let page = view.page();
-            match change(page.document(), page.selection()) {
-                Ok(edit) if edit.is_empty() => {}
-                Ok(edit) => view.commit(edit, window, cx),
-                Err(error) => view.tell_of_revisions(error, cx),
-            }
-        });
+        self.view
+            .update(cx, |view, cx| view.change_revisions(window, cx, change));
     }
 
     fn accept_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {

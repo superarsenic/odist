@@ -270,6 +270,18 @@ impl MainWindow {
         }
     }
 
+    pub(super) fn save_version(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings.is_none() {
+            self.open_settings(window, cx);
+        }
+        self.show_tab(SettingsTab::Revisions, window, cx);
+        if let Some(panel) = &self.settings {
+            panel
+                .revisions
+                .update(cx, |revisions, cx| revisions.name_a_version(window, cx));
+        }
+    }
+
     fn close_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.accept_typed_settings(window, cx);
         self.settings_in_table.opened_itself = false;

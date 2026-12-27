@@ -24,6 +24,10 @@ pub enum RevisionError {
     Unknown,
     #[error("The revision cannot be read.")]
     Unreadable,
+    #[error("This chapter has no revisions.")]
+    NoParts,
+    #[error("Another version has this name.")]
+    NamedTwice,
 }
 
 pub fn create_revision(

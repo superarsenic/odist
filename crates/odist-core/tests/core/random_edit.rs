@@ -8,6 +8,7 @@ use crate::settling::assert_settled;
 use odist_core::edit::{
     self, Author, BorderEdges, Outline, Side, SortOrder, TextReplacement, is_followed_by_body,
 };
+use odist_core::edit::{RevisionError, Versions};
 use odist_core::style::{BoxStyleRef, TableStyles};
 use odist_core::{
     Alignment, Annotation, AnnotationRole, Bias, BorderPreset, CharOffset, ColorChoice, Document,
@@ -44,6 +45,18 @@ fn arbitrary_revision(document: &Document, range: Selection, choice: Choice) -> 
         || edit::create_revision(document, range, Id::NIL, 0).unwrap_or_else(|_| nothing());
     if parts.is_empty() || kind % 2 == 0 {
         return create();
+    }
+    let versions = Versions::of(document).list;
+    let version = versions.get(detail as usize / 11 % versions.len().max(1));
+    let of_versions = match (detail % 9, version) {
+        (0, _) => edit::save_version(document, range, ""),
+        (1 | 2, Some(version)) => edit::show_version(document, range, version.id),
+        (3, Some(version)) => edit::update_version(document, range, version.id),
+        (4, Some(version)) => edit::delete_version(document, range, version.id),
+        _ => Err(RevisionError::Unknown),
+    };
+    if let Ok(changed) = of_versions {
+        return changed;
     }
     let part = &parts[detail as usize % parts.len()];
     let revision = part.revisions[detail as usize / 7 % part.revisions.len()].id;
