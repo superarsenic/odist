@@ -10,7 +10,7 @@ use odist_core::{
 use std::collections::HashMap;
 use std::sync::Arc;
 
-const BLACK_HOLE: char = '_';
+pub(crate) const BLACK_HOLE: char = '_';
 const CLIPBOARDS: [char; 2] = ['+', '*'];
 const LAST_YANK: char = '0';
 const SMALL_DELETION: char = '-';

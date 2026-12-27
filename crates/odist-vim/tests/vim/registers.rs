@@ -267,3 +267,25 @@ fn indents_move_paragraphs_and_repeat() {
         assert_eq!([indent(0), indent(1), indent(2)], expected, "{keys}");
     }
 }
+
+#[test]
+fn only_copied_text_is_pointed_out() {
+    for (keys, copied) in [
+        ("yy", vec!["one two"]),
+        ("yj", vec!["one two\nthree"]),
+        ("yw", vec!["one "]),
+        ("yiw", vec!["one"]),
+        ("vey", vec!["one"]),
+        ("Vjy", vec!["one two\nthree"]),
+        ("\"ayw", vec!["one "]),
+        ("\"_yw", vec![]),
+        ("dw", vec![]),
+        ("cw", vec![]),
+        ("yhx", vec![""]),
+    ] {
+        let mut host = TestHost::new("|one two\nthree");
+        run(&mut host, &mut Engine::default(), keys);
+        let shown: Vec<&str> = host.copied.iter().map(String::as_str).collect();
+        assert_eq!(shown, copied, "{keys}");
+    }
+}

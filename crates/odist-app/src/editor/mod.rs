@@ -4,6 +4,7 @@ mod boxes;
 mod commands;
 mod comment_cards;
 mod comments;
+mod copied;
 mod footnotes;
 mod formatting;
 mod image_files;

@@ -328,6 +328,11 @@ impl Host for Lent<'_, '_> {
         self.apply(|page| page.run(EditorCommand::Redo))
     }
 
+    fn show_copied(&mut self, copied: Selection) {
+        self.view
+            .update(self.cx, |view, cx| view.show_copied(copied, cx));
+    }
+
     fn write_clipboard(&mut self, fragment: &Document) {
         self.view.update(self.cx, |view, cx| {
             view.put_on_clipboard(fragment, cx);

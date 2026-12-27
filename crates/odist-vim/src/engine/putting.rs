@@ -1,7 +1,7 @@
 use super::Engine;
 use crate::Direction;
 use crate::mode::Mode;
-use crate::registers::{Register, Shape, emptied, with_new_id};
+use crate::registers::{BLACK_HOLE, Register, Shape, emptied, with_new_id};
 use crate::steps::Steps;
 use crate::view::{View, is_line_space};
 use odist_core::edit::{self, Side};
@@ -29,8 +29,7 @@ impl Engine {
             shape,
             extent,
         };
-        self.registers
-            .store(view.host, self.register, value, is_deleted);
+        self.store(view, kept, value, is_deleted);
     }
 
     pub(super) fn keep_cells(
@@ -45,6 +44,14 @@ impl Engine {
             shape: Shape::Paragraphs,
             extent: Some(extent),
         };
+        let cells = view.page.document().extend_in_table(chosen, extent);
+        self.store(view, cells, value, is_deleted);
+    }
+
+    fn store(&mut self, view: &mut View<'_>, kept: Selection, value: Register, is_deleted: bool) {
+        if !is_deleted && self.register != Some(BLACK_HOLE) {
+            view.host.show_copied(kept);
+        }
         self.registers
             .store(view.host, self.register, value, is_deleted);
     }

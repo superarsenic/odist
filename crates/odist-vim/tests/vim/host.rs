@@ -18,6 +18,7 @@ pub struct TestHost {
     pub selection: Selection,
     pub display_line_length: u32,
     pub clipboard: Option<Document>,
+    pub copied: Vec<String>,
     pub screen_lines: i32,
     pub half_page_lines: i32,
     pub is_split: bool,
@@ -63,6 +64,7 @@ impl TestHost {
             selection: Selection::at(first),
             display_line_length: 1000,
             clipboard: None,
+            copied: Vec::new(),
             screen_lines: 5,
             half_page_lines: 3,
             is_split: false,
@@ -269,6 +271,11 @@ impl Host for TestHost {
     fn redo(&mut self) -> Option<Arc<Transaction>> {
         let entry = self.history.redo(0).unwrap();
         self.applied(entry)
+    }
+
+    fn show_copied(&mut self, copied: Selection) {
+        let copied = edit::copy_fragment(self.document(), copied);
+        self.copied.push(copied.plain_text());
     }
 
     fn write_clipboard(&mut self, fragment: &Document) {

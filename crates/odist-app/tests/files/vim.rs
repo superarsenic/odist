@@ -811,3 +811,18 @@ fn hints_for_tables_come_in_small_groups(cx: &mut TestAppContext) {
     assert_eq!(size_of_table(&mut shelf), (4, 3));
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn copied_text_lights_up_for_a_moment(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("ione two\u{1b}0yw");
+    let copied = shelf.view(|view, _, _| view.copied()).unwrap();
+    assert_eq!((copied.anchor.offset.0, copied.caret.offset.0), (0, 4));
+    shelf.cx.executor().advance_clock(PATIENCE);
+    assert_eq!(shelf.view(|view, _, _| view.copied()), None);
+    shelf.feed("yyp");
+    assert_eq!(shelf.view(|view, _, _| view.copied()), None);
+    assert_eq!(shelf.block(1), "one two");
+    finish(&mut shelf);
+}

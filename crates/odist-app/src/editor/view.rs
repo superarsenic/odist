@@ -106,6 +106,7 @@ pub struct EditorView {
     pub(super) revised: Revised,
     pub(super) remarks: Remarks,
     pub(super) room_for_comments: Option<f32>,
+    pub(super) hiding_copied: Option<Task<()>>,
     reader: Reader,
     reading: Rc<RefCell<Option<(Reading, OnScreen)>>>,
     _focus_changes: [Subscription; 2],
@@ -156,6 +157,7 @@ impl EditorView {
             revised: Revised::default(),
             remarks: Remarks::default(),
             room_for_comments: None,
+            hiding_copied: None,
             reader: Reader::new(Places::OF_THIS_SYSTEM),
             reading: Rc::default(),
             _focus_changes: focus_changes,
@@ -707,6 +709,7 @@ impl EditorView {
             layout.draw_line_numbers(&mut frame, &request, &numbers);
         }
         self.mark_comments(&mut frame, cx);
+        self.mark_copied(&mut frame, cx);
         frame
     }
 

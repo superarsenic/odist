@@ -48,6 +48,7 @@ pub struct Page {
     preview: Option<Preview>,
     pub(super) commented: RefCell<Option<(u64, Rc<[Comment]>)>>,
     pub(super) pinned: Option<Pinned>,
+    pub(super) copied: Option<Selection>,
 }
 
 struct Resting {
@@ -144,6 +145,7 @@ impl Page {
             preview: None,
             commented: RefCell::default(),
             pinned: None,
+            copied: None,
             wished_x: None,
             pending_marks: None,
         }
@@ -849,6 +851,7 @@ impl Page {
         if let Some(pinned) = &mut self.pinned {
             pinned.follow(transaction);
         }
+        self.copied = None;
         self.end_preview();
         self.layout.update(document, &Changes::of(transaction));
         self.pending_marks = None;

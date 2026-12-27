@@ -1,6 +1,6 @@
 use super::aids::Aids;
 use super::comments::{Wanted, Writer, Written};
-use super::view::{EditorView, color};
+use super::view::EditorView;
 use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, Context, FontWeight, Hsla, InteractiveElement,
@@ -12,7 +12,7 @@ use gpui_component::Sizable;
 use gpui_component::input::Textarea;
 use odist_core::edit::{Comment, Remark};
 use odist_core::{Id, Selection};
-use odist_scene::{Fill, Frame, Layer, Rectangle};
+use odist_scene::{Frame, Rectangle};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 actions!(comment, [LeaveComment]);
@@ -202,21 +202,13 @@ impl EditorView {
             })
             .collect();
         marked.extend(self.pinned_selection().map(|pinned| (pinned, true)));
-        let origin = self.origin();
         for (selection, is_active) in marked {
             let opacity = if is_active { ACTIVE_MARK } else { QUIET_MARK };
-            let color = color(Hsla::from(rgb(MARK_COLOR)).opacity(opacity));
-            let areas = self.page.layout().selection_rectangles(selection);
-            let fills = areas.into_iter().map(|area| Fill {
-                area: Rectangle::new(
-                    area.x + origin.x,
-                    area.y + origin.y,
-                    area.width,
-                    area.height,
-                ),
-                color,
-            });
-            frame.layer_mut(Layer::Highlights).fills.extend(fills);
+            self.mark(
+                frame,
+                selection,
+                Hsla::from(rgb(MARK_COLOR)).opacity(opacity),
+            );
         }
     }
 
@@ -602,6 +594,7 @@ mod tests {
     use gpui::{Point, TestAppContext, VisualTestContext};
     use odist_core::edit::{Author, add_comment};
     use odist_core::{Document, DocumentParts, Node, Position, Text};
+    use odist_scene::Layer;
     use odist_text::Typesetter;
 
     #[gpui::test]
