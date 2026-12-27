@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 const FORMER: &str = ".former";
 const NEW: &str = ".new";
 
-fn beside(program: &Path, ending: &str) -> PathBuf {
+pub(crate) fn beside(program: &Path, ending: &str) -> PathBuf {
     let mut name = OsString::from(".");
     name.push(program.file_name().unwrap_or_default());
     name.push(ending);
@@ -22,7 +22,7 @@ pub fn new_beside(program: &Path) -> PathBuf {
     beside(program, NEW)
 }
 
-fn remove(path: &Path) -> io::Result<()> {
+pub(crate) fn remove(path: &Path) -> io::Result<()> {
     let removed = match path.symlink_metadata() {
         Ok(about) if about.is_dir() => fs::remove_dir_all(path),
         Ok(_) => fs::remove_file(path),
@@ -32,10 +32,6 @@ fn remove(path: &Path) -> io::Result<()> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         removed => removed,
     }
-}
-
-pub fn remove_former(program: &Path) -> io::Result<()> {
-    remove(&former_of(program))
 }
 
 #[derive(Debug)]
@@ -66,10 +62,12 @@ impl Replaced {
     }
 
     pub fn undo(self) -> Result<(), UpdateError> {
+        let former = former_of(&self.program);
+        former.symlink_metadata()?;
         let failed = new_beside(&self.program);
         remove(&failed)?;
         fs::rename(&self.program, &failed)?;
-        fs::rename(former_of(&self.program), &self.program)?;
+        fs::rename(former, &self.program)?;
         remove(&failed).ok();
         Ok(())
     }

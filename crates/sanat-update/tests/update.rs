@@ -3,8 +3,8 @@
 
 use proptest::prelude::*;
 use sanat_update::{
-    Release, ReleaseFile, SigningKey, Started, UpdateError, confirm_start, former_of, new_beside,
-    receive, remove_former, replace, sign, start_watched,
+    Installation, Release, ReleaseFile, Restarted, SigningKey, Started, UpdateError, confirm_start,
+    former_of, new_beside, receive, replace, sign, start_watched,
 };
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -35,6 +35,14 @@ impl Folder {
         let file = self.0.join(name);
         fs::write(&file, content).unwrap();
         file
+    }
+
+    fn wait_until_removable(&self) {
+        let start = std::time::Instant::now();
+        while self.0.exists() && fs::remove_dir_all(&self.0).is_err() {
+            assert!(start.elapsed() < LONG);
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
 
     fn names(&self) -> Vec<String> {
@@ -185,10 +193,13 @@ fn a_program_is_replaced_and_can_come_back() {
         assert_eq!(folder.names(), ["sanat"]);
     }
     let new = folder.file(".sanat.new", b"new");
-    let _kept = replace(&program, &new).unwrap();
-    remove_former(&program).unwrap();
-    remove_former(&program).unwrap();
-    assert_eq!(folder.names(), ["sanat"]);
+    let kept = replace(&program, &new).unwrap();
+    for _ in 0..2 {
+        Installation::of(&program).tidy().unwrap();
+        assert_eq!(folder.names(), ["sanat"]);
+    }
+    assert!(kept.undo().is_err());
+    assert_eq!(fs::read(&program).unwrap(), b"new");
 }
 
 #[test]
@@ -276,6 +287,61 @@ fn a_program_that_starts_says_so() {
     let own = std::env::current_exe().unwrap();
     let started = start_watched(child(&own, "starts"), &folder.0.join("started"), LONG).unwrap();
     assert_eq!(started, Started::Yes);
+}
+
+#[test]
+fn a_child_that_starts() {
+    confirm_start().unwrap();
+}
+
+#[test]
+fn a_child_that_ends() {}
+
+#[test]
+fn a_restart_leaves_a_program_that_starts() {
+    for (child, expected) in [
+        ("a_child_that_starts", Restarted::New),
+        ("a_child_that_ends", Restarted::Former),
+    ] {
+        let folder = Folder::new();
+        let own = std::env::current_exe().unwrap();
+        let program = folder
+            .0
+            .join(format!("sanat{}", std::env::consts::EXE_SUFFIX));
+        fs::copy(&own, &program).unwrap();
+        fs::copy(&own, new_beside(&program)).unwrap();
+        let installation = Installation::of(&program);
+        let arguments = ["--exact".into(), child.into()];
+        let restarted = installation.restart(&arguments, LONG).unwrap();
+        assert_eq!(restarted, expected);
+        assert!(program.is_file());
+        let is_replaced = expected == Restarted::New;
+        assert_eq!(former_of(&program).is_file(), is_replaced);
+        folder.wait_until_removable();
+    }
+}
+
+#[test]
+fn a_missing_download_starts_the_same_program_again() {
+    let folder = Folder::new();
+    let program = folder
+        .0
+        .join(format!("sanat{}", std::env::consts::EXE_SUFFIX));
+    fs::copy(std::env::current_exe().unwrap(), &program).unwrap();
+    let arguments = ["--exact".into(), "a_child_that_ends".into()];
+    let restarted = Installation::of(&program).restart(&arguments, LONG);
+    assert_eq!(restarted.unwrap(), Restarted::Former);
+    folder.wait_until_removable();
+}
+
+#[test]
+fn a_mac_program_is_known_by_its_bundle() {
+    let of = |path: &str| Installation::of(path.as_ref()).program().to_owned();
+    let inside = "/Applications/Sanat.app/Contents/MacOS/sanat";
+    assert_eq!(of(inside), PathBuf::from("/Applications/Sanat.app"));
+    for alone in ["/home/me/sanat", "/home/my.app/sanat"] {
+        assert_eq!(of(alone), PathBuf::from(alone));
+    }
 }
 
 proptest! {

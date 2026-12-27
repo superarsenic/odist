@@ -35,6 +35,16 @@ pub struct Offer {
     address: String,
 }
 
+impl Offer {
+    pub fn new(version: Version, file: ReleaseFile, address: String) -> Self {
+        Self {
+            version,
+            file,
+            address,
+        }
+    }
+}
+
 impl Source {
     pub fn on_github(repository: &str) -> Self {
         Self::at(GITHUB, repository)

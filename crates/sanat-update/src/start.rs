@@ -7,6 +7,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const SIGN_VARIABLE: &str = "SANAT_STARTED";
+const FAILED_VARIABLE: &str = "SANAT_UPDATE_FAILED";
 const BETWEEN_LOOKS: Duration = Duration::from_millis(50);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,12 +24,24 @@ pub fn confirm_start() -> io::Result<()> {
     }
 }
 
+pub fn has_update_failed() -> bool {
+    env::var_os(FAILED_VARIABLE).is_some()
+}
+
+pub(crate) fn start_unwatched(mut program: Command) -> io::Result<()> {
+    program.env_remove(SIGN_VARIABLE).env(FAILED_VARIABLE, "1");
+    program.spawn().map(drop)
+}
+
 pub fn start_watched(mut program: Command, sign: &Path, patience: Duration) -> io::Result<Started> {
     fs::remove_file(sign).or_else(|error| match error.kind() {
         io::ErrorKind::NotFound => Ok(()),
         _ => Err(error),
     })?;
-    let mut child = program.env(SIGN_VARIABLE, sign).spawn()?;
+    let mut child = program
+        .env(SIGN_VARIABLE, sign)
+        .env_remove(FAILED_VARIABLE)
+        .spawn()?;
     let end = Instant::now() + patience;
     loop {
         let has_ended = child.try_wait()?.is_some();
