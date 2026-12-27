@@ -1,6 +1,6 @@
 use odist_commands::{
-    CannotAssign, Focus, Key, KeyInput, KeyPress, Keymap, Modifiers, Named, Outcome, Shortcut,
-    Stroke, System, Typed,
+    COMMANDS, CannotAssign, Focus, Key, KeyInput, KeyPress, Keymap, Modifiers, Named, Outcome,
+    Shortcut, Stroke, System, Typed,
 };
 use proptest::prelude::*;
 
@@ -369,7 +369,10 @@ fn a_text_field_keeps_its_editing_keys_and_leaves_the_other_shortcuts() {
 fn keys_pressed_while_writing_a_comment_never_change_the_text() {
     let keymap = Keymap::default();
     let outcome = |focus, text: &str| KeyInput::default().press(&keymap, focus, &press(text), None);
-    for keys in ["Mod+B", "Mod+Enter", "Shift+Enter", "Mod+Alt+T", "Alt+1"] {
+    let is_heading = |id: &str| id == "editor.style.apply.heading1";
+    let heading = COMMANDS.iter().find(|command| is_heading(command.id));
+    let heading = heading.unwrap().keys()[0];
+    for keys in ["Mod+B", "Mod+Enter", "Shift+Enter", "Mod+Alt+T", heading] {
         assert_eq!(outcome(Focus::Comment, keys), Outcome::Unused, "{keys}");
         assert_ne!(outcome(Focus::TextField, keys), Outcome::Unused, "{keys}");
     }
