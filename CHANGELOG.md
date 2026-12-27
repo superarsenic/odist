@@ -2,7 +2,7 @@
 
 What is new for people who use Odist, newest version first.
 
-## Next
+## 0.5.0
 
 **New**
 - Undo and redo still work after a chapter was closed and opened again, for its last 50 steps.
