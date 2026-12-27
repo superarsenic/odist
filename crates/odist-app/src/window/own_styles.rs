@@ -1,12 +1,12 @@
-use super::extension_blocks::{block_called, command_of_block};
+use super::extension_blocks::{INSERT_BLOCK, block_called, command_of_block};
 use super::main_window::MainWindow;
 use super::style_key::{StyleKey, StyleTab};
 use super::toolbar::command_of;
 use crate::editor::{BoxCommand, EditorCommand};
 use crate::files::Project;
-use crate::keys::{Keys, OwnCommand};
+use crate::keys::{CommandHost, Keys, OwnCommand};
 use gpui::{App, Context, Window};
-use odist_commands::{Category, Condition};
+use odist_commands::{Category, Command, Condition};
 use odist_core::style::BoxStyleRef;
 use odist_core::{CharacterStyleRef, Id, StyleRef};
 
@@ -91,7 +91,7 @@ impl MainWindow {
     pub(super) fn can_run_own(&self, id: &str, cx: &App) -> bool {
         let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
         if block_called(id, self.project().read(cx)).is_some() {
-            return view.is_some();
+            return Command::find(INSERT_BLOCK).is_some_and(|command| self.can_run(command, cx));
         }
         let style = own_style_called(id);
         let style = style.filter(|style| style.is_in(self.project().read(cx).styles()));
@@ -127,7 +127,7 @@ impl MainWindow {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use odist_commands::{Command, belongs_to_project};
+    use odist_commands::belongs_to_project;
     use odist_core::style::Styles;
 
     #[test]

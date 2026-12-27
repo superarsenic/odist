@@ -223,6 +223,12 @@ pub const TOOL_GROUPS: &[ToolGroup] = &[
         tools: &[
             switch("editor.style.apply.quote", Face::Icon("quote")),
             switch("editor.callout.choose", Face::Icon("note")),
+            Tool::Button(ToolButton {
+                command: "editor.extensionBlock.insert",
+                face: Face::Icon("block"),
+                is_switch: true,
+                shown: Some(Shown::When(Condition::HasExtensionBlocks)),
+            }),
             button("editor.table.insertSized", "table"),
             button("editor.image.insert", "image"),
             button("editor.break.page", "pageBreak"),

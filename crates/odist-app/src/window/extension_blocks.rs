@@ -6,7 +6,11 @@ use gpui::{App, Context, Window};
 use odist_commands::Command;
 use odist_core::style::BlockType;
 
-const EDIT_STYLES: &str = "editor.extensionBlock.styles";
+pub const INSERT_BLOCK: &str = "editor.extensionBlock.insert";
+const FURTHER_COMMANDS: [&str; 2] = [
+    "editor.extensionBlock.remove",
+    "editor.extensionBlock.styles",
+];
 const PUT_BLOCK: &str = "editor.extensionBlock.apply.";
 
 pub fn command_of_block(block: &BlockType) -> String {
@@ -40,10 +44,12 @@ impl MainWindow {
                 is_current,
             )
         });
-        let editing = Command::find(EDIT_STYLES).filter(|command| self.can_run(command, cx));
-        let editing = editing.map(|command| {
-            Entry::option(command.title.to_owned(), Choice::Command(command), false)
-        });
+        let further = FURTHER_COMMANDS.into_iter().filter_map(Command::find);
+        let further = further
+            .filter(|command| self.can_run(command, cx))
+            .map(|command| {
+                Entry::option(command.title.to_owned(), Choice::Command(command), false)
+            });
         let title = match &current {
             Some(_) => "Style of the block",
             None => "Block",
@@ -52,7 +58,7 @@ impl MainWindow {
             search: PickSearch::Letters,
             title,
             nothing_found: "No blocks match",
-            entries: entries.chain(editing).collect(),
+            entries: entries.chain(further).collect(),
         };
         self.open_palette(Offered::picking(pick), "", window, cx);
     }

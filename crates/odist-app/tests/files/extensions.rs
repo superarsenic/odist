@@ -126,6 +126,35 @@ impl Shelf {
     }
 }
 
+const BLOCK_BUTTON: &str = "tool-editor.extensionBlock.insert";
+const BOX_BUTTON: &str = "tool-editor.callout.choose";
+const TABLE_BUTTON: &str = "tool-editor.table.insertSized";
+
+#[gpui::test]
+fn the_button_for_blocks_stands_beside_the_one_for_boxes(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1900.0), px(850.0)));
+    assert!(shelf.has(BOX_BUTTON) && !shelf.has(BLOCK_BUTTON));
+    shelf.install_stat_blocks(&folder);
+    let [boxes, blocks, tables] =
+        [BOX_BUTTON, BLOCK_BUTTON, TABLE_BUTTON].map(|button| shelf.area(button).unwrap());
+    assert!(boxes.right() < blocks.left() && blocks.right() < tables.left());
+    assert_eq!(boxes.top(), blocks.top());
+    shelf.point_and_click(BLOCK_BUTTON);
+    shelf.strike("enter");
+    assert!(shelf.written().contains("Armour"));
+    shelf.point_and_click(BLOCK_BUTTON);
+    shelf.cx.simulate_input("Remove");
+    shelf.strike("enter");
+    assert_eq!(shelf.written().trim(), "text");
+    shelf.command("app.extensions");
+    shelf.point_and_click(ROW);
+    shelf.strike("escape");
+    assert!(!shelf.has(BLOCK_BUTTON));
+    finish(&mut shelf);
+}
+
 #[gpui::test]
 fn every_block_is_a_command_of_its_own_in_the_palette(cx: &mut TestAppContext) {
     let folder = TestFolder::new();

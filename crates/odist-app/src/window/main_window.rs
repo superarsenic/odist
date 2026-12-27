@@ -1383,6 +1383,9 @@ impl MainWindow {
             Some(WindowCommand::ShowBoxStyles) => self
                 .view(cx)
                 .is_some_and(|view| view.read(cx).page().meets(Condition::InBox)),
+            Some(WindowCommand::ShowExtensionBlocks) => self
+                .view(cx)
+                .is_some_and(|view| view.read(cx).page().block_type().is_some()),
             Some(WindowCommand::SwitchTheme) => Theme::of(cx).is_dark,
             Some(WindowCommand::ThemeOfSystem) => project
                 .settings()

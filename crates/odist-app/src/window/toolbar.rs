@@ -110,7 +110,13 @@ impl Toolbar {
         }
     }
 
-    fn lay_out(&mut self, width: f32, fixed: f32, right: f32) -> Layout {
+    fn lay_out(
+        &mut self,
+        width: f32,
+        fixed: f32,
+        right: f32,
+        group_width: impl Fn(&ToolGroup) -> f32,
+    ) -> Layout {
         let inner = width - 2.0 * MARGIN;
         let left = width_of(LEFT_TOOLS);
         let room = ToolbarRoom {
@@ -119,9 +125,9 @@ impl Toolbar {
             fixed_without_pickers: fixed,
             arrow: BUTTON + GAP,
         };
-        let rows = room.rows(group_width);
+        let rows = room.rows(&group_width);
         if rows.first.is_empty() {
-            return self.stack(inner);
+            return self.stack(inner, group_width);
         }
         self.hide(rows.second);
         let arrow = if self.has_hidden_tools() {
@@ -129,7 +135,7 @@ impl Toolbar {
         } else {
             0.0
         };
-        let taken = fixed + arrow + rows.first.iter().copied().map(group_width).sum::<f32>();
+        let taken = fixed + arrow + rows.first.iter().copied().map(&group_width).sum::<f32>();
         let centred = (room.centred - taken) / 2.0;
         let squeezed = (room.between_sides - taken) / 2.0;
         let picker = centred
@@ -148,7 +154,7 @@ impl Toolbar {
         }
     }
 
-    fn stack(&mut self, inner: f32) -> Layout {
+    fn stack(&mut self, inner: f32, group_width: impl Fn(&ToolGroup) -> f32) -> Layout {
         let (_, pickers) = fixed_tools_by_row();
         let fixed = width_of(pickers);
         let room = ToolbarRoom {
@@ -157,14 +163,14 @@ impl Toolbar {
             fixed_without_pickers: fixed,
             arrow: BUTTON + GAP,
         };
-        let rows = room.rows(group_width);
+        let rows = room.rows(&group_width);
         self.hide(rows.second);
         let arrow = if self.has_hidden_tools() {
             room.arrow
         } else {
             0.0
         };
-        let taken = fixed + arrow + rows.first.iter().copied().map(group_width).sum::<f32>();
+        let taken = fixed + arrow + rows.first.iter().copied().map(&group_width).sum::<f32>();
         Layout {
             is_stacked: true,
             left: 0.0,
@@ -434,7 +440,18 @@ impl MainWindow {
             .iter()
             .map(|tool| width_of(std::slice::from_ref(*tool)))
             .sum();
-        let layout = self.tools.lay_out(width, fixed_width, right_width);
+        let of_groups = TOOL_GROUPS.iter().flat_map(|group| group.tools);
+        let left_out: Vec<_> = of_groups
+            .filter(|tool| !self.is_tool_shown(tool, cx))
+            .collect();
+        let shown_width = |group: &ToolGroup| {
+            let missing = group.tools.iter().filter(|tool| left_out.contains(tool));
+            let missing = missing.map(|tool| width_of(std::slice::from_ref(tool)));
+            group_width(group) - missing.sum::<f32>()
+        };
+        let layout = self
+            .tools
+            .lay_out(width, fixed_width, right_width, shown_width);
         let row = || {
             div()
                 .absolute()
@@ -563,7 +580,7 @@ impl MainWindow {
     }
 
     fn group(&self, group: &ToolGroup, layout: &Layout, cx: &mut Context<Self>) -> AnyElement {
-        let tools = self.tools_in(group.tools, layout, cx);
+        let tools = self.tools_in(self.shown_tools(group.tools, cx), layout, cx);
         div()
             .debug_selector(|| group.name.into())
             .flex_none()
@@ -1038,7 +1055,7 @@ mod tests {
         for wider in 0..1600u16 {
             let width = SMALLEST_WIDTH + f32::from(wider);
             let mut toolbar = Toolbar::default();
-            let layout = toolbar.lay_out(width, width_of(FIXED_TOOLS), right);
+            let layout = toolbar.lay_out(width, width_of(FIXED_TOOLS), right, group_width);
             assert!(was_stacked || !layout.is_stacked, "{width}");
             if was_stacked == layout.is_stacked {
                 assert!(layout.first.len() >= shown, "{width}");

@@ -10,11 +10,12 @@ macro_rules! icons {
     };
 }
 
-const FILES: [(&str, &[u8]); 42] = icons![
+const FILES: [(&str, &[u8]); 43] = icons![
     "align-center",
     "align-end",
     "align-justify",
     "align-start",
+    "block",
     "check",
     "chevron-down",
     "chevron-right",

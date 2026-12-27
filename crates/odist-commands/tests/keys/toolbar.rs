@@ -81,7 +81,7 @@ fn the_fixed_tools_stand_in_their_order() {
 }
 
 #[test]
-fn vim_and_white_pages_have_a_button_only_while_they_matter() {
+fn vim_white_pages_and_blocks_have_a_button_only_while_they_matter() {
     let conditional: Vec<_> = all_tools()
         .filter_map(|tool| match tool {
             Tool::Button(button) => button.shown.map(|shown| (button.command, shown)),
@@ -97,6 +97,10 @@ fn vim_and_white_pages_have_a_button_only_while_they_matter() {
             (
                 "view.whitePages.toggle",
                 Shown::When(Condition::HasDarkPages)
+            ),
+            (
+                "editor.extensionBlock.insert",
+                Shown::When(Condition::HasExtensionBlocks)
             )
         ]
     );
