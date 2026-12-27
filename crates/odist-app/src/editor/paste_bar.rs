@@ -3,8 +3,8 @@ use super::view::EditorView;
 use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, Bounds, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
-    MouseButton, ParentElement, Pixels, Point, Role, StatefulInteractiveElement, Styled, Window,
-    div, point, px, size,
+    MouseButton, ParentElement, Pixels, Point, Role, Size, StatefulInteractiveElement, Styled,
+    Window, div, point, px, size,
 };
 use gpui_component::tooltip::Tooltip;
 use odist_interchange::PasteLook;
@@ -53,13 +53,18 @@ fn stepped(look: PasteLook, step: usize) -> PasteLook {
     CHOICES[(current.unwrap_or(0) + step) % CHOICES.len()].look
 }
 
+fn own_size() -> Size<Pixels> {
+    size(px(width()), px(HEIGHT))
+}
+
 pub struct PasteBar {
     corner: Point<Pixels>,
     look: PasteLook,
     theme: Theme,
 }
 
-fn corner_beside(
+pub(super) fn corner_beside(
+    own: Size<Pixels>,
     caret: Bounds<Pixels>,
     view: Bounds<Pixels>,
     covered: Covered,
@@ -69,7 +74,6 @@ fn corner_beside(
     if !is_caret_shown && !is_focused {
         return None;
     }
-    let own = size(px(width()), px(HEIGHT));
     let gap = px(GAP);
     let left = px(covered.left) + gap;
     let right = view.size.width - px(covered.right) - own.width - gap;
@@ -91,7 +95,7 @@ impl PasteBar {
         cx: &Context<EditorView>,
     ) -> Option<Self> {
         Some(Self {
-            corner: corner_beside(caret, view, covered, is_focused)?,
+            corner: corner_beside(own_size(), caret, view, covered, is_focused)?,
             look,
             theme: Theme::of(cx),
         })
@@ -220,11 +224,11 @@ mod tests {
     #[test]
     fn the_bar_stands_below_the_caret_and_above_it_at_the_end_of_the_view() {
         let nothing = Covered::default();
-        let at = |x, y| corner_beside(caret(x, y), VIEW, nothing, false);
+        let at = |x, y| corner_beside(own_size(), caret(x, y), VIEW, nothing, false);
         assert_eq!(at(300.0, 150.0), Some(point(px(200.0), px(128.0))));
         assert_eq!(at(300.0, 620.0), Some(point(px(200.0), px(528.0))));
         assert_eq!(at(300.0, 700.0), None);
-        assert!(corner_beside(caret(300.0, 700.0), VIEW, nothing, true).is_some());
+        assert!(corner_beside(own_size(), caret(300.0, 700.0), VIEW, nothing, true).is_some());
     }
 
     #[test]
@@ -234,7 +238,7 @@ mod tests {
             right: 300.0,
         };
         let at = |x| {
-            corner_beside(caret(x, 150.0), VIEW, covered, false)
+            corner_beside(own_size(), caret(x, 150.0), VIEW, covered, false)
                 .unwrap()
                 .x
         };

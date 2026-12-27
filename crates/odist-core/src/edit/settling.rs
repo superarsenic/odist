@@ -3,6 +3,7 @@ use super::builder::Builder;
 use super::calculating::{may_change_formulas, settle_formulas};
 use super::captions::{changes_caption_numbers, may_change_captions, number_captions};
 use super::footnotes::{changes_footnotes, settle_footnotes};
+use super::revisions::{may_change_revisions, settle_revisions};
 use crate::{Bias, Document, Operation, Position, Selection, Transaction};
 
 pub fn settled(document: &Document, mut transaction: Transaction) -> Transaction {
@@ -19,7 +20,9 @@ pub fn settled(document: &Document, mut transaction: Transaction) -> Transaction
         .operations
         .iter()
         .any(|operation| may_change_formulas(document, operation));
-    if !touches_footnotes && !may_lose_records && !may_renumber && !may_recalculate {
+    let touches_revisions = may_change_revisions(document, &transaction.operations);
+    let changes_nothing_else = !touches_footnotes && !may_lose_records && !touches_revisions;
+    if changes_nothing_else && !may_renumber && !may_recalculate {
         return transaction;
     }
     let Ok(changed) = document.performing_all(&transaction.operations) else {
@@ -52,6 +55,9 @@ pub fn settled(document: &Document, mut transaction: Transaction) -> Transaction
         .any(|operation| may_change_captions(builder.document(), operation));
     if renumbers || notes_hold_captions {
         number_captions(&mut builder);
+    }
+    if touches_revisions {
+        settle_revisions(document, &mut builder);
     }
     let released = released_annotations(builder.operations());
     remove_lost_records(&mut builder, released);

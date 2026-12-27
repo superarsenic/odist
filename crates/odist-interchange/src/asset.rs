@@ -1,3 +1,4 @@
+use odist_core::edit::REVISIONS;
 use odist_core::{Document, Node, NodeKind, Operation, Text, Transaction, is_image_object};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -50,7 +51,28 @@ impl Asset {
 
 pub fn assets_used_by(document: &Document) -> BTreeSet<&str> {
     let blocks = document.blocks();
-    blocks.flat_map(|node| assets_of_block(node)).collect()
+    let shown = blocks.flat_map(|node| assets_of_block(node));
+    shown.chain(assets_in_revisions(document)).collect()
+}
+
+fn assets_in_revisions(document: &Document) -> impl Iterator<Item = &str> {
+    let mut open: Vec<&Value> = document
+        .annotations()
+        .filter(|annotation| *annotation.kind == *REVISIONS)
+        .map(|annotation| &annotation.data)
+        .collect();
+    let mut found = Vec::new();
+    while let Some(value) = open.pop() {
+        match value {
+            Value::Object(fields) => {
+                found.extend(fields.get(ASSET).and_then(Value::as_str));
+                open.extend(fields.values());
+            }
+            Value::Array(values) => open.extend(values),
+            _ => {}
+        }
+    }
+    found.into_iter()
 }
 
 pub fn assets_placed_by(transaction: &Transaction) -> BTreeSet<&str> {
@@ -123,5 +145,23 @@ mod tests {
         );
         let typed = edit::insert_text(&target, Selection::at(start), "x");
         assert!(assets_placed_by(&typed).is_empty());
+    }
+
+    #[test]
+    fn pictures_of_hidden_revisions_are_used_too() {
+        let mut picture = Node::paragraph(Text::plain(""));
+        picture.kind = NodeKind::Image;
+        picture.content = odist_core::Content::Leaf;
+        picture.attributes = picture.attributes.with(ASSET, Some(json!("hidden")));
+        let id = picture.id;
+        let document = document(vec![picture, Node::paragraph(Text::plain("end"))]);
+        let caret = Selection::at(Position::new(id, 0));
+        let revised = edit::create_revision(&document, caret, Id::NIL, 0).unwrap();
+        let revised = document.apply(&revised).unwrap();
+        let record = revised.annotations().next().unwrap().clone();
+        let plain = Document::with_one_paragraph(Id::generate());
+        let keeping = Transaction::new(vec![Operation::InsertAnnotation(record)]);
+        let without_picture = plain.apply(&keeping).unwrap();
+        assert_eq!(assets_used_by(&without_picture), BTreeSet::from(["hidden"]));
     }
 }

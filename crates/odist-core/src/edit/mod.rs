@@ -20,6 +20,7 @@ mod paragraphs;
 mod pictures;
 mod removal;
 mod replacing;
+mod revisions;
 mod sections;
 mod settling;
 mod table_cells;
@@ -68,6 +69,11 @@ pub use pictures::{
     move_picture_onto_own_line, picture_at, picture_in_text_at, set_picture, set_picture_in_text,
 };
 pub use replacing::replace_document;
+pub use revisions::{
+    REVISIONS, RevisedPart, RevisedPlace, Revision, RevisionError, compared, create_revision,
+    delete_revision, has_revisions, rename_revision, revised_part_at, revised_parts,
+    revision_content, show_revision,
+};
 pub use sections::{Outline, OutlineChange, Section, heading_title, move_section};
 pub use settling::settled;
 pub use table_cells::{duplicate_table_part, insert_table_part};

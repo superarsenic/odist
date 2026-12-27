@@ -170,7 +170,7 @@ impl Page {
         &self.styles
     }
 
-    pub(super) fn shared_styles(&self) -> Arc<ResolvedStyles> {
+    pub fn shared_styles(&self) -> Arc<ResolvedStyles> {
         Arc::clone(&self.styles)
     }
 
@@ -673,6 +673,15 @@ impl Page {
         let entry = self.manuscript.change(|history| history.commit(edit))?;
         self.follow(entry);
         Ok(())
+    }
+
+    pub fn create_revision(&mut self) -> Result<(), Refusal> {
+        if self.composed_text().is_some() {
+            return Ok(());
+        }
+        let (document, selection) = (self.document(), self.selection);
+        let edit = edit::create_revision(document, selection, Id::NIL, now())?;
+        self.commit(edit)
     }
 
     pub fn block_type(&self) -> Option<Arc<str>> {

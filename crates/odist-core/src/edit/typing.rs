@@ -1,5 +1,6 @@
 use super::builder::Builder;
 use super::paragraphs::is_followed_by_body;
+use super::revisions::revision_typed_into;
 use crate::{
     AnnotationSet, CharOffset, Content, Document, Id, LINE_BREAK, Marks, Node, OBJECT_CHARACTER,
     Position, Selection, Text, Transaction, UndoGrouping,
@@ -89,11 +90,15 @@ pub fn typing_marks(document: &Document, selection: Selection) -> Marks {
     let Some(marks) = text.marks_at(CharOffset(source)) else {
         return Marks::default();
     };
-    if start.node == end.node {
+    let mut marks = if start.node == end.node {
         with_content_around(&marks.without_object(), text, start.offset, end.offset)
     } else {
         marks.look_only()
+    };
+    if let Some(mark) = revision_typed_into(document, start, end) {
+        marks.annotations = marks.annotations.with(mark);
     }
+    marks
 }
 
 pub(super) fn with_content_around(

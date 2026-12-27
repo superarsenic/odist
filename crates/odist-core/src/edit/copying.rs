@@ -10,6 +10,7 @@ pub(super) struct Copying<'a> {
     source: &'a Document,
     pub(super) operations: Vec<Operation>,
     pub(super) notes: Vec<CopiedNote>,
+    page: Option<&'a Document>,
 }
 
 #[derive(Clone, Copy)]
@@ -24,7 +25,21 @@ impl<'a> Copying<'a> {
             source,
             operations: Vec::new(),
             notes: Vec::new(),
+            page: None,
         }
+    }
+
+    pub(super) fn keeping_ids(source: &'a Document, page: &'a Document) -> Self {
+        Self {
+            page: Some(page),
+            ..Self::from(source)
+        }
+    }
+
+    fn id_for(&self, original: Id) -> Id {
+        self.page
+            .filter(|page| page.node(original).is_none())
+            .map_or_else(Id::generate, |_| original)
     }
 
     pub(super) fn copy(&mut self, original: &Node, id: Id, place: Place) {
@@ -57,7 +72,7 @@ impl<'a> Copying<'a> {
     ) -> Option<Id> {
         let source = self.source;
         for original in originals.iter().filter_map(|id| source.node(*id)) {
-            let id = Id::generate();
+            let id = self.id_for(original.id);
             self.copy(original, id, Place { parent, after });
             after = Some(id);
         }

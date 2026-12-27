@@ -1,5 +1,5 @@
 use crate::command::Condition::{
-    HasExtensionBlocks, HasVim, InExtensionBlock, InTable, OnImage, OnLink,
+    HasExtensionBlocks, HasRevisions, HasVim, InExtensionBlock, InTable, OnImage, OnLink,
 };
 use crate::menu::MenuItem::{Part, Separator};
 use crate::menu::Shown::{Unless, When};
@@ -130,6 +130,8 @@ pub const MENUS: &[Menu] = &[
             Separator,
             entry("editor.section.moveUp"),
             entry("editor.section.moveDown"),
+            Separator,
+            Part(When(HasRevisions), REVISIONS),
         ],
     ),
     menu(
@@ -539,6 +541,11 @@ const NEW_OBJECTS: &[MenuItem] = &[
     entry("editor.table.fromText"),
 ];
 
+const REVISIONS: &[MenuItem] = &[
+    entry("editor.revision.create"),
+    entry("editor.revision.show"),
+];
+
 pub const TEXT_MENU: Menu = menu(
     "",
     &[
@@ -553,6 +560,8 @@ pub const TEXT_MENU: Menu = menu(
             When(OnLink),
             &[entry("editor.link.open"), entry("editor.link.remove")],
         ),
+        Separator,
+        Part(When(HasRevisions), REVISIONS),
         Separator,
         Part(When(OnImage), IMAGE),
         Separator,

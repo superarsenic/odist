@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 
 const SETTINGS_TABS: [SettingsTab; 3] = [SettingsTab::Page, SettingsTab::Text, SettingsTab::Table];
 
-const IN_NO_MENU: [&str; 68] = [
+const IN_NO_MENU: [&str; 69] = [
+    "app.extensions.revisions",
     "app.extensions.vim",
     "editor.findNext",
     "editor.findPrevious",
@@ -159,6 +160,7 @@ fn text_menu(on_link: bool, on_image: bool, in_table: bool) -> Vec<Row> {
         Condition::OnLink => on_link,
         Condition::OnImage => on_image,
         Condition::InTable => in_table,
+        Condition::HasRevisions => false,
         other => panic!("{other:?}"),
     }))
 }
@@ -345,6 +347,21 @@ fn every_command_is_in_a_menu_or_in_the_list_of_exceptions() {
         .filter(|id| !in_menus.contains(id))
         .collect();
     assert_eq!(missing, BTreeSet::from(IN_NO_MENU));
+}
+
+#[test]
+fn revisions_are_offered_only_while_their_extension_is_on() {
+    let edit = MENUS.iter().find(|menu| menu.title == "Edit").unwrap();
+    for menu in [*edit, TEXT_MENU] {
+        let offers = |is_on: bool| {
+            let shown = rows(menu.rows(|condition| condition == Condition::HasRevisions && is_on));
+            let commands = commands_in(&shown);
+            ["editor.revision.create", "editor.revision.show"]
+                .iter()
+                .all(|id| commands.contains(id))
+        };
+        assert!(offers(true) && !offers(false));
+    }
 }
 
 #[test]

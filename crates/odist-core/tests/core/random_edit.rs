@@ -36,6 +36,25 @@ fn position(document: &Document, block: u32, offset: u32) -> Position {
     at(document, index, offset % (length + 1))
 }
 
+fn arbitrary_revision(document: &Document, range: Selection, choice: Choice) -> Transaction {
+    let [kind, _, _, _, _, detail] = choice;
+    let parts = edit::revised_parts(document);
+    let nothing = || Transaction::new(Vec::new());
+    let create =
+        || edit::create_revision(document, range, Id::NIL, 0).unwrap_or_else(|_| nothing());
+    if parts.is_empty() || kind % 2 == 0 {
+        return create();
+    }
+    let part = &parts[detail as usize % parts.len()];
+    let revision = part.revisions[detail as usize / 7 % part.revisions.len()].id;
+    let changed = if kind % 5 == 0 {
+        edit::delete_revision(document, range, part.id, revision)
+    } else {
+        edit::show_revision(document, range, part.id, revision)
+    };
+    changed.unwrap_or_else(|_| nothing())
+}
+
 fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
     let [kind, block, offset, other_block, other_offset, detail] = choice;
     let caret = Selection::at(position(document, block, offset));
@@ -44,7 +63,8 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 92 {
+    match kind % 97 {
+        92..=96 => arbitrary_revision(document, range, [kind / 97, block, offset, 0, 0, detail]),
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),
         2 | 3 => edit::delete_selection(document, range),

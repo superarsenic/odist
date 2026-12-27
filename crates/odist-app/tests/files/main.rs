@@ -25,6 +25,7 @@ mod paste_bar;
 mod preferences;
 mod project_list;
 mod quiet;
+mod revisions;
 mod sample;
 mod scroll_bars;
 mod settings_panel;

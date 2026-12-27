@@ -117,6 +117,7 @@ const fn label(switch: Switch) -> &'static str {
         Switch::PasteKeepsLook => "Keep the original look",
         Switch::TypewriterScrolling => "Typewriter scrolling",
         Switch::DimOtherParagraphs => "Dim the other paragraphs",
+        Switch::RevisionsExtension => "Revisions",
         Switch::VimExtension => "Vim Mode",
         Switch::Vim => "Vim mode",
         Switch::VimKeyHints => "Key hints",

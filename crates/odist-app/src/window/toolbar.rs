@@ -539,6 +539,7 @@ impl MainWindow {
         let holds = |condition: &Condition| match condition {
             Condition::HasDarkPages => self.has_dark_pages(cx),
             Condition::HasVim => self.offers_vim(cx),
+            Condition::HasRevisions => self.offers_revisions(cx),
             Condition::HasExtensionBlocks => self.has_extension_blocks(cx),
             _ => false,
         };

@@ -1,4 +1,5 @@
 use odist_core::ApplyError;
+use odist_core::edit::RevisionError;
 use std::borrow::Cow;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -10,6 +11,7 @@ pub enum Notice {
     NotPasted,
     PastedAsText,
     PicturesLeftOut,
+    Revision(RevisionError),
     TableTooLarge,
 }
 
@@ -25,6 +27,7 @@ impl Notice {
             Self::NothingChosen(error) => {
                 return Cow::Owned(format!("The system's file window can't be opened: {error}"));
             }
+            Self::Revision(error) => return Cow::Owned(error.to_string()),
             Self::NotChanged => "The text could not be changed.",
             Self::NotCut => "The text could not be copied, so it was not cut.",
             Self::NotPasted => "The copied content could not be read. Nothing was pasted.",
@@ -38,6 +41,7 @@ impl Notice {
 #[derive(Debug)]
 pub enum Refusal {
     Damaged(ApplyError),
+    Revision(RevisionError),
     TableTooLarge,
 }
 
@@ -47,10 +51,17 @@ impl From<ApplyError> for Refusal {
     }
 }
 
+impl From<RevisionError> for Refusal {
+    fn from(error: RevisionError) -> Self {
+        Self::Revision(error)
+    }
+}
+
 impl From<&Refusal> for Notice {
     fn from(refusal: &Refusal) -> Self {
         match refusal {
             Refusal::Damaged(_) => Self::NotChanged,
+            Refusal::Revision(error) => Self::Revision(*error),
             Refusal::TableTooLarge => Self::TableTooLarge,
         }
     }

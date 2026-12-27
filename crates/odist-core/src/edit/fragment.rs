@@ -24,6 +24,14 @@ pub fn copy_table_part(document: &Document, selection: Selection, extent: TableE
     CopiedNodes::of(document, |copied| copied.add_region(&table, area))
 }
 
+pub(super) fn copy_blocks(document: &Document, blocks: &[Id]) -> Document {
+    CopiedNodes::of(document, |copied| {
+        for block in blocks.iter().filter_map(|id| document.node(*id)) {
+            copied.add_tree(block, None);
+        }
+    })
+}
+
 pub(super) fn within_one_part(document: &Document, selection: Selection) -> Selection {
     let (start, end) = document.ordered(selection);
     let starts_in_text = document.footnote_holding(start.node).is_none();
@@ -296,32 +304,36 @@ fn paste_blocks_of(
     roots: &[Id],
 ) -> Transaction {
     let mut builder = Builder::new(document, selection);
-    let (Some(first), Some(last)) = (kind_of(fragment, roots.first()), roots.last()) else {
-        return builder.finish_keeping_selection();
-    };
-    if !document.holds_selection(selection) {
+    if roots.is_empty() || !document.holds_selection(selection) {
         return builder.finish_keeping_selection();
     }
     let caret = builder.delete_selected();
     let caret = builder.beside_a_leaf(caret);
     let mut copying = Copying::from(fragment);
-    let end = if roots.len() == 1 && first == NodeKind::Paragraph {
-        let text = fragment.node(*last).and_then(|node| node.text());
-        let text = text
-            .map(|text| copying.copied_text(text))
-            .unwrap_or_default();
-        let end = Position::new(caret.node, caret.offset.0 + text.len().0);
-        builder.insert_text(caret, text);
-        end
-    } else {
-        paste_blocks(&mut builder, &mut copying, caret, fragment, roots)
-    };
+    let end = paste_into(&mut builder, &mut copying, caret, fragment, roots);
     paste_notes(&mut builder, copying, fragment);
     builder.finish(UndoGrouping::Separate, end)
 }
 
-fn kind_of(fragment: &Document, id: Option<&Id>) -> Option<NodeKind> {
-    Some(fragment.node(*id?)?.kind.clone())
+pub(super) fn paste_into(
+    builder: &mut Builder,
+    copying: &mut Copying,
+    caret: Position,
+    fragment: &Document,
+    roots: &[Id],
+) -> Position {
+    let only = match roots {
+        [only] => fragment.node(*only),
+        _ => None,
+    };
+    let Some(only) = only.filter(|node| node.kind == NodeKind::Paragraph) else {
+        return paste_blocks(builder, copying, caret, fragment, roots);
+    };
+    let text = only.text().map(|text| copying.copied_text(text));
+    let text = text.unwrap_or_default();
+    let end = Position::new(caret.node, caret.offset.0 + text.len().0);
+    builder.insert_text(caret, text);
+    end
 }
 
 fn paste_blocks(

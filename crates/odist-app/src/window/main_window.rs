@@ -15,6 +15,7 @@ use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offe
 use super::panel_widths::{Pulled, SIDE_PANELS};
 use super::preferences_dialog::{PreferencesDialog, PreferencesEvent, Topic};
 use super::quiet::Quiet;
+use super::revisions_dialog::RevisionsDialog;
 use super::search::Search;
 use super::settings_panel::{SettingsInTable, SettingsPanel};
 use super::sidebar::Sidebar;
@@ -33,7 +34,7 @@ use super::word_count::WordCount;
 use crate::commands::Run;
 use crate::editor::{
     Aids, BoxCommand, EditorCommand, EditorView, LabelWanted, LinkCommand, LinkEvent, MenuWanted,
-    NamedPart, Shared, TableCommand, TypedOver, Zoom, ZoomStep,
+    NamedPart, RevisionsWanted, Shared, TableCommand, TypedOver, Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
@@ -75,6 +76,7 @@ pub(super) enum Question {
     Palette(Entity<Palette>),
     Styles(Entity<StylesDialog>),
     BlockStyles(Entity<BlockStylesDialog>),
+    Revisions(Entity<RevisionsDialog>),
     Preferences(Entity<PreferencesDialog>),
     About(Entity<AboutDialog>),
     Export(Entity<ExportDialog>),
@@ -97,6 +99,7 @@ impl Dialog {
             Question::Palette(palette) => palette.focus_handle(cx),
             Question::Styles(styles) => styles.focus_handle(cx),
             Question::BlockStyles(dialog) => dialog.focus_handle(cx),
+            Question::Revisions(dialog) => dialog.focus_handle(cx),
             Question::Preferences(dialog) => dialog.focus_handle(cx),
             Question::About(dialog) => dialog.focus_handle(cx),
             Question::Export(dialog) => dialog.focus_handle(cx),
@@ -110,7 +113,7 @@ impl Dialog {
 struct Watched {
     chapter: Entity<Chapter>,
     view: Entity<EditorView>,
-    _changes: [Subscription; 5],
+    _changes: [Subscription; 6],
 }
 
 pub struct MainWindow {
@@ -359,6 +362,13 @@ impl MainWindow {
                     window,
                     |main, view, wanted: &LabelWanted, window, cx| {
                         main.edit_label(view, wanted.0, window, cx);
+                    },
+                ),
+                cx.subscribe_in(
+                    &view,
+                    window,
+                    |main, _, wanted: &RevisionsWanted, window, cx| {
+                        main.show_revisions(wanted.0, window, cx);
                     },
                 ),
                 cx.subscribe_in(&view, window, |main, _, event: &LinkEvent, window, cx| {
@@ -994,6 +1004,8 @@ impl MainWindow {
             WindowCommand::ShowCharacterStyles => self.offer_character_styles(window, cx),
             WindowCommand::ShowBoxStyles => self.offer_box_styles(window, cx),
             WindowCommand::EditBlockStyles => self.edit_block_styles(window, cx),
+            WindowCommand::CreateRevision => self.create_revision(window, cx),
+            WindowCommand::ShowRevisions => self.show_revisions_at_caret(window, cx),
             WindowCommand::ShowExtensionBlocks => self.offer_extension_blocks(window, cx),
             WindowCommand::ShowBoxColors => self.offer_box_colors(window, cx),
             WindowCommand::ShowHeadings => self.show_palette(HEADINGS, window, cx),
@@ -1195,6 +1207,8 @@ impl MainWindow {
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
             (_, Condition::HasVim) => self.offers_vim(cx),
+            (WindowCommand::ShowRevisions, _) => self.has_revisions(cx),
+            (_, Condition::HasRevisions) => self.offers_revisions(cx),
             (WindowCommand::ShowExtensionBlocks, _) => {
                 let view = self.view(cx).filter(|_| self.has_extension_blocks(cx));
                 view.is_some_and(|view| {
@@ -1572,6 +1586,7 @@ impl Render for MainWindow {
             Question::Palette(palette) => palette.clone().into_any_element(),
             Question::Styles(styles) => shaded(styles.clone()).into_any_element(),
             Question::BlockStyles(dialog) => shaded(dialog.clone()).into_any_element(),
+            Question::Revisions(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Preferences(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::About(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Export(dialog) => shaded(dialog.clone()).into_any_element(),

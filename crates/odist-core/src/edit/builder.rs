@@ -270,7 +270,7 @@ impl Builder {
         self.push_all(operations);
     }
 
-    fn set_annotations(&mut self, id: Id, annotations: AnnotationSet) {
+    pub(super) fn set_annotations(&mut self, id: Id, annotations: AnnotationSet) {
         let changes = |node: &Arc<Node>| node.annotations != annotations;
         if let Some(node) = self.node(id).filter(changes) {
             self.push(Operation::SetNodeAnnotations {

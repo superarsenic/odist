@@ -17,6 +17,7 @@ use super::pasting::{PasteWish, Pasting};
 use super::pictures::{PictureWanted, Pictures};
 use super::pointed::Target;
 use super::reading::{OnScreen, Places, Reader, Reading};
+use super::revisions::{Revised, RevisionsWanted};
 use super::scroll_bars::{ScrollPull, scroll_bars};
 use super::sight::{Covered, Sight, Zoom};
 use super::tables::TableCommand;
@@ -101,6 +102,7 @@ pub struct EditorView {
     blinking: Option<Task<()>>,
     pub(super) pasting: Pasting,
     pub(super) paste_bar: FocusHandle,
+    pub(super) revised: Revised,
     reader: Reader,
     reading: Rc<RefCell<Option<(Reading, OnScreen)>>>,
     _focus_changes: [Subscription; 2],
@@ -148,6 +150,7 @@ impl EditorView {
             blinking: None,
             pasting: Pasting::default(),
             paste_bar: cx.focus_handle(),
+            revised: Revised::default(),
             reader: Reader::new(Places::OF_THIS_SYSTEM),
             reading: Rc::default(),
             _focus_changes: focus_changes,
@@ -831,6 +834,7 @@ impl EventEmitter<MenuWanted> for EditorView {}
 impl EventEmitter<PictureWanted> for EditorView {}
 impl EventEmitter<ZoomStep> for EditorView {}
 impl EventEmitter<TypedOver> for EditorView {}
+impl EventEmitter<RevisionsWanted> for EditorView {}
 
 fn follow_drag(view: &Entity<EditorView>, window: &mut Window) {
     let moved = view.clone();
@@ -906,6 +910,7 @@ impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let paste_bar = self.paste_bar(window, cx);
         let paste_bar = paste_bar.map(|bar| bar.element(&self.paste_bar.clone(), cx));
+        let revisions = self.revision_marks(paste_bar.is_some(), cx);
         let view = cx.entity();
         let painted = view.clone();
         let painter = self.painter.clone();
@@ -978,6 +983,7 @@ impl Render for EditorView {
                 .size_full(),
             )
             .child(scroll_bars(cx.entity()).top_0().left_0())
+            .children(revisions)
             .children(paste_bar)
     }
 }

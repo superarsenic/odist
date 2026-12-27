@@ -21,6 +21,7 @@ mod page_setup;
 mod pictures;
 mod random_edit;
 mod replacing;
+mod revisions;
 mod sample;
 mod sections;
 mod settling;

@@ -21,6 +21,7 @@ pub const COMMANDS: &[Command] = commands! {
         "app.preferences", "Preferences…", Always, ["Mod+Alt+,"], ",";
         "app.extensions", "Extensions…", Always, [], "X";
         "app.extensions.vim", "Turn the extension Vim Mode on or off", Always, [], "vV";
+        "app.extensions.revisions", "Turn the extension Revisions on or off", Always, [], "vK";
         "app.keyBindings", "Edit the key bindings file", Always, [], "K";
         "app.welcome", "Welcome screen", Always, [], "W";
         "app.about", "About Odist", Always, [], "?";
@@ -32,6 +33,8 @@ pub const COMMANDS: &[Command] = commands! {
     Edit {
         "editor.undo", "Undo", CanUndo, ["Mod+Z", "Alt+Backspace", "Undo"], "u";
         "editor.redo", "Redo", CanRedo, ["Mod+Y", "Alt+Shift+Backspace", "Mod+Shift+Z", "Redo"], "r";
+        "editor.revision.create", "Create a revision", HasRevisions, ["Mod+Alt+R"], "er";
+        "editor.revision.show", "Revisions…", HasRevisions, ["Mod+Alt+Shift+R"], "eR";
         "editor.selectAll", "Select all", HasChapter, ["Mod+A"], "ea";
         "editor.copy", "Copy", HasSelection, ["Mod+C", "Mod+Ins", "Copy"], "ec";
         "editor.cut", "Cut", HasSelection, ["Mod+X", "Shift+Del", "Cut"], "ex";

@@ -7,11 +7,18 @@ pub struct IncludedExtension {
     pub switch: Switch,
 }
 
-pub const INCLUDED_EXTENSIONS: &[IncludedExtension] = &[IncludedExtension {
-    id: "odist.vim",
-    name: "Vim Mode",
-    switch: Switch::VimExtension,
-}];
+pub const INCLUDED_EXTENSIONS: &[IncludedExtension] = &[
+    IncludedExtension {
+        id: "odist.vim",
+        name: "Vim Mode",
+        switch: Switch::VimExtension,
+    },
+    IncludedExtension {
+        id: "odist.revisions",
+        name: "Revisions",
+        switch: Switch::RevisionsExtension,
+    },
+];
 
 #[cfg(test)]
 mod tests {

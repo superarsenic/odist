@@ -67,6 +67,8 @@ pub enum WindowCommand {
     GoToOutline,
     StepPanel(SidePanel, PanelStep),
     ResetPanelWidths,
+    CreateRevision,
+    ShowRevisions,
     EditStyles,
     EditBoxStyles,
     AskForSize(SizeFor),
@@ -85,7 +87,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 128] = [
+const COMMANDS: [(&str, WindowCommand); 131] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -322,6 +324,12 @@ const COMMANDS: [(&str, WindowCommand); 128] = [
         "app.extensions.vim",
         WindowCommand::Turn(Switch::VimExtension),
     ),
+    (
+        "app.extensions.revisions",
+        WindowCommand::Turn(Switch::RevisionsExtension),
+    ),
+    ("editor.revision.create", WindowCommand::CreateRevision),
+    ("editor.revision.show", WindowCommand::ShowRevisions),
     (
         "view.vimDisplayLines.toggle",
         WindowCommand::Turn(Switch::VimDisplayLines),

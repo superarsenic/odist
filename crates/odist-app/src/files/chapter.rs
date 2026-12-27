@@ -654,18 +654,26 @@ impl Chapter {
         cx.spawn(async move |_| answer.next().await.and_then(Result::ok).flatten())
     }
 
-    fn complete_copy(&self, view: &Entity<EditorView>, fragment: Document, cx: &mut Context<Self>) {
-        let used = assets_used_by(&fragment);
+    pub fn read_pictures(&self, document: &Document, cx: &App) -> Task<Assets> {
+        let used = assets_used_by(document);
         let used: Vec<String> = used.into_iter().map(str::to_owned).collect();
         let readings: Vec<_> = used.iter().map(|id| self.read_picture(id, cx)).collect();
-        let view = view.downgrade();
-        cx.spawn(async move |_, cx| {
+        cx.spawn(async move |_| {
             let mut assets = Assets::new();
             for (id, reading) in used.into_iter().zip(readings) {
                 if let Some(asset) = reading.await {
                     assets.insert(id, asset);
                 }
             }
+            assets
+        })
+    }
+
+    fn complete_copy(&self, view: &Entity<EditorView>, fragment: Document, cx: &mut Context<Self>) {
+        let reading = self.read_pictures(&fragment, cx);
+        let view = view.downgrade();
+        cx.spawn(async move |_, cx| {
+            let assets = reading.await;
             let _ = view.update(cx, |view, cx| {
                 view.add_copied_pictures(&fragment, &assets, cx);
             });

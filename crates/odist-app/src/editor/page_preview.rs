@@ -5,7 +5,7 @@ use super::sight::{Sight, Zoom};
 use crate::theme::Theme;
 use gpui::{
     AppContext, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Render,
-    Role, ScrollEvent, StatefulInteractiveElement, Styled, Window, canvas, div, px,
+    Role, ScrollEvent, StatefulInteractiveElement, Styled, Window, canvas, div, px, white,
 };
 use odist_core::PageSetup;
 use odist_core::style::ResolvedStyles;
@@ -49,12 +49,36 @@ impl PagePreview {
         styles: &Arc<ResolvedStyles>,
         cx: &mut Context<Self>,
     ) {
-        let mut page = Page::new(contents.document, Typesetter::new(self.fonts.clone()));
-        page.set_styles(Arc::clone(styles));
-        page.set_setup(&PageSetup {
+        let setup = PageSetup {
             pageless: false,
             ..*setup
-        });
+        };
+        self.show_as_set_up(contents, &setup, styles, cx);
+    }
+
+    pub fn show_without_pages(
+        &mut self,
+        contents: ChapterContents,
+        styles: &Arc<ResolvedStyles>,
+        cx: &mut Context<Self>,
+    ) {
+        let setup = PageSetup {
+            pageless: true,
+            ..PageSetup::default()
+        };
+        self.show_as_set_up(contents, &setup, styles, cx);
+    }
+
+    fn show_as_set_up(
+        &mut self,
+        contents: ChapterContents,
+        setup: &PageSetup,
+        styles: &Arc<ResolvedStyles>,
+        cx: &mut Context<Self>,
+    ) {
+        let mut page = Page::new(contents.document, Typesetter::new(self.fonts.clone()));
+        page.set_styles(Arc::clone(styles));
+        page.set_setup(setup);
         self.page = Some(page);
         self.assets = contents.assets;
         self.pictures = Pictures::default();
@@ -175,6 +199,8 @@ impl PagePreview {
 impl Render for PagePreview {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let preview = cx.entity();
+        let page = self.page.as_ref();
+        let has_pages = page.is_none_or(|page| page.paper().is_some());
         let painter = self.painter.clone();
         div()
             .id("page-preview")
@@ -182,7 +208,11 @@ impl Render for PagePreview {
             .aria_label("Preview")
             .size_full()
             .overflow_hidden()
-            .bg(Theme::of(cx).desk)
+            .bg(if has_pages {
+                Theme::of(cx).desk
+            } else {
+                white()
+            })
             .on_scroll(cx.listener(Self::turn_wheel))
             .child(
                 canvas(
