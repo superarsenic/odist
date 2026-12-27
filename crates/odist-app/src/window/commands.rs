@@ -105,7 +105,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 183] = [
+const COMMANDS: [(&str, WindowCommand); 184] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -259,6 +259,10 @@ const COMMANDS: [(&str, WindowCommand); 183] = [
     (
         "view.palette.oxocarbon",
         WindowCommand::ChoosePalette("oxocarbon"),
+    ),
+    (
+        "view.palette.blowtorch",
+        WindowCommand::ChoosePalette("blowtorch"),
     ),
     ("view.palette.vague", WindowCommand::ChoosePalette("vague")),
     (

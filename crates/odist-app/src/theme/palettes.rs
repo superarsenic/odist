@@ -1,6 +1,6 @@
 use super::{Palette, Shades};
 
-pub const PALETTES: [Palette; 12] = [
+pub const PALETTES: [Palette; 13] = [
     Palette {
         id: "odist",
         label: "Odist",
@@ -221,6 +221,43 @@ pub const PALETTES: [Palette; 12] = [
             desk: 0x0c0c0c,
             paper: 0x161616,
             accent_text: 0x161616,
+        },
+    },
+    Palette {
+        id: "blowtorch",
+        label: "Blowtorch",
+        is_high_contrast: false,
+        light: Shades {
+            background: 0xf3f0e8,
+            surface: 0xebe7db,
+            control: 0xfbf9f3,
+            popup: 0xfbf9f3,
+            border: 0xd3ccba,
+            text: 0x0f3030,
+            editor_text: 0x072626,
+            muted: 0x4a5a58,
+            hover: 0xe4dfd0,
+            pressed: 0xd8d2c0,
+            accent: 0x196666,
+            desk: 0xddd8c9,
+            paper: 0xffffff,
+            accent_text: 0xffffff,
+        },
+        dark: Shades {
+            background: 0x041a1a,
+            surface: 0x0a2323,
+            control: 0x0e2c2c,
+            popup: 0x0e2c2c,
+            border: 0x28585a,
+            text: 0xd7b995,
+            editor_text: 0xd3b58d,
+            muted: 0x929ca8,
+            hover: 0x133636,
+            pressed: 0x1a4244,
+            accent: 0x90ee90,
+            desk: 0x031515,
+            paper: 0x072626,
+            accent_text: 0x072626,
         },
     },
     Palette {
