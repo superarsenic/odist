@@ -92,7 +92,7 @@ fn a_contents_chapter_lists_the_whole_project(cx: &mut TestAppContext) {
         });
         is_open && {
             let shown = shown_contents(shelf);
-            shown.contains("Far away") && shown.contains("Later")
+            shown == "One\nLater\nZone\nFar away"
         }
     });
     put_caret_on_contents(&mut shelf);
@@ -124,5 +124,9 @@ fn the_tab_appears_on_the_contents_and_changes_them(cx: &mut TestAppContext) {
     shelf.command("editor.contents.properties");
     shelf.point_and_click("switch-Whole project");
     assert!(values(&mut shelf).of_project);
+    assert!(shown_contents(&mut shelf).contains("One"));
+    shelf.point_and_click("switch-Chapter titles");
+    assert!(!values(&mut shelf).chapter_titles);
+    assert!(!shown_contents(&mut shelf).contains("One"));
     finish(&mut shelf);
 }

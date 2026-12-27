@@ -125,6 +125,7 @@ pub enum Condition {
     HasChanges,
     OnChange,
     OnContents,
+    OnContentsOfProject,
     HasExtensionBlocks,
     InExtensionBlock,
 }

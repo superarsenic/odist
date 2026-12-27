@@ -3,11 +3,11 @@
 
 mod support;
 
-use odist_core::edit;
+use odist_core::edit::{self, ContentsSetting};
 use odist_core::style::ParagraphChanges;
 use odist_core::{
-    ChapterHeadings, ContentsEntry, Document, Id, Node, PageSetup, Position, Selection, StyleRef,
-    StyleSheet, Transaction, attribute,
+    ChapterHeadings, Document, Id, Node, PageSetup, Position, Selection, StyleRef, StyleSheet,
+    Transaction, attribute,
 };
 use odist_layout::{Changes, DocumentLayout, Movement, Sheet};
 use odist_scene::{Layer, Point};
@@ -180,14 +180,37 @@ fn a_list_of_the_project_takes_its_own_chapter_from_the_page() {
     assert!(layout.lists_project());
     assert_eq!(listed(&mut layout), "First\nSecond");
     let styles = StyleSheet::default();
-    let headings_of = |document: &Document| ChapterHeadings {
-        document: document.id(),
-        entries: ContentsEntry::all_of(document, styles.resolved()),
+    let headings_of = |document: &Document, name: &str| {
+        ChapterHeadings::of(document, name.into(), styles.resolved())
     };
-    let headings = [headings_of(&other), headings_of(layout.document())];
+    let bare = document_of(vec![plain("words")]);
+    let titled = document_of(vec![
+        plain("words"),
+        plain("A title").styled(StyleRef::Title),
+    ]);
+    let only_a_list = document_of(vec![
+        plain("Contents").styled(StyleRef::Title),
+        Node::contents_of_project(),
+    ]);
+    let headings = [
+        headings_of(&only_a_list, "contents"),
+        headings_of(&other, "other"),
+        headings_of(&bare, "bare"),
+        headings_of(&titled, "titled"),
+        headings_of(layout.document(), "own"),
+    ];
     assert!(layout.show_project_headings(headings.clone().into()));
     assert!(!layout.show_project_headings(headings.into()));
-    assert_eq!(listed(&mut layout), "Other\nDeeper\nFirst\nSecond");
+    let expected = "other\nOther\nDeeper\nbare\nA title\nown\nFirst\nSecond";
+    assert_eq!(listed(&mut layout), expected);
+    let contents = block(&layout, 0);
+    let levels = layout.listed_headings(contents).into_iter();
+    let levels: Vec<u8> = levels.map(|entry| entry.level).collect();
+    assert_eq!(levels, [1, 2, 3, 1, 1, 1, 2, 3]);
+    let on = Selection::at(Position::new(contents, 0));
+    let off = ContentsSetting::ChapterTitles(false);
+    let without = edit::set_contents(layout.document(), on, off);
+    apply(&mut layout, &without);
     let end = Position::new(block(&layout, 1), 5);
     let typed = edit::insert_text(layout.document(), Selection::at(end), " part");
     apply(&mut layout, &typed);

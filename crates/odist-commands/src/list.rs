@@ -285,6 +285,7 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.horizontalLine.insert", "Horizontal line", HasChapter, [], "i-";
         "editor.contents.insert", "Table of contents", HasChapter, [], "iT";
         "editor.contents.project", "List the whole project", OnContents, [], "iL";
+        "editor.contents.chapterTitles", "List chapter titles", OnContentsOfProject, [], "iA";
         "editor.contents.moreLevels", "List one more level", OnContents, [], "i>";
         "editor.contents.fewerLevels", "List one level fewer", OnContents, [], "i<";
         "editor.contents.properties", "Contents settings", OnContents, [], "iE";

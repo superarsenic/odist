@@ -104,6 +104,14 @@ impl Render for ContentsTab {
                 "editor.contents.project",
                 cx,
             ));
+            if values.of_project {
+                rows.push(command_switch(
+                    "Chapter titles",
+                    values.chapter_titles,
+                    "editor.contents.chapterTitles",
+                    cx,
+                ));
+            }
             rows.push(labelled(LEVELS.label, self.levels.clone(), cx));
             let actions = ACTIONS.iter();
             let actions = actions.filter_map(|action| action_button(*action, true, None, cx));

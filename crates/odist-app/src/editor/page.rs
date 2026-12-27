@@ -317,6 +317,10 @@ impl Page {
             Condition::HasSelection => !self.selection.is_empty(),
             Condition::HasComments => !self.comments().is_empty(),
             Condition::OnComment => self.comment_at_caret().is_some(),
+            Condition::OnContentsOfProject => {
+                let values = self.contents_values();
+                values.is_some_and(|values| values.of_project)
+            }
             Condition::OnContents => edit::contents_at(self.document(), self.selection).is_some(),
             Condition::HasChanges => edit::has_changes(self.document()),
             Condition::OnChange => {

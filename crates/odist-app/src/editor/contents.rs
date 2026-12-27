@@ -10,6 +10,7 @@ use std::sync::Arc;
 pub enum ContentsCommand {
     Insert,
     Project,
+    ChapterTitles,
     MoreLevels,
     FewerLevels,
     Open,
@@ -19,6 +20,7 @@ pub enum ContentsCommand {
 pub struct ContentsValues {
     pub levels: u8,
     pub of_project: bool,
+    pub chapter_titles: bool,
 }
 
 impl Page {
@@ -28,6 +30,7 @@ impl Page {
         Some(ContentsValues {
             levels: node.contents_levels(),
             of_project: node.lists_project(),
+            chapter_titles: node.lists_chapter_titles(),
         })
     }
 
@@ -52,6 +55,9 @@ impl Page {
         };
         self.set_contents(match command {
             ContentsCommand::Project => ContentsSetting::OfProject(!values.of_project),
+            ContentsCommand::ChapterTitles => {
+                ContentsSetting::ChapterTitles(!values.chapter_titles)
+            }
             ContentsCommand::MoreLevels => ContentsSetting::Levels(values.levels + 1),
             ContentsCommand::FewerLevels => ContentsSetting::Levels(values.levels - 1),
             ContentsCommand::Insert | ContentsCommand::Open => return Ok(()),

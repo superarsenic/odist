@@ -83,6 +83,7 @@ const CONTENTS: &[MenuItem] = &[
     entry("editor.contents.open"),
     Separator,
     switch("editor.contents.project"),
+    switch("editor.contents.chapterTitles"),
     entry("editor.contents.moreLevels"),
     entry("editor.contents.fewerLevels"),
     Separator,

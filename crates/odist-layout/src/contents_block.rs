@@ -1,5 +1,5 @@
 use crate::document_layout::DocumentLayout;
-use odist_core::{ChapterHeadings, ContentsEntry, Id, Node, NodeKind};
+use odist_core::{ChapterHeadings, ContentsEntry, Id, MAX_HEADING_LEVEL, Node, NodeKind};
 use odist_scene::{Point, Rectangle};
 use std::ops::Range;
 use std::sync::Arc;
@@ -37,14 +37,21 @@ pub(crate) fn label_without_entries(node: &Node, entries: &Headings) -> Option<S
 pub(crate) fn shown_entries<'a>(
     node: &Node,
     headings: &'a Headings,
-) -> impl Iterator<Item = &'a ContentsEntry> {
+) -> impl Iterator<Item = ContentsEntry> + 'a {
     let levels = node.contents_levels();
     let entries = if node.lists_project() {
         &headings.project
     } else {
         &headings.chapter
     };
-    entries.iter().filter(move |entry| entry.level <= levels)
+    let first = u8::from(!node.lists_chapter_titles());
+    let shown = entries
+        .iter()
+        .filter(move |entry| (first..=levels).contains(&entry.level));
+    shown.map(move |entry| ContentsEntry {
+        level: (entry.level + 1 - first).min(MAX_HEADING_LEVEL),
+        ..entry.clone()
+    })
 }
 
 impl DocumentLayout {
@@ -70,14 +77,17 @@ impl DocumentLayout {
             return Arc::clone(own);
         }
         let chapters = self.project_headings.iter();
-        let entries = chapters.flat_map(|chapter| {
-            if chapter.document == self.document.id() {
-                own.iter()
-            } else {
-                chapter.entries.iter()
-            }
-        });
-        entries.cloned().collect()
+        let mut entries = Vec::new();
+        for chapter in chapters {
+            let current = (chapter.document == self.document.id()).then(|| {
+                let name = Arc::clone(&chapter.name);
+                ChapterHeadings::of(&self.document, name, &self.settings.styles)
+            });
+            let chapter = current.as_ref().unwrap_or(chapter);
+            entries.extend(chapter.title.clone());
+            entries.extend(chapter.entries.iter().cloned());
+        }
+        entries.into()
     }
 
     pub fn lists_project(&self) -> bool {
@@ -103,7 +113,7 @@ impl DocumentLayout {
             .document
             .node(contents)
             .filter(|node| is_contents(node));
-        let shown = node.map(|node| shown_entries(node, &self.settings.entries).cloned());
+        let shown = node.map(|node| shown_entries(node, &self.settings.entries));
         shown.into_iter().flatten().collect()
     }
 

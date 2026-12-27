@@ -1,7 +1,7 @@
 use super::project::Project;
 use crate::editor::EditorView;
 use gpui::{AppContext, Context, Entity, Task};
-use odist_core::{ChapterHeadings, ContentsEntry, Document, ResolvedStyles};
+use odist_core::{ChapterHeadings, Document, ResolvedStyles};
 use odist_store::read_document;
 use odist_workspace::ProjectPath;
 use std::collections::BTreeMap;
@@ -19,11 +19,12 @@ impl ClosedHeadings {
     }
 }
 
-fn headings_of(document: &Document, styles: &ResolvedStyles) -> ChapterHeadings {
-    ChapterHeadings {
-        document: document.id(),
-        entries: ContentsEntry::all_of(document, styles),
-    }
+fn headings_of(
+    chapter: &ProjectPath,
+    document: &Document,
+    styles: &ResolvedStyles,
+) -> ChapterHeadings {
+    ChapterHeadings::of(document, chapter.title().into(), styles)
 }
 
 impl Project {
@@ -46,7 +47,7 @@ impl Project {
                 self.closed_headings.known.remove(&chapter);
                 let view = shown.read(cx).view().read(cx);
                 let document = view.page().document();
-                headings.push(headings_of(document, self.resolved_styles()));
+                headings.push(headings_of(&chapter, document, self.resolved_styles()));
             } else if let Some(known) = self.closed_headings.known.get(&chapter) {
                 headings.extend(known.clone());
             } else {
@@ -76,7 +77,8 @@ impl Project {
         let reading = cx.background_spawn(async move {
             let read = unread.into_iter().map(|(chapter, file)| {
                 let document = read_document(&file).ok();
-                (chapter, document.map(|read| headings_of(&read, &styles)))
+                let headings = document.map(|read| headings_of(&chapter, &read, &styles));
+                (chapter, headings)
             });
             read.collect::<Vec<_>>()
         });

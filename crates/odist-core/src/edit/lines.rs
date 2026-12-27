@@ -31,6 +31,7 @@ pub fn contents_at(document: &Document, selection: Selection) -> Option<Id> {
 pub enum ContentsSetting {
     Levels(u8),
     OfProject(bool),
+    ChapterTitles(bool),
 }
 
 pub fn set_contents(
@@ -45,6 +46,10 @@ pub fn set_contents(
                 let levels = levels.clamp(1, MAX_HEADING_LEVEL);
                 (attribute::CONTENTS_LEVELS, Some(levels.into()))
             }
+            ContentsSetting::ChapterTitles(is_on) => (
+                attribute::CONTENTS_CHAPTER_TITLES,
+                (!is_on).then(|| false.into()),
+            ),
             ContentsSetting::OfProject(is_on) => {
                 (attribute::CONTENTS_OF_PROJECT, is_on.then(|| true.into()))
             }

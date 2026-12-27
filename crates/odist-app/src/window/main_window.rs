@@ -1638,6 +1638,10 @@ impl MainWindow {
                         view.read(cx).page().shows_accepted()
                     }
                     EditorCommand::Box(command) => view.read(cx).page().is_on_in_box(command),
+                    EditorCommand::Contents(ContentsCommand::ChapterTitles) => {
+                        let values = view.read(cx).page().contents_values();
+                        values.is_some_and(|values| values.chapter_titles)
+                    }
                     EditorCommand::Contents(ContentsCommand::Project) => {
                         let values = view.read(cx).page().contents_values();
                         values.is_some_and(|values| values.of_project)
