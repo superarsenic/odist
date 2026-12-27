@@ -6,10 +6,10 @@ What is new for people who use Odist, newest version first.
 
 **New**
 - Undo and redo still work after a chapter was closed and opened again, for its last 50 steps.
-- Comments, in the new extension Review, which is turned on in Preferences under Extensions. Select some words and press Ctrl+Alt+N, or choose "Add a comment" in the menus. Comments stand beside the page at the height of their words, with their author and time, and can be answered, changed, resolved, opened again and deleted. In a narrow window a comment opens when the cursor is in its words. Ctrl+Alt+Page Down and Page Up go from one comment to the next. Your name comes from Preferences under Author.
+- Comments, in the new extension Review, which is turned on in Preferences under Extensions. Select some words and press Ctrl+Alt+N, or choose "Add comment" in the menus. Comments stand beside the page at the height of their words, with their author and time, and can be answered, changed, resolved, opened again and deleted. In a narrow window a comment opens when the cursor is in its words. Ctrl+Alt+Page Down and Page Up go from one comment to the next. Your name comes from Preferences under Author.
 - A chapter with comments says so while Review is off, with a button that turns it on.
 - Every block is a command of its own in the command palette: type "stat block" to insert one. Your own block styles are there too, and all of them can get keys in the key bindings file.
-- The toolbar has a button for blocks beside the one for boxes. It opens the list of blocks, and is shown while there are blocks to choose from. The list also has "Remove the block".
+- The toolbar has a button for blocks beside the one for boxes. It opens the list of blocks, and is shown while there are blocks to choose from. The list also has "Remove block".
 - In Vim mode, copied text lights up for a moment, so you can see what `y` took.
 - "Duplicate chapter" makes a full copy of a chapter beside it.
 - A first draft of the extension Revisions, turned on in Preferences under Extensions. Select a paragraph or a few words and press + to keep the old text and write another version. Marks beside the page show which parts have revisions. A click on a mark opens a window where revisions are named, previewed, compared, shown on the page and deleted.
