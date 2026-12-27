@@ -122,7 +122,7 @@ impl SizePicker {
             .id(("size", rows * SHOWN_COLUMNS + columns))
             .debug_selector(move || format!("size-{columns}x{rows}"))
             .size(px(SQUARE))
-            .rounded(px(3.0))
+            .rounded(theme.small_radius)
             .border_1()
             .border_color(line)
             .on_mouse_move(cx.listener(move |picker, event: &MouseMoveEvent, _, cx| {
@@ -196,7 +196,7 @@ impl Render for SizePicker {
             .flex_col()
             .items_center()
             .gap(px(8.0))
-            .rounded(px(9.0))
+            .rounded(theme.popup_radius)
             .border_1()
             .border_color(theme.border)
             .bg(theme.popup)

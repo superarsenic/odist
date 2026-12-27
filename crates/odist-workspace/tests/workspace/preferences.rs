@@ -1,13 +1,14 @@
 use crate::computer_settings::Computer;
 use odist_commands::{Command, EDITOR_OPTIONS, MENUS, Menu, MenuItem};
 use odist_workspace::{
-    LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch, USUAL_PANEL_WIDTH, WIDEST_PANEL,
-    larger_zoom, smaller_zoom,
+    InterfaceStyle, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch, USUAL_PANEL_WIDTH,
+    WIDEST_PANEL, WindowBackground, larger_zoom, smaller_zoom,
 };
 use std::collections::BTreeSet;
 
-const ON_AT_FIRST: [Switch; 10] = [
+const ON_AT_FIRST: [Switch; 11] = [
     Switch::MenuBar,
+    Switch::Toolbar,
     Switch::StatusBar,
     Switch::LineNumbers,
     Switch::RelativeLineNumbers,
@@ -191,5 +192,23 @@ fn vim_that_was_on_in_an_older_version_is_an_extension_in_use() {
     assert!(window.is_in_use(Switch::VimExtension));
     window.flip(Switch::Vim);
     assert!(window.is_in_use(Switch::VimExtension));
+    window.close().unwrap();
+}
+
+#[test]
+fn the_look_of_the_window_is_kept_and_starts_plain() {
+    let computer = Computer::new();
+    let window = computer.window();
+    assert_eq!(window.interface_style(), InterfaceStyle::Standard);
+    assert_eq!(window.window_background(), WindowBackground::Solid);
+    assert_eq!(window.accent(), None);
+    window.set_interface_style(InterfaceStyle::Blocky);
+    window.set_window_background(WindowBackground::Tinted);
+    window.set_accent("teal");
+    window.close().unwrap();
+    let window = computer.window();
+    assert_eq!(window.interface_style(), InterfaceStyle::Blocky);
+    assert_eq!(window.window_background(), WindowBackground::Tinted);
+    assert_eq!(window.accent().as_deref(), Some("teal"));
     window.close().unwrap();
 }

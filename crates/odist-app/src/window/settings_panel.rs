@@ -665,7 +665,7 @@ impl MainWindow {
             .flex()
             .border_l_1()
             .border_color(theme.border)
-            .bg(theme.surface)
+            .bg(theme.bar)
             .child(body)
             .child(self.rail(panel, cx));
         Some(shown.into_any_element())

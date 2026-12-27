@@ -66,11 +66,11 @@ fn settings_change_at_once_by_keyboard_and_mouse(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn a_colour_scheme_is_chosen_from_a_list_and_kept(cx: &mut TestAppContext) {
+fn a_colour_scheme_is_chosen_from_the_previews_and_kept(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = with_preferences(&folder, cx);
     shelf.point_and_click("preference-Dark");
-    shelf.strike("shift-tab down down enter");
+    shelf.strike("shift-tab right");
     let nord = PALETTES.iter().find(|known| known.id == "nord").unwrap();
     assert_eq!(shelf.cx.read(Theme::of), Theme::new(nord, true, false));
     assert!(shelf.has(DIALOG));

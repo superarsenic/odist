@@ -2,7 +2,7 @@ use super::fields::section;
 use super::panel_actions::{Action, CommandAsked, action, action_button, in_two_columns};
 use super::versions::VersionList;
 use crate::editor::{EditorView, Wanted, Writer, time_of};
-use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, FontWeight,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Point, Render, Role,
@@ -363,7 +363,7 @@ impl Overview {
             .flex()
             .flex_col()
             .gap(px(3.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(transparent_black())
             .cursor_pointer()
@@ -392,7 +392,7 @@ impl Overview {
         let framed = div()
             .relative()
             .w_full()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(if is_opened {
                 theme.accent

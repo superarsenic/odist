@@ -1,12 +1,15 @@
 use super::button::{button, tick_mark};
+use super::choice_row::{Face, Offered, choice_row};
+use super::commands::WindowCommand;
 use super::dialogs::{Dismiss, field, heading, styled_frame};
-use super::fields::{Choices, DISABLED_OPACITY, choice_field, named_choices, section, show_choice};
+use super::fields::{DISABLED_OPACITY, section};
 use super::installed_extensions::InstalledList;
 use super::quiet::SWITCH_QUIET;
 use crate::editor::Writer;
 use crate::files::Project;
 use crate::keys::Keys;
-use crate::theme::{FIELD_HEIGHT, PALETTES, Palette, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::platform::backdrops;
+use crate::theme::{ACCENT_OF_SCHEME, ACCENTS, Accent, PALETTES, Palette, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
@@ -17,18 +20,19 @@ use gpui_base::A11yDisabledExt;
 use gpui_component::FocusTrapElement;
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::scroll::ScrollableElement;
-use gpui_component::select::{SelectEvent, SelectState};
 use gpui_component::tooltip::Tooltip;
 use odist_commands::Command;
-use odist_workspace::{INCLUDED_EXTENSIONS, LightOrDark, Switch};
+use odist_workspace::{
+    ComputerSettings, INCLUDED_EXTENSIONS, InterfaceStyle, LightOrDark, Switch, WindowBackground,
+};
+use std::{array, iter};
 
 const WIDTH: f32 = 960.0;
 const HEIGHT: f32 = 740.0;
 const AROUND: f32 = 32.0;
 const LIST_WIDTH: f32 = 230.0;
 const ROW: f32 = 34.0;
-const LABEL_WIDTH: f32 = 112.0;
-const CHOICE_WIDTH: f32 = 200.0;
+const LABEL_WIDTH: f32 = 142.0;
 const NAME_WIDTH: f32 = 320.0;
 
 const LIGHT_OR_DARK: [(LightOrDark, &str); 3] = [
@@ -36,6 +40,41 @@ const LIGHT_OR_DARK: [(LightOrDark, &str); 3] = [
     (LightOrDark::Light, "Light"),
     (LightOrDark::Dark, "Dark"),
 ];
+
+const STYLES: [(InterfaceStyle, &str); 3] = [
+    (InterfaceStyle::Standard, "Standard"),
+    (InterfaceStyle::Blocky, "Blocky"),
+    (InterfaceStyle::Round, "Round"),
+];
+
+const BACKGROUNDS: [(WindowBackground, &str); 3] = [
+    (WindowBackground::Solid, "Solid"),
+    (WindowBackground::Tinted, "Tinted"),
+    (WindowBackground::Translucent, "Translucent"),
+];
+
+#[derive(Clone, Copy)]
+enum Field {
+    Scheme,
+    LightOrDark,
+    Accent,
+    Style,
+    Background,
+}
+
+impl Field {
+    const COUNT: usize = 5;
+
+    const fn name(self) -> &'static str {
+        match self {
+            Self::Scheme => "Colour scheme",
+            Self::LightOrDark => "Light or dark",
+            Self::Accent => "Accent colour",
+            Self::Style => "Interface style",
+            Self::Background => "Window background",
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Topic {
@@ -74,7 +113,12 @@ impl Topic {
                 ("COLOURS", &[Switch::WhitePages]),
                 (
                     "WINDOW",
-                    &[Switch::MenuBar, Switch::StatusBar, Switch::SystemTitleBar],
+                    &[
+                        Switch::MenuBar,
+                        Switch::Toolbar,
+                        Switch::StatusBar,
+                        Switch::SystemTitleBar,
+                    ],
                 ),
             ],
             Self::Editing => &[
@@ -109,6 +153,7 @@ type Group = (&'static str, &'static [Switch]);
 const fn label(switch: Switch) -> &'static str {
     match switch {
         Switch::MenuBar => "Menu bar",
+        Switch::Toolbar => "Toolbar",
         Switch::StatusBar => "Status bar",
         Switch::SystemTitleBar => "System title bar",
         Switch::WhitePages => "Dark pages",
@@ -150,10 +195,11 @@ const fn needed_by(switch: Switch) -> Option<Switch> {
     }
 }
 
+#[derive(Clone, Copy)]
 pub enum PreferencesEvent {
     Switched(Switch),
     LightOrDark(LightOrDark),
-    Palette(&'static str),
+    Run(WindowCommand),
     SwitchQuiet,
     Closed,
 }
@@ -162,17 +208,16 @@ pub struct PreferencesDialog {
     project: Entity<Project>,
     is_quiet: bool,
     topic: Topic,
-    palettes: Entity<SelectState<Choices>>,
     author: Entity<InputState>,
     installed: Entity<InstalledList>,
     container: FocusHandle,
     list: FocusHandle,
-    light_or_dark: FocusHandle,
+    choices: [FocusHandle; Field::COUNT],
     switches: Vec<(Switch, FocusHandle)>,
     quiet: FocusHandle,
     done: FocusHandle,
     scroll: ScrollHandle,
-    _changes: [Subscription; 2],
+    _change: Subscription,
 }
 
 impl EventEmitter<PreferencesEvent> for PreferencesDialog {}
@@ -185,44 +230,32 @@ impl PreferencesDialog {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let names = PALETTES.iter().map(|palette| palette.label);
-        let palettes = named_choices(names, chosen_palette(&project, cx), window, cx);
         let name = project.read(cx).author_name();
         let author = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("Your name")
                 .default_value(name)
         });
-        let changes = [
-            cx.subscribe(&palettes, |_, _, event, cx| {
-                if let SelectEvent::Confirm(Some(index)) = event
-                    && let Some(palette) = PALETTES.get(*index)
-                {
-                    cx.emit(PreferencesEvent::Palette(palette.id));
-                }
-            }),
-            cx.subscribe(&author, |dialog, _, event: &InputEvent, cx| {
-                if matches!(event, InputEvent::Change) {
-                    dialog.keep_author(cx);
-                }
-            }),
-        ];
+        let change = cx.subscribe(&author, |dialog, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                dialog.keep_author(cx);
+            }
+        });
         let installed = cx.new(|cx| InstalledList::new(project.clone(), cx));
         Self {
             project,
             is_quiet,
             topic,
-            palettes,
             author,
             installed,
             container: cx.focus_handle(),
             list: cx.focus_handle().tab_stop(true),
-            light_or_dark: cx.focus_handle().tab_stop(true),
+            choices: array::from_fn(|_| cx.focus_handle().tab_stop(true)),
             switches: Switch::ALL.map(|switch| (switch, cx.focus_handle())).into(),
             quiet: cx.focus_handle(),
             done: cx.focus_handle(),
             scroll: ScrollHandle::new(),
-            _changes: changes,
+            _change: change,
         }
     }
 
@@ -266,26 +299,6 @@ impl PreferencesDialog {
         self.show(Topic::ALL[next], cx);
     }
 
-    fn chosen_light_or_dark(&self, cx: &App) -> LightOrDark {
-        let settings = self.project.read(cx).settings();
-        settings.map_or_else(LightOrDark::default, |settings| settings.light_or_dark())
-    }
-
-    fn step_light_or_dark(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let chosen = self.chosen_light_or_dark(cx);
-        let chosen = LIGHT_OR_DARK.iter().position(|(one, _)| *one == chosen);
-        let chosen = chosen.unwrap_or(0);
-        let next = match event.keystroke.key.as_str() {
-            "right" | "down" => (chosen + 1).min(LIGHT_OR_DARK.len() - 1),
-            "left" | "up" => chosen.saturating_sub(1),
-            _ => return,
-        };
-        cx.stop_propagation();
-        if next != chosen {
-            cx.emit(PreferencesEvent::LightOrDark(LIGHT_OR_DARK[next].0));
-        }
-    }
-
     fn topics(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = Theme::of(cx);
         let is_focused = self.list.is_focused(window);
@@ -305,7 +318,7 @@ impl PreferencesDialog {
                 .px(px(10.0))
                 .flex()
                 .items_center()
-                .rounded(RADIUS)
+                .rounded(theme.radius)
                 .border_1()
                 .border_color(if is_shown && is_focused {
                     theme.accent
@@ -348,7 +361,7 @@ impl PreferencesDialog {
             .flex()
             .items_center()
             .gap(px(10.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border.opacity(0.0))
             .focus(|style| style.border_color(theme.accent))
@@ -393,67 +406,92 @@ impl PreferencesDialog {
             .child(content)
     }
 
+    fn choose(
+        &self,
+        field: Field,
+        offered: Vec<Offered<PreferencesEvent>>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let name = field.name();
+        let focus = &self.choices[field as usize];
+        Self::labelled(name, choice_row(name, offered, focus, window, cx)).into_any_element()
+    }
+
     fn colours(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let theme = Theme::of(cx);
-        let chosen = self.chosen_light_or_dark(cx);
-        let is_focused = self.light_or_dark.is_focused(window);
-        let mut choices = Vec::new();
-        for (choice, name) in LIGHT_OR_DARK {
-            let is_chosen = choice == chosen;
-            let shown = div()
-                .id(name)
-                .debug_selector(move || format!("preference-{name}"))
-                .role(Role::RadioButton)
-                .aria_label(name)
-                .aria_toggled(Toggled::from(is_chosen))
-                .when(
-                    is_chosen,
-                    StatefulInteractiveElement::aria_active_descendant,
-                )
-                .h(FIELD_HEIGHT)
-                .px(px(14.0))
-                .flex()
-                .items_center()
-                .rounded(RADIUS)
-                .border_1()
-                .border_color(if is_chosen && is_focused {
-                    theme.accent
-                } else {
-                    theme.border
-                })
-                .map(|shown| {
-                    if is_chosen {
-                        shown.bg(theme.accent_soft).text_color(theme.accent)
-                    } else {
-                        shown.bg(theme.control).hover(|style| style.bg(theme.hover))
-                    }
-                })
-                .child(name)
-                .on_click(cx.listener(move |dialog, _, window, cx| {
-                    window.focus(&dialog.light_or_dark, cx);
-                    cx.emit(PreferencesEvent::LightOrDark(choice));
-                }));
-            choices.push(shown);
-        }
-        let light_or_dark = div()
-            .id("light-or-dark")
-            .role(Role::RadioGroup)
-            .aria_label("Light or dark")
-            .track_focus(&self.light_or_dark)
-            .on_key_down(cx.listener(Self::step_light_or_dark))
-            .flex()
-            .gap(px(6.0))
-            .children(choices)
-            .a11y_disabled(false);
-        let palettes = choice_field(&self.palettes, "preferences-", "Colour scheme", true, cx);
+        let settings = self.project.read(cx).settings();
+        let is_dark = Theme::of(cx).is_dark;
+        let has_white_pages = settings.is_some_and(|settings| settings.is_on(Switch::WhitePages));
+        let scheme = Palette::chosen(settings);
+        let accent = Accent::chosen(settings);
+        let light_or_dark = settings.map(ComputerSettings::light_or_dark);
+        let light_or_dark = light_or_dark.unwrap_or_default();
+        let radius = Theme::of(cx).radius;
+        let schemes = PALETTES.iter().map(|palette| {
+            let look = Theme::accented(palette, accent, is_dark, has_white_pages);
+            Offered {
+                name: palette.label,
+                face: Face::Scheme(Box::new(look)),
+                is_chosen: palette.id == scheme.id,
+                is_possible: true,
+                asks: PreferencesEvent::Run(WindowCommand::ChoosePalette(palette.id)),
+            }
+        });
+        let schemes = schemes.collect();
+        let lights = LIGHT_OR_DARK.map(|(choice, name)| Offered {
+            name,
+            face: Face::Word(radius),
+            is_chosen: choice == light_or_dark,
+            is_possible: true,
+            asks: PreferencesEvent::LightOrDark(choice),
+        });
+        let of_scheme = (ACCENT_OF_SCHEME, "Like the scheme", None);
+        let accents = ACCENTS
+            .iter()
+            .map(|accent| (accent.id, accent.label, Some(accent)));
+        let accents = iter::once(of_scheme).chain(accents);
+        let accents = accents.map(|(id, name, offered)| Offered {
+            name,
+            face: Face::Color(Theme::accented(scheme, offered, is_dark, false).accent),
+            is_chosen: offered == accent,
+            is_possible: true,
+            asks: PreferencesEvent::Run(WindowCommand::ChooseAccent(id)),
+        });
+        let accents = accents.collect();
         div()
             .flex()
             .flex_col()
-            .child(Self::labelled(
-                "Colour scheme",
-                div().w(px(CHOICE_WIDTH)).child(palettes),
-            ))
-            .child(Self::labelled("Light or dark", light_or_dark))
+            .child(self.choose(Field::Scheme, schemes, window, cx))
+            .child(self.choose(Field::LightOrDark, lights.into(), window, cx))
+            .child(self.choose(Field::Accent, accents, window, cx))
+            .into_any_element()
+    }
+
+    fn window_look(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let settings = self.project.read(cx).settings();
+        let theme = Theme::of(cx);
+        let style = settings.map(ComputerSettings::interface_style);
+        let style = style.unwrap_or_default();
+        let usual = Theme::new(&PALETTES[0], true, false);
+        let styles = STYLES.map(|(choice, name)| Offered {
+            name,
+            face: Face::Word(usual.in_style(choice).radius),
+            is_chosen: choice == style,
+            is_possible: true,
+            asks: PreferencesEvent::Run(WindowCommand::ChooseStyle(choice)),
+        });
+        let backgrounds = BACKGROUNDS.map(|(choice, name)| Offered {
+            name,
+            face: Face::Word(theme.radius),
+            is_chosen: choice == theme.window,
+            is_possible: backdrops(cx).offers(choice, cx),
+            asks: PreferencesEvent::Run(WindowCommand::ChooseBackground(choice)),
+        });
+        div()
+            .flex()
+            .flex_col()
+            .child(self.choose(Field::Style, styles.into(), window, cx))
+            .child(self.choose(Field::Background, backgrounds.into(), window, cx))
             .into_any_element()
     }
 
@@ -513,6 +551,7 @@ impl PreferencesDialog {
             shown.push(section(*title, cx));
             match self.topic {
                 Topic::Appearance if index == 0 => shown.push(self.colours(window, cx)),
+                Topic::Appearance => shown.push(self.window_look(window, cx)),
                 Topic::Author => shown.push(self.author(window, cx)),
                 _ => {}
             }
@@ -599,14 +638,6 @@ impl PreferencesDialog {
     }
 }
 
-fn chosen_palette(project: &Entity<Project>, cx: &App) -> usize {
-    let chosen = Palette::chosen(project.read(cx).settings()).id;
-    let mut known = PALETTES.iter();
-    known
-        .position(|palette| palette.id == chosen)
-        .unwrap_or_default()
-}
-
 impl Focusable for PreferencesDialog {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.list.clone()
@@ -615,12 +646,6 @@ impl Focusable for PreferencesDialog {
 
 impl Render for PreferencesDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        show_choice(
-            &self.palettes,
-            chosen_palette(&self.project, cx),
-            window,
-            cx,
-        );
         let room = window.viewport_size();
         let width = (f32::from(room.width) - AROUND).min(WIDTH);
         let height = (f32::from(room.height) - AROUND).min(HEIGHT);

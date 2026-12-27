@@ -1,7 +1,7 @@
 use super::main_window::MainWindow;
 use super::vim::written;
 use crate::keys::CommandHost;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     App, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, Role,
     StatefulInteractiveElement, Styled, Task, Window, div, px,
@@ -123,7 +123,7 @@ impl MainWindow {
             .gap(px(COLUMN_GAP))
             .px(px(PADDING))
             .py(px(14.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border)
             .bg(theme.popup)
@@ -206,7 +206,7 @@ fn row_of(hint: &Hint, can_follow: bool, theme: &Theme) -> impl IntoElement + us
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(4.0))
+        .rounded(theme.small_radius)
         .border_1()
         .border_color(theme.border)
         .bg(theme.control)

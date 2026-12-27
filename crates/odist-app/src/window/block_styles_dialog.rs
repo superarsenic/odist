@@ -5,7 +5,7 @@ use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::{Choices, DISABLED_OPACITY, choice_field, named_choices, section};
 use crate::editor::StylePreview;
 use crate::files::Project;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
@@ -453,7 +453,7 @@ impl BlockStylesDialog {
             .flex()
             .items_center()
             .gap(px(6.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(if is_current && self.list.is_focused(window) {
                 theme.accent
@@ -544,7 +544,7 @@ impl BlockStylesDialog {
         let preview = div()
             .flex_none()
             .h(px(height * PREVIEW_SHARE))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border)
             .overflow_hidden()

@@ -3,7 +3,7 @@ use super::dialogs::error_text;
 use super::fields::{DISABLED_OPACITY, section};
 use crate::files::{Project, name_of};
 use crate::platform::dialogs;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div,
@@ -140,7 +140,7 @@ impl InstalledList {
             .flex()
             .items_center()
             .gap(px(10.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border.opacity(0.0))
             .focus(|style| style.border_color(theme.accent))

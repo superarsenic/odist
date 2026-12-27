@@ -8,6 +8,7 @@ mod button;
 mod carried_pictures;
 mod character_choices;
 mod character_form;
+mod choice_row;
 mod chooser;
 mod color_chooser;
 mod commands;

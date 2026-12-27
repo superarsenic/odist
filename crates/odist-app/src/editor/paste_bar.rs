@@ -1,6 +1,6 @@
 use super::sight::Covered;
 use super::view::EditorView;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, Bounds, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
     MouseButton, ParentElement, Pixels, Point, Role, StatefulInteractiveElement, Styled, Window,
@@ -120,7 +120,7 @@ impl PasteBar {
             .gap(px(BETWEEN))
             .occlude()
             .cursor_default()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .bg(theme.surface)
             .text_color(theme.text)
             .text_size(SMALL_FONT_SIZE)
@@ -151,7 +151,7 @@ impl PasteBar {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .hover(|style| style.bg(theme.hover))
             .child(choice.label)
             .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))

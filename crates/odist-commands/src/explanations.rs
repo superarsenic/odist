@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 45] = [
+pub const EXPLANATIONS: [(&str, &str); 47] = [
     ("app.extensions.review", "Comments beside the page."),
     (
         "app.extensions.revisions",
@@ -57,6 +57,14 @@ pub const EXPLANATIONS: [(&str, &str); 45] = [
     (
         "view.pageSetup.toggle",
         "Page setup, text and table settings.",
+    ),
+    (
+        "view.background.tinted",
+        "The wallpaper gives bars and panels a tint of its colour.",
+    ),
+    (
+        "view.background.translucent",
+        "The desktop shows through bars and panels, blurred.",
     ),
     ("view.theme.system", "Dark or light, as the system is."),
     (

@@ -2,7 +2,7 @@ use super::aids::Aids;
 use super::comments::{Wanted, Writer, Written};
 use super::page::now;
 use super::view::EditorView;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, Context, FontWeight, Hsla, InteractiveElement,
     IntoElement, KeyBinding, ParentElement, Pixels, Role, SharedString, Stateful,
@@ -365,7 +365,7 @@ impl EditorView {
             .flex()
             .flex_col()
             .gap(px(8.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(if is_active {
                 theme.accent
@@ -533,7 +533,7 @@ impl EditorView {
         let input = Textarea::new(&text).aria_label("Text of the comment");
         let input = div()
             .debug_selector(|| "comment-field".into())
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(edge)
             .bg(theme.control)
@@ -651,7 +651,7 @@ impl EditorView {
             .track_focus(focus)
             .px(px(8.0))
             .py(px(2.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border)
             .cursor_pointer()

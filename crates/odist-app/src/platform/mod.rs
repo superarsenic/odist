@@ -1,3 +1,4 @@
+mod backdrops;
 mod clipboard;
 mod dialogs;
 mod folders;
@@ -5,6 +6,7 @@ mod language;
 mod title_bars;
 mod trash;
 
+pub use backdrops::{Backdrops, BackdropsOfSystem, backdrop_of, backdrops, use_backdrops};
 pub use clipboard::{
     Clipboard, CopiedImage, MemoryClipboard, SystemClipboard, clipboard, use_clipboard,
 };

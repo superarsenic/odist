@@ -1,7 +1,7 @@
 use super::button::button;
 use super::dialogs::{Dismiss, frame};
 use super::main_window::{MainWindow, NAME, Question};
-use crate::theme::{RADIUS, Theme};
+use crate::theme::Theme;
 use crate::updates::{RELEASES_PAGE, Updates, VERSION, in_plain_words, updates};
 use gpui::accesskit::Live;
 use gpui::{
@@ -182,12 +182,12 @@ impl UpdateNotice {
         let bar = div()
             .h(px(BAR_HEIGHT))
             .w_full()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .bg(theme.control)
             .child(
                 div()
                     .h_full()
-                    .rounded(RADIUS)
+                    .rounded(theme.radius)
                     .bg(theme.accent)
                     .w(relative(part.min(1.0) as f32)),
             );

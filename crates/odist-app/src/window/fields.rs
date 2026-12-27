@@ -1,5 +1,5 @@
 use super::dialogs::field;
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FIELD_HEIGHT, FONT_SIZE, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, MouseButton, ParentElement, Render, Role,
@@ -236,7 +236,7 @@ impl NumberField {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .hover(|style| style.bg(theme.hover))
             .child(svg().path(icon).size(px(12.0)).text_color(theme.muted))
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())

@@ -6,7 +6,7 @@ use super::toolbar::{frame, icon};
 use crate::commands::bindings_in;
 use crate::editor::Covered;
 use crate::keys::{CommandHost, Keys};
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, Result, Role, StatefulInteractiveElement, Styled, Subscription, Toggled, Window,
@@ -224,7 +224,7 @@ impl MainWindow {
             .flex_col()
             .gap(px(PADDING))
             .p(px(PADDING))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border)
             .bg(theme.popup)

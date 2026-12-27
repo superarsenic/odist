@@ -4,7 +4,7 @@ use super::fields::{DISABLED_OPACITY, section};
 use crate::editor::PagePreview;
 use crate::files::{ExportEnd, Problem, Project, ProjectEvent};
 use crate::platform::{Chosen, dialogs};
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, Role,
@@ -534,7 +534,7 @@ impl ExportDialog {
             .flex()
             .items_center()
             .gap(px(8.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(if is_shown && is_focused {
                 theme.accent
@@ -754,7 +754,7 @@ impl ExportDialog {
             .flex_1()
             .min_h_0()
             .overflow_hidden()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(if self.preview.is_focused(window) {
                 theme.accent
@@ -783,7 +783,7 @@ impl ExportDialog {
             .flex()
             .items_center()
             .gap(px(8.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border.opacity(0.0))
             .focus(|style| style.border_color(theme.accent))

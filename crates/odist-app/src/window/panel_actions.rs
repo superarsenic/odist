@@ -1,6 +1,6 @@
 use super::fields::DISABLED_OPACITY;
 use super::toolbar::{described, title_of};
-use crate::theme::{FIELD_HEIGHT, RADIUS, Theme};
+use crate::theme::{FIELD_HEIGHT, Theme};
 use gpui::{
     AnyElement, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, MouseButton,
     ParentElement, Role, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px,
@@ -41,7 +41,7 @@ pub fn action_button<F: EventEmitter<CommandAsked>>(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .border_1()
         .border_color(theme.border)
         .bg(theme.control)

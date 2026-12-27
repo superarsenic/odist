@@ -18,7 +18,7 @@ use crate::editor::{
     TableValues, can_be_formula,
 };
 use crate::files::Project;
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FIELD_HEIGHT, FONT_SIZE, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role, ScrollHandle,
@@ -388,7 +388,7 @@ impl TableForm {
             .flex()
             .items_center()
             .gap(px(4.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border.opacity(0.0))
             .focus(|style| style.border_color(theme.accent))

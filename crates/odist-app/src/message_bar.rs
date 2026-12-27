@@ -41,7 +41,7 @@ impl Render for MessageBar {
                 .aria_label(text.clone())
                 .px(px(12.0))
                 .py(px(8.0))
-                .rounded(px(6.0))
+                .rounded(theme.radius)
                 .border_1()
                 .border_color(theme.border)
                 .bg(theme.surface)

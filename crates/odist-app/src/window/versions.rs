@@ -4,7 +4,7 @@ use super::fields::section;
 use super::main_window::MainWindow;
 use super::palette_entries::{Choice, Entry, Offered, Pick, PickSearch};
 use crate::editor::EditorView;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement, Render, Role,
@@ -324,7 +324,7 @@ impl VersionList {
             .flex()
             .items_center()
             .gap(px(AROUND))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(transparent_black())
             .cursor_pointer()
@@ -346,7 +346,7 @@ impl VersionList {
         });
         let framed = div()
             .w_full()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(if is_shown { theme.accent } else { theme.border })
             .when(is_shown, |framed| framed.bg(theme.accent_soft))

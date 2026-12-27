@@ -4,7 +4,7 @@ use super::{
     action_of,
 };
 use crate::commands::{Run, bindings_in};
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, Theme};
+use crate::theme::{FIELD_HEIGHT, FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Bounds, ClickEvent, Context, Entity, FocusHandle, Focusable,
     InteractiveElement, IntoElement, InvalidKeystrokeError, KeyBinding, MouseButton, ParentElement,
@@ -374,7 +374,7 @@ impl BorderPicker {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(if is_marked {
                 theme.accent
@@ -480,7 +480,7 @@ impl BorderPicker {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .hover(|style| style.bg(theme.hover))
             .child(Icon::new(icon).xsmall().text_color(theme.muted))
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
@@ -509,7 +509,7 @@ impl BorderPicker {
             .aria_size_of_set(COLOR_COMMANDS.len())
             .track_focus(&self.colors.stop(index))
             .size(SWATCH_SIZE)
-            .rounded(px(3.0))
+            .rounded(theme.small_radius)
             .border_1()
             .border_color(theme.muted)
             .when(is_marked, |button| {
@@ -646,7 +646,7 @@ fn framed(field: &Entity<InputState>, window: &Window, cx: &App) -> gpui::Div {
         .h(FIELD_HEIGHT)
         .flex()
         .items_center()
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .bg(theme.control)
         .border_1()
         .border_color(if is_focused {

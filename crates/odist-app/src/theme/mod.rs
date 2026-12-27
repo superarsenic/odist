@@ -1,19 +1,26 @@
+mod accents;
 mod palettes;
 pub mod scroll_bar;
 
-use gpui::{App, Global, Hsla, Pixels, WindowAppearance, px, rgb};
+use gpui::{App, Global, Hsla, Pixels, WindowAppearance, px, rgb, transparent_black};
 use gpui_component::theme::{Theme as WidgetTheme, ThemeMode};
 
-use odist_workspace::{ComputerSettings, LightOrDark, Switch};
+use crate::platform::backdrops;
+pub use accents::{ACCENT_OF_SCHEME, ACCENTS, Accent};
+use odist_workspace::{ComputerSettings, InterfaceStyle, LightOrDark, Switch, WindowBackground};
 pub use palettes::PALETTES;
 
-pub const RADIUS: Pixels = px(7.0);
 pub const FONT_SIZE: Pixels = px(13.0);
 const WIDGET_TEXT_SHARE: f32 = 0.875;
 pub const SMALL_FONT_SIZE: Pixels = px(12.0);
 pub const FIELD_HEIGHT: Pixels = px(28.0);
 const FAILED_ON_LIGHT: u32 = 0x00a5_1d17;
 const FAILED_ON_DARK: u32 = 0x00ff_9a92;
+const TINTED: f32 = 0.5;
+const TRANSLUCENT: f32 = 0.85;
+const STRONGER_MUTED: f32 = 0.6;
+const STRONGER_ACCENT: f32 = 0.4;
+const BLOCKY_BORDER: f32 = 0.35;
 pub const SAVED: u32 = 0x003f_b950;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -60,6 +67,11 @@ pub struct Theme {
     pub selection: Hsla,
     pub desk: Hsla,
     pub failed: Hsla,
+    pub bar: Hsla,
+    pub radius: Pixels,
+    pub small_radius: Pixels,
+    pub popup_radius: Pixels,
+    pub window: WindowBackground,
     pages: PageColors,
     pageless: PageColors,
 }
@@ -98,6 +110,28 @@ impl Palette {
     }
 }
 
+impl Accent {
+    pub fn chosen(settings: Option<&ComputerSettings>) -> Option<&'static Self> {
+        let id = settings.and_then(ComputerSettings::accent)?;
+        ACCENTS.iter().find(|accent| accent.id == id)
+    }
+}
+
+impl Shades {
+    fn with_accent(mut self, accent: &Accent, is_dark: bool) -> Self {
+        (self.accent, self.accent_text) = if is_dark {
+            (accent.on_dark, PALETTES[0].dark.accent_text)
+        } else {
+            (accent.on_light, PALETTES[0].light.accent_text)
+        };
+        self
+    }
+}
+
+fn mixed(one: Hsla, other: Hsla, share: f32) -> Hsla {
+    one.blend(other.opacity(share))
+}
+
 impl Global for Theme {}
 
 fn is_system_dark(cx: &App) -> bool {
@@ -109,12 +143,26 @@ fn is_system_dark(cx: &App) -> bool {
 
 impl Theme {
     pub fn new(palette: &Palette, is_dark: bool, has_white_pages: bool) -> Self {
+        Self::accented(palette, None, is_dark, has_white_pages)
+    }
+
+    pub fn accented(
+        palette: &Palette,
+        chosen: Option<&Accent>,
+        is_dark: bool,
+        has_white_pages: bool,
+    ) -> Self {
+        let with_accent = |shades: Shades, is_dark| match chosen {
+            Some(accent) => shades.with_accent(accent, is_dark),
+            None => shades,
+        };
         let shades = if is_dark { palette.dark } else { palette.light };
+        let shades = with_accent(shades, is_dark);
         let color = |shade| Hsla::from(rgb(shade));
         let accent = color(shades.accent);
         let pageless = PageColors::new(shades, is_dark);
         let pages = if is_dark && has_white_pages {
-            PageColors::new(PALETTES[0].light, false)
+            PageColors::new(with_accent(PALETTES[0].light, false), false)
         } else {
             pageless
         };
@@ -139,8 +187,52 @@ impl Theme {
             } else {
                 FAILED_ON_LIGHT
             }),
+            bar: color(shades.surface),
+            radius: px(7.0),
+            small_radius: px(4.0),
+            popup_radius: px(9.0),
+            window: WindowBackground::Solid,
             pages,
             pageless,
+        }
+    }
+
+    #[must_use]
+    pub fn in_style(mut self, style: InterfaceStyle) -> Self {
+        (self.small_radius, self.radius, self.popup_radius) = match style {
+            InterfaceStyle::Standard => return self,
+            InterfaceStyle::Blocky => (px(0.0), px(0.0), px(0.0)),
+            InterfaceStyle::Round => (px(6.0), px(14.0), px(18.0)),
+        };
+        if style == InterfaceStyle::Blocky {
+            self.border = mixed(self.border, self.muted, BLOCKY_BORDER);
+        }
+        self
+    }
+
+    #[must_use]
+    pub fn over(mut self, window: WindowBackground, is_like_system: bool) -> Self {
+        let opacity = match window {
+            WindowBackground::Solid => return self,
+            WindowBackground::Tinted if is_like_system => TINTED,
+            WindowBackground::Tinted | WindowBackground::Translucent => TRANSLUCENT,
+        };
+        self.window = window;
+        self.bar = self.surface.opacity(opacity);
+        self.muted = mixed(self.muted, self.text, STRONGER_MUTED);
+        self.accent = mixed(self.accent, self.text, STRONGER_ACCENT);
+        self
+    }
+
+    pub fn is_see_through(&self) -> bool {
+        self.window != WindowBackground::Solid
+    }
+
+    pub fn behind_bars(&self) -> Hsla {
+        if self.is_see_through() {
+            transparent_black()
+        } else {
+            self.background
         }
     }
 
@@ -155,15 +247,18 @@ impl Theme {
     pub fn chosen(settings: Option<&ComputerSettings>, cx: &App) -> Self {
         let palette = Palette::chosen(settings);
         let choice = settings.map(ComputerSettings::light_or_dark);
-        Self::new(
-            palette,
-            match choice.unwrap_or_default() {
-                LightOrDark::Dark => true,
-                LightOrDark::Light => false,
-                LightOrDark::System => is_system_dark(cx),
-            },
-            settings.is_some_and(|settings| settings.is_on(Switch::WhitePages)),
-        )
+        let is_dark = match choice.unwrap_or_default() {
+            LightOrDark::Dark => true,
+            LightOrDark::Light => false,
+            LightOrDark::System => is_system_dark(cx),
+        };
+        let has_white_pages = settings.is_some_and(|settings| settings.is_on(Switch::WhitePages));
+        let style = settings.map(ComputerSettings::interface_style);
+        let window = settings.map(ComputerSettings::window_background);
+        let window = window.filter(|window| backdrops(cx).offers(*window, cx));
+        Self::accented(palette, Accent::chosen(settings), is_dark, has_white_pages)
+            .in_style(style.unwrap_or_default())
+            .over(window.unwrap_or_default(), is_dark == is_system_dark(cx))
     }
 
     pub fn of(cx: &App) -> Self {
@@ -187,11 +282,12 @@ impl Theme {
 
     fn dress(&self, widgets: &mut WidgetTheme) {
         widgets.font_size = FONT_SIZE / WIDGET_TEXT_SHARE;
-        widgets.radius = RADIUS;
+        widgets.radius = self.radius;
+        widgets.radius_lg = self.popup_radius;
         widgets.focus_ring = false;
         let colors = &mut widgets.colors;
-        colors.background = self.background;
-        colors.title_bar = self.surface;
+        colors.background = self.behind_bars();
+        colors.title_bar = self.bar;
         colors.title_bar_border = self.border;
         colors.foreground = self.text;
         colors.border = self.border;
@@ -298,6 +394,80 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn chosen_accents_are_readable_on_every_palette() {
+        for palette in &PALETTES {
+            for accent in &ACCENTS {
+                for is_dark in [true, false] {
+                    let theme = Theme::accented(palette, Some(accent), is_dark, false);
+                    let (id, label) = (palette.id, accent.label);
+                    for surface in [
+                        theme.background,
+                        theme.surface,
+                        theme.control,
+                        theme.popup,
+                        theme.hover,
+                    ] {
+                        let reached = contrast(theme.accent, surface);
+                        assert!(reached >= 4.5, "{label} on {id} {is_dark} {reached}");
+                    }
+                    assert!(contrast(theme.accent_text, theme.accent) >= 4.5, "{label}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bars_stay_readable_over_any_wallpaper() {
+        let tint = |is_dark| {
+            let shade = if is_dark { 0x003c_3c3c } else { 0x00d8_d8d8 };
+            Hsla::from(rgb(shade))
+        };
+        for palette in &PALETTES {
+            for accent in ACCENTS.iter().map(Some).chain([None]) {
+                for is_dark in [true, false] {
+                    let solid = Theme::accented(palette, accent, is_dark, false);
+                    let translucent = solid.over(WindowBackground::Translucent, true);
+                    let other_way = solid.over(WindowBackground::Tinted, false);
+                    let tinted = solid.over(WindowBackground::Tinted, true);
+                    for (theme, wallpaper) in [
+                        (translucent, gpui::white()),
+                        (translucent, gpui::black()),
+                        (other_way, tint(!is_dark)),
+                        (tinted, tint(is_dark)),
+                    ] {
+                        let bar = wallpaper.blend(theme.bar);
+                        for ink in [theme.text, theme.muted, theme.accent] {
+                            let reached = contrast(ink, bar);
+                            let accent = accent.map(|accent| accent.id);
+                            assert!(
+                                reached >= 4.5,
+                                "{} {accent:?} {is_dark} {reached}",
+                                palette.id
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn styles_change_the_corners_and_nothing_that_is_read() {
+        let standard = Theme::new(&PALETTES[0], true, false);
+        assert_eq!(standard.in_style(InterfaceStyle::Standard), standard);
+        let blocky = standard.in_style(InterfaceStyle::Blocky);
+        let round = standard.in_style(InterfaceStyle::Round);
+        assert_eq!((blocky.radius, blocky.popup_radius), (px(0.0), px(0.0)));
+        assert!(blocky.radius < standard.radius && standard.radius < round.radius);
+        for other in [blocky, round] {
+            assert_eq!(
+                (other.text, other.surface),
+                (standard.text, standard.surface)
+            );
         }
     }
 

@@ -32,6 +32,9 @@ const ON_A_STEP: f64 = 0.005;
 const ZOOM: &str = "editor/zoom";
 const LIGHT_OR_DARK: &str = "interface/colorScheme";
 const PALETTE: &str = "interface/palette";
+const ACCENT: &str = "interface/accent";
+const STYLE: &str = "interface/style";
+const WINDOW_BACKGROUND: &str = "interface/windowBackground";
 const CHAPTERS_WIDTH: &str = "interface/sidebarWidth";
 const SETTINGS_WIDTH: &str = "interface/settingsWidth";
 const AUTHOR_NAME: &str = "author/name";
@@ -83,6 +86,7 @@ pub fn smaller_zoom(zoom: f64) -> f64 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Switch {
     MenuBar,
+    Toolbar,
     StatusBar,
     SystemTitleBar,
     WhitePages,
@@ -126,8 +130,9 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::MenuBar,
+        Self::Toolbar,
         Self::StatusBar,
         Self::SystemTitleBar,
         Self::WhitePages,
@@ -163,6 +168,11 @@ impl Switch {
                 "interface/menuBarVisible",
                 true,
                 Some("view.menuBar.toggle"),
+            ),
+            Self::Toolbar => described(
+                "interface/toolbarVisible",
+                true,
+                Some("view.toolbar.toggle"),
             ),
             Self::StatusBar => described(
                 "interface/statusBarVisible",
@@ -273,6 +283,38 @@ impl LightOrDark {
     ];
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum InterfaceStyle {
+    #[default]
+    Standard,
+    Blocky,
+    Round,
+}
+
+impl InterfaceStyle {
+    const NAMES: [(Self, &'static str); 3] = [
+        (Self::Standard, "standard"),
+        (Self::Blocky, "blocky"),
+        (Self::Round, "round"),
+    ];
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum WindowBackground {
+    #[default]
+    Solid,
+    Tinted,
+    Translucent,
+}
+
+impl WindowBackground {
+    const NAMES: [(Self, &'static str); 3] = [
+        (Self::Solid, "solid"),
+        (Self::Tinted, "tinted"),
+        (Self::Translucent, "translucent"),
+    ];
+}
+
 impl ComputerSettings {
     pub fn is_on(&self, switch: Switch) -> bool {
         switch.is_on_with(self.get(switch.description().key).as_ref())
@@ -307,18 +349,50 @@ impl ComputerSettings {
         kept.as_ref().and_then(Value::as_str).map(str::to_owned)
     }
 
-    pub fn light_or_dark(&self) -> LightOrDark {
-        let kept = self.text(LIGHT_OR_DARK);
-        let mut names = LightOrDark::NAMES.into_iter();
+    fn named<T: Copy + Default>(&self, key: &str, names: &[(T, &str)]) -> T {
+        let kept = self.text(key);
+        let mut names = names.iter();
         names
             .find(|(_, name)| kept.as_deref() == Some(name))
-            .map_or_else(LightOrDark::default, |(choice, _)| choice)
+            .map_or_else(T::default, |(choice, _)| *choice)
+    }
+
+    fn set_named<T: PartialEq>(&self, key: &str, names: &[(T, &str)], choice: T) {
+        for (_, name) in names.iter().filter(|(one, _)| *one == choice) {
+            self.set(key, json!(name));
+        }
+    }
+
+    pub fn light_or_dark(&self) -> LightOrDark {
+        self.named(LIGHT_OR_DARK, &LightOrDark::NAMES)
     }
 
     pub fn set_light_or_dark(&self, choice: LightOrDark) {
-        for (_, name) in LightOrDark::NAMES.iter().filter(|(one, _)| *one == choice) {
-            self.set(LIGHT_OR_DARK, json!(name));
-        }
+        self.set_named(LIGHT_OR_DARK, &LightOrDark::NAMES, choice);
+    }
+
+    pub fn interface_style(&self) -> InterfaceStyle {
+        self.named(STYLE, &InterfaceStyle::NAMES)
+    }
+
+    pub fn set_interface_style(&self, style: InterfaceStyle) {
+        self.set_named(STYLE, &InterfaceStyle::NAMES, style);
+    }
+
+    pub fn window_background(&self) -> WindowBackground {
+        self.named(WINDOW_BACKGROUND, &WindowBackground::NAMES)
+    }
+
+    pub fn set_window_background(&self, background: WindowBackground) {
+        self.set_named(WINDOW_BACKGROUND, &WindowBackground::NAMES, background);
+    }
+
+    pub fn accent(&self) -> Option<String> {
+        self.text(ACCENT)
+    }
+
+    pub fn set_accent(&self, id: &str) {
+        self.set(ACCENT, id.into());
     }
 
     pub fn palette(&self) -> Option<String> {

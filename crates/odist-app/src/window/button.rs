@@ -1,4 +1,4 @@
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, Theme};
+use crate::theme::{FIELD_HEIGHT, FONT_SIZE, Theme};
 use gpui::{
     App, Div, ElementId, FocusHandle, InteractiveElement, ParentElement, Role, SharedString,
     Stateful, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px,
@@ -28,7 +28,7 @@ pub fn button(
         .flex_none()
         .items_center()
         .justify_center()
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .border_1()
         .border_color(theme.border)
         .bg(theme.control)
@@ -48,7 +48,7 @@ pub fn tick_mark(is_on: bool, cx: &App) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(4.0))
+        .rounded(theme.small_radius)
         .border_1()
         .border_color(if is_on { theme.accent } else { theme.muted })
         .when(is_on, |mark| {

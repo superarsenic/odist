@@ -128,7 +128,7 @@ impl ColorChooser {
                 StatefulInteractiveElement::aria_active_descendant,
             )
             .size(px(SWATCH))
-            .rounded(px(3.0))
+            .rounded(theme.small_radius)
             .map(|swatch| {
                 if is_selected {
                     swatch.border_2().border_color(theme.accent)
@@ -209,7 +209,7 @@ impl Render for ColorChooser {
             .flex()
             .flex_col()
             .gap(px(8.0))
-            .rounded(px(9.0))
+            .rounded(theme.popup_radius)
             .border_1()
             .border_color(theme.border)
             .bg(theme.popup)

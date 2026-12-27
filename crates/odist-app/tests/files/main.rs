@@ -2,6 +2,7 @@
 
 mod about;
 mod accessibility;
+mod appearance;
 mod boxes;
 mod carried_pictures;
 mod character_styles;

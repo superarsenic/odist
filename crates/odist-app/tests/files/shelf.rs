@@ -1,6 +1,6 @@
 use gpui::{
-    AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription, Task,
-    TestAppContext, VisualTestContext, Window, div, px, size,
+    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription,
+    Task, TestAppContext, VisualTestContext, Window, div, px, size,
 };
 use gpui_component::Root;
 use odist_app::files::{
@@ -8,8 +8,8 @@ use odist_app::files::{
     save_with_a_writer,
 };
 use odist_app::platform::{
-    BarChange, Chosen, ChosenFiles, FileDialogs, Folders, TitleBarKind, TitleBars, Trash,
-    use_dialogs, use_title_bars, use_trash,
+    Backdrops, BarChange, Chosen, ChosenFiles, FileDialogs, Folders, TitleBarKind, TitleBars,
+    Trash, use_backdrops, use_dialogs, use_title_bars, use_trash,
 };
 use odist_app::start::prepare;
 use odist_app::window::MainWindow;
@@ -19,7 +19,7 @@ use odist_store::{
     StoreError, Unsaved, entries_of,
 };
 use odist_text::{FontSources, Fonts};
-use odist_workspace::ProjectPath;
+use odist_workspace::{ProjectPath, WindowBackground};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -223,6 +223,15 @@ impl TitleBars for TestTitleBars {
     }
 }
 
+#[derive(Clone)]
+pub struct TestBackdrops(pub Rc<Cell<bool>>);
+
+impl Backdrops for TestBackdrops {
+    fn offers(&self, background: WindowBackground, _: &App) -> bool {
+        background != WindowBackground::Tinted || self.0.get()
+    }
+}
+
 struct Room {
     project: Entity<Project>,
     _changes: Subscription,
@@ -283,6 +292,7 @@ pub struct Shelf {
     answers: PlannedDialogs,
     pub trash: TestTrash,
     pub title_bars: TestTitleBars,
+    pub has_tint: Rc<Cell<bool>>,
     _events: Subscription,
     pub cx: VisualTestContext,
 }
@@ -320,6 +330,9 @@ impl Shelf {
         cx.update(|cx| use_trash(trash.clone(), cx));
         let title_bars = TestTitleBars::default();
         cx.update(|cx| use_title_bars(title_bars.clone(), cx));
+        let has_tint = Rc::new(Cell::new(true));
+        let backdrops = TestBackdrops(has_tint.clone());
+        cx.update(|cx| use_backdrops(backdrops, cx));
         let fault = Fault::default();
         let computer = Arc::new(faulty_computer(folder, is_shared, fault.clone()));
         let made = Rc::new(RefCell::new(None));
@@ -347,6 +360,7 @@ impl Shelf {
             answers,
             trash,
             title_bars,
+            has_tint,
             _events: subscription,
             cx,
         }

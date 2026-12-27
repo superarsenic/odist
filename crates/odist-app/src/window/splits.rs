@@ -2,7 +2,7 @@ use super::main_window::MainWindow;
 use super::toolbar::{described, icon};
 use crate::editor::{EditorView, Notice, ZoomStep};
 use crate::files::SplitCommand;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Context, CursorStyle, DispatchPhase, Entity, Focusable,
@@ -323,7 +323,7 @@ fn split_title(
         .aria_label("Close split")
         .flex_none()
         .p(px(5.0))
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .hover(|style| style.bg(theme.hover))
         .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
         .child(icon("windowClose", CLOSE_ICON, theme.muted))

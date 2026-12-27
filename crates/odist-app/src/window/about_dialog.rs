@@ -3,7 +3,7 @@ use super::dialogs::{Dismiss, field, frame, heading};
 use super::fields::section;
 use super::main_window::NAME;
 use crate::licences::{Licences, Part, licences};
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyBinding, ListAlignment, ListState, MouseButton, ParentElement, Render, Role,
@@ -131,7 +131,7 @@ impl AboutDialog {
             .flex()
             .flex_col()
             .justify_center()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .map(|row| {
                 if is_selected {
                     row.bg(theme.accent_soft)
@@ -196,7 +196,7 @@ impl AboutDialog {
             .min_w_0()
             .h(px(height))
             .p(px(10.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border)
             .bg(theme.background)

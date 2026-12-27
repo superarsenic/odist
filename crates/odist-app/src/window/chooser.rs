@@ -3,7 +3,7 @@ use super::fields::DISABLED_OPACITY;
 use super::toolbar::{described, icon};
 use crate::editor::Page;
 use crate::files::Project;
-use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EntityInputHandler, EventEmitter, FocusHandle,
     Focusable, FontWeight, InteractiveElement, IntoElement, KeyBinding, ParentElement, Render,
@@ -403,7 +403,7 @@ impl Chooser {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .child(icon("match", UPDATE_ICON, theme.muted));
         let button = if *can_match_text {
             button
@@ -471,7 +471,7 @@ impl Chooser {
             .justify_between()
             .gap(px(8.0))
             .when(is_size, Styled::justify_center)
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .when(is_selected, |row| row.bg(theme.accent_soft))
             .when(!is_selected, |row| row.hover(|style| style.bg(theme.hover)))
             .when(self.offered.is_current(line) && !is_selected, |row| {
@@ -543,7 +543,7 @@ impl Chooser {
             .flex()
             .items_center()
             .gap(px(8.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .when(is_selected, |button| button.bg(theme.accent_soft))
             .when(!is_selected, |button| {
                 button.hover(|style| style.bg(theme.hover))
@@ -710,7 +710,7 @@ impl Render for Chooser {
             .flex()
             .flex_col()
             .gap(px(PADDING))
-            .rounded(px(9.0))
+            .rounded(theme.popup_radius)
             .border_1()
             .border_color(theme.border)
             .bg(theme.popup)

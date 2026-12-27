@@ -42,7 +42,7 @@ icu_properties = "2.4.0"
 icu_collator = "2.4.0"
 icu_locale_core = "2.4.0"
 sys-locale = "0.3.2"
-sysinfo = { version = "=0.31.4", default-features = false, features = ["disk"] }
+sysinfo = { version = "=0.31.4", default-features = false, features = ["disk", "system"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 fancy-regex = "0.22.0"
 html5ever = "0.40.1"

@@ -1,6 +1,6 @@
 use super::main_window::MainWindow;
 use crate::keys::{CommandHost, Keys};
-use crate::theme::{RADIUS, Theme};
+use crate::theme::Theme;
 use gpui::{
     AnyElement, App, Context, DismissEvent, Entity, Focusable, InteractiveElement, IntoElement,
     KeyDownEvent, MouseButton, ParentElement, Pixels, Point, Role, StatefulInteractiveElement,
@@ -280,7 +280,7 @@ impl MainWindow {
             .px(px(8.0))
             .flex()
             .items_center()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .hover(|style| style.bg(theme.hover))
             .child(title)
             .on_mouse_down(

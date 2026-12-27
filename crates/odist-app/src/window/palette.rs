@@ -1,6 +1,6 @@
 use super::dialogs::{error_text, field};
 use super::palette_entries::{Choice, Entry, Offered};
-use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     HighlightStyle, InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role,
@@ -146,7 +146,7 @@ impl Palette {
             div()
                 .flex_none()
                 .px(px(6.0))
-                .rounded(px(4.0))
+                .rounded(theme.small_radius)
                 .border_1()
                 .border_color(theme.border)
                 .bg(theme.background)
@@ -183,7 +183,7 @@ impl Palette {
             .flex()
             .items_center()
             .gap(px(10.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .map(|row| {
                 if is_selected {
                     row.bg(theme.accent_soft)
@@ -278,7 +278,7 @@ impl Render for Palette {
             .flex()
             .flex_col()
             .gap(px(4.0))
-            .rounded(px(9.0))
+            .rounded(theme.popup_radius)
             .border_1()
             .border_color(theme.border)
             .bg(theme.popup)

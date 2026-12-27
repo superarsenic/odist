@@ -4,7 +4,10 @@ use super::size_picker::SizeFor;
 use crate::files::SplitCommand;
 use odist_commands::{Contents, SettingsTab};
 use odist_core::edit::Side;
-use odist_workspace::{Direction, ExportScope, Resize, SidePanel, SplitDirection, Switch};
+use odist_workspace::{
+    Direction, ExportScope, InterfaceStyle, Resize, SidePanel, SplitDirection, Switch,
+    WindowBackground,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TablePlace {
@@ -56,6 +59,9 @@ pub enum WindowCommand {
     SwitchTheme,
     ThemeOfSystem,
     ChoosePalette(&'static str),
+    ChooseAccent(&'static str),
+    ChooseStyle(InterfaceStyle),
+    ChooseBackground(WindowBackground),
     Turn(Switch),
     Search(SearchCommand),
     OpenMenus,
@@ -91,7 +97,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 141] = [
+const COMMANDS: [(&str, WindowCommand); 157] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -240,6 +246,40 @@ const COMMANDS: [(&str, WindowCommand); 141] = [
     ("view.outline.focus", WindowCommand::GoToOutline),
     ("view.theme.toggle", WindowCommand::SwitchTheme),
     ("view.theme.system", WindowCommand::ThemeOfSystem),
+    ("view.accent.scheme", WindowCommand::ChooseAccent("scheme")),
+    ("view.accent.blue", WindowCommand::ChooseAccent("blue")),
+    ("view.accent.teal", WindowCommand::ChooseAccent("teal")),
+    ("view.accent.green", WindowCommand::ChooseAccent("green")),
+    ("view.accent.yellow", WindowCommand::ChooseAccent("yellow")),
+    ("view.accent.orange", WindowCommand::ChooseAccent("orange")),
+    ("view.accent.red", WindowCommand::ChooseAccent("red")),
+    ("view.accent.pink", WindowCommand::ChooseAccent("pink")),
+    ("view.accent.purple", WindowCommand::ChooseAccent("purple")),
+    (
+        "view.interfaceStyle.standard",
+        WindowCommand::ChooseStyle(InterfaceStyle::Standard),
+    ),
+    (
+        "view.interfaceStyle.blocky",
+        WindowCommand::ChooseStyle(InterfaceStyle::Blocky),
+    ),
+    (
+        "view.interfaceStyle.round",
+        WindowCommand::ChooseStyle(InterfaceStyle::Round),
+    ),
+    (
+        "view.background.solid",
+        WindowCommand::ChooseBackground(WindowBackground::Solid),
+    ),
+    (
+        "view.background.tinted",
+        WindowCommand::ChooseBackground(WindowBackground::Tinted),
+    ),
+    (
+        "view.background.translucent",
+        WindowCommand::ChooseBackground(WindowBackground::Translucent),
+    ),
+    ("view.toolbar.toggle", WindowCommand::Turn(Switch::Toolbar)),
     ("view.palette.odist", WindowCommand::ChoosePalette("odist")),
     ("view.palette.nord", WindowCommand::ChoosePalette("nord")),
     (
@@ -458,7 +498,7 @@ impl WindowCommand {
 mod tests {
     use super::*;
     use crate::editor::EditorCommand;
-    use crate::theme::PALETTES;
+    use crate::theme::{ACCENTS, PALETTES};
     use odist_commands::{Command, LocalCommand, Place};
 
     #[test]
@@ -472,6 +512,10 @@ mod tests {
         for palette in &PALETTES {
             let command = WindowCommand::called(&format!("view.palette.{}", palette.id));
             assert_eq!(command, Some(WindowCommand::ChoosePalette(palette.id)));
+        }
+        for accent in &ACCENTS {
+            let command = WindowCommand::called(&format!("view.accent.{}", accent.id));
+            assert_eq!(command, Some(WindowCommand::ChooseAccent(accent.id)));
         }
         for command in LocalCommand::in_place(Place::Window) {
             assert!(WindowCommand::called(command.id).is_some());

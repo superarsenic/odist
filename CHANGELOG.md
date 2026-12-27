@@ -4,8 +4,21 @@ What is new for people who use Odist, newest version first.
 
 ## Next
 
+**New**
+- Preferences, Appearance: the interface style is Standard, Blocky with square corners and stronger lines, or Round.
+- The accent colour comes from the colour scheme or is one of eight others: blue, teal, green, yellow, orange, red, pink and purple.
+- The window background is Solid, Tinted by the wallpaper (Windows 11 22H2 or newer) or Translucent (Windows, Mac and Linux with Wayland). Bars and panels change, pages and menus stay solid.
+- The toolbar can be hidden, under View or in Preferences.
+- All of these are also commands of their own in the command palette.
+
 **Changed**
+- Preferences show a small picture of each colour scheme.
+- Bars, pages and the space around them are easier to tell apart in the dark themes.
 - The pictures in the sample project are colour gradients that Odist draws itself, instead of a lighthouse. The table there and the preview in the styles window have other words, too.
+
+**Fixed**
+- The lists of fonts, sizes, styles and colours open by command in distraction-free mode, where nothing appeared before.
+- Fields with numbers are as high as lists, and the tabs of the styles window have room around their words.
 
 ## 0.5.0
 

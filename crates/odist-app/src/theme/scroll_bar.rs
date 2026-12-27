@@ -24,6 +24,10 @@ pub struct ThumbLook {
 }
 
 impl Theme {
+    pub fn thumb_radius(&self) -> Pixels {
+        self.radius.min(THICK)
+    }
+
     pub fn scroll_thumb(&self, state: ThumbState) -> ThumbLook {
         let (thickness, strength) = match state {
             ThumbState::AtRest => (THIN, 0.45),
@@ -48,7 +52,7 @@ impl Theme {
                     .bg(at_rest.color)
                     .width(at_rest.thickness)
                     .inset(px(EDGE))
-                    .radius(THICK)
+                    .radius(self.thumb_radius())
                     .min_length(px(SHORTEST_THUMB))
             })
             .thumb_hover(|thumb| {

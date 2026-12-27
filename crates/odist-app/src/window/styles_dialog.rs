@@ -12,7 +12,7 @@ use super::style_form::{StyleForm, StylePlace};
 use super::style_key::{StyleKey, StyleTab};
 use crate::editor::{EditorView, Sample, StylePreview, StyledWords};
 use crate::files::Project;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
@@ -538,7 +538,7 @@ impl StylesDialog {
                 .items_center()
                 .justify_between()
                 .gap(px(6.0))
-                .rounded(RADIUS)
+                .rounded(theme.radius)
                 .border_1()
                 .border_color(if is_current && is_focused {
                     theme.accent
@@ -580,7 +580,8 @@ impl StylesDialog {
                 .role(Role::Tab)
                 .aria_label(tab.title())
                 .aria_selected(is_shown)
-                .flex_1()
+                .flex_auto()
+                .px(px(8.0))
                 .child(tab.title())
                 .on_click(cx.listener(move |dialog, _, window, cx| {
                     dialog.show_tab(tab, window, cx);
@@ -611,6 +612,7 @@ impl StylesDialog {
             .overflow_y_scroll()
             .flex()
             .flex_col()
+            .gap(px(2.0))
             .children(self.rows(window, cx));
         let project = self.project.read(cx);
         let removed = self.current.tab().removed(project.styles()).into_iter();
@@ -727,7 +729,7 @@ impl StylesDialog {
         let preview = div()
             .flex_none()
             .h(px((height * PREVIEW_SHARE).clamp(least, most)))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border)
             .overflow_hidden()

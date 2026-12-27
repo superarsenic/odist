@@ -3,7 +3,7 @@ use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::DISABLED_OPACITY;
 use crate::editor::{EditorView, PagePreview};
 use crate::files::Chapter;
-use crate::theme::{RADIUS, Theme};
+use crate::theme::Theme;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
@@ -375,7 +375,7 @@ impl RevisionsDialog {
             .flex()
             .items_center()
             .gap(px(9.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(if is_chosen && self.list.is_focused(window) {
                 theme.accent
@@ -462,7 +462,7 @@ impl RevisionsDialog {
             .items_center()
             .gap(px(8.0))
             .px(px(4.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border.opacity(0.0))
             .focus(|style| style.border_color(theme.accent))
@@ -487,7 +487,7 @@ impl RevisionsDialog {
         let preview = div()
             .flex_1()
             .min_h_0()
-            .rounded(RADIUS)
+            .rounded(Theme::of(cx).radius)
             .border_1()
             .border_color(Theme::of(cx).border)
             .overflow_hidden()

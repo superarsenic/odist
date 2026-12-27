@@ -5,7 +5,7 @@ use super::word_count::CountText;
 use crate::editor::{CaretPage, Zoom};
 use crate::files::{Chapter, SaveState};
 use crate::keys::Keys;
-use crate::theme::{RADIUS, SAVED, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SAVED, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
@@ -58,7 +58,7 @@ pub fn status_bar(
         .gap(px(12.0))
         .border_t_1()
         .border_color(theme.border)
-        .bg(theme.surface)
+        .bg(theme.bar)
         .text_size(SMALL_FONT_SIZE)
         .text_color(theme.muted)
         .child(
@@ -126,7 +126,7 @@ fn vim_part(vim: VimStatus, cx: &App) -> Vec<AnyElement> {
     let mode = div()
         .flex_none()
         .px(px(7.0))
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .bg(paper)
         .text_color(ink)
         .font_weight(FontWeight::SEMIBOLD)
@@ -259,7 +259,7 @@ fn control(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .child(content)
         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default());
     if !is_enabled {

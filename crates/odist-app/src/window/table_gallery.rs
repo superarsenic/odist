@@ -5,7 +5,7 @@ use super::table_sample::{TableSample, samples_of};
 use super::toolbar::{icon, title_of};
 use crate::editor::{EditorView, Page, TableValue, palette};
 use crate::files::Project;
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, RADIUS, Theme};
+use crate::theme::{FIELD_HEIGHT, FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, Role, SharedString, Stateful,
@@ -335,7 +335,7 @@ impl TableGallery {
                     preview.border_1().p(px(2.0))
                 }
             })
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_color(edge)
             .hover(|style| style.bg(theme.hover))
             .focus(|style| style.border_color(theme.text))
@@ -423,7 +423,7 @@ fn tool(name: &'static str, title: &'static str, style: &str, cx: &App) -> State
         .items_center()
         .justify_center()
         .size(FIELD_HEIGHT)
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .border_1()
         .border_color(theme.border.opacity(0.0))
         .hover(|style| style.bg(theme.hover))

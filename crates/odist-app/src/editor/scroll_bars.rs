@@ -182,7 +182,7 @@ impl EditorView {
         let drawn = div()
             .debug_selector(move || thumb_name.into())
             .absolute()
-            .rounded_full()
+            .rounded(theme.thumb_radius())
             .bg(look.color)
             .map(|drawn| match way {
                 Way::Down => drawn.right_0().h_full().w(look.thickness),

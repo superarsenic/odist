@@ -4,7 +4,7 @@ use super::menu_bar::MenuPlace;
 use super::palette_entries::Choice;
 use super::toolbar::{described, frame, icon, title_of};
 use crate::files::{SaveState, title};
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, ClickEvent, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement,
     KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Role,
@@ -391,7 +391,7 @@ impl MainWindow {
             .flex()
             .items_center()
             .justify_center()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .when(!is_current, |button| {
                 button
                     .invisible()
@@ -897,7 +897,7 @@ impl MainWindow {
             .flex_col()
             .border_r_1()
             .border_color(theme.border)
-            .bg(theme.surface)
+            .bg(theme.bar)
             .children(parts);
         Some(panel.into_any_element())
     }

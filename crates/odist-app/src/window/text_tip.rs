@@ -1,6 +1,6 @@
 use super::main_window::MainWindow;
 use crate::editor::{Pointed, Target};
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     Anchor, App, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Role,
     SharedString, StatefulInteractiveElement, Styled, Task, anchored, deferred, div, point, px,
@@ -76,7 +76,7 @@ impl MainWindow {
             .max_w(px(WIDEST))
             .px(px(8.0))
             .py(px(4.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border)
             .bg(theme.popup)

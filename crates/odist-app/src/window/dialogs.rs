@@ -1,6 +1,6 @@
 use super::button::button;
 use crate::files::{Problem, Remedy, name_of};
-use crate::theme::{FONT_SIZE, RADIUS, Theme};
+use crate::theme::{FIELD_HEIGHT, FONT_SIZE, Theme};
 use gpui::{
     App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role, SharedString,
@@ -183,13 +183,13 @@ pub fn field(state: &Entity<InputState>, input: Input, window: &Window, cx: &App
         theme.border
     };
     div()
-        .h(px(32.0))
+        .h(FIELD_HEIGHT)
         .flex_1()
         .min_w(px(160.0))
         .px(px(4.0))
         .flex()
         .items_center()
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .border_1()
         .border_color(edge)
         .bg(theme.control)
@@ -232,7 +232,7 @@ pub fn styled_frame(width: f32, cx: &App) -> Stateful<Div> {
         .key_context(CONTEXT)
         .w(px(width))
         .max_w_full()
-        .rounded(px(9.0))
+        .rounded(theme.popup_radius)
         .border_1()
         .border_color(theme.border)
         .bg(theme.popup)

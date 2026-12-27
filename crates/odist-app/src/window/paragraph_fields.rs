@@ -1,6 +1,6 @@
 use super::fields::NumberKind;
 use super::toolbar::icon;
-use crate::theme::{FIELD_HEIGHT, RADIUS, Theme};
+use crate::theme::{FIELD_HEIGHT, Theme};
 use gpui::{
     AnyElement, App, Div, FocusHandle, FontWeight, Hsla, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
@@ -297,7 +297,7 @@ pub fn switch_button(id: String, hint: String, is_on: bool, cx: &App) -> Statefu
         .flex_none()
         .items_center()
         .justify_center()
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .border_1()
         .border_color(theme.border.opacity(0.0))
         .focus(|style| style.border_color(theme.accent))
@@ -334,7 +334,7 @@ pub fn color_field(
         .flex()
         .items_center()
         .gap(px(8.0))
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .border_1()
         .border_color(theme.border)
         .bg(theme.control)
@@ -342,7 +342,7 @@ pub fn color_field(
         .child(
             div()
                 .size(px(CHIP))
-                .rounded(px(3.0))
+                .rounded(theme.small_radius)
                 .border_1()
                 .border_color(theme.muted)
                 .when_some(shown, Styled::bg),
@@ -378,7 +378,7 @@ pub fn font_field(
         .flex()
         .items_center()
         .gap(px(4.0))
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .border_1()
         .border_color(theme.border)
         .bg(theme.control)

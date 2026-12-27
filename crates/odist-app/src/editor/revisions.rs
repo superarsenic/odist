@@ -2,7 +2,7 @@ use super::aids::Aids;
 use super::notice::Notice;
 use super::page::Page;
 use super::view::EditorView;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, Bounds, Context, Focusable, InteractiveElement, IntoElement, MouseButton,
     ParentElement, Pixels, Role, StatefulInteractiveElement, Styled, Window, div, point,
@@ -274,7 +274,7 @@ impl EditorView {
             .justify_center()
             .occlude()
             .cursor_pointer()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(theme.border)
             .bg(theme.surface)
@@ -391,7 +391,7 @@ fn mark(
         .flex_col()
         .occlude()
         .cursor_pointer()
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .text_color(theme.text)
         .when(is_highlighted, |mark| mark.bg(theme.accent_soft))
         .on_hover(cx.listener(move |view, is_over: &bool, _, cx| {

@@ -40,8 +40,10 @@ use crate::editor::{
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
-use crate::platform::{BarChange, TitleBarKind, title_bars};
-use crate::theme::{FONT_SIZE, Palette as ColorScheme, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::platform::{BarChange, TitleBarKind, backdrop_of, backdrops, title_bars};
+use crate::theme::{
+    ACCENT_OF_SCHEME, Accent, FONT_SIZE, Palette as ColorScheme, SMALL_FONT_SIZE, Theme,
+};
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
@@ -56,8 +58,8 @@ use odist_core::edit::ChapterDetails;
 use odist_core::style::ParagraphChanges;
 use odist_core::{NotePlace, PageSetup, Position, StyleRef};
 use odist_workspace::{
-    ExportPlan, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch, larger_zoom,
-    smaller_zoom,
+    ComputerSettings, ExportPlan, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch,
+    WindowBackground, larger_zoom, smaller_zoom,
 };
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -149,6 +151,7 @@ pub struct MainWindow {
     pub(super) has_looked_for_updates: bool,
     pub(super) updating: Option<Updating>,
     pub(super) review_offer: ReviewOffer,
+    worn_background: WindowBackground,
     _watching_keys: Task<()>,
     keyboard: Option<Entity<Keyboard<Self>>>,
     _changes: [Subscription; 9],
@@ -247,6 +250,7 @@ impl MainWindow {
             problems: VecDeque::new(),
             watched: None,
             renaming: None,
+            worn_background: WindowBackground::Solid,
             empty_buttons: [cx.focus_handle(), cx.focus_handle()],
             is_finished: false,
             restart: None,
@@ -611,9 +615,7 @@ impl MainWindow {
                 main.run_in_window(WindowCommand::Turn(*switch), window, cx);
             }
             PreferencesEvent::LightOrDark(choice) => main.choose_theme(*choice, cx),
-            PreferencesEvent::Palette(id) => {
-                main.run_in_window(WindowCommand::ChoosePalette(id), window, cx);
-            }
+            PreferencesEvent::Run(command) => main.run_in_window(*command, window, cx),
             PreferencesEvent::SwitchQuiet => {
                 main.close_dialog(window, cx);
                 main.switch_quiet(window, cx);
@@ -1137,6 +1139,24 @@ impl MainWindow {
                 }
                 self.wear_settings(cx);
             }
+            WindowCommand::ChooseAccent(id) => {
+                if let Some(settings) = self.project.read(cx).settings() {
+                    settings.set_accent(id);
+                }
+                self.wear_settings(cx);
+            }
+            WindowCommand::ChooseStyle(style) => {
+                if let Some(settings) = self.project.read(cx).settings() {
+                    settings.set_interface_style(style);
+                }
+                self.wear_settings(cx);
+            }
+            WindowCommand::ChooseBackground(background) => {
+                if let Some(settings) = self.project.read(cx).settings() {
+                    settings.set_window_background(background);
+                }
+                self.wear_settings(cx);
+            }
             WindowCommand::OpenMenus => self.open_menu(MenuPlace::Bar(0), window, cx),
             WindowCommand::Choose(contents) => self.open_tool(contents, window, cx),
             WindowCommand::SwitchMoreTools => {
@@ -1213,9 +1233,16 @@ impl MainWindow {
                 project.can_change_look() && !self.is_start_shown(cx)
             }
             (WindowCommand::Chapter(number), _) => number < chapters,
-            (WindowCommand::Turn(Switch::MenuBar | Switch::StatusBar), _) => !self.is_quiet(),
+            (WindowCommand::Turn(Switch::MenuBar | Switch::Toolbar | Switch::StatusBar), _) => {
+                !self.is_quiet()
+            }
+            (WindowCommand::ChooseBackground(background), _) => {
+                backdrops(cx).offers(background, cx)
+            }
             (WindowCommand::OpenMenus, _) => !self.is_quiet() && self.is_shown(Switch::MenuBar, cx),
-            (WindowCommand::SwitchMoreTools, _) => self.tools.has_hidden_tools(),
+            (WindowCommand::SwitchMoreTools, _) => {
+                self.is_toolbar_shown(cx) && self.tools.has_hidden_tools()
+            }
             (
                 WindowCommand::AskForSize(_)
                 | WindowCommand::ShowTable(_)
@@ -1408,6 +1435,44 @@ impl MainWindow {
         }
     }
 
+    fn between_panels(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let theme = Theme::of(cx);
+        let content = self.content(window, cx);
+        if !theme.is_see_through() {
+            return content;
+        }
+        let (left, right) = if self.is_start_shown(cx) {
+            (0.0, 0.0)
+        } else {
+            (
+                self.panel_width(SidePanel::Chapters, window, cx),
+                self.panel_width(SidePanel::Settings, window, cx),
+            )
+        };
+        div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .left(px(left))
+            .right(px(right))
+            .overflow_hidden()
+            .bg(theme.background)
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left(px(-left))
+                    .right(px(-right))
+                    .child(content),
+            )
+            .into_any_element()
+    }
+
+    fn is_toolbar_shown(&self, cx: &App) -> bool {
+        !self.is_quiet() && self.is_shown(Switch::Toolbar, cx)
+    }
+
     pub(super) fn is_shown(&self, switch: Switch, cx: &App) -> bool {
         let settings = self.project.read(cx).settings();
         settings.is_none_or(|settings| settings.is_on(switch))
@@ -1425,6 +1490,15 @@ impl MainWindow {
             Some(WindowCommand::ChoosePalette(id)) => {
                 ColorScheme::chosen(project.settings()).id == id
             }
+            Some(WindowCommand::ChooseAccent(id)) => {
+                let chosen = Accent::chosen(project.settings());
+                chosen.map_or(ACCENT_OF_SCHEME, |accent| accent.id) == id
+            }
+            Some(WindowCommand::ChooseStyle(style)) => {
+                let chosen = project.settings().map(ComputerSettings::interface_style);
+                chosen.unwrap_or_default() == style
+            }
+            Some(WindowCommand::ChooseBackground(background)) => Theme::of(cx).window == background,
             Some(WindowCommand::ShowBoxStyles) => self
                 .view(cx)
                 .is_some_and(|view| view.read(cx).page().meets(Condition::InBox)),
@@ -1597,12 +1671,13 @@ impl CommandHost for MainWindow {
 
 impl Render for MainWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let tools = if self.is_quiet() {
-            None
-        } else {
-            self.toolbar(window, cx)
-        };
         let theme = Theme::of(cx);
+        if self.worn_background != theme.window {
+            self.worn_background = theme.window;
+            window.set_background_appearance(backdrop_of(theme.window));
+        }
+        let is_toolbar_shown = self.is_toolbar_shown(cx);
+        let tools = is_toolbar_shown.then(|| self.toolbar(window, cx)).flatten();
         let keys = cx.global::<Keys>().shown_for(SHOW_COMMANDS);
         let has_room_for_keys = window.viewport_size().width >= px(ROOM_FOR_KEYS_IN_THE_BAR);
         let commands_text = if has_room_for_keys {
@@ -1620,7 +1695,7 @@ impl Render for MainWindow {
             .flex_none()
             .mr(px(8.0))
             .px(px(8.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .text_size(SMALL_FONT_SIZE)
             .text_color(theme.muted)
             .hover(|style| style.bg(theme.hover))
@@ -1638,6 +1713,7 @@ impl Render for MainWindow {
             div().flex_1().into_any_element()
         };
         let bar = TitleBar::new()
+            .bg(theme.bar)
             .window_controls(has_own_bar)
             .on_close_window(cx.listener(|main, _, window, cx| {
                 main.may_close(window, cx);
@@ -1682,7 +1758,12 @@ impl Render for MainWindow {
             .relative()
             .flex_1()
             .min_h_0()
-            .child(self.content(window, cx))
+            .child(self.between_panels(window, cx))
+            .children(
+                (!is_toolbar_shown)
+                    .then(|| self.loose_tool(side_width))
+                    .flatten(),
+            )
             .child(messages)
             .children(self.sidebar(side_width, cx))
             .children(self.settings_panel(window, cx))
@@ -1697,7 +1778,7 @@ impl Render for MainWindow {
             .size_full()
             .flex()
             .flex_col()
-            .bg(theme.background)
+            .bg(theme.behind_bars())
             .text_size(FONT_SIZE)
             .text_color(theme.text)
             .children(is_bar_shown.then_some(bar))

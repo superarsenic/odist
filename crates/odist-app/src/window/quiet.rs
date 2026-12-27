@@ -2,7 +2,7 @@ use super::main_window::MainWindow;
 use super::status::state_text;
 use crate::files::SaveState;
 use crate::keys::Keys;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, Context, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
     StatefulInteractiveElement, Styled, Task, Window, div, px,
@@ -141,7 +141,7 @@ impl MainWindow {
             .flex_none()
             .px(px(10.0))
             .py(px(5.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(if has_failed {
                 theme.failed

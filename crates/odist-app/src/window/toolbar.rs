@@ -6,7 +6,7 @@ use crate::borders::{BorderAction, COLOR_COMMANDS};
 use crate::editor::{EditorCommand, EditorView, Formatting, FormattingPlace, Shared, palette};
 use crate::files::Project;
 use crate::keys::{CommandHost, Keys};
-use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FocusHandle, Focusable, FontWeight, Hsla,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Role, SharedString, Stateful,
@@ -389,7 +389,7 @@ pub fn frame(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(RADIUS)
+        .rounded(theme.radius)
         .when(is_marked, |tool| {
             tool.bg(theme.accent_soft).text_color(theme.accent)
         })
@@ -530,7 +530,7 @@ impl MainWindow {
             .role(Role::Toolbar)
             .aria_label("Tools")
             .flex_none()
-            .bg(theme.surface)
+            .bg(theme.bar)
             .border_b_1()
             .border_color(theme.border)
             .children(rows)
@@ -716,6 +716,16 @@ impl MainWindow {
             Popup::Chooser(chooser) => below(top, chooser.clone()),
             Popup::Colors(colors) => below(top, colors.clone()),
         })
+    }
+
+    pub(super) fn loose_tool(&self, from_left: f32) -> Option<AnyElement> {
+        let popup = self.popup_of(self.tools.open.as_ref()?.contents)?;
+        let place = div()
+            .absolute()
+            .top_0()
+            .left(px(from_left + BELOW_A_TOOL))
+            .child(popup);
+        Some(place.into_any_element())
     }
 
     fn hint_while_closed(&self, contents: Contents, hint: String) -> Option<String> {

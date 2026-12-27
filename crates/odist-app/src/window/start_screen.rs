@@ -1,7 +1,7 @@
 use super::button::{button, tick_mark};
 use super::dialogs::{error_text, field};
 use crate::files::title;
-use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
 use gpui::{
     App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role, SharedString,
@@ -164,7 +164,7 @@ impl StartScreen {
             .flex()
             .flex_col()
             .justify_center()
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(transparent_black())
             .hover(|style| style.bg(theme.hover))
@@ -231,7 +231,7 @@ impl StartScreen {
             .flex()
             .items_center()
             .gap(px(8.0))
-            .rounded(RADIUS)
+            .rounded(theme.radius)
             .border_1()
             .border_color(transparent_black())
             .hover(|style| style.bg(theme.hover))
