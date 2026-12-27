@@ -213,8 +213,7 @@ fn a_box_without_a_label_is_given_one_by_command(cx: &mut TestAppContext) {
 }
 
 const OPEN_STYLES: &str = "Edit box styles…";
-const SAMPLE: &str =
-    "The storm had passed by morning, and the lighthouse stood quiet above the bay.";
+const SAMPLE: &str = "The storm had passed by morning, and the harbour lay quiet below the hill.";
 
 impl Shelf {
     fn box_styles(&mut self) -> BoxStyles {

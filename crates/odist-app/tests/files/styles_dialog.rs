@@ -148,7 +148,7 @@ fn the_dialog_works_by_keyboard_and_keeps_the_focus(cx: &mut TestAppContext) {
     let form = shelf.area("styles-form").unwrap();
     assert!(shelf.area("styles-field-Alignment").unwrap().bottom() > form.bottom());
     shelf.strike("down down");
-    assert!(shelf.has("preview-Noto Serif: The Lighthouse at the End of the Road"));
+    assert!(shelf.has("preview-Noto Serif: The House at the End of the Road"));
     let mut was_alignment_shown = false;
     for _ in 0..80 {
         shelf.strike("tab");

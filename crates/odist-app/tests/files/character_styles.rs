@@ -10,7 +10,7 @@ use odist_core::{CharacterStyleRef, ColorChoice, Look, NamedColor};
 const CHOOSE: &str = "ctrl-alt-k";
 const OPEN_STYLES: &str = "ctrl-alt-s";
 const TEXT: &str = "She whispered Moonfire and left.";
-const SAMPLE: &str = "The storm had passed by morning, and the lighthouse stood quiet above the bay. She counted the waves, then the ships, and at last the days since anyone had written.";
+const SAMPLE: &str = "The storm had passed by morning, and the harbour lay quiet below the hill. She counted the waves, then the ships, and at last the days since anyone had written.";
 
 impl Shelf {
     pub fn styled_runs(&mut self) -> Vec<(u32, Option<CharacterStyleRef>)> {

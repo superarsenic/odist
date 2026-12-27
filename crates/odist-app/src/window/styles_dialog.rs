@@ -44,12 +44,12 @@ const NAME_OF_NEW_BOX_STYLES: &str = "New box style";
 const SWATCH_OF_A_BOX: f32 = 14.0;
 const EDGE_OF_A_BOX: f32 = 3.0;
 const SAMPLE_IN_A_BOX: &str =
-    "The storm had passed by morning, and the lighthouse stood quiet above the bay.";
-const WORDS_IN_THE_SAMPLE: &str = "the lighthouse stood quiet";
+    "The storm had passed by morning, and the harbour lay quiet below the hill.";
+const WORDS_IN_THE_SAMPLE: &str = "the harbour lay quiet";
 const NO_BASE: &str = "None";
 const LARGE_TEXT: f64 = 1.05;
-const SAMPLE_OF_LARGE_TEXT: &str = "The Lighthouse at the End of the Road";
-const SAMPLE: &str = "The storm had passed by morning, and the lighthouse stood quiet above the bay. She counted the waves, then the ships, and at last the days since anyone had written.";
+const SAMPLE_OF_LARGE_TEXT: &str = "The House at the End of the Road";
+const SAMPLE: &str = "The storm had passed by morning, and the harbour lay quiet below the hill. She counted the waves, then the ships, and at last the days since anyone had written.";
 
 pub struct StylesClosed;
 

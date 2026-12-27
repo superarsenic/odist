@@ -5,7 +5,7 @@ What is new for people who use Odist, newest version first.
 ## Next
 
 **Changed**
-- The pictures in the sample project are colour gradients that Odist draws itself, instead of a lighthouse.
+- The pictures in the sample project are colour gradients that Odist draws itself, instead of a lighthouse. The table there and the preview in the styles window have other words, too.
 
 ## 0.5.0
 
