@@ -22,12 +22,12 @@
     {
       "id": "465f0688-7dbc-5c9e-8719-d650d8d4c4e7",
       "kind": "paragraph",
-      "text": "Export chapter… and Export project… open a window with a preview, where you choose the chapters and the format.",
+      "text": "Export chapter… and Export project… open a window with a preview. In this window, select the chapters and the format.",
       "runs": [
         {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 5},
         {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 76}
+        {"length": 82}
       ]
     },
     {
@@ -88,7 +88,7 @@
       "id": "7d2c5ff6-8b4e-5b38-ab61-f2733d56c4cc",
       "kind": "paragraph",
       "parent": "fcd61662-9f99-5407-9a19-889955f2197b",
-      "text": "The pages as shown, with links and an outline of the headings"
+      "text": "The pages as you see them, with links and an outline of the headings"
     },
     {
       "id": "863fb700-4dd9-5244-976f-f7ddcec87319",
@@ -142,7 +142,7 @@
       "id": "ebf8d70f-ebc7-5610-b440-8d89313ed750",
       "kind": "paragraph",
       "parent": "84f3fc60-3d46-5abb-adf3-05b44b145358",
-      "text": "The text without formatting"
+      "text": "The text without a format"
     },
     {
       "id": "491380d0-8f8b-5703-adbb-f8dcd914642e",
@@ -169,12 +169,12 @@
       "id": "7e799964-db95-5b24-b918-a7f8ee711e0f",
       "kind": "paragraph",
       "parent": "bb9040b6-49dd-5f1d-b923-5cd6daf60c0f",
-      "text": "Everything in the chapter; can be imported again"
+      "text": "All data in the chapter. Odist can import it again."
     },
     {
       "id": "1d7f7089-2ba7-5132-94d7-19d898f25e59",
       "kind": "paragraph",
-      "text": "PDF export joins several chapters into one file. The other formats write one file for each chapter, in a new folder."
+      "text": "A PDF contains all selected chapters in one file. The other formats make one file for each chapter in a new folder."
     },
     {
       "id": "c5feab99-70e9-4c8e-b9e9-6e5d672076a9",
@@ -185,18 +185,19 @@
     {
       "id": "77dac3e9-2127-452e-91b5-e986e9bec227",
       "kind": "paragraph",
-      "text": "Chapter details… Ctrl+Alt+I contains the title and the author of a chapter, and fields of your own. This chapter has a field called Status. A PDF includes the authors of its chapters.",
+      "text": "Push Ctrl+Alt+I or use Chapter details… to change the title and the author of a chapter. You can also add new fields. For example, this chapter has a field with the name Status. A PDF contains the authors of its chapters.",
       "runs": [
-        {"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 1},
+        {"length": 5},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 156}
+        {"length": 8},
+        {"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 182}
       ]
     },
     {
       "id": "80a60204-eab1-4062-9d52-0487b36a1c91",
       "kind": "paragraph",
-      "text": "The name entered in Preferences, on the page Author, is used for every new chapter."
+      "text": "Type your name in Preferences, on the page Author. Odist then adds it to each new chapter."
     },
     {
       "id": "97ee7791-9a2f-542c-9a4e-86fa956ecc46",
@@ -207,10 +208,10 @@
     {
       "id": "d9cd544c-35f6-5612-a794-fef38567d12a",
       "kind": "paragraph",
-      "text": "Import chapters… reads Markdown and JSON files and makes a new chapter from each.",
+      "text": "Import chapters… reads Markdown files and JSON files. It makes a new chapter from each file.",
       "runs": [
         {"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 65}
+        {"length": 76}
       ]
     },
     {
@@ -222,7 +223,7 @@
       "id": "aac68791-3916-5886-b24c-b55a75a6acec",
       "kind": "paragraph",
       "parent": "87d7b511-1df4-5d47-97b8-412796120e12",
-      "text": "Export this project as Markdown, then import one of the files. Open it in a split view beside the original to see what Markdown keeps."
+      "text": "Export this project as Markdown. Then import one of the files. Open the new chapter and the initial chapter in a split view. Compare them to see what Markdown keeps."
     },
     {
       "id": "46736b2b-f657-541c-ac9f-9e20094f4b64",
@@ -233,22 +234,22 @@
     {
       "id": "47a81925-9587-526b-a2b4-291e3fcac8c7",
       "kind": "paragraph",
-      "text": "A project is an ordinary folder. To back it up, copy the folder. Each chapter is one file that includes its pictures. project.odist-project contains what the chapters share, such as styles and page setup.",
+      "text": "A project is a standard folder. To make a backup, copy the folder. Each chapter is one file, and this file contains its pictures. The file project.odist-project contains the data for all chapters, for example styles and page settings.",
       "runs": [
-        {"length": 118},
+        {"length": 139},
         {"length": 21, "style": "Code"},
-        {"length": 65}
+        {"length": 74}
       ]
     },
     {
       "id": "48f701a1-190f-51c6-8ca9-2f950cda428b",
       "kind": "paragraph",
-      "text": "The folder can be in Dropbox, OneDrive or another synchronised folder. If a chapter is changed on two computers at the same time, Odist keeps both versions and tells you."
+      "text": "You can keep the folder in Dropbox, OneDrive or a different synchronised folder. If you change a chapter on two computers at the same time, Odist keeps the two versions. Odist also tells you about it."
     },
     {
       "id": "ce6a833d-49f7-511c-a120-bff0016054be",
       "kind": "paragraph",
-      "text": "After a crash or a power cut, Odist opens the chapters as they were last saved and lists those that were not closed properly."
+      "text": "After a crash or a power failure, Odist opens the last saved version of each chapter. It also shows you which chapters did not close correctly."
     }
   ]
 }

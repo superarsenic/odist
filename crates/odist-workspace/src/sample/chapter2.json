@@ -13,12 +13,12 @@
       "id": "a178ceb6-fae5-5899-ae5d-cac3a85b2210",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Character formatting"
+      "text": "Character format"
     },
     {
       "id": "487f6de4-0d63-5945-a1f2-0a7e670db035",
       "kind": "paragraph",
-      "text": "Text can be bold Ctrl+B, italic Ctrl+I, underlined Ctrl+U or struck through Ctrl+Shift+X. It can be written in capitals Ctrl+Shift+A or Small Capitals Ctrl+Shift+K, raised as in E = mc2 Ctrl+. or lowered as in H2O Ctrl+,.",
+      "text": "Text can be bold Ctrl+B, italic Ctrl+I, underlined Ctrl+U or struck through Ctrl+Shift+X. Text can also be in capitals Ctrl+Shift+A or Small Capitals Ctrl+Shift+K. Superscript is above the line, as in E = mc2 Ctrl+.. Subscript is below the line, as in H2O Ctrl+,.",
       "runs": [
         {"length": 12},
         {"length": 4, "marks": ["bold"]},
@@ -36,7 +36,7 @@
         {"length": 14, "marks": ["strikethrough"]},
         {"length": 1},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 23},
+        {"length": 22},
         {"length": 8, "marks": ["allCaps"]},
         {"length": 1},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
@@ -44,11 +44,11 @@
         {"length": 14, "marks": ["smallCaps"]},
         {"length": 1},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 21},
+        {"length": 45},
         {"length": 1, "marks": ["superscript"]},
         {"length": 1},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 19},
+        {"length": 38},
         {"length": 1, "marks": ["subscript"]},
         {"length": 2},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
@@ -58,27 +58,27 @@
     {
       "id": "c1a947a1-d07b-58cd-b4f8-f0dba971a1c8",
       "kind": "paragraph",
-      "text": "The size can be smaller or larger: Ctrl+Shift+, and Ctrl+Shift+. change it by a point, and the toolbar has a field for exact sizes. Ctrl+Alt+F changes the font.",
+      "text": "Text can be smaller or larger. Push Ctrl+Shift+, or Ctrl+Shift+. to change the size by one point. To set an accurate size, use the size field on the toolbar. Push Ctrl+Alt+F to change the font.",
       "runs": [
-        {"length": 16},
+        {"length": 12},
         {"length": 7, "size": 9},
         {"length": 4},
         {"length": 6, "size": 18},
-        {"length": 2},
+        {"length": 7},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 5},
+        {"length": 4},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 68},
+        {"length": 99},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 18}
+        {"length": 20}
       ]
     },
     {
       "id": "8f179f2c-77c8-516a-8884-c8cdc48653ec",
       "kind": "paragraph",
-      "text": "There are seven named text colours, red, orange, yellow, green, blue, purple and grey, which adapt to light and dark pages. You can also choose any exact colour. Highlighting works the same way: Ctrl+Shift+H is yellow, and Green highlight and Blue highlight are two of the other colours.",
+      "text": "There are seven text colours with names: red, orange, yellow, green, blue, purple and grey. These colours change with light and dark pages. You can also set an accurate colour. A highlight is a colour behind the text. Push Ctrl+Shift+H for yellow. Green highlight and Blue highlight are two of the other colours.",
       "runs": [
-        {"length": 36},
+        {"length": 41},
         {"length": 3, "color": "red"},
         {"length": 2},
         {"length": 6, "color": "orange"},
@@ -92,13 +92,13 @@
         {"length": 6, "color": "purple"},
         {"length": 5},
         {"length": 4, "color": "grey"},
-        {"length": 59},
-        {"length": 16, "color": "#008080"},
-        {"length": 2},
-        {"length": 12, "highlight": "yellow"},
-        {"length": 21},
+        {"length": 67},
+        {"length": 18, "color": "#008080"},
+        {"length": 4},
+        {"length": 9, "highlight": "yellow"},
+        {"length": 35},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 16},
+        {"length": 13},
         {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 5},
         {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
@@ -118,14 +118,14 @@
       "id": "b979aa91-a407-54f9-97de-5ba6439ff5be",
       "kind": "paragraph",
       "parent": "87100235-13a4-5ab2-99f5-aff55cbc1584",
-      "text": "Select this rather formatted sentence and press Ctrl+\\ to remove its character formatting.",
+      "text": "Select this rather formatted sentence. Push Ctrl+\\ to remove its character format.",
       "runs": [
         {"length": 12},
         {"length": 7, "color": "red", "marks": ["bold"]},
         {"length": 9, "color": "red", "marks": ["bold"], "size": 16},
-        {"length": 20},
+        {"length": 16},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 36}
+        {"length": 32}
       ]
     },
     {
@@ -137,7 +137,7 @@
     {
       "id": "5063bff7-708a-5364-b106-4cfbd7e0830d",
       "kind": "paragraph",
-      "text": "A paragraph style sets the look of whole paragraphs. When you change a style, all paragraphs that use it change."
+      "text": "A paragraph style sets the appearance of full paragraphs. If you change a style, all paragraphs with this style change."
     },
     {
       "id": "dbd16e29-e404-50ac-833d-714b2a093233",
@@ -327,18 +327,18 @@
     {
       "id": "02ce5d36-964f-5901-b0d4-84df1d5f2748",
       "kind": "paragraph",
-      "text": "The list at the left of the toolbar contains all styles. Ctrl+Alt+S opens the styles window, where you can change them and add your own. The next paragraph uses a style made for this project, called Remark:",
+      "text": "The list on the left of the toolbar contains all styles. Push Ctrl+Alt+S to open the styles window. There you can change styles and add new styles. The next paragraph has the style Remark, which is only in this project:",
       "runs": [
-        {"length": 57},
+        {"length": 62},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 139}
+        {"length": 147}
       ]
     },
     {
       "id": "2847e6d3-3f7f-5f79-b18b-53bddce6d2f8",
       "kind": "paragraph",
       "style": "custom:32a987fe-26a6-5f73-82c1-7e0a1da877c1",
-      "text": "Based on body text, but centred and in italics."
+      "text": "The style Remark is the same as body text, but it is centred and italic."
     },
     {
       "id": "61da4258-c1af-5ee9-9bbc-6064dfa30507",
@@ -349,11 +349,11 @@
       "id": "d84fec01-a9ee-5963-87c6-917283e58ecd",
       "kind": "paragraph",
       "parent": "61da4258-c1af-5ee9-9bbc-6064dfa30507",
-      "text": "Select a heading in this chapter, make it larger or italic, keep it selected and press Ctrl+Alt+U. This updates the style, and all headings of that level change.",
+      "text": "Select a heading in this chapter. Make it larger or italic. Keep it selected and push Ctrl+Alt+U. The style changes, and all headings of this level change with it.",
       "runs": [
-        {"length": 87},
+        {"length": 86},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 64}
+        {"length": 67}
       ]
     },
     {
@@ -365,17 +365,17 @@
     {
       "id": "e7b9640e-cf49-5c0c-b562-fdb7e1148fa5",
       "kind": "paragraph",
-      "text": "A character style sets the look of part of a paragraph. Emphasis, Strong and Code are built in. The keys and commands in this project use two added styles, Key and Command. Ctrl+Alt+K lists the character styles.",
+      "text": "A character style sets the appearance of a part of a paragraph. Emphasis, Strong and Code are standard character styles. This project has two more, Key and Command. Push Ctrl+Alt+K to see the character styles.",
       "runs": [
-        {"length": 56},
+        {"length": 64},
         {"length": 8, "style": "Emphasis"},
         {"length": 2},
         {"length": 6, "style": "Strong"},
         {"length": 5},
         {"length": 4, "style": "Code"},
-        {"length": 92},
+        {"length": 81},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 28}
+        {"length": 29}
       ]
     },
     {
@@ -387,9 +387,9 @@
     {
       "id": "2b5379b4-d286-5a39-98b8-4df8917cae9d",
       "kind": "paragraph",
-      "text": "Left-aligned: Ctrl+Shift+L",
+      "text": "Aligned to the left: Ctrl+Shift+L",
       "runs": [
-        {"length": 14},
+        {"length": 21},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
       ]
     },
@@ -407,9 +407,9 @@
       "id": "e846115a-7b49-59ef-b96f-e87683bc410e",
       "kind": "paragraph",
       "attributes": {"alignment":"end"},
-      "text": "Right-aligned: Ctrl+Shift+R",
+      "text": "Aligned to the right: Ctrl+Shift+R",
       "runs": [
-        {"length": 15},
+        {"length": 22},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
       ]
     },
@@ -417,86 +417,87 @@
       "id": "b5ffb3a6-14ac-542d-aa7a-ae3d4195a91d",
       "kind": "paragraph",
       "attributes": {"alignment":"justify"},
-      "text": "Justified: Ctrl+Shift+J. The spaces between the words are widened so that every line fills the full width. The last line of the paragraph is not widened, which is why this one ends earlier than the lines above it.",
+      "text": "Justified: Ctrl+Shift+J. Odist makes the spaces between the words wider until each line has the full width. Odist does not do this for the last line of the paragraph. Thus, the last line of this paragraph is shorter.",
       "runs": [
         {"length": 11},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 190}
+        {"length": 193}
       ]
     },
     {
       "id": "05046212-ea90-55e1-afc4-b26ff417311b",
       "kind": "paragraph",
-      "text": "Shift+Enter starts a new line inside the same paragraph.",
+      "text": "Push Shift+Enter to start a new line in the same paragraph.",
       "runs": [
+        {"length": 5},
         {"length": 11, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 45}
+        {"length": 43}
       ]
     },
     {
       "id": "3518adac-43a0-480f-adc5-0df73300531b",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Indents and spacing"
+      "text": "Indents and space"
     },
     {
       "id": "b59a853c-f3d1-4bda-816d-8196dd8e7372",
       "kind": "paragraph",
       "attributes": {"indentStart":36},
-      "text": "This paragraph is indented by half an inch. Ctrl+M increases the indent and Ctrl+Alt+M decreases it. In a list, the same keys change the level.",
+      "text": "This paragraph has an indent of half an inch. Push Ctrl+M to increase the indent. Push Ctrl+Alt+M to decrease the indent. In a list, these keys change the level.",
       "runs": [
-        {"length": 44},
+        {"length": 51},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 26},
+        {"length": 30},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 57}
+        {"length": 64}
       ]
     },
     {
       "id": "b4a68103-ce58-4e0e-912a-7f2d3e2c71e9",
       "kind": "paragraph",
       "attributes": {"firstLineIndent":24},
-      "text": "This paragraph has a first-line indent: only the first line is moved in. Novels often use it instead of space between paragraphs."
+      "text": "This paragraph has a first-line indent. Only its first line is moved to the right. Many novels have this indent and no space between paragraphs."
     },
     {
       "id": "e9e6dcac-03b6-4ed2-94a8-a76878d8cb62",
       "kind": "paragraph",
       "attributes": {"firstLineIndent":-36,"indentStart":36},
-      "text": "This paragraph has a hanging indent: the first line starts at the left, and all other lines are moved in. It is common in bibliographies and glossaries."
+      "text": "This paragraph has a hanging indent. Its first line starts on the left, and all other lines are moved to the right. Use this indent for lists of sources and for glossaries."
     },
     {
       "id": "d72f8ce7-956c-4aaa-a480-90e9c32008ea",
       "kind": "paragraph",
-      "text": "The Text tab of the settings panel Ctrl+Alt+Shift+L sets the indents, the space above and below the paragraph and the line spacing. It can also keep a paragraph on the same page as the next one, as does the command Keep with next paragraph.",
+      "text": "Push Ctrl+Alt+Shift+L to open the settings panel. The Text tab sets the indents, the space above and below the paragraph, and the space between lines. It can also keep a paragraph on the same page as the next paragraph. The command Keep with next paragraph does the same.",
       "runs": [
-        {"length": 35},
+        {"length": 5},
         {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 164},
+        {"length": 211},
         {"length": 24, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 1}
+        {"length": 15}
       ]
     },
     {
       "id": "52a53a34-4b65-4454-9088-1fc235522003",
       "kind": "paragraph",
-      "text": "To change all paragraphs of a kind, change their style. The styles window has the same settings."
+      "text": "To change all paragraphs of one type, change their style. The styles window has the same settings."
     },
     {
       "id": "d088b263-c1cc-55e1-83a9-1a140d494cb3",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Pasting text"
+      "text": "Paste text"
     },
     {
       "id": "4919b868-277c-5157-ba33-e6b5b05e986e",
       "kind": "paragraph",
-      "text": "Pasted text takes the look of your document. Ctrl+Alt+V pastes it with its original look, and Ctrl+Shift+V pastes it without formatting. Always keep original look makes the original look the default.",
+      "text": "When you paste text, it gets the appearance of your document. Push Ctrl+Alt+V to keep the initial appearance. Push Ctrl+Shift+V to paste the text without a format. The command Always keep original look always keeps the initial appearance.",
       "runs": [
-        {"length": 45},
+        {"length": 67},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 39},
+        {"length": 38},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 31},
+        {"length": 49},
         {"length": 25, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 37}
       ]

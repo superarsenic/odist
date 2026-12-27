@@ -34,13 +34,13 @@
     {
       "id": "220675d9-7c8b-5a76-8a11-12beaf90786c",
       "kind": "paragraph",
-      "text": "Paste a picture, drop a file on the text or choose one with Image… Click a picture to select it, and drag a corner to resize it. Alignment works as for text. Image caption adds a caption, and Image description… adds a description for screen readers.",
+      "text": "Paste a picture, drop a file on the text, or use Image… Click a picture to select it. Drag a corner to change its size. You align a picture with the same commands as text. Image caption adds a caption. Image description… adds a description for screen readers.",
       "runs": [
-        {"length": 60},
+        {"length": 49},
         {"length": 6, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 92},
+        {"length": 117},
         {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 21},
+        {"length": 17},
         {"length": 18, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 39}
       ]
@@ -48,16 +48,16 @@
     {
       "id": "8e78a8c3-9838-5d0a-ae56-911c60a9123c",
       "kind": "paragraph",
-      "text": "A picture can also stand in a line of text ￼ and then moves with the words. Its size follows the size of the text: this one is larger ￼. Image in text… adds one.",
+      "text": "A picture can also be in a line of text ￼. Then it moves with the words. If the text is larger, the picture is also larger: this picture is larger ￼. Image in text… adds this type of picture.",
       "runs": [
-        {"length": 43},
+        {"length": 40},
         {"length": 1, "object": {"type":"odist.core/image","data":{"asset":"d9309602d0760c9187cb83efb0fecdf4f82cac858422a8c641c832a7381f94ac","pixelWidth":96,"pixelHeight":96,"height":140,"position":"center","description":"Lighthouse"}}},
-        {"length": 71},
-        {"length": 19, "size": 20},
+        {"length": 83},
+        {"length": 23, "size": 20},
         {"length": 1, "size": 20, "object": {"type":"odist.core/image","data":{"asset":"d9309602d0760c9187cb83efb0fecdf4f82cac858422a8c641c832a7381f94ac","pixelWidth":96,"pixelHeight":96,"height":140,"position":"center","description":"Lighthouse"}}},
         {"length": 2},
         {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 10}
+        {"length": 27}
       ]
     },
     {
@@ -69,9 +69,9 @@
       "id": "f4bdbc9e-5081-5713-87f9-7b018bd80cad",
       "kind": "paragraph",
       "parent": "aff84621-e207-5900-9cee-2782cd212b1e",
-      "text": "Click the small lighthouse above and run the command Move image in or out of text.",
+      "text": "Click the small lighthouse above. Then use the command Move image in or out of text.",
       "runs": [
-        {"length": 53},
+        {"length": 55},
         {"length": 28, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 1}
       ]
@@ -85,10 +85,11 @@
     {
       "id": "698f3487-a62a-58f2-8ec9-35010b24d4b6",
       "kind": "paragraph",
-      "text": "Ctrl+K links the selected text to a web or email address, a chapter or a heading. You can also paste an address over selected words.",
+      "text": "Select text and push Ctrl+K to make a link. The link can go to a web address, an email address, a chapter or a heading. You can also paste an address on selected words.",
       "runs": [
+        {"length": 21},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 126}
+        {"length": 141}
       ]
     },
     {
@@ -124,9 +125,9 @@
     {
       "id": "fd8a919b-ef00-5337-be46-99da8017ce9b",
       "kind": "paragraph",
-      "text": "Links to chapters and headings still work after those are renamed or moved. Hold Ctrl and click a link to open it, or place the cursor in it and press Alt+Enter.",
+      "text": "If you move a chapter or a heading, or change its name, the links to it continue to operate. Hold Ctrl and click a link to open it. You can also put the cursor in the link and push Alt+Enter.",
       "runs": [
-        {"length": 151},
+        {"length": 181},
         {"length": 9, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 1}
       ]
@@ -140,14 +141,14 @@
     {
       "id": "b31866c5-ad01-55b9-be2d-2a1b7b5f7cd3",
       "kind": "paragraph",
-      "text": "Footnote inserts a mark in the text￼ and a note at the end of the chapter. The notes are numbered in the order of their marks,￼ and deleting a mark deletes its note. Point at a mark to read its note, or hold Ctrl and click it to go there.",
+      "text": "Footnote adds a mark in the text￼ and a note at the end of the chapter. The marks set the sequence of the notes.￼ If you delete a mark, you also delete its note. Put the pointer on a mark to read its note. Hold Ctrl and click a mark to go to its note.",
       "runs": [
         {"length": 8, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 27},
+        {"length": 24},
         {"length": 1, "object": {"type":"footnote-mark","data":{"note":"d6620d21-1f0f-52a6-92d6-385d9bb570a9"}}},
-        {"length": 90},
+        {"length": 79},
         {"length": 1, "object": {"type":"footnote-mark","data":{"note":"ea9bb5e2-68a7-5d53-8924-5a32d1dcdd0f"}}},
-        {"length": 111}
+        {"length": 138}
       ]
     },
     {
@@ -164,9 +165,9 @@
       "kind": "paragraph",
       "parent": "d6620d21-1f0f-52a6-92d6-385d9bb570a9",
       "style": "Footnote",
-      "text": "This is a footnote. Press Esc or click its number to go back to the text.",
+      "text": "This is a footnote. Push Esc or click its number to go back to the text.",
       "runs": [
-        {"length": 26},
+        {"length": 25},
         {"length": 3, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 44}
       ]
@@ -181,11 +182,11 @@
       "kind": "paragraph",
       "parent": "ea9bb5e2-68a7-5d53-8924-5a32d1dcdd0f",
       "style": "Footnote",
-      "text": "Footnotes can contain formatting, links and lists. Search includes them.",
+      "text": "A footnote can contain formatted text, links and lists. You can also search for its words.",
       "runs": [
-        {"length": 22},
-        {"length": 10, "marks": ["bold"]},
-        {"length": 40}
+        {"length": 23},
+        {"length": 14, "marks": ["bold"]},
+        {"length": 53}
       ]
     }
   ]

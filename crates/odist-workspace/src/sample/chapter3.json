@@ -13,76 +13,81 @@
       "id": "1ec3be26-24c8-5215-be0e-caaef5091b86",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Bulleted, numbered and task lists"
+      "text": "Lists with bullets, numbers and tasks"
     },
     {
       "id": "61663f03-85d3-5221-a68b-ea3411a360ab",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Ctrl+Shift+8 makes a bulleted list. You can also type a hyphen and a space.",
+      "text": "Push Ctrl+Shift+8 to make a list with bullets. You can also type a hyphen and a space.",
       "runs": [
+        {"length": 5},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 63}
+        {"length": 69}
       ]
     },
     {
       "id": "7513a479-54ac-54d4-a07f-67e13ee4fd0b",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet","level":1}},
-      "text": "Tab moves an item one level in.",
+      "text": "Push Tab to move an item in by one level.",
       "runs": [
+        {"length": 5},
         {"length": 3, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 28}
+        {"length": 33}
       ]
     },
     {
       "id": "f365b50d-a9db-55f1-820b-f7249f260337",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet","level":1}},
-      "text": "Shift+Tab moves it one level out.",
+      "text": "Push Shift+Tab to move it out by one level.",
       "runs": [
+        {"length": 5},
         {"length": 9, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 24}
+        {"length": 29}
       ]
     },
     {
       "id": "b1df7291-3328-5851-af4a-64a3e384385f",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet","level":2}},
-      "text": "A list can have nine levels."
+      "text": "A list can have a maximum of nine levels."
     },
     {
       "id": "5c31ddc8-4d33-5aa9-ac48-0cbefa2faf1d",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Enter on an empty item ends the list.",
+      "text": "Push Enter on an empty item to stop the list.",
       "runs": [
+        {"length": 5},
         {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 32}
+        {"length": 35}
       ]
     },
     {
       "id": "370610cc-3469-523b-abcd-9ebbdc72ec69",
       "kind": "paragraph",
-      "text": "Ctrl+Shift+7 makes a numbered list:",
+      "text": "Push Ctrl+Shift+7 to make a list with numbers:",
       "runs": [
+        {"length": 5},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 23}
+        {"length": 29}
       ]
     },
     {
       "id": "990f6f74-b370-543e-ada7-427390818f7d",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "The numbers are updated when you add or remove an item."
+      "text": "If you add or remove an item, the numbers change automatically."
     },
     {
       "id": "8d60895b-1303-5927-a54f-a456eab1f836",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"continuation"}},
-      "text": "This paragraph belongs to the first item and has no number: Paragraph without marker",
+      "text": "This paragraph is a part of the first item, but it has no number: Paragraph without marker",
       "runs": [
-        {"length": 60},
+        {"length": 66},
         {"length": 24, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"}
       ]
     },
@@ -96,13 +101,13 @@
       "id": "08d4fb1f-6e7c-55f6-8198-2cce247e32e5",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number","level":1}},
-      "text": "The second level uses letters."
+      "text": "The second level has letters."
     },
     {
       "id": "c7ed7934-ed6f-5f7b-b0a3-416d5f5bb37f",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number","level":1}},
-      "text": "Each new sublist starts from the beginning."
+      "text": "Each new list on this level starts with the first letter."
     },
     {
       "id": "95f82d98-d076-509e-b3ff-c01aa3a8a36e",
@@ -113,10 +118,11 @@
     {
       "id": "71fd75f2-a795-5571-9703-4c2076a270be",
       "kind": "paragraph",
-      "text": "Ctrl+Shift+9 makes a task list:",
+      "text": "Push Ctrl+Shift+9 to make a list of tasks:",
       "runs": [
+        {"length": 5},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 19}
+        {"length": 25}
       ]
     },
     {
@@ -129,26 +135,26 @@
       "id": "6ae412da-cc56-5f1b-bb47-41641ec4da8b",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"task"}},
-      "text": "Click a box or press Alt+Enter to tick it",
+      "text": "Click a box or push Alt+Enter to put a tick in it",
       "runs": [
-        {"length": 21},
+        {"length": 20},
         {"length": 9, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 11}
+        {"length": 20}
       ]
     },
     {
       "id": "0a5b49d3-cb7b-567d-9b24-e4230501b09e",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"task"}},
-      "text": "Add a task of your own"
+      "text": "Add a new task"
     },
     {
       "id": "fadaea77-6e15-509e-acfc-9e843ef76226",
       "kind": "paragraph",
-      "text": "Restart numbering starts a numbered list from 1 again, and Continue numbering continues the numbers of the list before it.",
+      "text": "Restart numbering starts a list from 1 again. Continue numbering continues the numbers of the list before it.",
       "runs": [
         {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 42},
+        {"length": 29},
         {"length": 18, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 45}
       ]
@@ -163,10 +169,11 @@
       "id": "3307a066-52ad-56cc-8a7f-ec69ac893e39",
       "kind": "paragraph",
       "style": "Quote",
-      "text": "Alt+Q turns a paragraph into a quote and back. You can also type > and a space.",
+      "text": "Push Alt+Q to change a paragraph into a quote. Push the keys again to change it back. You can also type > and a space.",
       "runs": [
+        {"length": 5},
         {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 74}
+        {"length": 108}
       ]
     },
     {
@@ -178,11 +185,11 @@
     {
       "id": "d76d1ab0-994f-504b-bf9f-17b1eb9b58e9",
       "kind": "paragraph",
-      "text": "A box sets paragraphs apart from the text. Ctrl+Alt+B puts the selected paragraphs into a box. There are five built-in kinds:",
+      "text": "A box keeps paragraphs apart from the other text. Select the paragraphs and push Ctrl+Alt+B to put them in a box. There are five standard types:",
       "runs": [
-        {"length": 43},
+        {"length": 81},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 72}
+        {"length": 53}
       ]
     },
     {
@@ -194,7 +201,7 @@
       "id": "94962ec4-f867-5f8c-8e8e-fe345b31bc56",
       "kind": "paragraph",
       "parent": "9264ebb8-2a5f-5a52-8d23-bf3a5f31a458",
-      "text": "Note: additional information."
+      "text": "Note: more data about the subject."
     },
     {
       "id": "ee6fbe16-5078-50da-b9a9-47c719b1ecbc",
@@ -205,7 +212,7 @@
       "id": "5d287acd-75ee-5820-8637-9887ecf7446b",
       "kind": "paragraph",
       "parent": "ee6fbe16-5078-50da-b9a9-47c719b1ecbc",
-      "text": "Tip: a shorter or easier way to do something."
+      "text": "Tip: an easier procedure."
     },
     {
       "id": "4146acf0-e756-53c2-92a1-b64cbd63fbbf",
@@ -216,7 +223,7 @@
       "id": "6703ec32-f2ff-58f8-8533-89a0bc3088fc",
       "kind": "paragraph",
       "parent": "4146acf0-e756-53c2-92a1-b64cbd63fbbf",
-      "text": "Warning: something the reader must know before the next step."
+      "text": "Warning: text that you must read before you continue."
     },
     {
       "id": "f54a5d38-6e9c-50cd-9e8e-b1d703694833",
@@ -227,7 +234,7 @@
       "id": "a3f3acdb-4836-581c-9f3b-fd52ce4d430f",
       "kind": "paragraph",
       "parent": "f54a5d38-6e9c-50cd-9e8e-b1d703694833",
-      "text": "Sidebar: background information beside the main text. Boxes can contain:"
+      "text": "Sidebar: more data about a related subject. A box can contain:"
     },
     {
       "id": "22a71313-bc83-5525-8a75-db4d7c1ba7ad",
@@ -259,14 +266,14 @@
       "id": "ac6f87c1-087b-588f-95a4-e71ae2a35094",
       "kind": "paragraph",
       "parent": "0fe8a1e1-68a4-5c95-b08f-e2a213f8cda3",
-      "text": "Read-aloud: text that a game master reads to the players."
+      "text": "Read-aloud: text that the game master reads to the players."
     },
     {
       "id": "84691691-ba77-5cb4-bd42-accec81d7edb",
       "kind": "paragraph",
-      "text": "Click the label of a box to rename it. Box colour… changes the colour of one box.",
+      "text": "Click the label of a box to change its name. Box colour… changes the colour of one box.",
       "runs": [
-        {"length": 39},
+        {"length": 45},
         {"length": 11, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 31}
       ]
@@ -280,12 +287,12 @@
       "id": "82a0502f-db22-54e9-aeb9-6277f77eef9f",
       "kind": "paragraph",
       "parent": "8f76555d-7ec7-5a00-b72c-4d097063d2a9",
-      "text": "This is a note with its own label and colour."
+      "text": "This box is a note with a different label and a different colour."
     },
     {
       "id": "50d1bd16-5b3a-5a73-b3c6-c117331b529f",
       "kind": "paragraph",
-      "text": "You can edit box styles in the styles window. The “Try it” boxes in this project use a style made for it."
+      "text": "You can change box styles in the styles window. The “Try it” boxes have a style that is only in this project."
     },
     {
       "id": "ad8a5e18-3d65-59fe-8052-44d83e89468c",
@@ -296,11 +303,11 @@
       "id": "ea86e6a5-ddd4-55ee-a1b1-d039fc9e828d",
       "kind": "paragraph",
       "parent": "ad8a5e18-3d65-59fe-8052-44d83e89468c",
-      "text": "Place the cursor in one of the boxes above, press Ctrl+Alt+B and choose another kind.",
+      "text": "Put the cursor in one of the boxes above. Push Ctrl+Alt+B and select a different type.",
       "runs": [
-        {"length": 50},
+        {"length": 47},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 25}
+        {"length": 29}
       ]
     }
   ]

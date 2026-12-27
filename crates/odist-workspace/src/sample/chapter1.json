@@ -13,25 +13,25 @@
       "id": "72e2e87f-5e94-5352-818a-f3bfc646f528",
       "kind": "paragraph",
       "style": "Subtitle",
-      "text": "An overview of what Odist can do"
+      "text": "The functions of Odist"
     },
     {
       "id": "babd13dd-e01d-5f25-82ff-c896a01bfcc3",
       "kind": "paragraph",
-      "text": "This is your own copy, so you can change or delete anything in it. To get a new copy, click Sample project on the welcome screen."
+      "text": "This project is your copy. You can change or delete all of its text. To get a new copy, click Sample project on the welcome screen."
     },
     {
       "id": "f12db1e1-20f2-5446-9e7a-5bfa5623c1b0",
       "kind": "paragraph",
-      "text": "Keys are written Ctrl+P and commands are written Preferences… Most commands are in the menus, and Ctrl+Shift+P lists all of them.",
+      "text": "This project shows keys as Ctrl+P and commands as Preferences… The menus contain most commands. Push Ctrl+Shift+P to see all commands.",
       "runs": [
-        {"length": 17},
+        {"length": 27},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 26},
+        {"length": 17},
         {"length": 12, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 37},
+        {"length": 39},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 19}
+        {"length": 21}
       ]
     },
     {
@@ -44,20 +44,20 @@
       "id": "70943dc2-d9be-5fca-bbef-b40efaef74fd",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number","start":2}},
-      "text": "Writing and formatting: character formatting, styles, alignment, indents and pasting",
+      "text": "Writing and formatting: characters, styles, alignment, indents and pasted text",
       "runs": [
         {"length": 22, "link": "odist:21dbede4-f71b-574e-ac56-2b6f9cf56562"},
-        {"length": 62}
+        {"length": 56}
       ]
     },
     {
       "id": "e87d1139-980a-5893-8007-ffdd81f35715",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Lists, quotes and boxes: bulleted, numbered and task lists, quotes and boxes",
+      "text": "Lists, quotes and boxes: lists with bullets, numbers and tasks, quotes and boxes",
       "runs": [
         {"length": 23, "link": "odist:81660160-82a8-5e51-8b53-4a5e22759f88"},
-        {"length": 53}
+        {"length": 57}
       ]
     },
     {
@@ -84,27 +84,27 @@
       "id": "8ff13fb4-7706-53a3-bc90-52ef38f4e7f3",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Pages and columns: paper size, columns, page and section breaks",
+      "text": "Pages and columns: paper size, columns, page breaks and section breaks",
       "runs": [
         {"length": 17, "link": "odist:6b6c4849-b6a9-5316-8790-773f4be8b7c1"},
-        {"length": 46}
+        {"length": 53}
       ]
     },
     {
       "id": "cab70c91-1b38-559d-b70a-c37501caf075",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Search, views and settings: find and replace, outline, split views, preferences",
+      "text": "Search, views and settings: find and replace, outline, split views and preferences",
       "runs": [
         {"length": 26, "link": "odist:cca6063e-fbb5-571b-8339-886062bd159c"},
-        {"length": 53}
+        {"length": 56}
       ]
     },
     {
       "id": "e0bffff1-a04e-5df5-9897-2dae354eed46",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Import and export: PDF, Markdown, plain text and JSON, project files",
+      "text": "Import and export: PDF, Markdown, plain text, JSON and project files",
       "runs": [
         {"length": 17, "link": "odist:3d66b2f4-bb71-5de8-9111-27a5f5a0f20b"},
         {"length": 51}
@@ -123,9 +123,9 @@
     {
       "id": "361a4496-3860-53ef-a5e8-c820c3daf498",
       "kind": "paragraph",
-      "text": "Hold Ctrl and click a chapter’s name to open it, or place the cursor in it and press Alt+Enter.",
+      "text": "To open a chapter, hold Ctrl and click its name. Hold Ctrl and click also opens other links. You can also put the cursor in the name and push Alt+Enter.",
       "runs": [
-        {"length": 85},
+        {"length": 142},
         {"length": 9, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 1}
       ]
@@ -134,53 +134,55 @@
       "id": "d1d03d77-e54f-5e38-8357-a79bfed218f6",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Saving, commands and undo"
+      "text": "Save, undo and find commands"
     },
     {
       "id": "396d13ed-da44-5836-a29a-4e852bc1d7bf",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Saving is automatic. The status bar shows when the chapter was last saved. Ctrl+S adds a checkpoint to the file’s history.",
+      "text": "Odist saves your work automatically. The status bar shows the time of the last save. Push Ctrl+S to add a checkpoint to the history of the file.",
       "runs": [
-        {"length": 20, "style": "Strong"},
-        {"length": 55},
+        {"length": 36, "style": "Strong"},
+        {"length": 54},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 41}
+        {"length": 48}
       ]
     },
     {
       "id": "71485ac3-ee51-52d9-80bc-57c818a12d36",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Ctrl+Shift+P opens the command list. Type part of a name to find a command. The list also shows its keys.",
+      "text": "Push Ctrl+Shift+P to open the command list. Then type a part of the command name. The list also shows the keys.",
       "runs": [
+        {"length": 5},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 1},
-        {"length": 23, "style": "Strong"},
-        {"length": 69}
+        {"length": 25, "style": "Strong"},
+        {"length": 68}
       ]
     },
     {
       "id": "ea1c88e7-98d4-5fa5-80d2-1ddc36c318e2",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Ctrl+Z undoes a change and Ctrl+Shift+Z redoes it.",
+      "text": "Push Ctrl+Z to undo a change. Push Ctrl+Shift+Z to do the change again.",
       "runs": [
+        {"length": 5},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 1},
-        {"length": 6, "style": "Strong"},
-        {"length": 14},
+        {"length": 7, "style": "Strong"},
+        {"length": 16},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 11}
+        {"length": 24}
       ]
     },
     {
       "id": "ec35898b-4f98-57b8-a9b3-da5bd2e0ea51",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Point at a button to see its name and its keys.",
+      "text": "Put the pointer on a button to see its name and its keys.",
       "runs": [
-        {"length": 17, "style": "Strong"},
+        {"length": 27, "style": "Strong"},
         {"length": 30}
       ]
     },
@@ -193,28 +195,29 @@
     {
       "id": "dc097145-cc9d-5537-9cea-06402f25a132",
       "kind": "paragraph",
-      "text": "A project is a folder, and each chapter is a file in it. Ctrl+Shift+F shows the chapters on the left. Ctrl+N adds one, F2 renames it and Ctrl+W closes it. Chapters are listed by name, so numbers keep them in order.",
+      "text": "A project is a folder. Each chapter is a file in this folder. Push Ctrl+Shift+F to show the chapters on the left. Push Ctrl+N to add a chapter, F2 to change its name, or Ctrl+W to close it. Odist shows the chapters in the sequence of their names. Thus, put a number at the start of each name.",
       "runs": [
-        {"length": 57},
+        {"length": 67},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 33},
+        {"length": 40},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 11},
+        {"length": 19},
         {"length": 2, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 16},
+        {"length": 24},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 71}
+        {"length": 116}
       ]
     },
     {
       "id": "2b822b4b-5cbe-5f2b-91da-e1ffda2c53c0",
       "kind": "paragraph",
-      "text": "Ctrl+Shift+Del moves a chapter to the trash after asking. Ctrl+Alt+P opens another project or creates one.",
+      "text": "Push Ctrl+Shift+Del to move a chapter to the trash. Odist asks you before it moves the chapter. Push Ctrl+Alt+P to open a different project or to make a new project.",
       "runs": [
+        {"length": 5},
         {"length": 14, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 44},
+        {"length": 82},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 38}
+        {"length": 54}
       ]
     },
     {
@@ -226,17 +229,17 @@
       "id": "85b4e7d2-a829-5e48-be41-1feea14cd005",
       "kind": "paragraph",
       "parent": "996fcc64-9a6a-5d4c-84c8-252bb722d372",
-      "text": "Press Ctrl+P, type “tab” and press Enter to open the chapter about tables. Ctrl+1 opens this chapter again, and Ctrl+Tab goes to the next one.",
+      "text": "Push Ctrl+P. Type “tab” and push Enter. The chapter about tables opens. Push Ctrl+1 to come back to this chapter. Push Ctrl+Tab to go to the next chapter.",
       "runs": [
-        {"length": 6},
+        {"length": 5},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 23},
+        {"length": 22},
         {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 35},
+        {"length": 39},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 31},
+        {"length": 36},
         {"length": 8, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 22}
+        {"length": 27}
       ]
     }
   ]

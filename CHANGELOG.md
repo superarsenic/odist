@@ -17,7 +17,7 @@ What is new for people who use Odist, newest version first.
 - The words of a comment are highlighted more strongly while the mouse rests on its card or on its entry in the Comments tab. This also shows which words a resolved comment is about.
 - The sample project has a chapter about the included extensions: what they are, how to turn them on, and what Review, Revisions and Vim Mode do. An example in it has a version for players and one for the game master.
 - "Open project file…" opens a project by any of its files, so the file window shows which folder is a project. "Open project…" on the welcome screen does the same.
-- The sample project is written more plainly, and its headings say what each part is about.
+- The sample project is written in Simplified Technical English, with short sentences and simple words, and its headings say what each part is about.
 - In Vim mode, copied text lights up for a moment, so you can see what `y` took.
 - "Duplicate chapter" makes a full copy of a chapter beside it.
 - A first draft of the extension Revisions, turned on in Preferences under Extensions. Select a paragraph or a few words and press + to keep the old text and write another version. Marks beside the page show which parts have revisions. The part at the cursor is highlighted, and so is the one whose mark or entry in the list the mouse rests on. A click on a mark opens a window where revisions are named, previewed, compared, shown on the page and deleted.

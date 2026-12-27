@@ -18,20 +18,21 @@
     {
       "id": "bd2aa0b5-2222-5afd-8caa-dddb54f86ad1",
       "kind": "paragraph",
-      "text": "Pages look as they will in a PDF. The Page tab of the settings panel Ctrl+Alt+Shift+L sets the paper size, margins, columns and page numbers for the whole project.",
+      "text": "The pages on the screen look the same as the pages in a PDF. Push Ctrl+Alt+Shift+L to open the settings panel. The Page tab sets the paper size, margins, columns and page numbers for the full project.",
       "runs": [
-        {"length": 69},
+        {"length": 66},
         {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 78}
+        {"length": 118}
       ]
     },
     {
       "id": "5dbc1ef9-aa50-5a23-a8d2-8fe8df0983eb",
       "kind": "paragraph",
-      "text": "Ctrl+Alt+L turns the pages off and shows the text as one long column. Press it again to turn them on.",
+      "text": "Push Ctrl+Alt+L to hide the pages. Odist then shows the text as one long column. Push the keys again to show the pages.",
       "runs": [
+        {"length": 5},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 91}
+        {"length": 104}
       ]
     },
     {
@@ -43,11 +44,11 @@
     {
       "id": "00d773a3-94d3-529c-8d9e-7420c64c3d05",
       "kind": "paragraph",
-      "text": "The Page tab sets the columns of the whole project. Two columns sets them for the selected paragraphs, as in this passage from Moby-Dick by Herman Melville:",
+      "text": "The Page tab sets the columns of the full project. Two columns sets the columns of the selected paragraphs. This text is an example. It is from Moby-Dick by Herman Melville:",
       "runs": [
-        {"length": 52},
+        {"length": 51},
         {"length": 11, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 93}
+        {"length": 111}
       ]
     },
     {
@@ -71,31 +72,32 @@
     {
       "id": "f38ed0cd-ca04-56e4-9d28-255d4a620121",
       "kind": "paragraph",
-      "text": "The text after the columns uses the full width again."
+      "text": "The text after the columns has the full width again."
     },
     {
       "id": "74b27b4c-6230-5634-88b1-74a71f91b491",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Page and section breaks"
+      "text": "Page breaks and section breaks"
     },
     {
       "id": "b9a45c6b-f0ac-57ce-aed9-2b06886f9885",
       "kind": "paragraph",
-      "text": "Ctrl+Enter inserts a page break. Section break, new page starts a section on a new page, and Continuous section break starts one on the same page. To remove a break, press Backspace at the start of the paragraph after it.",
+      "text": "Push Ctrl+Enter to add a page break. Section break, new page starts a section on a new page. Continuous section break starts a section on the same page. To remove a break, go to the start of the paragraph after it and push Backspace.",
       "runs": [
+        {"length": 5},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 23},
+        {"length": 22},
         {"length": 23, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 37},
+        {"length": 33},
         {"length": 24, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 104}
+        {"length": 116}
       ]
     },
     {
       "id": "a4c61b86-fbe1-5c64-b893-f04875a2a00d",
       "kind": "paragraph",
-      "text": "A style can include a page break. For example, every heading of one style can start on a new page."
+      "text": "A style can contain a page break. For example, each heading of one style can start on a new page."
     },
     {
       "id": "fe5eb804-8ae0-5945-ba56-fc42066690ee",
@@ -107,7 +109,7 @@
     {
       "id": "f0792d5d-a18b-5287-b274-29f05e397235",
       "kind": "paragraph",
-      "text": "This heading starts on a new page because of a page break."
+      "text": "There is a page break before this heading. Thus, it starts on a new page."
     },
     {
       "id": "bca74cb1-6771-5bec-a526-f35be653dd73",
@@ -119,7 +121,7 @@
     {
       "id": "3f9fe539-62f9-5085-ab84-a8781425d473",
       "kind": "paragraph",
-      "text": "The thin line above is a continuous section break. It is only shown on the screen."
+      "text": "The thin line above is a continuous section break. Only the screen shows this line."
     }
   ]
 }

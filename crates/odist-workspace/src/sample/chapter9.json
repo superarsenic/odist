@@ -19,26 +19,26 @@
     {
       "id": "0948f557-0222-5019-b949-45197fba5280",
       "kind": "paragraph",
-      "text": "Extensions add features that not every writer needs. Three are included with Odist: Review, Revisions and Vim Mode. They are off at first."
+      "text": "An extension adds functions that only some writers use. Odist includes three extensions: Review, Revisions and Vim Mode. At first, they are off."
     },
     {
       "id": "c6c3f044-ad50-567d-988b-216bb4295c9b",
       "kind": "paragraph",
-      "text": "Turning an extension off does not delete anything. Comments and revisions stay in the chapter and are shown again when you turn the extension on."
+      "text": "If you set an extension to off, you do not delete data. The comments and revisions stay in the chapter. Odist shows them again when you set the extension to on."
     },
     {
       "id": "046319bb-05df-5541-bd08-ca5976c97a17",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Enable and install extensions"
+      "text": "Install extensions and set them to on"
     },
     {
       "id": "2f4a32df-a9f7-53d5-a903-7af79f1471a4",
       "kind": "paragraph",
-      "text": "Extensions… opens the list in Preferences. Click an extension to turn it on or off for all projects on this computer. You can also use the commands Review extension, Revisions extension and Vim Mode extension.",
+      "text": "Extensions… opens the list in Preferences. Click an extension to set it to on or off. This applies to all projects on this computer. You can also use the commands Review extension, Revisions extension and Vim Mode extension.",
       "runs": [
         {"length": 11, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 137},
+        {"length": 152},
         {"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 2},
         {"length": 19, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
@@ -50,13 +50,13 @@
     {
       "id": "482cbc57-3a9b-5e8c-b20f-ffb5be96a645",
       "kind": "paragraph",
-      "text": "On the same page you can install extensions from files with the ending .odist-extension. They add blocks with named fields, such as stat blocks for role-playing games. Block… inserts one. These files cannot run programs.",
+      "text": "On the same page, you can install more extensions from files. The names of these files end with .odist-extension. They add blocks with fields, for example stat blocks for role-playing games. Block… adds a block to the text. These files cannot run programs.",
       "runs": [
-        {"length": 71},
+        {"length": 96},
         {"length": 16, "style": "Code"},
-        {"length": 81},
+        {"length": 79},
         {"length": 6, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 46}
+        {"length": 59}
       ]
     },
     {
@@ -68,19 +68,19 @@
     {
       "id": "2ac6dd6c-d442-5e25-bd63-e9dcf5557097",
       "kind": "paragraph",
-      "text": "Select some words, press Ctrl+Alt+N, write a comment and press Enter. Comments are shown beside the page and do not change the text. Ctrl+Alt+Enter answers the comment at the cursor, and Resolve comment hides it. Comment list shows all comments, including resolved ones.",
+      "text": "Select some words and push Ctrl+Alt+N. Type a comment and push Enter. The comment shows adjacent to the page and does not change the text. To answer a comment, put the cursor in its words and push Ctrl+Alt+Enter. Resolve comment hides a completed comment. Comment list shows all comments, also the resolved comments.",
       "runs": [
-        {"length": 25},
+        {"length": 27},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 28},
+        {"length": 26},
         {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 65},
+        {"length": 129},
         {"length": 14, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 40},
+        {"length": 2},
         {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 11},
+        {"length": 28},
         {"length": 12, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 45}
+        {"length": 48}
       ]
     },
     {
@@ -92,36 +92,36 @@
       "id": "4cef1e39-f92f-521d-bc96-fdae31344e82",
       "kind": "paragraph",
       "parent": "dbfb9b4a-77dd-56f8-b441-54a8d001fbe0",
-      "text": "Turn on Review and add a comment to a sentence on this page."
+      "text": "Set Review to on. Then add a comment to a sentence on this page."
     },
     {
       "id": "0c6a2d86-49c1-5d33-b6de-0f65c75d7d0d",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Revisions: alternative wordings"
+      "text": "Revisions: alternative text"
     },
     {
       "id": "0cde0a98-e744-5bcd-abd1-79f20da6b467",
       "kind": "paragraph",
-      "text": "Select a paragraph or a few words and press Ctrl+Alt+R. The old wording is kept, and you can write a new one in its place. Dots beside the page mark every part that has revisions. Click them to compare the revisions and choose which one the page shows. If Review is on too, New revision from comment makes a revision of the commented words.",
+      "text": "Select a paragraph or some words and push Ctrl+Alt+R. Odist keeps the text, and you can type new text in the same position. Dots adjacent to the page show each part that has revisions. Click the dots to compare the revisions and to select the revision for the page. If Review is also on, New revision from comment makes a revision of the words of a comment.",
       "runs": [
-        {"length": 44},
+        {"length": 42},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 220},
+        {"length": 236},
         {"length": 25, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 41}
+        {"length": 44}
       ]
     },
     {
       "id": "4cf6da7a-6764-511e-86e8-ee7730594c1c",
       "kind": "paragraph",
-      "text": "A version stores which revision each part of the chapter shows. Save version… adds a version, and Switch version… shows another one. These paragraphs have a version for the players and one for the game master:",
+      "text": "A version records which revision each part of the chapter shows. Save version… adds a version. Switch version… shows a different version. These paragraphs have one version for the players and one version for the game master:",
       "runs": [
-        {"length": 64},
+        {"length": 65},
         {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 21},
+        {"length": 17},
         {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 96}
+        {"length": 114}
       ]
     },
     {
@@ -153,11 +153,11 @@
       "id": "e0044369-9678-50e3-8c00-283b8bd98825",
       "kind": "paragraph",
       "parent": "bf63eea9-1887-55a8-9206-994a1d9bf7cc",
-      "text": "Turn on Revisions and choose Revision list. Click the version Game master, read the paragraphs again, then click Players.",
+      "text": "Set Revisions to on and use Revision list. Click the version Game master and read the paragraphs again. Then click Players.",
       "runs": [
-        {"length": 29},
+        {"length": 28},
         {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 79}
+        {"length": 82}
       ]
     },
     {
@@ -169,21 +169,21 @@
     {
       "id": "c2b97ff0-e2ed-50d1-ace1-8517f126fd3b",
       "kind": "paragraph",
-      "text": "Vim Mode adds the normal, insert and visual modes of the editor Vim. Ctrl+Alt+Shift+V turns it on and off. In normal mode, letters are commands; press i to write. Key hints shows which keys can follow.",
+      "text": "Vim Mode adds the normal, insert and visual modes of the editor Vim. Push Ctrl+Alt+Shift+V to start or stop it. In normal mode, letters are commands. Push i to type text. Key hints shows the keys that you can push next.",
       "runs": [
-        {"length": 69},
+        {"length": 74},
         {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 78},
+        {"length": 81},
         {"length": 9, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 29}
+        {"length": 39}
       ]
     },
     {
       "id": "11729c21-20e7-5008-b136-a2adae9bd3d0",
       "kind": "paragraph",
-      "text": "To create a project of your own, press Ctrl+Alt+P.",
+      "text": "To make a new project, push Ctrl+Alt+P.",
       "runs": [
-        {"length": 39},
+        {"length": 28},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 1}
       ]
