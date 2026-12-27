@@ -6,7 +6,7 @@ use crate::sample::{at, comment, everything, paragraph};
 use crate::sections::{assert_outline_followed, assert_titles_followed};
 use crate::settling::assert_settled;
 use odist_core::edit::{
-    self, BorderEdges, Outline, Side, SortOrder, TextReplacement, is_followed_by_body,
+    self, Author, BorderEdges, Outline, Side, SortOrder, TextReplacement, is_followed_by_body,
 };
 use odist_core::style::{BoxStyleRef, TableStyles};
 use odist_core::{
@@ -55,6 +55,29 @@ fn arbitrary_revision(document: &Document, range: Selection, choice: Choice) -> 
     changed.unwrap_or_else(|_| nothing())
 }
 
+fn arbitrary_comment(document: &Document, range: Selection, detail: u32) -> Transaction {
+    let author = Author {
+        id: Id::NIL,
+        name: "Ada",
+    };
+    let known = edit::comments(document);
+    let comment = known.get(detail as usize / 5 % known.len().max(1));
+    let changed = match (comment, detail % 5) {
+        (Some(comment), 0) => {
+            edit::reply_to_comment(document, range, comment.remark.id, author, "Yes", 1)
+        }
+        (Some(comment), 1) => {
+            edit::resolve_comment(document, range, comment.remark.id, !comment.is_resolved)
+        }
+        (Some(comment), 2) => {
+            let reply = comment.replies.first().unwrap_or(&comment.remark);
+            edit::delete_comment(document, range, reply.id)
+        }
+        _ => edit::add_comment(document, range, author, "Why?", 0),
+    };
+    changed.unwrap_or_else(|_| Transaction::new(Vec::new()))
+}
+
 fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
     let [kind, block, offset, other_block, other_offset, detail] = choice;
     let caret = Selection::at(position(document, block, offset));
@@ -63,7 +86,8 @@ fn arbitrary_edit(document: &Document, choice: Choice) -> Transaction {
         caret: caret.caret,
     };
     let list = ListItem::new(ListKind::Bullet, 1).to_attribute();
-    match kind % 97 {
+    match kind % 102 {
+        97..=101 => arbitrary_comment(document, range, detail),
         92..=96 => arbitrary_revision(document, range, [kind / 97, block, offset, 0, 0, detail]),
         0 => edit::insert_text(document, caret, "x🐉"),
         1 => edit::insert_text(document, range, "one\ntwo\nthree"),

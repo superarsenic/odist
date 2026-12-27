@@ -12,6 +12,7 @@ const ID: &str = "id";
 const NAME: &str = "name";
 const CREATED: &str = "created";
 const CONTENT: &str = "content";
+const MARKS: &str = "annotations";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Revision {
@@ -19,6 +20,7 @@ pub struct Revision {
     pub name: String,
     pub created_ms: i64,
     pub(super) hidden: Option<Value>,
+    pub(super) marks: Option<Value>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -90,6 +92,7 @@ fn revision_from(value: &Value) -> Option<Revision> {
         name: data.get(NAME)?.as_str()?.to_owned(),
         created_ms: data.get(CREATED)?.as_i64()?,
         hidden: data.get(CONTENT).cloned(),
+        marks: data.get(MARKS).cloned(),
     })
 }
 
@@ -101,6 +104,9 @@ fn revision_value(revision: &Revision) -> Value {
     });
     if let (Some(data), Some(content)) = (value.as_object_mut(), &revision.hidden) {
         data.insert(CONTENT.into(), content.clone());
+        if let Some(marks) = &revision.marks {
+            data.insert(MARKS.into(), marks.clone());
+        }
     }
     value
 }

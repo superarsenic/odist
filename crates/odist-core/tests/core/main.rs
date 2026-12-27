@@ -3,6 +3,7 @@
 
 mod breaks;
 mod callout;
+mod comments;
 mod details;
 mod edit;
 mod encoding;

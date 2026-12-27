@@ -1,7 +1,7 @@
 use super::builder::Builder;
 use crate::{
-    Annotation, AnnotationMark, AnnotationRole, AnnotationSet, Document, Id, MarkRun, Marks, Node,
-    Operation, Selection, Text, Transaction,
+    Annotation, AnnotationMark, AnnotationRole, AnnotationSet, CharOffset, Document, Id, MarkRun,
+    Marks, Node, Operation, Selection, Text, Transaction,
 };
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -40,6 +40,20 @@ pub fn annotate(
     builder.finish_keeping_selection()
 }
 
+pub(super) fn unmark(builder: &mut Builder, annotation: Id) {
+    let nodes = builder.document().nodes.values();
+    let marked = nodes.filter(|node| ids_in_node(node).any(|id| id == annotation));
+    let marked: Vec<Arc<Node>> = marked.cloned().collect();
+    for node in marked {
+        builder.set_annotations(node.id, node.annotations.without(annotation));
+        let end = CharOffset(node.text_length());
+        builder.change_marks(node.id, CharOffset(0), end, |marks| Marks {
+            annotations: marks.annotations.without(annotation),
+            ..marks.clone()
+        });
+    }
+}
+
 pub(super) fn released_annotations(operations: &[Operation]) -> HashSet<Id> {
     let mut released = HashSet::new();
     for operation in operations {
@@ -76,7 +90,7 @@ pub(super) fn remove_lost_records(builder: &mut Builder, mut released: HashSet<I
     }
 }
 
-fn with_replies(document: &Document, removed: HashSet<Id>) -> Vec<Arc<Annotation>> {
+pub(super) fn with_replies(document: &Document, removed: HashSet<Id>) -> Vec<Arc<Annotation>> {
     if removed.is_empty() {
         return Vec::new();
     }

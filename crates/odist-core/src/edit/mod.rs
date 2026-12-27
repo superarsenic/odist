@@ -5,6 +5,7 @@ mod builder;
 mod calculating;
 mod callout;
 mod captions;
+mod comments;
 mod copying;
 mod deleting;
 mod details;
@@ -42,6 +43,10 @@ pub use callout::{
     set_callout_color, set_callout_title, toggle_callout,
 };
 pub use captions::add_table_caption;
+pub use comments::{
+    Author, COMMENT, Comment, CommentError, Remark, add_comment, change_comment, comments,
+    delete_comment, reply_to_comment, resolve_comment,
+};
 pub use deleting::{delete_backward, delete_forward, delete_selection};
 pub use details::{ChapterDetails, DetailsError, OwnField, set_details};
 pub use extension_block::{

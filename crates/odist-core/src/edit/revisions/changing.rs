@@ -1,13 +1,15 @@
+use super::marks::{kept_marks, restore_marks};
 use super::place::{RevisedPart, RevisedPlace, place_of_selection, revised_parts};
 use super::record::{
     REVISIONS, Record, Revision, content_from, content_value, empty_content, numbered, with_record,
 };
+use crate::edit::annotating::unmark;
 use crate::edit::builder::{Builder, empty_paragraph};
 use crate::edit::copying::Copying;
 use crate::edit::fragment::{copy_blocks, copy_fragment, paste_into, paste_notes};
 use crate::{
-    Annotation, AnnotationMark, AnnotationRole, AnnotationSet, CharOffset, Document, Id, Marks,
-    Operation, Position, Selection, Transaction, UndoGrouping,
+    Annotation, AnnotationMark, AnnotationRole, AnnotationSet, Document, Id, Marks, Operation,
+    Position, Selection, Transaction, UndoGrouping,
 };
 use std::sync::Arc;
 use thiserror::Error;
@@ -39,6 +41,7 @@ pub fn create_revision(
         name,
         created_ms: now_ms,
         hidden: None,
+        marks: None,
     };
     let mut builder = Builder::new(document, selection);
     if let Some(part) = around {
@@ -104,9 +107,15 @@ pub fn show_revision(
         return Err(RevisionError::Overlaps);
     }
     hide_the_shown(document, found, &mut record);
+    let marks = kept_marks(document, &found.place);
+    let shown = record.shown;
+    if let Some(shown) = record.revisions.iter_mut().find(|one| one.id == shown) {
+        shown.marks = marks;
+    }
     let wanted = record.revisions.iter_mut().find(|one| one.id == revision);
     let wanted = wanted.ok_or(RevisionError::Unknown)?;
     let content = wanted.hidden.take();
+    let marks = wanted.marks.take();
     let content = content.as_ref().and_then(content_from);
     let content = content.ok_or(RevisionError::Unreadable)?;
     record.shown = revision;
@@ -121,6 +130,12 @@ pub fn show_revision(
         }
     };
     change_record(&mut builder, part, &record);
+    if let Some(marks) = marks {
+        let parts = revised_parts(builder.document());
+        if let Some(shown) = parts.iter().find(|known| known.id == part) {
+            restore_marks(&mut builder, &shown.place, &marks);
+        }
+    }
     builder.ensure_trailing_paragraph();
     let caret = caret.ok_or(RevisionError::Unreadable)?;
     Ok(builder.finish(UndoGrouping::Separate, caret))
@@ -165,18 +180,7 @@ pub fn delete_revision(
     if record.has_a_choice() {
         return Ok(builder.finish_keeping_selection());
     }
-    let marked = document.nodes.values().filter(|node| {
-        let mut runs = node.text().into_iter().flat_map(|text| text.runs());
-        node.annotations.holds(part) || runs.any(|run| run.marks.annotations.holds(part))
-    });
-    for node in marked {
-        builder.set_annotations(node.id, node.annotations.without(part));
-        let end = CharOffset(node.text_length());
-        builder.change_marks(node.id, CharOffset(0), end, |marks| Marks {
-            annotations: marks.annotations.without(part),
-            ..marks.clone()
-        });
-    }
+    unmark(&mut builder, part);
     Ok(builder.finish_keeping_selection())
 }
 
