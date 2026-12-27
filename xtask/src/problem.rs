@@ -6,7 +6,7 @@ use thiserror::Error;
 pub enum Problem {
     #[error("{0}")]
     Usage(&'static str),
-    #[error("release packages are made on Windows and Linux only")]
+    #[error("release packages are made on Windows, Linux and Macs with Apple silicon only")]
     System,
     #[error("{}: {error}", path.display())]
     File { path: PathBuf, error: io::Error },

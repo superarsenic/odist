@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod bundle;
 mod crates;
 mod fonts;
 mod licences;

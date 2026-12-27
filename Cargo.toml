@@ -60,7 +60,7 @@ thiserror = "2.0.24"
 proptest = "1.12.0"
 insta = "1.49.0"
 krilla = { version = "=0.8.2", default-features = false, features = ["raster-images"] }
-object = { version = "0.40.0", default-features = false, features = ["elf", "pe", "read_core", "std"] }
+object = { version = "0.40.0", default-features = false, features = ["elf", "macho", "pe", "read_core", "std"] }
 
 [profile.dev]
 debug = "line-tables-only"

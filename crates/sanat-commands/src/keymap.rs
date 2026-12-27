@@ -3,8 +3,13 @@ use crate::leader::Leader;
 use crate::list::COMMANDS;
 use crate::press::KeyPress;
 use crate::shortcut::{Modifiers, Shortcut, Stroke};
+use crate::system::System;
 use crate::{Command, Key};
 
+const HELD: &str = match System::CURRENT {
+    System::Mac => "Cmd, Ctrl or Option",
+    System::Other => "Ctrl or Alt",
+};
 const BETWEEN_KEYS: &str = " · ";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,7 +32,7 @@ pub(crate) struct Found {
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum CannotAssign {
-    #[error("Use a key together with Ctrl or Alt, or a function key")]
+    #[error("Use a key together with {HELD}, or a function key")]
     NeedsModifier,
     #[error("Already used by “{}”", title_of(.0))]
     UsedBy(String),
@@ -35,20 +40,24 @@ pub enum CannotAssign {
 
 impl Default for Keymap {
     fn default() -> Self {
+        Self::of_system(System::CURRENT)
+    }
+}
+
+impl Keymap {
+    pub(crate) fn with_shortcuts(of: impl Fn(&Command) -> Vec<Shortcut>) -> Self {
         Self {
             bound: COMMANDS
                 .iter()
                 .map(|command| Bound {
                     command: command.id.to_owned(),
-                    shortcuts: default_shortcuts(command.id),
+                    shortcuts: of(command),
                 })
                 .collect(),
             leader: Leader::standard(),
         }
     }
-}
 
-impl Keymap {
     pub fn shortcuts(&self, command: &str) -> &[Shortcut] {
         self.bound
             .iter()
@@ -155,11 +164,7 @@ impl Keymap {
 
 pub fn default_shortcuts(command: &str) -> Vec<Shortcut> {
     Command::find(command).map_or_else(Vec::new, |command| {
-        command
-            .shortcuts
-            .iter()
-            .filter_map(|text| text.parse().ok())
-            .collect()
+        command.default_shortcuts_on(System::CURRENT)
     })
 }
 

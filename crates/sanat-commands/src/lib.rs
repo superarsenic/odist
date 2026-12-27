@@ -14,6 +14,7 @@ mod menu;
 mod menus;
 mod press;
 mod shortcut;
+mod system;
 mod toolbar;
 
 pub use command::{Category, Command, Condition, belongs_to_project};
@@ -34,6 +35,7 @@ pub use menus::{
 };
 pub use press::{KeyPress, Typed};
 pub use shortcut::{MAX_STROKES, Modifiers, NotAKey, Shortcut, Stroke};
+pub use system::System;
 pub use toolbar::{
     COMFORTABLE_PICKER, ColorTool, Contents, FIXED_TOOLS, Face, LEFT_TOOLS, NARROWEST_PICKER,
     RIGHT_TOOLS, TOOL_GROUPS, Tool, ToolButton, ToolGroup, ToolbarRoom, ToolbarRows,

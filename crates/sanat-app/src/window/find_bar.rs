@@ -13,7 +13,7 @@ use gpui::{
     div, prelude::FluentBuilder, px,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
-use sanat_commands::{Command, LocalCommand, Place};
+use sanat_commands::{Command, LocalCommand, Place, System};
 
 const CONTEXT: &str = "SanatFind";
 const MARGIN: f32 = 14.0;
@@ -239,7 +239,9 @@ impl MainWindow {
         let title = command.map_or(id, |command| command.title);
         let keys = command.map_or_else(String::new, |command| {
             if LocalCommand::find(id).is_some() {
-                command.shortcuts.join(" ")
+                let shortcuts = command.default_shortcuts_on(System::CURRENT);
+                let keys: Vec<String> = shortcuts.iter().map(ToString::to_string).collect();
+                keys.join(" ")
             } else {
                 cx.global::<Keys>().shown_for(id)
             }

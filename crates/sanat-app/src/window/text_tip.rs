@@ -5,8 +5,13 @@ use gpui::{
     Anchor, App, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Role,
     SharedString, StatefulInteractiveElement, Styled, Task, anchored, deferred, div, point, px,
 };
+use sanat_commands::System;
 use std::time::Duration;
 
+const HOW_TO_OPEN: &str = match System::CURRENT {
+    System::Mac => "Cmd+click to open",
+    System::Other => "Ctrl+click to open",
+};
 const SHOWN_AFTER: Duration = Duration::from_millis(500);
 const WIDEST: f32 = 420.0;
 const ABOVE_TEXT: f32 = 4.0;
@@ -78,8 +83,7 @@ impl MainWindow {
             .text_size(SMALL_FONT_SIZE)
             .text_color(theme.text);
         let tip = if is_link {
-            tip.child(div().truncate().child(text))
-                .child("Ctrl+click to open")
+            tip.child(div().truncate().child(text)).child(HOW_TO_OPEN)
         } else {
             tip.child(text)
         };

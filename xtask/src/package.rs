@@ -1,3 +1,4 @@
+use crate::bundle::{DEPLOYMENT_VARIABLE, OLDEST_MACOS, bundle, sign};
 use crate::crates::shipped_crates;
 use crate::fonts::fonts_below;
 use crate::licences::{Kind, Licences, Part};
@@ -26,6 +27,7 @@ pub fn package(out: Option<PathBuf>) -> Result<(), Problem> {
     building
         .args(["build", "--release", "--locked", "--package", PROGRAM])
         .args(["--config", UNWINDING])
+        .env(DEPLOYMENT_VARIABLE, OLDEST_MACOS)
         .env(LICENCE_VARIABLE, data.join(LICENCE_DATA));
     run(building)?;
     let built = workspace.target_folder.join("release");
@@ -34,8 +36,15 @@ pub fn package(out: Option<PathBuf>) -> Result<(), Problem> {
     let libraries = check_libraries(&program)?;
     let out = out.unwrap_or_else(|| workspace.root.join("dist").join(std::env::consts::OS));
     write(&out, &licences)?;
-    let target = out.join(format!("sanat{EXE_SUFFIX}"));
-    fs::copy(&built, &target).map_err(at(&target))?;
+    let target = if cfg!(target_os = "macos") {
+        let bundle = bundle(&built, &out.join(LICENCE_TEXTS), &out)?;
+        sign(&bundle)?;
+        bundle
+    } else {
+        let target = out.join(format!("sanat{EXE_SUFFIX}"));
+        fs::copy(&built, &target).map_err(at(&target))?;
+        target
+    };
     let size = program.len() as f64 / BYTES_PER_MEGABYTE;
     println!("{}: {size:.1} MB", target.display());
     println!("needs {}", libraries.join(", "));

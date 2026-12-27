@@ -14,7 +14,7 @@ impl EdgeCommand {
     pub fn shortcut(&self) -> &'static str {
         let command = LocalCommand::find(self.choose);
         command
-            .and_then(|command| command.shortcuts.first())
+            .and_then(|command| command.keys().first())
             .map_or("", |keys| keys)
     }
 

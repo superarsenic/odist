@@ -1,7 +1,9 @@
 use crate::problem::Problem;
 use object::elf::DT_NEEDED;
 use object::endian::LittleEndian;
+use object::macho::MachHeader64;
 use object::read::elf::ElfFile64;
+use object::read::macho::{MachHeader, MachOFile64};
 use object::read::pe::PeFile64;
 use object::{File, FileKind};
 
@@ -44,6 +46,8 @@ const LINUX_LIBRARIES: [&str; 8] = [
     "libxkbcommon.so.0",
 ];
 
+const FOLDERS_OF_MACOS: [&str; 2] = ["/usr/lib/", "/system/library/"];
+
 pub fn check_libraries(program: &[u8]) -> Result<Vec<String>, Problem> {
     let libraries = libraries_of(program)?;
     let foreign: Vec<String> = libraries
@@ -60,7 +64,11 @@ pub fn check_libraries(program: &[u8]) -> Result<Vec<String>, Problem> {
 
 fn is_of_the_system(library: &str) -> bool {
     let library = library.to_lowercase();
-    WINDOWS_LIBRARIES.contains(&library.as_str()) || LINUX_LIBRARIES.contains(&library.as_str())
+    WINDOWS_LIBRARIES.contains(&library.as_str())
+        || LINUX_LIBRARIES.contains(&library.as_str())
+        || FOLDERS_OF_MACOS
+            .iter()
+            .any(|folder| library.starts_with(folder))
 }
 
 fn libraries_of(program: &[u8]) -> Result<Vec<String>, Problem> {
@@ -90,6 +98,16 @@ fn libraries_of(program: &[u8]) -> Result<Vec<String>, Problem> {
                 }
             }
         }
+        FileKind::MachO64 => {
+            let file: MachOFile64<LittleEndian> = MachOFile64::parse(program)?;
+            let header: &MachHeader64<LittleEndian> = file.macho_header();
+            let mut commands = header.load_commands(LittleEndian, program, 0)?;
+            while let Some(command) = commands.next()? {
+                if let Some(library) = command.dylib()? {
+                    names.push(command.string(LittleEndian, library.dylib.name)?);
+                }
+            }
+        }
         _ => {
             File::parse(program)?;
             return Err(Problem::System);
@@ -108,6 +126,11 @@ mod tests {
 
     const RENAMED: (&[u8], &[u8]) = if cfg!(windows) {
         (b"ntdll.dll\0", b"other.dll\0")
+    } else if cfg!(target_os = "macos") {
+        (
+            b"/usr/lib/libSystem.B.dylib\0",
+            b"/opt/lib/libSystem.B.dylib\0",
+        )
     } else {
         (b"libc.so.6\0", b"libo.so.6\0")
     };
@@ -121,6 +144,8 @@ mod tests {
         let libraries = check_libraries(&this_program()).unwrap();
         let common = if cfg!(windows) {
             "kernel32.dll"
+        } else if cfg!(target_os = "macos") {
+            "/usr/lib/libSystem.B.dylib"
         } else {
             "libc.so.6"
         };
@@ -147,7 +172,13 @@ mod tests {
 
     #[test]
     fn libraries_of_compilers_are_foreign() {
-        for library in ["VCRUNTIME140.dll", "ucrtbase.dll", "libstdc++.so.6"] {
+        for library in [
+            "VCRUNTIME140.dll",
+            "ucrtbase.dll",
+            "libstdc++.so.6",
+            "/opt/homebrew/lib/libpng.dylib",
+            "@rpath/libother.dylib",
+        ] {
             assert!(!is_of_the_system(library), "{library}");
         }
     }

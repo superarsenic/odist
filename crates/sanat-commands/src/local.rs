@@ -1,6 +1,6 @@
 use crate::command::{Category, Command, Condition};
 use crate::press::KeyPress;
-use crate::shortcut::Shortcut;
+use crate::system::System;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Place {
@@ -161,12 +161,10 @@ impl LocalCommand {
     pub fn pressed(place: Place, press: &KeyPress) -> impl Iterator<Item = &'static Command> {
         let strokes = press.strokes();
         Self::in_place(place).filter(move |command| {
-            command.shortcuts.iter().any(|text| {
-                text.parse::<Shortcut>()
-                    .is_ok_and(|shortcut| match shortcut.strokes() {
-                        [only] => strokes.contains(only),
-                        _ => false,
-                    })
+            let mut shortcuts = command.default_shortcuts_on(System::CURRENT).into_iter();
+            shortcuts.any(|shortcut| match shortcut.strokes() {
+                [only] => strokes.contains(only),
+                _ => false,
             })
         })
     }

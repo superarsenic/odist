@@ -1,11 +1,19 @@
 use crate::key::{Key, Named};
+use crate::system::System;
 use std::fmt;
 use std::str::FromStr;
 
 pub const MAX_STROKES: usize = 4;
 
 const KEYPAD: &str = "num";
-const COMMAND_KEY: &str = "Meta";
+const COMMAND_KEY: &str = match System::CURRENT {
+    System::Mac => "Cmd",
+    System::Other => "Meta",
+};
+const ALT_KEY: &str = match System::CURRENT {
+    System::Mac => "Option",
+    System::Other => "Alt",
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Modifiers {
@@ -38,8 +46,9 @@ impl Modifiers {
         }
     }
 
-    fn hold(&mut self, name: &str) -> bool {
+    fn hold(&mut self, name: &str, system: System) -> bool {
         let held = match name.to_ascii_lowercase().as_str() {
+            "mod" if system == System::Mac => &mut self.command,
             "mod" | "ctrl" | "control" => &mut self.control,
             "alt" | "option" => &mut self.alt,
             "shift" => &mut self.shift,
@@ -58,6 +67,10 @@ pub struct Stroke {
 }
 
 impl Stroke {
+    pub fn read(text: &str, system: System) -> Result<Self, NotAKey> {
+        read_stroke(text, system).ok_or_else(|| NotAKey(text.to_owned()))
+    }
+
     pub fn replaces_typing(self) -> bool {
         let is_plain = self.modifiers == Modifiers::NONE;
         let is_shifted = self.modifiers == Modifiers::SHIFT;
@@ -76,6 +89,28 @@ fn is_writing_key(key: Key) -> bool {
 pub struct Shortcut(Vec<Stroke>);
 
 impl Shortcut {
+    pub fn read(text: &str, system: System) -> Result<Self, NotAKey> {
+        let parts: Vec<&str> = text.split_whitespace().take(MAX_STROKES + 1).collect();
+        if parts.is_empty() || parts.len() > MAX_STROKES {
+            return Err(NotAKey(text.to_owned()));
+        }
+        let last = parts.len() - 1;
+        parts
+            .iter()
+            .enumerate()
+            .map(|(index, part)| {
+                let part = if index < last {
+                    without_comma(part)
+                } else {
+                    part
+                };
+                read_stroke(part, system)
+            })
+            .collect::<Option<Vec<_>>>()
+            .map(Self)
+            .ok_or_else(|| NotAKey(text.to_owned()))
+    }
+
     pub fn strokes(&self) -> &[Stroke] {
         &self.0
     }
@@ -95,7 +130,7 @@ impl FromStr for Stroke {
     type Err = NotAKey;
 
     fn from_str(text: &str) -> Result<Self, NotAKey> {
-        read_stroke(text).ok_or_else(|| NotAKey(text.to_owned()))
+        Self::read(text, System::CURRENT)
     }
 }
 
@@ -103,24 +138,7 @@ impl FromStr for Shortcut {
     type Err = NotAKey;
 
     fn from_str(text: &str) -> Result<Self, NotAKey> {
-        let parts: Vec<&str> = text.split_whitespace().take(MAX_STROKES + 1).collect();
-        if parts.is_empty() || parts.len() > MAX_STROKES {
-            return Err(NotAKey(text.to_owned()));
-        }
-        let last = parts.len() - 1;
-        parts
-            .iter()
-            .enumerate()
-            .map(|(index, part)| {
-                read_stroke(if index < last {
-                    without_comma(part)
-                } else {
-                    part
-                })
-            })
-            .collect::<Option<Vec<_>>>()
-            .map(Self)
-            .ok_or_else(|| NotAKey(text.to_owned()))
+        Self::read(text, System::CURRENT)
     }
 }
 
@@ -131,7 +149,7 @@ fn without_comma(part: &str) -> &str {
     }
 }
 
-fn read_stroke(text: &str) -> Option<Stroke> {
+fn read_stroke(text: &str, system: System) -> Option<Stroke> {
     let (held, name) = match text.strip_suffix('+') {
         Some("") => (None, text),
         Some(held) => (Some(held.strip_suffix('+')?), "+"),
@@ -144,7 +162,7 @@ fn read_stroke(text: &str) -> Option<Stroke> {
         ..Modifiers::NONE
     };
     for modifier in held.into_iter().flat_map(|held| held.split('+')) {
-        if !modifiers.hold(modifier) && !modifier.eq_ignore_ascii_case(KEYPAD) {
+        if !modifiers.hold(modifier, system) && !modifier.eq_ignore_ascii_case(KEYPAD) {
             return None;
         }
     }
@@ -165,7 +183,7 @@ impl fmt::Display for Stroke {
         for (held, name) in [
             (command, COMMAND_KEY),
             (control, "Ctrl"),
-            (alt, "Alt"),
+            (alt, ALT_KEY),
             (shift, "Shift"),
         ] {
             if held {

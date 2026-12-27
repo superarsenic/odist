@@ -1,0 +1,56 @@
+name: macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [macos]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Apple silicon
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore built dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: macos-${{ github.run_id }}
+          restore-keys: macos-
+      - name: Package
+        run: cargo xtask package
+      - name: Start the program
+        run: |
+          dist/macos/Sanat.app/Contents/MacOS/sanat > started.txt 2>&1 &
+          sanat=$!
+          sleep 10
+          cat started.txt
+          kill -0 "$sanat"
+          screencapture -x started.png || true
+          kill "$sanat"
+      - name: Pack
+        run: ditto -c -k --keepParent dist/macos/Sanat.app Sanat-macos-arm64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sanat-macos-arm64
+          path: |
+            Sanat-macos-arm64.zip
+            started.png
+      - name: Test what draws no windows
+        run: >
+          cargo test --locked --no-fail-fast --workspace
+          --exclude sanat-app --exclude sanat-render

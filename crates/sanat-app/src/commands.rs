@@ -26,7 +26,7 @@ pub fn bindings_in(
     let context = KeyBindingContextPredicate::parse(context).ok().map(Rc::new);
     LocalCommand::in_place(place)
         .flat_map(|command| {
-            let shortcuts = command.shortcuts.iter();
+            let shortcuts = command.keys().iter();
             shortcuts.filter_map(move |text| Some((command.id, text.parse().ok()?)))
         })
         .map(|(id, shortcut)| {
@@ -81,7 +81,7 @@ mod tests {
     #[gpui::test]
     fn the_keys_of_a_place_become_bindings(cx: &mut gpui::TestAppContext) {
         let keys = LocalCommand::in_place(Place::BorderEdges)
-            .map(|command| command.shortcuts.len())
+            .map(|command| command.keys().len())
             .sum::<usize>();
         let bindings = cx.update(|cx| bindings_in(Place::BorderEdges, "Edges", cx));
         let bindings = bindings.unwrap();
