@@ -344,8 +344,10 @@ where
             let number = self.look.setup.number_of_page(page);
             Some(((document, target.paragraph?), number))
         });
+        let numbers = Arc::new(numbers.collect());
         PagesOfHeadings {
-            numbers: numbers.collect(),
+            in_chapter: Arc::clone(&numbers),
+            in_project: numbers,
             widest: self.look.setup.wide_page_number().into(),
         }
     }

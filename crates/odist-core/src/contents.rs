@@ -82,11 +82,27 @@ pub struct Headings {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PagesOfHeadings {
-    pub numbers: HashMap<(Id, Id), String>,
+    pub in_chapter: Arc<HashMap<(Id, Id), String>>,
+    pub in_project: Arc<HashMap<(Id, Id), String>>,
     pub widest: Arc<str>,
 }
 
+impl PagesOfHeadings {
+    pub fn number_in(&self, contents: &Node, heading: (Id, Id)) -> Option<&str> {
+        let numbers = if contents.lists_project() {
+            &self.in_project
+        } else {
+            &self.in_chapter
+        };
+        numbers.get(&heading).map(String::as_str)
+    }
+}
+
 impl Headings {
+    pub fn of_chapter(&self) -> &[ContentsEntry] {
+        &self.chapter
+    }
+
     pub fn of(document: &Document, styles: &ResolvedStyles, project: &[ChapterHeadings]) -> Self {
         let chapter = ContentsEntry::all_of(document, styles);
         if project.is_empty() {

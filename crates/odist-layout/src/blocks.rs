@@ -953,6 +953,11 @@ impl Blocks {
         contents.any(|block| block.node.lists_project())
     }
 
+    pub(crate) fn numbers_project(&self) -> bool {
+        let mut contents = self.contents.iter().filter_map(|id| self.blocks.get(id));
+        contents.any(|block| block.node.lists_project() && block.node.shows_page_numbers())
+    }
+
     pub(crate) fn mark_contents_stale(&mut self) {
         let contents: Vec<Id> = self.contents.iter().copied().collect();
         for id in contents {

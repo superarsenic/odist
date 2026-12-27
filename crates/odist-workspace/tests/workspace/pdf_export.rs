@@ -668,3 +668,43 @@ fn page_numbers_can_be_left_out_of_a_table_of_contents() {
     assert!(!pdf.text(0).contains(". ."));
     assert_eq!(link_places(&pdf).len(), 1);
 }
+
+#[test]
+fn chapters_measured_for_the_screen_have_the_pages_of_the_pdf() {
+    let mut first = long_text(1_200);
+    first.push(heading("Far", 1));
+    let mut second = long_text(700);
+    second.push(heading("Farther", 2));
+    let front = document(vec![Node::contents_of_project(), heading("Near", 1)]);
+    let documents = [
+        ("a", document(first)),
+        ("b", front),
+        ("c", document(second)),
+    ];
+    let styles = look(PageSetup::default()).styles;
+    let listed = documents
+        .iter()
+        .map(|(name, document)| odist_core::ChapterHeadings::of(document, (*name).into(), &styles));
+    let project: Arc<[_]> = listed.collect();
+    let mut before = 0;
+    let mut pages = Vec::new();
+    for (name, document) in &documents {
+        let look = look(PageSetup::default());
+        let chapter = odist_workspace::UnmeasuredChapter {
+            document: document.clone(),
+            name: (*name).into(),
+            project: Arc::clone(&project),
+            setup: look.setup,
+            styles: look.styles,
+            typesetter: look.typesetter,
+        };
+        let measured = chapter.measure(&Cancel::default()).unwrap();
+        let last = measured.headings.last().unwrap().1;
+        pages.push((before + last) as usize);
+        before += measured.count;
+    }
+    let pdf = read(&book(documents.into()), PageSetup::default());
+    let expected = ["Far", "Near", "Farther"].map(|title| page_of(&pdf, title));
+    assert_eq!(pages, expected);
+    assert_eq!(before as usize, pdf.pages().len());
+}

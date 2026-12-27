@@ -2,6 +2,7 @@ use crate::document_layout::DocumentLayout;
 use crate::markers::Marker;
 use odist_core::{ChapterHeadings, ContentsEntry, Headings, Id, Node, NodeKind, PagesOfHeadings};
 use odist_scene::{Point, Rectangle};
+use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -58,6 +59,16 @@ impl DocumentLayout {
         self.blocks.lists_project()
     }
 
+    pub fn numbers_project(&self) -> bool {
+        self.blocks.numbers_project()
+    }
+
+    pub fn show_project_numbers(&mut self, numbers: Arc<HashMap<(Id, Id), String>>) -> bool {
+        let is_changed = self.project_numbers != numbers;
+        self.project_numbers = numbers;
+        is_changed
+    }
+
     pub fn show_project_headings(&mut self, headings: Arc<[ChapterHeadings]>) -> bool {
         if self.project_headings == headings {
             return false;
@@ -84,6 +95,36 @@ impl DocumentLayout {
             self.show();
         }
         is_changed
+    }
+
+    pub fn number_headings(&mut self) -> bool {
+        let paper = self.sheet.paper().copied();
+        let Some(paper) = paper.filter(|_| self.blocks.has_contents()) else {
+            return self.show_pages_of_headings(None);
+        };
+        if !self.is_finished() && self.heading_pages.is_some() {
+            return false;
+        }
+        let setup = paper.setup();
+        let mut pages = PagesOfHeadings {
+            widest: setup.wide_page_number().into(),
+            ..PagesOfHeadings::default()
+        };
+        if self.is_finished() {
+            let own = self.settings.entries.of_chapter().iter();
+            let numbers = own.filter_map(|entry| {
+                let page = self.line_place(entry.heading, 0)?.page?;
+                let number = setup.number_of_page(paper.pages_before + page);
+                Some(((entry.document, entry.heading), number))
+            });
+            pages.in_chapter = Arc::new(numbers.collect());
+        }
+        pages.in_project = Arc::clone(if self.project_headings.is_empty() {
+            &pages.in_chapter
+        } else {
+            &self.project_numbers
+        });
+        self.show_pages_of_headings(Some(Arc::new(pages)))
     }
 
     pub fn listed_lines_on(&mut self, page: u32) -> Vec<((Id, Id), Rectangle)> {

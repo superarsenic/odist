@@ -14,6 +14,7 @@ mod gradient;
 mod known_projects;
 mod languages;
 mod listed_chapters;
+mod measured_chapter;
 mod panes;
 mod panes_json;
 mod pdf_export;
@@ -41,6 +42,7 @@ pub use extensions::{
 };
 pub use file_export::{ExportStopped, FileProblem, WrittenFiles, write_files};
 pub use languages::{KnownLanguage, known_languages, language_name};
+pub use measured_chapter::{PagesOfChapter, UnmeasuredChapter};
 pub use odist_pdf::{Cancel, Date, Progress};
 pub use panes::{
     Area, Direction, Divider, LARGEST_PANE_COUNT, Pane, PaneId, Panes, Resize, SMALLEST_SHARE,

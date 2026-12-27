@@ -130,3 +130,52 @@ fn the_tab_appears_on_the_contents_and_changes_them(cx: &mut TestAppContext) {
     assert!(!shown_contents(&mut shelf).contains("One"));
     finish(&mut shelf);
 }
+
+fn page_numbers(shelf: &mut Shelf, of_project: bool) -> Vec<String> {
+    shelf.view(|view, _, _| {
+        let layout = view.page().layout();
+        let blocks = view.page().document().blocks();
+        let mut contents = blocks.filter(|node| node.kind == NodeKind::Contents);
+        let Some(contents) = contents.find(|node| node.lists_project() == of_project) else {
+            return Vec::new();
+        };
+        let headings = layout.headings();
+        let numbers = headings.shown(contents).filter_map(|entry| {
+            let pages = headings.pages.as_ref()?;
+            let number = pages.number_in(contents, (entry.document, entry.heading))?;
+            Some(number.to_owned())
+        });
+        numbers.collect()
+    })
+}
+
+#[gpui::test]
+fn page_numbers_go_on_through_the_whole_project(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let on_a_new_page = |text| {
+        let node = heading(text);
+        let page = Some("page".into());
+        Node {
+            attributes: node.attributes.with(odist_core::attribute::BREAK, page),
+            ..node
+        }
+    };
+    let zone = ["Far away", "Farther", "Farthest"].map(on_a_new_page);
+    folder.write_nodes("Zone", zone.into());
+    let mut shelf = with_contents(&folder, cx);
+    shelf.wait_for("the chapter has its page", |shelf| {
+        page_numbers(shelf, false) == ["1"]
+    });
+    shelf.command("workspace.newContents");
+    shelf.wait_for("each chapter has been measured", |shelf| {
+        let numbers = page_numbers(shelf, true);
+        numbers.len() == 6 && {
+            let numbers: Vec<u32> = numbers.iter().map(|one| one.parse().unwrap()).collect();
+            let zone = numbers[2];
+            numbers[..2].iter().all(|page| *page < zone)
+                && numbers[4] == numbers[3] + 1
+                && numbers[5] == numbers[3] + 2
+        }
+    });
+    finish(&mut shelf);
+}

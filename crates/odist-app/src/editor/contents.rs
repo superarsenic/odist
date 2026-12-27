@@ -2,8 +2,9 @@ use super::notice::Refusal;
 use super::page::Page;
 use super::view::EditorView;
 use gpui::Context;
-use odist_core::ChapterHeadings;
 use odist_core::edit::{self, ContentsSetting};
+use odist_core::{ChapterHeadings, Id};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -70,6 +71,16 @@ impl Page {
 }
 
 impl EditorView {
+    pub fn show_project_numbers(
+        &mut self,
+        numbers: Arc<HashMap<(Id, Id), String>>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.page_mut().layout_mut().show_project_numbers(numbers) {
+            cx.notify();
+        }
+    }
+
     pub fn show_project_headings(
         &mut self,
         headings: Arc<[ChapterHeadings]>,

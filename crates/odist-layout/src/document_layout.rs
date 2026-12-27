@@ -14,7 +14,7 @@ use odist_core::{
     Transaction,
 };
 use odist_text::Typesetter;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -46,6 +46,7 @@ pub struct DocumentLayout {
     pub(crate) note_place: NotePlace,
     pub(crate) project_headings: Arc<[ChapterHeadings]>,
     pub(crate) heading_pages: Option<Arc<PagesOfHeadings>>,
+    pub(crate) project_numbers: Arc<HashMap<(Id, Id), String>>,
     waiting: VecDeque<(usize, Id)>,
     longest_step: Option<Duration>,
     searches: u64,
@@ -80,6 +81,7 @@ impl DocumentLayout {
             },
             project_headings: Arc::default(),
             heading_pages: None,
+            project_numbers: Arc::default(),
             marginalia: Marginalia::default(),
             background: Background::new(&typesetter),
             typesetter,

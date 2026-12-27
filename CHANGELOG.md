@@ -9,6 +9,7 @@ What is new for people who use Odist, newest version first.
 - "New contents chapter" makes a chapter that lists the whole project: every chapter with its headings below it. "Chapter titles" in the Contents tab leaves the chapters out.
 - The Contents tab of the settings panel sets what is listed and how many levels of headings. Each level has its own paragraph style, Contents 1 to Contents 6.
 - In a PDF, a table of contents has page numbers after a dotted line, and each entry leads to its heading. "Page numbers" in the Contents tab leaves them out. Markdown gets a linked list and plain text a simple one.
+- The page numbers of a table of contents are also on the screen when the text is shown on pages. For the whole project, they go on from chapter to chapter, as in a PDF of all chapters.
 
 ## Next
 

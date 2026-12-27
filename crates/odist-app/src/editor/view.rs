@@ -690,6 +690,7 @@ impl EditorView {
         };
         self.read_aloud(window, cx);
         let layout = self.page.layout_mut();
+        layout.number_headings();
         layout.continue_in_background(&pool, &(Arc::new(|| ()) as _));
         let is_focused = self.focus.is_focused(window);
         let cursor = Cursor::of(cx);

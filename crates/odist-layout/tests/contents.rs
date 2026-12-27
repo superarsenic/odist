@@ -6,8 +6,8 @@ mod support;
 use odist_core::edit::{self, ContentsSetting};
 use odist_core::style::ParagraphChanges;
 use odist_core::{
-    ChapterHeadings, Document, Id, Node, PageSetup, PagesOfHeadings, Position, Selection, StyleRef,
-    StyleSheet, Transaction, attribute,
+    ChapterHeadings, Document, Id, Node, PageSetup, PagesOfHeadings, ParagraphBreak, Position,
+    Selection, StyleRef, StyleSheet, Transaction, attribute,
 };
 use odist_layout::{Changes, DocumentLayout, Movement, Sheet};
 use odist_scene::{Layer, Point};
@@ -264,8 +264,9 @@ fn page_numbers_stand_at_the_edge_and_never_move_the_entries() {
         let numbers = headings.into_iter().zip(numbers);
         let numbers = numbers.map(|(id, number)| ((document, id), number.to_owned()));
         Some(Arc::new(PagesOfHeadings {
-            numbers: numbers.collect(),
+            in_chapter: Arc::new(numbers.collect()),
             widest: "0000".into(),
+            ..PagesOfHeadings::default()
         }))
     };
     let edges = |layout: &DocumentLayout| {
@@ -296,8 +297,9 @@ fn the_page_number_of_an_arabic_heading_stands_at_the_left() {
     let mut layout = lay_out_all(&document_of(nodes));
     let place = (layout.document().id(), block(&layout, 5));
     let pages = PagesOfHeadings {
-        numbers: [(place, "7".to_owned())].into(),
+        in_chapter: Arc::new([(place, "7".to_owned())].into()),
         widest: "0000".into(),
+        ..PagesOfHeadings::default()
     };
     layout.show_pages_of_headings(Some(Arc::new(pages)));
     finish(&mut layout);
@@ -305,4 +307,49 @@ fn the_page_number_of_an_arabic_heading_stands_at_the_left() {
     let runs = &shown.layer(Layer::Text).glyphs;
     let number = runs.iter().find(|run| *run.text == *"7").unwrap();
     assert!(number.origin.x < WIDTH * 0.2, "{}", number.origin.x);
+}
+
+#[test]
+fn on_pages_the_numbers_follow_the_headings() {
+    let mut nodes = book();
+    nodes[3] = with(nodes[3].clone(), attribute::BREAK, "page");
+    let setup = PageSetup {
+        first_page_number: 5,
+        ..PageSetup::default()
+    };
+    let mut layout = lay_out_all(&document_of(nodes));
+    let numbers = |layout: &DocumentLayout| {
+        let pages = layout.headings().pages.clone();
+        let entries = layout.headings().of_chapter().to_vec();
+        let number = |entry: &odist_core::ContentsEntry| {
+            let pages = pages.as_ref()?;
+            let place = (entry.document, entry.heading);
+            pages.in_chapter.get(&place).cloned()
+        };
+        entries.iter().filter_map(number).collect::<Vec<_>>()
+    };
+    assert!(!layout.number_headings());
+    layout.set_sheet(Sheet::pages(&setup));
+    assert!(layout.number_headings());
+    assert!(numbers(&layout).is_empty());
+    finish(&mut layout);
+    let height = layout.content_height();
+    assert!(layout.number_headings());
+    finish(&mut layout);
+    assert_eq!(numbers(&layout), ["5", "6", "6"]);
+    assert_eq!(layout.content_height(), height);
+    assert!(!layout.number_headings());
+    let words = Selection::at(Position::new(block(&layout, 1), 0));
+    let parted = edit::insert_break(layout.document(), words, ParagraphBreak::Page, &|_| true);
+    apply(&mut layout, &parted);
+    layout.number_headings();
+    finish(&mut layout);
+    layout.number_headings();
+    assert_eq!(numbers(&layout), ["6", "7", "7"]);
+    layout.set_sheet(Sheet::Endless {
+        width: WIDTH,
+        margin: 0.0,
+    });
+    assert!(layout.number_headings());
+    assert!(numbers(&layout).is_empty());
 }

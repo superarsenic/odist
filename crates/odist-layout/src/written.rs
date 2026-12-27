@@ -388,7 +388,7 @@ impl WrittenParagraph {
             });
             let number = pages.and_then(|pages| {
                 let place = (entry.document, entry.heading);
-                pages.numbers.get(&place).cloned()
+                pages.number_in(node, place).map(str::to_owned)
             });
             let edges = (edge, edge + column.width);
             numbered.push((number, style, (edges, is_right_to_left)));
