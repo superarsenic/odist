@@ -9,8 +9,8 @@ use gpui::{
 use gpui_base::actions::SelectDown;
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
 use odist_commands::{
-    CHAPTER_MENU, Command, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow, OUTLINE_MENU,
-    SettingsTab, TEXT_MENU,
+    CHAPTER_MENU, Command, Condition, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow,
+    OUTLINE_MENU, SettingsTab, TEXT_MENU,
 };
 
 const TITLE_HEIGHT: f32 = 24.0;
@@ -78,9 +78,7 @@ impl MainWindow {
             self.side.forget_target();
         }
         self.tools.close();
-        let view = self.view(cx);
-        let page = view.as_ref().map(|view| view.read(cx).page());
-        let rows = menu.rows(|condition| page.is_some_and(|page| page.meets(condition)));
+        let rows = menu.rows(|condition| self.offers_when(condition, cx));
         let lines = self.lines_of(rows, cx);
         let main = cx.weak_entity();
         let popup = PopupMenu::build(window, cx, |popup, window, cx| {
@@ -104,6 +102,14 @@ impl MainWindow {
             _dismissal: dismissal,
         });
         cx.notify();
+    }
+
+    fn offers_when(&self, condition: Condition, cx: &App) -> bool {
+        if condition == Condition::HasVim {
+            return self.has_vim(cx);
+        }
+        self.view(cx)
+            .is_some_and(|view| view.read(cx).page().meets(condition))
     }
 
     fn dismiss_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -130,7 +136,7 @@ impl MainWindow {
         if self.can_run(chosen, cx) {
             self.run_command(chosen, window, cx);
         }
-        let lines = self.lines_of(menu.rows(|_| false), cx);
+        let lines = self.lines_of(menu.rows(|condition| self.offers_when(condition, cx)), cx);
         let main = cx.weak_entity();
         popup.update(cx, |popup, cx| {
             popup.rebuild(window, cx, |popup, window, cx| {
@@ -180,7 +186,10 @@ impl MainWindow {
             MenuRow::Entry(entry) => self.offer(&entry, cx).map(Line::Offer),
             MenuRow::Submenu(submenu) => Some(Line::Submenu(
                 submenu.label,
-                self.lines_of(submenu.rows(|_| false), cx),
+                self.lines_of(
+                    submenu.rows(|condition| self.offers_when(condition, cx)),
+                    cx,
+                ),
             )),
         };
         rows.into_iter().filter_map(line).collect()

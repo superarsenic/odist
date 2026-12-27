@@ -19,6 +19,7 @@ pub const COMMANDS: &[Command] = commands! {
     Application {
         "app.quit", "Quit", Always, ["Mod+Q"], "Q";
         "app.preferences", "Preferences…", Always, ["Mod+Alt+,"], ",";
+        "app.extensions", "Extensions…", Always, [], "X";
         "app.keyBindings", "Edit the key bindings file", Always, [], "K";
         "app.welcome", "Welcome screen", Always, [], "W";
         "app.about", "About Odist", Always, [], "?";
@@ -86,9 +87,9 @@ pub const COMMANDS: &[Command] = commands! {
         "view.zoomReset", "Actual size", Always, ["Mod+0"], "v0";
         "view.zoomFitWidth", "Zoom to page width", HasPages, ["Mod+Alt+0"], "v=";
         "view.lineNumbers.toggle", "Show or hide line numbers", Always, ["Mod+Shift+N"], "vl";
-        "view.relativeLineNumbers.toggle", "Relative line numbers in Vim mode", Always, ["Mod+Alt+Shift+N"], "vr";
+        "view.relativeLineNumbers.toggle", "Relative line numbers in Vim mode", HasVim, ["Mod+Alt+Shift+N"], "vr";
         "view.paragraphBars.toggle", "Show or hide paragraph bars", Always, [], "v|";
-        "view.whichKey.toggle", "Show or hide Vim key hints", Always, ["Mod+Alt+Shift+K"], "vh";
+        "view.whichKey.toggle", "Show or hide Vim key hints", HasVim, ["Mod+Alt+Shift+K"], "vh";
         "view.tableGuides.toggle", "Show or hide guides in tables without borders", Always, [], "vg";
         "view.tableSettings.automatic", "Show table settings while the cursor is in a table", Always, [], "vt";
         "view.panelFollowsCursor.toggle", "Settings panel follows the cursor", Always, [], "vf";

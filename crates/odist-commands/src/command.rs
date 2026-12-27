@@ -116,6 +116,7 @@ pub enum Condition {
     CanMoveSectionDown,
     HasChapters,
     HasNumberedChapter,
+    HasVim,
 }
 
 impl Condition {

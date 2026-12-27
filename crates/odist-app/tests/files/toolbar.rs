@@ -47,11 +47,21 @@ impl Shelf {
     }
 }
 
+fn is_centred(shelf: &mut Shelf) {
+    let start = shelf.area("tool-editor.undo").unwrap().left();
+    let end = shelf.area("insertTools").unwrap().right();
+    assert!(((start + end) / 2.0 - px(950.0)).abs() < px(2.0));
+}
+
 #[gpui::test]
 fn the_formatting_tools_are_centred_between_the_sides(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.resize(1900.0);
+    assert!(!shelf.has("tool-editor.vim.toggle"));
+    is_centred(&mut shelf);
+    shelf.strike("ctrl-alt-shift-v");
+    is_centred(&mut shelf);
     let mut left = |name| shelf.area(name).unwrap().left();
     let order = [
         "tool-view.sidebar.toggle",
@@ -69,9 +79,6 @@ fn the_formatting_tools_are_centred_between_the_sides(cx: &mut TestAppContext) {
     for pair in order.windows(2) {
         assert!(left(pair[0]) < left(pair[1]), "{pair:?}");
     }
-    let start = shelf.area("tool-editor.undo").unwrap().left();
-    let end = shelf.area("insertTools").unwrap().right();
-    assert!(((start + end) / 2.0 - px(950.0)).abs() < px(2.0));
     finish(&mut shelf);
 }
 

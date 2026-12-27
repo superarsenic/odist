@@ -3,9 +3,9 @@ use super::dialogs::{error_text, field};
 use crate::files::title;
 use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
-    App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
+    App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role, SharedString,
-    StatefulInteractiveElement, Styled, Subscription, Toggled, Window, actions, div, px,
+    Stateful, StatefulInteractiveElement, Styled, Subscription, Toggled, Window, actions, div, px,
     transparent_black,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
@@ -19,6 +19,7 @@ const WIDTH: f32 = 600.0;
 const ROW_HEIGHT: f32 = 46.0;
 const MOST_ROWS: f32 = 7.0;
 const AT_START: &str = "Show this when Odist starts";
+const USE_VIM: &str = "Use Vim's keys";
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -34,16 +35,19 @@ pub enum StartEvent {
     ChooseFolder,
     OpenSample,
     ShowAtStart(bool),
+    UseVim,
     Dismissed,
 }
 
 pub struct StartScreen {
     recent: Vec<(PathBuf, FocusHandle)>,
     is_shown_at_start: bool,
+    uses_vim: bool,
     name: Entity<InputState>,
     error: Option<SharedString>,
     buttons: [FocusHandle; 3],
     at_start: FocusHandle,
+    vim: FocusHandle,
     _keys: Subscription,
 }
 
@@ -60,10 +64,12 @@ impl StartScreen {
         Self {
             recent: Vec::new(),
             is_shown_at_start: true,
+            uses_vim: false,
             name,
             error: None,
             buttons: [(); 3].map(|()| cx.focus_handle()),
             at_start: cx.focus_handle(),
+            vim: cx.focus_handle(),
             _keys: keys,
         }
     }
@@ -74,7 +80,13 @@ impl StartScreen {
             .update(cx, |name, cx| name.set_value("", window, cx));
     }
 
-    pub fn show(&mut self, recent: &[PathBuf], is_shown_at_start: bool, cx: &mut Context<Self>) {
+    pub fn show(
+        &mut self,
+        recent: &[PathBuf],
+        is_shown_at_start: bool,
+        uses_vim: bool,
+        cx: &mut Context<Self>,
+    ) {
         let known = |folder: &Path| {
             let mut rows = self.recent.iter();
             let row = rows.find(|(known, _)| known == folder);
@@ -89,6 +101,7 @@ impl StartScreen {
             .collect();
         self.recent = rows;
         self.is_shown_at_start = is_shown_at_start;
+        self.uses_vim = uses_vim;
         cx.notify();
     }
 
@@ -205,34 +218,45 @@ impl StartScreen {
         )
     }
 
-    fn choice_at_start(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn choice(name: &'static str, is_on: bool, focus: &FocusHandle, cx: &App) -> Stateful<Div> {
         let theme = Theme::of(cx);
+        div()
+            .id(name)
+            .debug_selector(move || name.into())
+            .role(Role::CheckBox)
+            .aria_label(name)
+            .aria_toggled(Toggled::from(is_on))
+            .track_focus(&focus.clone().tab_stop(true))
+            .p(px(4.0))
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .rounded(RADIUS)
+            .border_1()
+            .border_color(transparent_black())
+            .hover(|style| style.bg(theme.hover))
+            .focus(|style| style.border_color(theme.accent))
+            .child(tick_mark(is_on, cx))
+            .child(name)
+    }
+
+    fn choices(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let is_on = self.is_shown_at_start;
-        div().flex().child(
-            div()
-                .id("at-start")
-                .debug_selector(|| AT_START.into())
-                .role(Role::CheckBox)
-                .aria_label(AT_START)
-                .aria_toggled(Toggled::from(is_on))
-                .track_focus(&self.at_start.clone().tab_stop(true))
-                .p(px(4.0))
-                .flex()
-                .items_center()
-                .gap(px(8.0))
-                .rounded(RADIUS)
-                .border_1()
-                .border_color(transparent_black())
-                .hover(|style| style.bg(theme.hover))
-                .focus(|style| style.border_color(theme.accent))
-                .child(tick_mark(is_on, cx))
-                .child(AT_START)
-                .on_click(cx.listener(move |screen, _, _, cx| {
-                    screen.is_shown_at_start = !is_on;
-                    cx.emit(StartEvent::ShowAtStart(!is_on));
-                    cx.notify();
-                })),
-        )
+        let at_start = Self::choice(AT_START, is_on, &self.at_start, cx).on_click(cx.listener(
+            move |screen, _, _, cx| {
+                screen.is_shown_at_start = !is_on;
+                cx.emit(StartEvent::ShowAtStart(!is_on));
+                cx.notify();
+            },
+        ));
+        let vim = Self::choice(USE_VIM, self.uses_vim, &self.vim, cx)
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(StartEvent::UseVim)));
+        div()
+            .flex()
+            .flex_wrap()
+            .gap(px(16.0))
+            .child(at_start)
+            .child(vim)
     }
 }
 
@@ -249,7 +273,7 @@ impl Render for StartScreen {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(cx);
         let recent = self.recent_projects(cx);
-        let at_start = self.choice_at_start(cx);
+        let choices = self.choices(cx);
         let [create, open, sample] = &self.buttons;
         let input = Input::new(&self.name).aria_label("Name of a new project");
         let create = button("create", "Create project", create, cx)
@@ -295,7 +319,7 @@ impl Render for StartScreen {
                     .children(recent)
                     .child(actions)
                     .children(self.error.clone().map(error_text))
-                    .child(at_start),
+                    .child(choices),
             )
     }
 }

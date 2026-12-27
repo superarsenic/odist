@@ -2,6 +2,15 @@
 
 What is new for people who use Odist, newest version first.
 
+## Next
+
+**New**
+- Preferences has a page for extensions, also reached with the command "Extensions…". Vim is the first one.
+- The welcome screen offers Vim's keys.
+
+**Changed**
+- While Vim is off, its button, settings and commands are hidden. The command that turns it on stays, with its shortcut.
+
 ## 0.2.0
 
 The first version that updates itself. It is a test version: the file format may still change.

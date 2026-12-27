@@ -210,6 +210,10 @@ impl Switch {
         }
     }
 
+    pub const fn is_on_at_first(self) -> bool {
+        self.description().is_on_at_first
+    }
+
     pub const fn command(self) -> Option<&'static str> {
         self.description().command
     }

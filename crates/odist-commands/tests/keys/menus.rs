@@ -225,12 +225,35 @@ fn the_editor_options_are_switches_and_stay_open() {
         .collect();
     let expected: [&[&str]; 5] = [
         &[],
-        &["editor.vim.toggle"],
+        &[],
         &[],
         &["view.lineNumbers.toggle"],
-        &["editor.vim.toggle", "view.lineNumbers.toggle"],
+        &["view.lineNumbers.toggle"],
     ];
     assert_eq!(needs, expected);
+}
+
+#[test]
+fn what_belongs_to_vim_is_offered_only_while_it_is_on() {
+    let tools = MENUS.iter().find(|menu| menu.title == "Tools").unwrap();
+    for menu in [*tools, EDITOR_OPTIONS] {
+        let offered = |has_vim| {
+            let holds = |condition| has_vim && condition == Condition::HasVim;
+            rows(menu.rows(holds))
+        };
+        for command in ["view.whichKey.toggle", "view.relativeLineNumbers.toggle"] {
+            assert!(commands_in(&offered(true)).contains(&command), "{command}");
+            assert!(
+                !commands_in(&offered(false)).contains(&command),
+                "{command}"
+            );
+        }
+    }
+    let without = rows(tools.rows(|_| false));
+    assert_eq!(
+        commands_in(&without)[..2],
+        ["app.extensions", "editor.vim.toggle"]
+    );
 }
 
 #[test]

@@ -12,7 +12,7 @@ use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered, Projects};
 use super::panel_widths::{Pulled, SIDE_PANELS};
-use super::preferences_dialog::{PreferencesDialog, PreferencesEvent};
+use super::preferences_dialog::{PreferencesDialog, PreferencesEvent, Topic};
 use super::quiet::Quiet;
 use super::search::Search;
 use super::settings_panel::{SettingsInTable, SettingsPanel};
@@ -320,8 +320,9 @@ impl MainWindow {
         let at_start = project
             .settings()
             .is_none_or(|settings| settings.is_on(Switch::WelcomeScreen));
+        let uses_vim = self.has_vim(cx);
         self.start
-            .update(cx, |start, cx| start.show(&recent, at_start, cx));
+            .update(cx, |start, cx| start.show(&recent, at_start, uses_vim, cx));
     }
 
     fn watch(
@@ -546,13 +547,13 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
-    fn show_preferences(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn show_preferences(&mut self, topic: Topic, window: &mut Window, cx: &mut Context<Self>) {
         if self.dialog.is_some() {
             return;
         }
         self.accept_typed_settings(window, cx);
         let (project, is_quiet) = (self.project.clone(), self.is_quiet());
-        let dialog = cx.new(|cx| PreferencesDialog::new(project, is_quiet, window, cx));
+        let dialog = cx.new(|cx| PreferencesDialog::new(project, topic, is_quiet, window, cx));
         let answer = cx.subscribe_in(&dialog, window, |main, _, event, window, cx| match event {
             PreferencesEvent::Switched(switch) => {
                 main.run_in_window(WindowCommand::Turn(*switch), window, cx);
@@ -951,6 +952,9 @@ impl MainWindow {
                     settings.turn(Switch::WelcomeScreen, *on);
                 }
             }
+            StartEvent::UseVim => {
+                self.run_in_window(WindowCommand::Turn(Switch::Vim), window, cx);
+            }
             StartEvent::Dismissed => self.leave_start(window, cx),
         }
     }
@@ -991,7 +995,8 @@ impl MainWindow {
             }
             WindowCommand::ShowDetails => self.show_details(window, cx),
             WindowCommand::ShowLanguages => self.offer_languages(window, cx),
-            WindowCommand::ShowPreferences => self.show_preferences(window, cx),
+            WindowCommand::ShowPreferences => self.show_preferences(Topic::Appearance, window, cx),
+            WindowCommand::ShowExtensions => self.show_preferences(Topic::Extensions, window, cx),
             WindowCommand::ShowAbout => self.show_about(window, cx),
             WindowCommand::CheckForUpdates => self.check_for_updates(window, cx),
             WindowCommand::Export(scope) => self.show_export(scope, window, cx),
@@ -1019,7 +1024,10 @@ impl MainWindow {
                 self.wear_settings(cx);
                 self.settings_follow_text(window, cx);
                 match switch {
-                    Switch::Vim => self.restart_vim(window, cx),
+                    Switch::Vim => {
+                        self.restart_vim(window, cx);
+                        self.show_recent(cx);
+                    }
                     Switch::WelcomeScreen => self.show_recent(cx),
                     Switch::SystemTitleBar => {
                         let change = self.wear_title_bar(window, cx);
@@ -1147,6 +1155,7 @@ impl MainWindow {
             }
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
+            (_, Condition::HasVim) => self.has_vim(cx),
             (_, Condition::HasDarkPages) => self.has_dark_pages(cx),
             (_, Condition::HasPages) => {
                 project.current().is_some() && !project.page_setup().pageless

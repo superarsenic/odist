@@ -110,10 +110,9 @@ impl Toolbar {
         }
     }
 
-    fn lay_out(&mut self, width: f32, right: f32) -> Layout {
+    fn lay_out(&mut self, width: f32, fixed: f32, right: f32) -> Layout {
         let inner = width - 2.0 * MARGIN;
         let left = width_of(LEFT_TOOLS);
-        let fixed = width_of(FIXED_TOOLS);
         let room = ToolbarRoom {
             between_sides: inner - left - right - 2.0 * BESIDE_THE_SIDES,
             centred: inner - 2.0 * (right + BESIDE_THE_SIDES),
@@ -430,7 +429,13 @@ impl MainWindow {
             .map(|tool| width_of(std::slice::from_ref(*tool)))
             .sum();
         let width = f32::from(window.viewport_size().width);
-        let layout = self.tools.lay_out(width, right_width);
+        let is_shown = |tool: &&'static Tool| self.is_tool_shown(tool, cx);
+        let fixed: Vec<&'static Tool> = FIXED_TOOLS.iter().filter(is_shown).collect();
+        let fixed_width = fixed
+            .iter()
+            .map(|tool| width_of(std::slice::from_ref(*tool)))
+            .sum();
+        let layout = self.tools.lay_out(width, fixed_width, right_width);
         let row = || {
             div()
                 .absolute()
@@ -443,10 +448,12 @@ impl MainWindow {
         let left = self.tools_in(LEFT_TOOLS.iter(), &layout, cx);
         let right = self.tools_in(right, &layout, cx);
         let (above, below) = fixed_tools_by_row();
+        let above = above.iter().filter(|tool| self.is_tool_shown(tool, cx));
+        let above: Vec<&'static Tool> = above.collect();
         let in_middle = if layout.is_stacked {
-            below
+            below.iter().collect()
         } else {
-            FIXED_TOOLS
+            fixed
         };
         let mut middle = self.tools_in(in_middle, &layout, cx);
         for group in &layout.first {
@@ -521,6 +528,7 @@ impl MainWindow {
         };
         let holds = |condition: &Condition| match condition {
             Condition::HasDarkPages => self.has_dark_pages(cx),
+            Condition::HasVim => self.has_vim(cx),
             _ => false,
         };
         match shown {
@@ -1018,7 +1026,7 @@ mod tests {
         for wider in 0..1600u16 {
             let width = SMALLEST_WIDTH + f32::from(wider);
             let mut toolbar = Toolbar::default();
-            let layout = toolbar.lay_out(width, right);
+            let layout = toolbar.lay_out(width, width_of(FIXED_TOOLS), right);
             assert!(was_stacked || !layout.is_stacked, "{width}");
             if was_stacked == layout.is_stacked {
                 assert!(layout.first.len() >= shown, "{width}");

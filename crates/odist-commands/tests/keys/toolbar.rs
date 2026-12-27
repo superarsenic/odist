@@ -81,7 +81,7 @@ fn the_fixed_tools_stand_in_their_order() {
 }
 
 #[test]
-fn white_pages_have_a_button_only_with_dark_pages() {
+fn vim_and_white_pages_have_a_button_only_while_they_matter() {
     let conditional: Vec<_> = all_tools()
         .filter_map(|tool| match tool {
             Tool::Button(button) => button.shown.map(|shown| (button.command, shown)),
@@ -90,10 +90,13 @@ fn white_pages_have_a_button_only_with_dark_pages() {
         .collect();
     assert_eq!(
         conditional,
-        [(
-            "view.whitePages.toggle",
-            Shown::When(Condition::HasDarkPages)
-        )]
+        [
+            ("editor.vim.toggle", Shown::When(Condition::HasVim)),
+            (
+                "view.whitePages.toggle",
+                Shown::When(Condition::HasDarkPages)
+            )
+        ]
     );
 }
 

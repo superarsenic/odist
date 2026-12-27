@@ -1,4 +1,4 @@
-use crate::command::Condition::{InTable, OnImage, OnLink};
+use crate::command::Condition::{HasVim, InTable, OnImage, OnLink};
 use crate::menu::MenuItem::{Part, Separator};
 use crate::menu::Shown::{Unless, When};
 use crate::menu::{Menu, MenuEntry, MenuItem, Submenu};
@@ -446,9 +446,15 @@ pub const MENUS: &[Menu] = &[
     menu(
         "Tools",
         &[
+            entry("app.extensions"),
             switch("editor.vim.toggle").named("Vim mode"),
-            switch("view.whichKey.toggle").named("Key hints (which-key)"),
-            switch("view.relativeLineNumbers.toggle").named("Relative line numbers"),
+            Part(
+                When(HasVim),
+                &[
+                    switch("view.whichKey.toggle").named("Key hints (which-key)"),
+                    switch("view.relativeLineNumbers.toggle").named("Relative line numbers"),
+                ],
+            ),
             Separator,
             entry("workspace.language"),
             entry("app.keyBindings"),
@@ -461,17 +467,23 @@ pub const MENUS: &[Menu] = &[
 pub const EDITOR_OPTIONS: Menu = Menu {
     title: "EDITOR",
     items: &[
-        switch("editor.vim.toggle").named("Vim mode"),
-        switch("view.whichKey.toggle")
-            .named("Key hints (which-key)")
-            .while_on(&["editor.vim.toggle"]),
+        Part(
+            When(HasVim),
+            &[
+                switch("editor.vim.toggle").named("Vim mode"),
+                switch("view.whichKey.toggle").named("Key hints (which-key)"),
+            ],
+        ),
         switch("view.lineNumbers.toggle").named("Line numbers"),
         switch("view.paragraphBars.toggle")
             .named("Paragraph bars")
             .while_on(&["view.lineNumbers.toggle"]),
-        switch("view.relativeLineNumbers.toggle")
-            .named("Relative line numbers")
-            .while_on(&["editor.vim.toggle", "view.lineNumbers.toggle"]),
+        Part(
+            When(HasVim),
+            &[switch("view.relativeLineNumbers.toggle")
+                .named("Relative line numbers")
+                .while_on(&["view.lineNumbers.toggle"])],
+        ),
     ],
     stays_open: true,
 };

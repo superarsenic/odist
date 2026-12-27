@@ -105,9 +105,14 @@ pub const FIXED_TOOLS: &[Tool] = &[
     button("editor.undo", "undo"),
     button("editor.redo", "redo"),
     Tool::Separator,
-    switch("editor.vim.toggle", Face::Word("Vim")),
+    Tool::Button(ToolButton {
+        command: "editor.vim.toggle",
+        face: Face::Word("Vim"),
+        is_switch: true,
+        shown: Some(Shown::When(Condition::HasVim)),
+    }),
     Tool::Options {
-        hint: "Editor options: Vim, key hints, line numbers",
+        hint: "Editor options",
         menu: EDITOR_OPTIONS,
     },
     Tool::Separator,

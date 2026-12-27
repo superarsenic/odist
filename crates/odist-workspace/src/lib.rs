@@ -8,6 +8,7 @@ mod computer_settings;
 mod contents;
 mod export_plan;
 mod export_text;
+mod extensions;
 mod file_export;
 mod known_projects;
 mod languages;
@@ -31,6 +32,7 @@ pub use export_plan::{
     image_folder_for,
 };
 pub use export_text::{preview_of, text_of};
+pub use extensions::{INCLUDED_EXTENSIONS, IncludedExtension};
 pub use file_export::{ExportStopped, FileProblem, WrittenFiles, write_files};
 pub use languages::{KnownLanguage, known_languages, language_name};
 pub use odist_pdf::{Cancel, Date, Progress};

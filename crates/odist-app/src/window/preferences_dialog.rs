@@ -16,7 +16,7 @@ use gpui_component::FocusTrapElement;
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::scroll::ScrollableElement;
 use gpui_component::select::{SelectEvent, SelectState};
-use odist_workspace::{LightOrDark, Switch};
+use odist_workspace::{INCLUDED_EXTENSIONS, LightOrDark, Switch};
 
 const WIDTH: f32 = 960.0;
 const HEIGHT: f32 = 740.0;
@@ -26,6 +26,7 @@ const ROW: f32 = 34.0;
 const LABEL_WIDTH: f32 = 112.0;
 const CHOICE_WIDTH: f32 = 200.0;
 const NAME_WIDTH: f32 = 320.0;
+const BELONGS_TO: f32 = 26.0;
 
 const LIGHT_OR_DARK: [(LightOrDark, &str); 3] = [
     (LightOrDark::System, "Like the system"),
@@ -34,11 +35,11 @@ const LIGHT_OR_DARK: [(LightOrDark, &str); 3] = [
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Topic {
+pub enum Topic {
     Appearance,
     Editing,
     DistractionFree,
-    Vim,
+    Extensions,
     Start,
     Author,
 }
@@ -48,7 +49,7 @@ impl Topic {
         Self::Appearance,
         Self::Editing,
         Self::DistractionFree,
-        Self::Vim,
+        Self::Extensions,
         Self::Start,
         Self::Author,
     ];
@@ -58,7 +59,7 @@ impl Topic {
             Self::Appearance => "Appearance",
             Self::Editing => "Editing",
             Self::DistractionFree => "Distraction-free",
-            Self::Vim => "Vim",
+            Self::Extensions => "Extensions",
             Self::Start => "Start",
             Self::Author => "Author",
         }
@@ -89,15 +90,7 @@ impl Topic {
                 "WHILE WRITING",
                 &[Switch::TypewriterScrolling, Switch::DimOtherParagraphs],
             )],
-            Self::Vim => &[(
-                "VIM MODE",
-                &[
-                    Switch::Vim,
-                    Switch::VimKeyHints,
-                    Switch::RelativeLineNumbers,
-                    Switch::VimDisplayLines,
-                ],
-            )],
+            Self::Extensions => &[],
             Self::Start => &[(
                 "WHEN ODIST STARTS",
                 &[Switch::WelcomeScreen, Switch::UpdateCheck],
@@ -124,7 +117,7 @@ const fn label(switch: Switch) -> &'static str {
         Switch::PasteKeepsLook => "Keep the original look",
         Switch::TypewriterScrolling => "Typewriter scrolling",
         Switch::DimOtherParagraphs => "Dim the other paragraphs",
-        Switch::Vim => "Use Vim's keys",
+        Switch::Vim => "Vim",
         Switch::VimKeyHints => "Key hints",
         Switch::VimDisplayLines => "j and k go by lines on the screen",
         Switch::WelcomeScreen => "Show the welcome screen",
@@ -135,9 +128,7 @@ const fn label(switch: Switch) -> &'static str {
 const fn needed_by(switch: Switch) -> Option<Switch> {
     match switch {
         Switch::ParagraphBars => Some(Switch::LineNumbers),
-        Switch::VimKeyHints | Switch::RelativeLineNumbers | Switch::VimDisplayLines => {
-            Some(Switch::Vim)
-        }
+        Switch::RelativeLineNumbers => Some(Switch::LineNumbers),
         _ => None,
     }
 }
@@ -171,6 +162,7 @@ impl EventEmitter<PreferencesEvent> for PreferencesDialog {}
 impl PreferencesDialog {
     pub fn new(
         project: Entity<Project>,
+        topic: Topic,
         is_quiet: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -200,7 +192,7 @@ impl PreferencesDialog {
         Self {
             project,
             is_quiet,
-            topic: Topic::Appearance,
+            topic,
             palettes,
             author,
             container: cx.focus_handle(),
@@ -463,6 +455,30 @@ impl PreferencesDialog {
             .into_any_element()
     }
 
+    fn extensions(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut shown = vec![section("THAT COME WITH ODIST", cx)];
+        for extension in INCLUDED_EXTENSIONS {
+            shown.extend(self.wanted(extension.switch, cx));
+            if self.is_on(extension.switch, cx) {
+                let settings = extension.settings.iter();
+                let settings: Vec<_> = settings.filter_map(|one| self.wanted(*one, cx)).collect();
+                shown.push(
+                    div()
+                        .pl(px(BELONGS_TO))
+                        .children(settings)
+                        .into_any_element(),
+                );
+            }
+        }
+        shown
+    }
+
+    fn wanted(&self, wanted: Switch, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let mut known = self.switches.iter();
+        let (switch, focus) = known.find(|(switch, _)| *switch == wanted)?;
+        Some(self.switch(*switch, focus, cx))
+    }
+
     fn groups(&self, window: &Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut shown = Vec::new();
         for (index, (title, switches)) in self.topic.groups().iter().enumerate() {
@@ -473,14 +489,13 @@ impl PreferencesDialog {
                 _ => {}
             }
             for wanted in *switches {
-                let mut known = self.switches.iter();
-                if let Some((switch, focus)) = known.find(|(switch, _)| switch == wanted) {
-                    shown.push(self.switch(*switch, focus, cx));
-                }
+                shown.extend(self.wanted(*wanted, cx));
             }
         }
-        if self.topic == Topic::DistractionFree {
-            shown.push(self.quiet_button(cx));
+        match self.topic {
+            Topic::DistractionFree => shown.push(self.quiet_button(cx)),
+            Topic::Extensions => shown.extend(self.extensions(cx)),
+            _ => {}
         }
         shown
     }
@@ -603,7 +618,10 @@ mod tests {
         for switch in Switch::ALL {
             let groups = Topic::ALL.iter().flat_map(|topic| topic.groups());
             let places = groups.filter(|(_, switches)| switches.contains(&switch));
-            assert_eq!(places.count(), 1, "{switch:?}");
+            let extensions = INCLUDED_EXTENSIONS.iter().filter(|extension| {
+                extension.switch == switch || extension.settings.contains(&switch)
+            });
+            assert_eq!(places.count() + extensions.count(), 1, "{switch:?}");
         }
     }
 }

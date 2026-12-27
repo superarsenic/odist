@@ -85,11 +85,10 @@ fn a_colour_scheme_is_chosen_from_a_list_and_kept(cx: &mut TestAppContext) {
 fn the_keys_of_vim_are_turned_on_without_leaving_the_window(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = with_preferences(&folder, cx);
-    shelf.point_and_click("preferences-Vim");
+    shelf.point_and_click("preferences-Extensions");
     let had_hints = shelf.is_turned_on(Switch::VimKeyHints);
-    shelf.point_and_click("preference-Key hints");
-    assert_eq!(shelf.is_turned_on(Switch::VimKeyHints), had_hints);
-    shelf.point_and_click("preference-Use Vim's keys");
+    assert!(!shelf.has("preference-Key hints"));
+    shelf.point_and_click("preference-Vim");
     assert!(shelf.is_turned_on(Switch::Vim) && shelf.has(DIALOG));
     shelf.point_and_click("preference-Key hints");
     assert_ne!(shelf.is_turned_on(Switch::VimKeyHints), had_hints);
@@ -98,6 +97,40 @@ fn the_keys_of_vim_are_turned_on_without_leaving_the_window(cx: &mut TestAppCont
     shelf.strike("space ,");
     assert!(shelf.has(DIALOG));
     shelf.strike("escape");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_page_of_extensions_has_a_command_and_works_by_keyboard(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1300.0), px(850.0)));
+    let find = |shelf: &mut Shelf, name: &str| {
+        shelf.strike("ctrl-shift-p");
+        shelf.cx.simulate_input(name);
+        shelf.strike("enter");
+    };
+    find(&mut shelf, "Vim key hints");
+    let hints = shelf.is_turned_on(Switch::VimKeyHints);
+    assert!(hints, "a command of an extension that is off ran");
+    shelf.strike("escape escape");
+    find(&mut shelf, "Extensions");
+    assert!(shelf.has("preferences-title-Extensions"));
+    shelf.strike("tab");
+    shelf.cx.simulate_keystrokes("space");
+    shelf.release("space");
+    assert!(shelf.is_turned_on(Switch::Vim));
+    assert!(shelf.has("preference-Relative line numbers"));
+    shelf.cx.simulate_keystrokes("space");
+    shelf.release("space");
+    assert!(!shelf.is_turned_on(Switch::Vim));
+    assert!(!shelf.has("preference-Relative line numbers"));
+    shelf.strike("escape");
+    find(&mut shelf, "Welcome screen");
+    shelf.point_and_click("Use Vim's keys");
+    assert!(shelf.is_turned_on(Switch::Vim));
+    shelf.point_and_click("Use Vim's keys");
+    assert!(!shelf.is_turned_on(Switch::Vim));
     finish(&mut shelf);
 }
 
