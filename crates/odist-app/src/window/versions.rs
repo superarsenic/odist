@@ -65,6 +65,13 @@ pub struct VersionList {
     buttons: [FocusHandle; Act::COUNT],
 }
 
+fn heading_for(count: usize) -> String {
+    match count {
+        0 => "VERSIONS".to_owned(),
+        _ => format!("VERSIONS · {count}"),
+    }
+}
+
 fn shown_version(versions: &Versions) -> Option<&Version> {
     let mut list = versions.list.iter();
     list.find(|version| Some(version.id) == versions.shown)
@@ -377,7 +384,7 @@ impl Render for VersionList {
                 .gap(px(6.0))
                 .children(rows)
         });
-        let heading = (!self.is_empty()).then(|| section(format!("VERSIONS · {count}"), cx));
+        let heading = (!self.is_empty()).then(|| section(heading_for(count), cx));
         div()
             .flex()
             .flex_col()
@@ -414,5 +421,16 @@ impl MainWindow {
             entries: entries.collect(),
         };
         self.open_palette(Offered::picking(pick), "", window, cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn versions_are_counted_once_there_is_one() {
+        assert_eq!(heading_for(0), "VERSIONS");
+        assert_eq!(heading_for(2), "VERSIONS · 2");
     }
 }
