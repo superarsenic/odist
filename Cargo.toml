@@ -28,6 +28,7 @@ sanat-layout = { path = "crates/sanat-layout" }
 sanat-pdf = { path = "crates/sanat-pdf" }
 sanat-scene = { path = "crates/sanat-scene" }
 sanat-workspace = { path = "crates/sanat-workspace" }
+sanat-update = { path = "crates/sanat-update" }
 sanat-render = { path = "crates/sanat-render" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
@@ -54,6 +55,8 @@ trash = "5.4.2"
 windows-registry = "=0.6.1"
 uuid = { version = "1.30.0", features = ["v7"] }
 sha2 = "0.11.3"
+ed25519-dalek = "=3.0.0"
+semver = "1.0.28"
 etcetera = "0.11.0"
 tracing = "0.1.45"
 thiserror = "2.0.24"

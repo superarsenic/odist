@@ -1,0 +1,15 @@
+#![forbid(unsafe_code)]
+
+mod download;
+mod error;
+mod release;
+mod replace;
+mod start;
+
+pub use download::receive;
+pub use ed25519_dalek::{Signature, SigningKey, VerifyingKey};
+pub use error::UpdateError;
+pub use release::{MAX_DESCRIPTION_BYTES, Release, ReleaseFile, sign, this_system};
+pub use replace::{Replaced, former_of, new_beside, remove_former, replace};
+pub use semver::Version;
+pub use start::{Started, confirm_start, start_watched};
