@@ -53,7 +53,7 @@ mod table_sample;
 mod text_form;
 mod text_tip;
 mod toolbar;
-mod update_dialog;
+mod update_notice;
 mod vim;
 mod window_title;
 mod word_count;

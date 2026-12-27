@@ -1,15 +1,14 @@
 use super::button::button;
-use super::dialogs::{Dismiss, frame, heading};
+use super::dialogs::{Dismiss, frame};
 use super::main_window::{MainWindow, NAME, Question};
 use crate::theme::{RADIUS, Theme};
 use crate::updates::{RELEASES_PAGE, Updates, VERSION, in_plain_words, updates};
 use gpui::accesskit::Live;
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
-    InteractiveElement, IntoElement, ParentElement, Render, Role, Stateful,
-    StatefulInteractiveElement, Styled, Task, Window, div, px, relative,
+    App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
+    IntoElement, ParentElement, Render, Role, Stateful, StatefulInteractiveElement, Styled,
+    Subscription, Task, Window, div, px, relative,
 };
-use gpui_component::FocusTrapElement;
 use odist_update::{Offer, UpdateError, Version};
 use odist_workspace::Switch;
 use std::ops::ControlFlow;
@@ -18,7 +17,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
-const WIDTH: f32 = 440.0;
+const WIDTH: f32 = 390.0;
+const AROUND: f32 = 12.0;
+const FROM_EDGE: f32 = 16.0;
+const ABOVE_THE_STATUS: f32 = 44.0;
 const BAR_HEIGHT: f32 = 6.0;
 const BETWEEN_LOOKS: Duration = Duration::from_millis(100);
 const BYTES_PER_MEGABYTE: f64 = 1_000_000.0;
@@ -48,19 +50,21 @@ impl Download {
 
 enum Step {
     Looking,
-    UpToDate,
     Found(Offer),
     Fetching(Offer),
+    Ready(Version),
     Starting(Version),
     Failed(String),
 }
 
 pub enum UpdateEvent {
-    Fetched(Version),
+    Newest,
+    Began,
+    Fetched,
     Closed,
 }
 
-pub struct UpdateDialog {
+pub struct UpdateNotice {
     updates: Option<Arc<dyn Updates>>,
     step: Step,
     download: Arc<Download>,
@@ -70,15 +74,15 @@ pub struct UpdateDialog {
     watching: Option<Task<()>>,
 }
 
-impl EventEmitter<UpdateEvent> for UpdateDialog {}
+impl EventEmitter<UpdateEvent> for UpdateNotice {}
 
-impl Drop for UpdateDialog {
+impl Drop for UpdateNotice {
     fn drop(&mut self) {
         self.download.is_stopped.store(true, Ordering::Relaxed);
     }
 }
 
-impl UpdateDialog {
+impl UpdateNotice {
     fn at(step: Step, cx: &mut Context<Self>) -> Self {
         Self {
             updates: updates(cx),
@@ -92,26 +96,21 @@ impl UpdateDialog {
     }
 
     fn looking(cx: &mut Context<Self>) -> Self {
-        let mut dialog = Self::at(Step::Looking, cx);
-        let Some(updates) = dialog.updates.clone() else {
-            dialog.step = Step::Failed(NOT_ABLE.into());
-            return dialog;
+        let mut notice = Self::at(Step::Looking, cx);
+        let Some(updates) = notice.updates.clone() else {
+            notice.step = Step::Failed(NOT_ABLE.into());
+            return notice;
         };
         let looking = cx.background_spawn(async move { updates.look() });
-        dialog.work = Some(cx.spawn(async move |dialog, cx| {
+        notice.work = Some(cx.spawn(async move |notice, cx| {
             let found = looking.await;
-            let _ = dialog.update(cx, |dialog, cx| {
-                dialog.go_to(
-                    match found {
-                        Ok(Some(offer)) => Step::Found(offer),
-                        Ok(None) => Step::UpToDate,
-                        Err(error) => Step::Failed(in_plain_words(&error)),
-                    },
-                    cx,
-                );
+            let _ = notice.update(cx, |notice, cx| match found {
+                Ok(Some(offer)) => notice.go_to(Step::Found(offer), cx),
+                Ok(None) => cx.emit(UpdateEvent::Newest),
+                Err(error) => notice.go_to(Step::Failed(in_plain_words(&error)), cx),
             });
         }));
-        dialog
+        notice
     }
 
     fn go_to(&mut self, step: Step, cx: &mut Context<Self>) {
@@ -120,7 +119,7 @@ impl UpdateDialog {
         cx.notify();
     }
 
-    fn fetch(&mut self, offer: Offer, window: &mut Window, cx: &mut Context<Self>) {
+    fn fetch(&mut self, offer: Offer, cx: &mut Context<Self>) {
         let Some(updates) = self.updates.clone() else {
             return;
         };
@@ -130,18 +129,21 @@ impl UpdateDialog {
         });
         let version = offer.version.clone();
         self.go_to(Step::Fetching(offer), cx);
-        window.focus(&self.buttons[0], cx);
-        self.work = Some(cx.spawn(async move |dialog, cx| {
+        cx.emit(UpdateEvent::Began);
+        self.work = Some(cx.spawn(async move |notice, cx| {
             let fetched = fetching.await;
-            let _ = dialog.update(cx, |dialog, cx| match fetched {
-                Ok(()) => cx.emit(UpdateEvent::Fetched(version)),
-                Err(error) => dialog.go_to(Step::Failed(in_plain_words(&error)), cx),
+            let _ = notice.update(cx, |notice, cx| match fetched {
+                Ok(()) => {
+                    notice.go_to(Step::Ready(version), cx);
+                    cx.emit(UpdateEvent::Fetched);
+                }
+                Err(error) => notice.go_to(Step::Failed(in_plain_words(&error)), cx),
             });
         }));
-        self.watching = Some(cx.spawn(async move |dialog, cx| {
+        self.watching = Some(cx.spawn(async move |notice, cx| {
             loop {
                 cx.background_executor().timer(BETWEEN_LOOKS).await;
-                if dialog.update(cx, |_, cx| cx.notify()).is_err() {
+                if notice.update(cx, |_, cx| cx.notify()).is_err() {
                     return;
                 }
             }
@@ -161,9 +163,9 @@ impl UpdateDialog {
     fn text(&self) -> String {
         match &self.step {
             Step::Looking => "Looking for a new version…".into(),
-            Step::UpToDate => format!("{NAME} {VERSION} is the newest version."),
             Step::Found(_) => FOUND.into(),
             Step::Fetching(offer) => format!("Downloading {NAME} {}…", offer.version),
+            Step::Ready(version) => format!("{NAME} {version} is ready."),
             Step::Starting(version) => format!("Starting {NAME} {version}…"),
             Step::Failed(problem) => problem.clone(),
         }
@@ -205,18 +207,16 @@ impl UpdateDialog {
         let [first, second] = &self.buttons;
         let closing = |label: &'static str, focus: &FocusHandle, cx: &mut Context<Self>| {
             button("close", label, focus, cx)
-                .on_click(cx.listener(|dialog, _, _, cx| dialog.close(cx)))
+                .on_click(cx.listener(|notice, _, _, cx| notice.close(cx)))
         };
         match &self.step {
-            Step::Looking | Step::Fetching(_) => vec![closing("Cancel", first, cx)],
-            Step::UpToDate => vec![closing("Close", first, cx)],
+            Step::Looking | Step::Fetching(_) | Step::Ready(_) => {
+                vec![closing("Cancel", first, cx)]
+            }
             Step::Found(offer) => {
                 let offer = offer.clone();
-                let update = button("update", UPDATE, first, cx).on_click(cx.listener(
-                    move |dialog, _, window, cx| {
-                        dialog.fetch(offer.clone(), window, cx);
-                    },
-                ));
+                let update = button("update", UPDATE, first, cx)
+                    .on_click(cx.listener(move |notice, _, _, cx| notice.fetch(offer.clone(), cx)));
                 vec![update, closing(LATER, second, cx)]
             }
             Step::Starting(_) => vec![],
@@ -233,7 +233,7 @@ fn megabytes(bytes: u64) -> String {
     format!("{:.1} MB", bytes as f64 / BYTES_PER_MEGABYTE)
 }
 
-impl Focusable for UpdateDialog {
+impl Focusable for UpdateNotice {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         if self.can_close() {
             self.buttons[0].clone()
@@ -243,38 +243,60 @@ impl Focusable for UpdateDialog {
     }
 }
 
-impl Render for UpdateDialog {
+impl Render for UpdateNotice {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let text = self.text();
         let selector = format!("update-{text}");
         let told = div()
-            .id("update-text")
             .debug_selector(move || selector)
-            .role(Role::Status)
-            .aria_label(text.clone())
-            .child(text);
+            .flex_1()
+            .min_w(px(120.0))
+            .child(text.clone());
+        let buttons = div().flex().gap(px(8.0)).children(self.buttons(cx));
         frame(WIDTH, cx)
-            .role(Role::Dialog)
-            .aria_label("Updates")
-            .debug_selector(|| "update-dialog".into())
-            .on_action(cx.listener(|dialog, _: &Dismiss, _, cx| dialog.close(cx)))
-            .child(heading("Updates"))
-            .child(told)
-            .children(self.progress(cx))
+            .p(px(AROUND))
+            .occlude()
+            .role(Role::Status)
+            .aria_label(text)
+            .a11y_synthetic_children(|tree| tree.parent_node().set_live(Live::Polite))
+            .debug_selector(|| "update-notice".into())
+            .track_focus(&self.container)
+            .on_action(cx.listener(|notice, _: &Dismiss, _, cx| notice.close(cx)))
             .child(
                 div()
                     .flex()
+                    .flex_wrap()
+                    .items_center()
                     .justify_end()
                     .gap(px(8.0))
-                    .children(self.buttons(cx)),
+                    .child(told)
+                    .child(buttons),
             )
-            .focus_trap("updates", &self.container)
+            .children(self.progress(cx))
     }
 }
 
-pub(super) struct FoundUpdate {
-    offer: Offer,
-    buttons: [FocusHandle; 2],
+pub(super) fn in_the_corner(notice: Entity<UpdateNotice>) -> impl IntoElement {
+    div()
+        .absolute()
+        .inset_0()
+        .occlude()
+        .flex()
+        .items_end()
+        .pl(px(FROM_EDGE))
+        .pb(px(ABOVE_THE_STATUS))
+        .child(notice)
+}
+
+pub(super) struct Updating {
+    notice: Entity<UpdateNotice>,
+    _answer: Subscription,
+}
+
+impl Updating {
+    pub(super) fn notice(&self) -> Entity<UpdateNotice> {
+        self.notice.clone()
+    }
 }
 
 pub(super) struct Restart {
@@ -284,80 +306,58 @@ pub(super) struct Restart {
 
 impl MainWindow {
     pub(super) fn check_for_updates(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.has_dialog() {
+        if let Some(updating) = &self.updating {
+            window.focus(&updating.notice.focus_handle(cx), cx);
             return;
         }
-        self.accept_typed_settings(window, cx);
-        self.found = None;
-        let dialog = cx.new(UpdateDialog::looking);
-        self.show_updates(dialog, window, cx);
+        let notice = cx.new(UpdateNotice::looking);
+        self.show_updating(notice, window, cx);
     }
 
-    fn update_to_found(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.has_dialog() {
-            return;
-        }
-        let Some(found) = self.found.take() else {
-            return;
-        };
-        self.accept_typed_settings(window, cx);
-        let offer = found.offer;
-        let dialog = cx.new(|cx| UpdateDialog::at(Step::Found(offer.clone()), cx));
-        self.show_updates(dialog.clone(), window, cx);
-        dialog.update(cx, |dialog, cx| dialog.fetch(offer, window, cx));
-    }
-
-    fn dismiss_found(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.found = None;
-        self.settle_focus(window, cx);
-        cx.notify();
-    }
-
-    pub(super) fn found_update(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let [first, second] = &self.found.as_ref()?.buttons;
-        let update = button("found-update", UPDATE, first, cx)
-            .on_click(cx.listener(|main, _, window, cx| main.update_to_found(window, cx)));
-        let later = button("found-later", LATER, second, cx)
-            .on_click(cx.listener(|main, _, window, cx| main.dismiss_found(window, cx)));
-        let theme = Theme::of(cx);
-        let notice = div()
-            .id("found-update-notice")
-            .debug_selector(|| "found-update".into())
-            .role(Role::Status)
-            .aria_label(FOUND)
-            .a11y_synthetic_children(|tree| tree.parent_node().set_live(Live::Polite))
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .px(px(12.0))
-            .py(px(8.0))
-            .rounded(RADIUS)
-            .border_1()
-            .border_color(theme.border)
-            .bg(theme.surface)
-            .text_color(theme.text)
-            .child(FOUND)
-            .child(update)
-            .child(later);
-        Some(notice.into_any_element())
-    }
-
-    fn show_updates(
+    fn show_updating(
         &mut self,
-        dialog: Entity<UpdateDialog>,
+        notice: Entity<UpdateNotice>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let answer = cx.subscribe_in(&dialog, window, |main, _, event, window, cx| {
-            main.close_dialog(window, cx);
-            if let UpdateEvent::Fetched(version) = event {
-                main.finish_for_update(version.clone(), window, cx);
+        let answer = cx.subscribe_in(&notice, window, |main, _, event, window, cx| match event {
+            UpdateEvent::Newest => {
+                main.end_updating(window, cx);
+                let text = format!("{NAME} {VERSION} is the newest version.");
+                main.messages.update(cx, |bar, cx| bar.show(text, cx));
             }
+            UpdateEvent::Began => main.settle_focus(window, cx),
+            UpdateEvent::Fetched => main.finish_for_update(window, cx),
+            UpdateEvent::Closed => main.end_updating(window, cx),
         });
-        self.ask(Question::Update(dialog), answer, window, cx);
+        self.updating = Some(Updating {
+            notice,
+            _answer: answer,
+        });
+        cx.notify();
     }
 
-    fn finish_for_update(&mut self, version: Version, window: &mut Window, cx: &mut Context<Self>) {
+    fn end_updating(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(updating) = self.updating.take() else {
+            return;
+        };
+        let container = updating.notice.read(cx).container.clone();
+        if container.contains_focused(window, cx) {
+            self.settle_focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn finish_for_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(updating) = self.updating.as_ref().filter(|_| !self.has_dialog()) else {
+            return;
+        };
+        let Step::Ready(version) = &updating.notice.read(cx).step else {
+            return;
+        };
+        let version = version.clone();
+        self.accept_typed_settings(window, cx);
+        self.end_updating(window, cx);
         let project = self.project().read(cx);
         let chapter = project.current();
         let chapter = chapter.map(|chapter| chapter.read(cx).path().to_owned());
@@ -372,13 +372,13 @@ impl MainWindow {
         let Some((restart, updates)) = self.restart.take().zip(updates(cx)) else {
             return false;
         };
-        let dialog = cx.new(|cx| UpdateDialog::at(Step::Starting(restart.version), cx));
-        let shown = dialog.clone();
-        let answer = cx.subscribe_in(&dialog, window, |main, _, _: &UpdateEvent, window, _| {
+        let notice = cx.new(|cx| UpdateNotice::at(Step::Starting(restart.version), cx));
+        let shown = notice.clone();
+        let answer = cx.subscribe_in(&notice, window, |main, _, _: &UpdateEvent, window, _| {
             main.leave(window);
         });
         self.drop_dialog();
-        self.ask(Question::Update(dialog), answer, window, cx);
+        self.ask(Question::Update(notice), answer, window, cx);
         let restarting =
             cx.background_spawn(async move { updates.restart(restart.open.as_deref()) });
         cx.spawn_in(window, async move |main, cx| {
@@ -386,8 +386,8 @@ impl MainWindow {
             let _ = main.update_in(cx, |main, window, cx| match restarted {
                 Ok(_) => main.leave(window),
                 Err(_) => {
-                    shown.update(cx, |dialog, cx| {
-                        dialog.go_to(Step::Failed(NOT_STARTED.into()), cx);
+                    shown.update(cx, |notice, cx| {
+                        notice.go_to(Step::Failed(NOT_STARTED.into()), cx);
                     });
                     main.settle_focus(window, cx);
                 }
@@ -397,7 +397,11 @@ impl MainWindow {
         true
     }
 
-    pub(super) fn look_for_updates_at_start(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn look_for_updates_at_start(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let settings = self.project().read(cx).settings();
         let is_wanted = settings.is_some_and(|settings| settings.is_on(Switch::UpdateCheck));
         if self.has_looked_for_updates {
@@ -408,12 +412,13 @@ impl MainWindow {
             return;
         };
         let looking = cx.background_spawn(async move { updates.look() });
-        cx.spawn(async move |main, cx| {
+        cx.spawn_in(window, async move |main, cx| {
             if let Ok(Some(offer)) = looking.await {
-                let _ = main.update(cx, |main, cx| {
-                    let buttons = [cx.focus_handle(), cx.focus_handle()];
-                    main.found = Some(FoundUpdate { offer, buttons });
-                    cx.notify();
+                let _ = main.update_in(cx, |main, window, cx| {
+                    if main.updating.is_none() {
+                        let notice = cx.new(|cx| UpdateNotice::at(Step::Found(offer), cx));
+                        main.show_updating(notice, window, cx);
+                    }
                 });
             }
         })

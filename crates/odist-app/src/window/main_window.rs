@@ -27,7 +27,7 @@ use super::style_key::StyleKey;
 use super::styles_dialog::{StylesClosed, StylesDialog};
 use super::text_tip::TextTip;
 use super::toolbar::{Toolbar, name_of_style};
-use super::update_dialog::{FoundUpdate, Restart, UpdateDialog};
+use super::update_notice::{Restart, UpdateNotice, Updating, in_the_corner};
 use super::vim::Vim;
 use super::window_title::centred_title;
 use super::word_count::WordCount;
@@ -80,7 +80,7 @@ pub(super) enum Question {
     Preferences(Entity<PreferencesDialog>),
     About(Entity<AboutDialog>),
     Export(Entity<ExportDialog>),
-    Update(Entity<UpdateDialog>),
+    Update(Entity<UpdateNotice>),
     Size(Entity<SizePicker>),
     Label(Entity<LabelField>),
 }
@@ -145,7 +145,7 @@ pub struct MainWindow {
     is_finished: bool,
     pub(super) restart: Option<Restart>,
     pub(super) has_looked_for_updates: bool,
-    pub(super) found: Option<FoundUpdate>,
+    pub(super) updating: Option<Updating>,
     _watching_keys: Task<()>,
     keyboard: Option<Entity<Keyboard<Self>>>,
     _changes: [Subscription; 9],
@@ -229,7 +229,7 @@ impl MainWindow {
             is_finished: false,
             restart: None,
             has_looked_for_updates: false,
-            found: None,
+            updating: None,
             _watching_keys: watching_keys,
             keyboard: None,
             _changes: changes,
@@ -409,7 +409,7 @@ impl MainWindow {
                 self.wear_title_bar(window, cx);
                 self.wear_zoom(window, cx);
                 self.cover_view(window, cx);
-                self.look_for_updates_at_start(cx);
+                self.look_for_updates_at_start(window, cx);
             }
             ProjectEvent::Finished => {
                 if !self.restart_updated(window, cx) {
@@ -920,6 +920,7 @@ impl MainWindow {
         self.dialog = None;
         self.settle_focus(window, cx);
         self.show_next_problem(window, cx);
+        cx.defer_in(window, Self::finish_for_update);
     }
 
     fn show_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1590,7 +1591,7 @@ impl Render for MainWindow {
             Question::Preferences(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::About(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Export(dialog) => shaded(dialog.clone()).into_any_element(),
-            Question::Update(dialog) => shaded(dialog.clone()).into_any_element(),
+            Question::Update(dialog) => in_the_corner(dialog.clone()).into_any_element(),
             Question::Size(picker) => picker.clone().into_any_element(),
             Question::Label(label) => label.clone().into_any_element(),
         });
@@ -1604,7 +1605,7 @@ impl Render for MainWindow {
             .flex_col()
             .items_start()
             .gap(px(8.0))
-            .children(self.found_update(cx))
+            .children(self.updating.as_ref().map(Updating::notice))
             .child(self.messages.clone())
             .children(self.quiet_status(cx));
         let room = f32::from(window.viewport_size().width);
