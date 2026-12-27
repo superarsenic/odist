@@ -170,6 +170,7 @@ fn frame(layout: &DocumentLayout, position: Option<Position>) -> Frame {
             caret: position.map(|position| Caret {
                 position,
                 shape: CaretShape::Bar,
+                thickness: 2.0,
             }),
             ..Overlays::default()
         },

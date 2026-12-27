@@ -198,6 +198,7 @@ pub fn caret_at(position: Position) -> Overlays<'static> {
         caret: Some(Caret {
             position,
             shape: odist_layout::CaretShape::Bar,
+            thickness: 2.0,
         }),
         ..Overlays::default()
     }

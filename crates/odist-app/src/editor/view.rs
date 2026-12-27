@@ -3,6 +3,7 @@ use super::border_pull::{BorderPull, cursor_over};
 use super::boxes::BoxCommand;
 use super::commands::EditorCommand;
 use super::comments::{CommentCommand, Remarks};
+use super::cursor::Cursor;
 use super::footnotes::FootnoteCommand;
 use super::image_files::can_drop;
 use super::image_pull::{ImagePull, cursor_over_handle};
@@ -548,8 +549,11 @@ impl EditorView {
             loop {
                 cx.background_executor().timer(BLINK_TIME).await;
                 let blinked = view.update(cx, |view, cx| {
-                    view.is_caret_shown = !view.is_caret_shown;
-                    cx.notify();
+                    let is_shown = !view.is_caret_shown || !Cursor::of(cx).blinks;
+                    if is_shown != view.is_caret_shown {
+                        view.is_caret_shown = is_shown;
+                        cx.notify();
+                    }
                 });
                 if blinked.is_err() {
                     return;
@@ -674,9 +678,11 @@ impl EditorView {
         let layout = self.page.layout_mut();
         layout.continue_in_background(&pool, &(Arc::new(|| ()) as _));
         let is_focused = self.focus.is_focused(window);
+        let cursor = Cursor::of(cx);
         let caret = (is_focused && self.is_caret_shown).then(|| Caret {
             position: self.page.selection().caret,
-            shape: self.input_mode.caret(),
+            shape: self.input_mode.caret(cursor.shape),
+            thickness: cursor.thickness,
         });
         let layout = self.page.layout();
         for asset in self.pictures.start_loading(layout.visible_pictures()) {
@@ -684,10 +690,15 @@ impl EditorView {
         }
         let theme = Theme::of(cx);
         let matches_in = |node| self.matches_in(node);
+        let has_pages = self.page.paper().is_some();
+        let palette = Palette {
+            caret: color(cursor.color_on(&theme.page_colors(has_pages))),
+            ..palette(&theme, has_pages)
+        };
         let request = FrameRequest {
             origin: self.origin(),
             scale: window.scale_factor() * self.sight.zoom().scale(),
-            palette: &palette(&theme, self.page.paper().is_some()),
+            palette: &palette,
             overlays: Overlays {
                 selection: Some(self.page.selection()),
                 whole_cells: self.input_mode.selects_whole_cells(),

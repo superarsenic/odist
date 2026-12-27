@@ -1,9 +1,10 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{TestAppContext, px, size};
-use odist_app::editor::Aids;
+use odist_app::editor::{Aids, Cursor};
 use odist_app::theme::{PALETTES, Theme};
 use odist_core::edit::ChapterDetails;
+use odist_layout::CaretShape;
 use odist_workspace::{LightOrDark, Switch};
 
 const VIM_BUTTON: &str = "tool-editor.vim.toggle";
@@ -36,6 +37,12 @@ fn settings_change_at_once_by_keyboard_and_mouse(cx: &mut TestAppContext) {
     shelf.strike("down");
     assert!(shelf.has("preferences-title-Editing"));
     assert!(shelf.is_turned_on(Switch::LineNumbers));
+    shelf.strike("tab right");
+    assert_eq!(shelf.cx.read(Cursor::of).shape, CaretShape::Block);
+    shelf.strike("tab tab tab");
+    shelf.cx.simulate_keystrokes("space");
+    shelf.release("space");
+    assert!(!shelf.is_turned_on(Switch::CursorBlinks));
     shelf.strike("tab");
     shelf.cx.simulate_keystrokes("space");
     shelf.release("space");

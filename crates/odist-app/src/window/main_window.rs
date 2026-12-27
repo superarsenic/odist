@@ -35,6 +35,7 @@ use super::window_title::centred_title;
 use super::word_count::WordCount;
 use super::{SMALLEST_HEIGHT, SMALLEST_WIDTH};
 use crate::commands::Run;
+use crate::editor::Cursor;
 use crate::editor::{
     Aids, BoxCommand, EditorCommand, EditorView, LabelWanted, LinkCommand, LinkEvent, MenuWanted,
     NamedPart, RevisionsWanted, Shared, TableCommand, TypedOver, Writer, Zoom, ZoomStep,
@@ -43,6 +44,7 @@ use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, tit
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
 use crate::platform::{backdrop_of, backdrops, has_own_title_bar};
+use crate::theme::InterfaceFont;
 use crate::theme::{
     ACCENT_OF_SCHEME, Accent, OWN_ACCENT, Palette as ColorScheme, Theme, font_size, small_font_size,
 };
@@ -61,6 +63,7 @@ use odist_commands::{
 use odist_core::edit::ChapterDetails;
 use odist_core::style::ParagraphChanges;
 use odist_core::{NotePlace, PageSetup, Position, StyleRef};
+use odist_workspace::CursorColor;
 use odist_workspace::{
     ComputerSettings, ExportPlan, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch,
     WindowBackground, larger_zoom, smaller_zoom,
@@ -478,7 +481,12 @@ impl MainWindow {
     pub(super) fn wear_settings(&self, cx: &mut Context<Self>) {
         let settings = self.project.read(cx).settings();
         let theme = Theme::chosen(settings, cx);
-        if Theme::of(cx) != theme {
+        let font = InterfaceFont::chosen(settings);
+        let is_new_font = InterfaceFont::of(cx) != font;
+        let cursor = settings.map(|settings| Cursor::chosen(settings, self.has_vim(cx)));
+        cx.set_global(cursor.unwrap_or_default());
+        cx.set_global(font);
+        if is_new_font || Theme::of(cx) != theme {
             theme.apply(cx);
         }
         let aids = Aids::chosen(self.project.read(cx).settings(), self.is_quiet());
@@ -623,6 +631,14 @@ impl MainWindow {
                 main.run_in_window(WindowCommand::Turn(*switch), window, cx);
             }
             PreferencesEvent::LightOrDark(choice) => main.choose_theme(*choice, cx),
+            PreferencesEvent::OwnCursor(color) => {
+                if let Some(settings) = main.project.read(cx).settings() {
+                    settings.set_own_cursor_color(*color);
+                    settings.set_cursor_color(CursorColor::Own);
+                }
+                main.wear_settings(cx);
+            }
+            PreferencesEvent::Font => main.wear_settings(cx),
             PreferencesEvent::OwnAccent(color) => {
                 if let Some(settings) = main.project.read(cx).settings() {
                     settings.set_own_accent(*color);
@@ -1172,6 +1188,38 @@ impl MainWindow {
                     dialog.update(cx, |dialog, cx| dialog.mix_accent(window, cx));
                 }
             }
+            WindowCommand::ChooseFont => {
+                self.show_preferences(Topic::Appearance, window, cx);
+                let dialog = self.dialog.as_ref().map(|dialog| &dialog.question);
+                if let Some(Question::Preferences(dialog)) = dialog {
+                    dialog.update(cx, |dialog, cx| dialog.offer_fonts(window, cx));
+                }
+            }
+            WindowCommand::ColorCursor(CursorColor::Own) => {
+                self.show_preferences(Topic::Editing, window, cx);
+                let dialog = self.dialog.as_ref().map(|dialog| &dialog.question);
+                if let Some(Question::Preferences(dialog)) = dialog {
+                    dialog.update(cx, |dialog, cx| dialog.mix_cursor(window, cx));
+                }
+            }
+            WindowCommand::ColorCursor(color) => {
+                if let Some(settings) = self.project.read(cx).settings() {
+                    settings.set_cursor_color(color);
+                }
+                self.wear_settings(cx);
+            }
+            WindowCommand::ShapeCursor(shape) => {
+                if let Some(settings) = self.project.read(cx).settings() {
+                    settings.set_cursor_shape(shape);
+                }
+                self.wear_settings(cx);
+            }
+            WindowCommand::ThickenCursor(thickness) => {
+                if let Some(settings) = self.project.read(cx).settings() {
+                    settings.set_cursor_thickness(thickness);
+                }
+                self.wear_settings(cx);
+            }
             WindowCommand::ChooseSize(size) => {
                 if let Some(settings) = self.project.read(cx).settings() {
                     settings.set_interface_size(size);
@@ -1531,6 +1579,18 @@ impl MainWindow {
             }
             Some(WindowCommand::MixAccent) => {
                 Accent::chosen(project.settings()).is_some_and(|accent| accent.id == OWN_ACCENT)
+            }
+            Some(WindowCommand::ShapeCursor(shape)) => {
+                let chosen = project.settings().map(ComputerSettings::cursor_shape);
+                chosen.unwrap_or_default() == shape
+            }
+            Some(WindowCommand::ThickenCursor(thickness)) => {
+                let chosen = project.settings().map(ComputerSettings::cursor_thickness);
+                chosen.unwrap_or_default() == thickness
+            }
+            Some(WindowCommand::ColorCursor(color)) => {
+                let chosen = project.settings().map(ComputerSettings::cursor_color);
+                chosen.unwrap_or_default() == color
             }
             Some(WindowCommand::ChooseSize(size)) => {
                 let chosen = project.settings().map(ComputerSettings::interface_size);

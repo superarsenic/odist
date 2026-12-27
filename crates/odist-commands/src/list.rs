@@ -109,6 +109,17 @@ pub const COMMANDS: &[Command] = commands! {
         "view.accent.pink", "Accent: Pink", Always, [], "vAp";
         "view.accent.purple", "Accent: Purple", Always, [], "vAu";
         "view.accent.own", "Accent: Your own…", Always, [], "vAc";
+        "view.cursor.line", "Cursor: Line", Always, [], "vTl";
+        "view.cursor.block", "Cursor: Block", Always, [], "vTb";
+        "view.cursor.underline", "Cursor: Underline", Always, [], "vTu";
+        "view.cursor.thin", "Cursor thickness: Thin", Always, [], "vTt";
+        "view.cursor.normal", "Cursor thickness: Normal", Always, [], "vTn";
+        "view.cursor.thick", "Cursor thickness: Thick", Always, [], "vTk";
+        "view.cursor.accent", "Cursor colour: Accent", Always, [], "vTa";
+        "view.cursor.text", "Cursor colour: Text", Always, [], "vTx";
+        "view.cursor.own", "Cursor colour: Your own…", Always, [], "vTc";
+        "view.cursorBlinks.toggle", "Blinking cursor", Always, [], "vTi";
+        "view.interfaceFont", "Interface font…", Always, [], "vIf";
         "view.interfaceSize.small", "Interface size: Small", Always, [], "vIs";
         "view.interfaceSize.normal", "Interface size: Normal", Always, [], "vIn";
         "view.interfaceSize.large", "Interface size: Large", Always, [], "vIl";

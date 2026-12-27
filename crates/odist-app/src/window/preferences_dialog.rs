@@ -1,5 +1,6 @@
 use super::button::{button, tick_mark};
 use super::choice_row::{Face, Offered, choice_row, picture_of};
+use super::chooser::{Chooser, ChooserEvent, FontOffer, Picked, shown_name};
 use super::color_chooser::{ColorChooser, ColorEvent};
 use super::color_mixer::{number_of, text_of};
 use super::commands::WindowCommand;
@@ -9,7 +10,7 @@ use super::installed_extensions::InstalledList;
 use super::menu_bar::below;
 use super::quiet::SWITCH_QUIET;
 use super::toolbar::icon;
-use crate::editor::Writer;
+use crate::editor::{Cursor, Writer};
 use crate::files::Project;
 use crate::keys::Keys;
 use crate::platform::backdrops;
@@ -17,7 +18,9 @@ use crate::theme::px;
 use crate::theme::{
     ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT, PALETTES, Palette, Theme, small_font_size,
 };
-use crate::theme::{in_units, row_height, space};
+use crate::theme::{
+    InterfaceFont, SYSTEM_FONT, field_height, in_units, row_height, space, visible_on,
+};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
@@ -31,8 +34,8 @@ use gpui_component::tooltip::Tooltip;
 use odist_commands::Command;
 use odist_core::ColorChoice;
 use odist_workspace::{
-    ComputerSettings, INCLUDED_EXTENSIONS, InterfaceSize, InterfaceStyle, LightOrDark, Switch,
-    WindowBackground,
+    ComputerSettings, CursorColor, CursorShape, CursorThickness, INCLUDED_EXTENSIONS,
+    InterfaceSize, InterfaceStyle, LightOrDark, Switch, WindowBackground,
 };
 use std::{array, iter};
 
@@ -46,6 +49,8 @@ const BELOW_THE_ACCENTS: f32 = 36.0;
 const BELOW_THE_SCHEME: f32 = 70.0;
 const SCHEMES_WIDTH: f32 = 450.0;
 const NAME_WIDTH: f32 = 320.0;
+const FONT_WIDTH: f32 = 260.0;
+const BELOW_THE_FONT: f32 = 32.0;
 
 const LIGHT_OR_DARK: [(LightOrDark, &str); 3] = [
     (LightOrDark::System, "Like the system"),
@@ -59,6 +64,18 @@ const SIZES: [(InterfaceSize, &str); 5] = [
     (InterfaceSize::Large, "Large"),
     (InterfaceSize::VeryLarge, "Very large"),
     (InterfaceSize::Largest, "Largest"),
+];
+
+const SHAPES: [(CursorShape, &str); 3] = [
+    (CursorShape::Line, "Line"),
+    (CursorShape::Block, "Block"),
+    (CursorShape::Underline, "Underline"),
+];
+
+const THICKNESSES: [(CursorThickness, &str); 3] = [
+    (CursorThickness::Thin, "Thin"),
+    (CursorThickness::Normal, "Normal"),
+    (CursorThickness::Thick, "Thick"),
 ];
 
 const STYLES: [(InterfaceStyle, &str); 3] = [
@@ -81,10 +98,13 @@ enum Field {
     Accent,
     Style,
     Background,
+    Shape,
+    Thickness,
+    CursorColor,
 }
 
 impl Field {
-    const COUNT: usize = 6;
+    const COUNT: usize = 9;
 
     const fn name(self) -> &'static str {
         match self {
@@ -94,6 +114,9 @@ impl Field {
             Self::Accent => "Accent colour",
             Self::Style => "Interface style",
             Self::Background => "Window background",
+            Self::Shape => "Shape",
+            Self::Thickness => "Thickness",
+            Self::CursorColor => "Colour",
         }
     }
 }
@@ -132,7 +155,7 @@ impl Topic {
     const fn groups(self) -> &'static [Group] {
         match self {
             Self::Appearance => &[
-                ("SIZE", &[Switch::Compact]),
+                ("TEXT AND SIZE", &[Switch::Compact]),
                 ("COLOURS", &[Switch::WhitePages]),
                 (
                     "WINDOW",
@@ -140,6 +163,7 @@ impl Topic {
                 ),
             ],
             Self::Editing => &[
+                ("CURSOR", &[Switch::CursorBlinks]),
                 (
                     "BESIDE THE TEXT",
                     &[Switch::LineNumbers, Switch::ParagraphBars],
@@ -172,6 +196,7 @@ const fn label(switch: Switch) -> &'static str {
     match switch {
         Switch::MenuBar => "Menu bar",
         Switch::Compact => "Compact",
+        Switch::CursorBlinks => "Blinking",
         Switch::Toolbar => "Toolbar",
         Switch::StatusBar => "Status bar",
         Switch::WhitePages => "Dark pages",
@@ -219,6 +244,8 @@ pub enum PreferencesEvent {
     LightOrDark(LightOrDark),
     Run(WindowCommand),
     OwnAccent(u32),
+    OwnCursor(u32),
+    Font,
     SwitchQuiet,
     Closed,
 }
@@ -235,6 +262,8 @@ pub struct PreferencesDialog {
     author: Entity<InputState>,
     picker: Option<Picker>,
     scheme: FocusHandle,
+    font: FocusHandle,
+    fonts: Option<(Entity<Chooser>, Subscription)>,
     files: [FocusHandle; 2],
     shows_schemes: bool,
     installed: Entity<InstalledList>,
@@ -277,6 +306,8 @@ impl PreferencesDialog {
             author,
             picker: None,
             scheme: cx.focus_handle(),
+            font: cx.focus_handle(),
+            fonts: None,
             files: [(); 2].map(|()| cx.focus_handle()),
             shows_schemes: false,
             installed,
@@ -533,19 +564,46 @@ impl PreferencesDialog {
     }
 
     pub fn mix_accent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.show(Topic::Appearance, cx);
         let settings = self.project.read(cx).settings();
         let own = settings.and_then(ComputerSettings::own_accent);
+        self.mix(Field::Accent, own, PreferencesEvent::OwnAccent, window, cx);
+    }
+
+    pub fn mix_cursor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let settings = self.project.read(cx).settings();
+        let own = settings.and_then(ComputerSettings::own_cursor_color);
+        self.mix(
+            Field::CursorColor,
+            own,
+            PreferencesEvent::OwnCursor,
+            window,
+            cx,
+        );
+    }
+
+    fn mix(
+        &mut self,
+        field: Field,
+        own: Option<u32>,
+        picked: fn(u32) -> PreferencesEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (topic, title) = match field {
+            Field::CursorColor => (Topic::Editing, "Cursor colour"),
+            _ => (Topic::Appearance, "Accent colour"),
+        };
+        self.show(topic, cx);
         let own = own.and_then(|own| ColorChoice::from_text(&text_of(own)));
-        let colors = cx.new(|cx| ColorChooser::mixing("Accent colour", own, window, cx));
+        let colors = cx.new(|cx| ColorChooser::mixing(title, own, window, cx));
         window.focus(&colors.focus_handle(cx), cx);
-        let answer = cx.subscribe_in(&colors, window, |dialog, _, event, window, cx| {
+        let answer = cx.subscribe_in(&colors, window, move |dialog, _, event, window, cx| {
             dialog.picker = None;
-            window.focus(&dialog.choices[Field::Accent as usize], cx);
+            window.focus(&dialog.choices[field as usize], cx);
             if let ColorEvent::Picked(Some(color)) = event
                 && let Some(color) = number_of(*color)
             {
-                cx.emit(PreferencesEvent::OwnAccent(color));
+                cx.emit(picked(color));
             }
             cx.notify();
         });
@@ -554,6 +612,134 @@ impl PreferencesDialog {
             _answer: answer,
         });
         cx.notify();
+    }
+
+    fn choose_mixed(
+        &self,
+        field: Field,
+        offered: Vec<Offered<PreferencesEvent>>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let picker = self.picker.as_ref().map(|picker| {
+            let place = div().absolute().top_0().left(px(LABEL_WIDTH));
+            place.child(below(BELOW_THE_ACCENTS, picker.colors.clone()))
+        });
+        div()
+            .relative()
+            .child(self.choose(field, offered, window, cx))
+            .children(picker)
+            .into_any_element()
+    }
+
+    pub fn offer_fonts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.show(Topic::Appearance, cx);
+        let InterfaceFont(current) = InterfaceFont::of(cx);
+        let offer = FontOffer::for_interface(self.project.read(cx), &current);
+        let fonts = cx.new(|cx| Chooser::fonts(offer, window, cx));
+        window.focus(&fonts.focus_handle(cx), cx);
+        let answer = cx.subscribe_in(&fonts, window, |dialog, _, event, window, cx| {
+            dialog.fonts = None;
+            window.focus(&dialog.font, cx);
+            if let ChooserEvent::Picked(Picked::Font(family)) = event {
+                let family = Some(&**family).filter(|family| *family != SYSTEM_FONT);
+                if let Some(settings) = dialog.project.read(cx).settings() {
+                    settings.set_interface_font(family);
+                }
+                cx.emit(PreferencesEvent::Font);
+            }
+            cx.notify();
+        });
+        self.fonts = Some((fonts, answer));
+        cx.notify();
+    }
+
+    fn text_and_size(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let theme = Theme::of(cx);
+        let InterfaceFont(family) = InterfaceFont::of(cx);
+        let label = shown_name(&family).to_owned();
+        let popup = self.fonts.as_ref();
+        let popup = popup.map(|(fonts, _)| below(BELOW_THE_FONT, fonts.clone()));
+        let button = div()
+            .id("interface-font")
+            .debug_selector(|| "interface-font".into())
+            .role(Role::Button)
+            .aria_label(format!("Interface font: {label}"))
+            .aria_expanded(self.fonts.is_some())
+            .track_focus(&self.font.clone().tab_stop(true))
+            .w(px(FONT_WIDTH))
+            .h(field_height())
+            .px(px(10.0))
+            .flex()
+            .items_center()
+            .gap(space(10.0))
+            .rounded(theme.radius)
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.control)
+            .hover(|style| style.bg(theme.hover))
+            .focus(|style| style.border_color(theme.accent))
+            .child(div().flex_1().min_w_0().truncate().child(label))
+            .child(icon("chevronDown", 12.0, theme.muted))
+            .on_click(cx.listener(|dialog, _, window, cx| {
+                if dialog.fonts.is_none() {
+                    dialog.offer_fonts(window, cx);
+                }
+            }))
+            .a11y_disabled(false);
+        let font = div().relative().child(button).children(popup);
+        div()
+            .flex()
+            .flex_col()
+            .child(Self::labelled("Interface font", font))
+            .child(self.sizes(window, cx))
+            .into_any_element()
+    }
+
+    fn cursor(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let settings = self.project.read(cx).settings();
+        let theme = Theme::of(cx);
+        let page = theme.page_colors(true);
+        let chosen = settings.map(ComputerSettings::cursor_shape);
+        let chosen = chosen.unwrap_or_default();
+        let shapes = SHAPES.map(|(shape, name)| Offered {
+            name,
+            face: Face::Word(theme.radius),
+            is_chosen: shape == chosen,
+            is_possible: true,
+            asks: PreferencesEvent::Run(WindowCommand::ShapeCursor(shape)),
+        });
+        let chosen = settings.map(ComputerSettings::cursor_thickness);
+        let chosen = chosen.unwrap_or_default();
+        let thicknesses = THICKNESSES.map(|(thickness, name)| Offered {
+            name,
+            face: Face::Word(theme.radius),
+            is_chosen: thickness == chosen,
+            is_possible: true,
+            asks: PreferencesEvent::Run(WindowCommand::ThickenCursor(thickness)),
+        });
+        let cursor = Cursor::of(cx);
+        let own = cursor.own_color;
+        let own = own.map_or(theme.accent, |own| visible_on(own, theme.popup));
+        let colors = [
+            (CursorColor::Accent, "Accent", Face::Color(page.accent)),
+            (CursorColor::Text, "Text", Face::Color(page.text)),
+            (CursorColor::Own, "Your own colour", Face::OwnColor(own)),
+        ];
+        let colors = colors.map(|(color, name, face)| Offered {
+            name,
+            face,
+            is_chosen: color == cursor.color,
+            is_possible: true,
+            asks: PreferencesEvent::Run(WindowCommand::ColorCursor(color)),
+        });
+        div()
+            .flex()
+            .flex_col()
+            .child(self.choose(Field::Shape, shapes.into(), window, cx))
+            .child(self.choose(Field::Thickness, thicknesses.into(), window, cx))
+            .child(self.choose_mixed(Field::CursorColor, colors.into(), window, cx))
+            .into_any_element()
     }
 
     fn colours(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
@@ -614,22 +800,12 @@ impl PreferencesDialog {
             }),
         });
         let accents = accents.collect();
-        let picker = self.picker.as_ref();
-        let picker = picker.map(|picker| {
-            let place = div().absolute().top_0().left(px(LABEL_WIDTH));
-            place.child(below(BELOW_THE_ACCENTS, picker.colors.clone()))
-        });
         div()
             .flex()
             .flex_col()
             .child(self.schemes(schemes, window, cx))
             .child(self.choose(Field::LightOrDark, lights.into(), window, cx))
-            .child(
-                div()
-                    .relative()
-                    .child(self.choose(Field::Accent, accents, window, cx))
-                    .children(picker),
-            )
+            .child(self.choose_mixed(Field::Accent, accents, window, cx))
             .into_any_element()
     }
 
@@ -733,9 +909,10 @@ impl PreferencesDialog {
             }
             shown.push(section(*title, cx));
             match self.topic {
-                Topic::Appearance if index == 0 => shown.push(self.sizes(window, cx)),
+                Topic::Appearance if index == 0 => shown.push(self.text_and_size(window, cx)),
                 Topic::Appearance if index == 1 => shown.push(self.colours(window, cx)),
                 Topic::Appearance => shown.push(self.window_look(window, cx)),
+                Topic::Editing if index == 0 => shown.push(self.cursor(window, cx)),
                 Topic::Author => shown.push(self.author(window, cx)),
                 _ => {}
             }

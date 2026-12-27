@@ -266,6 +266,7 @@ fn turned_text_is_drawn_turned() {
                 caret: Some(Caret {
                     position: at(document, 1, 0),
                     shape: CaretShape::Bar,
+                    thickness: 2.0,
                 }),
                 ..Overlays::default()
             };

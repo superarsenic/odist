@@ -204,6 +204,7 @@ fn draw(
     let caret = position.map(|position| Caret {
         position,
         shape: CaretShape::Bar,
+        thickness: 2.0,
     });
     let frame = layout.frame(&FrameRequest {
         origin: Point { x: 100.0, y: 0.0 },

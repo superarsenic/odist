@@ -125,6 +125,7 @@ fn caret_selection_matches_and_guides_are_not_printed() {
         caret: Some(Caret {
             position: end,
             shape: CaretShape::Block,
+            thickness: 2.0,
         }),
         matches: Some(&matches),
         table_guides: true,

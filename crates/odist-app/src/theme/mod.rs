@@ -1,9 +1,12 @@
 mod accents;
 mod contrast;
+mod font;
 mod palettes;
 pub mod scroll_bar;
 mod size;
 
+pub use contrast::visible_on;
+pub use font::{InterfaceFont, SYSTEM_FONT};
 use gpui::{App, Global, Hsla, Pixels, WindowAppearance, rgb, transparent_black};
 use gpui_component::theme::{Theme as WidgetTheme, ThemeMode};
 pub use size::{
@@ -304,7 +307,11 @@ impl Theme {
             ThemeMode::Light
         };
         WidgetTheme::change(mode, None, cx);
-        WidgetTheme::update(cx, |widgets| self.dress(widgets));
+        let InterfaceFont(family) = InterfaceFont::of(cx);
+        WidgetTheme::update(cx, |widgets| {
+            widgets.font_family = family;
+            self.dress(widgets);
+        });
         gpui_base::Theme::global_mut(cx).scrollbar = self.scroll_bars();
         cx.refresh_windows();
     }
@@ -478,6 +485,26 @@ mod tests {
             }
         }
         assert!(PALETTES.iter().any(|palette| palette.is_high_contrast));
+    }
+
+    #[test]
+    fn a_cursor_of_any_colour_is_visible_on_every_page() {
+        const FOR_CURSORS: f32 = 3.0;
+        for palette in &PALETTES {
+            for (is_dark, has_white_pages) in [(true, false), (true, true), (false, false)] {
+                let theme = Theme::accented(palette, None, is_dark, has_white_pages);
+                for has_pages in [true, false] {
+                    let page = theme.page_colors(has_pages);
+                    for color in [0, 0x00ff_ffff, 0x0080_8080, 0x0012_ab34, 0x00ff_ff00] {
+                        let shown = visible_on(color, page.paper);
+                        assert!(contrast(shown, page.paper) >= FOR_CURSORS, "{color:x}");
+                    }
+                    for shown in [page.accent, page.text] {
+                        assert!(contrast(shown, page.paper) >= FOR_CURSORS);
+                    }
+                }
+            }
+        }
     }
 
     #[test]

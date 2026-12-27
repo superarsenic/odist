@@ -7,6 +7,8 @@ What is new for people who use Odist, newest version first.
 **New**
 - The size of the interface is Small, Normal, Large, Very large or Largest, which is twice the normal size. Menus, toolbar, panels, windows and comments grow together, and pages keep their own zoom. A window that is too small for the chosen size shows a smaller one until it has room. It is at the top of Preferences under Appearance, and under View.
 - The interface can be compact: rows, fields, bars and the gaps between them are lower, and the text keeps its size. It is in Preferences under Appearance, and under View.
+- The interface can use any installed font: Preferences under Appearance, or "Interface font…" under View.
+- The cursor can be a line, a block or an underline, thin, normal or thick, with or without blinking, and in the accent colour, the colour of the text or your own colour. An own colour is made lighter or darker where the page would hide it. This is in Preferences under Editing, and under View. In Vim Mode the shape still shows the mode.
 - Preferences, Appearance: the interface style is Standard, Blocky with square corners and stronger lines, or Round.
 - The accent colour comes from the colour scheme or is one of eight others: blue, teal, green, yellow, orange, red, pink and purple. You can also mix your own. Odist makes it lighter or darker where it would be hard to read.
 - Every list of colours has a colour picker, a field for the colour code and "Your colours". Save a colour there to have it for texts, highlights, tables, borders, boxes, styles and the accent, in every project. Press Delete on a saved colour, or "Remove", to take it out.

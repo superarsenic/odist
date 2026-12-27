@@ -28,6 +28,7 @@ pub const LEADER_GROUPS: &[Group] = &[
     group("vC", "Colour scheme"),
     group("vI", "Interface size"),
     group("vS", "Style of interface"),
+    group("vT", "Text cursor"),
     group("fc", "colour of text"),
     group("fh", "highlight"),
     group("ft", "text style"),

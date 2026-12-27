@@ -222,6 +222,7 @@ impl<'a> Editor<'a> {
                 caret: Some(Caret {
                     position: self.caret,
                     shape: CaretShape::Bar,
+                    thickness: 2.0,
                 }),
                 ..Overlays::default()
             },

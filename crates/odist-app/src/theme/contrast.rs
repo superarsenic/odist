@@ -4,6 +4,7 @@ use std::sync::OnceLock;
 
 const READABLE: f32 = 4.8;
 const EASILY_READABLE: f32 = 7.2;
+const VISIBLE: f32 = 3.1;
 const STEP: f32 = 0.01;
 
 pub(super) fn luminance(color: Hsla) -> f32 {
@@ -66,6 +67,12 @@ pub(super) fn readable(color: u32, is_dark: bool) -> u32 {
 
 pub(super) fn easily_readable(color: u32, is_dark: bool, shades: &Shades) -> u32 {
     shifted(color, is_dark, hardest_of(shades, is_dark), EASILY_READABLE)
+}
+
+pub fn visible_on(color: u32, surface: Hsla) -> Hsla {
+    let surface = luminance(surface);
+    let is_dark = contrast_of(surface, 1.0) > contrast_of(surface, 0.0);
+    rgb(shifted(color, is_dark, surface, VISIBLE)).into()
 }
 
 fn shifted(color: u32, is_dark: bool, surface: f32, wanted: f32) -> u32 {

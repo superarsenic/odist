@@ -222,6 +222,25 @@ pub const MENUS: &[Menu] = &[
                 ],
             ),
             submenu(
+                "Cursor",
+                &[
+                    switch("view.cursor.line").named("Line"),
+                    switch("view.cursor.block").named("Block"),
+                    switch("view.cursor.underline").named("Underline"),
+                    Separator,
+                    switch("view.cursor.thin").named("Thin"),
+                    switch("view.cursor.normal").named("Normal"),
+                    switch("view.cursor.thick").named("Thick"),
+                    Separator,
+                    switch("view.cursor.accent").named("Accent colour"),
+                    switch("view.cursor.text").named("Text colour"),
+                    switch("view.cursor.own").named("Your own colour…"),
+                    Separator,
+                    switch("view.cursorBlinks.toggle").named("Blinking"),
+                ],
+            ),
+            entry("view.interfaceFont"),
+            submenu(
                 "Interface size",
                 &[
                     switch("view.interfaceSize.small").named("Small"),

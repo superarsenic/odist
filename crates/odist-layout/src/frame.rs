@@ -31,12 +31,14 @@ pub enum CaretShape {
     #[default]
     Bar,
     Block,
+    Underline,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Caret {
     pub position: Position,
     pub shape: CaretShape,
+    pub thickness: f32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -578,9 +580,10 @@ impl DocumentLayout {
         }
         let x = place.x;
         let color = request.palette.caret;
+        let thickness = caret.thickness.max(1.0 / request.scale);
         let fill = match caret.shape {
             CaretShape::Bar => {
-                let around = Rectangle::new(x, place.top, CARET_WIDTH, place.height);
+                let around = Rectangle::new(x, place.top, thickness, place.height);
                 let mut area = grid.area(shown.place(around), shown.text_top);
                 match shown.written.turned().map(TurnedText::turn) {
                     Some(Turn::Up) => area.y += grid.half_in_whole_pixels(area.height),
@@ -589,7 +592,7 @@ impl DocumentLayout {
                 }
                 Fill { area, color }
             }
-            CaretShape::Block => {
+            CaretShape::Block | CaretShape::Underline => {
                 let end = character_end(shown, caret.position.offset).unwrap_or(x);
                 let covers_character = (end - x).abs() > CARET_WIDTH;
                 let (left, right) = if covers_character {
@@ -597,10 +600,16 @@ impl DocumentLayout {
                 } else {
                     (x, x + place.height * EMPTY_BLOCK_CARET)
                 };
-                let area = Rectangle::new(left, place.top, right - left, place.height);
+                let (height, color) = if caret.shape == CaretShape::Block {
+                    (place.height, color.with_alpha(BLOCK_CARET_OPACITY))
+                } else {
+                    (thickness, color)
+                };
+                let top = place.top + place.height - height;
+                let area = Rectangle::new(left, top, right - left, height);
                 Fill {
                     area: grid.area(shown.place(area), shown.text_top),
-                    color: color.with_alpha(BLOCK_CARET_OPACITY),
+                    color,
                 }
             }
         };

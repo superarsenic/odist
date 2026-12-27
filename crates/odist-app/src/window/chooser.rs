@@ -3,6 +3,7 @@ use super::fields::DISABLED_OPACITY;
 use super::toolbar::{described, icon};
 use crate::editor::Page;
 use crate::files::Project;
+use crate::theme::SYSTEM_FONT;
 use crate::theme::px;
 use crate::theme::{Theme, font_size, small_font_size};
 use crate::theme::{in_units, row_height, space};
@@ -85,6 +86,7 @@ pub struct StyleOffer {
 #[derive(Clone, Debug, Default)]
 pub struct FontOffer {
     pub current: Option<Arc<str>>,
+    pub title: &'static str,
     pub of_style: Arc<str>,
     pub in_project: Vec<Arc<str>>,
     pub all: Vec<Arc<str>>,
@@ -133,7 +135,25 @@ fn is_part_of_size(text: &str) -> bool {
         .all(|letter| letter.is_ascii_digit() || matches!(letter, '.' | ',' | ' ' | 'p' | 't'))
 }
 
+pub fn shown_name(family: &str) -> &str {
+    if family == SYSTEM_FONT {
+        "System font"
+    } else {
+        family
+    }
+}
+
 impl FontOffer {
+    pub fn for_interface(project: &Project, current: &str) -> Self {
+        Self {
+            current: Some(current.into()),
+            title: "USUAL FONT",
+            of_style: SYSTEM_FONT.into(),
+            in_project: Vec::new(),
+            all: project.font_families().into_iter().map(Arc::from).collect(),
+        }
+    }
+
     pub fn of(
         project: &Project,
         page: Option<&Page>,
@@ -147,6 +167,7 @@ impl FontOffer {
         let in_chapter = page.map(Page::fonts_in_chapter).unwrap_or_default();
         Self {
             current,
+            title: "FONT OF THE STYLE",
             of_style,
             in_project: of_styles.chain(in_chapter).collect(),
             all: project.font_families().into_iter().map(Arc::from).collect(),
@@ -156,11 +177,11 @@ impl FontOffer {
     fn lines(&self, query: &str) -> Vec<Line> {
         let query = query.to_lowercase();
         let fits = |name: &str| {
-            let name = name.to_lowercase();
+            let name = shown_name(name).to_lowercase();
             query.split_whitespace().all(|word| name.contains(word))
         };
         let groups = [
-            ("FONT OF THE STYLE", std::slice::from_ref(&self.of_style)),
+            (self.title, std::slice::from_ref(&self.of_style)),
             ("IN THIS PROJECT", &self.in_project),
             ("ALL FONTS", &self.all),
         ];
@@ -424,7 +445,7 @@ impl Chooser {
         match line {
             Line::Header(title) => (*title).into(),
             Line::EditStyles => "Edit styles…".into(),
-            Line::Font(name) => Arc::clone(name).into(),
+            Line::Font(name) => shown_name(name).to_owned().into(),
             Line::Size(size) => written_size(*size).into(),
             Line::Style(index) => match &self.offered {
                 Offered::Styles(styles, _) => styles[*index].name.clone().into(),
@@ -752,6 +773,7 @@ mod tests {
         let names = |names: &[&str]| names.iter().map(|name| Arc::from(*name)).collect();
         let fonts = FontOffer {
             current: None,
+            title: "FONT OF THE STYLE",
             of_style: "Noto Serif".into(),
             in_project: names(&["Arial", "Noto Serif"]),
             all: names(&["Arial", "DejaVu Sans", "Noto Serif"]),

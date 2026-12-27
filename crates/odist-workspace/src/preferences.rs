@@ -36,6 +36,11 @@ const OWN_ACCENT: &str = "interface/ownAccent";
 const OWN_COLORS: &str = "colors/own";
 const STYLE: &str = "interface/style";
 const SIZE: &str = "interface/size";
+const FONT: &str = "interface/font";
+const CURSOR_SHAPE: &str = "editor/cursorShape";
+const CURSOR_THICKNESS: &str = "editor/cursorThickness";
+const CURSOR_COLOR: &str = "editor/cursorColor";
+const OWN_CURSOR_COLOR: &str = "editor/ownCursorColor";
 const WINDOW_BACKGROUND: &str = "interface/windowBackground";
 const CHAPTERS_WIDTH: &str = "interface/sidebarWidth";
 const SETTINGS_WIDTH: &str = "interface/settingsWidth";
@@ -88,6 +93,7 @@ pub fn smaller_zoom(zoom: f64) -> f64 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Switch {
     Compact,
+    CursorBlinks,
     MenuBar,
     Toolbar,
     StatusBar,
@@ -132,8 +138,9 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 25] = [
         Self::Compact,
+        Self::CursorBlinks,
         Self::MenuBar,
         Self::Toolbar,
         Self::StatusBar,
@@ -167,6 +174,11 @@ impl Switch {
     const fn description(self) -> Description {
         match self {
             Self::Compact => described("interface/compact", false, Some("view.compact.toggle")),
+            Self::CursorBlinks => described(
+                "editor/cursorBlinks",
+                true,
+                Some("view.cursorBlinks.toggle"),
+            ),
             Self::MenuBar => described(
                 "interface/menuBarVisible",
                 true,
@@ -339,6 +351,62 @@ impl InterfaceSize {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum CursorShape {
+    #[default]
+    Line,
+    Block,
+    Underline,
+}
+
+impl CursorShape {
+    const NAMES: [(Self, &'static str); 3] = [
+        (Self::Line, "line"),
+        (Self::Block, "block"),
+        (Self::Underline, "underline"),
+    ];
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum CursorThickness {
+    Thin,
+    #[default]
+    Normal,
+    Thick,
+}
+
+impl CursorThickness {
+    const NAMES: [(Self, &'static str); 3] = [
+        (Self::Thin, "thin"),
+        (Self::Normal, "normal"),
+        (Self::Thick, "thick"),
+    ];
+
+    pub const fn in_points(self) -> f32 {
+        match self {
+            Self::Thin => 1.0,
+            Self::Normal => 2.0,
+            Self::Thick => 4.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum CursorColor {
+    #[default]
+    Accent,
+    Text,
+    Own,
+}
+
+impl CursorColor {
+    const NAMES: [(Self, &'static str); 3] = [
+        (Self::Accent, "accent"),
+        (Self::Text, "text"),
+        (Self::Own, "own"),
+    ];
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum WindowBackground {
     #[default]
     Solid,
@@ -419,6 +487,46 @@ impl ComputerSettings {
 
     pub fn set_interface_size(&self, size: InterfaceSize) {
         self.set_named(SIZE, &InterfaceSize::NAMES, size);
+    }
+
+    pub fn interface_font(&self) -> Option<String> {
+        self.text(FONT).filter(|family| !family.is_empty())
+    }
+
+    pub fn set_interface_font(&self, family: Option<&str>) {
+        self.set(FONT, family.unwrap_or_default().into());
+    }
+
+    pub fn cursor_shape(&self) -> CursorShape {
+        self.named(CURSOR_SHAPE, &CursorShape::NAMES)
+    }
+
+    pub fn set_cursor_shape(&self, shape: CursorShape) {
+        self.set_named(CURSOR_SHAPE, &CursorShape::NAMES, shape);
+    }
+
+    pub fn cursor_thickness(&self) -> CursorThickness {
+        self.named(CURSOR_THICKNESS, &CursorThickness::NAMES)
+    }
+
+    pub fn set_cursor_thickness(&self, thickness: CursorThickness) {
+        self.set_named(CURSOR_THICKNESS, &CursorThickness::NAMES, thickness);
+    }
+
+    pub fn cursor_color(&self) -> CursorColor {
+        self.named(CURSOR_COLOR, &CursorColor::NAMES)
+    }
+
+    pub fn set_cursor_color(&self, color: CursorColor) {
+        self.set_named(CURSOR_COLOR, &CursorColor::NAMES, color);
+    }
+
+    pub fn own_cursor_color(&self) -> Option<u32> {
+        color_of(&self.text(OWN_CURSOR_COLOR)?)
+    }
+
+    pub fn set_own_cursor_color(&self, color: u32) {
+        self.set(OWN_CURSOR_COLOR, code_of(color).into());
     }
 
     pub fn window_background(&self) -> WindowBackground {

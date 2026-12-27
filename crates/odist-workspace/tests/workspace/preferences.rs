@@ -6,7 +6,8 @@ use odist_workspace::{
 };
 use std::collections::BTreeSet;
 
-const ON_AT_FIRST: [Switch; 11] = [
+const ON_AT_FIRST: [Switch; 12] = [
+    Switch::CursorBlinks,
     Switch::MenuBar,
     Switch::Toolbar,
     Switch::StatusBar,

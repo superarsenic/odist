@@ -5,8 +5,8 @@ use crate::files::SplitCommand;
 use odist_commands::{Contents, SettingsTab};
 use odist_core::edit::Side;
 use odist_workspace::{
-    Direction, ExportScope, InterfaceSize, InterfaceStyle, Resize, SidePanel, SplitDirection,
-    Switch, WindowBackground,
+    CursorColor, CursorShape, CursorThickness, Direction, ExportScope, InterfaceSize,
+    InterfaceStyle, Resize, SidePanel, SplitDirection, Switch, WindowBackground,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,6 +64,10 @@ pub enum WindowCommand {
     ChooseAccent(&'static str),
     MixAccent,
     ChooseSize(InterfaceSize),
+    ChooseFont,
+    ShapeCursor(CursorShape),
+    ThickenCursor(CursorThickness),
+    ColorCursor(CursorColor),
     ChooseStyle(InterfaceStyle),
     ChooseBackground(WindowBackground),
     Turn(Switch),
@@ -101,7 +105,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 167] = [
+const COMMANDS: [(&str, WindowCommand); 178] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -270,6 +274,47 @@ const COMMANDS: [(&str, WindowCommand); 167] = [
     ("view.accent.pink", WindowCommand::ChooseAccent("pink")),
     ("view.accent.purple", WindowCommand::ChooseAccent("purple")),
     ("view.accent.own", WindowCommand::MixAccent),
+    (
+        "view.cursor.line",
+        WindowCommand::ShapeCursor(CursorShape::Line),
+    ),
+    (
+        "view.cursor.block",
+        WindowCommand::ShapeCursor(CursorShape::Block),
+    ),
+    (
+        "view.cursor.underline",
+        WindowCommand::ShapeCursor(CursorShape::Underline),
+    ),
+    (
+        "view.cursor.thin",
+        WindowCommand::ThickenCursor(CursorThickness::Thin),
+    ),
+    (
+        "view.cursor.normal",
+        WindowCommand::ThickenCursor(CursorThickness::Normal),
+    ),
+    (
+        "view.cursor.thick",
+        WindowCommand::ThickenCursor(CursorThickness::Thick),
+    ),
+    (
+        "view.cursor.accent",
+        WindowCommand::ColorCursor(CursorColor::Accent),
+    ),
+    (
+        "view.cursor.text",
+        WindowCommand::ColorCursor(CursorColor::Text),
+    ),
+    (
+        "view.cursor.own",
+        WindowCommand::ColorCursor(CursorColor::Own),
+    ),
+    (
+        "view.cursorBlinks.toggle",
+        WindowCommand::Turn(Switch::CursorBlinks),
+    ),
+    ("view.interfaceFont", WindowCommand::ChooseFont),
     (
         "view.interfaceSize.small",
         WindowCommand::ChooseSize(InterfaceSize::Small),

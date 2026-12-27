@@ -619,6 +619,7 @@ fn the_caret_is_a_bar_or_covers_the_character() {
             caret: Some(Caret {
                 position: at(&document, block, offset),
                 shape,
+                thickness: 2.0,
             }),
             ..Overlays::default()
         };
@@ -633,6 +634,34 @@ fn the_caret_is_a_bar_or_covers_the_character() {
     assert!(wide > narrow && narrow > 2.0);
     for (block, offset) in [(0, 4), (1, 0)] {
         assert!(width(block, offset, CaretShape::Block) > 10.0);
+    }
+}
+
+#[test]
+fn the_caret_has_the_chosen_thickness_and_never_disappears() {
+    let document = document_of(vec![plain("wide")]);
+    let layout = lay_out(&document);
+    let drawn = |shape, thickness, scale| {
+        let overlays = Overlays {
+            caret: Some(Caret {
+                position: at(&document, 0, 0),
+                shape,
+                thickness,
+            }),
+            ..Overlays::default()
+        };
+        let frame = frame_with(&layout, overlays, scale);
+        frame.layer(Layer::Input).fills[0].area
+    };
+    let block = drawn(CaretShape::Block, 1.0, 1.0);
+    let line = drawn(CaretShape::Underline, 4.0, 1.0);
+    assert_eq!((line.x, line.width), (block.x, block.width));
+    assert_eq!((line.bottom(), line.height), (block.bottom(), 4.0));
+    assert_eq!(drawn(CaretShape::Bar, 4.0, 1.0).width, 4.0);
+    for scale in [0.25, 0.33, 0.67, 1.0, 1.1, 2.0] {
+        let one_pixel = 0.99 / scale;
+        assert!(drawn(CaretShape::Bar, 1.0, scale).width >= one_pixel);
+        assert!(drawn(CaretShape::Underline, 1.0, scale).height >= one_pixel);
     }
 }
 

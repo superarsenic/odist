@@ -15,9 +15,9 @@ impl InputMode {
         matches!(self, Self::Typing | Self::TypingOver)
     }
 
-    pub const fn caret(self) -> CaretShape {
+    pub const fn caret(self, while_typing: CaretShape) -> CaretShape {
         match self {
-            Self::Typing | Self::CommandLine => CaretShape::Bar,
+            Self::Typing | Self::CommandLine => while_typing,
             Self::TypingOver | Self::Commands | Self::Cells => CaretShape::Block,
         }
     }

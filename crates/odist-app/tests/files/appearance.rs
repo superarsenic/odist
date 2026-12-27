@@ -1,10 +1,11 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{TestAppContext, px, size};
-use odist_app::editor::Shared;
-use odist_app::theme::{ACCENTS, Theme};
+use odist_app::editor::{Cursor, Shared};
+use odist_app::theme::{ACCENTS, InterfaceFont, SYSTEM_FONT, Theme};
 use odist_core::ColorChoice;
-use odist_workspace::{Switch, WindowBackground};
+use odist_layout::CaretShape;
+use odist_workspace::{CursorColor, Switch, WindowBackground};
 
 const OPEN: &str = "ctrl-alt-,";
 const TOOLBAR: &str = "toolbar";
@@ -351,5 +352,96 @@ fn a_compact_interface_has_lower_rows_and_the_same_uses(cx: &mut TestAppContext)
     again.point_and_click("preference-Compact");
     again.point_and_click("Done");
     assert_eq!(names.map(|name| height_of(&mut again, name)), before);
+    finish(&mut again);
+}
+
+fn worn_font(shelf: &mut Shelf) -> String {
+    shelf.cx.run_until_parked();
+    let InterfaceFont(family) = shelf.cx.read(InterfaceFont::of);
+    family.to_string()
+}
+
+#[gpui::test]
+fn the_font_of_the_interface_is_chosen_and_given_back(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    assert_eq!(worn_font(&mut shelf), SYSTEM_FONT);
+    shelf.strike(OPEN);
+    shelf.point_and_click("interface-font");
+    assert!(shelf.has("chooser") && shelf.has("choice-System font"));
+    shelf.cx.simulate_input("serif noto");
+    shelf.strike("enter");
+    assert!(!shelf.has("chooser") && shelf.has("preferences-dialog"));
+    assert_eq!(worn_font(&mut shelf), "Noto Serif");
+    let widgets = shelf
+        .cx
+        .read(|cx| gpui_component::Theme::global(cx).font_family.clone());
+    assert_eq!(widgets, "Noto Serif");
+    shelf.point_and_click("Done");
+    finish(&mut shelf);
+
+    let mut again = Shelf::in_main_window(&folder, cx);
+    again.open_book(&folder);
+    assert_eq!(worn_font(&mut again), "Noto Serif");
+    run(&mut again, "Interface font…");
+    assert!(again.has("chooser"));
+    again.strike("escape");
+    assert!(!again.has("chooser") && again.has("preferences-dialog"));
+    again.strike("escape");
+    run(&mut again, "Interface font…");
+    again.cx.simulate_input("system font");
+    again.strike("enter");
+    assert_eq!(worn_font(&mut again), SYSTEM_FONT);
+    again.strike("escape");
+    finish(&mut again);
+}
+
+#[gpui::test]
+fn the_cursor_is_chosen_with_mouse_and_commands_and_kept(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    let cursor = |shelf: &mut Shelf| {
+        shelf.cx.run_until_parked();
+        shelf.cx.read(Cursor::of)
+    };
+    assert_eq!(cursor(&mut shelf), Cursor::default());
+    shelf.strike(OPEN);
+    shelf.point_and_click("preferences-Editing");
+    for choice in [
+        "preference-Block",
+        "preference-Thick",
+        "preference-Text",
+        "preference-Blinking",
+    ] {
+        shelf.point_and_click(choice);
+    }
+    let chosen = Cursor {
+        shape: CaretShape::Block,
+        thickness: 4.0,
+        color: CursorColor::Text,
+        own_color: None,
+        blinks: false,
+    };
+    assert_eq!(cursor(&mut shelf), chosen);
+    shelf.point_and_click("Done");
+    run(&mut shelf, "Cursor: Underline");
+    run(&mut shelf, "Cursor thickness: Thin");
+    run(&mut shelf, "Cursor colour: Your own…");
+    assert!(shelf.has("color-mixer"));
+    shelf.point_and_click("Use");
+    assert!(!shelf.has("color-mixer") && shelf.has("preferences-dialog"));
+    shelf.point_and_click("Done");
+    let kept = cursor(&mut shelf);
+    assert_eq!((kept.shape, kept.thickness), (CaretShape::Underline, 1.0));
+    assert!(kept.color == CursorColor::Own && kept.own_color.is_some());
+    finish(&mut shelf);
+
+    let mut again = Shelf::in_main_window(&folder, cx);
+    again.open_book(&folder);
+    assert_eq!(cursor(&mut again), kept);
+    run(&mut again, "Vim Mode extension");
+    assert_eq!(cursor(&mut again).shape, CaretShape::Bar);
+    run(&mut again, "Vim Mode extension");
+    assert_eq!(cursor(&mut again).shape, CaretShape::Underline);
     finish(&mut again);
 }
