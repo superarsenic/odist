@@ -1,10 +1,10 @@
-use super::annotating::{annotate, unmark};
+use super::annotating::{annotate, unmark, with_replies};
 use super::builder::Builder;
 use crate::{
     Annotation, AnnotationRole, Document, Id, Operation, Position, Selection, Transaction,
 };
 use serde_json::{Map, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use thiserror::Error;
 
@@ -121,7 +121,9 @@ pub fn delete_comment(
     let record = known(document, remark)?;
     let mut builder = Builder::new(document, selection);
     if record.parent.is_some() {
-        builder.push(Operation::RemoveAnnotation(Arc::clone(record)));
+        for record in with_replies(document, HashSet::from([remark])) {
+            builder.push(Operation::RemoveAnnotation(record));
+        }
     } else {
         unmark(&mut builder, remark);
     }

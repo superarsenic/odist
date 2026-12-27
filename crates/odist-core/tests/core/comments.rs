@@ -1,6 +1,7 @@
 use crate::page::Page;
 use odist_core::edit::{self, Author, Comment, CommentError};
-use odist_core::{Id, Marks, Position, Selection};
+use odist_core::{Annotation, Id, Marks, Operation, Position, Selection, Transaction};
+use std::sync::Arc;
 
 const ADA: Author = Author {
     id: Id::NIL,
@@ -117,6 +118,35 @@ fn deleting_a_comment_leaves_the_text_and_no_records() {
     page.change(|document| edit::delete_comment(document, caret, id).unwrap());
     assert_eq!(page.document.annotations().count(), 0);
     assert_eq!(page.texts(), ["one two", "three"]);
+}
+
+#[test]
+fn deleting_an_answer_takes_what_answered_it_along() {
+    let mut page = Page::of(&["one two", "End"]);
+    remark(&mut page, (0, 0), (0, 3), "Why?");
+    let caret = page.caret(0, 0);
+    let thread = only(&page).remark.id;
+    page.change(|document| {
+        edit::reply_to_comment(document, caret, thread, ADA, "Because", 2).unwrap()
+    });
+    let answer = page.document.annotation(only(&page).replies[0].id).unwrap();
+    let answer = answer.id;
+    let further = Annotation {
+        id: Id::generate(),
+        parent: Some(answer),
+        ..Annotation::clone(page.document.annotation(answer).unwrap())
+    };
+    page.change(|_| Transaction {
+        selection_after: Some(caret),
+        ..Transaction::new(vec![Operation::InsertAnnotation(Arc::new(further.clone()))])
+    });
+    page.change(|document| edit::delete_comment(document, caret, answer).unwrap());
+    let left: Vec<Id> = page
+        .document
+        .annotations()
+        .map(|record| record.id)
+        .collect();
+    assert_eq!(left, [thread]);
 }
 
 #[test]
