@@ -1,10 +1,12 @@
+use crate::files::title;
 use crate::keys::OwnCommand;
-use sanat_commands::{Category, Command, FuzzyMatch, best_matches};
+use sanat_commands::{Category, Command, FuzzyMatch, PROJECT_MENU, ProjectEntry, best_matches};
 use sanat_core::style::BoxStyleRef;
 use sanat_core::{CharacterStyleRef, ColorChoice, Document, Id, Text};
 use sanat_interchange::{external, typed_address};
 use sanat_workspace::{ChapterOutline, ProjectPath};
 use std::ops::Range;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 pub const COMMANDS: &str = ">";
@@ -14,6 +16,7 @@ const PARAGRAPH: &str = ":";
 const SHOWN_OF_PARAGRAPH: usize = 60;
 const OPEN: &str = "open";
 const CURRENT: &str = "current";
+const CREATE_PROJECT: &str = "workspace.createProject";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Choice {
@@ -27,6 +30,8 @@ pub enum Choice {
     Link { address: Arc<str>, title: String },
     RemoveLink,
     Language(String),
+    Project(PathBuf),
+    NewProject(String),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -133,7 +138,60 @@ impl Links {
 }
 
 #[derive(Clone, Default)]
+pub struct Projects {
+    pub recent: Vec<PathBuf>,
+    pub current: Option<PathBuf>,
+}
+
+impl Projects {
+    fn entries(&self, query: &str) -> Vec<Entry> {
+        let name = query.trim();
+        let entries = PROJECT_MENU.iter().flat_map(|row| match row {
+            ProjectEntry::RecentProjects => with_every_word(name, self.recent()),
+            ProjectEntry::Entry(entry) if entry.command == CREATE_PROJECT && !name.is_empty() => {
+                self.creation(name).into_iter().collect()
+            }
+            ProjectEntry::Entry(entry) => {
+                let command = Command::find(entry.command);
+                let entry = command
+                    .map(|command| Entry::new(entry.label().to_owned(), Choice::Command(command)));
+                entry.into_iter().collect()
+            }
+        });
+        entries.collect()
+    }
+
+    fn recent(&self) -> Vec<Entry> {
+        let entry = |folder: &PathBuf| {
+            let is_current = self.current.as_ref() == Some(folder);
+            Entry {
+                detail: folder.display().to_string(),
+                badge: if is_current {
+                    CURRENT.into()
+                } else {
+                    String::new()
+                },
+                ..Entry::new(title(folder), Choice::Project(folder.clone()))
+            }
+        };
+        self.recent.iter().map(entry).collect()
+    }
+
+    fn creation(&self, name: &str) -> Option<Entry> {
+        let mut known = self.recent.iter().map(|folder| title(folder));
+        let is_known = known.any(|known| known.to_lowercase() == name.to_lowercase());
+        (!is_known).then(|| {
+            Entry::new(
+                format!("Create project “{name}”"),
+                Choice::NewProject(name.to_owned()),
+            )
+        })
+    }
+}
+
+#[derive(Clone, Default)]
 pub struct Offered {
+    pub projects: Option<Projects>,
     pub links: Option<Links>,
     pub pick: Option<Pick>,
     pub commands: Vec<(&'static Command, String)>,
@@ -158,7 +216,17 @@ impl Offered {
         }
     }
 
+    pub fn projects(projects: Projects) -> Self {
+        Self {
+            projects: Some(projects),
+            ..Self::default()
+        }
+    }
+
     pub fn title(&self) -> Option<&'static str> {
+        if self.projects.is_some() {
+            return Some("Find or create a project");
+        }
         let linking = self
             .links
             .as_ref()
@@ -187,6 +255,9 @@ impl Offered {
     }
 
     pub fn entries(&self, query: &str) -> Vec<Entry> {
+        if let Some(projects) = &self.projects {
+            return projects.entries(query);
+        }
         if let Some(links) = &self.links {
             return links.entries(query);
         }
@@ -397,6 +468,7 @@ mod tests {
         let document = Document::from_parts(DocumentParts::in_order(Id::generate(), nodes));
         let chapter = |path: &str, is_open| (ProjectPath::new(path).unwrap(), is_open);
         Offered {
+            projects: None,
             links: None,
             pick: None,
             commands: ["editor.undo", "workspace.newChapter", "app.quit"]
@@ -443,6 +515,33 @@ mod tests {
         assert_eq!(matched, ["Engl", "Kingdom"]);
         assert_eq!(titles(&offered.entries("māori")), ["Māori"]);
         assert!(offered.entries("uknian").is_empty());
+    }
+
+    #[test]
+    fn projects_are_found_by_name_and_others_can_be_created() {
+        let folder = |name: &str| PathBuf::from("Documents").join(name);
+        let offered = Offered::projects(Projects {
+            recent: vec![folder("Novel"), folder("Old Diary")],
+            current: Some(folder("Novel")),
+        });
+        let shown = |query| titles(&offered.entries(query)).join("|");
+        assert_eq!(shown(""), "Novel|Old Diary|Create project…|Open folder…");
+        assert_eq!(
+            shown(" diary"),
+            "Old Diary|Create project “diary”|Open folder…"
+        );
+        assert_eq!(shown("nOVEL "), "Novel|Open folder…");
+        assert_eq!(shown("Nvl"), "Create project “Nvl”|Open folder…");
+        let entries = offered.entries("");
+        assert_eq!(entries[0].badge, "current");
+        assert_eq!(entries[1].badge, "");
+        assert_eq!(entries[1].detail, folder("Old Diary").display().to_string());
+        assert_eq!(
+            entries[1].choice,
+            Some(Choice::Project(folder("Old Diary")))
+        );
+        let created = offered.entries(" Two words ").remove(0).choice;
+        assert_eq!(created, Some(Choice::NewProject("Two words".into())));
     }
 
     #[test]

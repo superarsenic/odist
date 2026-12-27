@@ -22,6 +22,7 @@ mod older_project;
 mod page_setup;
 mod paste_bar;
 mod preferences;
+mod project_list;
 mod quiet;
 mod sample;
 mod scroll_bars;

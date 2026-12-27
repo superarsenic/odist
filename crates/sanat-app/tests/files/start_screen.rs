@@ -4,7 +4,7 @@ use gpui::TestAppContext;
 use sanat_app::files::{Problem, ProjectEvent};
 
 const SCREEN: &str = "Create project";
-const SHOW: &str = "ctrl-alt-p";
+const SHOW: &str = "app.welcome";
 
 impl Shelf {
     fn project_name(&mut self) -> String {
@@ -26,7 +26,7 @@ fn a_name_that_is_taken_is_refused_and_can_be_changed(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     for (typed, keeps_asking) in [("Novel", false), ("Novel", true)] {
-        shelf.strike(SHOW);
+        shelf.command(SHOW);
         shelf.point_and_click("project-name");
         shelf.cx.simulate_input(typed);
         shelf.strike("enter");
@@ -49,7 +49,7 @@ fn a_name_that_is_taken_is_refused_and_can_be_changed(cx: &mut TestAppContext) {
 fn the_sample_project_opens_as_a_copy_that_can_be_changed(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    shelf.strike(SHOW);
+    shelf.command(SHOW);
     shelf.point_and_click("Sample project");
     shelf.enter_project("Sample project");
     shelf.wait_for("the first chapter is open", |shelf| {
@@ -99,7 +99,7 @@ fn messages_stay_above_the_screen_and_come_one_after_the_other(cx: &mut TestAppC
     assert!(!shelf.has("problem-first") && shelf.has("problem-second"));
     shelf.strike("escape");
     assert!(!shelf.has("problem-second"));
-    shelf.strike(SHOW);
+    shelf.command(SHOW);
     shelf.act(|_, _, cx| cx.emit(ProjectEvent::Problem(Problem::plain("third", "third"))));
     assert!(shelf.has("problem-third") && shelf.has(SCREEN));
     shelf.strike("escape");

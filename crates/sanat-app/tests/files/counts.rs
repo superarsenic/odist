@@ -6,7 +6,7 @@ use std::time::Duration;
 const PATIENCE: Duration = Duration::from_secs(1);
 
 impl Shelf {
-    fn point_at(&mut self, name: &'static str) {
+    pub fn point_at(&mut self, name: &'static str) {
         self.cx.executor().advance_clock(PATIENCE);
         let place = self.area(name).unwrap().center();
         self.cx.simulate_mouse_move(place, None, Modifiers::none());

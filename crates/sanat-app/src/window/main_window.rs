@@ -10,7 +10,7 @@ use super::key_hints::KeyHints;
 use super::label_field::{LabelEvent, LabelField};
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
-use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered};
+use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered, Projects};
 use super::panel_widths::{Pulled, SIDE_PANELS};
 use super::preferences_dialog::{PreferencesDialog, PreferencesEvent};
 use super::quiet::Quiet;
@@ -659,6 +659,7 @@ impl MainWindow {
             headings.collect()
         });
         Offered {
+            projects: None,
             links: None,
             pick: None,
             commands,
@@ -686,7 +687,13 @@ impl MainWindow {
             return;
         }
         let palette = cx.new(|cx| Palette::new(offered, query, window, cx));
-        let answer = cx.subscribe_in(&palette, window, |main, _, event, window, cx| {
+        let answer = cx.subscribe_in(&palette, window, |main, palette, event, window, cx| {
+            if let PaletteEvent::Chosen(Choice::NewProject(name)) = event
+                && let Err(error) = main.create_project(name, window, cx)
+            {
+                palette.update(cx, |palette, cx| palette.refuse(error, cx));
+                return;
+            }
             main.close_dialog(window, cx);
             if let PaletteEvent::Chosen(choice) = event {
                 main.follow_choice(choice.clone(), window, cx);
@@ -792,6 +799,8 @@ impl MainWindow {
                 self.project
                     .update(cx, |project, cx| project.choose_language(&tag, cx));
             }
+            Choice::Project(folder) => self.enter_project(folder, window, cx),
+            Choice::NewProject(_) => {}
             Choice::CharacterStyle(style) => self.switch_character_style(style, window, cx),
             Choice::Box(style) => self.change_box(BoxCommand::Toggle(style), window, cx),
             Choice::Link { address, title } => self.link_to(&address, &title, window, cx),
@@ -865,6 +874,34 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
+    fn enter_project(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+        if self.project.read(cx).folder() == Some(&folder) {
+            self.leave_start(window, cx);
+        } else {
+            self.project
+                .update(cx, |project, cx| project.open_folder(folder, window, cx));
+        }
+    }
+
+    fn create_project(
+        &self,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        self.project
+            .update(cx, |project, cx| project.create_project(name, window, cx))
+    }
+
+    fn offer_projects(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let project = self.project.read(cx);
+        let projects = Projects {
+            recent: project.recent_projects().to_vec(),
+            current: project.folder().map(Path::to_owned),
+        };
+        self.open_palette(Offered::projects(projects), "", window, cx);
+    }
+
     fn hear_start(
         &mut self,
         start: &Entity<StartScreen>,
@@ -873,19 +910,9 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         match event {
-            StartEvent::Open(folder) if self.project.read(cx).folder() == Some(folder) => {
-                self.leave_start(window, cx);
-            }
-            StartEvent::Open(folder) => {
-                let folder = folder.clone();
-                self.project
-                    .update(cx, |project, cx| project.open_folder(folder, window, cx));
-            }
+            StartEvent::Open(folder) => self.enter_project(folder.clone(), window, cx),
             StartEvent::Create(name) => {
-                let created = self
-                    .project
-                    .update(cx, |project, cx| project.create_project(name, window, cx));
-                if let Err(error) = created {
+                if let Err(error) = self.create_project(name, window, cx) {
                     start.update(cx, |start, cx| {
                         start.refuse(error, cx);
                         start.focus_name(window, cx);
@@ -917,6 +944,7 @@ impl MainWindow {
             WindowCommand::ShowHeadings => self.show_palette(HEADINGS, window, cx),
             WindowCommand::ShowChapters => self.show_palette(CHAPTERS, window, cx),
             WindowCommand::ShowStart => self.show_start(window, cx),
+            WindowCommand::ShowProjects => self.offer_projects(window, cx),
             WindowCommand::EditKeys => self.edit_keys(window, cx),
             WindowCommand::Search(command) => self.run_search_command(command, window, cx),
             WindowCommand::CreateProject => {
@@ -1180,7 +1208,7 @@ impl MainWindow {
             labelled("New chapter", "workspace.newChapter"),
             labelled("Projects", "workspace.switchProject"),
         ];
-        let commands = [WindowCommand::NewChapter, WindowCommand::ShowStart];
+        let commands = [WindowCommand::NewChapter, WindowCommand::ShowProjects];
         let mut buttons = Vec::new();
         for (index, label) in labels.into_iter().enumerate() {
             let command = commands[index];

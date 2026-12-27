@@ -585,7 +585,7 @@ impl MainWindow {
         )
         .child(icon("chevronDown", ICON, theme.muted))
         .on_click(cx.listener(|main, _, window, cx| {
-            main.run_in_window(WindowCommand::ShowStart, window, cx);
+            main.run_in_window(WindowCommand::ShowProjects, window, cx);
         }));
         let label = title_of(NEW_CHAPTER);
         let hint = described(label, NEW_CHAPTER, cx);

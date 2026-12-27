@@ -370,3 +370,12 @@ fn the_tools_never_overlap_in_any_window(cx: &mut TestAppContext) {
     assert!(wrong.is_empty(), "{wrong:#?}");
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn the_hint_of_the_style_list_names_the_shortcuts_of_styles(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.point_at("tool-styles");
+    assert!(shelf.has("hint-Paragraph style  (Alt+T title, Alt+1 to Alt+6 headings, Alt+0 body)"));
+    finish(&mut shelf);
+}

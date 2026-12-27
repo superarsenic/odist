@@ -149,12 +149,12 @@ fn the_window_starts_with_the_projects_and_opens_one_with_the_keyboard(cx: &mut 
     shelf.wait_for_title(Some("Untitled"));
     shelf.open_book(&folder);
     shelf.wait_for_title(Some("One"));
-    shelf.press("ctrl-alt-p");
+    shelf.command("app.welcome");
     shelf.wait_until_visible("recent-1");
     shelf.press("down enter");
     shelf.wait_for_title(Some("Untitled"));
     assert!(!shelf.is_visible("Create project"));
-    shelf.press("ctrl-alt-p");
+    shelf.command("app.welcome");
     shelf.press("x escape");
     assert_eq!(shelf.text(), "");
     shelf.type_text("y");
@@ -165,7 +165,7 @@ fn the_window_starts_with_the_projects_and_opens_one_with_the_keyboard(cx: &mut 
 fn the_last_project_opens_at_once_when_the_start_screen_is_off(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    shelf.press("ctrl-alt-p");
+    shelf.command("app.welcome");
     shelf.click("Show this when Sanat starts");
     assert!(!shelf.is_on(Switch::WelcomeScreen));
     shelf.finish_and_wait();

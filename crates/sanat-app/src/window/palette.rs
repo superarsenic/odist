@@ -1,4 +1,4 @@
-use super::dialogs::field;
+use super::dialogs::{error_text, field};
 use super::palette_entries::{Choice, Entry, Offered};
 use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
@@ -19,6 +19,8 @@ const TOP: f32 = 56.0;
 const ROW_HEIGHT: f32 = 34.0;
 const MOST_ROWS: usize = 10;
 const INDENT: f32 = 12.0;
+const WIDEST_DETAIL: f32 = 220.0;
+const WIDEST_PATH: f32 = 340.0;
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -38,6 +40,7 @@ pub struct Palette {
     query: Entity<InputState>,
     entries: Vec<Entry>,
     selected: usize,
+    error: Option<SharedString>,
     scroll: UniformListScrollHandle,
     container: FocusHandle,
     _keys: Subscription,
@@ -63,6 +66,7 @@ impl Palette {
             |palette, query, event: &InputEvent, cx| match event {
                 InputEvent::PressEnter { .. } => palette.choose(palette.selected, cx),
                 InputEvent::Change => {
+                    palette.error = None;
                     palette.entries = palette.offered.entries(&query.read(cx).value());
                     palette.select(0, cx);
                 }
@@ -81,6 +85,7 @@ impl Palette {
             query,
             entries,
             selected,
+            error: None,
             scroll,
             container: cx.focus_handle(),
             _keys: keys,
@@ -89,6 +94,11 @@ impl Palette {
 
     pub fn entries(&self) -> &[Entry] {
         &self.entries
+    }
+
+    pub fn refuse(&mut self, error: String, cx: &mut Context<Self>) {
+        self.error = Some(error.into());
+        cx.notify();
     }
 
     pub fn select_query(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -143,10 +153,12 @@ impl Palette {
                 .text_color(theme.detail(is_selected))
                 .child(SharedString::from(entry.badge.clone()))
         });
+        let is_path = matches!(entry.choice, Some(Choice::Project(_)));
         let detail = div()
             .flex_none()
-            .max_w(px(220.0))
+            .max_w(px(if is_path { WIDEST_PATH } else { WIDEST_DETAIL }))
             .truncate()
+            .when(is_path, Styled::text_ellipsis_middle)
             .text_size(SMALL_FONT_SIZE)
             .text_color(theme.detail(is_selected))
             .child(SharedString::from(entry.detail.clone()));
@@ -257,6 +269,7 @@ impl Render for Palette {
             .text_size(FONT_SIZE)
             .text_color(theme.text)
             .child(div().flex().child(field(&self.query, input, window, cx)))
+            .children(self.error.clone().map(error_text))
             .child(list)
             .children(nothing)
             .focus_trap("palette-focus", &self.container);

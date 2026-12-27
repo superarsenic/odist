@@ -251,6 +251,24 @@ pub fn described(title: &str, command: &str, cx: &App) -> String {
     format!("{title}  {keys}").trim_end().to_owned()
 }
 
+fn style_hint(cx: &App) -> String {
+    let keys = cx.global::<Keys>();
+    let of = |style: &str| {
+        let keys = keys.shown_for(&format!("{APPLIES_STYLE}{style}"));
+        (!keys.is_empty()).then_some(keys)
+    };
+    let title = of("title").map(|keys| format!("{keys} title"));
+    let headings = of("heading1").zip(of("heading6"));
+    let headings = headings.map(|(first, last)| format!("{first} to {last} headings"));
+    let body = of("body").map(|keys| format!("{keys} body"));
+    let parts: Vec<String> = [title, headings, body].into_iter().flatten().collect();
+    if parts.is_empty() {
+        "Paragraph style".to_owned()
+    } else {
+        format!("Paragraph style  ({})", parts.join(", "))
+    }
+}
+
 fn color_tool(contents: Contents) -> Option<&'static ColorTool> {
     let mut tools = TOOL_GROUPS.iter().flat_map(|group| group.tools);
     tools.find_map(|tool| match tool {
@@ -381,7 +399,14 @@ pub fn frame(
 }
 
 fn shown_hint(hint: String) -> Tooltip {
-    Tooltip::element(move |_, _| div().debug_selector(|| "hint".into()).child(hint.clone()))
+    Tooltip::element(move |_, _| {
+        let selector = hint.clone();
+        div().debug_selector(|| "hint".into()).child(
+            div()
+                .debug_selector(move || format!("hint-{selector}"))
+                .child(hint.clone()),
+        )
+    })
 }
 
 impl MainWindow {
@@ -720,7 +745,11 @@ impl MainWindow {
         let is_size = contents == Contents::TextSizes;
         let text = SharedString::from(text.unwrap_or_default());
         let label = format!("{title}: {text}");
-        let hint = described(title, command_for_opening(contents), cx);
+        let hint = if contents == Contents::ParagraphStyles {
+            style_hint(cx)
+        } else {
+            described(title, command_for_opening(contents), cx)
+        };
         let selector = text.clone();
         let tool = frame(
             id,
