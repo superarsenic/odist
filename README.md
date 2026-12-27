@@ -1,6 +1,6 @@
 # Odist
 
-A fast keyboard-driven structured document editor built for writers, ttrpg designers and keyboard-centric power users.
+A fast, keyboard-driven structured document editor built for writers, ttrpg designers and keyboard-centric power users.
 
 <img width="2559" height="1396" alt="image" src="https://github.com/user-attachments/assets/9799bef9-283b-4fc3-8340-b0abf704eee4" />
 <img width="2559" height="1392" alt="image" src="https://github.com/user-attachments/assets/9e774def-8d11-44cd-bd9e-d5069a36272f" />
