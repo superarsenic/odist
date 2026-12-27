@@ -2,13 +2,15 @@ use super::main_window::MainWindow;
 use super::toolbar::{described, icon};
 use crate::editor::{EditorView, Notice, ZoomStep};
 use crate::files::SplitCommand;
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::in_units;
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Context, CursorStyle, DispatchPhase, Entity, Focusable,
     FontWeight, InteractiveElement, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, ParentElement, Pixels, Role, SharedString, StatefulInteractiveElement, Styled,
-    Subscription, Window, canvas, div, px, relative,
+    Subscription, Window, canvas, div, relative,
 };
 use gpui_component::tooltip::Tooltip;
 use odist_workspace::{Divider, PaneId, SidePanel, SplitDirection};
@@ -131,7 +133,7 @@ impl MainWindow {
         let theme = Theme::of(cx);
         let left = self.panel_width(SidePanel::Chapters, window, cx);
         let right = self.panel_width(SidePanel::Settings, window, cx);
-        let width = f32::from(window.viewport_size().width) - left - right;
+        let width = in_units(window.viewport_size().width) - left - right;
         let project = self.project().read(cx);
         let dividers = project.panes().dividers();
         let panes: Vec<_> = project
@@ -356,7 +358,7 @@ fn split_title(
             theme.border
         })
         .border_b(px(if is_active { 2.0 } else { 1.0 }))
-        .text_size(SMALL_FONT_SIZE)
+        .text_size(small_font_size())
         .text_color(color)
         .font_weight(weight)
         .on_mouse_down(

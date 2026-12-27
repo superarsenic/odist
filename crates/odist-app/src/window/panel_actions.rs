@@ -1,9 +1,10 @@
 use super::fields::DISABLED_OPACITY;
 use super::toolbar::{described, title_of};
-use crate::theme::{FIELD_HEIGHT, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, field_height};
 use gpui::{
     AnyElement, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, Role, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px,
+    ParentElement, Role, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::checkbox::Checkbox;
@@ -36,7 +37,7 @@ pub fn action_button<F: EventEmitter<CommandAsked>>(
         .debug_selector(move || format!("action-{}", action.command))
         .role(Role::Button)
         .aria_label(action.label)
-        .h(FIELD_HEIGHT)
+        .h(field_height())
         .px(px(6.0))
         .flex()
         .items_center()

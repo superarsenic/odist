@@ -2,10 +2,11 @@ use super::button::button;
 use super::dialogs::{Dismiss, error_text, field, frame, heading};
 use super::fields::section;
 use crate::theme::Theme;
+use crate::theme::px;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, ParentElement, Render, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+    StatefulInteractiveElement, Styled, Subscription, Window, div,
 };
 use gpui_component::FocusTrapElement;
 use gpui_component::input::{Input, InputEvent, InputState};

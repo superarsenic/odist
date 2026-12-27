@@ -2,10 +2,11 @@ use super::button::button;
 use super::commands::WindowCommand;
 use super::dialogs::{Dismiss, frame};
 use super::main_window::MainWindow;
+use crate::theme::px;
 use gpui::accesskit::Live;
 use gpui::{
     App, Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Role,
-    StatefulInteractiveElement, Styled, Window, div, px,
+    StatefulInteractiveElement, Styled, Window, div,
 };
 use odist_core::Id;
 use odist_workspace::Switch;

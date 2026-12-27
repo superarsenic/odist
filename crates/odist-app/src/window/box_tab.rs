@@ -8,10 +8,11 @@ use super::paragraph_fields::{BELOW_A_FIELD, color_field};
 use super::style_offer::StyleOffer;
 use crate::editor::{BoxCommand, EditorCommand, EditorView, FormattingPlace, NamedPart, Page};
 use crate::files::Project;
-use crate::theme::FONT_SIZE;
+use crate::theme::font_size;
+use crate::theme::px;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, Focusable, IntoElement,
-    ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+    ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window, div,
 };
 use gpui_base::A11yDisabledExt;
 use odist_core::ColorChoice;
@@ -196,7 +197,7 @@ impl Render for BoxTab {
             .flex()
             .flex_col()
             .gap(px(6.0))
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .children(rows)
     }
 }

@@ -1,11 +1,12 @@
 use super::color_chooser::{color_of_code, is_part_of_code};
 use crate::theme::Theme;
+use crate::theme::px;
 use gpui::{
     AnyElement, AppContext, Bounds, Context, DispatchPhase, Entity, EventEmitter, FocusHandle,
     Hsla, InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, Render, Role,
     StatefulInteractiveElement, Styled, Subscription, Window, black, canvas, div,
-    linear_color_stop, linear_gradient, px, rgb, white,
+    linear_color_stop, linear_gradient, rgb, white,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::input::{InputEvent, InputState};

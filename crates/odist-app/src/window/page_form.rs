@@ -3,9 +3,10 @@ use super::fields::{
     show_choice,
 };
 use crate::files::Project;
+use crate::theme::px;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
-    Render, Styled, Subscription, Window, div, px,
+    Render, Styled, Subscription, Window, div,
 };
 use gpui_component::Disableable;
 use gpui_component::checkbox::Checkbox;

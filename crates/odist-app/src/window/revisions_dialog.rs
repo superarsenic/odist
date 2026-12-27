@@ -4,11 +4,12 @@ use super::fields::DISABLED_OPACITY;
 use crate::editor::{EditorView, PagePreview};
 use crate::files::Chapter;
 use crate::theme::Theme;
+use crate::theme::in_units;
+use crate::theme::px;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
     StatefulInteractiveElement, Styled, Subscription, Task, Window, div, prelude::FluentBuilder,
-    px,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::FocusTrapElement;
@@ -529,8 +530,8 @@ impl Focusable for RevisionsDialog {
 impl Render for RevisionsDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let room = window.viewport_size();
-        let width = (f32::from(room.width) - AROUND).min(WIDTH);
-        let height = (f32::from(room.height) - AROUND).min(HEIGHT);
+        let width = (in_units(room.width) - AROUND).min(WIDTH);
+        let height = (in_units(room.height) - AROUND).min(HEIGHT);
         let part = self.part(cx);
         let sides = part.map(|part| {
             [

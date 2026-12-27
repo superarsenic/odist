@@ -232,3 +232,95 @@ fn a_contrast_scheme_keeps_the_window_solid(cx: &mut TestAppContext) {
     assert_eq!(theme(&mut shelf).window, WindowBackground::Translucent);
     finish(&mut shelf);
 }
+
+fn height_of(shelf: &mut Shelf, name: &'static str) -> f32 {
+    shelf.cx.run_until_parked();
+    let bounds = shelf.cx.debug_bounds(name).unwrap();
+    f32::from(bounds.size.height)
+}
+
+fn is_near(one: f32, other: f32) -> bool {
+    (one - other).abs() <= 1.0
+}
+
+#[gpui::test]
+fn the_interface_grows_while_pages_keep_their_zoom(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    shelf.cx.simulate_resize(size(px(2000.0), px(1300.0)));
+    let button = height_of(&mut shelf, "tool-text-colors");
+    let zoom = |shelf: &mut Shelf| {
+        let project = shelf.project.clone();
+        shelf
+            .cx
+            .read(|cx| project.read(cx).settings().unwrap().zoom())
+    };
+    let before = zoom(&mut shelf);
+    for (name, scale) in [
+        ("Largest", 2.0),
+        ("Very large", 1.5),
+        ("Large", 1.25),
+        ("Small", 0.9),
+        ("Normal", 1.0),
+    ] {
+        run(&mut shelf, &format!("Interface size: {name}"));
+        let now = height_of(&mut shelf, "tool-text-colors");
+        assert!(is_near(now, button * scale), "{name}: {now}");
+        assert_eq!(zoom(&mut shelf), before);
+    }
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_large_interface_is_used_with_the_mouse_and_kept(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    shelf.cx.simulate_resize(size(px(2000.0), px(1300.0)));
+    let button = height_of(&mut shelf, "tool-text-colors");
+    shelf.strike(OPEN);
+    shelf.point_and_click("preference-Very large");
+    shelf.point_and_click("preference-Dark");
+    shelf.point_and_click("preference-Purple");
+    let worn = theme(&mut shelf);
+    assert!(worn.is_dark);
+    shelf.point_and_click("Done");
+    assert!(!shelf.has("preferences-dialog"));
+    shelf.select(0, 2);
+    shelf.point_and_click("tool-text-colors");
+    shelf.point_and_click("swatch-Red");
+    let red = ColorChoice::from_text("red").unwrap();
+    assert_eq!(shelf.formatting().color, Shared::Every(red));
+    shelf.strike("ctrl-s");
+    finish(&mut shelf);
+    let mut again = Shelf::in_main_window(&folder, cx);
+    again.open_book(&folder);
+    again.cx.simulate_resize(size(px(2000.0), px(1300.0)));
+    let now = height_of(&mut again, "tool-text-colors");
+    assert!(is_near(now, button * 1.5), "{now}");
+    run(&mut again, "Interface size: Normal");
+    finish(&mut again);
+}
+
+#[gpui::test]
+fn a_small_window_limits_the_size_until_it_has_room(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    let bar = height_of(&mut shelf, "window-title");
+    run(&mut shelf, "Interface size: Largest");
+    for (width, height, scale) in [
+        (960.0, 900.0, 1.5),
+        (640.0, 900.0, 1.0),
+        (1500.0, 400.0, 1.25),
+        (1500.0, 900.0, 2.0),
+    ] {
+        shelf.cx.simulate_resize(size(px(width), px(height)));
+        let now = height_of(&mut shelf, "window-title");
+        assert!(is_near(now, bar * scale), "{width}: {now} of {bar}");
+        shelf.strike(OPEN);
+        assert!(shelf.has("preferences-dialog"));
+        shelf.point_and_click("Done");
+        assert!(!shelf.has("preferences-dialog"), "{width}");
+    }
+    run(&mut shelf, "Interface size: Normal");
+    finish(&mut shelf);
+}

@@ -1,5 +1,6 @@
 use super::Theme;
-use gpui::{Hsla, Pixels, px, transparent_black};
+use super::size::px;
+use gpui::{Hsla, Pixels, transparent_black};
 use gpui_component::scroll::{ScrollbarMode, ScrollbarMotion, ScrollbarStyles};
 use std::time::Duration;
 
@@ -7,8 +8,8 @@ pub const STRIP: f32 = 12.0;
 pub const EDGE: f32 = 2.0;
 pub const SHORTEST_THUMB: f32 = 32.0;
 
-const THIN: Pixels = px(5.0);
-const THICK: Pixels = px(8.0);
+const THIN: f32 = 5.0;
+const THICK: f32 = 8.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ThumbState {
@@ -25,14 +26,14 @@ pub struct ThumbLook {
 
 impl Theme {
     pub fn thumb_radius(&self) -> Pixels {
-        self.radius.min(THICK)
+        self.radius.min(px(THICK))
     }
 
     pub fn scroll_thumb(&self, state: ThumbState) -> ThumbLook {
         let (thickness, strength) = match state {
-            ThumbState::AtRest => (THIN, 0.45),
-            ThumbState::BelowTheMouse => (THICK, 0.65),
-            ThumbState::Pulled => (THICK, 0.85),
+            ThumbState::AtRest => (px(THIN), 0.45),
+            ThumbState::BelowTheMouse => (px(THICK), 0.65),
+            ThumbState::Pulled => (px(THICK), 0.85),
         };
         ThumbLook {
             thickness,

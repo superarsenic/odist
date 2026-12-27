@@ -1,10 +1,11 @@
 use super::dialogs::field;
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, field_height, font_size, small_font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, MouseButton, ParentElement, Render, Role,
     SharedString, StatefulInteractiveElement, Styled, Subscription, Window, actions, div,
-    prelude::FluentBuilder, px, svg,
+    prelude::FluentBuilder, svg,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::searchable_list::{SearchableListItem, SearchableVec};
@@ -356,9 +357,9 @@ pub fn choice_field(
         .accessibility_label(label)
         .disabled(!is_enabled)
         .small()
-        .h(FIELD_HEIGHT)
+        .h(field_height())
         .bg(Theme::of(cx).control)
-        .text_size(FONT_SIZE);
+        .text_size(font_size());
     div()
         .debug_selector(move || format!("{place}field-{label}"))
         .w_full()
@@ -405,7 +406,7 @@ pub fn labelled_in(
 pub fn section(title: impl Into<SharedString>, cx: &App) -> AnyElement {
     div()
         .pt(px(10.0))
-        .text_size(SMALL_FONT_SIZE)
+        .text_size(small_font_size())
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(Theme::of(cx).muted)
         .child(title.into())

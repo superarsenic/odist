@@ -4,12 +4,13 @@ use super::fields::section;
 use super::main_window::MainWindow;
 use super::palette_entries::{Choice, Entry, Offered, Pick, PickSearch};
 use crate::editor::EditorView;
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement, Render, Role,
     StatefulInteractiveElement, Styled, Subscription, Window, actions, div, prelude::FluentBuilder,
-    px, transparent_black,
+    transparent_black,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use odist_core::edit::{self, Version, Versions};
@@ -257,7 +258,7 @@ impl VersionList {
         button(label, label, &self.buttons[act as usize], cx)
             .debug_selector(move || format!("version-{label}"))
             .px(px(AROUND))
-            .text_size(SMALL_FONT_SIZE)
+            .text_size(small_font_size())
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(cx.listener(move |list, _, window, cx| list.act(act, window, cx)))
             .into_any_element()
@@ -310,7 +311,7 @@ impl VersionList {
             .child(version.name.clone());
         let changed = is_changed.then(|| {
             let changed = div().flex_none().text_color(theme.muted);
-            changed.text_size(SMALL_FONT_SIZE).child("changed")
+            changed.text_size(small_font_size()).child("changed")
         });
         let line = div()
             .id(("version", index))

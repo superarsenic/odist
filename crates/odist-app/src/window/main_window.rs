@@ -33,6 +33,7 @@ use super::update_notice::{Restart, UpdateNotice, Updating, in_the_corner};
 use super::vim::Vim;
 use super::window_title::centred_title;
 use super::word_count::WordCount;
+use super::{SMALLEST_HEIGHT, SMALLEST_WIDTH};
 use crate::commands::Run;
 use crate::editor::{
     Aids, BoxCommand, EditorCommand, EditorView, LabelWanted, LinkCommand, LinkEvent, MenuWanted,
@@ -42,13 +43,15 @@ use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, tit
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
 use crate::platform::{backdrop_of, backdrops, has_own_title_bar};
+use crate::theme::px;
 use crate::theme::{
-    ACCENT_OF_SCHEME, Accent, FONT_SIZE, OWN_ACCENT, Palette as ColorScheme, SMALL_FONT_SIZE, Theme,
+    ACCENT_OF_SCHEME, Accent, OWN_ACCENT, Palette as ColorScheme, Theme, font_size, small_font_size,
 };
+use crate::theme::{fitting, in_units, set_scale};
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
-    StatefulInteractiveElement, Styled, Subscription, Task, Window, div, px,
+    StatefulInteractiveElement, Styled, Subscription, Task, Window, div,
 };
 use gpui_component::TitleBar;
 use odist_commands::{
@@ -70,7 +73,8 @@ pub const KEYS: &str = "MainWindow";
 const ROOM_FOR_KEYS_IN_THE_BAR: f32 = 800.0;
 const TEXT_FIELD: &str = "Input";
 const SHOW_COMMANDS: &str = "palette.commands";
-const ROOM_FOR_LANGUAGE: gpui::Pixels = px(900.0);
+const ROOM_FOR_LANGUAGE: f32 = 900.0;
+const TITLE_BAR_HEIGHT: f32 = 34.0;
 const BETWEEN_TITLES: &str = " — ";
 
 pub(super) enum Question {
@@ -198,6 +202,7 @@ impl MainWindow {
             }),
             cx.observe_window_bounds(window, |main, window, cx| {
                 main.quiet_follows_window(window, cx);
+                main.wear_size(window, cx);
                 if main.side.is_shown() || main.settings.is_some() {
                     main.cover_view(window, cx);
                 }
@@ -444,6 +449,7 @@ impl MainWindow {
             ProjectEvent::Named(path) => self.ask_for_name(path.clone(), window, cx),
             ProjectEvent::SettingsReady | ProjectEvent::SettingsChanged => {
                 self.wear_settings(cx);
+                self.wear_size(window, cx);
                 self.wear_zoom(window, cx);
                 self.cover_view(window, cx);
                 self.look_for_updates_at_start(window, cx);
@@ -496,6 +502,19 @@ impl MainWindow {
             view.update(cx, |_, cx| cx.notify());
         }
         cx.notify();
+    }
+
+    fn wear_size(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let settings = self.project.read(cx).settings();
+        let size = settings.map(ComputerSettings::interface_size);
+        let room = window.viewport_size();
+        let room = [room.width, room.height].map(f32::from);
+        let least = [SMALLEST_WIDTH, SMALLEST_HEIGHT];
+        if set_scale(fitting(size.unwrap_or_default().scale(), room, least)) {
+            Theme::chosen(settings, cx).apply(cx);
+            self.cover_view(window, cx);
+            self.show_matches(cx);
+        }
     }
 
     fn wear_zoom(&self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1150,6 +1169,12 @@ impl MainWindow {
                     dialog.update(cx, |dialog, cx| dialog.mix_accent(window, cx));
                 }
             }
+            WindowCommand::ChooseSize(size) => {
+                if let Some(settings) = self.project.read(cx).settings() {
+                    settings.set_interface_size(size);
+                }
+                self.wear_size(window, cx);
+            }
             WindowCommand::ChooseStyle(style) => {
                 if let Some(settings) = self.project.read(cx).settings() {
                     settings.set_interface_style(style);
@@ -1504,6 +1529,10 @@ impl MainWindow {
             Some(WindowCommand::MixAccent) => {
                 Accent::chosen(project.settings()).is_some_and(|accent| accent.id == OWN_ACCENT)
             }
+            Some(WindowCommand::ChooseSize(size)) => {
+                let chosen = project.settings().map(ComputerSettings::interface_size);
+                chosen.unwrap_or_default() == size
+            }
             Some(WindowCommand::ChooseStyle(style)) => {
                 let chosen = project.settings().map(ComputerSettings::interface_style);
                 chosen.unwrap_or_default() == style
@@ -1553,7 +1582,7 @@ impl MainWindow {
         let words = self.words.read(cx).text();
         let language = project.can_change_look().then(|| project.language(cx));
         let exporting = project.export_status();
-        let has_room = window.viewport_size().width > ROOM_FOR_LANGUAGE;
+        let has_room = window.viewport_size().width > px(ROOM_FOR_LANGUAGE);
         (!self.is_start_shown(cx)).then(|| {
             let told = Told {
                 vim: self.vim_status(cx),
@@ -1706,7 +1735,7 @@ impl Render for MainWindow {
             .mr(px(8.0))
             .px(px(8.0))
             .rounded(theme.radius)
-            .text_size(SMALL_FONT_SIZE)
+            .text_size(small_font_size())
             .text_color(theme.muted)
             .hover(|style| style.bg(theme.hover))
             .child(commands_text)
@@ -1724,6 +1753,7 @@ impl Render for MainWindow {
         };
         let bar = TitleBar::new()
             .bg(theme.bar)
+            .h(px(TITLE_BAR_HEIGHT))
             .window_controls(has_own_bar)
             .on_close_window(cx.listener(|main, _, window, cx| {
                 main.may_close(window, cx);
@@ -1760,7 +1790,7 @@ impl Render for MainWindow {
             .children(self.review_offer(cx))
             .child(self.messages.clone())
             .children(self.quiet_status(cx));
-        let room = f32::from(window.viewport_size().width);
+        let room = in_units(window.viewport_size().width);
         let find_bar = (!self.is_divided(cx))
             .then(|| self.find_bar(room, window, cx))
             .flatten();
@@ -1789,7 +1819,7 @@ impl Render for MainWindow {
             .flex()
             .flex_col()
             .bg(theme.behind_bars())
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .text_color(theme.text)
             .children(is_bar_shown.then_some(bar))
             .children(tools)

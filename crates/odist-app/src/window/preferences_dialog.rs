@@ -13,14 +13,15 @@ use crate::editor::Writer;
 use crate::files::Project;
 use crate::keys::Keys;
 use crate::platform::backdrops;
+use crate::theme::in_units;
+use crate::theme::px;
 use crate::theme::{
-    ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT, PALETTES, Palette, SMALL_FONT_SIZE, Theme,
+    ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT, PALETTES, Palette, Theme, small_font_size,
 };
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
     StatefulInteractiveElement, Styled, Subscription, Toggled, Window, div, prelude::FluentBuilder,
-    px,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::FocusTrapElement;
@@ -30,7 +31,8 @@ use gpui_component::tooltip::Tooltip;
 use odist_commands::Command;
 use odist_core::ColorChoice;
 use odist_workspace::{
-    ComputerSettings, INCLUDED_EXTENSIONS, InterfaceStyle, LightOrDark, Switch, WindowBackground,
+    ComputerSettings, INCLUDED_EXTENSIONS, InterfaceSize, InterfaceStyle, LightOrDark, Switch,
+    WindowBackground,
 };
 use std::{array, iter};
 
@@ -51,6 +53,14 @@ const LIGHT_OR_DARK: [(LightOrDark, &str); 3] = [
     (LightOrDark::Dark, "Dark"),
 ];
 
+const SIZES: [(InterfaceSize, &str); 5] = [
+    (InterfaceSize::Small, "Small"),
+    (InterfaceSize::Normal, "Normal"),
+    (InterfaceSize::Large, "Large"),
+    (InterfaceSize::VeryLarge, "Very large"),
+    (InterfaceSize::Largest, "Largest"),
+];
+
 const STYLES: [(InterfaceStyle, &str); 3] = [
     (InterfaceStyle::Standard, "Standard"),
     (InterfaceStyle::Blocky, "Blocky"),
@@ -65,6 +75,7 @@ const BACKGROUNDS: [(WindowBackground, &str); 3] = [
 
 #[derive(Clone, Copy)]
 enum Field {
+    Size,
     Scheme,
     LightOrDark,
     Accent,
@@ -73,10 +84,11 @@ enum Field {
 }
 
 impl Field {
-    const COUNT: usize = 5;
+    const COUNT: usize = 6;
 
     const fn name(self) -> &'static str {
         match self {
+            Self::Size => "Interface size",
             Self::Scheme => "Colour scheme",
             Self::LightOrDark => "Light or dark",
             Self::Accent => "Accent colour",
@@ -120,6 +132,7 @@ impl Topic {
     const fn groups(self) -> &'static [Group] {
         match self {
             Self::Appearance => &[
+                ("SIZE", &[]),
                 ("COLOURS", &[Switch::WhitePages]),
                 (
                     "WINDOW",
@@ -388,7 +401,7 @@ impl PreferencesDialog {
             .children(keys.map(|keys| {
                 div()
                     .flex_none()
-                    .text_size(SMALL_FONT_SIZE)
+                    .text_size(small_font_size())
                     .text_color(theme.muted)
                     .child(keys)
             }));
@@ -618,6 +631,21 @@ impl PreferencesDialog {
             .into_any_element()
     }
 
+    fn sizes(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let settings = self.project.read(cx).settings();
+        let size = settings.map(ComputerSettings::interface_size);
+        let size = size.unwrap_or_default();
+        let radius = Theme::of(cx).radius;
+        let sizes = SIZES.map(|(choice, name)| Offered {
+            name,
+            face: Face::Word(radius),
+            is_chosen: choice == size,
+            is_possible: true,
+            asks: PreferencesEvent::Run(WindowCommand::ChooseSize(choice)),
+        });
+        self.choose(Field::Size, sizes.into(), window, cx)
+    }
+
     fn window_look(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let settings = self.project.read(cx).settings();
         let theme = Theme::of(cx);
@@ -672,7 +700,7 @@ impl PreferencesDialog {
             .child(start)
             .child(
                 div()
-                    .text_size(SMALL_FONT_SIZE)
+                    .text_size(small_font_size())
                     .text_color(Theme::of(cx).muted)
                     .child(keys),
             )
@@ -703,7 +731,8 @@ impl PreferencesDialog {
             }
             shown.push(section(*title, cx));
             match self.topic {
-                Topic::Appearance if index == 0 => shown.push(self.colours(window, cx)),
+                Topic::Appearance if index == 0 => shown.push(self.sizes(window, cx)),
+                Topic::Appearance if index == 1 => shown.push(self.colours(window, cx)),
                 Topic::Appearance => shown.push(self.window_look(window, cx)),
                 Topic::Author => shown.push(self.author(window, cx)),
                 _ => {}
@@ -821,8 +850,8 @@ impl Render for PreferencesDialog {
             self.shows_schemes = false;
         }
         let room = window.viewport_size();
-        let width = (f32::from(room.width) - AROUND).min(WIDTH);
-        let height = (f32::from(room.height) - AROUND).min(HEIGHT);
+        let width = (in_units(room.width) - AROUND).min(WIDTH);
+        let height = (in_units(room.height) - AROUND).min(HEIGHT);
         styled_frame(width, cx)
             .role(Role::Dialog)
             .aria_label("Preferences")

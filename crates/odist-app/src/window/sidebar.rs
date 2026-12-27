@@ -4,12 +4,13 @@ use super::menu_bar::MenuPlace;
 use super::palette_entries::Choice;
 use super::toolbar::{described, frame, icon, title_of};
 use crate::files::{SaveState, title};
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::{
     AnyElement, App, ClickEvent, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement,
     KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Role,
     ScrollStrategy, SharedString, StatefulInteractiveElement, Styled, UniformListScrollHandle,
-    Window, div, point, prelude::FluentBuilder, px, uniform_list,
+    Window, div, point, prelude::FluentBuilder, uniform_list,
 };
 use gpui_component::scroll::ScrollableElement;
 use gpui_component::tooltip::Tooltip;
@@ -131,7 +132,7 @@ fn row(
 fn caption(text: &'static str, cx: &App) -> impl IntoElement {
     div()
         .flex_1()
-        .text_size(SMALL_FONT_SIZE)
+        .text_size(small_font_size())
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(Theme::of(cx).muted)
         .child(text)
@@ -809,7 +810,7 @@ impl MainWindow {
             div()
                 .debug_selector(|| "no-headings".into())
                 .px(px(EDGE))
-                .text_size(SMALL_FONT_SIZE)
+                .text_size(small_font_size())
                 .text_color(theme.muted)
                 .child("Headings of this chapter appear here.")
         });

@@ -1,8 +1,9 @@
 use super::toolbar::icon;
 use crate::theme::Theme;
+use crate::theme::px;
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, InteractiveElement, IntoElement, ParentElement,
-    Pixels, SharedString, Styled, Window, canvas, div, point, px, size,
+    Pixels, SharedString, Styled, Window, canvas, div, point, size,
 };
 
 const GAP: f32 = 12.0;

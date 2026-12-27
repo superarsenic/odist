@@ -2,12 +2,13 @@ use super::button::button;
 use super::color_mixer::{ColorMixer, MixerEvent, WIDTH, number_of, text_of};
 use super::dialogs::field;
 use super::fields::section;
-use crate::theme::{FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, Global,
     Hsla, InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role,
     StatefulInteractiveElement, Styled, Subscription, Window, actions, canvas, div,
-    prelude::FluentBuilder, px, rgb,
+    prelude::FluentBuilder, rgb,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::input::Input;
@@ -434,7 +435,7 @@ impl Render for ColorChooser {
             .border_color(theme.border)
             .bg(theme.popup)
             .shadow_lg()
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .text_color(theme.text)
             .children(has_swatches.then_some(swatches))
             .child(div().flex().gap(px(6.0)).child(code).child(mix))

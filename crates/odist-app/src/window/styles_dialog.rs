@@ -12,12 +12,14 @@ use super::style_form::{StyleForm, StylePlace};
 use super::style_key::{StyleKey, StyleTab};
 use crate::editor::{EditorView, Sample, StylePreview, StyledWords};
 use crate::files::Project;
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::in_units;
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
     SharedString, StatefulInteractiveElement, Styled, Subscription, Window, div,
-    prelude::FluentBuilder, px,
+    prelude::FluentBuilder,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::FocusTrapElement;
@@ -625,7 +627,7 @@ impl StylesDialog {
                 continue;
             };
             let restore = button(("restore", index), label, focus, cx)
-                .text_size(SMALL_FONT_SIZE)
+                .text_size(small_font_size())
                 .on_click(
                     cx.listener(move |dialog, _, window, cx| dialog.restore(style, window, cx)),
                 )
@@ -831,8 +833,8 @@ impl Focusable for StylesDialog {
 impl Render for StylesDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let room = window.viewport_size();
-        let width = (f32::from(room.width) - AROUND).min(WIDTH);
-        let height = (f32::from(room.height) - AROUND).min(HEIGHT);
+        let width = (in_units(room.width) - AROUND).min(WIDTH);
+        let height = (in_units(room.height) - AROUND).min(HEIGHT);
         styled_frame(width, cx)
             .role(Role::Dialog)
             .aria_label("Styles")

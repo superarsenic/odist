@@ -1,10 +1,11 @@
 use super::button::button;
 use crate::files::{Problem, Remedy, name_of};
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, field_height, font_size};
 use gpui::{
     App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, Subscription, Window, actions, black, div, px,
+    Stateful, StatefulInteractiveElement, Styled, Subscription, Window, actions, black, div,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::{FocusTrapElement, Sizable};
@@ -183,7 +184,7 @@ pub fn field(state: &Entity<InputState>, input: Input, window: &Window, cx: &App
         theme.border
     };
     div()
-        .h(FIELD_HEIGHT)
+        .h(field_height())
         .flex_1()
         .min_w(px(160.0))
         .px(px(4.0))
@@ -193,7 +194,7 @@ pub fn field(state: &Entity<InputState>, input: Input, window: &Window, cx: &App
         .border_1()
         .border_color(edge)
         .bg(theme.control)
-        .child(input.appearance(false).small().text_size(FONT_SIZE))
+        .child(input.appearance(false).small().text_size(font_size()))
 }
 
 pub fn error_text(error: SharedString) -> impl IntoElement {
@@ -236,7 +237,7 @@ pub fn styled_frame(width: f32, cx: &App) -> Stateful<Div> {
         .border_1()
         .border_color(theme.border)
         .bg(theme.popup)
-        .text_size(FONT_SIZE)
+        .text_size(font_size())
         .text_color(theme.text)
 }
 

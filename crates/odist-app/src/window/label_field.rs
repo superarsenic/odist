@@ -1,10 +1,11 @@
 use super::dialogs::field;
 use crate::editor::{EditorView, NamedPart};
-use crate::theme::{FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, font_size};
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyBinding, ParentElement, Render, Role, StatefulInteractiveElement, Styled,
-    Subscription, Window, actions, anchored, deferred, div, px,
+    Subscription, Window, actions, anchored, deferred, div,
 };
 use gpui_component::FocusTrapElement;
 use gpui_component::input::{Input, InputEvent, InputState};
@@ -95,7 +96,7 @@ impl Render for LabelField {
             .w(place.size.width.max(px(LEAST_WIDTH)))
             .flex()
             .bg(theme.popup)
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .text_color(theme.text)
             .child(field(&self.label, input, window, cx))
             .focus_trap("label-field-focus", &self.container);

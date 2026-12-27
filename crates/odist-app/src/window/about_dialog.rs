@@ -3,12 +3,14 @@ use super::dialogs::{Dismiss, field, frame, heading};
 use super::fields::section;
 use super::main_window::NAME;
 use crate::licences::{Licences, Part, licences};
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::in_units;
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyBinding, ListAlignment, ListState, MouseButton, ParentElement, Render, Role,
     ScrollStrategy, SharedString, StatefulInteractiveElement, Styled, Subscription,
-    UniformListScrollHandle, Window, actions, div, list, prelude::FluentBuilder, px, uniform_list,
+    UniformListScrollHandle, Window, actions, div, list, prelude::FluentBuilder, uniform_list,
 };
 use gpui_component::FocusTrapElement;
 use gpui_component::input::{Input, InputEvent, InputState};
@@ -143,7 +145,7 @@ impl AboutDialog {
             .child(
                 div()
                     .truncate()
-                    .text_size(SMALL_FONT_SIZE)
+                    .text_size(small_font_size())
                     .text_color(theme.detail(is_selected))
                     .child(part.licence.clone()),
             )
@@ -200,7 +202,7 @@ impl AboutDialog {
             .border_1()
             .border_color(theme.border)
             .bg(theme.background)
-            .text_size(SMALL_FONT_SIZE)
+            .text_size(small_font_size())
             .child(list(self.text_scroll.clone(), line).size_full())
     }
 
@@ -224,7 +226,7 @@ impl Render for AboutDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = Theme::of(cx).muted;
         let has_parts = !self.licences.parts().is_empty();
-        let room = f32::from(window.viewport_size().height) - ROOM_AROUND;
+        let room = in_units(window.viewport_size().height) - ROOM_AROUND;
         let height = room.clamp(LEAST_HEIGHT, HEIGHT);
         let shown = has_parts.then(|| {
             let input = Input::new(&self.query).aria_label("Search the parts");

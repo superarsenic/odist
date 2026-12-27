@@ -2,11 +2,12 @@ use super::button::button;
 use super::fields::DISABLED_OPACITY;
 use crate::files::Project;
 use crate::keys::{KeyFile, Keys};
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::{
     AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, KeystrokeEvent,
     ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window, div,
-    prelude::FluentBuilder, px,
+    prelude::FluentBuilder,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::tooltip::Tooltip;
@@ -193,7 +194,7 @@ impl Render for ShortcutField {
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .text_size(SMALL_FONT_SIZE)
+                .text_size(small_font_size())
                 .text_color(theme.muted)
                 .child(problem)
         });

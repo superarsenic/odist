@@ -2,10 +2,11 @@ use super::main_window::MainWindow;
 use super::status::state_text;
 use crate::files::SaveState;
 use crate::keys::Keys;
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::{
     AnyElement, App, Context, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
-    StatefulInteractiveElement, Styled, Task, Window, div, px,
+    StatefulInteractiveElement, Styled, Task, Window, div,
 };
 use std::time::Duration;
 
@@ -149,7 +150,7 @@ impl MainWindow {
                 theme.border
             })
             .bg(theme.popup)
-            .text_size(SMALL_FONT_SIZE)
+            .text_size(small_font_size())
             .child(
                 div()
                     .truncate()

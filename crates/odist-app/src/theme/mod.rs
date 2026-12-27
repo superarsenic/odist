@@ -2,9 +2,11 @@ mod accents;
 mod contrast;
 mod palettes;
 pub mod scroll_bar;
+mod size;
 
-use gpui::{App, Global, Hsla, Pixels, WindowAppearance, px, rgb, transparent_black};
+use gpui::{App, Global, Hsla, Pixels, WindowAppearance, rgb, transparent_black};
 use gpui_component::theme::{Theme as WidgetTheme, ThemeMode};
+pub use size::{fitting, in_units, on_screen, px, scale, set_scale};
 
 use crate::platform::backdrops;
 pub use accents::{ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT};
@@ -12,10 +14,19 @@ use contrast::easily_readable;
 use odist_workspace::{ComputerSettings, InterfaceStyle, LightOrDark, Switch, WindowBackground};
 pub use palettes::PALETTES;
 
-pub const FONT_SIZE: Pixels = px(13.0);
+pub fn font_size() -> Pixels {
+    px(13.0)
+}
+
 const WIDGET_TEXT_SHARE: f32 = 0.875;
-pub const SMALL_FONT_SIZE: Pixels = px(12.0);
-pub const FIELD_HEIGHT: Pixels = px(28.0);
+pub fn small_font_size() -> Pixels {
+    px(12.0)
+}
+
+pub fn field_height() -> Pixels {
+    px(28.0)
+}
+
 const FAILED_ON_LIGHT: u32 = 0x00a5_1d17;
 const FAILED_ON_DARK: u32 = 0x00ff_9a92;
 const TINTED: f32 = 0.5;
@@ -297,7 +308,7 @@ impl Theme {
     }
 
     fn dress(&self, widgets: &mut WidgetTheme) {
-        widgets.font_size = FONT_SIZE / WIDGET_TEXT_SHARE;
+        widgets.font_size = font_size() / WIDGET_TEXT_SHARE;
         widgets.radius = self.radius;
         widgets.radius_lg = self.popup_radius;
         widgets.focus_ring = false;

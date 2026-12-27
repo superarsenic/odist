@@ -2,12 +2,13 @@ use super::button::button;
 use super::dialogs::{Dismiss, frame};
 use super::main_window::{MainWindow, NAME, Question};
 use crate::theme::Theme;
+use crate::theme::px;
 use crate::updates::{RELEASES_PAGE, Updates, VERSION, in_plain_words, updates};
 use gpui::accesskit::Live;
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, ParentElement, Render, Role, Stateful, StatefulInteractiveElement, Styled,
-    Subscription, Task, Window, div, px, relative,
+    Subscription, Task, Window, div, relative,
 };
 use odist_update::{Offer, UpdateError, Version};
 use odist_workspace::Switch;

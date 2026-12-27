@@ -1,10 +1,11 @@
 use super::view::EditorView;
 use crate::theme::Theme;
 use crate::theme::scroll_bar::{EDGE, SHORTEST_THUMB, STRIP, ThumbState};
+use crate::theme::{on_screen, px};
 use gpui::{
     AnyElement, App, Context, CursorStyle, DispatchPhase, Entity, InteractiveElement, IntoElement,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Styled, Window,
-    canvas, div, prelude::FluentBuilder, px, size,
+    canvas, div, prelude::FluentBuilder, size,
 };
 
 const CLEAR_OF_A_PANEL: f32 = 6.0;
@@ -33,14 +34,14 @@ struct Bar {
 impl Bar {
     fn of(start: f32, end: f32, seen: f64, reached: f64, furthest: f64) -> Option<Self> {
         let room = end - start;
-        if furthest < 0.5 || room <= SHORTEST_THUMB {
+        if furthest < 0.5 || room <= on_screen(SHORTEST_THUMB) {
             return None;
         }
         let share = (seen / (seen + furthest)) as f32;
         Some(Self {
             start,
             room,
-            length: (room * share).clamp(SHORTEST_THUMB, room),
+            length: (room * share).clamp(on_screen(SHORTEST_THUMB), room),
             furthest,
             reached: reached.clamp(0.0, furthest),
         })
@@ -69,9 +70,9 @@ impl Bar {
 
 fn beside(covered: f32) -> f32 {
     if covered > 0.0 {
-        covered + CLEAR_OF_A_PANEL
+        covered + on_screen(CLEAR_OF_A_PANEL)
     } else {
-        EDGE
+        on_screen(EDGE)
     }
 }
 
@@ -130,9 +131,9 @@ impl EditorView {
                 let layout = self.page.layout();
                 let seen = layout.view_height();
                 let furthest = layout.content_height() - seen;
-                let end = self.view_height() - EDGE;
+                let end = self.view_height() - on_screen(EDGE);
                 Bar::of(
-                    self.covered_above() + EDGE,
+                    self.covered_above() + on_screen(EDGE),
                     end,
                     seen,
                     layout.top(),
@@ -143,7 +144,7 @@ impl EditorView {
                 let (side, furthest) = self.sight.sideways(paper);
                 let width = self.sight.width();
                 let seen = width - covered.left - covered.right;
-                let end = width - beside(covered.right) - STRIP;
+                let end = width - beside(covered.right) - on_screen(STRIP);
                 Bar::of(
                     beside(covered.left),
                     end,
@@ -178,7 +179,7 @@ impl EditorView {
             ThumbState::AtRest
         });
         let below_the_mouse = theme.scroll_thumb(ThumbState::BelowTheMouse);
-        let from_start = px(bar.thumb() - bar.start);
+        let from_start = gpui::px(bar.thumb() - bar.start);
         let drawn = div()
             .debug_selector(move || thumb_name.into())
             .absolute()
@@ -199,8 +200,8 @@ impl EditorView {
             });
         let thumb = div().group(thumb_name).absolute().child(drawn);
         let thumb = match way {
-            Way::Down => thumb.top(from_start).w_full().h(px(bar.length)),
-            Way::Sideways => thumb.left(from_start).h_full().w(px(bar.length)),
+            Way::Down => thumb.top(from_start).w_full().h(gpui::px(bar.length)),
+            Way::Sideways => thumb.left(from_start).h_full().w(gpui::px(bar.length)),
         };
         let strip = div()
             .id(name)
@@ -215,15 +216,15 @@ impl EditorView {
             );
         let strip = match way {
             Way::Down => strip
-                .right(px(beside(self.sight.covered().right)))
-                .top(px(bar.start))
+                .right(gpui::px(beside(self.sight.covered().right)))
+                .top(gpui::px(bar.start))
                 .w(px(STRIP))
-                .h(px(bar.room)),
+                .h(gpui::px(bar.room)),
             Way::Sideways => strip
                 .bottom(px(EDGE))
-                .left(px(bar.start))
+                .left(gpui::px(bar.start))
                 .h(px(STRIP))
-                .w(px(bar.room)),
+                .w(gpui::px(bar.room)),
         };
         strip.into_any_element()
     }

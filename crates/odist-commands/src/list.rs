@@ -109,6 +109,11 @@ pub const COMMANDS: &[Command] = commands! {
         "view.accent.pink", "Accent: Pink", Always, [], "vAp";
         "view.accent.purple", "Accent: Purple", Always, [], "vAu";
         "view.accent.own", "Accent: Your own…", Always, [], "vAc";
+        "view.interfaceSize.small", "Interface size: Small", Always, [], "vIs";
+        "view.interfaceSize.normal", "Interface size: Normal", Always, [], "vIn";
+        "view.interfaceSize.large", "Interface size: Large", Always, [], "vIl";
+        "view.interfaceSize.veryLarge", "Interface size: Very large", Always, [], "vIv";
+        "view.interfaceSize.largest", "Interface size: Largest", Always, [], "vIx";
         "view.interfaceStyle.standard", "Interface style: Standard", Always, [], "vSs";
         "view.interfaceStyle.blocky", "Interface style: Blocky", Always, [], "vSb";
         "view.interfaceStyle.round", "Interface style: Round", Always, [], "vSr";

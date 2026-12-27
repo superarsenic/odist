@@ -9,11 +9,12 @@ use super::paragraph_fields::{
 use super::toolbar::{color_on_page, swatches_for};
 use crate::editor::EditorView;
 use crate::files::Project;
-use crate::theme::FONT_SIZE;
+use crate::theme::font_size;
+use crate::theme::px;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement,
     IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window,
-    div, px,
+    div,
 };
 use gpui_base::A11yDisabledExt;
 use odist_commands::Contents;
@@ -396,7 +397,7 @@ impl Render for CharacterForm {
             .flex_col()
             .gap(px(6.0))
             .pr(px(14.0))
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .child(section("TEXT", cx))
             .child(self.font(cx))
             .child(self.size(cx))

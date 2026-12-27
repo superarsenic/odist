@@ -1,11 +1,12 @@
 use super::button::{button, tick_mark};
 use super::dialogs::{error_text, field};
 use crate::files::title;
-use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, font_size, small_font_size};
 use gpui::{
     App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, Subscription, Toggled, Window, actions, div, px,
+    Stateful, StatefulInteractiveElement, Styled, Subscription, Toggled, Window, actions, div,
     transparent_black,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
@@ -173,7 +174,7 @@ impl StartScreen {
             .child(
                 div()
                     .truncate()
-                    .text_size(SMALL_FONT_SIZE)
+                    .text_size(small_font_size())
                     .text_color(theme.muted)
                     .child(place),
             )
@@ -305,7 +306,7 @@ impl Render for StartScreen {
             .items_center()
             .justify_center()
             .bg(theme.background)
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .text_color(theme.text)
             .child(
                 div()

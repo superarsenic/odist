@@ -3,12 +3,14 @@ use super::fields::DISABLED_OPACITY;
 use super::toolbar::{described, icon};
 use crate::editor::Page;
 use crate::files::Project;
-use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
+use crate::theme::in_units;
+use crate::theme::px;
+use crate::theme::{Theme, font_size, small_font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EntityInputHandler, EventEmitter, FocusHandle,
     Focusable, FontWeight, InteractiveElement, IntoElement, KeyBinding, ParentElement, Render,
     Role, ScrollStrategy, SharedString, StatefulInteractiveElement, Styled, Subscription,
-    UniformListScrollHandle, Window, actions, div, prelude::FluentBuilder, px, uniform_list,
+    UniformListScrollHandle, Window, actions, div, prelude::FluentBuilder, uniform_list,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::tooltip::Tooltip;
@@ -444,7 +446,7 @@ impl Chooser {
                 .flex()
                 .items_end()
                 .pb(px(4.0))
-                .text_size(SMALL_FONT_SIZE)
+                .text_size(small_font_size())
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(theme.muted)
                 .child(label)
@@ -517,7 +519,7 @@ impl Chooser {
             .flex_none()
             .max_w(px(120.0))
             .truncate()
-            .text_size(SMALL_FONT_SIZE)
+            .text_size(small_font_size())
             .text_color(theme.detail(is_selected))
             .child(text);
         Some(aside.into_any_element())
@@ -552,7 +554,7 @@ impl Chooser {
             .child(div().flex_1().child(label))
             .child(
                 div()
-                    .text_size(SMALL_FONT_SIZE)
+                    .text_size(small_font_size())
                     .text_color(theme.detail(is_selected))
                     .child(keys),
             )
@@ -580,7 +582,7 @@ impl Chooser {
         } else {
             0.0
         };
-        let room = f32::from(window.viewport_size().height) - ROOM_ABOVE_AND_BELOW - footer;
+        let room = in_units(window.viewport_size().height) - ROOM_ABOVE_AND_BELOW - footer;
         let wanted = self.offered.row_height() * count as f32;
         let row = self.offered.row_height();
         div()
@@ -715,7 +717,7 @@ impl Render for Chooser {
             .border_color(theme.border)
             .bg(theme.popup)
             .shadow_lg()
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .text_color(theme.text)
             .children(input)
             .child(list)

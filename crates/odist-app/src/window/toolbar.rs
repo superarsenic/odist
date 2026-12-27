@@ -6,12 +6,14 @@ use crate::borders::{BorderAction, COLOR_COMMANDS};
 use crate::editor::{EditorCommand, EditorView, Formatting, FormattingPlace, Shared, palette};
 use crate::files::Project;
 use crate::keys::{CommandHost, Keys};
-use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
+use crate::theme::in_units;
+use crate::theme::px;
+use crate::theme::{Theme, font_size, small_font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FocusHandle, Focusable, FontWeight, Hsla,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Role, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Subscription, Toggled, Window, div, prelude::FluentBuilder,
-    px, rgba, svg,
+    rgba, svg,
 };
 use gpui_component::tooltip::Tooltip;
 use odist_commands::{
@@ -438,7 +440,7 @@ impl MainWindow {
             .iter()
             .map(|tool| width_of(std::slice::from_ref(*tool)))
             .sum();
-        let width = f32::from(window.viewport_size().width);
+        let width = in_units(window.viewport_size().width);
         let fixed = self.shown_tools(FIXED_TOOLS, cx);
         let fixed_width = fixed
             .iter()
@@ -824,7 +826,7 @@ impl MainWindow {
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .text_size(FONT_SIZE)
+                .text_size(font_size())
                 .when(is_size, Styled::text_right)
                 .when(is_mixed, |shown| shown.text_color(theme.muted))
                 .when_some(font, Styled::font_family)
@@ -833,7 +835,7 @@ impl MainWindow {
         .when(is_size, |tool| {
             tool.child(
                 div()
-                    .text_size(SMALL_FONT_SIZE)
+                    .text_size(small_font_size())
                     .text_color(theme.muted)
                     .child("pt"),
             )

@@ -3,11 +3,12 @@ use super::dialogs::error_text;
 use super::fields::{DISABLED_OPACITY, section};
 use crate::files::{Project, name_of};
 use crate::platform::dialogs;
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::{
     AnyElement, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div,
-    prelude::FluentBuilder, px,
+    prelude::FluentBuilder,
 };
 use gpui_base::A11yDisabledExt;
 use odist_workspace::{InstalledExtension, InstalledExtensions};
@@ -149,7 +150,7 @@ impl InstalledList {
             .child(
                 div()
                     .truncate()
-                    .text_size(SMALL_FONT_SIZE)
+                    .text_size(small_font_size())
                     .text_color(theme.muted)
                     .child(detail),
             )

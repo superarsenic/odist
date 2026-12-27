@@ -14,11 +14,12 @@ use super::paragraph_fields::{
 use super::styles_dialog::LONGEST_NAME;
 use crate::editor::EditorView;
 use crate::files::Project;
-use crate::theme::FONT_SIZE;
+use crate::theme::font_size;
+use crate::theme::px;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, Focusable, InteractiveElement,
     IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window,
-    div, prelude::FluentBuilder, px,
+    div, prelude::FluentBuilder,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::input::{Input, InputEvent, InputState};
@@ -437,7 +438,7 @@ impl Render for BoxForm {
             .flex_col()
             .gap(px(6.0))
             .pr(px(14.0))
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .child(section("BOX", cx))
             .child(self.color(BoxColor::Background, cx))
             .child(self.choice("Edge line", &self.edge, self.own.edge.is_some(), cx))

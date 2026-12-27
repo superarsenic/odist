@@ -6,11 +6,12 @@ use super::toolbar::{frame, icon};
 use crate::commands::bindings_in;
 use crate::editor::Covered;
 use crate::keys::{CommandHost, Keys};
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::{Theme, small_font_size};
+use crate::theme::{on_screen, px, scale};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, Result, Role, StatefulInteractiveElement, Styled, Subscription, Toggled, Window,
-    div, prelude::FluentBuilder, px,
+    div, prelude::FluentBuilder,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 use odist_commands::{Command, LocalCommand, Place, System};
@@ -131,7 +132,7 @@ impl MainWindow {
         let is_shown = self.search.is_open() && !self.is_start_shown(cx);
         let rows = if self.search.is_replacing() { 2.0 } else { 1.0 };
         if is_shown {
-            TOP + PADDING + rows * (ROW + PADDING)
+            on_screen(TOP + PADDING + rows * (ROW + PADDING))
         } else {
             0.0
         }
@@ -150,6 +151,7 @@ impl MainWindow {
         }
         let theme = Theme::of(cx);
         let Covered { left, right } = view.read(cx).covered();
+        let [left, right] = [left, right].map(|side| side / scale());
         let room = width - left - right - 2.0 * MARGIN;
         let failed = theme.failed;
         let status = self.search_status(cx);
@@ -186,7 +188,7 @@ impl MainWindow {
                     .flex_none()
                     .min_w(px(STATUS_WIDTH))
                     .pl(px(4.0))
-                    .text_size(SMALL_FONT_SIZE)
+                    .text_size(small_font_size())
                     .text_color(status_color)
                     .child(status),
             )

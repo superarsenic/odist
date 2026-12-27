@@ -1,10 +1,11 @@
 use super::fields::NumberKind;
 use super::toolbar::icon;
-use crate::theme::{FIELD_HEIGHT, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, field_height};
 use gpui::{
     AnyElement, App, Div, FocusHandle, FontWeight, Hsla, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
-    Toggled, div, prelude::FluentBuilder, px,
+    Toggled, div, prelude::FluentBuilder,
 };
 use gpui_component::tooltip::Tooltip;
 use odist_core::Alignment;
@@ -329,7 +330,7 @@ pub fn color_field(
         .tab_index(0)
         .relative()
         .w_full()
-        .h(FIELD_HEIGHT)
+        .h(field_height())
         .px(px(9.0))
         .flex()
         .items_center()
@@ -373,7 +374,7 @@ pub fn font_field(
         .track_focus(focus)
         .relative()
         .w_full()
-        .h(FIELD_HEIGHT)
+        .h(field_height())
         .px(px(9.0))
         .flex()
         .items_center()

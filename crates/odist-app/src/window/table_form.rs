@@ -18,12 +18,13 @@ use crate::editor::{
     TableValues, can_be_formula,
 };
 use crate::files::Project;
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, field_height, font_size, small_font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role, ScrollHandle,
     StatefulInteractiveElement, Styled, Subscription, Window, canvas, div, point,
-    prelude::FluentBuilder, px,
+    prelude::FluentBuilder,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::input::{Input, InputEvent, InputState};
@@ -393,7 +394,7 @@ impl TableForm {
             .border_color(theme.border.opacity(0.0))
             .focus(|style| style.border_color(theme.accent))
             .hover(|style| style.bg(theme.hover))
-            .text_size(SMALL_FONT_SIZE)
+            .text_size(small_font_size())
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(theme.muted)
             .children(self.scrolling_to(section, cx))
@@ -438,8 +439,8 @@ impl TableForm {
         let input = Input::new(&self.formula)
             .aria_label("Formula")
             .disabled(!can_hold)
-            .h(FIELD_HEIGHT)
-            .text_size(FONT_SIZE);
+            .h(field_height())
+            .text_size(font_size());
         let field = div()
             .debug_selector(|| "table-field-Formula".into())
             .when(!can_hold, |field| field.opacity(DISABLED_OPACITY))
@@ -552,7 +553,7 @@ impl Render for TableForm {
             .flex()
             .flex_col()
             .gap(px(6.0))
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .children(rows)
     }
 }

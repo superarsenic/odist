@@ -5,12 +5,12 @@ use super::table_sample::{TableSample, samples_of};
 use super::toolbar::{icon, title_of};
 use crate::editor::{EditorView, Page, TableValue, palette};
 use crate::files::Project;
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, field_height, font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, Role, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Subscription, Window, canvas, div, prelude::FluentBuilder,
-    px,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::input::{Input, InputEvent, InputState};
@@ -360,8 +360,8 @@ impl TableGallery {
         let selector = format!("table-style-name-{}", own.shown);
         let name = Input::new(&own.name)
             .aria_label("Name of the table style")
-            .h(FIELD_HEIGHT)
-            .text_size(FONT_SIZE);
+            .h(field_height())
+            .text_size(font_size());
         let update = tool("match", "Update to match this table", &own.shown, cx).on_click(
             cx.listener(move |gallery, _, window, cx| {
                 gallery.update_style(id, window, cx);
@@ -422,7 +422,7 @@ fn tool(name: &'static str, title: &'static str, style: &str, cx: &App) -> State
         .flex_none()
         .items_center()
         .justify_center()
-        .size(FIELD_HEIGHT)
+        .size(field_height())
         .rounded(theme.radius)
         .border_1()
         .border_color(theme.border.opacity(0.0))

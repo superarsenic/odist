@@ -6,10 +6,11 @@ use super::panel_actions::{
 use super::paragraph_fields::{in_a_row, switch_button};
 use super::toolbar::{described, icon, title_of};
 use crate::editor::{EditorCommand, EditorView, ImageForm, NamedPart, Page, PictureValues};
-use crate::theme::{FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, Focusable, IntoElement,
-    ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+    ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window, div,
 };
 use gpui_base::A11yDisabledExt;
 use odist_commands::Command;
@@ -184,7 +185,7 @@ impl Render for ImageTab {
             .flex()
             .flex_col()
             .gap(px(6.0))
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .children(rows)
     }
 }

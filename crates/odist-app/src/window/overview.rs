@@ -2,12 +2,13 @@ use super::fields::section;
 use super::panel_actions::{Action, CommandAsked, action, action_button, in_two_columns};
 use super::versions::VersionList;
 use crate::editor::{EditorView, Wanted, Writer, time_of};
-use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, font_size, small_font_size};
 use gpui::{
     AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, FontWeight,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Point, Render, Role,
     ScrollHandle, StatefulInteractiveElement, Styled, Window, canvas, div, point,
-    prelude::FluentBuilder, px, transparent_black,
+    prelude::FluentBuilder, transparent_black,
 };
 use odist_core::edit::{Comment, RevisedPart, revised_part_at, revised_parts};
 use odist_core::{Document, Id, Position, Selection};
@@ -399,7 +400,7 @@ impl Overview {
             } else {
                 theme.border
             })
-            .text_size(SMALL_FONT_SIZE)
+            .text_size(small_font_size())
             .when(is_current, |framed| {
                 framed.bg(if is_opened {
                     theme.popup
@@ -466,7 +467,7 @@ impl Render for Overview {
             .flex()
             .flex_col()
             .gap(px(8.0))
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .child(self.actions(cx))
             .children(new_comment)
             .children(versions)

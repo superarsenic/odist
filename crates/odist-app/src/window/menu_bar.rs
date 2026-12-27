@@ -1,10 +1,11 @@
 use super::main_window::MainWindow;
 use crate::keys::{CommandHost, Keys};
 use crate::theme::Theme;
+use crate::theme::px;
 use gpui::{
     AnyElement, App, Context, DismissEvent, Entity, Focusable, InteractiveElement, IntoElement,
     KeyDownEvent, MouseButton, ParentElement, Pixels, Point, Role, StatefulInteractiveElement,
-    Styled, Subscription, WeakEntity, Window, anchored, deferred, div, prelude::FluentBuilder, px,
+    Styled, Subscription, WeakEntity, Window, anchored, deferred, div, prelude::FluentBuilder,
 };
 use gpui_base::actions::SelectDown;
 use gpui_component::menu::{PopupMenu, PopupMenuItem};

@@ -1,9 +1,11 @@
 use super::main_window::MainWindow;
 use crate::theme::Theme;
+use crate::theme::in_units;
+use crate::theme::px;
 use gpui::{
     AnyElement, App, Context, CursorStyle, DispatchPhase, InteractiveElement, IntoElement,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Styled, Window,
-    canvas, div, px,
+    canvas, div,
 };
 use odist_workspace::{ComputerSettings, SidePanel, USUAL_PANEL_WIDTH, WIDEST_PANEL};
 
@@ -83,7 +85,7 @@ impl MainWindow {
             chapters: wanted(SidePanel::Chapters),
             settings: wanted(SidePanel::Settings),
         };
-        let room = f32::from(window.viewport_size().width);
+        let room = in_units(window.viewport_size().width);
         widths.fitting(room).of(panel)
     }
 
@@ -155,7 +157,7 @@ impl MainWindow {
         let width = self.panel_width(panel, window, cx);
         self.pulled_panel = Some(Pulled {
             panel,
-            mouse_at_start: event.position.x.into(),
+            mouse_at_start: in_units(event.position.x),
             width_at_start: width,
             width,
         });
@@ -166,7 +168,7 @@ impl MainWindow {
         let Some(pulled) = &mut self.pulled_panel else {
             return;
         };
-        let moved = f32::from(event.position.x) - pulled.mouse_at_start;
+        let moved = in_units(event.position.x) - pulled.mouse_at_start;
         let wanted = match pulled.panel {
             SidePanel::Chapters => pulled.width_at_start + moved,
             SidePanel::Settings => pulled.width_at_start - moved,

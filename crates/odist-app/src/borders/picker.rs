@@ -4,13 +4,14 @@ use super::{
     action_of,
 };
 use crate::commands::{Run, bindings_in};
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, field_height, font_size};
 use crate::window::{ColorChooser, ColorEvent, below, button};
 use gpui::{
     AnyElement, App, AppContext, Bounds, ClickEvent, Context, Entity, FocusHandle, Focusable,
     InteractiveElement, IntoElement, InvalidKeystrokeError, KeyBinding, MouseButton, ParentElement,
     Pixels, Render, Role, SharedString, StatefulInteractiveElement, Styled, Subscription, Toggled,
-    Window, actions, canvas, div, point, prelude::FluentBuilder, px, rgb, size,
+    Window, actions, canvas, div, point, prelude::FluentBuilder, rgb, size,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::input::{Input, InputEvent, InputState};
@@ -38,14 +39,14 @@ actions!(
 
 const WIDTH_CONTEXT: &str = "BorderWidth";
 const COLORS_CONTEXT: &str = "BorderColors";
-const LABEL_WIDTH: Pixels = px(112.0);
-const EDGE_SIZE: Pixels = px(30.0);
-const EDGE_ICON_SIZE: Pixels = px(16.0);
+const LABEL_WIDTH: f32 = 112.0;
+const EDGE_SIZE: f32 = 30.0;
+const EDGE_ICON_SIZE: f32 = 16.0;
 const EDGE_LINE: f32 = 2.0;
 const WEAK_LINE_OPACITY: f32 = 0.35;
 const DISABLED_OPACITY: f32 = 0.4;
-const SWATCH_SIZE: Pixels = px(20.0);
-const CODE_WIDTH: Pixels = px(110.0);
+const SWATCH_SIZE: f32 = 20.0;
+const CODE_WIDTH: f32 = 110.0;
 const BELOW_THE_BUTTON: f32 = 32.0;
 const LONGEST_CODE: usize = 7;
 const MIXED: &str = "Mixed";
@@ -400,7 +401,7 @@ impl BorderPicker {
                 button.aria_toggled(Toggled::from(is_chosen))
             })
             .track_focus(&self.edges.stop(index))
-            .size(EDGE_SIZE)
+            .size(px(EDGE_SIZE))
             .flex()
             .items_center()
             .justify_center()
@@ -477,7 +478,7 @@ impl BorderPicker {
             .text_center()
             .disabled(!self.is_enabled)
             .small()
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .suffix(unit);
         framed(&self.width, window, cx)
             .key_context(WIDTH_CONTEXT)
@@ -538,7 +539,7 @@ impl BorderPicker {
             .aria_position_in_set(index + 1)
             .aria_size_of_set(COLOR_COMMANDS.len())
             .track_focus(&self.colors.stop(index))
-            .size(SWATCH_SIZE)
+            .size(px(SWATCH_SIZE))
             .rounded(theme.small_radius)
             .border_1()
             .border_color(theme.muted)
@@ -602,17 +603,17 @@ impl Render for BorderPicker {
             .placeholder(MIXED)
             .disabled(!self.is_enabled)
             .small()
-            .h(FIELD_HEIGHT)
+            .h(field_height())
             .bg(theme.control)
-            .text_size(FONT_SIZE);
+            .text_size(font_size());
         let width = self.width_field(window, cx);
         let code = Input::new(&self.code)
             .aria_label("Colour code")
             .appearance(false)
             .disabled(!self.is_enabled)
             .small()
-            .text_size(FONT_SIZE);
-        let code = framed(&self.code, window, cx).w(CODE_WIDTH).child(code);
+            .text_size(font_size());
+        let code = framed(&self.code, window, cx).w(px(CODE_WIDTH)).child(code);
         let popup = self.popup.as_ref();
         let popup = popup.map(|(colors, _)| below(BELOW_THE_BUTTON, colors.clone()));
         let more = div()
@@ -637,7 +638,7 @@ impl Render for BorderPicker {
             .flex()
             .flex_col()
             .gap(px(6.0))
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .text_color(theme.text)
             .when(!self.is_enabled, |picker| picker.opacity(DISABLED_OPACITY))
             .child(self.edge_row(window, cx))
@@ -683,7 +684,7 @@ fn framed(field: &Entity<InputState>, window: &Window, cx: &App) -> gpui::Div {
     let is_focused = field.read(cx).focus_handle(cx).is_focused(window);
     div()
         .flex_none()
-        .h(FIELD_HEIGHT)
+        .h(field_height())
         .flex()
         .items_center()
         .rounded(theme.radius)
@@ -698,9 +699,9 @@ fn framed(field: &Entity<InputState>, window: &Window, cx: &App) -> gpui::Div {
 
 fn field(label: &'static str, content: impl IntoElement, theme: &Theme) -> gpui::Div {
     let name = div()
-        .w(LABEL_WIDTH)
+        .w(px(LABEL_WIDTH))
         .flex_none()
-        .h(FIELD_HEIGHT)
+        .h(field_height())
         .flex()
         .items_center()
         .text_color(theme.muted)
@@ -714,8 +715,8 @@ fn field(label: &'static str, content: impl IntoElement, theme: &Theme) -> gpui:
 }
 
 fn edge_icon(edges: Edges, theme: &Theme) -> impl IntoElement {
-    let middle = (f32::from(EDGE_ICON_SIZE) - EDGE_LINE) / 2.0;
-    let end = f32::from(EDGE_ICON_SIZE) - EDGE_LINE;
+    let middle = (f32::from(px(EDGE_ICON_SIZE)) - EDGE_LINE) / 2.0;
+    let end = f32::from(px(EDGE_ICON_SIZE)) - EDGE_LINE;
     let theme = *theme;
     let line = move |edge: Edges, position: f32, is_horizontal: bool| {
         let line = div().absolute().bg(if edges.contains(edge) {
@@ -740,7 +741,7 @@ fn edge_icon(edges: Edges, theme: &Theme) -> impl IntoElement {
     let (strong, weak): (Vec<_>, Vec<_>) = lines
         .into_iter()
         .partition(|(edge, _, _)| edges.contains(*edge));
-    div().relative().size(EDGE_ICON_SIZE).children(
+    div().relative().size(px(EDGE_ICON_SIZE)).children(
         weak.into_iter()
             .chain(strong)
             .map(|(edge, position, is_horizontal)| line(edge, position, is_horizontal)),

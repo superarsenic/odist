@@ -3,10 +3,11 @@ use super::dialogs::field;
 use super::fields::{Choices, DISABLED_OPACITY, choice_field, choices, named_choices};
 use super::toolbar::name_of_style;
 use crate::files::Project;
+use crate::theme::px;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled,
-    Subscription, Window, div, prelude::FluentBuilder, px,
+    Subscription, Window, div, prelude::FluentBuilder,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::input::{Input, InputEvent, InputState};

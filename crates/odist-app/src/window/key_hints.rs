@@ -1,10 +1,12 @@
 use super::main_window::MainWindow;
 use super::vim::written;
 use crate::keys::CommandHost;
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::in_units;
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::{
     App, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Pixels, Role,
-    StatefulInteractiveElement, Styled, Task, Window, div, px,
+    StatefulInteractiveElement, Styled, Task, Window, div,
 };
 use odist_commands::{Command, Hint, HintSection, in_sections};
 use odist_workspace::Switch;
@@ -60,7 +62,7 @@ fn packed(sections: &[HintSection], most_columns: usize) -> Vec<Vec<&HintSection
 }
 
 fn columns_in(width: Pixels) -> usize {
-    let room = f32::from(width) - 2.0 * (ROOM_BESIDE + PADDING) + COLUMN_GAP;
+    let room = in_units(width) - 2.0 * (ROOM_BESIDE + PADDING) + COLUMN_GAP;
     ((room / (COLUMN_WIDTH + COLUMN_GAP)) as usize).clamp(1, MOST_COLUMNS)
 }
 
@@ -172,7 +174,7 @@ impl MainWindow {
             .gap(px(3.0))
             .child(
                 div()
-                    .text_size(SMALL_FONT_SIZE)
+                    .text_size(small_font_size())
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(theme.muted)
                     .child(title),

@@ -1,9 +1,10 @@
 use super::fields::DISABLED_OPACITY;
-use crate::theme::{FIELD_HEIGHT, SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, field_height, small_font_size};
 use gpui::{
     AnyElement, Context, EventEmitter, FocusHandle, Hsla, InteractiveElement, IntoElement,
     KeyDownEvent, ParentElement, Pixels, Role, StatefulInteractiveElement, Styled, Toggled, Window,
-    div, prelude::FluentBuilder, px, svg,
+    div, prelude::FluentBuilder, svg,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::tooltip::Tooltip;
@@ -151,7 +152,7 @@ where
         });
     let shown = match face {
         Face::Word(_) => shown
-            .h(FIELD_HEIGHT)
+            .h(field_height())
             .px(px(14.0))
             .flex()
             .items_center()
@@ -185,7 +186,7 @@ where
             .items_center()
             .gap(px(4.0))
             .child(picture_of(&scheme, theme.small_radius))
-            .child(div().text_size(SMALL_FONT_SIZE).child(name)),
+            .child(div().text_size(small_font_size()).child(name)),
     };
     if !is_possible {
         return shown

@@ -2,12 +2,13 @@ use super::aids::Aids;
 use super::comments::{Wanted, Writer, Written};
 use super::page::now;
 use super::view::EditorView;
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::{Theme, small_font_size};
+use crate::theme::{on_screen, px};
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, Context, FontWeight, Hsla, InteractiveElement,
     IntoElement, KeyBinding, ParentElement, Pixels, Role, SharedString, Stateful,
     StatefulInteractiveElement, Styled, Window, actions, canvas, div, point,
-    prelude::FluentBuilder, px, rgb, size, transparent_black,
+    prelude::FluentBuilder, rgb, size, transparent_black,
 };
 use gpui_component::Sizable;
 use gpui_component::input::Textarea;
@@ -53,11 +54,11 @@ struct Card {
 fn placed(wanted: &[f32], heights: &[f32], fixed: usize) -> Vec<f32> {
     let mut tops = wanted.to_vec();
     for index in fixed + 1..tops.len() {
-        let lowest = tops[index - 1] + heights[index - 1] + BETWEEN;
+        let lowest = tops[index - 1] + heights[index - 1] + on_screen(BETWEEN);
         tops[index] = tops[index].max(lowest);
     }
     for index in (0..fixed.min(tops.len())).rev() {
-        let highest = tops[index + 1] - BETWEEN - heights[index];
+        let highest = tops[index + 1] - on_screen(BETWEEN) - heights[index];
         tops[index] = tops[index].min(highest);
     }
     tops
@@ -122,7 +123,7 @@ impl EditorView {
     fn room_for_cards(&self, cx: &App) -> f32 {
         let marks = self.page.paper().is_none() && Aids::of(cx).shows_revisions;
         let marks = if marks { ROOM_FOR_MARKS } else { 0.0 };
-        marks + FROM_PAGE + WIDTH + FROM_EDGE
+        on_screen(marks + FROM_PAGE + WIDTH + FROM_EDGE)
     }
 
     pub(super) fn room_beside_for_comments(&self, left: f32, cx: &App) -> Option<f32> {
@@ -278,8 +279,8 @@ impl EditorView {
             top.min(lowest).max(highest)
         };
         if !is_beside {
-            let rightmost = area.right() - px(self.covered().right + FROM_EDGE + WIDTH);
-            let leftmost = area.left() + px(self.covered().left + FROM_EDGE);
+            let rightmost = area.right() - gpui::px(self.covered().right) - px(FROM_EDGE + WIDTH);
+            let leftmost = area.left() + gpui::px(self.covered().left) + px(FROM_EDGE);
             let floating = near.into_iter().map(|(mut card, first, bottom, height)| {
                 let below = bottom + px(BELOW_WORDS);
                 let above = first.top() - px(BELOW_WORDS) - height;
@@ -312,7 +313,8 @@ impl EditorView {
         let heights: Vec<f32> = near.iter().map(|(.., height)| (*height).into()).collect();
         let tops = placed(&wanted, &heights, fixed.unwrap_or(0));
         let cards = near.into_iter().zip(tops).map(|((mut card, ..), top)| {
-            card.element.prepaint_at(point(left, px(top)), window, cx);
+            card.element
+                .prepaint_at(point(left, gpui::px(top)), window, cx);
             card.element
         });
         cards.collect()
@@ -324,7 +326,7 @@ impl EditorView {
             |paper| paper.width - paper.margin_left,
         );
         let edge = self.in_window(Rectangle::new(sheet_right, 0.0, 0.0, 0.0));
-        edge.left() + px(self.room_for_cards(cx) - WIDTH - FROM_EDGE)
+        edge.left() + gpui::px(self.room_for_cards(cx)) - px(WIDTH + FROM_EDGE)
     }
 
     pub(super) fn close_floating_comment(&mut self, cx: &mut Context<Self>) -> bool {
@@ -373,7 +375,7 @@ impl EditorView {
                 theme.border
             })
             .bg(theme.popup)
-            .text_size(SMALL_FONT_SIZE)
+            .text_size(small_font_size())
             .text_color(theme.text)
             .when(is_active, Styled::shadow_md)
     }
@@ -450,7 +452,7 @@ impl EditorView {
             .flex()
             .flex_col()
             .gap(px(8.0))
-            .text_size(SMALL_FONT_SIZE)
+            .text_size(small_font_size())
     }
 
     fn thread(
@@ -537,7 +539,7 @@ impl EditorView {
             .border_1()
             .border_color(edge)
             .bg(theme.control)
-            .child(input.appearance(false).small().text_size(SMALL_FONT_SIZE));
+            .child(input.appearance(false).small().text_size(small_font_size()));
         let keep = self.small_button(owner, verb, cx);
         let keep = keep.on_click(cx.listener(|view, _, window, cx| view.keep_remark(window, cx)));
         let cancel = self.small_button(owner, "Cancel", cx);

@@ -5,12 +5,14 @@ use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::{Choices, DISABLED_OPACITY, choice_field, named_choices, section};
 use crate::editor::StylePreview;
 use crate::files::Project;
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::in_units;
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
     SharedString, StatefulInteractiveElement, Styled, Subscription, Window, div,
-    prelude::FluentBuilder, px,
+    prelude::FluentBuilder,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::FocusTrapElement;
@@ -466,7 +468,7 @@ impl BlockStylesDialog {
             })
             .child(div().flex_1().min_w_0().truncate().child(name))
             .when(is_example, |row| {
-                let badge = div().text_size(SMALL_FONT_SIZE).text_color(theme.muted);
+                let badge = div().text_size(small_font_size()).text_color(theme.muted);
                 row.child(badge.child("Example"))
             })
             .on_click(cx.listener(move |dialog, _, window, cx| dialog.select(&id, window, cx)))
@@ -601,8 +603,8 @@ impl Focusable for BlockStylesDialog {
 impl Render for BlockStylesDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let room = window.viewport_size();
-        let width = (f32::from(room.width) - AROUND).min(WIDTH);
-        let height = (f32::from(room.height) - AROUND).min(HEIGHT);
+        let width = (in_units(room.width) - AROUND).min(WIDTH);
+        let height = (in_units(room.height) - AROUND).min(HEIGHT);
         styled_frame(width, cx)
             .role(Role::Dialog)
             .aria_label("Block styles")

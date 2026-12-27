@@ -325,7 +325,7 @@ impl MainWindow {
         self.search.found_in = Some(searched);
     }
 
-    fn show_matches(&self, cx: &mut Context<Self>) {
+    pub(super) fn show_matches(&self, cx: &mut Context<Self>) {
         let is_shown = self.search.shows_matches();
         let found = is_shown.then(|| self.search.found.clone());
         let covered = self.height_of_find_bar(cx);

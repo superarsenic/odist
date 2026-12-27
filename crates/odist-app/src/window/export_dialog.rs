@@ -4,12 +4,14 @@ use super::fields::{DISABLED_OPACITY, section};
 use crate::editor::PagePreview;
 use crate::files::{ExportEnd, Problem, Project, ProjectEvent};
 use crate::platform::{Chosen, dialogs};
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
+use crate::theme::{in_units, on_screen};
 use gpui::{
     AnyElement, App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, Role,
     ScrollHandle, SharedString, Stateful, StatefulInteractiveElement, Styled, Subscription, Task,
-    Toggled, Window, div, point, prelude::FluentBuilder, px,
+    Toggled, Window, div, point, prelude::FluentBuilder,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::FocusTrapElement;
@@ -355,7 +357,7 @@ impl ExportDialog {
     }
 
     fn scroll_preview(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let screen = f32::from(self.text_scroll.bounds().size.height) * SCROLLED_SHARE;
+        let screen = in_units(self.text_scroll.bounds().size.height) * SCROLLED_SHARE;
         let distance = match event.keystroke.key.as_str() {
             "down" => SCROLLED_LINE,
             "up" => -SCROLLED_LINE,
@@ -368,11 +370,11 @@ impl ExportDialog {
         cx.stop_propagation();
         if self.plan.format == Format::Pdf {
             self.pages
-                .update(cx, |pages, cx| pages.scroll_by(distance, cx));
+                .update(cx, |pages, cx| pages.scroll_by(on_screen(distance), cx));
             return;
         }
-        let furthest = f32::from(self.text_scroll.max_offset().y);
-        let top = (distance - f32::from(self.text_scroll.offset().y)).clamp(0.0, furthest);
+        let furthest = in_units(self.text_scroll.max_offset().y);
+        let top = (distance - in_units(self.text_scroll.offset().y)).clamp(0.0, furthest);
         self.text_scroll.set_offset(point(px(0.0), px(-top)));
         cx.notify();
     }
@@ -611,7 +613,7 @@ impl ExportDialog {
                 .min_w_0()
                 .truncate()
                 .text_right()
-                .text_size(SMALL_FONT_SIZE)
+                .text_size(small_font_size())
                 .text_color(theme.muted)
                 .child(folder.to_owned())
         });
@@ -814,7 +816,7 @@ impl ExportDialog {
                 ),
                 div()
                     .flex_none()
-                    .text_size(SMALL_FONT_SIZE)
+                    .text_size(small_font_size())
                     .text_color(Theme::of(cx).muted)
                     .child("Paper, margins and page numbers are set in Page settings.")
                     .into_any_element(),
@@ -947,7 +949,7 @@ impl ExportDialog {
 }
 
 fn small(button: Stateful<Div>) -> Stateful<Div> {
-    button.h(px(24.0)).px(px(8.0)).text_size(SMALL_FONT_SIZE)
+    button.h(px(24.0)).px(px(8.0)).text_size(small_font_size())
 }
 
 fn usable(button: Stateful<Div>, focus: &FocusHandle, is_enabled: bool) -> Stateful<Div> {
@@ -969,8 +971,8 @@ impl Focusable for ExportDialog {
 impl Render for ExportDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let room = window.viewport_size();
-        let width = (f32::from(room.width) - AROUND).min(WIDTH);
-        let height = (f32::from(room.height) - AROUND).min(HEIGHT);
+        let width = (in_units(room.width) - AROUND).min(WIDTH);
+        let height = (in_units(room.height) - AROUND).min(HEIGHT);
         styled_frame(width, cx)
             .role(Role::Dialog)
             .aria_label("Export")

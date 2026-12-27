@@ -222,6 +222,16 @@ pub const MENUS: &[Menu] = &[
                 ],
             ),
             submenu(
+                "Interface size",
+                &[
+                    switch("view.interfaceSize.small").named("Small"),
+                    switch("view.interfaceSize.normal").named("Normal"),
+                    switch("view.interfaceSize.large").named("Large"),
+                    switch("view.interfaceSize.veryLarge").named("Very large"),
+                    switch("view.interfaceSize.largest").named("Largest"),
+                ],
+            ),
+            submenu(
                 "Interface style",
                 &[
                     switch("view.interfaceStyle.standard").named("Standard"),

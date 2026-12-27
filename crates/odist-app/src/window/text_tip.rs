@@ -1,9 +1,10 @@
 use super::main_window::MainWindow;
 use crate::editor::{Pointed, Target};
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::{
     Anchor, App, Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Role,
-    SharedString, StatefulInteractiveElement, Styled, Task, anchored, deferred, div, point, px,
+    SharedString, StatefulInteractiveElement, Styled, Task, anchored, deferred, div, point,
 };
 use odist_commands::System;
 use std::time::Duration;
@@ -80,7 +81,7 @@ impl MainWindow {
             .border_1()
             .border_color(theme.border)
             .bg(theme.popup)
-            .text_size(SMALL_FONT_SIZE)
+            .text_size(small_font_size())
             .text_color(theme.text);
         let tip = if is_link {
             tip.child(div().truncate().child(text)).child(HOW_TO_OPEN)

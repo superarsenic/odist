@@ -18,11 +18,12 @@ use crate::editor::{
     EditorCommand, EditorView, Formatting, FormattingPlace, Page, Refusal, Shared,
 };
 use crate::files::Project;
-use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, font_size, small_font_size};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     IntoElement, ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window,
-    div, px,
+    div,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::select::{SelectEvent, SelectState};
@@ -564,7 +565,7 @@ impl TextForm {
         let mut rows = vec![
             section(title, cx),
             div()
-                .text_size(SMALL_FONT_SIZE)
+                .text_size(small_font_size())
                 .text_color(theme.muted)
                 .child("Changes every paragraph in this style, in all chapters.")
                 .into_any_element(),
@@ -591,7 +592,7 @@ impl Render for TextForm {
             .flex()
             .flex_col()
             .gap(px(6.0))
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .children(rows)
     }
 }

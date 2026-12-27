@@ -1,9 +1,10 @@
 use crate::editor::TableSize;
-use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, font_size, small_font_size};
 use gpui::{
     App, Context, EventEmitter, FocusHandle, Focusable, InteractiveElement, IntoElement,
     KeyBinding, MouseMoveEvent, ParentElement, Pixels, Point, Render, Role,
-    StatefulInteractiveElement, Styled, Window, actions, div, px,
+    StatefulInteractiveElement, Styled, Window, actions, div,
 };
 use gpui_component::FocusTrapElement;
 
@@ -201,13 +202,13 @@ impl Render for SizePicker {
             .border_color(theme.border)
             .bg(theme.popup)
             .shadow_lg()
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .text_color(theme.text)
             .child(format!("{columns} columns × {rows} rows"))
             .child(grid)
             .child(
                 div()
-                    .text_size(SMALL_FONT_SIZE)
+                    .text_size(small_font_size())
                     .text_color(theme.muted)
                     .child(self.purpose.hint()),
             )

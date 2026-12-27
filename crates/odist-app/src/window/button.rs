@@ -1,7 +1,8 @@
-use crate::theme::{FIELD_HEIGHT, FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, field_height, font_size};
 use gpui::{
     App, Div, ElementId, FocusHandle, InteractiveElement, ParentElement, Role, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px,
+    Stateful, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder,
 };
 use gpui_component::{Icon, IconName, Sizable};
 
@@ -22,7 +23,7 @@ pub fn button(
         .role(Role::Button)
         .aria_label(label.clone())
         .track_focus(&focus.clone().tab_stop(true))
-        .h(FIELD_HEIGHT)
+        .h(field_height())
         .px(px(14.0))
         .flex()
         .flex_none()
@@ -32,7 +33,7 @@ pub fn button(
         .border_1()
         .border_color(theme.border)
         .bg(theme.control)
-        .text_size(FONT_SIZE)
+        .text_size(font_size())
         .text_color(theme.text)
         .hover(|style| style.bg(theme.hover))
         .active(|style| style.bg(theme.pressed))

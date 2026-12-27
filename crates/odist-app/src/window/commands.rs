@@ -5,8 +5,8 @@ use crate::files::SplitCommand;
 use odist_commands::{Contents, SettingsTab};
 use odist_core::edit::Side;
 use odist_workspace::{
-    Direction, ExportScope, InterfaceStyle, Resize, SidePanel, SplitDirection, Switch,
-    WindowBackground,
+    Direction, ExportScope, InterfaceSize, InterfaceStyle, Resize, SidePanel, SplitDirection,
+    Switch, WindowBackground,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -63,6 +63,7 @@ pub enum WindowCommand {
     ChoosePalette(&'static str),
     ChooseAccent(&'static str),
     MixAccent,
+    ChooseSize(InterfaceSize),
     ChooseStyle(InterfaceStyle),
     ChooseBackground(WindowBackground),
     Turn(Switch),
@@ -100,7 +101,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 161] = [
+const COMMANDS: [(&str, WindowCommand); 166] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -269,6 +270,26 @@ const COMMANDS: [(&str, WindowCommand); 161] = [
     ("view.accent.pink", WindowCommand::ChooseAccent("pink")),
     ("view.accent.purple", WindowCommand::ChooseAccent("purple")),
     ("view.accent.own", WindowCommand::MixAccent),
+    (
+        "view.interfaceSize.small",
+        WindowCommand::ChooseSize(InterfaceSize::Small),
+    ),
+    (
+        "view.interfaceSize.normal",
+        WindowCommand::ChooseSize(InterfaceSize::Normal),
+    ),
+    (
+        "view.interfaceSize.large",
+        WindowCommand::ChooseSize(InterfaceSize::Large),
+    ),
+    (
+        "view.interfaceSize.veryLarge",
+        WindowCommand::ChooseSize(InterfaceSize::VeryLarge),
+    ),
+    (
+        "view.interfaceSize.largest",
+        WindowCommand::ChooseSize(InterfaceSize::Largest),
+    ),
     (
         "view.interfaceStyle.standard",
         WindowCommand::ChooseStyle(InterfaceStyle::Standard),

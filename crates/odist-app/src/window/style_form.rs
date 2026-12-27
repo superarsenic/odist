@@ -9,11 +9,12 @@ use super::paragraph_fields::{
 };
 use crate::editor::EditorView;
 use crate::files::Project;
-use crate::theme::FONT_SIZE;
+use crate::theme::font_size;
+use crate::theme::px;
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, Focusable, IntoElement,
     ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window, div,
-    prelude::FluentBuilder, px, relative,
+    prelude::FluentBuilder, relative,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::select::{SelectEvent, SelectState};
@@ -302,7 +303,7 @@ impl Render for StyleForm {
             .flex()
             .flex_wrap()
             .gap_y(px(6.0))
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .when(is_wide, |form| form.child(whole(section("FONT", cx))))
             .child(whole(self.font(cx)))
             .child(half(self.number(Measure::Size, cx)))

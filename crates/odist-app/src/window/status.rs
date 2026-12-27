@@ -5,11 +5,12 @@ use super::word_count::CountText;
 use crate::editor::{CaretPage, Zoom};
 use crate::files::{Chapter, SaveState};
 use crate::keys::Keys;
-use crate::theme::{SAVED, SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{SAVED, Theme, small_font_size};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
-    div, px, rgb, svg,
+    div, rgb, svg,
 };
 use gpui_component::tooltip::Tooltip;
 use odist_commands::Command;
@@ -59,7 +60,7 @@ pub fn status_bar(
         .border_t_1()
         .border_color(theme.border)
         .bg(theme.bar)
-        .text_size(SMALL_FONT_SIZE)
+        .text_size(small_font_size())
         .text_color(theme.muted)
         .child(
             side()

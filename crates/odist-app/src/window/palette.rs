@@ -1,11 +1,12 @@
 use super::dialogs::{error_text, field};
 use super::palette_entries::{Choice, Entry, Offered};
-use crate::theme::{FONT_SIZE, SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, font_size, small_font_size};
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     HighlightStyle, InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role,
     ScrollStrategy, SharedString, StatefulInteractiveElement, Styled, StyledText, Subscription,
-    UniformListScrollHandle, Window, actions, div, prelude::FluentBuilder, px, uniform_list,
+    UniformListScrollHandle, Window, actions, div, prelude::FluentBuilder, uniform_list,
 };
 use gpui_component::FocusTrapElement;
 use gpui_component::input::{Input, InputEvent, InputState, Position};
@@ -150,7 +151,7 @@ impl Palette {
                 .border_1()
                 .border_color(theme.border)
                 .bg(theme.background)
-                .text_size(SMALL_FONT_SIZE)
+                .text_size(small_font_size())
                 .text_color(theme.detail(is_selected))
                 .child(SharedString::from(entry.badge.clone()))
         });
@@ -160,7 +161,7 @@ impl Palette {
             .max_w(px(if is_path { WIDEST_PATH } else { WIDEST_DETAIL }))
             .truncate()
             .when(is_path, Styled::text_ellipsis_middle)
-            .text_size(SMALL_FONT_SIZE)
+            .text_size(small_font_size())
             .text_color(theme.detail(is_selected))
             .child(SharedString::from(entry.detail.clone()));
         div()
@@ -197,7 +198,7 @@ impl Palette {
                 div()
                     .debug_selector(move || format!("state-{state}"))
                     .flex_none()
-                    .text_size(SMALL_FONT_SIZE)
+                    .text_size(small_font_size())
                     .text_color(if is_on {
                         theme.accent
                     } else {
@@ -283,7 +284,7 @@ impl Render for Palette {
             .border_color(theme.border)
             .bg(theme.popup)
             .shadow_lg()
-            .text_size(FONT_SIZE)
+            .text_size(font_size())
             .text_color(theme.text)
             .child(div().flex().child(field(&self.query, input, window, cx)))
             .children(self.error.clone().map(error_text))

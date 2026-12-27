@@ -1,10 +1,11 @@
 use super::sight::Covered;
 use super::view::EditorView;
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::{
     AnyElement, Bounds, Context, FocusHandle, InteractiveElement, IntoElement, KeyDownEvent,
     MouseButton, ParentElement, Pixels, Point, Role, StatefulInteractiveElement, Styled, Window,
-    div, point, px, size,
+    div, point, size,
 };
 use gpui_component::tooltip::Tooltip;
 use odist_interchange::PasteLook;
@@ -71,8 +72,8 @@ fn corner_beside(
     }
     let own = size(px(width()), px(HEIGHT));
     let gap = px(GAP);
-    let left = px(covered.left) + gap;
-    let right = view.size.width - px(covered.right) - own.width - gap;
+    let left = gpui::px(covered.left) + gap;
+    let right = view.size.width - gpui::px(covered.right) - own.width - gap;
     let lowest = view.size.height - own.height - gap;
     let below = caret.bottom() - view.top() + gap;
     let above = (caret.top() - view.top()).min(view.size.height) - own.height - gap;
@@ -123,7 +124,7 @@ impl PasteBar {
             .rounded(theme.radius)
             .bg(theme.surface)
             .text_color(theme.text)
-            .text_size(SMALL_FONT_SIZE)
+            .text_size(small_font_size())
             .border_1()
             .border_color(theme.border)
             .focus(|style| style.border_color(theme.accent))
@@ -201,6 +202,7 @@ impl EditorView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gpui::px;
 
     const VIEW: Bounds<Pixels> = Bounds {
         origin: Point {

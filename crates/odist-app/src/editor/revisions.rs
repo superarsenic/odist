@@ -2,11 +2,12 @@ use super::aids::Aids;
 use super::notice::Notice;
 use super::page::Page;
 use super::view::EditorView;
-use crate::theme::{SMALL_FONT_SIZE, Theme};
+use crate::theme::px;
+use crate::theme::{Theme, small_font_size};
 use gpui::{
     AnyElement, App, Bounds, Context, Focusable, InteractiveElement, IntoElement, MouseButton,
     ParentElement, Pixels, Role, StatefulInteractiveElement, Styled, Window, div, point,
-    prelude::FluentBuilder, px, size,
+    prelude::FluentBuilder, size,
 };
 use gpui_component::tooltip::Tooltip;
 use odist_core::edit::{self, RevisedPart, RevisedPlace, RevisionError, revised_parts};
@@ -233,7 +234,7 @@ impl EditorView {
 
     fn furthest_left(&self, width: Pixels) -> Pixels {
         let area = self.area();
-        area.size.width - px(self.covered().right) - width - px(AROUND)
+        area.size.width - gpui::px(self.covered().right) - width - px(AROUND)
     }
 
     fn add_button(
@@ -363,7 +364,7 @@ fn mark(
         .child(branch)
         .children(dots)
         .children((count > MOST_DOTS).then(|| {
-            let number = div().bg(theme.surface).text_size(SMALL_FONT_SIZE);
+            let number = div().bg(theme.surface).text_size(small_font_size());
             number.child(count.to_string())
         }));
     let trunk = (bottom - top - row_height).max(px(0.0));

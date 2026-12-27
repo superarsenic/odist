@@ -12,10 +12,11 @@ use super::toolbar::{BELOW_A_TOOL, frame, icon};
 use crate::editor::{Covered, Page};
 use crate::keys::CommandHost;
 use crate::theme::Theme;
+use crate::theme::{on_screen, px};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, FontWeight, InteractiveElement,
     IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement, Role, ScrollHandle,
-    StatefulInteractiveElement, Styled, Subscription, Window, actions, div, px,
+    StatefulInteractiveElement, Styled, Subscription, Window, actions, div,
 };
 use gpui_component::scroll::ScrollableElement;
 use odist_commands::{Condition, SettingsTab};
@@ -477,8 +478,8 @@ impl MainWindow {
             Covered::default()
         } else {
             Covered {
-                left: self.panel_width(SidePanel::Chapters, window, cx),
-                right: self.panel_width(SidePanel::Settings, window, cx),
+                left: on_screen(self.panel_width(SidePanel::Chapters, window, cx)),
+                right: on_screen(self.panel_width(SidePanel::Settings, window, cx)),
             }
         };
         for view in self.views_on_screen() {

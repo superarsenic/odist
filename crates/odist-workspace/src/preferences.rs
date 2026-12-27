@@ -35,6 +35,7 @@ const ACCENT: &str = "interface/accent";
 const OWN_ACCENT: &str = "interface/ownAccent";
 const OWN_COLORS: &str = "colors/own";
 const STYLE: &str = "interface/style";
+const SIZE: &str = "interface/size";
 const WINDOW_BACKGROUND: &str = "interface/windowBackground";
 const CHAPTERS_WIDTH: &str = "interface/sidebarWidth";
 const SETTINGS_WIDTH: &str = "interface/settingsWidth";
@@ -305,6 +306,36 @@ impl InterfaceStyle {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum InterfaceSize {
+    Small,
+    #[default]
+    Normal,
+    Large,
+    VeryLarge,
+    Largest,
+}
+
+impl InterfaceSize {
+    const NAMES: [(Self, &'static str); 5] = [
+        (Self::Small, "small"),
+        (Self::Normal, "normal"),
+        (Self::Large, "large"),
+        (Self::VeryLarge, "veryLarge"),
+        (Self::Largest, "largest"),
+    ];
+
+    pub const fn scale(self) -> f32 {
+        match self {
+            Self::Small => 0.9,
+            Self::Normal => 1.0,
+            Self::Large => 1.25,
+            Self::VeryLarge => 1.5,
+            Self::Largest => 2.0,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum WindowBackground {
     #[default]
     Solid,
@@ -377,6 +408,14 @@ impl ComputerSettings {
 
     pub fn set_interface_style(&self, style: InterfaceStyle) {
         self.set_named(STYLE, &InterfaceStyle::NAMES, style);
+    }
+
+    pub fn interface_size(&self) -> InterfaceSize {
+        self.named(SIZE, &InterfaceSize::NAMES)
+    }
+
+    pub fn set_interface_size(&self, size: InterfaceSize) {
+        self.set_named(SIZE, &InterfaceSize::NAMES, size);
     }
 
     pub fn window_background(&self) -> WindowBackground {
