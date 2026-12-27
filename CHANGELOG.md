@@ -2,7 +2,7 @@
 
 What is new for people who use Odist, newest version first.
 
-## Next
+## 0.3.0
 
 **New**
 - Preferences has a page for extensions, also reached with the command "Extensions…". Vim Mode is the first one.
