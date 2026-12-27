@@ -6,7 +6,10 @@ use crate::{
     Document, DocumentParts, Id, Node, NodeKind, Place, Position, Selection, Table, Text,
     Transaction, UndoGrouping, attribute,
 };
+use std::collections::HashSet;
 use std::sync::Arc;
+
+const SAMPLE: &str = "Text";
 
 impl BlockType {
     fn container(&self, parent: Option<Id>) -> Node {
@@ -153,6 +156,23 @@ pub fn remove_extension_block(document: &Document, selection: Selection) -> Tran
         Some(next) => builder.finish(UndoGrouping::Separate, Position::new(next, 0)),
         None => builder.finish_keeping_selection(),
     }
+}
+
+pub fn sample_of_block(kind: &BlockType) -> Option<Document> {
+    let mut nodes = kind.written(None).nodes;
+    let fields: HashSet<Id> = nodes
+        .iter()
+        .filter(|node| node.is_field())
+        .map(|node| node.id)
+        .collect();
+    for node in &mut nodes {
+        let is_text_of_field = node.parent.is_some_and(|parent| fields.contains(&parent));
+        if node.kind == NodeKind::Paragraph && is_text_of_field {
+            let sample = Node::paragraph(Text::plain(SAMPLE));
+            node.content = sample.content;
+        }
+    }
+    Document::from_parts(DocumentParts::in_order(Id::generate(), nodes)).ok()
 }
 
 pub fn restyle_extension_block(

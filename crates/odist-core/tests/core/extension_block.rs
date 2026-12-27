@@ -258,3 +258,11 @@ fn block_styles_are_kept_with_the_other_styles() {
     styles.blocks.remove(&own.id);
     assert_eq!(styles.blocks.iter().count(), 1);
 }
+
+#[test]
+fn the_sample_of_a_block_shows_every_field_with_words_in_its_texts() {
+    let sample = edit::sample_of_block(&monster()).unwrap();
+    let texts = sample.blocks().filter_map(|block| block.text());
+    let texts: Vec<&str> = texts.map(|text| text.as_str()).collect();
+    assert_eq!(texts, ["Text", "STR", "DEX", "", "", "Text"]);
+}

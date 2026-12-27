@@ -10,8 +10,8 @@ use odist_core::style::{
     BlockType, BoxStyleRef, BoxStyles, CharacterStyles, ParagraphLook, StyleSheet, Styles,
 };
 use odist_core::{
-    CharacterStyleRef, Document, DocumentParts, Id, MarkRun, Marks, Node, NodeKind, Position,
-    Selection, StyleRef, Text, attribute,
+    CharacterStyleRef, Document, DocumentParts, Id, MarkRun, Marks, Node, NodeKind, StyleRef, Text,
+    attribute,
 };
 use odist_layout::{FrameRequest, Overlays};
 use odist_render::FramePainter;
@@ -23,6 +23,7 @@ use std::sync::Arc;
 
 const SIDE: f32 = 20.0;
 const LEAST_TOP: f32 = 12.0;
+const LEAST_ZOOM: f32 = 0.5;
 
 pub struct Sample<'a> {
     pub text: &'a str,
@@ -60,6 +61,11 @@ impl StyledWords {
     }
 }
 
+fn zoom_that_shows(content: f32, height: f32) -> f32 {
+    let room = height - 2.0 * LEAST_TOP;
+    (room / content.max(1.0)).clamp(LEAST_ZOOM, 1.0)
+}
+
 pub struct StylePreview {
     fonts: Fonts,
     page: Option<Page>,
@@ -67,6 +73,7 @@ pub struct StylePreview {
     boxed: Option<(BoxStyleRef, BoxStyles)>,
     words: Option<StyledWords>,
     has_pages: bool,
+    shrinks_to_fit: bool,
     painter: Rc<RefCell<FramePainter>>,
 }
 
@@ -79,6 +86,7 @@ impl StylePreview {
             boxed: None,
             words: None,
             has_pages: true,
+            shrinks_to_fit: false,
             painter: Rc::default(),
         }
     }
@@ -177,14 +185,8 @@ impl StylePreview {
         cx: &mut Context<Self>,
     ) {
         self.has_pages = has_pages;
-        let document = block.and_then(|block| {
-            let nodes = vec![Node::paragraph(Text::default())];
-            let parts = DocumentParts::in_order(Id::generate(), nodes);
-            let empty = Document::from_parts(parts).ok()?;
-            let start = Selection::at(Position::new(empty.first_block()?.id, 0));
-            let inserted = edit::insert_extension_block(&empty, start, block);
-            empty.apply(&inserted).ok()
-        });
+        let document = block.and_then(edit::sample_of_block);
+        self.shrinks_to_fit = true;
         self.page = document.map(|document| {
             let mut page = Page::new(document, Typesetter::new(self.fonts.clone()));
             page.layout_mut().work_in_steps_of(None);
@@ -203,14 +205,20 @@ impl StylePreview {
         let page = self.page.as_mut()?;
         let (width, height) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
         page.fit(f32::max(width - 2.0 * SIDE, 1.0), height);
-        let content = page.layout().content_height() as f32;
+        let mut content = page.layout().content_height() as f32;
+        let mut zoom = 1.0;
+        if self.shrinks_to_fit {
+            zoom = zoom_that_shows(content, height);
+            page.fit(f32::max((width - 2.0 * SIDE) / zoom, 1.0), height / zoom);
+            content = page.layout().content_height() as f32;
+        }
         let origin = Point {
-            x: SIDE,
-            y: ((height - content) / 2.0).max(LEAST_TOP),
+            x: SIDE / zoom,
+            y: ((height / zoom - content) / 2.0).max(LEAST_TOP / zoom),
         };
         Some(page.layout().frame(&FrameRequest {
             origin,
-            scale: window.scale_factor(),
+            scale: window.scale_factor() * zoom,
             palette: &palette(&Theme::of(cx), self.has_pages),
             overlays: Overlays {
                 selection: None,
@@ -255,5 +263,17 @@ impl Render for StylePreview {
                 )
                 .size_full(),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::zoom_that_shows;
+
+    #[test]
+    fn a_tall_block_is_shrunk_to_half_its_size_at_most() {
+        assert_eq!(zoom_that_shows(100.0, 324.0), 1.0);
+        assert_eq!(zoom_that_shows(400.0, 324.0), 0.75);
+        assert_eq!(zoom_that_shows(4000.0, 324.0), 0.5);
     }
 }
