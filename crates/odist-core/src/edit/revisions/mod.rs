@@ -13,6 +13,7 @@ pub use changing::{
     show_revision,
 };
 pub use comparison::compared;
+pub use marks::hides_changes;
 pub use place::{RevisedPart, RevisedPlace, has_revisions, revised_part_at, revised_parts};
 pub use record::{REVISIONS, Revision};
 pub(super) use settling::{may_change_revisions, revision_typed_into, settle_revisions};

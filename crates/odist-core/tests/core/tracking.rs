@@ -308,6 +308,8 @@ fn changes_belong_to_the_revision_that_holds_them() {
     let part = edit::revised_parts(&accepted.document).remove(0);
     let first = part.revisions[0].id;
     let caret = accepted.caret(0, 0);
+    assert!(edit::hides_changes(&accepted.document));
+    assert!(!edit::has_changes(&accepted.document));
     let back =
         accepted.after(|document| edit::show_revision(document, caret, part.id, first).unwrap());
     assert_eq!(shown(&back)[0], "?(one) two");

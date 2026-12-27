@@ -10,7 +10,7 @@ use gpui::{
     ScrollHandle, StatefulInteractiveElement, Styled, Window, canvas, div, point,
     prelude::FluentBuilder, transparent_black,
 };
-use odist_core::edit::{Comment, RevisedPart, revised_part_at, revised_parts};
+use odist_core::edit::{Change, ChangeKind, Comment, RevisedPart, revised_part_at, revised_parts};
 use odist_core::{Document, Id, Position, Selection};
 
 const LONGEST_EXCERPT: usize = 120;
@@ -19,9 +19,17 @@ const LINES_OF_TEXT: usize = 3;
 const PADDING_OF_ROW: f32 = 8.0;
 const OPEN: &str = "OPEN";
 const RESOLVED: &str = "RESOLVED";
+const CHANGES: &str = "CHANGES";
 const PARTS: &str = "PARTS";
 
-const FOR_COMMENTS: [Action; 1] = [action("editor.comment.add", "Add comment")];
+const FOR_COMMENTS: [Action; 2] = [
+    action("editor.comment.add", "Add comment"),
+    action("editor.change.track", "Track changes"),
+];
+const FOR_CHANGES: [Action; 2] = [
+    action("editor.change.accept", "Accept"),
+    action("editor.change.reject", "Reject"),
+];
 const FOR_REVISIONS: [Action; 3] = [
     action("editor.revision.create", "New revision"),
     action("editor.revision.show", "Revisions…"),
@@ -78,6 +86,26 @@ fn row_of_comment(document: &Document, comment: &Comment, writer: &Writer) -> Ro
         created_ms: Some(comment.remark.created_ms),
         words: excerpt(document, comment.start, comment.end),
         text: comment.remark.text.clone(),
+    }
+}
+
+fn row_of_change(change: &Change, writer: &Writer) -> Row {
+    let text = change.text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let done = match (change.kind, text.is_empty()) {
+        (ChangeKind::Insertion, false) => "Inserted",
+        (ChangeKind::Insertion, true) => "Inserted a paragraph or an image",
+        (ChangeKind::Deletion, false) => "Deleted",
+        (ChangeKind::Deletion, true) => "Deleted a paragraph or an image",
+        (ChangeKind::Formatting, _) => "Formatted",
+    };
+    Row {
+        id: change.id,
+        group: CHANGES,
+        title: writer.name_for(&change.author_name, change.author),
+        detail: String::new(),
+        created_ms: Some(change.created_ms),
+        words: text,
+        text: done.to_owned(),
     }
 }
 
@@ -156,7 +184,7 @@ impl Overview {
                 revision: page.revision(),
                 selection: page.selection(),
                 current: match self.listed {
-                    Listed::Comments => view.comment_in_use(),
+                    Listed::Comments => view.comment_in_use().or_else(|| page.change_at_caret()),
                     Listed::Revisions => None,
                 },
                 written: match self.listed {
@@ -178,8 +206,11 @@ impl Overview {
                     let mut comments: Vec<&Comment> = comments.iter().collect();
                     comments.sort_by_key(|comment| comment.is_resolved);
                     let comments = comments.into_iter();
+                    let changes = page.tracked_changes();
+                    let changes = changes.iter().map(|change| row_of_change(change, &writer));
                     comments
                         .map(|comment| row_of_comment(document, comment, &writer))
+                        .chain(changes)
                         .collect()
                 }
                 Listed::Revisions => {
@@ -245,9 +276,10 @@ impl Overview {
         let (Some(row), Some(view)) = (self.rows.get(index), self.view.clone()) else {
             return;
         };
-        let (listed, id) = (self.listed, row.id);
+        let (listed, id, is_change) = (self.listed, row.id, row.group == CHANGES);
         self.reached = index;
         view.update(cx, |view, cx| match listed {
+            Listed::Comments if is_change => view.go_to_change(id, window, cx),
             Listed::Comments => view.go_to_words_of_comment(id, window, cx),
             Listed::Revisions => view.go_to_revised_part(id, window, cx),
         });
@@ -327,6 +359,7 @@ impl Overview {
         let parts = parts.into_iter().filter(|part| !part.is_empty());
         let label = parts.cloned().collect::<Vec<_>>().join(", ");
         let kind = match self.listed {
+            Listed::Comments if row.group == CHANGES => "change",
             Listed::Comments => "comment",
             Listed::Revisions => "part",
         };
@@ -386,6 +419,15 @@ impl Overview {
                     });
                 }
             }));
+        let answers = (row.group == CHANGES && is_current).then(|| {
+            let buttons = FOR_CHANGES.map(|asked| action_button(asked, true, None, cx));
+            let buttons = in_two_columns(buttons.into_iter().flatten().collect());
+            div()
+                .px(px(PADDING_OF_ROW))
+                .pb(px(PADDING_OF_ROW))
+                .child(buttons)
+        });
+        let theme = Theme::of(cx);
         let thread = thread.map(|thread| {
             let below_words = div().px(px(PADDING_OF_ROW)).pb(px(PADDING_OF_ROW));
             below_words.child(thread)
@@ -410,6 +452,7 @@ impl Overview {
             })
             .children(self.bringing_into_sight(index, cx))
             .child(shown)
+            .children(answers)
             .children(thread);
         Some(framed.into_any_element())
     }
@@ -419,8 +462,9 @@ impl Overview {
         let mut actions = Vec::new();
         match self.listed {
             Listed::Comments => {
-                let [add] = FOR_COMMENTS;
+                let [add, track] = FOR_COMMENTS;
                 actions.extend(action_button(add, true, Some(&self.first_action), cx));
+                actions.extend(action_button(track, true, None, cx));
             }
             Listed::Revisions => {
                 let [create, show, save] = FOR_REVISIONS;
@@ -436,7 +480,7 @@ impl Overview {
 impl Render for Overview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (name, nothing) = match self.listed {
-            Listed::Comments => ("Comments", "No comments"),
+            Listed::Comments => ("Comments", "No comments or changes"),
             Listed::Revisions => ("Revisions", "No revisions"),
         };
         let mut rows = Vec::new();

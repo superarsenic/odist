@@ -166,7 +166,7 @@ impl RevisionsDialog {
 
     fn put_in_preview(&self, document: Document, assets: Assets, cx: &mut Context<Self>) {
         let styles = self.view.read(cx).page().shared_styles();
-        let contents = ChapterContents { document, assets };
+        let contents = ChapterContents::new(document, assets);
         self.preview.update(cx, |preview, cx| {
             preview.show_without_pages(contents, &styles, cx);
         });

@@ -26,6 +26,7 @@ use odist_workspace::{
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+const CHANGES_ACCEPTED: &str = "Tracked changes are exported as accepted.";
 const WIDTH: f32 = 920.0;
 const HEIGHT: f32 = 700.0;
 const AROUND: f32 = 32.0;
@@ -252,7 +253,9 @@ impl ExportDialog {
             .then(|| image_folder_for(chapter.title()));
         let sheet = StyleSheet::new(self.project.read(cx).styles().clone());
         let writing = cx.background_spawn(async move {
-            let ChapterContents { document, assets } = contents;
+            let ChapterContents {
+                document, assets, ..
+            } = contents;
             text_of(format, &document, &sheet, &assets, images.as_deref()).map(preview_of)
         });
         self.writing_text = Some(cx.spawn(async move |dialog, cx| {
@@ -901,6 +904,8 @@ impl ExportDialog {
         let title = shown.map_or_else(|| "Preview".to_owned(), |shown| shown.title().to_owned());
         let selector = format!("export-title-{title}");
         let has_pages = self.plan.format == Format::Pdf && self.unreadable.is_none();
+        let contents = self.contents.as_ref();
+        let has_changes = contents.is_some_and(|(_, contents)| contents.had_changes);
         let count =
             self.pages
                 .read(cx)
@@ -941,6 +946,12 @@ impl ExportDialog {
                     })),
             )
             .child(self.preview(window, cx))
+            .children(has_changes.then(|| {
+                div()
+                    .debug_selector(|| "export-changes".into())
+                    .text_color(Theme::of(cx).muted)
+                    .child(CHANGES_ACCEPTED)
+            }))
             .children(self.options(cx))
             .children(self.problem.clone().map(error_text))
             .child(self.bottom(cx))

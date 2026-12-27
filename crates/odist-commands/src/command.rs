@@ -122,6 +122,8 @@ pub enum Condition {
     HasReview,
     HasComments,
     OnComment,
+    HasChanges,
+    OnChange,
     HasExtensionBlocks,
     InExtensionBlock,
 }

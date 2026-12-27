@@ -171,6 +171,7 @@ fn an_exported_chapter_with_a_picture_comes_back_from_markdown() {
     let place = Place::new();
     let made = imported_picture(&png(42, 24)).unwrap();
     let contents = ChapterContents {
+        had_changes: false,
         document: document(vec![made.picture.to_block()]),
         assets: [(made.asset.id(), made.asset.clone())].into(),
     };

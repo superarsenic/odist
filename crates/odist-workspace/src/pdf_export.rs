@@ -222,7 +222,9 @@ where
     }
 
     fn take_chapter(&mut self, path: ProjectPath) -> Result<(), PdfExportError> {
-        let ChapterContents { document, assets } = self.contents_of(&path)?;
+        let ChapterContents {
+            document, assets, ..
+        } = self.contents_of(&path)?;
         self.take_details_of(&document);
         let has_no_pictures = assets_used_by(&document).is_empty();
         let assets = match (has_no_pictures, self.has_several_chapters) {

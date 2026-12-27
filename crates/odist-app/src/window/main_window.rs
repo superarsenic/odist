@@ -37,8 +37,9 @@ use super::{SMALLEST_HEIGHT, SMALLEST_WIDTH};
 use crate::commands::Run;
 use crate::editor::Cursor;
 use crate::editor::{
-    Aids, BoxCommand, EditorCommand, EditorView, LabelWanted, LinkCommand, LinkEvent, MenuWanted,
-    NamedPart, RevisionsWanted, Shared, TableCommand, TypedOver, Writer, Zoom, ZoomStep,
+    Aids, BoxCommand, ChangeCommand, EditorCommand, EditorView, LabelWanted, LinkCommand,
+    LinkEvent, MenuWanted, NamedPart, RevisionsWanted, Shared, TableCommand, TypedOver, Writer,
+    Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
@@ -1626,6 +1627,12 @@ impl MainWindow {
             None => EditorCommand::called(command.id)
                 .zip(self.view(cx))
                 .is_some_and(|(command, view)| match command {
+                    EditorCommand::Change(ChangeCommand::Track) => {
+                        view.read(cx).page().tracks_changes()
+                    }
+                    EditorCommand::Change(ChangeCommand::Show) => {
+                        view.read(cx).page().shows_accepted()
+                    }
                     EditorCommand::Box(command) => view.read(cx).page().is_on_in_box(command),
                     EditorCommand::Image(command) => view.read(cx).page().is_on_on_image(command),
                     EditorCommand::List(command) => view.read(cx).page().is_on_in_list(command),
@@ -1755,6 +1762,10 @@ impl CommandHost for MainWindow {
                 .view(cx)
                 .is_some_and(|view| view.update(cx, |view, cx| view.close_paste_looks(window, cx)));
         closes_looks
+            || (is_escape
+                && self
+                    .view(cx)
+                    .is_some_and(|view| view.update(cx, |view, cx| view.leave_accepted_view(cx))))
             || (is_escape && self.leave_footnote_in_vim(window, cx))
             || self.feed_vim(press, window, cx)
     }

@@ -1,7 +1,10 @@
 use crate::command::Command;
 
 pub const EXPLANATIONS: [(&str, &str); 49] = [
-    ("app.extensions.review", "Comments beside the page."),
+    (
+        "app.extensions.review",
+        "Comments beside the page, and tracked changes.",
+    ),
     (
         "app.extensions.revisions",
         "Other wordings for parts of the text.",

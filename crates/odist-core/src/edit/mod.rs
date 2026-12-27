@@ -78,8 +78,8 @@ pub use replacing::replace_document;
 pub use revisions::{
     REVISIONS, RevisedPart, RevisedPlace, Revision, RevisionError, Version, Versions, compared,
     create_revision, create_revision_for_comment, delete_revision, delete_version, has_revisions,
-    rename_revision, rename_version, revised_part_at, revised_parts, revision_content,
-    save_version, show_revision, show_version, update_version,
+    hides_changes, rename_revision, rename_version, revised_part_at, revised_parts,
+    revision_content, save_version, show_revision, show_version, update_version,
 };
 pub use sections::{Outline, OutlineChange, Section, heading_title, move_section};
 pub use settling::settled;

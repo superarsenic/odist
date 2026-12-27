@@ -1,4 +1,5 @@
 use super::boxes::BoxCommand;
+use super::changes::SeenChanges;
 use super::commands::{EditorCommand, Step};
 use super::comments::Pinned;
 use super::formatting::Shared;
@@ -12,8 +13,8 @@ use odist_core::edit::{self, ChapterDetails, Comment, DetailsError, Outline, Sid
 use odist_core::style::BlockType;
 use odist_core::{
     CharOffset, ColorChoice, Document, EventRef, History, Id, LogEntry, Look, Marks, NamedColor,
-    Node, NotePlace, PageSetup, Position, ResolvedStyles, Selection, StyleRef, StyleSheet,
-    TableExtent, Transaction, UndoGrouping,
+    Node, NotePlace, PageSetup, Position, ResolvedStyles, Reviewer, Selection, StyleRef,
+    StyleSheet, TableExtent, Transaction, UndoGrouping,
 };
 use odist_interchange::{Paste, PasteContent, PasteLook};
 use odist_layout::{Changes, Composition, DocumentLayout, Movement, Paper, Sheet};
@@ -47,6 +48,8 @@ pub struct Page {
     pub(super) stepping: Stepping,
     preview: Option<Preview>,
     pub(super) commented: RefCell<Option<(u64, Rc<[Comment]>)>>,
+    pub(super) changed: RefCell<SeenChanges>,
+    pub(super) is_accepted_shown: bool,
     pub(super) pinned: Option<Pinned>,
     pub(super) copied: Option<Selection>,
 }
@@ -144,6 +147,8 @@ impl Page {
             stepping: Stepping::default(),
             preview: None,
             commented: RefCell::default(),
+            changed: RefCell::default(),
+            is_accepted_shown: false,
             pinned: None,
             copied: None,
             wished_x: None,
@@ -153,6 +158,10 @@ impl Page {
 
     pub fn document(&self) -> &Document {
         self.manuscript.document()
+    }
+
+    pub fn set_reviewer(&mut self, reviewer: Option<Arc<Reviewer>>) {
+        self.manuscript.set_reviewer(reviewer);
     }
 
     pub fn head(&self) -> Option<EventRef> {
@@ -308,6 +317,12 @@ impl Page {
             Condition::HasSelection => !self.selection.is_empty(),
             Condition::HasComments => !self.comments().is_empty(),
             Condition::OnComment => self.comment_at_caret().is_some(),
+            Condition::HasChanges => edit::has_changes(self.document()),
+            Condition::OnChange => {
+                self.change_at_caret().is_some()
+                    || (!self.selection.is_empty()
+                        && !edit::changes_in(self.document(), self.selection).is_empty())
+            }
             Condition::HasCharacterStyle => self.character_style() != Shared::None,
             Condition::InExtensionBlock => {
                 edit::extension_block_around(self.document(), self.selection).is_some()
@@ -448,7 +463,7 @@ impl Page {
             EditorCommand::Box(command) => self.run_in_box(command),
             EditorCommand::Image(command) => self.run_on_image(command),
             EditorCommand::Link(command) => self.run_on_link(command),
-            EditorCommand::Comment(_) => Ok(()),
+            EditorCommand::Comment(_) | EditorCommand::Change(_) => Ok(()),
             EditorCommand::Footnote(command) => self.run_on_footnote(command),
             EditorCommand::List(command) => self.run_in_list(command),
             EditorCommand::Table(command) => self.run_in_table(command),
@@ -751,6 +766,7 @@ impl Page {
     }
 
     pub(super) fn end_preview(&mut self) {
+        self.is_accepted_shown = false;
         if let Some(Preview { document, edit }) = self.preview.take() {
             self.layout.update(document, &Changes::of(&edit));
         }

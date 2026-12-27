@@ -68,7 +68,7 @@ impl ChapterReader {
             !self.computer.folders.is_shared(path) && files_beside(path).is_empty();
         if is_all_in_the_file {
             let (document, assets) = read_with_pictures(path)?;
-            return Ok(ChapterContents { document, assets });
+            return Ok(ChapterContents::accepted(document, assets));
         }
         let store = self.computer.open(path)?.store;
         let document = store.document().clone();
@@ -79,7 +79,7 @@ impl ChapterReader {
             }
         }
         store.close()?;
-        Ok(ChapterContents { document, assets })
+        Ok(ChapterContents::accepted(document, assets))
     }
 }
 
@@ -127,7 +127,7 @@ impl Project {
                         assets.insert(id, picture);
                     }
                 }
-                let contents = ChapterContents { document, assets };
+                let contents = ChapterContents::accepted(document, assets);
                 reader.known.insert(chapter, contents);
             }
             reader

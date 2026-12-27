@@ -86,6 +86,7 @@ fn reading_with(
         let document = book.get(chapter).cloned();
         document
             .map(|document| ChapterContents {
+                had_changes: false,
                 document,
                 assets: assets.clone(),
             })
@@ -596,7 +597,7 @@ fn only_the_last_page_and_the_open_chapter_hold_pictures() {
             bytes,
         };
         let assets = Assets::from([(original.id(), asset)]);
-        Ok(ChapterContents { document, assets })
+        Ok(ChapterContents::new(document, assets))
     };
     let mut export = PdfExport::new(plan_of(&book), look(PageSetup::default()), read);
     let mut pdf = odist_pdf::Document::new(&Details::default());

@@ -1,4 +1,4 @@
-use odist_core::{ApplyError, Document, EventRef, History, LogEntry, Transaction};
+use odist_core::{ApplyError, Document, EventRef, History, LogEntry, Reviewer, Transaction};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -53,6 +53,11 @@ impl Manuscript {
 
     pub fn document(&self) -> &Document {
         &self.document
+    }
+
+    pub fn set_reviewer(&mut self, reviewer: Option<Arc<Reviewer>>) {
+        self.document = self.document.clone().written_by(reviewer.clone());
+        self.shared.borrow_mut().history.set_reviewer(reviewer);
     }
 
     pub fn revision(&self) -> u64 {

@@ -1,11 +1,12 @@
 use crate::ProjectPath;
-use odist_core::{Document, Text};
+use odist_core::{Document, Text, edit};
 use odist_interchange::{Assets, Picture, assets_used_by};
 
 #[derive(Clone, Debug)]
 pub struct ChapterContents {
     pub document: Document,
     pub assets: Assets,
+    pub had_changes: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,6 +17,22 @@ pub struct MissingPicture {
 }
 
 impl ChapterContents {
+    pub fn new(document: Document, assets: Assets) -> Self {
+        Self {
+            document,
+            assets,
+            had_changes: false,
+        }
+    }
+
+    pub fn accepted(document: Document, assets: Assets) -> Self {
+        Self {
+            had_changes: edit::has_changes(&document),
+            document: edit::accepted(&document),
+            assets,
+        }
+    }
+
     pub(crate) fn without_missing_pictures(mut self, chapter: &ProjectPath) -> CheckedContents {
         let used = assets_used_by(&self.document);
         let missing = used

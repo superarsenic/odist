@@ -2,7 +2,7 @@ use super::aids::Aids;
 use super::border_pull::{BorderPull, cursor_over};
 use super::boxes::BoxCommand;
 use super::commands::EditorCommand;
-use super::comments::{CommentCommand, Remarks};
+use super::comments::{CommentCommand, Remarks, Writer};
 use super::cursor::Cursor;
 use super::footnotes::FootnoteCommand;
 use super::image_files::can_drop;
@@ -38,7 +38,7 @@ use gpui::{
 use odist_commands::{Command, Focus};
 use odist_core::style::BlockType;
 use odist_core::{
-    CharOffset, Id, LogEntry, PageSetup, Position, ResolvedStyles, Selection, Transaction,
+    CharOffset, Id, LogEntry, PageSetup, Position, ResolvedStyles, Reviewer, Selection, Transaction,
 };
 use odist_layout::{
     Caret, FrameRequest, LineNumbers, MatchesIn, Overlays, Palette, PictureHandle, PictureState,
@@ -110,7 +110,9 @@ pub struct EditorView {
     pub(super) hiding_copied: Option<Task<()>>,
     reader: Reader,
     reading: Rc<RefCell<Option<(Reading, OnScreen)>>>,
+    pub(super) reviewer: Option<Arc<Reviewer>>,
     _focus_changes: [Subscription; 2],
+    _writer_changes: [Subscription; 2],
 }
 
 impl EditorView {
@@ -128,7 +130,11 @@ impl EditorView {
                 cx.notify();
             }),
         ];
-        Self {
+        let writer_changes = [
+            cx.observe_global::<Writer>(|view, cx| view.follow_writer(cx)),
+            cx.observe_global::<Aids>(|view, cx| view.follow_writer(cx)),
+        ];
+        let mut view = Self {
             page,
             painter: Rc::default(),
             pictures: Pictures::default(),
@@ -161,8 +167,12 @@ impl EditorView {
             hiding_copied: None,
             reader: Reader::new(Places::OF_THIS_SYSTEM),
             reading: Rc::default(),
+            reviewer: None,
             _focus_changes: focus_changes,
-        }
+            _writer_changes: writer_changes,
+        };
+        view.follow_writer(cx);
+        view
     }
 
     pub fn beside(
@@ -325,6 +335,7 @@ impl EditorView {
 
     pub fn step<R>(&mut self, cx: &mut Context<Self>, step: impl FnOnce(&mut Page) -> R) -> R {
         cx.notify();
+        self.page.leave_accepted_view();
         step(&mut self.page)
     }
 
@@ -387,6 +398,7 @@ impl EditorView {
         change: impl FnOnce(&mut Page) -> Result<(), Refusal>,
     ) {
         self.follow_other_views(cx);
+        self.page.leave_accepted_view();
         self.drop_border(cx);
         self.drop_image(cx);
         self.point_at(None, cx);
@@ -679,7 +691,9 @@ impl EditorView {
         layout.continue_in_background(&pool, &(Arc::new(|| ()) as _));
         let is_focused = self.focus.is_focused(window);
         let cursor = Cursor::of(cx);
-        let caret = (is_focused && self.is_caret_shown).then(|| Caret {
+        let is_accepted_shown = self.page.shows_accepted();
+        let has_caret = is_focused && self.is_caret_shown && !is_accepted_shown;
+        let caret = has_caret.then(|| Caret {
             position: self.page.selection().caret,
             shape: self.input_mode.caret(cursor.shape),
             thickness: cursor.thickness,
@@ -689,6 +703,7 @@ impl EditorView {
             cx.emit(PictureWanted(asset));
         }
         let theme = Theme::of(cx);
+        let shown_matches = self.matches.as_ref().filter(|_| !is_accepted_shown);
         let matches_in = |node| self.matches_in(node);
         let has_pages = self.page.paper().is_some();
         let palette = Palette {
@@ -700,12 +715,13 @@ impl EditorView {
             scale: window.scale_factor() * self.sight.zoom().scale(),
             palette: &palette,
             overlays: Overlays {
-                selection: Some(self.page.selection()),
+                selection: (!is_accepted_shown).then(|| self.page.selection()),
                 whole_cells: self.input_mode.selects_whole_cells(),
                 caret,
-                matches: self.matches.as_ref().map(|_| &matches_in as MatchesIn<'_>),
+                matches: shown_matches.map(|_| &matches_in as MatchesIn<'_>),
                 table_guides: aids.shows_table_guides,
-                in_full_color: aids.dims_others.then(|| self.page.selection()),
+                in_full_color: (aids.dims_others && !is_accepted_shown)
+                    .then(|| self.page.selection()),
             },
         };
         let mut frame =
@@ -721,8 +737,12 @@ impl EditorView {
             };
             layout.draw_line_numbers(&mut frame, &request, &numbers);
         }
+        if is_accepted_shown {
+            return frame;
+        }
         self.mark_revisions(&mut frame, cx);
         self.mark_comments(&mut frame, cx);
+        self.mark_changes(&mut frame, cx);
         self.mark_copied(&mut frame, cx);
         frame
     }
@@ -815,6 +835,7 @@ impl EditorView {
         match command {
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) if is_composing => {}
             EditorCommand::Comment(command) => self.run_on_comment(command, window, cx),
+            EditorCommand::Change(command) => self.run_on_change(command, window, cx),
             EditorCommand::Copy => {
                 self.copy(cx);
             }
@@ -858,10 +879,19 @@ impl EditorView {
 }
 
 impl EditorView {
+    pub fn leave_accepted_view(&mut self, cx: &mut Context<Self>) -> bool {
+        let was_shown = self.page.leave_accepted_view();
+        if was_shown {
+            cx.notify();
+        }
+        was_shown
+    }
+
     fn press_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let is_escape = event.keystroke.key == "escape" && !event.keystroke.modifiers.modified();
         if is_escape
-            && (self.close_paste_looks(window, cx)
+            && (self.leave_accepted_view(cx)
+                || self.close_paste_looks(window, cx)
                 || self.close_floating_comment(cx)
                 || self.return_from_footnote(window, cx))
         {
@@ -933,7 +963,7 @@ impl CommandHost for EditorView {
                 EditorCommand::Comment(CommentCommand::Revise) => {
                     aids.offers_review && aids.shows_revisions
                 }
-                EditorCommand::Comment(_) => aids.offers_review,
+                EditorCommand::Comment(_) | EditorCommand::Change(_) => aids.offers_review,
                 _ => true,
             }
         };

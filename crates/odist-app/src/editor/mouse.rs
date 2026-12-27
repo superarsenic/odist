@@ -72,7 +72,8 @@ impl EditorView {
             cx.notify();
             return;
         }
-        if self.grab_image(event, window, cx)
+        if self.leave_accepted_view(cx)
+            || self.grab_image(event, window, cx)
             || self.grab_border(event, window, cx)
             || self.tick_task(event, window, cx)
             || self.press_note_number(event, window, cx)
@@ -106,6 +107,9 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) {
         window.focus(&self.focus, cx);
+        if self.leave_accepted_view(cx) {
+            return;
+        }
         self.control_is_not_alone();
         self.point_at(None, cx);
         self.accept_composition(window, cx);
@@ -205,6 +209,9 @@ impl EditorView {
         }
         if self.border_pull.is_some() {
             self.pull_border(event, cx);
+            return;
+        }
+        if self.page.shows_accepted() {
             return;
         }
         let Some(drag) = &mut self.drag else {

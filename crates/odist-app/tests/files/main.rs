@@ -5,6 +5,7 @@ mod accessibility;
 mod appearance;
 mod boxes;
 mod carried_pictures;
+mod changes;
 mod character_styles;
 mod column_jumps;
 mod comments;

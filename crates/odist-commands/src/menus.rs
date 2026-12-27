@@ -1,6 +1,6 @@
 use crate::command::Condition::{
-    HasExtensionBlocks, HasReview, HasRevisions, HasVim, InExtensionBlock, InTable, OnComment,
-    OnImage, OnLink,
+    HasExtensionBlocks, HasReview, HasRevisions, HasVim, InExtensionBlock, InTable, OnChange,
+    OnComment, OnImage, OnLink,
 };
 use crate::menu::MenuItem::{Part, Separator};
 use crate::menu::Shown::{Unless, When};
@@ -137,6 +137,7 @@ pub const MENUS: &[Menu] = &[
             entry("editor.section.moveDown"),
             Separator,
             Part(When(HasReview), COMMENTS),
+            Part(When(HasReview), CHANGES),
             Part(When(HasRevisions), REVISIONS),
         ],
     ),
@@ -612,6 +613,27 @@ const NEW_OBJECTS: &[MenuItem] = &[
     entry("editor.table.fromText"),
 ];
 
+const CHANGES: &[MenuItem] = &[submenu(
+    "Changes",
+    &[
+        switch("editor.change.track"),
+        switch("editor.change.show"),
+        Separator,
+        entry("editor.change.next"),
+        entry("editor.change.previous"),
+        Separator,
+        entry("editor.change.accept"),
+        entry("editor.change.reject"),
+        entry("editor.change.acceptAll"),
+        entry("editor.change.rejectAll"),
+    ],
+)];
+
+const CHANGE_AT_CARET: &[MenuItem] = &[Part(
+    When(OnChange),
+    &[entry("editor.change.accept"), entry("editor.change.reject")],
+)];
+
 const COMMENTS: &[MenuItem] = &[submenu(
     "Comments",
     &[
@@ -679,6 +701,7 @@ pub const TEXT_MENU: Menu = menu(
         ),
         Separator,
         Part(When(HasReview), COMMENT_AT_CARET),
+        Part(When(HasReview), CHANGE_AT_CARET),
         Part(When(HasRevisions), REVISIONS),
         Separator,
         Part(When(OnImage), IMAGE),
@@ -734,7 +757,17 @@ const BOX_TAB: Menu = menu(
     "",
     &[entry("editor.callout.styles"), Separator, FOLLOW_THE_CURSOR],
 );
-const COMMENTS_TAB: Menu = menu("", SHOWN_COMMENTS);
+const COMMENTS_TAB: Menu = menu(
+    "",
+    &[
+        switch("view.comments.toggle"),
+        switch("view.resolvedComments.toggle").while_on(&["view.comments.toggle"]),
+        Separator,
+        switch("editor.change.show"),
+        entry("editor.change.acceptAll"),
+        entry("editor.change.rejectAll"),
+    ],
+);
 const REVISIONS_TAB: Menu = menu("", REVISIONS_IN_TAB);
 const PLAIN_TAB: Menu = menu("", &[FOLLOW_THE_CURSOR]);
 

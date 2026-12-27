@@ -56,7 +56,11 @@ impl Writer {
     }
 
     pub fn name_on(&self, remark: &Remark) -> String {
-        match (remark.author_name.as_str(), remark.author == self.id) {
+        self.name_for(&remark.author_name, remark.author)
+    }
+
+    pub fn name_for(&self, name: &str, author: Id) -> String {
+        match (name, author == self.id) {
             ("", true) => "You".to_owned(),
             ("", false) => "Unknown author".to_owned(),
             (name, _) => name.to_owned(),

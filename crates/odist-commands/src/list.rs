@@ -49,6 +49,14 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.revision.list", "Revision list", HasRevisions, [], "ev";
         "editor.version.save", "Save version…", HasRevisions, [], "eV";
         "editor.version.switch", "Switch version…", HasRevisions, [], "es";
+        "editor.change.track", "Track changes", HasChapter, ["Mod+Alt+Shift+E"], "mt";
+        "editor.change.show", "Show changes as accepted", HasChanges, [], "mh";
+        "editor.change.accept", "Accept change", OnChange, [], "my";
+        "editor.change.reject", "Reject change", OnChange, [], "mu";
+        "editor.change.acceptAll", "Accept all changes", HasChanges, [], "mY";
+        "editor.change.rejectAll", "Reject all changes", HasChanges, [], "mU";
+        "editor.change.next", "Next change", HasChanges, [], "mN";
+        "editor.change.previous", "Previous change", HasChanges, [], "mP";
         "editor.comment.list", "Comment list", HasReview, [], "ml";
         "editor.selectAll", "Select all", HasChapter, ["Mod+A"], "ea";
         "editor.copy", "Copy", HasSelection, ["Mod+C", "Mod+Ins", "Copy"], "ec";

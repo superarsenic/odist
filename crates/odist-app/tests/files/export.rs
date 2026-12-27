@@ -109,6 +109,32 @@ fn open_and_closed_chapters_are_written_as_they_are_now(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
+fn open_and_closed_chapters_are_written_with_all_changes_accepted(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "first");
+    folder.write("Two", "second");
+    let mut shelf = Shelf::in_main_window(&folder, cx);
+    shelf.open_book(&folder);
+    shelf.command("app.extensions.review");
+    for name in ["Two", "One"] {
+        shelf.open(name);
+        shelf.command("editor.change.track");
+        shelf.strike("ctrl-a");
+        shelf.cx.simulate_input("new");
+        assert!(shelf.written().len() > "new".len(), "nothing was tracked");
+    }
+    shelf.close();
+    shelf.open("Two");
+    let mut plan = shelf.plan_all(Format::Text);
+    let target = plan.target(&folder.0, &[]).unwrap();
+    assert_eq!(shelf.write_out(target), Ok(()));
+    let written = folder.0.join(plan.folder_name());
+    assert_eq!(read(&written.join("One.txt")), "new\n");
+    assert_eq!(read(&written.join("Two.txt")), "new\n");
+    shelf.finish_and_wait();
+}
+
+#[gpui::test]
 fn a_chapter_that_has_gone_stops_the_export_and_is_named(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     folder.write("One", "text");
@@ -428,6 +454,7 @@ fn the_number_of_pages_appears_in_a_preview_that_was_drawn_empty(cx: &mut TestAp
         .update(|_, cx| pages.update(cx, |pages, cx| pages.clear(cx)));
     assert!(!shelf.has("export-1 page"));
     let contents = ChapterContents {
+        had_changes: false,
         document: Document::empty(Id::generate()),
         assets: Assets::new(),
     };

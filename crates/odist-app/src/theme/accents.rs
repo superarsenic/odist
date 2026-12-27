@@ -1,4 +1,5 @@
 use super::contrast::readable;
+use gpui::{Hsla, rgb};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Accent {
@@ -15,6 +16,22 @@ const fn accent(id: &'static str, label: &'static str, on_light: u32, on_dark: u
         on_light,
         on_dark,
     }
+}
+
+const OF_AUTHORS: [usize; 8] = [5, 0, 2, 6, 4, 1, 7, 3];
+
+pub fn author_color(index: usize, paper: Hsla) -> Hsla {
+    let accent = OF_AUTHORS
+        .get(index % OF_AUTHORS.len())
+        .and_then(|index| ACCENTS.get(*index));
+    let shade = accent.map_or(0, |accent| {
+        if paper.l > 0.5 {
+            accent.on_light
+        } else {
+            accent.on_dark
+        }
+    });
+    rgb(shade).into()
 }
 
 pub const ACCENT_OF_SCHEME: &str = "scheme";

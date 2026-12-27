@@ -5,6 +5,9 @@ What is new for people who use Odist, newest version first.
 ## Next
 
 **New**
+- Tracked changes, in the extension Review. "Track changes" (Ctrl+Alt+Shift+E) is turned on for each chapter and stays with it. Inserted text is then underlined and deleted text is struck through, in the colour of its author, with a line in the margin. New formatting of characters gets the line in the margin only. Paragraph styles, tables and new pictures change at once.
+- Changes are accepted and rejected one by one, in the selected text or all together, in the menus under Edit and in the Comments tab, which lists them. "Show changes as accepted" shows the finished text until you press Escape, click or write.
+- Exports contain the text with all changes accepted, and the export window says so.
 - The size of the interface is Small, Normal, Large, Very large or Largest, which is twice the normal size. Menus, toolbar, panels, windows and comments grow together, and pages keep their own zoom. A window that is too small for the chosen size shows a smaller one until it has room. It is at the top of Preferences under Appearance, and under View.
 - The interface can be compact: rows, fields, bars and the gaps between them are lower, and the text keeps its size. It is in Preferences under Appearance, and under View.
 - The interface can use any installed font: Preferences under Appearance, or "Interface font…" under View.
@@ -21,6 +24,7 @@ What is new for people who use Odist, newest version first.
 - All of these are also commands of their own in the command palette.
 
 **Changed**
+- Review is also offered for a chapter with tracked changes, not only for one with comments.
 - Preferences show the colour scheme with a small picture. A click opens the pictures of all schemes.
 - Odist always draws its own title bar where the desktop allows it. The preference "System title bar" is gone.
 - Bars, pages and the space around them are easier to tell apart in the dark themes.

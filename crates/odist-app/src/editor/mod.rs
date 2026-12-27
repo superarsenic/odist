@@ -1,6 +1,7 @@
 mod aids;
 mod border_pull;
 mod boxes;
+mod changes;
 mod commands;
 mod comment_cards;
 mod comments;
@@ -40,6 +41,7 @@ mod view;
 
 pub use aids::Aids;
 pub use boxes::BoxCommand;
+pub use changes::ChangeCommand;
 pub use commands::{EditorCommand, Step};
 pub use comment_cards::{bind_keys, time_of};
 pub use comments::{Wanted, Writer};

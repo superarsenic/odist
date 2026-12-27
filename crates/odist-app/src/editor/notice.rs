@@ -5,6 +5,7 @@ use std::borrow::Cow;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Notice {
     Comment(CommentError),
+    HiddenChanges,
     ImagesRefused(Vec<String>),
     NothingChosen(String),
     NotChanged,
@@ -30,6 +31,7 @@ impl Notice {
             }
             Self::Comment(error) => return Cow::Owned(error.to_string()),
             Self::Revision(error) => return Cow::Owned(error.to_string()),
+            Self::HiddenChanges => "Hidden revisions still have changes.",
             Self::NotChanged => "The text could not be changed.",
             Self::NotCut => "The text could not be copied, so it was not cut.",
             Self::NotPasted => "The copied content could not be read. Nothing was pasted.",

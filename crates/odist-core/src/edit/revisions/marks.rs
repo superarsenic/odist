@@ -1,5 +1,5 @@
 use super::place::RevisedPlace;
-use super::record::REVISIONS;
+use super::record::{REVISIONS, Record};
 use crate::edit::annotating::{remove_lost_records, with_replies};
 use crate::edit::builder::Builder;
 use crate::edit::tracking::is_change;
@@ -29,6 +29,18 @@ pub(super) fn kept_marks(document: &Document, place: &RevisedPlace) -> Option<Va
 
 pub(super) fn kept_changes(document: &Document, place: &RevisedPlace) -> Option<Value> {
     marks_of(document, place, &is_change)
+}
+
+pub fn hides_changes(document: &Document) -> bool {
+    let records = document.annotations().filter_map(|known| Record::of(known));
+    let mut hidden = records
+        .flat_map(|record| record.revisions)
+        .filter_map(|revision| revision.marks);
+    hidden.any(|marks| {
+        let records = marks.get(RECORDS).and_then(Value::as_array);
+        let mut records = records.into_iter().flatten();
+        records.any(|record| annotation_from(record.clone()).is_ok_and(|record| is_change(&record)))
+    })
 }
 
 fn marks_of(

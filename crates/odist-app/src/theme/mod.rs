@@ -14,7 +14,7 @@ pub use size::{
 };
 
 use crate::platform::backdrops;
-pub use accents::{ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT};
+pub use accents::{ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT, author_color};
 use contrast::easily_readable;
 use odist_workspace::{ComputerSettings, InterfaceStyle, LightOrDark, Switch, WindowBackground};
 pub use palettes::PALETTES;
@@ -449,6 +449,22 @@ mod tests {
                         assert!(reached >= 4.5, "{label} on {id} {is_dark} {reached}");
                     }
                     assert!(contrast(theme.accent_text, theme.accent) >= 4.5, "{label}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_colours_of_authors_stand_out_on_every_page() {
+        for palette in &PALETTES {
+            for is_dark in [true, false] {
+                let theme = Theme::accented(palette, None, is_dark, false);
+                for has_pages in [true, false] {
+                    let paper = theme.page_colors(has_pages).paper;
+                    for author in 0..ACCENTS.len() {
+                        let shown = contrast(author_color(author, paper), paper);
+                        assert!(shown >= 3.0, "{} {is_dark} {author}: {shown}", palette.id);
+                    }
                 }
             }
         }

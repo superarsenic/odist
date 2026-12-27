@@ -25,6 +25,7 @@ fn contents(with_asset: bool) -> ChapterContents {
     let nodes = vec![Node::paragraph(Text::plain("The end.")), picture.to_block()];
     let assets = with_asset.then(|| (asset().id(), asset()));
     ChapterContents {
+        had_changes: false,
         document: Document::from_parts(DocumentParts::in_order(Id::generate(), nodes)).unwrap(),
         assets: assets.into_iter().collect::<Assets>(),
     }
