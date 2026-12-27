@@ -103,6 +103,9 @@ fn the_comments_tab_lists_changes_and_resolves_them(cx: &mut TestAppContext) {
     shelf.command("editor.comment.list");
     assert_eq!(shelf.tab(), "Comments");
     let tracks = |shelf: &mut Shelf| shelf.view(|view, _, _| view.page().tracks_changes());
+    let button = shelf.area("action-editor.comment.add").unwrap();
+    let switch = shelf.area("switch-Track changes").unwrap();
+    assert!((button.center().y - switch.center().y).abs() <= px(1.0));
     shelf.point_and_click("switch-Track changes");
     assert!(!tracks(&mut shelf));
     shelf.point_and_click("switch-Track changes");

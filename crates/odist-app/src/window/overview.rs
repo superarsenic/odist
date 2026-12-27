@@ -4,7 +4,7 @@ use super::panel_actions::{
 };
 use super::versions::VersionList;
 use crate::editor::{EditorView, Wanted, Writer, time_of};
-use crate::theme::{Theme, font_size, small_font_size};
+use crate::theme::{Theme, field_height, font_size, small_font_size};
 use crate::theme::{px, space};
 use gpui::{
     AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, FontWeight,
@@ -471,12 +471,9 @@ impl Overview {
                 actions.extend(action_button(add, true, Some(&self.first_action), cx));
                 let view = self.view.as_ref();
                 let is_on = view.is_some_and(|view| view.read(cx).page().tracks_changes());
-                actions.push(command_switch(
-                    "Track changes",
-                    is_on,
-                    "editor.change.track",
-                    cx,
-                ));
+                let track = command_switch("Track changes", is_on, "editor.change.track", cx);
+                let beside_button = div().h(field_height()).flex().items_center();
+                actions.push(beside_button.child(track).into_any_element());
             }
             Listed::Revisions => {
                 let [create, show, save] = FOR_REVISIONS;
