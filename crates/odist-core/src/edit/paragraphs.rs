@@ -17,7 +17,7 @@ pub fn split_paragraph(
     selection: Selection,
     is_followed_by_body: &dyn Fn(StyleRef) -> bool,
 ) -> Transaction {
-    let mut builder = Builder::new(document, selection);
+    let mut builder = Builder::tracking(document, selection);
     if !document.holds_selection(selection) {
         return builder.finish_keeping_selection();
     }

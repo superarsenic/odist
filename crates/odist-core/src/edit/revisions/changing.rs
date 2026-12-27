@@ -1,5 +1,5 @@
 use super::asked::leave_comments_on_words;
-use super::marks::{kept_marks, restore_marks};
+use super::marks::{kept_changes, kept_marks, restore_marks};
 use super::place::{RevisedPart, RevisedPlace, place_of_selection, revised_parts};
 use super::record::{
     REVISIONS, Record, Revision, content_from, content_value, empty_content, numbered, with_record,
@@ -7,7 +7,7 @@ use super::record::{
 use crate::edit::annotating::unmark;
 use crate::edit::builder::{Builder, empty_paragraph};
 use crate::edit::copying::Copying;
-use crate::edit::fragment::{copy_blocks, copy_fragment, paste_into, paste_notes};
+use crate::edit::fragment::{copy_blocks, copy_with_deleted, paste_into, paste_notes};
 use crate::{
     Annotation, AnnotationMark, AnnotationRole, AnnotationSet, Document, Id, Marks, Operation,
     Position, Selection, Transaction, UndoGrouping,
@@ -67,6 +67,7 @@ pub fn create_revision(
     }
     let original = Revision {
         hidden: Some(content_value(&content_at(document, &place))),
+        marks: kept_changes(document, &place),
         ..added(numbered(1))
     };
     let shown = added(numbered(2));
@@ -249,7 +250,7 @@ fn content_at(document: &Document, place: &RevisedPlace) -> Document {
     match place {
         RevisedPlace::Blocks(blocks) => copy_blocks(document, blocks),
         RevisedPlace::Text { start, end } if start == end => empty_content(),
-        RevisedPlace::Text { start, end } => copy_fragment(
+        RevisedPlace::Text { start, end } => copy_with_deleted(
             document,
             Selection {
                 anchor: *start,

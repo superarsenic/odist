@@ -3,13 +3,20 @@ use super::copying::{Copying, without_annotations};
 use super::removal::is_block_group;
 use super::table_cells::paste_cells;
 use crate::{
-    AnnotationSet, CellArea, CharOffset, Content, Document, DocumentParts, Id, Node, NodeKind,
-    Place, Position, Selection, Span, Table, TableExtent, Text, Transaction, UndoGrouping,
-    attribute,
+    AnnotationRole, AnnotationSet, CellArea, CharOffset, Content, Document, DocumentParts, Id,
+    Node, NodeKind, Place, Position, Selection, Span, Table, TableExtent, Text, Transaction,
+    UndoGrouping, attribute,
 };
 use std::collections::HashSet;
 
 pub fn copy_fragment(document: &Document, selection: Selection) -> Document {
+    CopiedNodes::of(document, |copied| {
+        copied.leaves_out_deleted = true;
+        copied.add_selected(within_one_part(document, selection));
+    })
+}
+
+pub(super) fn copy_with_deleted(document: &Document, selection: Selection) -> Document {
     CopiedNodes::of(document, |copied| {
         copied.add_selected(within_one_part(document, selection));
     })
@@ -21,7 +28,10 @@ pub fn copy_table_part(document: &Document, selection: Selection, extent: TableE
     };
     let extended = document.extend_in_table(selection, extent);
     let area = document.selected_area(&table, extended);
-    CopiedNodes::of(document, |copied| copied.add_region(&table, area))
+    CopiedNodes::of(document, |copied| {
+        copied.leaves_out_deleted = true;
+        copied.add_region(&table, area);
+    })
 }
 
 pub(super) fn copy_blocks(document: &Document, blocks: &[Id]) -> Document {
@@ -48,6 +58,7 @@ pub(super) fn within_one_part(document: &Document, selection: Selection) -> Sele
 struct CopiedNodes<'a> {
     document: &'a Document,
     nodes: Vec<Node>,
+    leaves_out_deleted: bool,
 }
 
 impl<'a> CopiedNodes<'a> {
@@ -55,11 +66,25 @@ impl<'a> CopiedNodes<'a> {
         let mut copied = Self {
             document,
             nodes: Vec::new(),
+            leaves_out_deleted: false,
         };
         add_content(&mut copied);
+        copied.clean_texts();
         copied.add_notes();
         let parts = DocumentParts::in_order(Id::generate(), copied.nodes);
         Document::from_parts(parts).unwrap_or_else(|_| Document::with_one_paragraph(Id::generate()))
+    }
+
+    fn clean_texts(&mut self) {
+        for node in &mut self.nodes {
+            if let Content::Text(text) = &node.content {
+                node.content = Content::Text(if self.leaves_out_deleted {
+                    without_annotations(&without_deleted(text))
+                } else {
+                    without_annotations(text)
+                });
+            }
+        }
     }
 
     fn add_selected(&mut self, selection: Selection) {
@@ -177,7 +202,7 @@ impl<'a> CopiedNodes<'a> {
             if !is_whole {
                 let covered = text.slice(span.from, span.to).unwrap_or_default();
                 slice.kind = NodeKind::Paragraph;
-                slice.content = Content::Text(without_annotations(&covered));
+                slice.content = Content::Text(covered);
                 slice.attributes = known_attributes(node);
             }
             if span.from > CharOffset(0) {
@@ -212,6 +237,22 @@ impl<'a> CopiedNodes<'a> {
             self.add_tree(note, Some(id));
         }
     }
+}
+
+fn without_deleted(text: &Text) -> Text {
+    let mut start = 0;
+    let mut kept = Text::default();
+    for run in text.runs() {
+        let end = start + run.length;
+        let mut marks = run.marks.annotations.iter();
+        if !marks.any(|mark| mark.role == AnnotationRole::Deletion)
+            && let Some(part) = text.slice(CharOffset(start), CharOffset(end))
+        {
+            kept = kept.joined(&part);
+        }
+        start = end;
+    }
+    kept
 }
 
 struct WholeBlocks(HashSet<Id>);
@@ -255,7 +296,7 @@ fn shared_holder(document: &Document, spans: &[Span], whole: &WholeBlocks) -> Op
 
 fn without_children(node: &Node, parent: Option<Id>) -> Node {
     let content = match &node.content {
-        Content::Text(text) => Content::Text(without_annotations(text)),
+        Content::Text(text) => Content::Text(text.clone()),
         Content::Children(_) => Content::Children([].into()),
         Content::Leaf => Content::Leaf,
     };
@@ -303,11 +344,11 @@ fn paste_blocks_of(
     fragment: &Document,
     roots: &[Id],
 ) -> Transaction {
-    let mut builder = Builder::new(document, selection);
+    let mut builder = Builder::tracking(document, selection);
     if roots.is_empty() || !document.holds_selection(selection) {
         return builder.finish_keeping_selection();
     }
-    let caret = builder.delete_selected();
+    let caret = builder.replace_selected();
     let caret = builder.beside_a_leaf(caret);
     let mut copying = Copying::from(fragment);
     let end = paste_into(&mut builder, &mut copying, caret, fragment, roots);
@@ -332,7 +373,7 @@ pub(super) fn paste_into(
     let text = only.text().map(|text| copying.copied_text(text));
     let text = text.unwrap_or_default();
     let end = Position::new(caret.node, caret.offset.0 + text.len().0);
-    builder.insert_text(caret, text);
+    builder.write_text(caret, text);
     end
 }
 
@@ -351,20 +392,22 @@ fn paste_blocks(
         .and_then(|text| text.slice(caret.offset, text.len()))
         .unwrap_or_default();
     builder.cut(target.id, caret.offset, CharOffset(target.text_length()));
+    let keeps_its_look = builder.writer.is_some() && target.text_length() > 0;
     let mut rest = roots;
     let first = roots.first().and_then(|id| fragment.node(*id));
     let first_text = first
         .filter(|node| node.kind == NodeKind::Paragraph)
         .and_then(|node| Some((node, node.text()?)));
     if let Some((node, text)) = first_text {
-        builder.insert_text(caret, copying.copied_text(text));
-        if caret.offset == CharOffset(0) {
+        builder.write_text(caret, copying.copied_text(text));
+        if caret.offset == CharOffset(0) && !keeps_its_look {
             builder.adopt_look(target.id, node);
         }
         rest = roots.get(1..).unwrap_or_default();
     }
     let last = copying.copy_fitting(builder.document(), rest, target.parent, Some(target.id));
-    builder.push_all(std::mem::take(&mut copying.operations));
+    let written = std::mem::take(&mut copying.operations);
+    builder.push_written(written, target.parent, caret);
     let last = last.and_then(|id| builder.node(id));
     let Some(last) = last.filter(|node| node.id != target.id) else {
         return caret;
@@ -383,7 +426,7 @@ fn paste_blocks(
     } else {
         Position::new(paragraph_after(builder, &last, &target, tail), 0)
     };
-    if first_text.is_none() && caret.offset == CharOffset(0) {
+    if first_text.is_none() && caret.offset == CharOffset(0) && !keeps_its_look {
         remove_emptied(builder, &target, first);
     }
     end
@@ -401,12 +444,13 @@ fn paragraph_after(builder: &mut Builder, last: &Node, target: &Node, tail: Text
         annotations: if tail.is_empty() {
             AnnotationSet::default()
         } else {
-            target.annotations.clone()
+            target.annotations.ranges()
         },
         ..Node::paragraph(tail).inside(target.parent)
     };
     let id = after.id;
     builder.insert_nodes(Some(last.id), vec![after]);
+    builder.mark_break_as_new(id, Position::new(last.id, 0));
     id
 }
 

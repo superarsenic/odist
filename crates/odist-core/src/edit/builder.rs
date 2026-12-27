@@ -1,4 +1,5 @@
 use super::removal::{Removal, removing_with_children, would_be_unfilled};
+use super::tracking::Writer;
 use crate::structure::Depth;
 use crate::table::places_fit;
 use crate::text::merged;
@@ -17,6 +18,7 @@ pub(super) struct Builder {
     selection: Selection,
     has_failed: bool,
     cells_brought: usize,
+    pub(super) writer: Option<Writer>,
 }
 
 impl Builder {
@@ -27,6 +29,7 @@ impl Builder {
             selection,
             has_failed: false,
             cells_brought: 0,
+            writer: None,
         }
     }
 
@@ -37,6 +40,7 @@ impl Builder {
             selection: Selection::at(Position::new(Id::NIL, 0)),
             has_failed: false,
             cells_brought: 0,
+            writer: None,
         }
     }
 
@@ -251,6 +255,17 @@ impl Builder {
         }
     }
 
+    pub(super) fn set_detail(&mut self, name: &str, value: Option<Value>) {
+        let before = self.document.details().get(name).cloned();
+        if before != value {
+            self.push(Operation::SetDetail {
+                name: name.into(),
+                from: before,
+                to: value,
+            });
+        }
+    }
+
     pub(super) fn remove_tree(&mut self, id: Id) {
         if let (Some(node), Some(place)) = (self.node(id), self.document.place_of(id)) {
             self.push_all(removing_with_children(&self.document, &node, place.after));
@@ -296,30 +311,69 @@ impl Builder {
         for cell in &cells {
             let held = self.document.blocks_within(cell.id);
             let blocks: Vec<Id> = held.map(|node| node.id).collect();
-            self.remove_whole(&blocks);
+            if self.writer.is_some() {
+                self.erase_cell(&blocks);
+            } else {
+                self.remove_whole(&blocks);
+            }
         }
         self.document
             .first_block_within(front)
             .map_or(self.selection.caret, |node| Position::new(node.id, 0))
     }
 
+    pub(super) fn replace_selected(&mut self) -> Position {
+        let (start, end) = self.document.ordered(self.selection);
+        let length = |builder: &Self| {
+            builder
+                .node(start.node)
+                .map_or(0, |node| node.text_length())
+        };
+        let before = length(self);
+        let caret = self.delete_selected();
+        if self.writer.is_none() || start.node != end.node || caret != start {
+            return caret;
+        }
+        let removed = before - length(self);
+        Position::new(end.node, end.offset.0 - removed)
+    }
+
+    fn erase_cell(&mut self, blocks: &[Id]) {
+        for id in blocks {
+            let Some(node) = self.node(*id) else {
+                continue;
+            };
+            if node.text().is_some() {
+                self.erase(node.id, CharOffset(0), CharOffset(node.text_length()));
+            } else {
+                self.erase_block(node.id);
+            }
+        }
+    }
+
     pub(super) fn delete_range(&mut self, start: Position, end: Position) -> Position {
         if start.node == end.node {
-            self.cut(start.node, start.offset, end.offset);
+            self.erase(start.node, start.offset, end.offset);
             return start;
         }
         let (Some(first), Some(last)) = (self.node(start.node), self.node(end.node)) else {
             return start;
         };
-        self.cut(first.id, start.offset, CharOffset(first.text_length()));
+        let length = CharOffset(first.text_length());
+        self.erase(first.id, start.offset, length);
         let between: Vec<Id> = self
             .document
             .blocks_after(first.id)
             .map(|node| node.id)
             .take_while(|id| *id != last.id)
             .collect();
-        self.remove_whole(&between);
-        if may_join(&first, &last) {
+        self.erase_blocks(&between);
+        if self.writer.is_some() {
+            self.erase(last.id, CharOffset(0), end.offset);
+            if may_join(&first, &last) {
+                self.erase_break_before(last.id);
+            }
+        } else if may_join(&first, &last) {
             self.append_and_remove(&last, end.offset, start);
         } else {
             self.cut(last.id, CharOffset(0), end.offset);
@@ -339,7 +393,7 @@ impl Builder {
         self.remove_node(node.id);
         if !tail.is_empty() {
             self.insert_text(to, tail);
-            self.add_annotations(to.node, &node.annotations);
+            self.add_annotations(to.node, &node.annotations.ranges());
         }
     }
 
@@ -360,10 +414,11 @@ impl Builder {
             following.attributes = attributes_of_the_next_paragraph(&node);
         }
         if splits_text {
-            following.annotations = node.annotations.clone();
+            following.annotations = node.annotations.ranges();
         }
         let caret = Position::new(following.id, 0);
         self.insert_nodes(Some(node.id), vec![following]);
+        self.mark_break_as_new(caret.node, at);
         caret
     }
 
@@ -384,7 +439,7 @@ impl Builder {
         for name in layout_attributes().filter(|name| *name != attribute::BREAK) {
             self.set_attribute(id, name, source.attributes.get(name).cloned());
         }
-        self.add_annotations(id, &source.annotations);
+        self.add_annotations(id, &source.annotations.ranges());
         let own_break = source.attributes.get(attribute::BREAK).cloned();
         if stands_in_the_flow && own_break.is_some() {
             self.set_attribute(id, attribute::BREAK, own_break);

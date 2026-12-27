@@ -21,13 +21,13 @@ pub fn insert_marked_text(
     text: &str,
     marks: &Marks,
 ) -> Transaction {
-    let mut builder = Builder::new(document, selection);
+    let mut builder = Builder::tracking(document, selection);
     if !document.holds_selection(selection) {
         return builder.finish_keeping_selection();
     }
     let written = without_objects(text);
     let marks = marks.without_object();
-    let mut caret = builder.delete_selected();
+    let mut caret = builder.replace_selected();
     if !written.is_empty() {
         caret = builder.beside_a_leaf(caret);
     }
@@ -54,7 +54,7 @@ pub fn insert_marked_text(
 
 fn write_line(builder: &mut Builder, caret: Position, line: Text) -> Position {
     let end = Position::new(caret.node, caret.offset.0 + line.len().0);
-    builder.insert_text(caret, line);
+    builder.write_text(caret, line);
     end
 }
 
@@ -70,7 +70,8 @@ fn insert_between(builder: &mut Builder, previous: Id, next: Id, lines: &[Text])
             ..Node::clone(&model)
         })
         .collect();
-    builder.insert_nodes(Some(previous), nodes);
+    let beside = Position::new(next, 0);
+    builder.write_nodes(Some(previous), beside, nodes);
 }
 
 pub(super) fn without_objects(text: &str) -> String {

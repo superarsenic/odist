@@ -28,7 +28,7 @@ mod text;
 mod transaction;
 mod walk;
 
-pub use annotation::{Annotation, AnnotationMark, AnnotationRole, AnnotationSet};
+pub use annotation::{Annotation, AnnotationMark, AnnotationRole, AnnotationSet, Reviewer};
 pub use attributes::Attributes;
 pub use document::{Document, DocumentParts};
 pub use footnote::FOOTNOTE_OBJECT;

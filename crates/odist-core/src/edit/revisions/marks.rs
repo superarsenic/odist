@@ -2,8 +2,9 @@ use super::place::RevisedPlace;
 use super::record::REVISIONS;
 use crate::edit::annotating::{remove_lost_records, with_replies};
 use crate::edit::builder::Builder;
+use crate::edit::tracking::is_change;
 use crate::encoding::{annotation_from, annotation_value, annotations_from, annotations_value};
-use crate::{AnnotationSet, CharOffset, Document, Id, Marks, Operation, Selection};
+use crate::{Annotation, AnnotationSet, CharOffset, Document, Id, Marks, Operation, Selection};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -23,9 +24,21 @@ struct Stretch {
 }
 
 pub(super) fn kept_marks(document: &Document, place: &RevisedPlace) -> Option<Value> {
+    marks_of(document, place, &|record| &*record.kind != REVISIONS)
+}
+
+pub(super) fn kept_changes(document: &Document, place: &RevisedPlace) -> Option<Value> {
+    marks_of(document, place, &is_change)
+}
+
+fn marks_of(
+    document: &Document,
+    place: &RevisedPlace,
+    is_wanted: &dyn Fn(&Annotation) -> bool,
+) -> Option<Value> {
     let is_kept = |id: Id| {
         let record = document.annotation(id);
-        record.is_some_and(|record| &*record.kind != REVISIONS)
+        record.is_some_and(|record| is_wanted(record))
     };
     let kept = |marks: &AnnotationSet| -> AnnotationSet {
         let marks = marks.iter().copied();
@@ -61,7 +74,10 @@ pub(super) fn kept_marks(document: &Document, place: &RevisedPlace) -> Option<Va
         return None;
     }
     for id in marked_outside(document, &stretches) {
-        inside.remove(&id);
+        let record = document.annotation(id);
+        if !record.is_some_and(|record| is_change(record)) {
+            inside.remove(&id);
+        }
     }
     let records = with_replies(document, inside);
     let records: Vec<Value> = records

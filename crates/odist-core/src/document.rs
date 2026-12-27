@@ -1,7 +1,7 @@
 use crate::id_map::{SharedIdMap, SharedIdSet};
 use crate::order::BlockOrder;
 use crate::table::KnownTables;
-use crate::{Annotation, Attributes, Content, Id, Node, StructureError, Text};
+use crate::{Annotation, Attributes, Content, Id, Node, Reviewer, StructureError, Text};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
@@ -15,6 +15,7 @@ pub struct Document {
     pub(crate) details: Attributes,
     pub(crate) order: Arc<OnceLock<BlockOrder>>,
     pub(crate) tables: Arc<KnownTables>,
+    pub(crate) reviewer: Option<Arc<Reviewer>>,
 }
 
 fn has_link_to(text: &Text, document: &str) -> bool {
@@ -65,6 +66,7 @@ impl Document {
             details: Attributes::default(),
             order: Arc::default(),
             tables: Arc::default(),
+            reviewer: None,
         }
     }
 
@@ -152,6 +154,11 @@ impl Document {
 
     pub fn with_id(&self, id: Id) -> Self {
         Self { id, ..self.clone() }
+    }
+
+    #[must_use]
+    pub fn written_by(self, reviewer: Option<Arc<Reviewer>>) -> Self {
+        Self { reviewer, ..self }
     }
 
     pub fn id(&self) -> Id {

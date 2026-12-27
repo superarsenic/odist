@@ -20,7 +20,7 @@ pub fn remove_blocks(
     first: Id,
     last: Id,
 ) -> Transaction {
-    let mut builder = Builder::new(document, selection);
+    let mut builder = Builder::tracking(document, selection);
     let blocks: Vec<Id> = document
         .blocks_between(first, last)
         .map(|node| node.id)
@@ -28,6 +28,9 @@ pub fn remove_blocks(
     let (Some(node), true) = (document.node(first), blocks.last() == Some(&last)) else {
         return builder.finish_keeping_selection();
     };
+    if builder.writer.is_some() {
+        return erase_whole_blocks(document, builder, &blocks);
+    }
     let previous = document.previous_block(first).map(|node| node.id);
     let removes_everything = previous.is_none() && document.next_block(last).is_none();
     if removes_everything && node.parent.is_none() {
@@ -41,6 +44,19 @@ pub fn remove_blocks(
     }
     let stays_in_the_body = document.footnote_holding(first).is_none();
     match block_after_removal(builder.document(), previous, stays_in_the_body) {
+        Some(id) => builder.finish(UndoGrouping::Separate, Position::new(id, 0)),
+        None => builder.finish_keeping_selection(),
+    }
+}
+
+fn erase_whole_blocks(document: &Document, mut builder: Builder, blocks: &[Id]) -> Transaction {
+    let next = blocks.last().and_then(|last| document.next_block(*last));
+    let next = next.map(|node| node.id);
+    builder.erase_blocks(blocks);
+    let known = |id: &Id| builder.node(*id).is_some();
+    let landing = next.filter(known);
+    let landing = landing.or_else(|| blocks.iter().rev().copied().find(known));
+    match landing {
         Some(id) => builder.finish(UndoGrouping::Separate, Position::new(id, 0)),
         None => builder.finish_keeping_selection(),
     }
@@ -72,7 +88,7 @@ pub fn insert_blocks(
     after: Option<Id>,
     mut blocks: Vec<Node>,
 ) -> Transaction {
-    let mut builder = Builder::new(document, selection);
+    let mut builder = Builder::tracking(document, selection);
     let Some(place) = place_for_blocks(document, selection, after) else {
         return builder.finish_keeping_selection();
     };
@@ -85,7 +101,7 @@ pub fn insert_blocks(
             block.attributes = block.attributes.with(attribute::BREAK, None);
         }
     }
-    builder.insert_nodes(place.after, blocks);
+    builder.write_nodes(place.after, selection.caret, blocks);
     builder.finish(UndoGrouping::Separate, caret)
 }
 
@@ -137,8 +153,9 @@ pub fn replace_text(
     selection: Selection,
     replacements_in_order: &[TextReplacement],
 ) -> Transaction {
-    let mut builder = Builder::new(document, selection);
+    let mut builder = Builder::tracking(document, selection);
     for replacement in replacements_in_order.iter().rev() {
+        builder.begin_other_changes();
         replace_one(&mut builder, document, replacement);
     }
     let changes = builder.finish_keeping_selection();
@@ -171,7 +188,8 @@ fn replace_one(builder: &mut Builder, document: &Document, replacement: &TextRep
     if only_inserts {
         marks = with_content_around(&marks, text, from, to);
     }
-    builder.cut(node, from, to);
+    let kept = builder.erase(node, from, to);
+    let offset = CharOffset(from.0 + kept);
     let inserted = Text::marked(&without_objects(&replacement.text), marks);
-    builder.insert_text(Position { node, offset: from }, inserted);
+    builder.write_text(Position { node, offset }, inserted);
 }

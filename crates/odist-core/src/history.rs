@@ -1,6 +1,6 @@
 use crate::{
-    ApplyError, Document, EventRef, Id, Operation, Origin, Position, Selection, Text, Transaction,
-    UndoGrouping, edit,
+    Annotation, ApplyError, Document, EventRef, Id, Operation, Origin, Position, Reviewer,
+    Selection, Text, Transaction, UndoGrouping, edit,
 };
 use std::sync::Arc;
 
@@ -171,6 +171,10 @@ impl History {
         &self.document
     }
 
+    pub fn set_reviewer(&mut self, reviewer: Option<Arc<Reviewer>>) {
+        self.document = self.document.clone().written_by(reviewer);
+    }
+
     pub fn agent(&self) -> Id {
         self.agent
     }
@@ -207,7 +211,7 @@ impl History {
         if transaction.is_empty() {
             return Ok(None);
         }
-        let transaction = edit::settled(&self.document, transaction);
+        let transaction = edit::settled(&self.document, dated(transaction));
         let step = if self.continues_group(&transaction) {
             UndoStep::Continues
         } else {
@@ -312,6 +316,21 @@ impl History {
             .and_then(|text| text.as_str().chars().next());
         previous.is_some_and(is_space) && next.is_some_and(|next| !is_space(next))
     }
+}
+
+fn dated(mut transaction: Transaction) -> Transaction {
+    for operation in &mut transaction.operations {
+        if let Operation::InsertAnnotation(record) = operation
+            && &*record.kind == edit::CHANGE
+            && record.created_ms == 0
+        {
+            *record = Arc::new(Annotation {
+                created_ms: transaction.timestamp_ms,
+                ..Annotation::clone(record)
+            });
+        }
+    }
+    transaction
 }
 
 fn inserted_text(operation: &Operation) -> Option<&Text> {

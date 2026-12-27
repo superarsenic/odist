@@ -36,10 +36,10 @@ pub fn change_formatting(
     selection: Selection,
     change: &dyn Fn(&Node, &Marks) -> Marks,
 ) -> Transaction {
-    let mut builder = Builder::new(document, selection);
+    let mut builder = Builder::tracking(document, selection);
     for span in document.selected_spans(selection) {
         if let Some(node) = document.node(span.node) {
-            builder.change_marks(span.node, span.from, span.to, |marks| {
+            builder.format(span.node, span.from, span.to, |marks| {
                 change(node, &marks.look_only()).with_content_of(marks)
             });
         }

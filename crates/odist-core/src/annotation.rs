@@ -4,6 +4,12 @@ use std::collections::HashSet;
 use std::ops::Deref;
 use std::sync::Arc;
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reviewer {
+    pub id: Id,
+    pub name: String,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum AnnotationRole {
     Range,
@@ -45,6 +51,14 @@ impl AnnotationSet {
 
     pub fn holds(&self, annotation: Id) -> bool {
         self.iter().any(|mark| mark.annotation == annotation)
+    }
+
+    #[must_use]
+    pub(crate) fn ranges(&self) -> Self {
+        let marks = self.iter().copied();
+        marks
+            .filter(|mark| mark.role == AnnotationRole::Range)
+            .collect()
     }
 
     #[must_use]
