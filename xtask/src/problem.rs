@@ -25,6 +25,8 @@ pub enum Problem {
         .0.join("\n  ")
     )]
     ForeignLibraries(Vec<String>),
+    #[error("the folder holds none of the programs of a release")]
+    EmptyRelease,
 }
 
 pub fn at(path: &Path) -> impl FnOnce(io::Error) -> Problem {
