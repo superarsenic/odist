@@ -205,10 +205,16 @@ fn the_look_of_the_window_is_kept_and_starts_plain() {
     window.set_interface_style(InterfaceStyle::Blocky);
     window.set_window_background(WindowBackground::Tinted);
     window.set_accent("teal");
+    assert_eq!(window.own_accent(), None);
+    window.set_own_accent(0x0000_ab9f);
+    assert!(window.own_colors().is_empty());
+    window.set_own_colors(&[0x0012_ab34, 0]);
     window.close().unwrap();
     let window = computer.window();
     assert_eq!(window.interface_style(), InterfaceStyle::Blocky);
     assert_eq!(window.window_background(), WindowBackground::Tinted);
     assert_eq!(window.accent().as_deref(), Some("teal"));
+    assert_eq!(window.own_accent(), Some(0x0000_ab9f));
+    assert_eq!(window.own_colors(), [0x0012_ab34, 0]);
     window.close().unwrap();
 }

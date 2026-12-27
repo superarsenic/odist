@@ -1,7 +1,9 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{TestAppContext, px, size};
+use odist_app::editor::Shared;
 use odist_app::theme::{ACCENTS, Theme};
+use odist_core::ColorChoice;
 use odist_workspace::{Switch, WindowBackground};
 
 const OPEN: &str = "ctrl-alt-,";
@@ -66,7 +68,7 @@ fn a_row_of_choices_is_walked_by_keyboard(cx: &mut TestAppContext) {
     assert_ne!(blue.accent, before.accent);
     shelf.strike("right left left left");
     assert_eq!(theme(&mut shelf), before);
-    let steps = vec!["right"; ACCENTS.len() + 1].join(" ");
+    let steps = vec!["right"; ACCENTS.len()].join(" ");
     shelf.strike(&steps);
     let last = theme(&mut shelf);
     shelf.point_and_click("preference-Purple");
@@ -122,5 +124,99 @@ fn the_toolbar_can_be_hidden_and_its_lists_still_open(cx: &mut TestAppContext) {
     assert!(!shelf.has("chooser") && shelf.is_text_focused());
     run(&mut shelf, "Toolbar");
     assert!(shelf.has(TOOLBAR));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn an_own_accent_is_mixed_in_a_window_of_its_own_and_kept(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    let before = theme(&mut shelf);
+    run(&mut shelf, "Accent: Your own");
+    assert!(shelf.has("preferences-dialog") && shelf.has("color-mixer"));
+    shelf.point_and_click("mixer-hue");
+    shelf.strike("shift-right");
+    assert_eq!(theme(&mut shelf), before);
+    shelf.strike("escape");
+    assert!(shelf.has("preferences-dialog") && !shelf.has("colors"));
+    assert_eq!(theme(&mut shelf), before);
+    shelf.point_and_click("preference-Your own colour");
+    shelf.point_and_click("mixer-hue");
+    shelf.point_and_click("Use");
+    let mixed = theme(&mut shelf);
+    assert_ne!(mixed.accent, before.accent);
+    shelf.point_and_click("preference-Blue");
+    assert_ne!(theme(&mut shelf), mixed);
+    shelf.point_and_click("preference-Your own colour");
+    shelf.point_and_click("Use");
+    assert_eq!(theme(&mut shelf), mixed);
+    shelf.strike("escape");
+    finish(&mut shelf);
+    let mut again = Shelf::in_main_window(&folder, cx);
+    again.open_book(&folder);
+    assert_eq!(theme(&mut again), mixed);
+    finish(&mut again);
+}
+
+fn saved_colours(shelf: &mut Shelf) -> Vec<u32> {
+    let project = shelf.project.clone();
+    shelf
+        .cx
+        .read(|cx| project.read(cx).settings().unwrap().own_colors())
+}
+
+#[gpui::test]
+fn a_mixed_colour_is_saved_for_every_place_and_removed_again(cx: &mut TestAppContext) {
+    const SAVED: &str = "swatch-#12ab34";
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    shelf.resize(1900.0);
+    shelf.select(0, 2);
+    shelf.point_and_click("tool-text-colors");
+    assert!(!shelf.has("color-mixer"));
+    shelf.strike("tab");
+    shelf.cx.simulate_input("#12ab34");
+    shelf.point_and_click("Picker");
+    assert!(shelf.has("color-mixer") && !shelf.has(SAVED));
+    shelf.point_and_click("Save");
+    shelf.point_and_click("Save");
+    assert!(shelf.has("colors") && shelf.has(SAVED));
+    assert_eq!(saved_colours(&mut shelf), [0x0012_ab34]);
+    shelf.point_and_click(SAVED);
+    let color = ColorChoice::from_text("#12ab34").unwrap();
+    assert_eq!(shelf.formatting().color, Shared::Every(color));
+    shelf.strike("ctrl-s");
+    finish(&mut shelf);
+
+    let mut again = Shelf::in_main_window(&folder, cx);
+    again.open_book(&folder);
+    again.resize(1900.0);
+    again.select(0, 2);
+    again.point_and_click("tool-highlights");
+    assert!(again.has(SAVED));
+    again.strike("left delete");
+    assert!(again.has("colors") && !again.has(SAVED));
+    assert!(saved_colours(&mut again).is_empty());
+    again.strike("escape");
+    finish(&mut again);
+}
+
+#[gpui::test]
+fn the_picker_is_walked_with_tab_and_used_by_keyboard(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    shelf.resize(1900.0);
+    shelf.select(0, 2);
+    shelf.point_and_click("tool-text-colors");
+    shelf.strike("tab tab enter");
+    shelf.release("enter");
+    assert!(shelf.has("color-mixer"));
+    shelf.strike("shift-left shift-down tab right tab enter");
+    shelf.release("enter");
+    assert!(!shelf.has("colors"));
+    assert!(matches!(
+        shelf.formatting().color,
+        Shared::Every(ColorChoice::Exact(_))
+    ));
     finish(&mut shelf);
 }

@@ -5,18 +5,21 @@ use super::{
 };
 use crate::commands::{Run, bindings_in};
 use crate::theme::{FIELD_HEIGHT, FONT_SIZE, Theme};
+use crate::window::{ColorChooser, ColorEvent, below, button};
 use gpui::{
     AnyElement, App, AppContext, Bounds, ClickEvent, Context, Entity, FocusHandle, Focusable,
     InteractiveElement, IntoElement, InvalidKeystrokeError, KeyBinding, MouseButton, ParentElement,
     Pixels, Render, Role, SharedString, StatefulInteractiveElement, Styled, Subscription, Toggled,
     Window, actions, canvas, div, point, prelude::FluentBuilder, px, rgb, size,
 };
+use gpui_base::A11yDisabledExt;
 use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::searchable_list::{SearchableListItem, SearchableVec};
 use gpui_component::select::{Select, SelectEvent, SelectState};
 use gpui_component::tooltip::Tooltip;
 use gpui_component::{Icon, IconName, IndexPath, Sizable};
 use odist_commands::Place;
+use odist_core::ColorChoice;
 use std::rc::Rc;
 
 actions!(
@@ -43,6 +46,7 @@ const WEAK_LINE_OPACITY: f32 = 0.35;
 const DISABLED_OPACITY: f32 = 0.4;
 const SWATCH_SIZE: Pixels = px(20.0);
 const CODE_WIDTH: Pixels = px(110.0);
+const BELOW_THE_BUTTON: f32 = 32.0;
 const LONGEST_CODE: usize = 7;
 const MIXED: &str = "Mixed";
 
@@ -146,6 +150,8 @@ pub struct BorderPicker {
     kind: Entity<SelectState<Kinds>>,
     width: Entity<InputState>,
     code: Entity<InputState>,
+    more: FocusHandle,
+    popup: Option<(Entity<ColorChooser>, Subscription)>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -175,6 +181,8 @@ impl BorderPicker {
             kind,
             width,
             code,
+            more: cx.focus_handle(),
+            popup: None,
             _subscriptions: subscriptions,
         };
         picker.refresh(window, cx);
@@ -319,6 +327,28 @@ impl BorderPicker {
             InputEvent::Blur => self.show_code(window, cx),
             InputEvent::Change | InputEvent::Focus => {}
         }
+    }
+
+    fn switch_popup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.popup.take().is_some() || !self.is_enabled {
+            return cx.notify();
+        }
+        let current = self.choice.shown_color().flatten();
+        let current = current.and_then(|color| ColorChoice::from_text(&color.code()));
+        let colors = cx.new(|cx| ColorChooser::mixing("Colour", current, window, cx));
+        window.focus(&colors.focus_handle(cx), cx);
+        let answer = cx.subscribe_in(&colors, window, |picker, _, event, window, cx| {
+            picker.popup = None;
+            window.focus(&picker.more, cx);
+            if let ColorEvent::Picked(Some(color)) = event
+                && let Some(color) = Rgb::from_code(&color.text())
+            {
+                picker.act(BorderAction::Color(Some(color)), window, cx);
+            }
+            cx.notify();
+        });
+        self.popup = Some((colors, answer));
+        cx.notify();
     }
 
     fn click_edge(
@@ -583,12 +613,22 @@ impl Render for BorderPicker {
             .small()
             .text_size(FONT_SIZE);
         let code = framed(&self.code, window, cx).w(CODE_WIDTH).child(code);
+        let popup = self.popup.as_ref();
+        let popup = popup.map(|(colors, _)| below(BELOW_THE_BUTTON, colors.clone()));
+        let more = div()
+            .relative()
+            .child(
+                button("border-colour-picker", "Picker", &self.more, cx)
+                    .on_click(cx.listener(|picker, _, window, cx| picker.switch_popup(window, cx)))
+                    .a11y_disabled(!self.is_enabled),
+            )
+            .children(popup);
         let colors = div()
             .flex()
             .flex_col()
             .gap(px(6.0))
             .child(self.color_row(window, cx))
-            .child(code);
+            .child(div().flex().gap(px(6.0)).child(code).child(more));
         div()
             .id("border-picker")
             .role(Role::Group)

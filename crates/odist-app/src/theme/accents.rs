@@ -1,3 +1,5 @@
+use super::contrast::readable;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Accent {
     pub id: &'static str,
@@ -16,6 +18,18 @@ const fn accent(id: &'static str, label: &'static str, on_light: u32, on_dark: u
 }
 
 pub const ACCENT_OF_SCHEME: &str = "scheme";
+pub const OWN_ACCENT: &str = "own";
+
+impl Accent {
+    pub fn own(color: u32) -> Self {
+        Self {
+            id: OWN_ACCENT,
+            label: "Your own colour",
+            on_light: readable(color, false),
+            on_dark: readable(color, true),
+        }
+    }
+}
 
 pub const ACCENTS: [Accent; 8] = [
     accent("blue", "Blue", 0x0005_57d1, 0x009c_c2fc),

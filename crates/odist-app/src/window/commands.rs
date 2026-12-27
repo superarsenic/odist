@@ -60,6 +60,7 @@ pub enum WindowCommand {
     ThemeOfSystem,
     ChoosePalette(&'static str),
     ChooseAccent(&'static str),
+    MixAccent,
     ChooseStyle(InterfaceStyle),
     ChooseBackground(WindowBackground),
     Turn(Switch),
@@ -97,7 +98,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 157] = [
+const COMMANDS: [(&str, WindowCommand); 158] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -255,6 +256,7 @@ const COMMANDS: [(&str, WindowCommand); 157] = [
     ("view.accent.red", WindowCommand::ChooseAccent("red")),
     ("view.accent.pink", WindowCommand::ChooseAccent("pink")),
     ("view.accent.purple", WindowCommand::ChooseAccent("purple")),
+    ("view.accent.own", WindowCommand::MixAccent),
     (
         "view.interfaceStyle.standard",
         WindowCommand::ChooseStyle(InterfaceStyle::Standard),

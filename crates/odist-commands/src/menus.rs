@@ -215,6 +215,7 @@ pub const MENUS: &[Menu] = &[
                     switch("view.accent.red").named("Red"),
                     switch("view.accent.pink").named("Pink"),
                     switch("view.accent.purple").named("Purple"),
+                    switch("view.accent.own").named("Your own…"),
                 ],
             ),
             submenu(

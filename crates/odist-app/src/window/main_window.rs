@@ -3,6 +3,7 @@ use super::block_styles_dialog::{BlockStylesClosed, BlockStylesDialog};
 use super::button::button;
 use super::carried_pictures::CarriedPictures;
 use super::character_choices::name_of_character_style;
+use super::color_chooser::OwnColors;
 use super::commands::{TablePlace, WindowCommand};
 use super::details_dialog::{DetailsDialog, DetailsEvent};
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
@@ -42,7 +43,7 @@ use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
 use crate::platform::{BarChange, TitleBarKind, backdrop_of, backdrops, title_bars};
 use crate::theme::{
-    ACCENT_OF_SCHEME, Accent, FONT_SIZE, Palette as ColorScheme, SMALL_FONT_SIZE, Theme,
+    ACCENT_OF_SCHEME, Accent, FONT_SIZE, OWN_ACCENT, Palette as ColorScheme, SMALL_FONT_SIZE, Theme,
 };
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
@@ -154,7 +155,7 @@ pub struct MainWindow {
     worn_background: WindowBackground,
     _watching_keys: Task<()>,
     keyboard: Option<Entity<Keyboard<Self>>>,
-    _changes: [Subscription; 9],
+    _changes: [Subscription; 10],
 }
 
 const FURTHER_SWITCHES: [&str; 9] = [
@@ -205,6 +206,13 @@ impl MainWindow {
                 main.quiet_follows_window(window, cx);
                 if main.side.is_shown() || main.settings.is_some() {
                     main.cover_view(window, cx);
+                }
+            }),
+            cx.observe_global::<OwnColors>(|main, cx| {
+                let settings = main.project.read(cx).settings();
+                let own = &cx.global::<OwnColors>().0;
+                if let Some(settings) = settings.filter(|settings| settings.own_colors() != *own) {
+                    settings.set_own_colors(own);
                 }
             }),
             cx.observe_window_appearance(window, |main, _, cx| main.wear_settings(cx)),
@@ -496,6 +504,11 @@ impl MainWindow {
         let aids = Aids::chosen(self.project.read(cx).settings(), self.is_quiet());
         cx.set_global(aids);
         let settings = self.project.read(cx).settings();
+        let own = settings.map(|settings| OwnColors(settings.own_colors()));
+        if let Some(own) = own.filter(|own| cx.try_global() != Some(own)) {
+            cx.set_global(own);
+        }
+        let settings = self.project.read(cx).settings();
         let writer = settings.map(|settings| Writer {
             id: settings.author_id(),
             name: settings.author_name(),
@@ -615,6 +628,13 @@ impl MainWindow {
                 main.run_in_window(WindowCommand::Turn(*switch), window, cx);
             }
             PreferencesEvent::LightOrDark(choice) => main.choose_theme(*choice, cx),
+            PreferencesEvent::OwnAccent(color) => {
+                if let Some(settings) = main.project.read(cx).settings() {
+                    settings.set_own_accent(*color);
+                    settings.set_accent(OWN_ACCENT);
+                }
+                main.wear_settings(cx);
+            }
             PreferencesEvent::Run(command) => main.run_in_window(*command, window, cx),
             PreferencesEvent::SwitchQuiet => {
                 main.close_dialog(window, cx);
@@ -1145,6 +1165,13 @@ impl MainWindow {
                 }
                 self.wear_settings(cx);
             }
+            WindowCommand::MixAccent => {
+                self.show_preferences(Topic::Appearance, window, cx);
+                let dialog = self.dialog.as_ref().map(|dialog| &dialog.question);
+                if let Some(Question::Preferences(dialog)) = dialog {
+                    dialog.update(cx, |dialog, cx| dialog.mix_accent(window, cx));
+                }
+            }
             WindowCommand::ChooseStyle(style) => {
                 if let Some(settings) = self.project.read(cx).settings() {
                     settings.set_interface_style(style);
@@ -1493,6 +1520,9 @@ impl MainWindow {
             Some(WindowCommand::ChooseAccent(id)) => {
                 let chosen = Accent::chosen(project.settings());
                 chosen.map_or(ACCENT_OF_SCHEME, |accent| accent.id) == id
+            }
+            Some(WindowCommand::MixAccent) => {
+                Accent::chosen(project.settings()).is_some_and(|accent| accent.id == OWN_ACCENT)
             }
             Some(WindowCommand::ChooseStyle(style)) => {
                 let chosen = project.settings().map(ComputerSettings::interface_style);

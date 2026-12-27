@@ -18,7 +18,7 @@ impl Shelf {
         })
     }
 
-    fn formatting(&mut self) -> Formatting {
+    pub fn formatting(&mut self) -> Formatting {
         self.page(Page::formatting)
     }
 
@@ -26,7 +26,7 @@ impl Shelf {
         self.page(|page| page.document().clone())
     }
 
-    fn select(&mut self, from: u32, to: u32) {
+    pub fn select(&mut self, from: u32, to: u32) {
         self.cx.update(|window, cx| {
             let chapter = self.project.read(cx).current().unwrap().clone();
             let view = chapter.read(cx).view().clone();
@@ -42,7 +42,7 @@ impl Shelf {
         });
     }
 
-    fn resize(&mut self, width: f32) {
+    pub fn resize(&mut self, width: f32) {
         self.cx.simulate_resize(size(px(width), px(800.0)));
     }
 }

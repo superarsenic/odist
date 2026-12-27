@@ -33,6 +33,8 @@ const ZOOM: &str = "editor/zoom";
 const LIGHT_OR_DARK: &str = "interface/colorScheme";
 const PALETTE: &str = "interface/palette";
 const ACCENT: &str = "interface/accent";
+const OWN_ACCENT: &str = "interface/ownAccent";
+const OWN_COLORS: &str = "colors/own";
 const STYLE: &str = "interface/style";
 const WINDOW_BACKGROUND: &str = "interface/windowBackground";
 const CHAPTERS_WIDTH: &str = "interface/sidebarWidth";
@@ -267,6 +269,17 @@ impl Switch {
     }
 }
 
+fn color_of(code: &str) -> Option<u32> {
+    let digits = code.strip_prefix('#')?;
+    let is_code = digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_hexdigit());
+    let number = u32::from_str_radix(digits, 16).ok();
+    number.filter(|_| is_code)
+}
+
+fn code_of(color: u32) -> String {
+    format!("#{:06x}", color & 0x00ff_ffff)
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum LightOrDark {
     #[default]
@@ -389,6 +402,26 @@ impl ComputerSettings {
 
     pub fn accent(&self) -> Option<String> {
         self.text(ACCENT)
+    }
+
+    pub fn own_accent(&self) -> Option<u32> {
+        color_of(&self.text(OWN_ACCENT)?)
+    }
+
+    pub fn set_own_accent(&self, color: u32) {
+        self.set(OWN_ACCENT, code_of(color).into());
+    }
+
+    pub fn own_colors(&self) -> Vec<u32> {
+        let kept = self.get(OWN_COLORS);
+        let kept = kept.as_ref().and_then(Value::as_array);
+        let codes = kept.into_iter().flatten().filter_map(Value::as_str);
+        codes.filter_map(color_of).collect()
+    }
+
+    pub fn set_own_colors(&self, colors: &[u32]) {
+        let codes: Vec<_> = colors.iter().map(|color| code_of(*color)).collect();
+        self.set(OWN_COLORS, codes.into());
     }
 
     pub fn set_accent(&self, id: &str) {

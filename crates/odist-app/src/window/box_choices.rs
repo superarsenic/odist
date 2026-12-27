@@ -1,4 +1,4 @@
-use super::color_chooser::Swatch;
+use super::color_chooser::{Swatch, own_swatches};
 use super::main_window::MainWindow;
 use super::palette_entries::{Choice, Entry, Offered, Pick, PickSearch};
 use super::toolbar::{color_on_page, shading_swatches, shown_color, swatches_for};
@@ -161,12 +161,17 @@ impl MainWindow {
             let title = title_of_color(name);
             option(title, Some(ColorChoice::Named(name)))
         });
+        let own = own_swatches(cx).into_iter();
+        let own = own.map(|swatch| option(swatch.label, swatch.choice));
         let of_the_style = option("As in the style".to_owned(), None);
         let pick = Pick {
             search: PickSearch::Letters,
             title: "Colour of the box",
             nothing_found: "No colours match",
-            entries: std::iter::once(of_the_style).chain(named).collect(),
+            entries: std::iter::once(of_the_style)
+                .chain(named)
+                .chain(own)
+                .collect(),
         };
         self.open_palette(Offered::picking(pick), "", window, cx);
     }

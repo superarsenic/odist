@@ -1,4 +1,5 @@
 mod accents;
+mod contrast;
 mod palettes;
 pub mod scroll_bar;
 
@@ -6,7 +7,7 @@ use gpui::{App, Global, Hsla, Pixels, WindowAppearance, px, rgb, transparent_bla
 use gpui_component::theme::{Theme as WidgetTheme, ThemeMode};
 
 use crate::platform::backdrops;
-pub use accents::{ACCENT_OF_SCHEME, ACCENTS, Accent};
+pub use accents::{ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT};
 use odist_workspace::{ComputerSettings, InterfaceStyle, LightOrDark, Switch, WindowBackground};
 pub use palettes::PALETTES;
 
@@ -111,9 +112,13 @@ impl Palette {
 }
 
 impl Accent {
-    pub fn chosen(settings: Option<&ComputerSettings>) -> Option<&'static Self> {
-        let id = settings.and_then(ComputerSettings::accent)?;
-        ACCENTS.iter().find(|accent| accent.id == id)
+    pub fn chosen(settings: Option<&ComputerSettings>) -> Option<Self> {
+        let settings = settings?;
+        let id = settings.accent()?;
+        if id == OWN_ACCENT {
+            return settings.own_accent().map(Self::own);
+        }
+        ACCENTS.iter().find(|accent| accent.id == id).copied()
     }
 }
 
@@ -256,9 +261,14 @@ impl Theme {
         let style = settings.map(ComputerSettings::interface_style);
         let window = settings.map(ComputerSettings::window_background);
         let window = window.filter(|window| backdrops(cx).offers(*window, cx));
-        Self::accented(palette, Accent::chosen(settings), is_dark, has_white_pages)
-            .in_style(style.unwrap_or_default())
-            .over(window.unwrap_or_default(), is_dark == is_system_dark(cx))
+        Self::accented(
+            palette,
+            Accent::chosen(settings).as_ref(),
+            is_dark,
+            has_white_pages,
+        )
+        .in_style(style.unwrap_or_default())
+        .over(window.unwrap_or_default(), is_dark == is_system_dark(cx))
     }
 
     pub fn of(cx: &App) -> Self {
@@ -316,6 +326,7 @@ impl Theme {
 
 #[cfg(test)]
 mod tests {
+    use super::contrast::{contrast_of, luminance};
     use super::*;
     use gpui::TestAppContext;
     use gpui_component::scroll::ScrollbarMode;
@@ -340,21 +351,18 @@ mod tests {
         });
     }
 
-    fn luminance(color: Hsla) -> f32 {
-        let color = gpui::Rgba::from(color);
-        let linear = |channel: f32| {
-            if channel <= 0.040_45 {
-                channel / 12.92
-            } else {
-                ((channel + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)
+    fn contrast(one: Hsla, other: Hsla) -> f32 {
+        contrast_of(luminance(one), luminance(other))
     }
 
-    fn contrast(one: Hsla, other: Hsla) -> f32 {
-        let (one, other) = (luminance(one), luminance(other));
-        (one.max(other) + 0.05) / (one.min(other) + 0.05)
+    fn accents() -> impl Iterator<Item = Accent> {
+        let steps = [0, 0x33, 0x66, 0x99, 0xcc, 0xff];
+        let own = steps.into_iter().flat_map(move |red| {
+            steps.into_iter().flat_map(move |green| {
+                steps.map(move |blue| Accent::own(red << 16 | green << 8 | blue))
+            })
+        });
+        ACCENTS.into_iter().chain(own)
     }
 
     #[test]
@@ -400,9 +408,9 @@ mod tests {
     #[test]
     fn chosen_accents_are_readable_on_every_palette() {
         for palette in &PALETTES {
-            for accent in &ACCENTS {
+            for accent in accents() {
                 for is_dark in [true, false] {
-                    let theme = Theme::accented(palette, Some(accent), is_dark, false);
+                    let theme = Theme::accented(palette, Some(&accent), is_dark, false);
                     let (id, label) = (palette.id, accent.label);
                     for surface in [
                         theme.background,
@@ -421,15 +429,25 @@ mod tests {
     }
 
     #[test]
+    fn an_own_accent_is_shown_as_chosen_where_it_is_readable() {
+        let light_blue = Accent::own(0x00bc_d6ff);
+        assert_eq!(light_blue.on_dark, 0x00bc_d6ff);
+        assert_ne!(light_blue.on_light, 0x00bc_d6ff);
+        let dark_blue = Accent::own(0x0003_3f99);
+        assert_eq!(dark_blue.on_light, 0x0003_3f99);
+        assert_ne!(dark_blue.on_dark, 0x0003_3f99);
+    }
+
+    #[test]
     fn bars_stay_readable_over_any_wallpaper() {
         let tint = |is_dark| {
             let shade = if is_dark { 0x003c_3c3c } else { 0x00d8_d8d8 };
             Hsla::from(rgb(shade))
         };
         for palette in &PALETTES {
-            for accent in ACCENTS.iter().map(Some).chain([None]) {
+            for accent in accents().map(Some).chain([None]) {
                 for is_dark in [true, false] {
-                    let solid = Theme::accented(palette, accent, is_dark, false);
+                    let solid = Theme::accented(palette, accent.as_ref(), is_dark, false);
                     let translucent = solid.over(WindowBackground::Translucent, true);
                     let other_way = solid.over(WindowBackground::Tinted, false);
                     let tinted = solid.over(WindowBackground::Tinted, true);

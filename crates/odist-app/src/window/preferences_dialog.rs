@@ -1,15 +1,20 @@
 use super::button::{button, tick_mark};
 use super::choice_row::{Face, Offered, choice_row};
+use super::color_chooser::{ColorChooser, ColorEvent};
+use super::color_mixer::{number_of, text_of};
 use super::commands::WindowCommand;
 use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::{DISABLED_OPACITY, section};
 use super::installed_extensions::InstalledList;
+use super::menu_bar::below;
 use super::quiet::SWITCH_QUIET;
 use crate::editor::Writer;
 use crate::files::Project;
 use crate::keys::Keys;
 use crate::platform::backdrops;
-use crate::theme::{ACCENT_OF_SCHEME, ACCENTS, Accent, PALETTES, Palette, SMALL_FONT_SIZE, Theme};
+use crate::theme::{
+    ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT, PALETTES, Palette, SMALL_FONT_SIZE, Theme,
+};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyDownEvent, ParentElement, Render, Role, ScrollHandle,
@@ -22,6 +27,7 @@ use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::scroll::ScrollableElement;
 use gpui_component::tooltip::Tooltip;
 use odist_commands::Command;
+use odist_core::ColorChoice;
 use odist_workspace::{
     ComputerSettings, INCLUDED_EXTENSIONS, InterfaceStyle, LightOrDark, Switch, WindowBackground,
 };
@@ -33,6 +39,7 @@ const AROUND: f32 = 32.0;
 const LIST_WIDTH: f32 = 230.0;
 const ROW: f32 = 34.0;
 const LABEL_WIDTH: f32 = 142.0;
+const BELOW_THE_ACCENTS: f32 = 36.0;
 const NAME_WIDTH: f32 = 320.0;
 
 const LIGHT_OR_DARK: [(LightOrDark, &str); 3] = [
@@ -200,8 +207,14 @@ pub enum PreferencesEvent {
     Switched(Switch),
     LightOrDark(LightOrDark),
     Run(WindowCommand),
+    OwnAccent(u32),
     SwitchQuiet,
     Closed,
+}
+
+struct Picker {
+    colors: Entity<ColorChooser>,
+    _answer: Subscription,
 }
 
 pub struct PreferencesDialog {
@@ -209,6 +222,7 @@ pub struct PreferencesDialog {
     is_quiet: bool,
     topic: Topic,
     author: Entity<InputState>,
+    picker: Option<Picker>,
     installed: Entity<InstalledList>,
     container: FocusHandle,
     list: FocusHandle,
@@ -247,6 +261,7 @@ impl PreferencesDialog {
             is_quiet,
             topic,
             author,
+            picker: None,
             installed,
             container: cx.focus_handle(),
             list: cx.focus_handle().tab_stop(true),
@@ -418,6 +433,30 @@ impl PreferencesDialog {
         Self::labelled(name, choice_row(name, offered, focus, window, cx)).into_any_element()
     }
 
+    pub fn mix_accent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.show(Topic::Appearance, cx);
+        let settings = self.project.read(cx).settings();
+        let own = settings.and_then(ComputerSettings::own_accent);
+        let own = own.and_then(|own| ColorChoice::from_text(&text_of(own)));
+        let colors = cx.new(|cx| ColorChooser::mixing("Accent colour", own, window, cx));
+        window.focus(&colors.focus_handle(cx), cx);
+        let answer = cx.subscribe_in(&colors, window, |dialog, _, event, window, cx| {
+            dialog.picker = None;
+            window.focus(&dialog.choices[Field::Accent as usize], cx);
+            if let ColorEvent::Picked(Some(color)) = event
+                && let Some(color) = number_of(*color)
+            {
+                cx.emit(PreferencesEvent::OwnAccent(color));
+            }
+            cx.notify();
+        });
+        self.picker = Some(Picker {
+            colors,
+            _answer: answer,
+        });
+        cx.notify();
+    }
+
     fn colours(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let settings = self.project.read(cx).settings();
         let is_dark = Theme::of(cx).is_dark;
@@ -428,7 +467,7 @@ impl PreferencesDialog {
         let light_or_dark = light_or_dark.unwrap_or_default();
         let radius = Theme::of(cx).radius;
         let schemes = PALETTES.iter().map(|palette| {
-            let look = Theme::accented(palette, accent, is_dark, has_white_pages);
+            let look = Theme::accented(palette, accent.as_ref(), is_dark, has_white_pages);
             Offered {
                 name: palette.label,
                 face: Face::Scheme(Box::new(look)),
@@ -448,22 +487,50 @@ impl PreferencesDialog {
         let of_scheme = (ACCENT_OF_SCHEME, "Like the scheme", None);
         let accents = ACCENTS
             .iter()
-            .map(|accent| (accent.id, accent.label, Some(accent)));
-        let accents = iter::once(of_scheme).chain(accents);
+            .map(|accent| (accent.id, accent.label, Some(*accent)));
+        let own = settings.and_then(ComputerSettings::own_accent);
+        let own = own.map(Accent::own);
+        let is_own = accent.is_some_and(|accent| accent.id == OWN_ACCENT);
+        let accents =
+            iter::once(of_scheme)
+                .chain(accents)
+                .chain([(OWN_ACCENT, "Your own colour", own)]);
         let accents = accents.map(|(id, name, offered)| Offered {
             name,
-            face: Face::Color(Theme::accented(scheme, offered, is_dark, false).accent),
-            is_chosen: offered == accent,
+            face: if id == OWN_ACCENT {
+                Face::OwnColor(Theme::accented(scheme, offered.as_ref(), is_dark, false).accent)
+            } else {
+                Face::Color(Theme::accented(scheme, offered.as_ref(), is_dark, false).accent)
+            },
+            is_chosen: if id == OWN_ACCENT {
+                is_own
+            } else {
+                offered == accent
+            },
             is_possible: true,
-            asks: PreferencesEvent::Run(WindowCommand::ChooseAccent(id)),
+            asks: PreferencesEvent::Run(if id == OWN_ACCENT {
+                WindowCommand::MixAccent
+            } else {
+                WindowCommand::ChooseAccent(id)
+            }),
         });
         let accents = accents.collect();
+        let picker = self.picker.as_ref();
+        let picker = picker.map(|picker| {
+            let place = div().absolute().top_0().left(px(LABEL_WIDTH));
+            place.child(below(BELOW_THE_ACCENTS, picker.colors.clone()))
+        });
         div()
             .flex()
             .flex_col()
             .child(self.choose(Field::Scheme, schemes, window, cx))
             .child(self.choose(Field::LightOrDark, lights.into(), window, cx))
-            .child(self.choose(Field::Accent, accents, window, cx))
+            .child(
+                div()
+                    .relative()
+                    .child(self.choose(Field::Accent, accents, window, cx))
+                    .children(picker),
+            )
             .into_any_element()
     }
 

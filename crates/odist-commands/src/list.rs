@@ -105,6 +105,7 @@ pub const COMMANDS: &[Command] = commands! {
         "view.accent.red", "Accent: Red", Always, [], "vAr";
         "view.accent.pink", "Accent: Pink", Always, [], "vAp";
         "view.accent.purple", "Accent: Purple", Always, [], "vAu";
+        "view.accent.own", "Accent: Your own…", Always, [], "vAc";
         "view.interfaceStyle.standard", "Interface style: Standard", Always, [], "vSs";
         "view.interfaceStyle.blocky", "Interface style: Blocky", Always, [], "vSb";
         "view.interfaceStyle.round", "Interface style: Round", Always, [], "vSr";

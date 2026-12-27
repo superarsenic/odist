@@ -3,7 +3,7 @@ use crate::theme::{FIELD_HEIGHT, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, Context, EventEmitter, FocusHandle, Hsla, InteractiveElement, IntoElement,
     KeyDownEvent, ParentElement, Pixels, Role, StatefulInteractiveElement, Styled, Toggled, Window,
-    div, prelude::FluentBuilder, px,
+    div, prelude::FluentBuilder, px, svg,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::tooltip::Tooltip;
@@ -17,6 +17,7 @@ const LINE: f32 = 3.0;
 pub enum Face {
     Word(Pixels),
     Color(Hsla),
+    OwnColor(Hsla),
     Scheme(Box<Theme>),
 }
 
@@ -109,7 +110,7 @@ where
         asks,
     } = offered;
     let is_word = matches!(face, Face::Word(_));
-    let is_color = matches!(face, Face::Color(_));
+    let is_color = matches!(face, Face::Color(_) | Face::OwnColor(_));
     let radius = match face {
         Face::Word(radius) => radius,
         _ => theme.radius,
@@ -160,6 +161,22 @@ where
                 .size(px(SWATCH))
                 .rounded(theme.radius.min(px(SWATCH / 2.0)))
                 .bg(color),
+        ),
+        Face::OwnColor(color) => shown.p(px(3.0)).child(
+            div()
+                .size(px(SWATCH))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(theme.radius.min(px(SWATCH / 2.0)))
+                .border_2()
+                .border_color(color)
+                .child(
+                    svg()
+                        .path("icons/plus.svg")
+                        .size(px(12.0))
+                        .text_color(theme.text),
+                ),
         ),
         Face::Scheme(scheme) => shown
             .p(px(4.0))

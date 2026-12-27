@@ -11,6 +11,7 @@ mod character_form;
 mod choice_row;
 mod chooser;
 mod color_chooser;
+mod color_mixer;
 mod commands;
 mod details_dialog;
 mod dialogs;
@@ -72,12 +73,15 @@ use crate::files::{Computer, Project};
 use crate::platform::TitleBarKind;
 use crate::start::after_first_frame;
 use crate::updates::updates;
+pub(crate) use button::button;
+pub(crate) use color_chooser::{ColorChooser, ColorEvent};
 use gpui::{
     App, AppContext, Bounds, Result, Task, TitlebarOptions, WindowBounds, WindowHandle,
     WindowOptions, px, size,
 };
 use gpui_component::{Root, TitleBar};
 use main_window::NAME;
+pub(crate) use menu_bar::below;
 use odist_commands::Place;
 use odist_text::Fonts;
 use odist_update::has_update_failed;
