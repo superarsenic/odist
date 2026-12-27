@@ -26,7 +26,6 @@ pub struct Source {
     agent: Agent,
     address: String,
     repository: String,
-    access_key: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,17 +36,15 @@ pub struct Offer {
 }
 
 impl Source {
-    pub fn on_github(repository: &str, access_key: Option<&str>) -> Self {
-        Self::at(GITHUB, repository, access_key)
+    pub fn on_github(repository: &str) -> Self {
+        Self::at(GITHUB, repository)
     }
 
-    pub fn at(address: &str, repository: &str, access_key: Option<&str>) -> Self {
-        let access_key = access_key.map(str::trim).filter(|key| !key.is_empty());
+    pub fn at(address: &str, repository: &str) -> Self {
         Self {
             agent: agent(!address.starts_with(THIS_COMPUTER)),
             address: address.to_owned(),
             repository: repository.to_owned(),
-            access_key: access_key.map(str::to_owned),
         }
     }
 
@@ -102,13 +99,9 @@ impl Source {
     }
 
     fn get(&self, address: &str, wanted: &str) -> Result<Response<Body>, UpdateError> {
-        let mut request = self.agent.get(address).header("Accept", wanted);
-        if let Some(key) = &self.access_key {
-            request = request.header("Authorization", format!("Bearer {key}"));
-        }
+        let request = self.agent.get(address).header("Accept", wanted);
         request.call().map_err(|error| match error {
-            ureq::Error::StatusCode(401) | ureq::Error::Http(_) => UpdateError::WrongKey,
-            ureq::Error::StatusCode(404) => UpdateError::NothingToSee,
+            ureq::Error::StatusCode(404) => UpdateError::NoRelease,
             ureq::Error::StatusCode(403 | 429) => UpdateError::Refused,
             error => UpdateError::Network(Box::new(error)),
         })

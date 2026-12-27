@@ -11,10 +11,8 @@ pub enum UpdateError {
     NoProgram,
     #[error("the downloaded program is not the one that was released")]
     Changed,
-    #[error("the access key is not accepted")]
-    WrongKey,
-    #[error("there is no release that can be seen from here")]
-    NothingToSee,
+    #[error("there is no release yet")]
+    NoRelease,
     #[error("GitHub refuses to answer for now")]
     Refused,
     #[error("GitHub cannot be reached: {0}")]

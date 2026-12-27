@@ -20,7 +20,6 @@ const PROGRAM: &[u8] = b"the new program";
 const PROGRAM_NAME: &str = "sanat-linux";
 const SYSTEM: &str = "linux-x86_64";
 const LATEST: &str = "/repos/us/releases/releases/latest";
-const ACCESS_KEY: &str = "a-key";
 
 #[derive(Clone)]
 enum Answer {
@@ -113,12 +112,12 @@ impl Server {
         self.set(LATEST, Answer::Content(list));
     }
 
-    fn source(&self, access_key: Option<&str>) -> Source {
-        Source::at(&self.address, "us/releases", access_key)
+    fn source(&self) -> Source {
+        Source::at(&self.address, "us/releases")
     }
 
     fn offer(&self) -> Result<Option<Offer>, UpdateError> {
-        look(&self.source(None))
+        look(&self.source())
     }
 }
 
@@ -143,15 +142,13 @@ fn go_on(_: u64) -> ControlFlow<()> {
 fn a_newer_release_is_found_and_fetched() {
     let server = Server::start();
     server.publish("0.2.0");
-    let source = server.source(None);
+    let source = server.source();
     let offer = look(&source).unwrap().unwrap();
     assert_eq!(offer.version.to_string(), "0.2.0");
     let target = target("fetched");
     source.fetch(&offer, &target, go_on).unwrap();
     assert_eq!(fs::read(&target).unwrap(), PROGRAM);
     fs::remove_file(&target).unwrap();
-    let requests = server.seen().join("\n").to_lowercase();
-    assert!(!requests.contains("authorization"));
 }
 
 #[test]
@@ -164,25 +161,20 @@ fn the_running_or_an_older_version_is_no_offer() {
 }
 
 #[test]
-fn the_access_key_goes_to_the_source_and_nowhere_else() {
+fn a_program_stored_elsewhere_is_fetched_from_there() {
     let server = Server::start();
     let storage = Server::start();
     server.publish("0.2.0");
     storage.set("/stored", Answer::Content(PROGRAM.to_vec()));
     let stored = format!("{}/stored", storage.address);
     server.set("/file/3", Answer::Elsewhere(stored));
-    let source = server.source(Some(" a-key\n"));
+    let source = server.source();
     let offer = look(&source).unwrap().unwrap();
     let target = target("stored");
     source.fetch(&offer, &target, go_on).unwrap();
+    assert_eq!(fs::read(&target).unwrap(), PROGRAM);
     fs::remove_file(&target).unwrap();
-    let sent = format!("authorization: bearer {ACCESS_KEY}");
-    assert_eq!(server.seen().len(), 4);
-    for request in server.seen() {
-        assert!(request.to_lowercase().contains(&sent), "{request}");
-    }
     assert_eq!(storage.seen().len(), 1);
-    assert!(!storage.seen()[0].contains(ACCESS_KEY));
 }
 
 #[test]
@@ -191,7 +183,7 @@ fn files_listed_at_another_address_are_never_asked_for() {
     let other = Server::start();
     server.publish("0.2.0");
     server.list(&other.address);
-    let offer = look(&server.source(Some(ACCESS_KEY)));
+    let offer = look(&server.source());
     assert!(matches!(offer, Err(UpdateError::Unreadable)));
     assert!(other.seen().is_empty());
 }
@@ -199,17 +191,13 @@ fn files_listed_at_another_address_are_never_asked_for() {
 #[test]
 fn every_refusal_has_its_own_error() {
     let server = Server::start();
-    assert!(matches!(server.offer(), Err(UpdateError::NothingToSee)));
-    server.set(LATEST, Answer::Status(401));
-    assert!(matches!(server.offer(), Err(UpdateError::WrongKey)));
+    assert!(matches!(server.offer(), Err(UpdateError::NoRelease)));
     for status in [403, 429] {
         server.set(LATEST, Answer::Status(status));
         assert!(matches!(server.offer(), Err(UpdateError::Refused)));
     }
     server.set(LATEST, Answer::Status(500));
     assert!(matches!(server.offer(), Err(UpdateError::Network(_))));
-    let impossible = look(&server.source(Some("two\nlines")));
-    assert!(matches!(impossible, Err(UpdateError::WrongKey)));
 }
 
 #[test]
@@ -229,7 +217,7 @@ fn bad_answers_are_refused() {
 fn an_unfinished_download_leaves_nothing_behind() {
     let server = Server::start();
     server.publish("0.2.0");
-    let source = server.source(None);
+    let source = server.source();
     let offer = look(&source).unwrap().unwrap();
     let target = target("unfinished");
     let stopped = source.fetch(&offer, &target, |_| ControlFlow::Break(()));
@@ -246,7 +234,7 @@ fn an_unfinished_download_leaves_nothing_behind() {
 
 #[test]
 fn only_encrypted_connections_leave_this_computer() {
-    let source = Source::at("http://example.invalid", "us/releases", None);
+    let source = Source::at("http://example.invalid", "us/releases");
     let Err(UpdateError::Network(error)) = look(&source) else {
         panic!("an unencrypted connection was tried");
     };
