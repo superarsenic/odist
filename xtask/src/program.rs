@@ -7,7 +7,7 @@ use object::read::macho::{MachHeader, MachOFile64};
 use object::read::pe::PeFile64;
 use object::{File, FileKind};
 
-const WINDOWS_LIBRARIES: [&str; 26] = [
+const WINDOWS_LIBRARIES: [&str; 28] = [
     "advapi32.dll",
     "api-ms-win-core-synch-l1-2-0.dll",
     "api-ms-win-core-winrt-error-l1-1-0.dll",
@@ -16,6 +16,7 @@ const WINDOWS_LIBRARIES: [&str; 26] = [
     "bcryptprimitives.dll",
     "combase.dll",
     "comctl32.dll",
+    "crypt32.dll",
     "d3d11.dll",
     "dcomp.dll",
     "dwmapi.dll",
@@ -34,6 +35,7 @@ const WINDOWS_LIBRARIES: [&str; 26] = [
     "user32.dll",
     "userenv.dll",
     "winmm.dll",
+    "ws2_32.dll",
 ];
 const LINUX_LIBRARIES: [&str; 8] = [
     "ld-linux-x86-64.so.2",
@@ -168,6 +170,13 @@ mod tests {
         };
         let foreign = foreign.strip_suffix(b"\0").unwrap();
         assert_eq!(names, [String::from_utf8_lossy(foreign)]);
+    }
+
+    #[test]
+    fn what_updates_need_of_windows_is_of_the_system() {
+        for library in ["CRYPT32.dll", "WS2_32.dll"] {
+            assert!(is_of_the_system(library), "{library}");
+        }
     }
 
     #[test]
