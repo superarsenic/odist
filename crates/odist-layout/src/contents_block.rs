@@ -98,6 +98,15 @@ impl DocumentLayout {
         is_changed
     }
 
+    pub fn listed_headings(&self, contents: Id) -> Vec<ContentsEntry> {
+        let node = self
+            .document
+            .node(contents)
+            .filter(|node| is_contents(node));
+        let shown = node.map(|node| shown_entries(node, &self.settings.entries).cloned());
+        shown.into_iter().flatten().collect()
+    }
+
     pub fn contents_entry_at(&mut self, point: Point) -> Option<((Id, Id), Rectangle)> {
         let node = self.hit_test(point)?.node;
         let written = self.paragraph(node)?;

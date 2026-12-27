@@ -82,7 +82,7 @@ fn shown_contents(shelf: &mut Shelf) -> String {
 #[gpui::test]
 fn a_contents_chapter_lists_the_whole_project(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
-    folder.write_nodes("Closed", vec![heading("Far away")]);
+    folder.write_nodes("Zone", vec![heading("Far away")]);
     let mut shelf = with_contents(&folder, cx);
     shelf.command("workspace.newContents");
     shelf.wait_for("the list has both chapters", |shelf| {
@@ -94,6 +94,15 @@ fn a_contents_chapter_lists_the_whole_project(cx: &mut TestAppContext) {
             let shown = shown_contents(shelf);
             shown.contains("Far away") && shown.contains("Later")
         }
+    });
+    put_caret_on_contents(&mut shelf);
+    shelf.strike("alt-enter");
+    assert!(shelf.has("palette"));
+    shelf.cx.simulate_input("far");
+    assert!(shelf.has("entry-0"));
+    shelf.strike("enter");
+    shelf.wait_for("the heading of the closed chapter is reached", |shelf| {
+        shelf.text() == "Far away"
     });
     finish(&mut shelf);
 }

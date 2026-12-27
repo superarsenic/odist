@@ -1,9 +1,9 @@
-use super::commands::WindowCommand;
 use super::main_window::MainWindow;
-use super::palette_entries::{Links, Offered};
+use super::palette_entries::{Choice, Entry, Links, Offered, Pick, PickSearch};
 use crate::editor::LinkEvent;
 use crate::files::Outlines;
 use gpui::{App, AppContext, Context, Task, Window};
+use odist_core::edit::contents_at;
 use odist_interchange::external;
 use odist_workspace::ProjectPlace;
 use std::sync::Arc;
@@ -21,9 +21,7 @@ impl MainWindow {
             LinkEvent::Edit => self.offer_links(window, cx),
             LinkEvent::Open(address) => self.open_link(address, window, cx),
             LinkEvent::PointedAt(pointed) => self.point_at(pointed.clone(), cx),
-            LinkEvent::ChooseHeading => {
-                self.run_in_window(WindowCommand::ShowHeadings, window, cx);
-            }
+            LinkEvent::ChooseHeading => self.offer_listed_headings(window, cx),
         }
     }
 
@@ -48,6 +46,45 @@ impl MainWindow {
         .detach();
     }
 
+    fn offer_listed_headings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(view) = self.view(cx).filter(|_| !self.has_dialog()) else {
+            return;
+        };
+        let page = view.read(cx).page();
+        let Some(contents) = contents_at(page.document(), page.selection()) else {
+            return;
+        };
+        let headings = page.layout().listed_headings(contents).into_iter();
+        let entries = headings.map(|heading| {
+            let place = ProjectPlace {
+                document: heading.document,
+                paragraph: Some(heading.heading),
+            };
+            Entry {
+                indent: heading.level - 1,
+                ..Entry::new(heading.title, Choice::Listed(place))
+            }
+        });
+        let pick = Pick {
+            search: PickSearch::Letters,
+            title: "Go to listed heading",
+            nothing_found: "No headings match",
+            entries: entries.collect(),
+        };
+        self.open_palette(Offered::picking(pick), "", window, cx);
+    }
+
+    pub(super) fn go_to_place(
+        &mut self,
+        place: ProjectPlace,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.remember_place(window, cx);
+        self.project()
+            .update(cx, |project, cx| project.open_place(place, window, cx));
+    }
+
     pub(super) fn link_to(
         &self,
         address: &str,
@@ -62,9 +99,7 @@ impl MainWindow {
 
     fn open_link(&mut self, address: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(place) = ProjectPlace::of_link(address) {
-            self.remember_place(window, cx);
-            self.project()
-                .update(cx, |project, cx| project.open_place(place, window, cx));
+            self.go_to_place(place, window, cx);
         } else if let Some(address) = external(address) {
             cx.open_url(&address);
         } else {

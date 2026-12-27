@@ -941,6 +941,7 @@ impl MainWindow {
             Choice::NewProject(_) => {}
             Choice::CharacterStyle(style) => self.switch_character_style(style, window, cx),
             Choice::Box(style) => self.change_box(BoxCommand::Toggle(style), window, cx),
+            Choice::Listed(place) => self.go_to_place(place, window, cx),
             Choice::Link { address, title } => self.link_to(&address, &title, window, cx),
             Choice::RemoveLink => {
                 if let Some(view) = self.view(cx) {

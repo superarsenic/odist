@@ -5,7 +5,7 @@ use odist_core::style::BlockType;
 use odist_core::style::BoxStyleRef;
 use odist_core::{CharacterStyleRef, ColorChoice, Document, Id, Text};
 use odist_interchange::{external, typed_address};
-use odist_workspace::{ChapterOutline, ProjectPath};
+use odist_workspace::{ChapterOutline, ProjectPath, ProjectPlace};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::PathBuf;
@@ -31,6 +31,7 @@ pub enum Choice {
     BoxColor(Option<ColorChoice>),
     Link { address: Arc<str>, title: String },
     RemoveLink,
+    Listed(ProjectPlace),
     ExtensionBlock(BlockType),
     Language(String),
     Version(Id),
@@ -382,7 +383,7 @@ impl Entry {
         }
     }
 
-    fn new(title: String, choice: Choice) -> Self {
+    pub fn new(title: String, choice: Choice) -> Self {
         Self {
             choice: Some(choice),
             ..Self::titled(title)
