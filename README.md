@@ -1,10 +1,10 @@
 # Odist
 
-Odist is a document editor for Windows, Linux and macOS. You can use all of its functions with the keyboard.
+A fast keyboard-driven structured document editor built for writers, ttrpg designers and keyboard-centric power users.
 
 ![A chapter with a table in Odist, with the list of chapters on the left](.github/odist.png)
 
-## About
+## Key Features
 
 *This section is not written yet.*
 
