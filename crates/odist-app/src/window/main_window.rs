@@ -430,6 +430,10 @@ impl MainWindow {
     fn hear_project(&mut self, event: &ProjectEvent, window: &mut Window, cx: &mut Context<Self>) {
         match event {
             ProjectEvent::Problem(problem) => {
+                let dialog = self.dialog.as_ref().map(|dialog| &dialog.question);
+                if matches!(dialog, Some(Question::Preferences(_))) {
+                    self.drop_dialog();
+                }
                 self.tell_problem(problem.clone(), window, cx);
             }
             ProjectEvent::Message(text) => {
@@ -1055,6 +1059,14 @@ impl MainWindow {
             WindowCommand::ShowStart => self.show_start(window, cx),
             WindowCommand::ShowProjects => self.offer_projects(window, cx),
             WindowCommand::EditKeys => self.edit_keys(window, cx),
+            WindowCommand::ExportPreferences => {
+                self.project
+                    .update(cx, |project, cx| project.export_preferences(window, cx));
+            }
+            WindowCommand::ImportPreferences => {
+                self.project
+                    .update(cx, |project, cx| project.import_preferences(window, cx));
+            }
             WindowCommand::Search(command) => self.run_search_command(command, window, cx),
             WindowCommand::CreateProject => {
                 self.show_start(window, cx);

@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 47] = [
+pub const EXPLANATIONS: [(&str, &str); 49] = [
     ("app.extensions.review", "Comments beside the page."),
     (
         "app.extensions.revisions",
@@ -9,6 +9,14 @@ pub const EXPLANATIONS: [(&str, &str); 47] = [
     (
         "app.keyBindings",
         "Opens the file in which keys are changed.",
+    ),
+    (
+        "app.preferences.export",
+        "Saves preferences, colours and keys in a file.",
+    ),
+    (
+        "app.preferences.import",
+        "Replaces preferences, colours and keys by those of a file.",
     ),
     (
         "editor.revision.create",

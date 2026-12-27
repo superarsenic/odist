@@ -42,6 +42,8 @@ pub enum WindowCommand {
     ShowDetails,
     ShowLanguages,
     ShowPreferences,
+    ExportPreferences,
+    ImportPreferences,
     ShowAbout,
     ShowExtensions,
     CheckForUpdates,
@@ -98,7 +100,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 159] = [
+const COMMANDS: [(&str, WindowCommand); 161] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -119,6 +121,8 @@ const COMMANDS: [(&str, WindowCommand); 159] = [
     ("app.quit", WindowCommand::Quit),
     ("app.welcome", WindowCommand::ShowStart),
     ("app.preferences", WindowCommand::ShowPreferences),
+    ("app.preferences.export", WindowCommand::ExportPreferences),
+    ("app.preferences.import", WindowCommand::ImportPreferences),
     ("app.about", WindowCommand::ShowAbout),
     ("app.extensions", WindowCommand::ShowExtensions),
     ("app.checkForUpdates", WindowCommand::CheckForUpdates),

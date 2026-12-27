@@ -231,3 +231,64 @@ fn preferences_open_over_the_welcome_screen_and_change_it(cx: &mut TestAppContex
     assert_eq!(shelf.is_turned_on(Switch::WelcomeScreen), was_on);
     finish(&mut shelf);
 }
+
+fn written(file: &std::path::Path) -> String {
+    std::fs::read_to_string(file).unwrap()
+}
+
+#[gpui::test]
+fn preferences_travel_in_a_file_and_the_earlier_ones_are_kept(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let file = folder.book().with_file_name("mine.json");
+    let mut shelf = in_a_chapter(&folder, cx);
+    let data = folder.0.join("data");
+    let keymap = data.join("keymap.json");
+    let earlier = data.join("preferences-before-import.json");
+    let own_keys = r#"{"shortcuts": {"editor.format.bold": "F9"}}"#;
+    std::fs::write(&keymap, own_keys).unwrap();
+    shelf.act(|project, _, _| project.settings().unwrap().set_palette("nord"));
+    shelf.strike("ctrl-alt-,");
+    shelf.will_choose(file.clone());
+    shelf.point_and_click("Export…");
+    shelf.wait_for("the file is there", |_| file.is_file());
+    assert!(written(&file).contains("nord") && written(&file).contains("F9"));
+
+    std::fs::remove_file(&keymap).unwrap();
+    shelf.act(|project, _, _| project.settings().unwrap().set_palette("gruvbox"));
+    shelf.will_choose(file.clone());
+    shelf.point_and_click("Import…");
+    shelf.wait_for("the import is told", |shelf| {
+        let told = shelf.messages();
+        told.iter()
+            .any(|text| text.starts_with("Preferences imported"))
+    });
+    assert!(shelf.has(DIALOG));
+    let worn = shelf.cx.read(Theme::of);
+    let nord = PALETTES.iter().find(|known| known.id == "nord").unwrap();
+    let nord = [true, false].map(|is_dark| Theme::new(nord, is_dark, false).background);
+    assert!(nord.contains(&worn.background));
+    assert!(written(&keymap).contains("F9"));
+    assert!(written(&earlier).contains("gruvbox"));
+    shelf.strike("escape");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_file_without_preferences_changes_nothing_and_says_why(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let file = folder.book().with_file_name("other.json");
+    std::fs::write(&file, "{}").unwrap();
+    let mut shelf = in_a_chapter(&folder, cx);
+    let before = shelf.cx.read(Theme::of);
+    shelf.strike("ctrl-alt-,");
+    shelf.will_choose(file);
+    shelf.point_and_click("Import…");
+    let problem = shelf.wait_for_problem();
+    assert!(problem.text.contains("no preferences"));
+    assert!(!shelf.has(DIALOG) && shelf.has("problem-The preferences were not imported"));
+    assert_eq!(shelf.cx.read(Theme::of), before);
+    let earlier = folder.0.join("data").join("preferences-before-import.json");
+    assert!(!earlier.exists());
+    shelf.strike("enter");
+    finish(&mut shelf);
+}

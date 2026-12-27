@@ -111,6 +111,17 @@ impl KeymapFile {
         }
     }
 
+    pub fn of_content(content: Map<String, Value>) -> Self {
+        Self {
+            content,
+            lines: EntryLines::default(),
+        }
+    }
+
+    pub const fn content(&self) -> &Map<String, Value> {
+        &self.content
+    }
+
     pub fn write(&self) -> String {
         format!("{:#}\n", Value::Object(self.content.clone()))
     }

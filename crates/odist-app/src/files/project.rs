@@ -321,6 +321,10 @@ impl Project {
         .detach();
     }
 
+    pub(super) fn documents_folder(&self) -> PathBuf {
+        self.computer.folders.documents()
+    }
+
     pub fn data_folder(&self) -> PathBuf {
         self.computer.folders.data()
     }
@@ -1572,7 +1576,7 @@ fn tell_about_copy(path: &Path, missing: &[String], cx: &mut Context<Project>) {
     }
 }
 
-fn chosen(
+pub(super) fn chosen(
     answer: Result<Option<PathBuf>, String>,
     project: &WeakEntity<Project>,
     cx: &mut AsyncWindowContext,

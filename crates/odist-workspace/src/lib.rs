@@ -18,6 +18,7 @@ mod panes_json;
 mod pdf_export;
 mod pictures;
 mod preferences;
+mod preferences_file;
 mod project_path;
 mod project_place;
 mod sample_project;
@@ -50,6 +51,7 @@ pub use preferences::{
     InterfaceStyle, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch, USUAL_PANEL_WIDTH,
     WIDEST_PANEL, WindowBackground, larger_zoom, smaller_zoom,
 };
+pub use preferences_file::{PreferencesFile, PreferencesFileError};
 pub use project_path::ProjectPath;
 pub use project_place::ProjectPlace;
 pub use sample_project::{SampleError, SampleProject, Spelling, write_sample_project};

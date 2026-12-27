@@ -4,6 +4,7 @@ mod export;
 mod import;
 mod mailbox;
 mod outlines;
+mod preferences_file;
 mod problem;
 mod project;
 mod project_settings;

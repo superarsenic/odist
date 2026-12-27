@@ -99,6 +99,8 @@ pub const MENUS: &[Menu] = &[
             entry("document.checkpoint"),
             Separator,
             entry("app.preferences"),
+            entry("app.preferences.export"),
+            entry("app.preferences.import"),
             Separator,
             entry("app.quit"),
         ],

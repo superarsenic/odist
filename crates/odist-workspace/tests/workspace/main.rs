@@ -13,6 +13,7 @@ mod panes;
 mod pdf_export;
 mod pictures;
 mod preferences;
+mod preferences_file;
 mod project_path;
 mod project_place;
 #[path = "../../../odist-pdf/tests/pdf/reader.rs"]

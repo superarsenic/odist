@@ -221,6 +221,7 @@ pub struct PreferencesDialog {
     author: Entity<InputState>,
     picker: Option<Picker>,
     scheme: FocusHandle,
+    files: [FocusHandle; 2],
     shows_schemes: bool,
     installed: Entity<InstalledList>,
     container: FocusHandle,
@@ -262,6 +263,7 @@ impl PreferencesDialog {
             author,
             picker: None,
             scheme: cx.focus_handle(),
+            files: [(); 2].map(|()| cx.focus_handle()),
             shows_schemes: false,
             installed,
             container: cx.focus_handle(),
@@ -761,6 +763,16 @@ impl PreferencesDialog {
         let done = button("done", "Done", &self.done, cx)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(PreferencesEvent::Closed)))
             .a11y_disabled(false);
+        let files = [
+            ("Import…", WindowCommand::ImportPreferences),
+            ("Export…", WindowCommand::ExportPreferences),
+        ];
+        let files = array::from_fn::<_, 2, _>(|index| {
+            let (label, command) = files[index];
+            button(label, label, &self.files[index], cx)
+                .on_click(cx.listener(move |_, _, _, cx| cx.emit(PreferencesEvent::Run(command))))
+                .a11y_disabled(false)
+        });
         let title = self.topic.title();
         div()
             .flex_1()
@@ -784,7 +796,15 @@ impl PreferencesDialog {
                     .child(form)
                     .vertical_scrollbar(&self.scroll),
             )
-            .child(div().flex_none().flex().justify_end().child(done))
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .gap(px(6.0))
+                    .children(files)
+                    .child(div().flex_1())
+                    .child(done),
+            )
             .into_any_element()
     }
 }

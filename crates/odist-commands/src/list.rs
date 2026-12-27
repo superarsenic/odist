@@ -19,6 +19,8 @@ pub const COMMANDS: &[Command] = commands! {
     Application {
         "app.quit", "Quit", Always, ["Mod+Q"], "Q";
         "app.preferences", "Preferences…", Always, ["Mod+Alt+,"], ",";
+        "app.preferences.export", "Export preferences…", Always, [], "E";
+        "app.preferences.import", "Import preferences…", Always, [], "I";
         "app.extensions", "Extensions…", Always, [], "X";
         "app.extensions.vim", "Vim Mode extension", Always, [], "vV";
         "app.extensions.review", "Review extension", Always, [], "mR";

@@ -10,6 +10,7 @@ What is new for people who use Odist, newest version first.
 - Every list of colours has a colour picker, a field for the colour code and "Your colours". Save a colour there to have it for texts, highlights, tables, borders, boxes, styles and the accent, in every project. Press Delete on a saved colour, or "Remove", to take it out.
 - The window background is Solid, Tinted by the wallpaper (Windows 11 22H2 or newer) or Translucent (Windows, Mac and Linux with Wayland). Bars and panels change, pages and menus stay solid.
 - The toolbar can be hidden, under View or in Preferences.
+- "Export preferences…" saves preferences, saved colours and your own keys in a file, and "Import preferences…" takes them over, on another computer for example. Your name and the list of recent projects are not in the file. An import keeps the earlier preferences in a file, and Odist says where it is.
 - Two colour schemes with high contrast, High contrast and Warm contrast, each light and dark. All words and lines in them are easy to see, and the window stays solid.
 - All of these are also commands of their own in the command palette.
 
@@ -20,6 +21,7 @@ What is new for people who use Odist, newest version first.
 - The pictures in the sample project are colour gradients that Odist draws itself, instead of a lighthouse. The table there and the preview in the styles window have other words, too.
 
 **Fixed**
+- A problem that comes up while Preferences are open is told at once, not only after they are closed.
 - The lists of fonts, sizes, styles and colours open by command in distraction-free mode, where nothing appeared before.
 - Fields with numbers are as high as lists, and the tabs of the styles window have room around their words.
 

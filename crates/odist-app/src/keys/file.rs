@@ -1,6 +1,7 @@
 use super::Keys;
 use gpui::App;
 use odist_commands::{KeymapFile, Mistake, Shortcut, defaults_as_file};
+use serde_json::{Map, Value};
 use std::fs::{self, File};
 use std::io::{ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};
@@ -115,6 +116,23 @@ impl KeyFile {
             .map_err(|problem| unchanged(problem.to_string()))?;
         replace(&path, &file.write()).map_err(|error| unchanged(error.to_string()))?;
         Ok(file)
+    }
+
+    pub fn content(&self) -> Result<Option<Map<String, Value>>, String> {
+        if seen_at(&self.path) == Seen::Missing {
+            return Ok(None);
+        }
+        let unread = |reason: String| format!("{NAME} can't be read: {reason}");
+        let text = self.text().map_err(unread)?;
+        let file = KeymapFile::read(&text).map_err(|error| unread(error.to_string()))?;
+        Ok(Some(file.content().clone()))
+    }
+
+    pub fn use_content(&self, content: Map<String, Value>) -> Result<(), String> {
+        let _alone = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);
+        let path = fs::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
+        replace(&path, &KeymapFile::of_content(content).write())
+            .map_err(|error| format!("{NAME} can't be changed: {error}"))
     }
 
     pub fn prepare_to_edit(&self) -> Result<PathBuf, String> {
