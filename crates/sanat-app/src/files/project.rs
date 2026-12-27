@@ -2,11 +2,10 @@ use super::chapter::{Chapter, ChapterEvent, ChapterLook, Ended, SaveState};
 use super::computer::{Computer, Opened, OpeningNotes, blank_document, free_chapter};
 use super::export::Exporting;
 use super::mailbox::{Sender, mailbox};
-use super::older_project::{not_copied, offer_to_copy, title, what_was_left_out};
 use super::outlines::AwaitedPlace;
 use super::problem::{
     Problem, Remedy, in_plain_words, name_of, opening_problem, opening_text, publication_text,
-    quoted,
+    quoted, title,
 };
 use super::project_settings::{self, ProjectLook, SettingsPlace};
 use super::settings;
@@ -20,9 +19,8 @@ use sanat_core::style::Styles;
 use sanat_core::{EventRef, Id, PageSetup, ResolvedStyles};
 use sanat_store::{
     DOCUMENT_EXTENSION, DocumentStore, ProjectStore, RecoveredFile, StoreError,
-    discard_working_copy, documents_named_like, files_beside, import_project, is_document_name,
-    move_document, recover_working_copies, resolved_path, set_journals_aside,
-    without_document_ending,
+    discard_working_copy, files_beside, is_document_name, move_document, recover_working_copies,
+    resolved_path, set_journals_aside, without_document_ending,
 };
 use sanat_text::{Fonts, Typesetter};
 use sanat_workspace::{
@@ -119,7 +117,6 @@ fn contents_of(
     };
     let (kept, problem) = match place.open() {
         Ok(kept) => (kept, None),
-        Err(StoreError::OlderFormat(version)) => return Err(StoreError::OlderFormat(version)),
         Err(error) => (None, Some(error)),
     };
     let mut look = ProjectLook::default();
@@ -536,9 +533,6 @@ impl Project {
                 cx.notify();
                 match contents {
                     Ok(contents) => project.enter(contents, wanted, window, cx),
-                    Err(StoreError::OlderFormat(_)) => {
-                        cx.emit(ProjectEvent::Problem(offer_to_copy(&folder)));
-                    }
                     Err(error) => {
                         let title = format!("The project “{}” can't be opened", title(&folder));
                         let problem = Problem::plain(title, in_plain_words(&error));
@@ -720,12 +714,7 @@ impl Project {
             }
             Err(error) => {
                 self.awaited = None;
-                let problem = if let StoreError::OlderFormat(_) = error {
-                    offer_to_copy(&self.folder.clone().unwrap_or_default())
-                } else {
-                    Problem::not_opened(&path, &error)
-                };
-                cx.emit(ProjectEvent::Problem(problem));
+                cx.emit(ProjectEvent::Problem(Problem::not_opened(&path, &error)));
             }
         }
         self.list_again(cx);
@@ -916,7 +905,6 @@ impl Project {
         match remedy {
             Remedy::None => {}
             Remedy::KeepOpen => self.plan = None,
-            Remedy::Import { from, to } => self.import(from, to, window, cx),
             Remedy::OpenAgain(path) => self.open_path(path, window, cx),
             Remedy::OpenWithoutJournal(path) => self.open_with(
                 path,
@@ -939,36 +927,6 @@ impl Project {
                 }
             }
         }
-    }
-
-    fn import(&mut self, from: PathBuf, to: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let work_folder = self.computer.work_folder();
-        let former_copies = self.computer.folders.former_copies();
-        cx.emit(ProjectEvent::Message("Copying the project…".into()));
-        let (source, target) = (from.clone(), to.clone());
-        let settings = self.settings.clone();
-        let importing = cx.background_spawn(async move {
-            let imported = import_project(&source, &target, &work_folder, Some(&former_copies))?;
-            if let (Some(settings), Ok(target)) = (settings, resolved_path(&target)) {
-                settings.take_over_former_view(&target, &imported.former_state);
-            }
-            Ok::<_, StoreError>(imported)
-        });
-        cx.spawn_in(window, async move |project, cx| {
-            let imported = importing.await;
-            let _ = project.update_in(cx, |project, window, cx| match imported {
-                Ok(imported) => {
-                    if let Some(problem) = what_was_left_out(&to, &imported) {
-                        cx.emit(ProjectEvent::Problem(problem));
-                    }
-                    let made = format!("The copy “{}” is ready.", title(&to));
-                    cx.emit(ProjectEvent::Message(made.into()));
-                    project.open_folder(to, window, cx);
-                }
-                Err(error) => cx.emit(ProjectEvent::Problem(not_copied(&from, &error))),
-            });
-        })
-        .detach();
     }
 
     fn put_back(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
@@ -1127,8 +1085,8 @@ impl Project {
         let extension = extension.as_deref().unwrap_or(DOCUMENT_EXTENSION);
         let target = path.with_file_name(format!("{name}.{extension}"));
         let lower = |path: &Path| path.to_string_lossy().to_lowercase();
-        let mut namesakes = documents_named_like(&target).into_iter();
-        if namesakes.any(|namesake| lower(&namesake) != lower(path)) {
+        let is_taken = target.symlink_metadata().is_ok();
+        if is_taken && lower(&target) != lower(path) {
             return Task::ready(Err(format!("A chapter called “{name}” already exists.")));
         }
         let Some(chapter) = chapter else {

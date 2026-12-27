@@ -4,7 +4,7 @@ use sanat_workspace::SplitDirection::{Down, Right};
 use sanat_workspace::{
     Area, Direction, LARGEST_PANE_COUNT, PaneId, Panes, ProjectPath, Resize, SMALLEST_SHARE,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 const ACCURACY: f64 = 1e-9;
 
@@ -43,8 +43,12 @@ fn chapters(panes: &Panes) -> Vec<String> {
         .collect()
 }
 
+fn from_text(text: &str, find: &mut dyn FnMut(ProjectPath) -> Option<ProjectPath>) -> Panes {
+    Panes::from_json(&serde_json::from_str(text).unwrap_or(Value::Null), find)
+}
+
 fn restored(text: &str) -> Panes {
-    Panes::from_text(text, &mut Some)
+    from_text(text, &mut Some)
 }
 
 #[test]
@@ -238,7 +242,7 @@ fn panes_come_back_without_chapters_that_are_gone() {
 
     let without = |gone: &'static str| {
         let mut find = |chapter: ProjectPath| (chapter.as_str() != gone).then_some(chapter);
-        Panes::from_text(&text, &mut find)
+        from_text(&text, &mut find)
     };
     let fewer = without("two.sana");
     assert_eq!(chapters(&fewer), ["one.sana"; 2]);
@@ -251,12 +255,12 @@ fn panes_come_back_without_chapters_that_are_gone() {
 #[test]
 fn chapters_can_come_back_under_another_name() {
     let text = json!({"chapter": "one.sana", "active": true}).to_string();
-    let panes = Panes::from_text(&text, &mut |_| Some(path("one (converted).sana")));
+    let panes = from_text(&text, &mut |_| Some(path("one (converted).sana")));
     assert_eq!(chapters(&panes), ["one (converted).sana"]);
 }
 
 #[test]
-fn the_text_of_the_former_version_is_read() {
+fn nested_splits_are_read() {
     let text = concat!(
         r#"{"first":{"chapter":"one.sana"},"second":{"first":{"chapter":"part/two.sana"},"#,
         r#""second":{"active":true,"chapter":"part/two.sana"},"share":0.5,"split":"down"},"#,
@@ -291,7 +295,7 @@ fn damaged_descriptions_leave_one_pane() {
     ] {
         assert_eq!(restored(text), Panes::default(), "{:.60}", text);
     }
-    let gone = Panes::from_text(r#"{"chapter":"a"}"#, &mut |_| None);
+    let gone = from_text(r#"{"chapter":"a"}"#, &mut |_| None);
     assert_eq!(gone, Panes::default());
 }
 

@@ -92,9 +92,4 @@ impl Panes {
             None => Self::default(),
         }
     }
-
-    pub fn from_text(text: &str, find: Find<'_>) -> Self {
-        let value = serde_json::from_str(text).unwrap_or(Value::Null);
-        Self::from_json(&value, find)
-    }
 }

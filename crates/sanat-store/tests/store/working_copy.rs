@@ -283,38 +283,6 @@ fn changes_left_by_a_crash_reach_the_cloud_folder_at_the_next_start() {
 }
 
 #[test]
-fn a_working_copy_with_the_former_ending_loses_nothing() {
-    let crashed = || {
-        let cloud = Cloud::with(&plain(&["start"]));
-        let mut store = cloud.open();
-        append(&mut store, " unsent");
-        cloud.crash([store]);
-        let mut renamed = 0;
-        for file in cloud.copies() {
-            let name = file.file_name().unwrap().to_str().unwrap().to_owned();
-            if name.contains(".sana") {
-                let former = file.with_file_name(name.replace(".sana", ".scribe"));
-                fs::rename(&file, former).unwrap();
-                renamed += 1;
-            }
-        }
-        assert!(renamed > 0);
-        cloud
-    };
-    let cloud = crashed();
-    let recovered = recover_working_copies(&cloud.work()).unwrap();
-    assert!(recovered[0].outcome.as_ref().unwrap().is_written);
-    assert_eq!(text_in(&cloud.chapter()), "start unsent");
-    assert!(cloud.copies().is_empty());
-    let cloud = crashed();
-    let store = cloud.open();
-    assert_eq!(first_text(store.document()), "start unsent");
-    store.close().unwrap();
-    assert_eq!(text_in(&cloud.chapter()), "start unsent");
-    assert!(cloud.copies().is_empty());
-}
-
-#[test]
 fn changes_stay_on_this_computer_while_the_cloud_folder_is_missing() {
     let cloud = Cloud::with(&plain(&["start"]));
     let away = cloud.folder.file("away");

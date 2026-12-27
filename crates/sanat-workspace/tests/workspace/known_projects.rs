@@ -1,13 +1,10 @@
 use crate::computer_settings::Computer;
 use crate::path;
-use sanat_workspace::{ComputerSettings, Panes, ProjectPath, SplitDirection};
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use sanat_workspace::{Panes, ProjectPath, SplitDirection};
+use std::path::PathBuf;
 
 const MOST_SHOWN: usize = 12;
 const MOST_REMEMBERED: usize = 100;
-const SPLITS: &str = "{\"split\":\"right\",\"share\":0.6,\"first\":{\"chapter\":\
-    \"One.sana\"},\"second\":{\"chapter\":\"Part/Two.sana\",\"active\":true}}";
 
 fn project(computer: &Computer, name: &str) -> PathBuf {
     for chapter in ["One.sana", "Part/Two.sana"] {
@@ -26,18 +23,6 @@ fn two_panes() -> Panes {
     assert!(panes.split(SplitDirection::Down));
     panes.show(path("Part/Two.sana"));
     panes
-}
-
-fn former(state: &[(&str, &str)]) -> BTreeMap<String, String> {
-    let state = state.iter();
-    state
-        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
-        .collect()
-}
-
-fn taken_over(window: &ComputerSettings, project: &Path, state: &[(&str, &str)]) -> Option<Panes> {
-    window.take_over_former_view(project, &former(state));
-    window.view_of(project)
 }
 
 #[test]
@@ -137,44 +122,4 @@ fn chapters_that_are_gone_are_not_opened() {
     assert_eq!(chapters(&view), [Some(path("One.sana"))]);
     std::fs::remove_file(project.join("One.sana")).unwrap();
     assert_eq!(window.view_of(&project), None);
-}
-
-#[test]
-fn an_imported_project_opens_where_the_cpp_version_left_it() {
-    let computer = Computer::new();
-    let window = computer.window();
-    let project = project(&computer, "1");
-    let state = [
-        ("state.currentChapter", "Part/Two.sana"),
-        ("state.splits", SPLITS),
-    ];
-    let view = taken_over(&window, &project, &state).unwrap();
-    let both = [path("One.sana"), path("Part/Two.sana")];
-    assert_eq!(chapters(&view), both.clone().map(Some));
-    assert_eq!(view.active_chapter(), Some(&both[1]));
-    let share = view.dividers()[0].share;
-    assert_eq!(share, 0.6);
-    window.close().unwrap();
-    let view = computer.window().view_of(&project).unwrap();
-    assert_eq!(view.dividers()[0].share, share);
-}
-
-#[test]
-fn the_open_chapter_counts_when_the_former_splits_say_nothing() {
-    let computer = Computer::new();
-    let window = computer.window();
-    let project = project(&computer, "1");
-    let chapter = ("state.currentChapter", "Part/Two.sana");
-    let gone = "{\"chapter\":\"gone.sana\",\"active\":true}";
-    for splits in ["", "{", "[]", gone] {
-        let view = taken_over(&window, &project, &[chapter, ("state.splits", splits)]);
-        assert_eq!(chapters(&view.unwrap()), [Some(path(chapter.1))]);
-    }
-    let view = taken_over(&window, &project, &[chapter]);
-    assert_eq!(chapters(&view.unwrap()), [Some(path(chapter.1))]);
-    for state in ["../1/One.sana", "gone.sana", ""] {
-        let view = taken_over(&window, &project, &[("state.currentChapter", state)]);
-        assert_eq!(view, None, "{state}");
-    }
-    assert_eq!(taken_over(&window, &project, &[]), None);
 }

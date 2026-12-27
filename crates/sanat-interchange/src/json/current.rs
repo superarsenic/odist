@@ -40,7 +40,7 @@ pub fn read(mut file: Fields, budget: &Budget) -> Result<Document, ImportError> 
     Ok(Document::from_parts(parts)?)
 }
 
-pub fn numbered<T>(
+fn numbered<T>(
     values: Vec<Value>,
     budget: &Budget,
     read: impl Fn(Value) -> Read<T>,

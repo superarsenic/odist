@@ -30,14 +30,3 @@ fn other_addresses_are_no_places() {
         assert_eq!(ProjectPlace::of_link(&address), None, "{address}");
     }
 }
-
-#[test]
-fn links_written_under_the_former_name_still_lead_to_their_place() {
-    let (document, paragraph) = (Id::generate(), Id::generate());
-    let place = ProjectPlace::of_link(&format!("scribe:{document}#{paragraph}")).unwrap();
-    assert_eq!(
-        (place.document, place.paragraph),
-        (document, Some(paragraph))
-    );
-    assert_eq!(place.to_string(), format!("sanat:{document}#{paragraph}"));
-}

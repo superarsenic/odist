@@ -44,10 +44,6 @@ impl Folders for TestFolders {
         self.root.clone()
     }
 
-    fn former_copies(&self) -> PathBuf {
-        self.root.join("former copies")
-    }
-
     fn is_shared(&self, _: &Path) -> bool {
         self.is_shared
     }
@@ -423,14 +419,6 @@ impl Shelf {
         self.events.borrow().contains(event)
     }
 
-    pub fn open_sample_of_the_earlier_version(&mut self, folder: &TestFolder) -> Problem {
-        let from =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../sanat-store/tests/former/project");
-        copy_folder(&from, &folder.0.join("Büch"));
-        self.start_opening(folder.0.join("Büch"));
-        self.wait_for_problem()
-    }
-
     pub fn is_in(&mut self, folder: &Path) -> bool {
         self.cx
             .read(|cx| self.project.read(cx).folder() == Some(folder))
@@ -573,17 +561,4 @@ fn path_with(book: &Path, id: Id) -> PathBuf {
         Err(error) => error == StoreError::InUse,
     };
     paths.find(holds).unwrap_or_default()
-}
-
-pub fn copy_folder(from: &Path, to: &Path) {
-    std::fs::create_dir_all(to).unwrap();
-    for entry in std::fs::read_dir(from).unwrap() {
-        let entry = entry.unwrap();
-        let target = to.join(entry.file_name());
-        if entry.path().is_dir() {
-            copy_folder(&entry.path(), &target);
-        } else {
-            std::fs::copy(entry.path(), target).unwrap();
-        }
-    }
 }

@@ -1,9 +1,5 @@
-use super::family::StyleKind;
-use super::json::read_paragraph_changes;
-use super::paragraph::ParagraphStyleKind;
-use super::{ParagraphChanges, ParagraphLook, Styles};
-use crate::StyleRef;
-use serde_json::{Map, Value, json};
+use super::Styles;
+use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
 const FAMILIES: [(&str, &str, &str); 4] = [
@@ -57,35 +53,5 @@ impl Styles {
         let lists = lists.into_iter();
         let styles: Map<String, Value> = lists.map(|(name, list)| (name, list.into())).collect();
         Self::from_json(&styles.into())
-    }
-
-    pub fn from_text_of_page_setup(page_setup: &Value) -> Self {
-        let mut text = json!({
-            "spaceAfter": page_setup["paragraphSpacing"],
-            "alignment": page_setup["bodyAlignment"],
-        });
-        for (name, value) in page_setup.as_object().into_iter().flatten() {
-            if !["spaceAfter", "alignment", "columns"].contains(&&**name) {
-                text[name] = value.clone();
-            }
-        }
-        let read = read_paragraph_changes(&text);
-        let usual = ParagraphLook::default();
-        let changes = ParagraphChanges {
-            font_family: read.font_family.filter(|font| *font != usual.font_family),
-            font_size: read.font_size.filter(|size| *size != usual.font_size),
-            line_spacing: read
-                .line_spacing
-                .filter(|spacing| *spacing != usual.line_spacing),
-            space_after: read.space_after.filter(|space| *space != usual.space_after),
-            alignment: read
-                .alignment
-                .filter(|alignment| *alignment != usual.alignment),
-            ..read
-        };
-        let mut styles = Self::default();
-        let changes = ParagraphStyleKind::within_limits(changes);
-        styles.paragraphs.set_changes(StyleRef::Body, changes);
-        styles
     }
 }

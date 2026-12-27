@@ -1,6 +1,5 @@
 mod current;
 mod fields;
-mod legacy;
 mod parts;
 mod writer;
 
@@ -17,14 +16,11 @@ pub const JSON_VERSION: u64 = 100;
 pub const MAX_JSON_BYTES: usize = 512 * 1024 * 1024;
 
 const FORMAT: &str = "sanat-document";
-const FORMER_FORMAT: &str = "scribe-document";
-const NEWEST_LEGACY_VERSION: u64 = 18;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Import {
     pub document: Document,
     pub assets: Assets,
-    pub names_its_document: bool,
 }
 
 pub fn from_json(json: &[u8]) -> Result<Import, ImportError> {
@@ -40,22 +36,17 @@ pub(crate) fn from_json_within(json: &[u8], budget: &Budget) -> Result<Import, I
     let mut file = Fields::of(value).ok_or(ImportError::NotSanat)?;
     let format = file.take("format");
     let format = format.as_ref().and_then(Value::as_str);
-    if !matches!(format, Some(FORMAT | FORMER_FORMAT)) {
+    if format != Some(FORMAT) {
         return Err(ImportError::NotSanat);
     }
     let version = file.take("version").as_ref().and_then(Value::as_u64);
     let assets = read_assets(file.take("assets"), budget)?;
     let document = match version {
         None | Some(0) => return Err(ImportError::MissingVersion),
-        Some(1..=NEWEST_LEGACY_VERSION) => legacy::read(file, budget)?,
         Some(JSON_VERSION) => current::read(file, budget)?,
         Some(version) => return Err(ImportError::UnknownVersion(version)),
     };
-    Ok(Import {
-        document,
-        assets,
-        names_its_document: version == Some(JSON_VERSION),
-    })
+    Ok(Import { document, assets })
 }
 
 fn read_assets(assets: Option<Value>, budget: &Budget) -> Result<Assets, ImportError> {

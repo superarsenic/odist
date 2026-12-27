@@ -8,8 +8,6 @@ pub enum LeftOut {
     Characters(usize),
     #[error("the {part} of paragraph or table part {number} cannot be read")]
     Attributes { number: usize, part: &'static str },
-    #[error("{0} paragraphs or table parts have no place in the document")]
-    WithoutPlace(usize),
     #[error("{0} comments or marked changes cannot be read")]
     Annotations(usize),
     #[error("the detail \u{201c}{0}\u{201d} of the chapter cannot be read")]
@@ -18,8 +16,6 @@ pub enum LeftOut {
     Picture(String),
     #[error("the setting \u{201c}{0}\u{201d} cannot be read")]
     Setting(String),
-    #[error("{0} styles of the project cannot be read")]
-    Styles(usize),
     #[error("the part \u{201c}{0}\u{201d} of the file is damaged")]
     Table(&'static str),
     #[error("the file holds {0} more documents")]

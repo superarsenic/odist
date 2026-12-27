@@ -12,7 +12,6 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub const PROJECT_FILE_NAME: &str = "project.sanat-project";
-pub const FORMER_PROJECT_FILE_NAME: &str = "project.scribe-project";
 
 const PENDING_SUFFIX: &str = ".settings";
 const LAST_GOOD_SUFFIX: &str = ".last-good";
@@ -29,23 +28,6 @@ pub struct ProjectFile {
     pending_file: Option<PathBuf>,
     kind: SettingsKind,
     text: ProjectText,
-}
-
-pub fn project_file_in(folder: &Path) -> PathBuf {
-    let former = folder.join(FORMER_PROJECT_FILE_NAME);
-    let today = folder.join(PROJECT_FILE_NAME);
-    let is_there = |path: &Path| path.symlink_metadata().is_ok();
-    if !is_there(&today) && is_there(&former) {
-        former
-    } else {
-        today
-    }
-}
-
-pub(crate) fn is_project_file_name(path: &Path) -> bool {
-    [PROJECT_FILE_NAME, FORMER_PROJECT_FILE_NAME]
-        .iter()
-        .any(|name| path == Path::new(name))
 }
 
 fn pending_text(changes: &SettingChanges) -> String {
@@ -139,16 +121,6 @@ impl ProjectFile {
         }
         file.start_afresh(&bytes)?;
         Ok(file)
-    }
-
-    pub(crate) fn placed(
-        path: &Path,
-        work_folder: &Path,
-        kind: SettingsKind,
-    ) -> Result<(), StoreError> {
-        let file = Self::at(path, work_folder, kind)?;
-        let _lock = file.lock()?;
-        file.start_afresh(&fs::read(&file.path)?)
     }
 
     fn set_aside(&self) -> Result<PathBuf, StoreError> {

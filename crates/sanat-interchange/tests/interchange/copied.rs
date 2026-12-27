@@ -104,14 +104,3 @@ fn a_damaged_own_part_leaves_the_html() {
     let contents = ClipboardContents::new(Some(damaged), None);
     assert_eq!(read(&contents).plain_text(), "text");
 }
-
-#[test]
-fn text_copied_in_a_version_with_the_former_name_comes_back_whole() {
-    let fragment = build(vec![paragraph("one"), paragraph("two")]);
-    let html = copied(&fragment).html.unwrap();
-    let former = html.replace("sanat-fragment", "scribe-fragment");
-    assert_ne!(former, html);
-    let contents = ClipboardContents::new(Some(former), None);
-    assert!(contents.own.is_some());
-    assert_eq!(read(&contents), fragment);
-}

@@ -6,7 +6,6 @@ use crate::{Assets, ClipboardContents, base64, to_json, to_plain_text, without_o
 use sanat_core::{Document, DocumentParts, Id, Node, StyleSheet, Text, attribute};
 
 const OWN_START: &str = "<meta name=\"sanat-fragment\" content=\"";
-const FORMER_OWN_START: &str = "<meta name=\"scribe-fragment\" content=\"";
 const OWN_END: char = '"';
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,8 +39,7 @@ fn without_list_of_a_single_paragraph(fragment: &Document) -> Document {
 }
 
 fn own_part_of(html: &str) -> Option<Vec<u8>> {
-    let own = html.split_once(OWN_START);
-    let (_, rest) = own.or_else(|| html.split_once(FORMER_OWN_START))?;
+    let (_, rest) = html.split_once(OWN_START)?;
     let (own, _) = rest.split_once(OWN_END)?;
     base64::decode(own)
 }

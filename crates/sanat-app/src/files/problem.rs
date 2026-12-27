@@ -15,7 +15,6 @@ pub enum Remedy {
     Discard(PathBuf),
     ThrowAway(PathBuf),
     KeepOpen,
-    Import { from: PathBuf, to: PathBuf },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,6 +34,11 @@ const OK: Choice = Choice {
     label: "OK",
     remedy: Remedy::None,
 };
+
+pub fn title(folder: &Path) -> String {
+    let name = folder.file_name().unwrap_or(folder.as_os_str());
+    name.to_string_lossy().into_owned()
+}
 
 pub fn name_of(path: &Path) -> String {
     let name = path.file_stem().or(path.file_name());
@@ -61,8 +65,8 @@ pub fn in_plain_words(error: &StoreError) -> String {
             "It is open in another window or program. Close it there and try again.".into()
         }
         StoreError::NotASanatFile => "This is not a Sanat document.".into(),
-        StoreError::OlderFormat(_) => "It was made with scribe, the earlier version of Sanat. \
-             This version can't open such files yet. The file was not changed."
+        StoreError::OlderFormat(_) => "It has a format from an early version of Sanat, which this \
+             version can't open. The file was not changed."
             .into(),
         StoreError::NewerFormat(_) => {
             "It was made with a newer version of Sanat. Open it with that version.".into()

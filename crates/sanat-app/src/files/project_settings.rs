@@ -2,7 +2,7 @@ use super::mailbox::Sender;
 use sanat_core::style::Styles;
 use sanat_core::{PageSetup, ResolvedStyles, StyleSheet};
 use sanat_store::{
-    ProjectFile, ProjectPace, ProjectStore, Settings, SettingsKind, StoreError, project_file_in,
+    PROJECT_FILE_NAME, ProjectFile, ProjectPace, ProjectStore, Settings, SettingsKind, StoreError,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -95,7 +95,7 @@ pub struct SettingsPlace {
 
 impl SettingsPlace {
     fn path(&self) -> PathBuf {
-        project_file_in(&self.folder)
+        self.folder.join(PROJECT_FILE_NAME)
     }
 
     fn keep(&self, file: ProjectFile) -> Result<ProjectStore, StoreError> {

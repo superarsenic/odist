@@ -1,5 +1,4 @@
-use sanat_core::encoding::annotations_from;
-use sanat_core::{AnnotationSet, Attributes, Id};
+use sanat_core::{Attributes, Id};
 use serde_json::{Map, Value};
 
 pub type Problem = &'static str;
@@ -13,12 +12,6 @@ impl Fields {
             Value::Object(entries) => Some(Self(entries)),
             _ => None,
         }
-    }
-
-    pub fn without_nulls(value: Value) -> Option<Self> {
-        let mut fields = Self::of(value)?;
-        fields.0.retain(|_, value| !value.is_null());
-        Some(fields)
     }
 
     pub fn take(&mut self, name: &str) -> Option<Value> {
@@ -63,20 +56,11 @@ impl Fields {
         }
     }
 
-    pub fn annotations(&mut self) -> Read<AnnotationSet> {
-        let annotations = annotations_from(self.take("annotations"));
-        annotations.map_err(|_| "its annotations cannot be read")
-    }
-
     pub fn end(self) -> Read<()> {
         if self.0.is_empty() {
             Ok(())
         } else {
             Err("it has a field that this build does not know")
         }
-    }
-
-    pub fn into_entries(self) -> Map<String, Value> {
-        self.0
     }
 }

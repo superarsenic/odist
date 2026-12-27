@@ -9,7 +9,5 @@ mod exported;
 mod html_export;
 mod html_import;
 mod json;
-mod legacy;
 mod markdown;
 mod paste;
-mod sample;

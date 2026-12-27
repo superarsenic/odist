@@ -1,68 +1,504 @@
 {
   "format": "sanat-document",
-  "version": 18,
-  "containers": [
-    {"id": "87100235-13a4-5ab2-99f5-aff55cbc1584", "type": "callout", "attributes": {"kind": "custom:d4f1cf95-54c9-57a3-82e4-afb27aaf869a"}},
-    {"id": "dbd16e29-e404-50ac-833d-714b2a093233", "type": "table", "attributes": {"widths": "3000,4000", "style": "grey-lines"}},
-    {"id": "6999f842-6bd0-5413-a838-c371737140aa", "type": "row", "parent": "dbd16e29-e404-50ac-833d-714b2a093233", "attributes": {"header": "true"}},
-    {"id": "c9e8251c-da62-5b85-9713-9eafb07df319", "type": "cell", "parent": "6999f842-6bd0-5413-a838-c371737140aa"},
-    {"id": "334d1d02-7419-5229-b83f-0793e09c8c56", "type": "cell", "parent": "6999f842-6bd0-5413-a838-c371737140aa"},
-    {"id": "7a9d39e0-4ed2-5ce2-b095-644e7bb5b22f", "type": "row", "parent": "dbd16e29-e404-50ac-833d-714b2a093233"},
-    {"id": "970f7cb7-2ead-55a3-b75e-ed089a51acae", "type": "cell", "parent": "7a9d39e0-4ed2-5ce2-b095-644e7bb5b22f"},
-    {"id": "be38e59b-1bf8-519a-b91b-2a361c4b383c", "type": "cell", "parent": "7a9d39e0-4ed2-5ce2-b095-644e7bb5b22f"},
-    {"id": "df3df61b-c34a-5fba-b668-db28cbfb7ca5", "type": "row", "parent": "dbd16e29-e404-50ac-833d-714b2a093233"},
-    {"id": "59daf42f-00a7-5473-8daf-45a1c81006f1", "type": "cell", "parent": "df3df61b-c34a-5fba-b668-db28cbfb7ca5"},
-    {"id": "60cf22dd-a987-515a-ab37-b800046b693e", "type": "cell", "parent": "df3df61b-c34a-5fba-b668-db28cbfb7ca5"},
-    {"id": "68fc2040-2e55-51b6-894f-5235c5c51d1e", "type": "row", "parent": "dbd16e29-e404-50ac-833d-714b2a093233"},
-    {"id": "8bfea389-c094-5291-b9da-5c7966dd4aa6", "type": "cell", "parent": "68fc2040-2e55-51b6-894f-5235c5c51d1e"},
-    {"id": "6c0b048d-8fbf-5ba5-a8bb-8231419e7734", "type": "cell", "parent": "68fc2040-2e55-51b6-894f-5235c5c51d1e"},
-    {"id": "92e3c2a2-2179-511a-87a4-16391d7b602c", "type": "row", "parent": "dbd16e29-e404-50ac-833d-714b2a093233"},
-    {"id": "338e5134-c6e7-5af8-a69d-5881288aca64", "type": "cell", "parent": "92e3c2a2-2179-511a-87a4-16391d7b602c"},
-    {"id": "e127fe51-ebb1-5f0b-92a4-3df736d60998", "type": "cell", "parent": "92e3c2a2-2179-511a-87a4-16391d7b602c"},
-    {"id": "a3cd3350-1941-5221-aef1-e3d8f53f9b87", "type": "row", "parent": "dbd16e29-e404-50ac-833d-714b2a093233"},
-    {"id": "1713833a-fbee-52ee-a068-c25f580e29c1", "type": "cell", "parent": "a3cd3350-1941-5221-aef1-e3d8f53f9b87"},
-    {"id": "64741d4f-b75d-5a21-b356-ba0d7cc6fb5b", "type": "cell", "parent": "a3cd3350-1941-5221-aef1-e3d8f53f9b87"},
-    {"id": "61da4258-c1af-5ee9-9bbc-6064dfa30507", "type": "callout", "attributes": {"kind": "custom:d4f1cf95-54c9-57a3-82e4-afb27aaf869a"}}
-  ],
-  "blocks": [
-    {"id": "80c25afd-7444-5cd3-99c2-51b8dc91af70", "style": "Title", "text": "Writing and formatting"},
-    {"id": "a178ceb6-fae5-5899-ae5d-cac3a85b2210", "style": "Heading 1", "text": "Letters"},
-    {"id": "487f6de4-0d63-5945-a1f2-0a7e670db035", "style": "Body", "text": "Text can be bold Ctrl+B, italic Ctrl+I, underlined Ctrl+U or struck through Ctrl+Shift+X. It can be written in capitals Ctrl+Shift+A or Small Capitals Ctrl+Shift+K, raised as in E = mc2 Ctrl+. or lowered as in H2O Ctrl+,.", "runs": [{"length": 12}, {"length": 4, "marks": ["bold"]}, {"length": 1}, {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 2}, {"length": 6, "marks": ["italic"]}, {"length": 1}, {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 2}, {"length": 10, "marks": ["underline"]}, {"length": 1}, {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 4}, {"length": 14, "marks": ["strikethrough"]}, {"length": 1}, {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 23}, {"length": 8, "marks": ["allCaps"]}, {"length": 1}, {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 4}, {"length": 14, "marks": ["smallCaps"]}, {"length": 1}, {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 21}, {"length": 1, "marks": ["superscript"]}, {"length": 1}, {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 19}, {"length": 1, "marks": ["subscript"]}, {"length": 2}, {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 1}]},
-    {"id": "c1a947a1-d07b-58cd-b4f8-f0dba971a1c8", "style": "Body", "text": "The size can be smaller or larger: Ctrl+Shift+, and Ctrl+Shift+. change it by a point, and the toolbar has a field for exact sizes. Ctrl+Alt+F changes the font.", "runs": [{"length": 16}, {"length": 7, "size": 9.0}, {"length": 4}, {"length": 6, "size": 18.0}, {"length": 2}, {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 5}, {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 68}, {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 18}]},
-    {"id": "8f179f2c-77c8-516a-8884-c8cdc48653ec", "style": "Body", "text": "Text has seven named colours, red, orange, yellow, green, blue, purple and grey, which adapt to light and dark pages. It can also have any exact colour. The same goes for highlights: Ctrl+Shift+H is the yellow one, and Green highlight and Blue highlight are two of the other colours.", "runs": [{"length": 30}, {"length": 3, "color": "red"}, {"length": 2}, {"length": 6, "color": "orange"}, {"length": 2}, {"length": 6, "color": "yellow"}, {"length": 2}, {"length": 5, "color": "green"}, {"length": 2}, {"length": 4, "color": "blue"}, {"length": 2}, {"length": 6, "color": "purple"}, {"length": 5}, {"length": 4, "color": "grey"}, {"length": 56}, {"length": 16, "color": "#008080"}, {"length": 20}, {"length": 10, "highlight": "yellow"}, {"length": 2}, {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 24}, {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"}, {"length": 5}, {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"}, {"length": 16}, {"length": 5, "highlight": "green"}, {"length": 1}, {"length": 7, "highlight": "blue"}, {"length": 1}]},
-    {"id": "b979aa91-a407-54f9-97de-5ba6439ff5be", "style": "Body", "parent": "87100235-13a4-5ab2-99f5-aff55cbc1584", "text": "Select this rather overdone sentence and press Ctrl+\\. All its character formatting is gone.", "runs": [{"length": 12}, {"length": 7, "marks": ["bold"], "color": "red"}, {"length": 8, "marks": ["bold"], "color": "red", "size": 16.0}, {"length": 20}, {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 39}]},
-    {"id": "56fe779d-495f-5632-9809-5f8bfb2f3bb2", "style": "Heading 1", "text": "Paragraph styles"},
-    {"id": "5063bff7-708a-5364-b106-4cfbd7e0830d", "style": "Body", "text": "A style is a named look for whole paragraphs. Use one for every heading, and changing the style changes all of them."},
-    {"id": "11f19d48-873c-58d5-8b21-1e0d41a179a0", "style": "Body", "parent": "c9e8251c-da62-5b85-9713-9eafb07df319", "text": "Style"},
-    {"id": "9c92a9e3-f61a-5583-b045-6f7df9757593", "style": "Body", "parent": "334d1d02-7419-5229-b83f-0793e09c8c56", "text": "Keys"},
-    {"id": "908d6c2b-8d85-5569-8b58-874d2a323109", "style": "Body", "parent": "970f7cb7-2ead-55a3-b75e-ed089a51acae", "text": "Body text"},
-    {"id": "e32b9a84-4ed4-5a6d-ab73-2d60515539cc", "style": "Body", "parent": "be38e59b-1bf8-519a-b91b-2a361c4b383c", "text": "Alt+0", "runs": [{"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}]},
-    {"id": "ba127652-53a2-54aa-bde2-437ef35cf3ff", "style": "Body", "parent": "59daf42f-00a7-5473-8daf-45a1c81006f1", "text": "Heading 1 to 6"},
-    {"id": "58e2abb4-d82b-58b1-8be4-7b9b5374673b", "style": "Body", "parent": "60cf22dd-a987-515a-ab37-b800046b693e", "text": "Alt+1 to Alt+6", "runs": [{"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 4}, {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}]},
-    {"id": "1fdb83ef-ff1e-5308-9cda-d70e26326828", "style": "Body", "parent": "8bfea389-c094-5291-b9da-5c7966dd4aa6", "text": "Title"},
-    {"id": "792ce440-f3bc-51f4-8fb7-2ffb955a333b", "style": "Body", "parent": "6c0b048d-8fbf-5ba5-a8bb-8231419e7734", "text": "Alt+T", "runs": [{"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}]},
-    {"id": "e5c6d638-aaf1-57b5-a549-3f5da0fbd985", "style": "Body", "parent": "338e5134-c6e7-5af8-a69d-5881288aca64", "text": "Subtitle"},
-    {"id": "35660c6c-4cb9-58a6-9e11-5d0a19397cb2", "style": "Body", "parent": "e127fe51-ebb1-5f0b-92a4-3df736d60998", "text": "Alt+Shift+T", "runs": [{"length": 11, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}]},
-    {"id": "ac39fa07-ae3d-5d85-b298-276d3aef7fcb", "style": "Body", "parent": "1713833a-fbee-52ee-a068-c25f580e29c1", "text": "Quote"},
-    {"id": "bf04a933-e644-5bb4-a1b1-8f34064990de", "style": "Body", "parent": "64741d4f-b75d-5a21-b356-ba0d7cc6fb5b", "text": "Alt+Q", "runs": [{"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}]},
-    {"id": "02ce5d36-964f-5901-b0d4-84df1d5f2748", "style": "Body", "text": "The list at the left of the toolbar has every style. Ctrl+Alt+S opens the styles window, where you change them and add your own. The next paragraph is in a style made for this project, called Remark:", "runs": [{"length": 53}, {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 136}]},
-    {"id": "2847e6d3-3f7f-5f79-b18b-53bddce6d2f8", "style": "custom:32a987fe-26a6-5f73-82c1-7e0a1da877c1", "text": "Based on body text, but centred and in italics."},
-    {"id": "d84fec01-a9ee-5963-87c6-917283e58ecd", "style": "Body", "parent": "61da4258-c1af-5ee9-9bbc-6064dfa30507", "text": "Select a heading in this chapter, make it larger or italic, keep it selected and press Ctrl+Alt+U. The style takes over the look, and all headings of that kind follow.", "runs": [{"length": 87}, {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 70}]},
-    {"id": "e788f9e5-2bcb-5ad5-a301-36505a6015be", "style": "Heading 1", "text": "Character styles"},
-    {"id": "e7b9640e-cf49-5c0c-b562-fdb7e1148fa5", "style": "Body", "text": "A character style does the same for part of a paragraph. Emphasis, Strong and Code are built in. The keys and commands in this project use styles called Key and Command. Change one in the styles window, and it changes everywhere. Ctrl+Alt+K lists the character styles.", "runs": [{"length": 57}, {"length": 8, "style": "Emphasis"}, {"length": 2}, {"length": 6, "style": "Strong"}, {"length": 5}, {"length": 4, "style": "Code"}, {"length": 148}, {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 28}]},
-    {"id": "1a0637b4-5f63-5434-8691-a5e3437128cf", "style": "Heading 1", "text": "Alignment and lines"},
-    {"id": "2b5379b4-d286-5a39-98b8-4df8917cae9d", "style": "Body", "text": "Left is the usual side. Ctrl+Shift+L", "runs": [{"length": 24}, {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}]},
-    {"id": "a051f59d-1d29-5fb0-8fb4-da191294ced0", "style": "Body", "alignment": "center", "text": "This line is centred. Ctrl+Shift+E", "runs": [{"length": 22}, {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}]},
-    {"id": "e846115a-7b49-59ef-b96f-e87683bc410e", "style": "Body", "alignment": "end", "text": "This one stands on the right. Ctrl+Shift+R", "runs": [{"length": 30}, {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}]},
-    {"id": "b5ffb3a6-14ac-542d-aa7a-ae3d4195a91d", "style": "Body", "alignment": "justify", "text": "Justified text fills the line from edge to edge by stretching the spaces between the words. Only the last line of the paragraph keeps its natural length, as you can see at the end of this one. Ctrl+Shift+J", "runs": [{"length": 193}, {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}]},
-    {"id": "05046212-ea90-55e1-afc4-b26ff417311b", "style": "Body", "text": "Shift+Enter starts a new line inside the same paragraph.", "runs": [{"length": 11, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 45}]},
-    {"id": "3518adac-43a0-480f-adc5-0df73300531b", "style": "Heading 1", "text": "Spacing and indents"},
-    {"id": "b59a853c-f3d1-4bda-816d-8196dd8e7372", "style": "Body", "format": {"indentStart": 36}, "text": "This paragraph stands half an inch further in. Ctrl+M moves a paragraph in and Ctrl+Alt+M moves it back. In a list, the same keys change the level.", "runs": [{"length": 47}, {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 26}, {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 58}]},
-    {"id": "b4a68103-ce58-4e0e-912a-7f2d3e2c71e9", "style": "Body", "format": {"firstLineIndent": 24}, "text": "Here only the first line is moved in, as in many novels. It sets the paragraphs apart, so that they need no space between them."},
-    {"id": "e9e6dcac-03b6-4ed2-94a8-a76878d8cb62", "style": "Body", "format": {"indentStart": 36, "firstLineIndent": -36}, "text": "And here the first line hangs out to the left, while all the others stand further in. That suits lists of sources and definitions, where the eye looks for the first word."},
-    {"id": "d72f8ce7-956c-4aaa-a480-90e9c32008ea", "style": "Body", "text": "The Text tab of the settings panel Ctrl+Alt+Shift+L sets all of this for the paragraph you are in, together with the space above and below it and the distance between its lines. It can also keep a paragraph on the same page as the next one, and so can the command Keep on the same page as the next paragraph.", "runs": [{"length": 35}, {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 213}, {"length": 43, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"}, {"length": 1}]},
-    {"id": "52a53a34-4b65-4454-9088-1fc235522003", "style": "Body", "text": "If you want it everywhere, change the style instead. The styles window has the same settings."},
-    {"id": "d088b263-c1cc-55e1-83a9-1a140d494cb3", "style": "Heading 1", "text": "Copy and paste"},
-    {"id": "4919b868-277c-5157-ba33-e6b5b05e986e", "style": "Body", "text": "Pasted text takes the look of your document. Ctrl+Alt+V keeps its original look, and Ctrl+Shift+V pastes only the letters. Keep the original look when pasting makes the original look the usual way.", "runs": [{"length": 45}, {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 30}, {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}, {"length": 26}, {"length": 35, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"}, {"length": 39}]}
+  "version": 100,
+  "id": "21dbede4-f71b-574e-ac56-2b6f9cf56562",
+  "nodes": [
+    {
+      "id": "80c25afd-7444-5cd3-99c2-51b8dc91af70",
+      "kind": "paragraph",
+      "style": "Title",
+      "text": "Writing and formatting"
+    },
+    {
+      "id": "a178ceb6-fae5-5899-ae5d-cac3a85b2210",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Letters"
+    },
+    {
+      "id": "487f6de4-0d63-5945-a1f2-0a7e670db035",
+      "kind": "paragraph",
+      "text": "Text can be bold Ctrl+B, italic Ctrl+I, underlined Ctrl+U or struck through Ctrl+Shift+X. It can be written in capitals Ctrl+Shift+A or Small Capitals Ctrl+Shift+K, raised as in E = mc2 Ctrl+. or lowered as in H2O Ctrl+,.",
+      "runs": [
+        {"length": 12},
+        {"length": 4, "marks": ["bold"]},
+        {"length": 1},
+        {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 2},
+        {"length": 6, "marks": ["italic"]},
+        {"length": 1},
+        {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 2},
+        {"length": 10, "marks": ["underline"]},
+        {"length": 1},
+        {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 4},
+        {"length": 14, "marks": ["strikethrough"]},
+        {"length": 1},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 23},
+        {"length": 8, "marks": ["allCaps"]},
+        {"length": 1},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 4},
+        {"length": 14, "marks": ["smallCaps"]},
+        {"length": 1},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 21},
+        {"length": 1, "marks": ["superscript"]},
+        {"length": 1},
+        {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 19},
+        {"length": 1, "marks": ["subscript"]},
+        {"length": 2},
+        {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 1}
+      ]
+    },
+    {
+      "id": "c1a947a1-d07b-58cd-b4f8-f0dba971a1c8",
+      "kind": "paragraph",
+      "text": "The size can be smaller or larger: Ctrl+Shift+, and Ctrl+Shift+. change it by a point, and the toolbar has a field for exact sizes. Ctrl+Alt+F changes the font.",
+      "runs": [
+        {"length": 16},
+        {"length": 7, "size": 9},
+        {"length": 4},
+        {"length": 6, "size": 18},
+        {"length": 2},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 5},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 68},
+        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 18}
+      ]
+    },
+    {
+      "id": "8f179f2c-77c8-516a-8884-c8cdc48653ec",
+      "kind": "paragraph",
+      "text": "Text has seven named colours, red, orange, yellow, green, blue, purple and grey, which adapt to light and dark pages. It can also have any exact colour. The same goes for highlights: Ctrl+Shift+H is the yellow one, and Green highlight and Blue highlight are two of the other colours.",
+      "runs": [
+        {"length": 30},
+        {"length": 3, "color": "red"},
+        {"length": 2},
+        {"length": 6, "color": "orange"},
+        {"length": 2},
+        {"length": 6, "color": "yellow"},
+        {"length": 2},
+        {"length": 5, "color": "green"},
+        {"length": 2},
+        {"length": 4, "color": "blue"},
+        {"length": 2},
+        {"length": 6, "color": "purple"},
+        {"length": 5},
+        {"length": 4, "color": "grey"},
+        {"length": 56},
+        {"length": 16, "color": "#008080"},
+        {"length": 20},
+        {"length": 10, "highlight": "yellow"},
+        {"length": 2},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 24},
+        {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 5},
+        {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 16},
+        {"length": 5, "highlight": "green"},
+        {"length": 1},
+        {"length": 7, "highlight": "blue"},
+        {"length": 1}
+      ]
+    },
+    {
+      "id": "87100235-13a4-5ab2-99f5-aff55cbc1584",
+      "kind": "callout",
+      "attributes": {"kind":"custom:d4f1cf95-54c9-57a3-82e4-afb27aaf869a"}
+    },
+    {
+      "id": "b979aa91-a407-54f9-97de-5ba6439ff5be",
+      "kind": "paragraph",
+      "parent": "87100235-13a4-5ab2-99f5-aff55cbc1584",
+      "text": "Select this rather overdone sentence and press Ctrl+\\. All its character formatting is gone.",
+      "runs": [
+        {"length": 12},
+        {"length": 7, "color": "red", "marks": ["bold"]},
+        {"length": 8, "color": "red", "marks": ["bold"], "size": 16},
+        {"length": 20},
+        {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 39}
+      ]
+    },
+    {
+      "id": "56fe779d-495f-5632-9809-5f8bfb2f3bb2",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Paragraph styles"
+    },
+    {
+      "id": "5063bff7-708a-5364-b106-4cfbd7e0830d",
+      "kind": "paragraph",
+      "text": "A style is a named look for whole paragraphs. Use one for every heading, and changing the style changes all of them."
+    },
+    {
+      "id": "dbd16e29-e404-50ac-833d-714b2a093233",
+      "kind": "table",
+      "attributes": {"style":"grey-lines","widths":"3000,4000"}
+    },
+    {
+      "id": "6999f842-6bd0-5413-a838-c371737140aa",
+      "kind": "row",
+      "parent": "dbd16e29-e404-50ac-833d-714b2a093233",
+      "attributes": {"header":"true"}
+    },
+    {
+      "id": "c9e8251c-da62-5b85-9713-9eafb07df319",
+      "kind": "cell",
+      "parent": "6999f842-6bd0-5413-a838-c371737140aa"
+    },
+    {
+      "id": "11f19d48-873c-58d5-8b21-1e0d41a179a0",
+      "kind": "paragraph",
+      "parent": "c9e8251c-da62-5b85-9713-9eafb07df319",
+      "text": "Style"
+    },
+    {
+      "id": "334d1d02-7419-5229-b83f-0793e09c8c56",
+      "kind": "cell",
+      "parent": "6999f842-6bd0-5413-a838-c371737140aa"
+    },
+    {
+      "id": "9c92a9e3-f61a-5583-b045-6f7df9757593",
+      "kind": "paragraph",
+      "parent": "334d1d02-7419-5229-b83f-0793e09c8c56",
+      "text": "Keys"
+    },
+    {
+      "id": "7a9d39e0-4ed2-5ce2-b095-644e7bb5b22f",
+      "kind": "row",
+      "parent": "dbd16e29-e404-50ac-833d-714b2a093233"
+    },
+    {
+      "id": "970f7cb7-2ead-55a3-b75e-ed089a51acae",
+      "kind": "cell",
+      "parent": "7a9d39e0-4ed2-5ce2-b095-644e7bb5b22f"
+    },
+    {
+      "id": "908d6c2b-8d85-5569-8b58-874d2a323109",
+      "kind": "paragraph",
+      "parent": "970f7cb7-2ead-55a3-b75e-ed089a51acae",
+      "text": "Body text"
+    },
+    {
+      "id": "be38e59b-1bf8-519a-b91b-2a361c4b383c",
+      "kind": "cell",
+      "parent": "7a9d39e0-4ed2-5ce2-b095-644e7bb5b22f"
+    },
+    {
+      "id": "e32b9a84-4ed4-5a6d-ab73-2d60515539cc",
+      "kind": "paragraph",
+      "parent": "be38e59b-1bf8-519a-b91b-2a361c4b383c",
+      "text": "Alt+0",
+      "runs": [
+        {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+      ]
+    },
+    {
+      "id": "df3df61b-c34a-5fba-b668-db28cbfb7ca5",
+      "kind": "row",
+      "parent": "dbd16e29-e404-50ac-833d-714b2a093233"
+    },
+    {
+      "id": "59daf42f-00a7-5473-8daf-45a1c81006f1",
+      "kind": "cell",
+      "parent": "df3df61b-c34a-5fba-b668-db28cbfb7ca5"
+    },
+    {
+      "id": "ba127652-53a2-54aa-bde2-437ef35cf3ff",
+      "kind": "paragraph",
+      "parent": "59daf42f-00a7-5473-8daf-45a1c81006f1",
+      "text": "Heading 1 to 6"
+    },
+    {
+      "id": "60cf22dd-a987-515a-ab37-b800046b693e",
+      "kind": "cell",
+      "parent": "df3df61b-c34a-5fba-b668-db28cbfb7ca5"
+    },
+    {
+      "id": "58e2abb4-d82b-58b1-8be4-7b9b5374673b",
+      "kind": "paragraph",
+      "parent": "60cf22dd-a987-515a-ab37-b800046b693e",
+      "text": "Alt+1 to Alt+6",
+      "runs": [
+        {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 4},
+        {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+      ]
+    },
+    {
+      "id": "68fc2040-2e55-51b6-894f-5235c5c51d1e",
+      "kind": "row",
+      "parent": "dbd16e29-e404-50ac-833d-714b2a093233"
+    },
+    {
+      "id": "8bfea389-c094-5291-b9da-5c7966dd4aa6",
+      "kind": "cell",
+      "parent": "68fc2040-2e55-51b6-894f-5235c5c51d1e"
+    },
+    {
+      "id": "1fdb83ef-ff1e-5308-9cda-d70e26326828",
+      "kind": "paragraph",
+      "parent": "8bfea389-c094-5291-b9da-5c7966dd4aa6",
+      "text": "Title"
+    },
+    {
+      "id": "6c0b048d-8fbf-5ba5-a8bb-8231419e7734",
+      "kind": "cell",
+      "parent": "68fc2040-2e55-51b6-894f-5235c5c51d1e"
+    },
+    {
+      "id": "792ce440-f3bc-51f4-8fb7-2ffb955a333b",
+      "kind": "paragraph",
+      "parent": "6c0b048d-8fbf-5ba5-a8bb-8231419e7734",
+      "text": "Alt+T",
+      "runs": [
+        {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+      ]
+    },
+    {
+      "id": "92e3c2a2-2179-511a-87a4-16391d7b602c",
+      "kind": "row",
+      "parent": "dbd16e29-e404-50ac-833d-714b2a093233"
+    },
+    {
+      "id": "338e5134-c6e7-5af8-a69d-5881288aca64",
+      "kind": "cell",
+      "parent": "92e3c2a2-2179-511a-87a4-16391d7b602c"
+    },
+    {
+      "id": "e5c6d638-aaf1-57b5-a549-3f5da0fbd985",
+      "kind": "paragraph",
+      "parent": "338e5134-c6e7-5af8-a69d-5881288aca64",
+      "text": "Subtitle"
+    },
+    {
+      "id": "e127fe51-ebb1-5f0b-92a4-3df736d60998",
+      "kind": "cell",
+      "parent": "92e3c2a2-2179-511a-87a4-16391d7b602c"
+    },
+    {
+      "id": "35660c6c-4cb9-58a6-9e11-5d0a19397cb2",
+      "kind": "paragraph",
+      "parent": "e127fe51-ebb1-5f0b-92a4-3df736d60998",
+      "text": "Alt+Shift+T",
+      "runs": [
+        {"length": 11, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+      ]
+    },
+    {
+      "id": "a3cd3350-1941-5221-aef1-e3d8f53f9b87",
+      "kind": "row",
+      "parent": "dbd16e29-e404-50ac-833d-714b2a093233"
+    },
+    {
+      "id": "1713833a-fbee-52ee-a068-c25f580e29c1",
+      "kind": "cell",
+      "parent": "a3cd3350-1941-5221-aef1-e3d8f53f9b87"
+    },
+    {
+      "id": "ac39fa07-ae3d-5d85-b298-276d3aef7fcb",
+      "kind": "paragraph",
+      "parent": "1713833a-fbee-52ee-a068-c25f580e29c1",
+      "text": "Quote"
+    },
+    {
+      "id": "64741d4f-b75d-5a21-b356-ba0d7cc6fb5b",
+      "kind": "cell",
+      "parent": "a3cd3350-1941-5221-aef1-e3d8f53f9b87"
+    },
+    {
+      "id": "bf04a933-e644-5bb4-a1b1-8f34064990de",
+      "kind": "paragraph",
+      "parent": "64741d4f-b75d-5a21-b356-ba0d7cc6fb5b",
+      "text": "Alt+Q",
+      "runs": [
+        {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+      ]
+    },
+    {
+      "id": "02ce5d36-964f-5901-b0d4-84df1d5f2748",
+      "kind": "paragraph",
+      "text": "The list at the left of the toolbar has every style. Ctrl+Alt+S opens the styles window, where you change them and add your own. The next paragraph is in a style made for this project, called Remark:",
+      "runs": [
+        {"length": 53},
+        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 136}
+      ]
+    },
+    {
+      "id": "2847e6d3-3f7f-5f79-b18b-53bddce6d2f8",
+      "kind": "paragraph",
+      "style": "custom:32a987fe-26a6-5f73-82c1-7e0a1da877c1",
+      "text": "Based on body text, but centred and in italics."
+    },
+    {
+      "id": "61da4258-c1af-5ee9-9bbc-6064dfa30507",
+      "kind": "callout",
+      "attributes": {"kind":"custom:d4f1cf95-54c9-57a3-82e4-afb27aaf869a"}
+    },
+    {
+      "id": "d84fec01-a9ee-5963-87c6-917283e58ecd",
+      "kind": "paragraph",
+      "parent": "61da4258-c1af-5ee9-9bbc-6064dfa30507",
+      "text": "Select a heading in this chapter, make it larger or italic, keep it selected and press Ctrl+Alt+U. The style takes over the look, and all headings of that kind follow.",
+      "runs": [
+        {"length": 87},
+        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 70}
+      ]
+    },
+    {
+      "id": "e788f9e5-2bcb-5ad5-a301-36505a6015be",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Character styles"
+    },
+    {
+      "id": "e7b9640e-cf49-5c0c-b562-fdb7e1148fa5",
+      "kind": "paragraph",
+      "text": "A character style does the same for part of a paragraph. Emphasis, Strong and Code are built in. The keys and commands in this project use styles called Key and Command. Change one in the styles window, and it changes everywhere. Ctrl+Alt+K lists the character styles.",
+      "runs": [
+        {"length": 57},
+        {"length": 8, "style": "Emphasis"},
+        {"length": 2},
+        {"length": 6, "style": "Strong"},
+        {"length": 5},
+        {"length": 4, "style": "Code"},
+        {"length": 148},
+        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 28}
+      ]
+    },
+    {
+      "id": "1a0637b4-5f63-5434-8691-a5e3437128cf",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Alignment and lines"
+    },
+    {
+      "id": "2b5379b4-d286-5a39-98b8-4df8917cae9d",
+      "kind": "paragraph",
+      "text": "Left is the usual side. Ctrl+Shift+L",
+      "runs": [
+        {"length": 24},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+      ]
+    },
+    {
+      "id": "a051f59d-1d29-5fb0-8fb4-da191294ced0",
+      "kind": "paragraph",
+      "attributes": {"alignment":"center"},
+      "text": "This line is centred. Ctrl+Shift+E",
+      "runs": [
+        {"length": 22},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+      ]
+    },
+    {
+      "id": "e846115a-7b49-59ef-b96f-e87683bc410e",
+      "kind": "paragraph",
+      "attributes": {"alignment":"end"},
+      "text": "This one stands on the right. Ctrl+Shift+R",
+      "runs": [
+        {"length": 30},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+      ]
+    },
+    {
+      "id": "b5ffb3a6-14ac-542d-aa7a-ae3d4195a91d",
+      "kind": "paragraph",
+      "attributes": {"alignment":"justify"},
+      "text": "Justified text fills the line from edge to edge by stretching the spaces between the words. Only the last line of the paragraph keeps its natural length, as you can see at the end of this one. Ctrl+Shift+J",
+      "runs": [
+        {"length": 193},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+      ]
+    },
+    {
+      "id": "05046212-ea90-55e1-afc4-b26ff417311b",
+      "kind": "paragraph",
+      "text": "Shift+Enter starts a new line\u2028inside the same paragraph.",
+      "runs": [
+        {"length": 11, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 45}
+      ]
+    },
+    {
+      "id": "3518adac-43a0-480f-adc5-0df73300531b",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Spacing and indents"
+    },
+    {
+      "id": "b59a853c-f3d1-4bda-816d-8196dd8e7372",
+      "kind": "paragraph",
+      "attributes": {"indentStart":36},
+      "text": "This paragraph stands half an inch further in. Ctrl+M moves a paragraph in and Ctrl+Alt+M moves it back. In a list, the same keys change the level.",
+      "runs": [
+        {"length": 47},
+        {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 26},
+        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 58}
+      ]
+    },
+    {
+      "id": "b4a68103-ce58-4e0e-912a-7f2d3e2c71e9",
+      "kind": "paragraph",
+      "attributes": {"firstLineIndent":24},
+      "text": "Here only the first line is moved in, as in many novels. It sets the paragraphs apart, so that they need no space between them."
+    },
+    {
+      "id": "e9e6dcac-03b6-4ed2-94a8-a76878d8cb62",
+      "kind": "paragraph",
+      "attributes": {"firstLineIndent":-36,"indentStart":36},
+      "text": "And here the first line hangs out to the left, while all the others stand further in. That suits lists of sources and definitions, where the eye looks for the first word."
+    },
+    {
+      "id": "d72f8ce7-956c-4aaa-a480-90e9c32008ea",
+      "kind": "paragraph",
+      "text": "The Text tab of the settings panel Ctrl+Alt+Shift+L sets all of this for the paragraph you are in, together with the space above and below it and the distance between its lines. It can also keep a paragraph on the same page as the next one, and so can the command Keep on the same page as the next paragraph.",
+      "runs": [
+        {"length": 35},
+        {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 213},
+        {"length": 43, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 1}
+      ]
+    },
+    {
+      "id": "52a53a34-4b65-4454-9088-1fc235522003",
+      "kind": "paragraph",
+      "text": "If you want it everywhere, change the style instead. The styles window has the same settings."
+    },
+    {
+      "id": "d088b263-c1cc-55e1-83a9-1a140d494cb3",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Copy and paste"
+    },
+    {
+      "id": "4919b868-277c-5157-ba33-e6b5b05e986e",
+      "kind": "paragraph",
+      "text": "Pasted text takes the look of your document. Ctrl+Alt+V keeps its original look, and Ctrl+Shift+V pastes only the letters. Keep the original look when pasting makes the original look the usual way.",
+      "runs": [
+        {"length": 45},
+        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 30},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 26},
+        {"length": 35, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 39}
+      ]
+    }
   ]
 }

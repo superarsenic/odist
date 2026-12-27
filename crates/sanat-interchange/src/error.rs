@@ -28,11 +28,6 @@ pub enum ImportError {
         number: usize,
         problem: &'static str,
     },
-    #[error("table or box part {number}: {problem}")]
-    Container {
-        number: usize,
-        problem: &'static str,
-    },
     #[error("annotation {number}: {problem}")]
     Annotation {
         number: usize,

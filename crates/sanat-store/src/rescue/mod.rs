@@ -1,19 +1,22 @@
+mod journal;
+mod left_out;
 mod pages;
+mod private_copy;
 mod rows;
 mod tree;
 
 use crate::check::CheckValue;
 use crate::claim::Claim;
 use crate::document_store::{DocumentStore, NewFile, Setting, now_ms};
-use crate::files::free_name_of_kind;
-use crate::import::former_file::{connect, copy_to, has_unreadable_journal};
-use crate::import::{LeftOut, PrivateFolder, check_that_nothing_is_there};
+use crate::files::{free_name_of_kind, if_present};
 use crate::journal_state::{State, state_in_file};
 use crate::saved_rows::{ANNOTATIONS, DETAILS, NODES};
 use crate::schema::{check_format, numbers_in_header};
 use crate::sidecars::{expects_a_journal, has_journal, rollback_is_harmless};
 use crate::{StoreError, log};
+pub use left_out::LeftOut;
 use pages::{Cell, Layout, Pages, Record, Tree};
+use private_copy::{PrivateFolder, connect, copy_to, has_unreadable_journal};
 use rows::{
     FoundNode, Problem, annotation_from, annotation_records, cell, check_of, check_of_annotation,
     check_of_node, id, node_from, node_records, text,
@@ -407,6 +410,13 @@ fn read_best(path: &Path, folder: &Path) -> Result<Rescued, StoreError> {
 
 pub fn name_for_rescued(path: &Path) -> PathBuf {
     free_name_of_kind(path, RESCUED)
+}
+
+fn check_that_nothing_is_there(to: &Path) -> Result<(), StoreError> {
+    match if_present(to.metadata())? {
+        Some(file) if file.len() > 0 => Err(StoreError::AlreadyExists),
+        _ => Ok(()),
+    }
 }
 
 pub fn rescue_document(

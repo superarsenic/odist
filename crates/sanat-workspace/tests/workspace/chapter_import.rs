@@ -121,11 +121,7 @@ fn a_json_export_becomes_a_new_saved_chapter() {
         Node::paragraph(Text::plain("plain")),
     ]);
     let file = place.file("doc.json", to_json(&original, &Assets::new()));
-    fs::write(
-        place.project.join("doc.scribe"),
-        "the chapter that was here",
-    )
-    .unwrap();
+    fs::write(place.project.join("doc.sana"), "the chapter that was here").unwrap();
     let first = place.import(&file);
     assert_eq!(first.name, "doc 2.sana");
     assert_ne!(first.document.id(), original.id());
@@ -133,7 +129,7 @@ fn a_json_export_becomes_a_new_saved_chapter() {
     let second = place.import(&file);
     assert_eq!(second.name, "doc 3.sana");
     assert_ne!(second.document.id(), first.document.id());
-    let kept = fs::read(place.project.join("doc.scribe")).unwrap();
+    let kept = fs::read(place.project.join("doc.sana")).unwrap();
     assert_eq!(kept, b"the chapter that was here");
 }
 
@@ -421,35 +417,6 @@ fn links_to_the_chapter_itself_follow_its_new_id() {
         moved,
     ];
     assert_eq!(links(&imported), expected);
-}
-
-#[test]
-fn links_of_a_former_export_follow_when_their_paragraph_is_in_it() {
-    let place = Place::new();
-    let (paragraph, chapter) = (Id::generate(), Id::generate());
-    let own = format!("sanat:{chapter}#{paragraph}");
-    let others = [
-        format!("sanat:{chapter}"),
-        format!("sanat:{chapter}#{chapter}"),
-    ];
-    let block = |id: Id, link: &str| {
-        format!(
-            r#"{{"id":"{id}","style":"Body","text":"to","runs":[{{"length":2,"link":"{link}"}}]}}"#
-        )
-    };
-    let blocks = [
-        block(paragraph, &own),
-        block(Id::generate(), &others[0]),
-        block(Id::generate(), &others[1]),
-    ];
-    let json = format!(
-        r#"{{"format":"sanat-document","version":16,"blocks":[{}]}}"#,
-        blocks.join(",")
-    );
-    let imported = place.import(&place.file("a.json", json)).document;
-    let [first, second] = others;
-    let moved = format!("sanat:{}#{paragraph}", imported.id());
-    assert_eq!(links(&imported), [moved, first, second]);
 }
 
 #[test]

@@ -1,5 +1,5 @@
 use crate::documents::documents;
-use crate::sample::chapter;
+use crate::exported::{CHAPTERS, sample_chapters};
 use proptest::prelude::*;
 use sanat_interchange::{Assets, from_json, to_json};
 use serde_json::{Value, json};
@@ -48,23 +48,20 @@ fn change(value: &mut Value, at: &mut usize, new: &Value) -> bool {
 
 #[test]
 fn a_file_cut_short_is_refused() {
-    let old = chapter(3);
-    let new = to_json(&from_json(old.as_bytes()).unwrap().document, &Assets::new());
-    for json in [old, new] {
-        let whole = json.trim_end().len();
-        for length in (0..whole).step_by(97).chain(whole - 20..whole) {
-            assert!(from_json(&json.as_bytes()[..length]).is_err(), "{length}");
-        }
+    let json = sample_chapters().next().unwrap();
+    let whole = json.trim_end().len();
+    for length in (0..whole).step_by(97).chain(whole - 20..whole) {
+        assert!(from_json(&json.as_bytes()[..length]).is_err(), "{length}");
     }
 }
 
 proptest! {
     #[test]
     fn changed_bytes_do_no_harm(
-        number in 1_usize..=8,
+        number in 0..CHAPTERS,
         changes in prop::collection::vec((any::<prop::sample::Index>(), any::<u8>()), 1..4),
     ) {
-        let mut json = chapter(number).into_bytes();
+        let mut json = sample_chapters().nth(number).unwrap().into_bytes();
         for (at, byte) in changes {
             let at = at.index(json.len());
             json[at] = byte;
@@ -75,13 +72,6 @@ proptest! {
     #[test]
     fn changed_values_do_no_harm(document in documents(), at in 0_usize..200, new in replacements()) {
         let mut json: Value = serde_json::from_str(&to_json(&document, &Assets::new())).unwrap();
-        change(&mut json, &mut at.clone(), &new);
-        check(json.to_string().as_bytes());
-    }
-
-    #[test]
-    fn changed_values_in_old_files_do_no_harm(number in 1_usize..=8, at in 0_usize..2000, new in replacements()) {
-        let mut json: Value = serde_json::from_str(&chapter(number)).unwrap();
         change(&mut json, &mut at.clone(), &new);
         check(json.to_string().as_bytes());
     }

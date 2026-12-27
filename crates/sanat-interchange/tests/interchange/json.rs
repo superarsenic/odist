@@ -407,10 +407,3 @@ fn children_are_told_by_their_parents_only() {
         "paragraph 2: it has a field that this build does not know"
     );
 }
-
-#[test]
-fn an_export_with_the_former_name_of_the_format_is_read() {
-    let document = build(vec![paragraph("one")]);
-    let former = changed(&written(&document), "sanat-document", "scribe-document");
-    assert_eq!(read(&former), Ok(document));
-}

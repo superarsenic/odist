@@ -2,10 +2,7 @@ use crate::shelf::{Shelf, TestFolder};
 use gpui::TestAppContext;
 use sanat_app::files::Project;
 use sanat_core::{NotePlace, PageSetup};
-use sanat_store::{
-    FORMER_PROJECT_FILE_NAME, PROJECT_FILE_NAME, ProjectFile, SettingChanges, Settings,
-    SettingsKind,
-};
+use sanat_store::{PROJECT_FILE_NAME, ProjectFile, SettingChanges, Settings, SettingsKind};
 use std::path::PathBuf;
 
 const KIND: SettingsKind = SettingsKind::Project;
@@ -143,25 +140,4 @@ fn pages_and_footnotes_are_switched_by_commands(cx: &mut TestAppContext) {
     }
     shelf.act(Project::finish);
     shelf.wait_for("everything is closed", |shelf| shelf.is_finished());
-}
-
-#[gpui::test]
-fn a_project_file_with_the_former_name_stays_the_one_of_its_project(cx: &mut TestAppContext) {
-    let folder = TestFolder::new();
-    folder.write("One", "text");
-    let former = folder.book().join(FORMER_PROJECT_FILE_NAME);
-    let setup = PageSetup {
-        pageless: true,
-        ..PageSetup::default()
-    };
-    let settings = Settings::from([("pageSetup".to_owned(), setup.to_json())]);
-    ProjectFile::create(&former, &another_work_folder(&folder), &settings, KIND).unwrap();
-    let mut shelf = opened(&folder, cx);
-    assert_eq!(shown(&mut shelf), (false, NotePlace::EndOfChapter));
-    change(&mut shelf, |setup| setup.columns = 2);
-    shelf.finish_and_wait();
-    assert!(!file_of(&folder).exists());
-    let file = ProjectFile::open(&former, &another_work_folder(&folder), KIND).unwrap();
-    let kept = PageSetup::from_json(&file.settings()["pageSetup"]);
-    assert_eq!((kept.pageless, kept.columns), (true, 2));
 }

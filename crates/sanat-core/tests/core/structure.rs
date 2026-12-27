@@ -107,7 +107,7 @@ fn containers_and_cells_are_never_empty() {
 }
 
 #[test]
-fn nesting_has_the_limits_of_the_earlier_version() {
+fn nesting_is_limited() {
     assert!(build(nested_boxes(MAX_CONTAINER_DEPTH)).is_ok());
     assert!(matches!(
         build(nested_boxes(MAX_CONTAINER_DEPTH + 1)),

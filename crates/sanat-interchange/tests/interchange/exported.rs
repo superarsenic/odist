@@ -1,5 +1,4 @@
 use crate::documents::{annotation, runs};
-use crate::sample::{CHAPTERS, chapter};
 use sanat_core::{
     Annotation, AnnotationMark, AnnotationRole, AnnotationSet, Attributes, CharacterStyleRef,
     ColorChoice, Content, Document, DocumentParts, Id, InlineObject, Look, Marks, NamedColor, Node,
@@ -10,26 +9,17 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-fn exported(name: &str) -> String {
-    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/exported");
-    let written_under_the_former_name = std::fs::read_to_string(folder.join(name)).unwrap();
-    written_under_the_former_name.replacen("scribe-document", "sanat-document", 1)
+const EVERY_FIELD: &str = include_str!("../exported/every_field.json");
+pub const CHAPTERS: usize = 8;
+
+pub fn sample_chapters() -> impl Iterator<Item = String> {
+    let folder = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../sanat-workspace/src/sample");
+    let chapters = (1..=CHAPTERS).map(move |number| folder.join(format!("chapter{number}.json")));
+    chapters.map(|file| std::fs::read_to_string(file).unwrap())
 }
 
 fn id(number: u8) -> Id {
     Id::from_bytes([number; 16])
-}
-
-fn with_known_ids(document: &Document, source: &str, json: &str) -> String {
-    let nodes = document.roots().iter().copied();
-    std::iter::once(document.id())
-        .chain(nodes)
-        .map(|id| id.to_string())
-        .filter(|id| !source.contains(id))
-        .enumerate()
-        .fold(json.to_owned(), |json, (number, made)| {
-            json.replace(&made, &id(number as u8).to_string())
-        })
 }
 
 fn every_role() -> AnnotationSet {
@@ -144,12 +134,9 @@ fn rich_document(asset: &str) -> Document {
 
 #[test]
 fn the_sample_project_is_written_byte_for_byte_as_before() {
-    for number in 1..=CHAPTERS {
-        let source = chapter(number);
+    for source in sample_chapters() {
         let import = from_json(source.as_bytes()).unwrap();
-        let json = to_json(&import.document, &import.assets);
-        let json = with_known_ids(&import.document, &source, &json);
-        assert_eq!(json, exported(&format!("chapter{number}.json")));
+        assert_eq!(to_json(&import.document, &import.assets), source);
     }
 }
 
@@ -159,7 +146,6 @@ fn every_field_is_written_byte_for_byte_as_before() {
     let document = rich_document(&picture.id());
     let assets = Assets::from([(picture.id(), picture)]);
     let json = to_json(&document, &assets);
-    let former = exported("every_field.json");
-    assert_eq!(json, former.replace("scribe.core/image", IMAGE_OBJECT));
+    assert_eq!(json, EVERY_FIELD);
     assert_eq!(from_json(json.as_bytes()).unwrap().document, document);
 }

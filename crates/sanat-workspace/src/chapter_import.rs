@@ -5,7 +5,7 @@ use sanat_interchange::{
     Asset, Assets, ImagePath, ImportError, MAX_ASSET_BYTES, MAX_JSON_BYTES, MAX_MARKDOWN_BYTES,
     Picture, assets_used_by, from_json, from_markdown, is_external, portable_name, with_links,
 };
-use sanat_store::{DOCUMENT_EXTENSION, DocumentStore, StoreError, documents_named_like};
+use sanat_store::{DOCUMENT_EXTENSION, DocumentStore, StoreError};
 use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fs::{self, File};
@@ -46,7 +46,6 @@ pub enum ImportProblem {
 struct Content {
     document: Document,
     assets: Assets,
-    names_its_document: bool,
     missing_pictures: Vec<String>,
 }
 
@@ -59,7 +58,7 @@ where
     C: FnMut(&Path, &Document, &[Asset]) -> Result<DocumentStore, StoreError>,
 {
     let imported = read_chapter(file).and_then(|content| {
-        let document = with_new_id(&content.document, content.names_its_document);
+        let document = with_new_id(&content.document);
         let assets: Vec<Asset> = content.assets.into_values().collect();
         let name = chapter_name(file);
         let (chapter, store) = create_at_free_name(project, &name, &document, &assets, create)?;
@@ -83,12 +82,9 @@ fn read_chapter(file: &Path) -> Result<Content, ImportProblem> {
     }
 }
 
-fn with_new_id(document: &Document, names_its_document: bool) -> Document {
+fn with_new_id(document: &Document) -> Document {
     let new = Id::generate();
-    let is_own = |place: &ProjectPlace| {
-        let paragraph = place.paragraph.filter(|_| !names_its_document);
-        place.document == document.id() || paragraph.is_some_and(|id| document.node(id).is_some())
-    };
+    let is_own = |place: &ProjectPlace| place.document == document.id();
     let moved = with_links(document, |address| {
         let place = ProjectPlace::of_link(address).filter(is_own)?;
         let place = ProjectPlace {
@@ -108,7 +104,6 @@ fn is_markdown(file: &Path) -> bool {
 
 fn read_json(file: &Path) -> Result<Content, ImportProblem> {
     let read = from_json(&read_at_most(file, MAX_JSON_BYTES)?)?;
-    let names_its_document = read.names_its_document;
     let (document, mut assets) = (read.document, read.assets);
     let used = assets_used_by(&document);
     let missing = used.iter().filter(|asset| !assets.contains_key(**asset));
@@ -119,7 +114,6 @@ fn read_json(file: &Path) -> Result<Content, ImportProblem> {
     Ok(Content {
         document,
         assets,
-        names_its_document,
         missing_pictures,
     })
 }
@@ -137,7 +131,6 @@ fn read_markdown(file: &Path) -> Result<Content, ImportProblem> {
     Ok(Content {
         document: read.document,
         assets: beside.assets,
-        names_its_document: false,
         missing_pictures,
     })
 }
@@ -256,5 +249,5 @@ where
 }
 
 fn is_taken(path: &Path) -> bool {
-    !documents_named_like(path).is_empty()
+    path.symlink_metadata().is_ok()
 }

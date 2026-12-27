@@ -132,7 +132,7 @@ fn styles_may_stand_before_their_base_and_on_a_removed_one() {
 }
 
 #[test]
-fn table_styles_use_the_words_of_the_cpp_version() {
+fn table_styles_are_read_by_their_words() {
     let mut style = TableStyle::default();
     style.header = true;
     style.own_mut(TablePart::Whole).lines.inside_vertical = Some(BorderLine {
@@ -515,20 +515,4 @@ fn styles_are_split_without_losing_what_is_unknown() {
     )]);
     assert_eq!(split.settings, expected);
     assert_eq!(split.unreadable, 3);
-}
-
-#[test]
-fn only_changed_text_settings_of_a_page_setup_become_a_style() {
-    let usual = json!({"fontFamily": "Noto Serif", "fontSize": 12, "paragraphSpacing": 6,
-        "bodyAlignment": "start", "columns": 2, "spaceAfter": 40});
-    assert_eq!(Styles::from_text_of_page_setup(&usual), Styles::default());
-    assert_eq!(
-        Styles::from_text_of_page_setup(&json!(null)),
-        Styles::default()
-    );
-    let changed = Styles::from_text_of_page_setup(&json!({"paragraphSpacing": 9, "fontSize": 12}));
-    let settings = changed.to_settings();
-    let expected = json!({"changes": {"spaceAfter": 9.0}});
-    assert_eq!(settings["paragraphStyle/Body"], expected);
-    assert_eq!(settings.len(), 1);
 }

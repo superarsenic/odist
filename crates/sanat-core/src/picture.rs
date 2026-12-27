@@ -2,10 +2,9 @@ use crate::{Attributes, CharOffset, Content, InlineObject, Node, NodeKind, OBJEC
 use serde_json::{Map, Value};
 
 pub const IMAGE_OBJECT: &str = "sanat.core/image";
-const FORMER_IMAGE_OBJECT: &str = "scribe.core/image";
 
 pub fn is_image_object(kind: &str) -> bool {
-    kind == IMAGE_OBJECT || kind == FORMER_IMAGE_OBJECT
+    kind == IMAGE_OBJECT
 }
 
 const ASSET_ID_LENGTH: usize = 64;
@@ -224,7 +223,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_picture_in_the_text_is_known_by_its_name_of_today_and_the_former_one() {
+    fn a_picture_in_the_text_is_known_by_its_name() {
         let picture = Picture::read(|name| match name {
             ASSET => Some(json_text()),
             PIXEL_WIDTH | PIXEL_HEIGHT => Some(json_size()),
@@ -233,16 +232,11 @@ mod tests {
         let picture = picture.unwrap();
         let today = picture.to_object();
         assert_eq!(&*today.kind, "sanat.core/image");
-        let former = InlineObject {
-            kind: "scribe.core/image".into(),
-            ..today.clone()
-        };
         let other = InlineObject {
             kind: "acme/image".into(),
             ..today.clone()
         };
-        assert_eq!(Picture::of_object(&today), Some(picture.clone()));
-        assert_eq!(Picture::of_object(&former), Some(picture));
+        assert_eq!(Picture::of_object(&today), Some(picture));
         assert_eq!(Picture::of_object(&other), None);
     }
 

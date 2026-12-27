@@ -1,6 +1,6 @@
 use crate::documents::{build, paragraph, runs};
 use crate::export::{listed, with};
-use crate::sample::{CHAPTERS, chapter};
+use crate::exported::sample_chapters;
 use proptest::prelude::*;
 use sanat_core::{
     Alignment, CharacterStyleRef, Document, LINE_BREAK, ListItem, ListKind, Look, MarkRun, Marks,
@@ -625,8 +625,8 @@ fn the_sample_project_keeps_its_markdown() {
             .map(|line| line.replace("\\* \\* \\*", "---"))
             .collect()
     };
-    for number in 1..=CHAPTERS {
-        let import = from_json(chapter(number).as_bytes()).unwrap();
+    for chapter in sample_chapters() {
+        let import = from_json(chapter.as_bytes()).unwrap();
         let written = exported(&import.document);
         let again = exported(&read(&written));
         assert_eq!(

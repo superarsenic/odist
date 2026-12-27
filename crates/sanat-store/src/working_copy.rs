@@ -14,7 +14,6 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 const COPY_SUFFIX: &str = "sana";
-const FORMER_COPY_SUFFIX: &str = "scribe";
 const ORIGIN_SUFFIX: &str = "origin";
 const LOCK_EXTENSION: &str = "copy.lock";
 const INCOMING_SUFFIX: &str = ".incoming";
@@ -168,15 +167,6 @@ fn size_and_time(path: &Path) -> io::Result<Option<(u64, SystemTime)>> {
         .transpose()
 }
 
-fn copy_beside(origin_file: &Path) -> PathBuf {
-    let former = origin_file.with_extension(FORMER_COPY_SUFFIX);
-    if former.exists() {
-        former
-    } else {
-        origin_file.with_extension(COPY_SUFFIX)
-    }
-}
-
 impl WorkingCopy {
     pub(crate) fn of(original: &Path, folder: &Path) -> Result<Self, StoreError> {
         let original = resolved_path(original)?;
@@ -186,7 +176,7 @@ impl WorkingCopy {
         let folder = std::path::absolute(folder)?;
         let origin_file = folder.join(format!("{key}.{ORIGIN_SUFFIX}"));
         Ok(Self {
-            file: copy_beside(&origin_file),
+            file: origin_file.with_extension(COPY_SUFFIX),
             origin_file,
             original,
             published_log: None,
@@ -205,7 +195,7 @@ impl WorkingCopy {
         };
         Some(Self {
             original: text("original")??.into(),
-            file: copy_beside(origin_file),
+            file: origin_file.with_extension(COPY_SUFFIX),
             origin_file: origin_file.to_owned(),
             published_log: match entry.get("publishedLog")? {
                 Value::Null => None,
@@ -470,7 +460,7 @@ pub fn recover_working_copies(folder: &Path) -> Result<Vec<RecoveredFile>, Store
             continue;
         }
         let Some(mut copy) = WorkingCopy::stored(&origin) else {
-            let file = copy_beside(&origin);
+            let file = origin.with_extension(COPY_SUFFIX);
             if file.exists() {
                 let problem = "where the working copy belongs".to_owned();
                 recovered.push(RecoveredFile {

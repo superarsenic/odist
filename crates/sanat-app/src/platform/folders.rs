@@ -8,8 +8,6 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 const OWN_FOLDER: &str = "sanat";
-const FORMER_OWN_FOLDER: [&str; 2] = ["scribe", "rust"];
-const FORMER_COPIES: [&str; 3] = ["scribe", "scribe", "WorkingCopies"];
 const ONE_DRIVE_VARIABLES: [&str; 3] = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
 const DROPBOX_FILE: &str = "info.json";
 const MOUNT_TABLE: &str = "/proc/self/mounts";
@@ -17,29 +15,13 @@ const MOUNT_TABLE: &str = "/proc/self/mounts";
 pub trait Folders: Send + Sync {
     fn data(&self) -> PathBuf;
     fn documents(&self) -> PathBuf;
-    fn former_copies(&self) -> PathBuf;
     fn is_shared(&self, file: &Path) -> bool;
 }
 
 pub struct FoldersOfThisComputer {
     home: PathBuf,
     data: PathBuf,
-    former_copies: PathBuf,
     system: OnceLock<SystemFolders>,
-}
-
-fn joined(folder: PathBuf, name: &&str) -> PathBuf {
-    folder.join(name)
-}
-
-fn own_folder(data: &Path) -> PathBuf {
-    let own = data.join(OWN_FOLDER);
-    let former = FORMER_OWN_FOLDER.iter().fold(data.to_owned(), joined);
-    let is_still_there = !own.exists() && former.is_dir();
-    if is_still_there && fs::rename(&former, &own).is_err() {
-        return former;
-    }
-    own
 }
 
 impl FoldersOfThisComputer {
@@ -52,8 +34,7 @@ impl FoldersOfThisComputer {
         };
         Some(Self {
             home: base.home_dir().to_owned(),
-            former_copies: FORMER_COPIES.iter().fold(data.clone(), joined),
-            data: own_folder(&data),
+            data: data.join(OWN_FOLDER),
             system: OnceLock::new(),
         })
     }
@@ -78,10 +59,6 @@ impl Folders for FoldersOfThisComputer {
         } else {
             self.home.clone()
         }
-    }
-
-    fn former_copies(&self) -> PathBuf {
-        self.former_copies.clone()
     }
 
     fn is_shared(&self, file: &Path) -> bool {
@@ -210,7 +187,6 @@ mod tests {
         let folders = FoldersOfThisComputer {
             home: place.clone(),
             data: place.join("data"),
-            former_copies: place.join("former"),
             system: OnceLock::new(),
         };
         assert!(folders.is_shared(&synchronised.join("a.sana")));
@@ -218,22 +194,6 @@ mod tests {
         assert_eq!(folders.documents(), place);
         fs::create_dir(place.join("Documents")).unwrap();
         assert_eq!(folders.documents(), place.join("Documents"));
-        fs::remove_dir_all(place).unwrap();
-    }
-
-    #[test]
-    fn the_folder_with_the_former_name_moves_once_with_all_it_holds() {
-        let place = env::temp_dir().join(format!("sanat-folders-{}", Id::generate()));
-        let former = place.join("scribe").join("rust");
-        fs::create_dir_all(former.join("work")).unwrap();
-        fs::write(former.join("work").join("unsaved"), "text").unwrap();
-        let own = own_folder(&place);
-        assert_eq!(own, place.join("sanat"));
-        assert_eq!(fs::read(own.join("work").join("unsaved")).unwrap(), b"text");
-        assert!(!former.exists() && place.join("scribe").exists());
-        fs::create_dir_all(&former).unwrap();
-        assert_eq!(own_folder(&place), own);
-        assert!(former.exists() && own.join("work").exists());
         fs::remove_dir_all(place).unwrap();
     }
 

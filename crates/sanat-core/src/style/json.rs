@@ -255,10 +255,6 @@ impl Written for ParagraphStyleKind {
     }
 }
 
-pub(super) fn read_paragraph_changes(changes: &Value) -> ParagraphChanges {
-    ParagraphStyleKind::read(changes)
-}
-
 fn whole_columns(columns: f64) -> u8 {
     if columns.fract() == 0.0 {
         columns.clamp(0.0, MAX_TEXT_COLUMNS.into()) as u8

@@ -3,9 +3,7 @@ use crate::platform::Folders;
 use sanat_core::edit::{ChapterDetails, set_details};
 use sanat_core::{Document, DocumentParts, EventRef, Id, Node, Position, Selection, Text};
 use sanat_interchange::Asset;
-use sanat_store::{
-    DOCUMENT_EXTENSION, DocumentStore, Leftover, Pace, StoreError, documents_named_like,
-};
+use sanat_store::{DOCUMENT_EXTENSION, DocumentStore, Leftover, Pace, StoreError};
 use std::path::{Path, PathBuf};
 
 const WORK_FOLDER: &str = "work";
@@ -111,21 +109,11 @@ pub fn blank_document(author: &str) -> Result<Document, StoreError> {
     Ok(named.unwrap_or(document))
 }
 
-pub fn free_path(folder: &Path, name: &str) -> PathBuf {
-    free_among(folder, name, "", |path| path.symlink_metadata().is_err())
-}
-
 pub fn free_chapter(folder: &Path, name: &str) -> PathBuf {
-    free_among(folder, name, &format!(".{DOCUMENT_EXTENSION}"), |path| {
-        documents_named_like(path).is_empty()
-    })
-}
-
-fn free_among(folder: &Path, name: &str, ending: &str, is_free: impl Fn(&Path) -> bool) -> PathBuf {
-    let numbered = (2..).map(|number| format!("{name} {number}{ending}"));
-    let names = std::iter::once(format!("{name}{ending}")).chain(numbered);
-    let mut paths = names.map(|name| folder.join(name));
+    let first = folder.join(format!("{name}.{DOCUMENT_EXTENSION}"));
+    let numbered = (2..).map(|number| folder.join(format!("{name} {number}.{DOCUMENT_EXTENSION}")));
+    let mut paths = std::iter::once(first.clone()).chain(numbered);
     paths
-        .find(|path| is_free(path))
-        .unwrap_or_else(|| folder.join(name))
+        .find(|path| path.symlink_metadata().is_err())
+        .unwrap_or(first)
 }

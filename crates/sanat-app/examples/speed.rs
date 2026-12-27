@@ -43,10 +43,6 @@ impl Folders for TestFolders {
         self.0.clone()
     }
 
-    fn former_copies(&self) -> PathBuf {
-        self.0.join("former copies")
-    }
-
     fn is_shared(&self, _: &Path) -> bool {
         false
     }

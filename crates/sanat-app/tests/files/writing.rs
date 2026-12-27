@@ -3,7 +3,6 @@ use gpui::TestAppContext;
 use sanat_app::files::{Project, ProjectEvent, SaveState};
 use sanat_store::DocumentStore;
 use sanat_workspace::ProjectPath;
-use std::fs;
 use std::path::Path;
 
 #[gpui::test]
@@ -210,25 +209,21 @@ fn rename(shelf: &mut Shelf, from: &Path, name: &str) -> Result<(), String> {
 }
 
 #[gpui::test]
-fn chapters_with_the_former_ending_open_and_keep_it(cx: &mut TestAppContext) {
+fn a_name_that_is_taken_is_refused_and_a_new_chapter_avoids_it(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     folder.write("One", "new");
     folder.write("Two", "");
-    let former = folder.book().join("Two.scribe");
-    fs::rename(folder.chapter("Two"), &former).unwrap();
     let mut shelf = Shelf::new(&folder, cx);
     shelf.open_book(&folder);
-    shelf.act(|project, _, _| assert_eq!(project.chapters().len(), 2));
-    let chapter = ProjectPath::new("Two.scribe").unwrap();
+    let chapter = ProjectPath::new("Two.sana").unwrap();
     shelf.act(move |project, _, _| {
         assert_eq!(project.chapter_named("two"), Some(chapter.clone()));
-        assert_eq!(project.chapter_named("Two.scribe"), Some(chapter));
+        assert_eq!(project.chapter_named("Two.sana"), Some(chapter));
     });
-    assert!(rename(&mut shelf, &former, "One").is_err());
-    assert!(rename(&mut shelf, &folder.chapter("One"), "Two").is_err());
-    assert_eq!(rename(&mut shelf, &former, "Untitled.scribe"), Ok(()));
-    let renamed = folder.book().join("Untitled.scribe");
-    assert!(renamed.exists() && !former.exists());
+    let two = folder.chapter("Two");
+    assert!(rename(&mut shelf, &two, "One").is_err());
+    assert_eq!(rename(&mut shelf, &two, "Untitled"), Ok(()));
+    assert!(folder.chapter("Untitled").exists() && !two.exists());
     shelf.act(Project::create_chapter);
     shelf.wait_for_title(Some("Untitled 2"));
     assert!(folder.chapter("Untitled 2").exists());

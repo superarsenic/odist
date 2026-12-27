@@ -6,15 +6,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const DOCUMENT_EXTENSION: &str = "sana";
-pub const FORMER_DOCUMENT_EXTENSION: &str = "scribe";
-const DOCUMENT_EXTENSIONS: [&str; 2] = [DOCUMENT_EXTENSION, FORMER_DOCUMENT_EXTENSION];
 
 pub fn is_document_name(path: &Path) -> bool {
     let extension = path.extension().and_then(|extension| extension.to_str());
-    extension.is_some_and(|extension| {
-        let mut known = DOCUMENT_EXTENSIONS.iter();
-        known.any(|known| extension.eq_ignore_ascii_case(known))
-    })
+    extension.is_some_and(|extension| extension.eq_ignore_ascii_case(DOCUMENT_EXTENSION))
 }
 
 pub fn without_document_ending(name: &str) -> &str {
@@ -22,12 +17,6 @@ pub fn without_document_ending(name: &str) -> &str {
         return name;
     }
     name.rsplit_once('.').map_or(name, |(name, _)| name)
-}
-
-pub fn documents_named_like(path: &Path) -> Vec<PathBuf> {
-    let twins = DOCUMENT_EXTENSIONS.map(|extension| path.with_extension(extension));
-    let is_there = |path: &PathBuf| path.symlink_metadata().is_ok();
-    twins.into_iter().filter(is_there).collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

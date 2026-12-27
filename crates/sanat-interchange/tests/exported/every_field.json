@@ -1,5 +1,5 @@
 {
-  "format": "scribe-document",
+  "format": "sanat-document",
   "version": 100,
   "id": "01010101-0101-0101-0101-010101010101",
   "details": {
@@ -24,7 +24,7 @@
       "text": "a\u2028b\u2029🐉\n\t\u0001￼￼large",
       "runs": [
         {"length": 8},
-        {"length": 1, "font": "Noto \"Serif\"", "color": "blue", "highlight": "#0102ff", "style": "custom:1e1e1e1e-1e1e-1e1e-1e1e-1e1e1e1e1e1e", "link": "https://example.org/ä?a=\"1\"", "language": "fi", "marks": ["bold","italic","underline","allCaps","smallCaps","strikethrough","superscript"], "size": 11.5, "object": {"type":"scribe.core/image","data":{"asset":"c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2","odds":1.0,"deep":[null,{"x":-3}]}}, "annotations": ["range:c8c8c8c8-c8c8-c8c8-c8c8-c8c8c8c8c8c8","insertion:c9c9c9c9-c9c9-c9c9-c9c9-c9c9c9c9c9c9","deletion:cacacaca-caca-caca-caca-cacacacacaca","formatting:cbcbcbcb-cbcb-cbcb-cbcb-cbcbcbcbcbcb"]},
+        {"length": 1, "font": "Noto \"Serif\"", "color": "blue", "highlight": "#0102ff", "style": "custom:1e1e1e1e-1e1e-1e1e-1e1e-1e1e1e1e1e1e", "link": "https://example.org/ä?a=\"1\"", "language": "fi", "marks": ["bold","italic","underline","allCaps","smallCaps","strikethrough","superscript"], "size": 11.5, "object": {"type":"sanat.core/image","data":{"asset":"c3ab8ff13720e8ad9047dd39466b3c8974e592c2fa383d4a3960714caef0c4f2","odds":1.0,"deep":[null,{"x":-3}]}}, "annotations": ["range:c8c8c8c8-c8c8-c8c8-c8c8-c8c8c8c8c8c8","insertion:c9c9c9c9-c9c9-c9c9-c9c9-c9c9c9c9c9c9","deletion:cacacaca-caca-caca-caca-cacacacacaca","formatting:cbcbcbcb-cbcb-cbcb-cbcb-cbcbcbcbcbcb"]},
         {"length": 1, "object": {"type":"acme.ttrpg/dice"}},
         {"length": 5, "style": "Strong", "marks": ["subscript"], "size": 24}
       ]

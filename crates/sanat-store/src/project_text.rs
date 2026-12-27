@@ -27,6 +27,11 @@ pub enum SettingsKind {
 impl SettingsKind {
     const ALL: [Self; 2] = [Self::Project, Self::Preferences];
 
+    const fn format_name(self) -> &'static str {
+        let [today, _] = self.format_names();
+        today
+    }
+
     const fn format_names(self) -> [&'static str; 2] {
         match self {
             Self::Project => ["\"sanat-project\"", "\"scribe-project\""],
@@ -34,23 +39,20 @@ impl SettingsKind {
         }
     }
 
-    fn known_name(self, format: &str) -> Option<&'static str> {
-        let mut names = self.format_names().into_iter();
-        names.find(|name| *name == format)
+    fn is_named(self, format: &str) -> bool {
+        self.format_names().contains(&format)
     }
 
     pub(crate) fn named_in(bytes: &[u8]) -> Option<Self> {
         let members = members_of(bytes).ok()?;
         let format = members.get(FORMAT)?.get();
-        Self::ALL
-            .into_iter()
-            .find(|kind| kind.known_name(format).is_some())
+        Self::ALL.into_iter().find(|kind| kind.is_named(format))
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ProjectText {
-    format: &'static str,
+    kind: SettingsKind,
     settings: BTreeMap<String, String>,
     unknown: BTreeMap<String, String>,
 }
@@ -91,9 +93,8 @@ fn indented(value: &Value) -> Result<String, StoreError> {
 
 impl ProjectText {
     pub(crate) const fn empty(kind: SettingsKind) -> Self {
-        let [format, _] = kind.format_names();
         Self {
-            format,
+            kind,
             settings: BTreeMap::new(),
             unknown: BTreeMap::new(),
         }
@@ -118,13 +119,14 @@ impl ProjectText {
         }
         let mut members = members_of(bytes)?;
         let format = members.remove(FORMAT);
-        let format = format.and_then(|format| kind.known_name(format.get()));
-        let format = format.ok_or(StoreError::NotASanatFile)?;
+        if !format.is_some_and(|format| kind.is_named(format.get())) {
+            return Err(StoreError::NotASanatFile);
+        }
         check_version(members.remove(VERSION))?;
         let settings = members.remove(SETTINGS);
         let settings = settings.ok_or_else(|| unreadable("the settings of the project"))?;
         Ok(Self {
-            format,
+            kind,
             settings: texts(serde_json::from_str(settings.get())?),
             unknown: texts(members),
         })
@@ -175,7 +177,7 @@ impl ProjectText {
             false => format!("{{\n    {}\n  }}", settings.join(",\n    ")),
         };
         let mut members = vec![
-            entry(FORMAT, self.format)?,
+            entry(FORMAT, self.kind.format_name())?,
             entry(VERSION, &PROJECT_VERSION.to_string())?,
             entry(SETTINGS, &settings)?,
         ];
@@ -231,11 +233,11 @@ mod tests {
     }
 
     #[test]
-    fn a_file_with_the_former_name_of_the_format_is_read_and_keeps_it() {
+    fn a_file_with_the_former_name_of_the_format_is_read_and_gets_the_one_of_today() {
         let former = TEXT.replace("sanat-project", "scribe-project");
         let text = ProjectText::parse(former.as_bytes(), SettingsKind::Project).unwrap();
         assert_eq!(text.settings()["page"]["paper"], json!("A4"));
-        assert_eq!(text.to_bytes().unwrap(), former.as_bytes());
+        assert_eq!(text.to_bytes().unwrap(), TEXT.as_bytes());
         assert_eq!(
             SettingsKind::named_in(former.as_bytes()),
             Some(SettingsKind::Project)
