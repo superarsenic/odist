@@ -360,7 +360,7 @@ mod tests {
     }
 
     #[test]
-    fn expressions_that_mean_the_same_as_in_the_cpp_version() {
+    fn expressions_mean_what_people_expect() {
         let cases: &[(&str, &str, &[&str])] = &[
             (r"\h+", "a \t\u{A0}fade", &[" \t\u{A0}"]),
             (r"\H+", "a b", &["a", "b"]),
@@ -397,7 +397,7 @@ mod tests {
     }
 
     #[test]
-    fn expressions_that_differ_from_the_cpp_version() {
+    fn expressions_that_other_engines_read_differently() {
         assert_eq!(matched("ss", "ß"), [""; 0]);
         assert_eq!(matched("a*", "baac"), ["", "aa", ""]);
         assert_eq!(matched("[[:alpha:]]+", "да ab"), ["ab"]);

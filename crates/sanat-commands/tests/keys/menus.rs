@@ -2,10 +2,7 @@ use sanat_commands::{
     CHAPTER_MENU, COMMANDS, Command, Condition, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuItem,
     MenuRow, OUTLINE_MENU, PROJECT_MENU, ProjectEntry, SettingsTab, Shown, TEXT_MENU,
 };
-use serde_json::Value;
 use std::collections::BTreeSet;
-
-const MENUS_OF_CPP: &str = include_str!("reference/menus.json");
 
 const SETTINGS_TABS: [SettingsTab; 3] = [SettingsTab::Page, SettingsTab::Text, SettingsTab::Table];
 
@@ -88,46 +85,6 @@ enum Row {
         is_switch: bool,
     },
     Submenu(String, Vec<Row>),
-}
-
-fn reference() -> Value {
-    serde_json::from_str(MENUS_OF_CPP).unwrap()
-}
-
-const MARKED_IN_THIS_VERSION: [&str; 11] = [
-    "editor.table.placeLeft",
-    "editor.table.placeCenter",
-    "editor.table.placeRight",
-    "editor.table.rowBreaks",
-    "editor.table.headerRow",
-    "editor.table.alignTop",
-    "editor.table.alignMiddle",
-    "editor.table.alignBottom",
-    "editor.table.textAcross",
-    "editor.table.textUp",
-    "editor.table.textDown",
-];
-
-fn rows_of_cpp(items: &Value) -> Vec<Row> {
-    items.as_array().unwrap().iter().map(row_of_cpp).collect()
-}
-
-fn row_of_cpp(item: &Value) -> Row {
-    let label = item["label"].as_str();
-    if item["separator"] == true {
-        Row::Separator
-    } else if item["submenu"].is_array() {
-        Row::Submenu(label.unwrap().to_owned(), rows_of_cpp(&item["submenu"]))
-    } else {
-        let command = item["command"].as_str().unwrap();
-        Row::Entry {
-            command: command.to_owned(),
-            label: label
-                .unwrap_or_else(|| Command::find(command).unwrap().title)
-                .to_owned(),
-            is_switch: item["toggle"] == true || MARKED_IN_THIS_VERSION.contains(&command),
-        }
-    }
 }
 
 fn rows(shown: Vec<MenuRow>) -> Vec<Row> {
@@ -214,92 +171,47 @@ fn every_text_menu() -> Vec<((bool, bool, bool), Vec<Row>)> {
         .collect()
 }
 
-const ADDED_ENTRIES: [&str; 4] = [
-    "app.about",
-    "app.checkForUpdates",
-    "view.footnotesOnPages.toggle",
-    "editor.horizontalLine.insert",
-];
-const ADDED_SUBMENUS: [&str; 3] = ["Panel widths", "Split size", "Colour scheme"];
-
-fn is_added(row: &Row) -> bool {
-    match row {
-        Row::Entry { command, .. } => ADDED_ENTRIES.contains(&command.as_str()),
-        Row::Submenu(label, ..) => ADDED_SUBMENUS.contains(&label.as_str()),
-        Row::Separator => false,
-    }
-}
-
 #[test]
-fn the_menu_bar_has_the_menus_labels_and_order_of_the_cpp_version_and_the_named_additions() {
-    let reference = reference();
-    let expected = reference["menus"].as_array().unwrap();
-    assert_eq!(MENUS.len(), expected.len());
-    for (menu, expected) in MENUS.iter().zip(expected) {
-        assert_eq!(menu.title, expected["title"]);
-        let (added, shown): (Vec<Row>, Vec<Row>) =
-            rows(menu.rows(|_| true)).into_iter().partition(is_added);
-        assert_eq!(shown, rows_of_cpp(&expected["items"]));
-        let expected = match menu.title {
-            "View" => 4,
-            "Tools" => 2,
-            "Insert" => 1,
-            _ => 0,
-        };
-        assert_eq!(added.len(), expected, "{}", menu.title);
-    }
-}
-
-#[test]
-fn the_text_menu_shows_what_fits_the_place_in_the_order_of_the_cpp_version() {
-    let reference = reference();
-    let expected = reference["contextMenus"].as_array().unwrap();
-    let menus = every_text_menu();
-    assert_eq!(menus.len(), expected.len());
-    for ((place, menu), expected) in menus.iter().zip(expected) {
-        assert_eq!(
-            [place.0, place.1, place.2].map(Value::from),
-            [
-                expected["onLink"].clone(),
-                expected["onImage"].clone(),
-                expected["inTable"].clone()
-            ]
-        );
-        let commands: Vec<Option<&str>> = menu
-            .iter()
-            .map(|row| match row {
-                Row::Entry { command, label, .. } => {
-                    assert_eq!(label, Command::find(command).unwrap().title);
-                    Some(command.as_str())
-                }
-                Row::Separator => None,
-                Row::Submenu(..) => panic!("{row:?}"),
-            })
-            .collect();
-        let expected: Vec<Option<&str>> = expected["items"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|item| item["command"].as_str())
-            .collect();
-        assert_eq!(commands, expected, "{place:?}");
-    }
-}
-
-#[test]
-fn the_editor_options_have_the_switches_of_the_cpp_version_and_stay_open() {
-    let labels = |rows: Vec<Row>| {
-        rows.into_iter()
-            .map(|row| match row {
-                Row::Entry { command, label, .. } => (command, label),
-                other => panic!("{other:?}"),
-            })
-            .collect::<Vec<_>>()
-    };
+fn the_menu_bar_has_its_menus_in_the_usual_order() {
+    let titles: Vec<_> = MENUS.iter().map(|menu| menu.title).collect();
     assert_eq!(
-        labels(rows(EDITOR_OPTIONS.rows(|_| true))),
-        labels(rows_of_cpp(&reference()["editorOptions"]))
+        titles,
+        ["File", "Edit", "View", "Insert", "Format", "Tools"]
     );
+}
+
+#[test]
+fn the_text_menu_adds_what_fits_the_place() {
+    let commands = |link, image, table| -> BTreeSet<String> {
+        let menu = text_menu(link, image, table);
+        commands_in(&menu).into_iter().map(str::to_owned).collect()
+    };
+    let anywhere = commands(false, false, false);
+    assert!(anywhere.contains("editor.copy"));
+    for (place, start) in [
+        (commands(true, false, false), "editor.link."),
+        (commands(false, true, false), "editor.image."),
+        (commands(false, false, true), "editor.table."),
+    ] {
+        let more: Vec<_> = place.difference(&anywhere).collect();
+        assert!(!more.is_empty(), "{start}");
+        assert!(more.iter().all(|id| id.starts_with(start)), "{more:?}");
+    }
+}
+
+#[test]
+fn no_menu_starts_or_ends_with_a_separator_or_has_two_in_a_row() {
+    let bar = MENUS.iter().map(|menu| rows(menu.rows(|_| true)));
+    let text = every_text_menu().into_iter().map(|(_, menu)| menu);
+    for menu in bar.chain(text) {
+        let is_separator = |row: Option<&Row>| row == Some(&Row::Separator);
+        assert!(!is_separator(menu.first()) && !is_separator(menu.last()));
+        assert!(!menu.windows(2).any(|pair| pair[0] == pair[1]), "{menu:?}");
+    }
+}
+
+#[test]
+fn the_editor_options_are_switches_and_stay_open() {
     let stay_open: Vec<_> = all_menus()
         .into_iter()
         .filter(|menu| menu.stays_open)

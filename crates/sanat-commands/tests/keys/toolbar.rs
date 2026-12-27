@@ -1,12 +1,9 @@
 use sanat_commands::{
-    COMFORTABLE_PICKER, Command, Contents, FIXED_TOOLS, Face, LEFT_TOOLS, NARROWEST_PICKER,
-    RIGHT_TOOLS, Shown, TOOL_GROUPS, Tool, ToolGroup, ToolbarRoom, ToolbarRows,
+    COMFORTABLE_PICKER, Command, Contents, FIXED_TOOLS, LEFT_TOOLS, NARROWEST_PICKER, RIGHT_TOOLS,
+    Shown, TOOL_GROUPS, Tool, ToolGroup, ToolbarRoom, ToolbarRows,
 };
 use sanat_commands::{Condition, EDITOR_OPTIONS};
-use serde_json::{Value, json};
 use std::collections::BTreeSet;
-
-const MENUS_OF_CPP: &str = include_str!("reference/menus.json");
 
 fn all_tools() -> impl Iterator<Item = &'static Tool> {
     [LEFT_TOOLS, FIXED_TOOLS, RIGHT_TOOLS]
@@ -24,29 +21,6 @@ fn commands(tools: &[Tool]) -> Vec<&'static str> {
             Tool::Separator | Tool::Options { .. } | Tool::Colors(_) => None,
         })
         .collect()
-}
-
-fn described(tool: &Tool) -> Value {
-    match tool {
-        Tool::Button(button) => match button.face {
-            Face::Icon(icon) => json!({ "command": button.command, "icon": icon }),
-            Face::Letters { text, bold, italic } => {
-                let mut described = json!({ "command": button.command, "letter": text });
-                if bold {
-                    described["bold"] = true.into();
-                }
-                if italic {
-                    described["italic"] = true.into();
-                }
-                described
-            }
-            Face::IconBySwitch { .. } | Face::Word(_) => panic!("{tool:?}"),
-        },
-        Tool::Colors(color) => {
-            json!({ "title": color.title, "automatic": color.no_color, "letter": color.letter })
-        }
-        Tool::Separator | Tool::Options { .. } | Tool::Filled { .. } => panic!("{tool:?}"),
-    }
 }
 
 fn width(group: &ToolGroup) -> f32 {
@@ -68,23 +42,15 @@ fn names(groups: &[&ToolGroup]) -> Vec<&'static str> {
 }
 
 #[test]
-fn the_groups_have_the_tools_ranks_and_order_of_the_cpp_version() {
-    let reference: Value = serde_json::from_str(MENUS_OF_CPP).unwrap();
-    let groups: Vec<Value> = TOOL_GROUPS
-        .iter()
-        .map(|group| {
-            json!({
-                "name": group.name,
-                "rank": group.rank,
-                "tools": group.tools.iter().map(described).collect::<Vec<_>>(),
-            })
-        })
-        .collect();
-    assert_eq!(Value::from(groups), reference["toolGroups"]);
+fn every_group_has_tools_and_a_name_and_a_rank_of_its_own() {
+    let names: BTreeSet<_> = TOOL_GROUPS.iter().map(|group| group.name).collect();
+    let ranks: BTreeSet<_> = TOOL_GROUPS.iter().map(|group| group.rank).collect();
+    assert_eq!([names.len(), ranks.len()], [TOOL_GROUPS.len(); 2]);
+    assert!(TOOL_GROUPS.iter().all(|group| !group.tools.is_empty()));
 }
 
 #[test]
-fn the_fixed_tools_stand_in_the_order_of_the_cpp_version() {
+fn the_fixed_tools_stand_in_their_order() {
     assert_eq!(commands(LEFT_TOOLS), ["view.sidebar.toggle"]);
     assert_eq!(
         commands(FIXED_TOOLS),

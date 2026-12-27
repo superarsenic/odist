@@ -2,13 +2,13 @@
 
 A fast, keyboard-driven structured document editor for writers, TTRPG creators and keyboard-centric power users.
 
-It is written in Rust with gpui, for Windows and Linux first and macOS after that. The finished C++ version is on the branch `cpp` and is the reference for how everything behaves. It was called scribe.
+It is written in Rust with gpui, for Windows and Linux first and macOS after that. An earlier version in C++, called scribe, is on the branch `cpp`.
 
 | Where | What |
 |---|---|
 | [SPEC.md](SPEC.md) | What the Rust version is, how it is built, and in which order |
 | [docs/progress.md](docs/progress.md) | What is done, what comes next, open problems |
-| [docs/parity.md](docs/parity.md) | Every feature it needs to match the C++ version, and its milestone |
+| [docs/parity.md](docs/parity.md) | The features of Phase 1, all finished |
 | [docs/stack.md](docs/stack.md) | Why Rust and not Odin, why these libraries, and the measurements behind it |
 | [docs/licensing.md](docs/licensing.md) | Licence policy and every dependency |
 

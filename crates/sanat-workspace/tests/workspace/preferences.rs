@@ -38,7 +38,7 @@ fn switches_in(menu: &Menu) -> Vec<&'static str> {
 }
 
 #[test]
-fn switches_start_as_in_the_cpp_version_and_vim_is_off() {
+fn switches_start_as_described_and_vim_is_off() {
     let window = Computer::new().window();
     for switch in Switch::ALL {
         let expected = ON_AT_FIRST.contains(&switch);

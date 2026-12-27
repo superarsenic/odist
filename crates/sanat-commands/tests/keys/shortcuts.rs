@@ -6,7 +6,7 @@ fn stroke(text: &str) -> Stroke {
 }
 
 #[test]
-fn shortcuts_are_read_the_way_the_cpp_version_writes_them() {
+fn shortcuts_are_read_in_every_usual_spelling() {
     assert_eq!(stroke("Ctrl+B"), stroke("ctrl+b"));
     assert_eq!(stroke("Ctrl++").key, Key::Char('+'));
     assert_eq!(

@@ -32,7 +32,7 @@ fn word_starts_and_runs_of_letters_are_preferred() {
 }
 
 #[test]
-fn scores_are_those_of_the_cpp_version() {
+fn scores_count_word_starts_and_runs_of_letters() {
     assert_eq!(found("bold", "Bold").score, 31);
     assert_eq!(found("sc", "Small caps").score, 19);
     assert_eq!(found("sc", "Description").score, 7);

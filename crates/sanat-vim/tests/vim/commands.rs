@@ -426,7 +426,7 @@ fn keys_with_alt_graph_type_and_those_with_ctrl_and_alt_do_not() {
 }
 
 #[test]
-fn control_keys_escape_enter_and_backspace_reach_vim_as_in_the_cpp_version() {
+fn control_keys_escape_enter_and_backspace_reach_vim() {
     let mut host = TestHost::new("|one");
     let mut engine = Engine::default();
     engine.feed(&mut host, 'i');
