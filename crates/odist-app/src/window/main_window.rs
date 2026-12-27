@@ -1,4 +1,5 @@
 use super::about_dialog::{AboutDialog, Closed};
+use super::block_styles_dialog::{BlockStylesClosed, BlockStylesDialog};
 use super::button::button;
 use super::carried_pictures::CarriedPictures;
 use super::character_choices::name_of_character_style;
@@ -73,6 +74,7 @@ pub(super) enum Question {
     Details(Entity<DetailsDialog>),
     Palette(Entity<Palette>),
     Styles(Entity<StylesDialog>),
+    BlockStyles(Entity<BlockStylesDialog>),
     Preferences(Entity<PreferencesDialog>),
     About(Entity<AboutDialog>),
     Export(Entity<ExportDialog>),
@@ -94,6 +96,7 @@ impl Dialog {
             Question::Details(dialog) => dialog.focus_handle(cx),
             Question::Palette(palette) => palette.focus_handle(cx),
             Question::Styles(styles) => styles.focus_handle(cx),
+            Question::BlockStyles(dialog) => dialog.focus_handle(cx),
             Question::Preferences(dialog) => dialog.focus_handle(cx),
             Question::About(dialog) => dialog.focus_handle(cx),
             Question::Export(dialog) => dialog.focus_handle(cx),
@@ -760,6 +763,24 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
+    pub(super) fn edit_block_styles(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let block = self
+            .view(cx)
+            .and_then(|view| view.read(cx).page().block_type());
+        let project = self.project.clone();
+        let dialog = cx.new(|cx| BlockStylesDialog::new(project, block.as_deref(), window, cx));
+        let closed = cx.subscribe_in(
+            &dialog,
+            window,
+            |main, _, _: &BlockStylesClosed, window, cx| main.close_dialog(window, cx),
+        );
+        self.dialog = Some(Dialog {
+            question: Question::BlockStyles(dialog),
+            _answer: closed,
+        });
+        self.settle_focus(window, cx);
+    }
+
     fn edit_label(
         &mut self,
         view: &Entity<EditorView>,
@@ -838,7 +859,7 @@ impl MainWindow {
                     });
                 }
             }
-            Choice::ExtensionBlock(kind) => self.insert_extension_block(&kind, window, cx),
+            Choice::ExtensionBlock(kind) => self.put_extension_block(&kind, window, cx),
             Choice::BoxColor(color) => self.change_box(BoxCommand::Color(color), window, cx),
             Choice::Place(place) => {
                 self.remember_place(window, cx);
@@ -970,6 +991,7 @@ impl MainWindow {
             WindowCommand::ShowCommands => self.show_palette(COMMANDS, window, cx),
             WindowCommand::ShowCharacterStyles => self.offer_character_styles(window, cx),
             WindowCommand::ShowBoxStyles => self.offer_box_styles(window, cx),
+            WindowCommand::EditBlockStyles => self.edit_block_styles(window, cx),
             WindowCommand::ShowExtensionBlocks => self.offer_extension_blocks(window, cx),
             WindowCommand::ShowBoxColors => self.offer_box_colors(window, cx),
             WindowCommand::ShowHeadings => self.show_palette(HEADINGS, window, cx),
@@ -1133,9 +1155,12 @@ impl MainWindow {
                 let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
                 view.is_some_and(|view| view.read(cx).page().meets(needs))
             }
-            (WindowCommand::EditStyles | WindowCommand::EditBoxStyles, _) => {
-                project.can_change_look() && !self.is_start_shown(cx)
-            }
+            (
+                WindowCommand::EditStyles
+                | WindowCommand::EditBoxStyles
+                | WindowCommand::EditBlockStyles,
+                _,
+            ) => project.can_change_look() && !self.is_start_shown(cx),
             (WindowCommand::UpdateStyle, _) => {
                 project.can_change_look() && project.current().is_some()
             }
@@ -1158,6 +1183,13 @@ impl MainWindow {
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
             (_, Condition::HasVim) => self.offers_vim(cx),
+            (WindowCommand::ShowExtensionBlocks, _) => {
+                let view = self.view(cx).filter(|_| self.has_extension_blocks(cx));
+                view.is_some_and(|view| {
+                    let page = view.read(cx).page();
+                    page.meets(Condition::InExtensionBlock) || page.meets(Condition::CanHoldTable)
+                })
+            }
             (_, Condition::HasExtensionBlocks) => self.has_extension_blocks(cx),
             (_, Condition::HasDarkPages) => self.has_dark_pages(cx),
             (_, Condition::HasPages) => {
@@ -1527,6 +1559,7 @@ impl Render for MainWindow {
             Question::Details(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Palette(palette) => palette.clone().into_any_element(),
             Question::Styles(styles) => shaded(styles.clone()).into_any_element(),
+            Question::BlockStyles(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Preferences(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::About(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Export(dialog) => shaded(dialog.clone()).into_any_element(),

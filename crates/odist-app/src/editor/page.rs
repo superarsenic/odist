@@ -7,7 +7,8 @@ use super::notice::Refusal;
 use super::selecting::paragraph_edge;
 use super::stepping::Stepping;
 use odist_commands::Condition;
-use odist_core::edit::{self, BlockType, ChapterDetails, DetailsError, Outline, Side};
+use odist_core::edit::{self, ChapterDetails, DetailsError, Outline, Side};
+use odist_core::style::BlockType;
 use odist_core::{
     CharOffset, ColorChoice, Document, EventRef, History, Id, LogEntry, Look, Marks, NamedColor,
     Node, NotePlace, PageSetup, Position, ResolvedStyles, Selection, StyleRef, StyleSheet,
@@ -671,11 +672,21 @@ impl Page {
         Ok(())
     }
 
-    pub fn insert_extension_block(&mut self, kind: &BlockType) -> Result<(), Refusal> {
+    pub fn block_type(&self) -> Option<Arc<str>> {
+        let block = edit::extension_block_around(self.document(), self.selection)?;
+        Some(block.kind.name().into())
+    }
+
+    pub fn put_extension_block(&mut self, kind: &BlockType) -> Result<(), Refusal> {
         if self.composed_text().is_some() {
             return Ok(());
         }
-        let edit = edit::insert_extension_block(self.document(), self.selection, kind);
+        let (document, selection) = (self.document(), self.selection);
+        let edit = if edit::extension_block_around(document, selection).is_some() {
+            edit::restyle_extension_block(document, selection, kind)
+        } else {
+            edit::insert_extension_block(document, selection, kind)
+        };
         if edit.is_empty() {
             return Ok(());
         }

@@ -229,7 +229,10 @@ pub const MENUS: &[Menu] = &[
             ),
             Part(
                 When(HasExtensionBlocks),
-                &[entry("editor.extensionBlock.insert")],
+                &[
+                    entry("editor.extensionBlock.insert"),
+                    entry("editor.extensionBlock.styles"),
+                ],
             ),
             Part(
                 When(InExtensionBlock),

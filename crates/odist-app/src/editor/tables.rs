@@ -353,6 +353,11 @@ impl Page {
         if self.go_to_cell(true) || !may_add_row {
             return Ok(());
         }
+        let caret = self.selection().caret.node;
+        if let Some(next) = edit::place_after_field(self.document(), caret) {
+            self.put_caret(next, false);
+            return Ok(());
+        }
         let document = self.document();
         let last_row = document
             .table_at(self.selection().caret.node)

@@ -2,7 +2,7 @@ use super::package::{
     EXTENSION_ENDING, ExtensionPackage, ExtensionProblem, MAX_EXTENSION_BYTES, is_extension_id,
 };
 use crate::ComputerSettings;
-use odist_core::edit::BlockType;
+use odist_core::style::BlockType;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind, Read};
 use std::path::{Path, PathBuf};

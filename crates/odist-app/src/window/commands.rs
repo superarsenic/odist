@@ -24,6 +24,7 @@ pub enum WindowCommand {
     ShowBoxStyles,
     ShowBoxColors,
     ShowExtensionBlocks,
+    EditBlockStyles,
     ShowStart,
     ShowProjects,
     EditKeys,
@@ -83,7 +84,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 126] = [
+const COMMANDS: [(&str, WindowCommand); 127] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -93,6 +94,10 @@ const COMMANDS: [(&str, WindowCommand); 126] = [
     ),
     ("editor.callout.choose", WindowCommand::ShowBoxStyles),
     ("editor.callout.color", WindowCommand::ShowBoxColors),
+    (
+        "editor.extensionBlock.styles",
+        WindowCommand::EditBlockStyles,
+    ),
     (
         "editor.extensionBlock.insert",
         WindowCommand::ShowExtensionBlocks,

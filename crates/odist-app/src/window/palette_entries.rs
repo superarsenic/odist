@@ -1,7 +1,7 @@
 use crate::files::title;
 use crate::keys::OwnCommand;
 use odist_commands::{Category, Command, FuzzyMatch, PROJECT_MENU, ProjectEntry, best_matches};
-use odist_core::edit::BlockType;
+use odist_core::style::BlockType;
 use odist_core::style::BoxStyleRef;
 use odist_core::{CharacterStyleRef, ColorChoice, Document, Id, Text};
 use odist_interchange::{external, typed_address};

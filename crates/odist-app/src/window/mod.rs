@@ -1,4 +1,6 @@
 mod about_dialog;
+mod block_field_row;
+mod block_styles_dialog;
 mod box_choices;
 mod box_form;
 mod button;

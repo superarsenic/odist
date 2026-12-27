@@ -212,8 +212,9 @@ pub const COMMANDS: &[Command] = commands! {
     Insert {
         "editor.link.edit", "Link…", CanHoldLink, ["Mod+K"], "kk";
         "editor.horizontalLine.insert", "Horizontal line", HasChapter, [], "i-";
-        "editor.extensionBlock.insert", "Block from an extension…", HasExtensionBlocks, [], "ix";
-        "editor.extensionBlock.remove", "Remove the block of an extension", InExtensionBlock, [], "iX";
+        "editor.extensionBlock.insert", "Block…", HasExtensionBlocks, [], "ix";
+        "editor.extensionBlock.remove", "Remove the block", InExtensionBlock, [], "iX";
+        "editor.extensionBlock.styles", "Edit block styles", Always, [], "iS";
         "editor.break.page", "Page break", CanHoldBreak, ["Mod+Enter"], "ip";
         "editor.break.section", "Section break, new page", CanHoldBreak, [], "is";
         "editor.break.continuous", "Continuous section break", CanHoldBreak, [], "ic";

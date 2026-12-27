@@ -52,7 +52,7 @@ impl NewTree {
         }
     }
 
-    fn insert(self, builder: &mut Builder, after: Option<Id>) {
+    pub(super) fn insert(self, builder: &mut Builder, after: Option<Id>) {
         let mut last_of = HashMap::from([(None, after)]);
         let root = self.id;
         let operations = self.nodes.into_iter().map(|node| {

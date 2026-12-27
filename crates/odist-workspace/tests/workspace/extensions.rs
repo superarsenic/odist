@@ -1,6 +1,6 @@
 use crate::computer_settings::Computer;
 use odist_core::StyleRef;
-use odist_core::edit::FieldContent;
+use odist_core::style::{BoxStyleRef, FieldContent};
 use odist_workspace::{
     ExtensionPackage, ExtensionProblem, InstalledExtensions, MAX_EXTENSION_BYTES,
 };
@@ -146,7 +146,7 @@ fn the_stat_block_of_the_repository_is_an_extension() {
     assert_eq!(package.id, "odist.stat-blocks");
     let block = &package.blocks[0];
     assert_eq!(&*block.id, "odist.stat-blocks/stat-block");
-    assert_eq!(block.box_style.as_deref(), Some("sidebar"));
+    assert_eq!(block.box_style, Some(BoxStyleRef::Sidebar));
     let names: Vec<&str> = block.fields.iter().map(|field| &*field.name).collect();
     let expected = ["name", "type", "defences", "abilities", "traits", "actions"];
     assert_eq!(names, expected);

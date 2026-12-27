@@ -5,12 +5,13 @@ use gpui::{
     Bounds, Context, InteractiveElement, IntoElement, ParentElement, Pixels, Render, Role,
     StatefulInteractiveElement, Styled, Window, canvas, div,
 };
+use odist_core::edit;
 use odist_core::style::{
-    BoxStyleRef, BoxStyles, CharacterStyles, ParagraphLook, StyleSheet, Styles,
+    BlockType, BoxStyleRef, BoxStyles, CharacterStyles, ParagraphLook, StyleSheet, Styles,
 };
 use odist_core::{
-    CharacterStyleRef, Document, DocumentParts, Id, MarkRun, Marks, Node, NodeKind, StyleRef, Text,
-    attribute,
+    CharacterStyleRef, Document, DocumentParts, Id, MarkRun, Marks, Node, NodeKind, Position,
+    Selection, StyleRef, Text, attribute,
 };
 use odist_layout::{FrameRequest, Overlays};
 use odist_render::FramePainter;
@@ -165,6 +166,31 @@ impl StylePreview {
         self.look = look;
         self.boxed = boxed;
         self.words = words;
+        cx.notify();
+    }
+
+    pub fn show_block(
+        &mut self,
+        block: Option<&BlockType>,
+        styles: Styles,
+        has_pages: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.has_pages = has_pages;
+        let document = block.and_then(|block| {
+            let nodes = vec![Node::paragraph(Text::default())];
+            let parts = DocumentParts::in_order(Id::generate(), nodes);
+            let empty = Document::from_parts(parts).ok()?;
+            let start = Selection::at(Position::new(empty.first_block()?.id, 0));
+            let inserted = edit::insert_extension_block(&empty, start, block);
+            empty.apply(&inserted).ok()
+        });
+        self.page = document.map(|document| {
+            let mut page = Page::new(document, Typesetter::new(self.fonts.clone()));
+            page.layout_mut().work_in_steps_of(None);
+            page.set_styles(Arc::clone(StyleSheet::new(styles).resolved()));
+            page
+        });
         cx.notify();
     }
 

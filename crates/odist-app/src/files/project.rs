@@ -15,7 +15,7 @@ use gpui::{
     Subscription, Task, WeakEntity, Window,
 };
 use odist_commands::{System, advice_for, key_for};
-use odist_core::edit::BlockType;
+use odist_core::style::BlockType;
 use odist_core::style::Styles;
 use odist_core::{EventRef, Id, PageSetup, ResolvedStyles};
 use odist_store::{
@@ -312,6 +312,11 @@ impl Project {
 
     pub fn extension_blocks(&self) -> &[BlockType] {
         &self.extension_blocks
+    }
+
+    pub fn block_types(&self) -> Vec<BlockType> {
+        let own = self.styles().blocks.iter().cloned();
+        own.chain(self.extension_blocks.iter().cloned()).collect()
     }
 
     pub fn read_extensions(&mut self, cx: &mut Context<Self>) {

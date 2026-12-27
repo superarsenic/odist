@@ -1,7 +1,7 @@
+use odist_core::style::is_name_part;
 use odist_core::{Node, attribute};
 use serde_json::Value;
 
-const LONGEST_NAME_PART: usize = 64;
 const LONGEST_LABEL: usize = 80;
 const FORMATTING: [&str; 4] = [
     attribute::ALIGNMENT,
@@ -47,13 +47,6 @@ fn extension_and_name(kind: &str) -> Option<(&str, &str)> {
         .into_iter()
         .all(is_name_part)
         .then_some((extension, name))
-}
-
-fn is_name_part(part: &str) -> bool {
-    let is_letter_or_digit = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
-    part.len() <= LONGEST_NAME_PART
-        && part.starts_with(is_letter_or_digit)
-        && part.chars().all(|c| is_letter_or_digit(c) || c == '-')
 }
 
 fn shortened(label: &str) -> String {

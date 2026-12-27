@@ -2,9 +2,9 @@ use super::boxes::BoxStyleKind;
 use super::character::CharacterStyleKind;
 use super::paragraph::ParagraphStyleKind;
 use super::{
-    BorderLine, BoxChanges, BoxEdge, BoxStyleRef, CharacterChanges, LineSpacing, LineSpacingRule,
-    ParagraphChanges, PartLines, PartLook, Shading, StyleFamily, StyleKind, Styles, TablePart,
-    TableStyle, TableStyles,
+    BlockStyles, BlockType, BorderLine, BoxChanges, BoxEdge, BoxStyleRef, CharacterChanges,
+    LineSpacing, LineSpacingRule, ParagraphChanges, PartLines, PartLook, Shading, StyleFamily,
+    StyleKind, Styles, TablePart, TableStyle, TableStyles,
 };
 use crate::{Alignment, CharacterStyleRef, ColorChoice, Id, Look, MAX_TEXT_COLUMNS, StyleRef};
 use serde_json::{Map, Value, json};
@@ -34,6 +34,7 @@ impl Styles {
             ("characterStyles", written_family(&self.characters)),
             ("boxStyles", written_family(&self.boxes)),
             ("tableStyles", written_tables(&self.tables)),
+            ("blockStyles", written_blocks(&self.blocks)),
         ] {
             if !styles.is_empty() {
                 saved.insert(name.to_owned(), styles.into());
@@ -48,8 +49,29 @@ impl Styles {
             characters: read_family(&value["characterStyles"]),
             boxes: read_family(&value["boxStyles"]),
             tables: read_tables(&value["tableStyles"]),
+            blocks: read_blocks(&value["blockStyles"]),
         }
     }
+}
+
+fn written_blocks(blocks: &BlockStyles) -> Vec<Value> {
+    let written = blocks.iter().map(|block| {
+        let mut entry = block.to_json();
+        entry["id"] = (*block.id).into();
+        entry
+    });
+    written.collect()
+}
+
+fn read_blocks(list: &Value) -> BlockStyles {
+    let mut blocks = BlockStyles::default();
+    for entry in entries_of(list) {
+        let id = entry["id"].as_str().filter(|id| !id.is_empty());
+        if let Some(block) = id.and_then(|id| BlockType::from_json(id.into(), entry)) {
+            blocks.put(block);
+        }
+    }
+    blocks
 }
 
 trait Written: StyleKind {

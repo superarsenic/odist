@@ -2,8 +2,8 @@ use super::boxes::readable;
 use super::character::TENTHS_OF_A_POINT;
 use super::family::{StyleFamily, StyleKind};
 use super::{
-    BoxEdge, BoxLook, BoxStyleRef, BoxStyles, CharacterLook, CharacterStyles, ParagraphLook,
-    ParagraphStyles, TableStyle, TableStyles,
+    BlockStyles, BoxEdge, BoxLook, BoxStyleRef, BoxStyles, CharacterLook, CharacterStyles,
+    ParagraphLook, ParagraphStyles, TableStyle, TableStyles,
 };
 use crate::{
     CharacterStyleRef, ColorChoice, Document, Id, Marks, NamedColor, Node, StyleRef, attribute,
@@ -21,6 +21,7 @@ pub struct Styles {
     pub characters: CharacterStyles,
     pub boxes: BoxStyles,
     pub tables: TableStyles,
+    pub blocks: BlockStyles,
 }
 
 impl Styles {

@@ -33,7 +33,7 @@ use gpui::{
     div, point, px, size,
 };
 use odist_commands::{Command, Focus};
-use odist_core::edit::BlockType;
+use odist_core::style::BlockType;
 use odist_core::{
     CharOffset, Id, LogEntry, PageSetup, Position, ResolvedStyles, Selection, Transaction,
 };
@@ -249,13 +249,13 @@ impl EditorView {
         });
     }
 
-    pub fn insert_extension_block(
+    pub fn put_extension_block(
         &mut self,
         kind: &BlockType,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.change(window, cx, |page| page.insert_extension_block(kind));
+        self.change(window, cx, |page| page.put_extension_block(kind));
     }
 
     pub fn input_mode(&self) -> InputMode {

@@ -1,3 +1,4 @@
+mod block;
 mod boxes;
 mod character;
 mod family;
@@ -7,6 +8,10 @@ mod resolved;
 mod settings;
 mod table;
 
+pub use block::{
+    BlockField, BlockStyles, BlockType, FieldContent, LONGEST_BLOCK_NAME, MOST_FIELDS, MOST_VALUES,
+    is_name_part, short_line,
+};
 pub(crate) use boxes::one_line;
 pub use boxes::{BoxChanges, BoxEdge, BoxLook, BoxStyleRef, BoxStyles};
 pub use character::{

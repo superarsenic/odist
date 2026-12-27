@@ -2,11 +2,12 @@ use super::Styles;
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
-const FAMILIES: [(&str, &str, &str); 4] = [
+const FAMILIES: [(&str, &str, &str); 5] = [
     ("styles", "paragraphStyle/", "style"),
     ("characterStyles", "characterStyle/", "style"),
     ("boxStyles", "boxStyle/", "style"),
     ("tableStyles", "tableStyle/", "id"),
+    ("blockStyles", "blockStyle/", "id"),
 ];
 
 #[derive(Clone, Debug, Default, PartialEq)]

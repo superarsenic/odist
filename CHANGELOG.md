@@ -7,7 +7,9 @@ What is new for people who use Odist, newest version first.
 **New**
 - Preferences has a page for extensions, also reached with the command "Extensions…". Vim Mode is the first one.
 - Extensions can be installed from a file, switched on and off, and removed on that page.
-- Extensions can bring blocks with named fields. The first one is a stat block with name, type, armour, health, speed, ability scores, traits and actions. “Block from an extension…” in the Insert menu puts it into the chapter, and exports show it as a box with its labels. It stays as it is when the extension is removed.
+- Extensions can bring blocks with named fields. The first one is a stat block with name, type, armour, health, speed, ability scores, traits and actions. “Block…” in the Insert menu puts it into the chapter, and exports show it as a box with its labels. Tab goes from value to value and on to the next field. The block stays as it is when the extension is removed.
+- You can make your own block styles, with “Edit block styles” in the Insert menu: name a block, choose its box style, and add, rename, reorder and remove its fields. “New” starts from a copy of the chosen block, so the stat block can serve as an example. They are kept with the project.
+- “Block…” inside a block gives it another style. Fields with the same name keep their text, and text that has no place in the new style moves to the end of the block.
 - The welcome screen offers Vim mode.
 
 **Changed**

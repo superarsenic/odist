@@ -1,6 +1,6 @@
 use super::blocks::blocks_of;
 use super::included::INCLUDED_EXTENSIONS;
-use odist_core::edit::BlockType;
+use odist_core::style::{BlockType, is_name_part, short_line};
 use serde_json::{Map, Value};
 use std::io;
 use thiserror::Error;
@@ -10,8 +10,6 @@ pub const MAX_EXTENSION_BYTES: usize = 16 * 1024 * 1024;
 
 const FORMAT: &str = "odist-extension";
 const FORMAT_VERSION: u64 = 1;
-const LONGEST_PART: usize = 64;
-const LONGEST_NAME: usize = 100;
 
 #[derive(Debug, Error)]
 pub enum ExtensionProblem {
@@ -74,35 +72,17 @@ impl ExtensionPackage {
     }
 }
 
-pub(super) fn line(
-    manifest: &Map<String, Value>,
-    field: &'static str,
-) -> Result<String, ExtensionProblem> {
+fn line(manifest: &Map<String, Value>, field: &'static str) -> Result<String, ExtensionProblem> {
     let text = manifest.get(field).and_then(Value::as_str);
     text.and_then(short_line)
         .map(str::to_owned)
         .ok_or(ExtensionProblem::Damaged(field))
 }
 
-pub(super) fn short_line(text: &str) -> Option<&str> {
-    let text = text.trim();
-    let is_short = !text.is_empty() && text.chars().count() <= LONGEST_NAME;
-    (is_short && !text.chars().any(char::is_control)).then_some(text)
-}
-
 pub(super) fn is_extension_id(id: &str) -> bool {
     let mut parts = id.split('.');
     let has_two = [parts.next(), parts.next()]
         .into_iter()
-        .all(|part| part.is_some_and(is_part));
+        .all(|part| part.is_some_and(is_name_part));
     has_two && parts.next().is_none()
-}
-
-pub(super) fn is_part(part: &str) -> bool {
-    part.len() <= LONGEST_PART
-        && !part.is_empty()
-        && !part.starts_with('-')
-        && part
-            .bytes()
-            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
 }
