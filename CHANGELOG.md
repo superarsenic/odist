@@ -2,6 +2,11 @@
 
 What is new for people who use Odist, newest version first.
 
+## Next
+
+**Changed**
+- The pictures in the sample project are colour gradients that Odist draws itself, instead of a lighthouse.
+
 ## 0.5.0
 
 **New**

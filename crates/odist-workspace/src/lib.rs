@@ -10,6 +10,7 @@ mod export_plan;
 mod export_text;
 mod extensions;
 mod file_export;
+mod gradient;
 mod known_projects;
 mod languages;
 mod panes;

@@ -1,4 +1,5 @@
 use crate::ProjectPath;
+use crate::gradient::gradient;
 use odist_core::{Id, StyleSheet, style::Styles};
 use odist_interchange::{Asset, Import, ImportError, from_json};
 use odist_store::{
@@ -16,6 +17,7 @@ const NAME: &str = "Sample project";
 const LANGUAGE: &str = "language";
 const SAMPLE_LANGUAGE: &str = "en";
 const WORK_FOLDER: &str = ".work";
+const GRADIENTS: [(&str, u32, u32); 2] = [("wide-gradient", 1200, 600), ("small-gradient", 96, 96)];
 const NUMBERS: u32 = 10_000;
 const ATTEMPTS: u32 = 5;
 const PAUSE: Duration = Duration::from_millis(40);
@@ -69,6 +71,8 @@ pub enum SampleError {
     DamagedChapter(serde_json::Error),
     #[error("the styles of the sample project in this program are damaged: {0}")]
     DamagedStyles(#[from] serde_json::Error),
+    #[error("a picture of the sample project cannot be drawn")]
+    Picture,
     #[error("the sample project cannot be saved: {0}")]
     Store(#[from] StoreError),
     #[error("the sample project cannot be written to {}: {error}", folder.display())]
@@ -110,15 +114,25 @@ fn write_chapters(folder: &Path, spelling: Spelling) -> Result<Vec<ProjectPath>,
             content = content.replace(target.id, &new.to_string());
         }
         let content = spelled(&content, spelling).map_err(SampleError::DamagedChapter)?;
-        let Import {
-            document, assets, ..
-        } = from_json(content.as_bytes())?;
-        let assets: Vec<Asset> = assets.into_values().collect();
+        let (content, pictures) = with_pictures(content)?;
+        let Import { document, .. } = from_json(content.as_bytes())?;
         let file = format!("{}.{DOCUMENT_EXTENSION}", chapter.name);
-        DocumentStore::create(&folder.join(&file), &document.with_id(*id), &assets)?.close()?;
+        DocumentStore::create(&folder.join(&file), &document.with_id(*id), &pictures)?.close()?;
         written.extend(ProjectPath::new(&file));
     }
     Ok(written)
+}
+
+fn with_pictures(mut content: String) -> Result<(String, Vec<Asset>), SampleError> {
+    let mut pictures = Vec::new();
+    for (name, width, height) in GRADIENTS {
+        if content.contains(name) {
+            let drawn = gradient(width, height).ok_or(SampleError::Picture)?;
+            content = content.replace(name, &drawn.picture.asset);
+            pictures.push(drawn.asset);
+        }
+    }
+    Ok((content, pictures))
 }
 
 fn spelled(content: &str, spelling: Spelling) -> Result<String, serde_json::Error> {

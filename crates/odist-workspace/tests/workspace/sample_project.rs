@@ -109,6 +109,8 @@ const KEYS: &[(&str, &str)] = &[
     ("Shift+F3", "editor.findPrevious"),
 ];
 
+const LONGEST_PICTURE_ENTRY: usize = 160;
+
 const LEADER_KEYS: &[(&str, &str)] = &[("Space f b", "editor.format.bold")];
 
 const FEATURES: &[&str] = &[
@@ -430,9 +432,17 @@ fn every_command_in_the_text_exists() {
 fn every_picture_can_be_shown() {
     let sample = sample();
     let mut count = 0;
-    for (_, _, assets) in &sample.chapters {
-        for asset in assets.values() {
-            assert!(decoded(asset).is_some());
+    for (_, document, assets) in &sample.chapters {
+        let written = to_json(document, &Assets::new()).replace(": ", ":");
+        for (id, asset) in assets {
+            let shown = decoded(asset).unwrap();
+            let size = [("pixelWidth", shown.width), ("pixelHeight", shown.height)];
+            for place in written.split(id.as_str()).skip(1) {
+                let place: String = place.chars().take(LONGEST_PICTURE_ENTRY).collect();
+                for (name, pixels) in size {
+                    assert!(place.contains(&format!("\"{name}\":{pixels}")), "{place}");
+                }
+            }
             count += 1;
         }
     }
