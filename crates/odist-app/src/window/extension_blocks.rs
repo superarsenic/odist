@@ -1,11 +1,23 @@
 use super::main_window::MainWindow;
 use super::palette_entries::{Choice, Entry, Offered, Pick, PickSearch};
+use crate::files::Project;
 use crate::keys::CommandHost;
 use gpui::{App, Context, Window};
 use odist_commands::Command;
 use odist_core::style::BlockType;
 
 const EDIT_STYLES: &str = "editor.extensionBlock.styles";
+const PUT_BLOCK: &str = "editor.extensionBlock.apply.";
+
+pub fn command_of_block(block: &BlockType) -> String {
+    format!("{PUT_BLOCK}{}", block.id)
+}
+
+pub fn block_called(command: &str, project: &Project) -> Option<BlockType> {
+    let id = command.strip_prefix(PUT_BLOCK)?;
+    let mut blocks = project.block_types().into_iter();
+    blocks.find(|block| *block.id == *id)
+}
 
 impl MainWindow {
     pub(super) fn has_extension_blocks(&self, cx: &App) -> bool {

@@ -118,6 +118,52 @@ fn a_stat_block_is_filled_in_a_chapter_and_stays_without_its_extension(cx: &mut 
     finish(&mut shelf);
 }
 
+impl Shelf {
+    fn search_in_palette(&mut self, text: &str) {
+        self.strike("ctrl-shift-p");
+        self.cx.simulate_input(text);
+        self.cx.run_until_parked();
+    }
+}
+
+#[gpui::test]
+fn every_block_is_a_command_of_its_own_in_the_palette(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1300.0), px(850.0)));
+    shelf.search_in_palette("Stat block");
+    shelf.strike("enter escape");
+    assert_eq!(shelf.written(), "text");
+    shelf.install_stat_blocks(&folder);
+    shelf.search_in_palette("Stat block");
+    shelf.strike("enter");
+    assert!(shelf.written().contains("Armour"));
+    shelf.command(REMOVE_BLOCK);
+
+    shelf.command("app.extensions");
+    shelf.point_and_click(ROW);
+    shelf.strike("escape");
+    shelf.search_in_palette("Stat block");
+    shelf.strike("enter escape");
+    assert_eq!(shelf.written().trim(), "text");
+
+    shelf.command(EDIT_STYLES);
+    shelf.point_and_click("New");
+    shelf.type_over("block-name", "Tavern");
+    shelf.type_over("Title of field 1", "Owner");
+    shelf.strike("escape");
+    let tavern = shelf.own_blocks()[0].id.clone();
+    shelf.search_in_palette("Tavern");
+    shelf.strike("enter");
+    shelf.cx.run_until_parked();
+    let shown = shelf.cx.read(|cx| {
+        let chapter = shelf.project.read(cx).current().unwrap().read(cx);
+        chapter.view().read(cx).page().block_type()
+    });
+    assert_eq!(shown, Some(tavern));
+    finish(&mut shelf);
+}
+
 const EDIT_STYLES: &str = "editor.extensionBlock.styles";
 const DIALOG: &str = "block-styles-dialog";
 

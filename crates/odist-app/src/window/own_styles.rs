@@ -1,3 +1,4 @@
+use super::extension_blocks::{block_called, command_of_block};
 use super::main_window::MainWindow;
 use super::style_key::{StyleKey, StyleTab};
 use super::toolbar::command_of;
@@ -36,12 +37,17 @@ fn own_commands(project: &Project) -> Vec<OwnCommand> {
     let styles = project.styles();
     let keys = StyleTab::ALL.into_iter().flat_map(|tab| tab.keys(styles));
     let own = keys.filter(|style| style.is_own());
-    own.map(|style| OwnCommand {
+    let styles = own.map(|style| OwnCommand {
         id: style.command(),
         title: style.title(project),
         category: category_of(style.tab()),
-    })
-    .collect()
+    });
+    let blocks = project.block_types().into_iter().map(|block| OwnCommand {
+        id: command_of_block(&block),
+        title: block.name.to_string(),
+        category: Category::Insert,
+    });
+    styles.chain(blocks).collect()
 }
 
 impl StyleKey {
@@ -84,6 +90,9 @@ impl MainWindow {
 
     pub(super) fn can_run_own(&self, id: &str, cx: &App) -> bool {
         let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
+        if block_called(id, self.project().read(cx)).is_some() {
+            return view.is_some();
+        }
         let style = own_style_called(id);
         let style = style.filter(|style| style.is_in(self.project().read(cx).styles()));
         view.zip(style).is_some_and(|(view, style)| {
@@ -92,9 +101,18 @@ impl MainWindow {
         })
     }
 
-    pub(super) fn run_own(&self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(super) fn run_own(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if !self.can_run_own(id, cx) {
             return false;
+        }
+        if let Some(block) = block_called(id, self.project().read(cx)) {
+            self.put_extension_block(&block, window, cx);
+            return true;
         }
         let Some((view, style)) = self.view(cx).zip(own_style_called(id)) else {
             return false;

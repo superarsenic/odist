@@ -1,9 +1,10 @@
 use crate::list::COMMANDS;
 
-const PROJECT_PREFIXES: [&str; 3] = [
+const PROJECT_PREFIXES: [&str; 4] = [
     "editor.style.apply.",
     "editor.character.apply.",
     "editor.callout.apply.",
+    "editor.extensionBlock.apply.",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
