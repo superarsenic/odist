@@ -2,13 +2,15 @@ use crate::folder::Folder;
 use odist_commands::{
     COMMANDS, Command, DEFAULT_LEADER, Leader, System, advice_for, best_matches, key_for, spelled,
 };
+use odist_core::edit::{Versions, show_version};
 use odist_core::style::Styles;
-use odist_core::{Document, MarkRun, Node, StyleRef, StyleSheet, Text};
+use odist_core::{Document, MarkRun, Node, Position, Selection, StyleRef, StyleSheet, Text};
 use odist_interchange::{Assets, assets_used_by, to_json};
 use odist_search::{Options, Pattern};
 use odist_store::{DocumentStore, PROJECT_FILE_NAME, ProjectFile, Settings, SettingsKind};
 use odist_workspace::{
-    ProjectPath, ProjectPlace, SampleProject, Spelling, chapters_in, decoded, write_sample_project,
+    INCLUDED_EXTENSIONS, ProjectPath, ProjectPlace, SampleProject, Spelling, chapters_in, decoded,
+    write_sample_project,
 };
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
@@ -42,17 +44,21 @@ const KEYS: &[(&str, &str)] = &[
     ("Ctrl+Alt+B", "editor.callout.choose"),
     ("Ctrl+Alt+C", "view.centerPages"),
     ("Ctrl+Alt+Down", "view.split.down"),
+    ("Ctrl+Alt+Enter", "editor.comment.answer"),
     ("Ctrl+Alt+F", "editor.format.font"),
     ("Ctrl+Alt+I", "workspace.chapterDetails"),
     ("Ctrl+Alt+K", "editor.character.choose"),
     ("Ctrl+Alt+L", "view.pageless.toggle"),
     ("Ctrl+Alt+M", "editor.paragraph.outdent"),
+    ("Ctrl+Alt+N", "editor.comment.add"),
     ("Ctrl+Alt+O", "view.outline.focus"),
     ("Ctrl+Alt+P", "workspace.switchProject"),
+    ("Ctrl+Alt+R", "editor.revision.create"),
     ("Ctrl+Alt+Right", "view.split.right"),
     ("Ctrl+Alt+S", "editor.styles.edit"),
     ("Ctrl+Alt+Shift+L", "view.pageSetup.toggle"),
     ("Ctrl+Alt+Shift+P", "view.whitePages.toggle"),
+    ("Ctrl+Alt+Shift+V", "editor.vim.toggle"),
     ("Ctrl+Alt+T", "editor.table.insert"),
     ("Ctrl+Alt+U", "editor.style.update"),
     ("Ctrl+Alt+V", "editor.pasteOriginal"),
@@ -276,7 +282,7 @@ fn every_copy_is_a_project_of_its_own() {
     );
     assert_eq!(names_in(&folder).len(), 3);
     assert!(names_in(&folder.join("sample project 2")).is_empty());
-    assert_eq!(names_in(&first.folder).len(), 9);
+    assert_eq!(names_in(&first.folder).len(), 10);
     assert_eq!(chapters_in(&first.folder).unwrap(), first.chapters);
     let ids = |project: &SampleProject| -> HashSet<_> {
         let chapters = project.chapters.iter();
@@ -289,7 +295,7 @@ fn every_copy_is_a_project_of_its_own() {
             .collect()
     };
     let (one, other) = (ids(&first), ids(&second));
-    assert_eq!(one.len(), 8);
+    assert_eq!(one.len(), 9);
     assert!(one.is_disjoint(&other));
 }
 
@@ -503,4 +509,42 @@ fn what_the_text_asks_the_reader_to_try_works() {
     let pattern = Pattern::compile(find, options).unwrap();
     let replaced = pattern.replace("Ada Lovelace", replace).unwrap();
     assert_eq!(replaced[0].text, "Lovelace, Ada");
+}
+
+fn chapter_about_extensions(sample: &Sample) -> &Document {
+    let mut chapters = sample.chapters.iter();
+    let chapter = chapters.find(|(path, _, _)| path.title() == "9 Included extensions");
+    &chapter.unwrap().1
+}
+
+#[test]
+fn every_included_extension_has_a_heading_in_its_chapter() {
+    let sample = sample();
+    let document = chapter_about_extensions(&sample);
+    let headings = document.paragraphs();
+    let headings = headings.filter(|node| node.style == StyleRef::Heading(1));
+    let headings: Vec<&str> = headings.map(|node| node.text().unwrap().as_str()).collect();
+    for extension in INCLUDED_EXTENSIONS {
+        assert!(headings.contains(&extension.name), "{}", extension.name);
+    }
+}
+
+#[test]
+fn the_story_about_revisions_has_two_versions_that_can_be_shown() {
+    let sample = sample();
+    let document = chapter_about_extensions(&sample);
+    let versions = Versions::of(document);
+    let names: Vec<&str> = versions.list.iter().map(|one| one.name.as_str()).collect();
+    assert_eq!(names, ["Calm", "Tense"]);
+    assert_eq!(versions.shown, Some(versions.list[0].id));
+    assert!(!versions.list[0].is_changed(document));
+    let start = Selection::at(Position::new(document.first_block().unwrap().id, 0));
+    let edit = show_version(document, start, versions.list[1].id).unwrap();
+    let (calm, tense) = (
+        document.plain_text(),
+        document.apply(&edit).unwrap().plain_text(),
+    );
+    assert!(calm.contains("stood open") && calm.contains("asleep"));
+    assert!(tense.contains("was locked") && tense.contains("looked straight at her"));
+    assert!(calm.contains("Mira held her breath") && tense.contains("Mira held her breath"));
 }

@@ -1,0 +1,198 @@
+{
+  "format": "odist-document",
+  "version": 100,
+  "id": "48e5c128-cac7-5476-914a-f37bacb039a0",
+  "details": {
+    "versions": {"shown":"01a2b7c5-9da7-73d6-b664-30643f4963b1","list":[{"id":"01a2b7c5-9da7-73d6-b664-30643f4963b1","name":"Calm","choices":{"01a2b7c5-9da7-73d6-b664-304fcf7338b8":"01a2b7c5-9da7-73d6-b664-304dd21b1922","01a2b7c5-9da7-73d6-b664-3055a472bc28":"01a2b7c5-9da7-73d6-b664-3053dca0b9d8"}},{"id":"01a2b7c5-9da8-75e7-92f8-eeba69995521","name":"Tense","choices":{"01a2b7c5-9da7-73d6-b664-304fcf7338b8":"01a2b7c5-9da7-73d6-b664-304e64ecde67","01a2b7c5-9da7-73d6-b664-3055a472bc28":"01a2b7c5-9da7-73d6-b664-30546a965930"}}]}
+  },
+  "annotations": [
+    {"id": "01a2b7c5-9da7-73d6-b664-304fcf7338b8", "kind": "revisions", "author": "00000000-0000-0000-0000-000000000000", "created": 1798329600000, "data": {"shown":"01a2b7c5-9da7-73d6-b664-304dd21b1922","revisions":[{"id":"01a2b7c5-9da7-73d6-b664-304dd21b1922","name":"Calm","created":1798329600000},{"id":"01a2b7c5-9da7-73d6-b664-304e64ecde67","name":"Tense","created":1798329600000,"content":[{"id":"ea47bf1a-75aa-550f-aa39-f9d4ec7da967","kind":"paragraph","style":"Quote","text":"The door at the end of the hall was locked."}]}]}},
+    {"id": "01a2b7c5-9da7-73d6-b664-3055a472bc28", "kind": "revisions", "author": "00000000-0000-0000-0000-000000000000", "created": 1798329600000, "data": {"shown":"01a2b7c5-9da7-73d6-b664-3053dca0b9d8","revisions":[{"id":"01a2b7c5-9da7-73d6-b664-3053dca0b9d8","name":"Calm","created":1798329600000},{"id":"01a2b7c5-9da7-73d6-b664-30546a965930","name":"Tense","created":1798329600000,"content":[{"id":"c1d6ca1b-1b49-5563-8d9b-78417d29ee46","kind":"paragraph","style":"Quote","text":"The guard looked straight at her."}]}]}}
+  ],
+  "nodes": [
+    {
+      "id": "dfd3f8b7-9cc0-54a5-9886-15b281183563",
+      "kind": "paragraph",
+      "style": "Title",
+      "text": "Included extensions"
+    },
+    {
+      "id": "0948f557-0222-5019-b949-45197fba5280",
+      "kind": "paragraph",
+      "text": "An extension adds something that not every writer needs. A few come with Odist. They are off at first, so that the menus stay short until you want more."
+    },
+    {
+      "id": "c6c3f044-ad50-567d-988b-216bb4295c9b",
+      "kind": "paragraph",
+      "text": "What you write with an extension belongs to your chapter. Comments and revisions are only hidden while their extension is off, and they are back when you turn it on again."
+    },
+    {
+      "id": "046319bb-05df-5541-bd08-ca5976c97a17",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Turning them on"
+    },
+    {
+      "id": "2f4a32df-a9f7-53d5-a903-7af79f1471a4",
+      "kind": "paragraph",
+      "text": "Extensions… opens their page in Preferences. A click turns an extension on or off. This counts for all projects on this computer.",
+      "runs": [
+        {"length": 11, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 118}
+      ]
+    },
+    {
+      "id": "9113ddca-76ea-589c-9c0a-8ee76ccb2740",
+      "kind": "paragraph",
+      "text": "Each one also has a command: Review extension, Revisions extension and Vim Mode extension.",
+      "runs": [
+        {"length": 29},
+        {"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 2},
+        {"length": 19, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 5},
+        {"length": 18, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 1}
+      ]
+    },
+    {
+      "id": "482cbc57-3a9b-5e8c-b20f-ffb5be96a645",
+      "kind": "paragraph",
+      "text": "The same page installs further extensions from files with the ending .odist-extension. They bring blocks with named fields, such as stat blocks for role-playing games, and Block… puts one into the text. Such a file cannot run programs.",
+      "runs": [
+        {"length": 69},
+        {"length": 16, "style": "Code"},
+        {"length": 87},
+        {"length": 6, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 57}
+      ]
+    },
+    {
+      "id": "804b1090-be11-5363-a244-309b372df4e7",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Review"
+    },
+    {
+      "id": "2ac6dd6c-d442-5e25-bd63-e9dcf5557097",
+      "kind": "paragraph",
+      "text": "Review is for comments. They stand beside the page and leave the text as it is. Select some words, press Ctrl+Alt+N and write; Enter keeps the comment. Ctrl+Alt+Enter answers the comment at the cursor, and Resolve comment puts it away when it is settled. Comment list shows all of them, also the resolved ones.",
+      "runs": [
+        {"length": 105},
+        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 12},
+        {"length": 5, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 20},
+        {"length": 14, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 40},
+        {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 34},
+        {"length": 12, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 43}
+      ]
+    },
+    {
+      "id": "dbfb9b4a-77dd-56f8-b441-54a8d001fbe0",
+      "kind": "callout",
+      "attributes": {"kind":"custom:d4f1cf95-54c9-57a3-82e4-afb27aaf869a"}
+    },
+    {
+      "id": "4cef1e39-f92f-521d-bc96-fdae31344e82",
+      "kind": "paragraph",
+      "parent": "dbfb9b4a-77dd-56f8-b441-54a8d001fbe0",
+      "text": "Turn on Review, select a sentence on this page and ask something about it."
+    },
+    {
+      "id": "0c6a2d86-49c1-5d33-b6de-0f65c75d7d0d",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Revisions"
+    },
+    {
+      "id": "0cde0a98-e744-5bcd-abd1-79f20da6b467",
+      "kind": "paragraph",
+      "text": "Revisions keeps several wordings of the same part. Select a paragraph or a few words and press Ctrl+Alt+R. The old wording is kept, and you write the new one in its place. Dots beside the page show which parts have revisions. A click on them opens a window that compares the wordings and shows another one on the page.",
+      "runs": [
+        {"length": 95},
+        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 213}
+      ]
+    },
+    {
+      "id": "4cf6da7a-6764-511e-86e8-ee7730594c1c",
+      "kind": "paragraph",
+      "text": "A version remembers which revision every part of the chapter shows. Save version… gives it a name, and Switch version… shows it again. This little story has two versions:",
+      "runs": [
+        {"length": 68},
+        {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 22},
+        {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 52}
+      ]
+    },
+    {
+      "id": "ea47bf1a-75aa-550f-aa39-f9d4ec7da967",
+      "kind": "paragraph",
+      "style": "Quote",
+      "annotations": ["range:01a2b7c5-9da7-73d6-b664-304fcf7338b8"],
+      "text": "The door at the end of the hall stood open."
+    },
+    {
+      "id": "c08cc8b4-c6f2-504c-a1fc-217e3d618e2e",
+      "kind": "paragraph",
+      "style": "Quote",
+      "text": "Mira held her breath and listened."
+    },
+    {
+      "id": "c1d6ca1b-1b49-5563-8d9b-78417d29ee46",
+      "kind": "paragraph",
+      "style": "Quote",
+      "annotations": ["range:01a2b7c5-9da7-73d6-b664-3055a472bc28"],
+      "text": "The guard was asleep on his chair."
+    },
+    {
+      "id": "bf63eea9-1887-55a8-9206-994a1d9bf7cc",
+      "kind": "callout",
+      "attributes": {"kind":"custom:d4f1cf95-54c9-57a3-82e4-afb27aaf869a"}
+    },
+    {
+      "id": "e0044369-9678-50e3-8c00-283b8bd98825",
+      "kind": "paragraph",
+      "parent": "bf63eea9-1887-55a8-9206-994a1d9bf7cc",
+      "text": "Turn on Revisions and choose Revision list. Click the version Tense and read the story again, then go back to Calm.",
+      "runs": [
+        {"length": 29},
+        {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 73}
+      ]
+    },
+    {
+      "id": "cd8549d2-c6a2-5dba-9088-89019273a611",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Vim Mode"
+    },
+    {
+      "id": "c2b97ff0-e2ed-50d1-ace1-8517f126fd3b",
+      "kind": "paragraph",
+      "text": "Vim Mode is for people who know the editor Vim. Letters become commands, and i goes back to writing. Ctrl+Alt+Shift+V turns the mode on and off, and Key hints shows which keys can follow. If you have never used Vim, leave it off.",
+      "runs": [
+        {"length": 101},
+        {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 32},
+        {"length": 9, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 71}
+      ]
+    },
+    {
+      "id": "11729c21-20e7-5008-b136-a2adae9bd3d0",
+      "kind": "paragraph",
+      "text": "That is all. Create a project of your own with Ctrl+Alt+P.",
+      "runs": [
+        {"length": 47},
+        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 1}
+      ]
+    }
+  ]
+}

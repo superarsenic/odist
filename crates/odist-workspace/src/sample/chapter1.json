@@ -111,6 +111,16 @@
       ]
     },
     {
+      "id": "8ec4cb62-8fc9-526d-8e19-0e9df214a1d0",
+      "kind": "paragraph",
+      "attributes": {"list":{"kind":"number"}},
+      "text": "Included extensions: comments, revisions and Vim keys",
+      "runs": [
+        {"length": 19, "link": "odist:48e5c128-cac7-5476-914a-f37bacb039a0"},
+        {"length": 34}
+      ]
+    },
+    {
       "id": "361a4496-3860-53ef-a5e8-c820c3daf498",
       "kind": "paragraph",
       "text": "Hold Ctrl and click a chapter’s name to open it, or place the cursor in it and press Alt+Enter.",

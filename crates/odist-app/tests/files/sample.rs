@@ -53,7 +53,7 @@ fn the_whole_sample_is_exported_and_a_part_of_it_comes_back(cx: &mut TestAppCont
     let folder = TestFolder::new();
     let mut shelf = in_the_sample(&folder, cx);
     shelf.command("workspace.exportProject");
-    assert!(shelf.has("8 chapters in one file"));
+    assert!(shelf.has("9 chapters in one file"));
     let pdf = folder.0.join("sample.pdf");
     shelf.will_choose(pdf.clone());
     shelf.strike("enter");
@@ -75,7 +75,7 @@ fn the_whole_sample_is_exported_and_a_part_of_it_comes_back(cx: &mut TestAppCont
         chapters
             .filter(|one| is_text(one.as_ref().unwrap().path()))
             .count(),
-        8
+        9
     );
 
     shelf.import(&[&written.join("5 Pictures, links and footnotes.md")]);

@@ -64,7 +64,7 @@ fn the_sample_project_opens_as_a_copy_that_can_be_changed(cx: &mut TestAppContex
             project.recent_projects().first().cloned(),
         )
     });
-    assert_eq!((chapters, language.as_str()), (8, "en"));
+    assert_eq!((chapters, language.as_str()), (9, "en"));
     assert_eq!(recent.as_ref(), Some(&first));
     let before = shelf.written();
     shelf.strike("ctrl-z");

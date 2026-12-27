@@ -249,16 +249,6 @@
       "id": "ce6a833d-49f7-511c-a120-bff0016054be",
       "kind": "paragraph",
       "text": "After a crash or a power cut, Odist opens the chapters as they were last saved and names those that were not closed properly."
-    },
-    {
-      "id": "5d092036-eb9f-5abf-b1b8-d79977353b52",
-      "kind": "paragraph",
-      "text": "That is all. Create a project of your own with Ctrl+Alt+P.",
-      "runs": [
-        {"length": 47},
-        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 1}
-      ]
     }
   ]
 }
