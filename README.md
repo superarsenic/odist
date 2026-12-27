@@ -2,6 +2,8 @@
 
 Odist is a document editor for Windows, Linux and macOS. You can use all of its functions with the keyboard.
 
+![A chapter with a table in Odist, with the list of chapters on the left](.github/odist.png)
+
 ## About
 
 *This section is not written yet.*
@@ -122,6 +124,8 @@ On Windows, `./check.ps1` also examines the format and the code. If you have Doc
 ## Problems and ideas
 
 Write an [issue](https://github.com/superarsenic/odist/issues). Tell us your system, the version of Odist and the steps that cause the problem. The command **About Odist** shows the version.
+
+We do not accept pull requests.
 
 ## Licence
 
