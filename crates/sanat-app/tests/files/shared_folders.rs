@@ -41,6 +41,7 @@ fn a_shared_folder_holds_only_whole_files_while_a_chapter_is_edited(cx: &mut Tes
     shelf.write("text");
     shelf.wait_until_saved();
     assert_eq!(names_in(&folder.book()), ["One.sana"]);
+    assert_eq!(text_in(&folder.chapter("One")), "");
     shelf.act(|project, _, cx| project.save_now(cx));
     shelf.wait_for("the folder has the text", |_| {
         text_in(&folder.chapter("One")) == "text"

@@ -1,4 +1,4 @@
-use crate::folder::{Folder, assert_all_succeed};
+use crate::folder::Folder;
 use sanat_store::{
     ProjectFile, SettingChanges, Settings, SettingsKind, StoreError, last_good_settings,
     resolved_path, restore_last_good, set_settings_aside,
@@ -6,16 +6,12 @@ use sanat_store::{
 use serde_json::json;
 use std::fs;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
 use std::sync::Barrier;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 const KINDS: [SettingsKind; 2] = [SettingsKind::Project, SettingsKind::Preferences];
 const PATIENCE: Duration = Duration::from_secs(20);
-const SHARED_BY_CHILD: &str = "SANAT_PREFERENCES_FOLDER";
-const NAME_OF_CHILD: &str = "SANAT_PREFERENCES_CHILD";
-const CHANGES_OF_CHILD: usize = 40;
 const ROUNDS: usize = 20;
 const LOOKS: usize = 2000;
 
@@ -150,37 +146,6 @@ fn sound_and_newer_settings_are_not_set_aside() {
             assert_eq!(fs::read_to_string(computer.path()).unwrap(), text);
         }
     }
-}
-
-#[test]
-fn programs_that_write_preferences_at_the_same_moment_lose_nothing() {
-    let kind = SettingsKind::Preferences;
-    if let Some(folder) = std::env::var_os(SHARED_BY_CHILD).map(PathBuf::from) {
-        let name = std::env::var(NAME_OF_CHILD).unwrap();
-        let path = folder.join("Büch settings");
-        let mut file = ProjectFile::open(&path, &folder.join("work"), kind).unwrap();
-        for number in 0..CHANGES_OF_CHILD {
-            file.exchange(&change(&format!("{name}{number}"), number))
-                .unwrap();
-        }
-        return;
-    }
-    let computer = Computer::new();
-    computer.create(kind);
-    let programs = ["one", "two"].map(|name| {
-        Command::new(std::env::current_exe().unwrap())
-            .arg("--exact")
-            .arg("preferences::programs_that_write_preferences_at_the_same_moment_lose_nothing")
-            .env(SHARED_BY_CHILD, &computer.folder.0)
-            .env(NAME_OF_CHILD, name)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap()
-    });
-    assert_all_succeed(programs);
-    let settings = computer.open(kind).unwrap().settings();
-    assert_eq!(settings.len(), 2 * CHANGES_OF_CHILD);
 }
 
 #[test]

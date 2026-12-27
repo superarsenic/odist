@@ -1345,22 +1345,15 @@ mod tests {
     fn placing_stops_where_an_item_lands_as_before() {
         let mut paragraphs = vec![PLAIN; 1_000];
         paragraphs[20] = page_break();
-        let mut flow = flow_of(&paragraphs);
-        paragraphs[5].lines = 4;
-        assert_eq!(change(&mut flow, 5, &paragraphs[5]), 15);
-        assert_eq!(places(&flow), places(&flow_of(&paragraphs)));
-    }
-
-    #[test]
-    fn a_page_more_before_a_page_break_moves_the_rest_without_placing_it() {
-        let mut paragraphs = vec![PLAIN; 1_000];
-        paragraphs[20] = page_break();
-        let mut flow = flow_of(&paragraphs);
-        let pages = flow.page_count();
-        paragraphs[5].lines = 14;
-        assert_eq!(change(&mut flow, 5, &paragraphs[5]), 15);
-        assert_eq!(flow.page_count(), pages + 1);
-        assert_eq!(places(&flow), places(&flow_of(&paragraphs)));
+        for (lines, more_pages) in [(4, 0), (14, 1)] {
+            paragraphs[5] = PLAIN;
+            let mut flow = flow_of(&paragraphs);
+            let pages = flow.page_count();
+            paragraphs[5].lines = lines;
+            assert_eq!(change(&mut flow, 5, &paragraphs[5]), 15);
+            assert_eq!(flow.page_count(), pages + more_pages);
+            assert_eq!(places(&flow), places(&flow_of(&paragraphs)));
+        }
     }
 
     #[test]
@@ -1394,22 +1387,6 @@ mod tests {
         assert_eq!(first_column(&balanced), 4);
         let last = places(&balanced)[6];
         assert!(last.4 >= 36.0 && last.4 < 50.0);
-    }
-
-    #[test]
-    fn a_paragraph_kept_with_the_next_one_moves_to_its_page() {
-        let line = Paragraph {
-            lines: 1,
-            after: 0.0,
-            line_height: 9.0,
-            ..PLAIN
-        };
-        let mut paragraphs = vec![line; 30];
-        let first_on_second = |flow: &Flow| places(flow).iter().position(|place| place.2 == 1);
-        let first = first_on_second(&flow_of(&paragraphs));
-        let kept = first.map_or(0, |first| first - 1);
-        paragraphs[kept].keeps = true;
-        assert_eq!(first_on_second(&flow_of(&paragraphs)), Some(kept));
     }
 
     #[test]

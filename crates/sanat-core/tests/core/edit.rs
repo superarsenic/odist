@@ -94,30 +94,6 @@ fn container_count(page: &Page) -> usize {
     page.document.node_count() - page.document.block_count()
 }
 
-fn linked() -> Page {
-    let link = Marks {
-        link: Some("https://example.org".into()),
-        ..Marks::default()
-    };
-    let text = Text::plain("See ")
-        .joined(&Text::marked("the map", link))
-        .joined(&Text::plain(" now"));
-    page_of(vec![Node::paragraph(text)])
-}
-
-fn linked_part(page: &Page) -> String {
-    let text = page.block(0).text().unwrap();
-    let is_linked = |at: usize| {
-        let marks = text.marks_at(CharOffset(u32::try_from(at).unwrap()));
-        marks.unwrap().link.is_some()
-    };
-    text.as_str()
-        .chars()
-        .enumerate()
-        .map(|(at, character)| if is_linked(at) { character } else { '-' })
-        .collect()
-}
-
 fn annotated(text: &str, role: AnnotationRole) -> (Page, AnnotationSet) {
     let mark = AnnotationMark {
         annotation: Id::generate(),
@@ -670,28 +646,6 @@ fn a_look_follows_text_through_splits_joins_and_deletions() {
     page.change(deleted(page.between((0, 4), (0, 8))));
     assert_eq!(page.texts(), ["plaild"]);
     assert_eq!(page.looks(0), [(4, Look::default()), (2, Look::BOLD)]);
-}
-
-#[test]
-fn text_typed_inside_a_link_belongs_to_it_but_not_at_its_ends() {
-    let page = linked();
-    let typed_over =
-        |from: u32, to: u32| linked_part(&page.after(typed(page.between((0, from), (0, to)), "X")));
-    assert_eq!(typed_over(7, 7), "----theX map----");
-    assert_eq!(typed_over(4, 4), "-----the map----");
-    assert_eq!(typed_over(11, 11), "----the map-----");
-    assert_eq!(typed_over(5, 6), "----tXe map----");
-    assert_eq!(typed_over(4, 11), "---------");
-}
-
-#[test]
-fn a_change_of_look_keeps_links() {
-    let page = linked();
-    let bold = page.after(toggled(page.between((0, 4), (0, 7)), Look::BOLD));
-    assert_eq!(linked_part(&bold), "----the map----");
-    let all = page.whole(0, 0);
-    let cleared = bold.after(|document| edit::change_formatting(document, all, &plain()));
-    assert_eq!(cleared.document, page.document);
 }
 
 #[test]

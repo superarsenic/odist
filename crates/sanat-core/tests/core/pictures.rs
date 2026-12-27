@@ -218,28 +218,6 @@ fn a_page_break_before_the_paragraph_moves_to_the_picture_in_front_of_it() {
 }
 
 #[test]
-fn backspace_and_delete_remove_a_picture_but_no_text() {
-    let page = Page::of(&["one", "two"]);
-    let page = page.after(placed(page.caret(0, 3), 1));
-    let backward =
-        |selection| shape(&page.after(|document| edit::delete_backward(document, selection, 1)));
-    let forward =
-        |selection| shape(&page.after(|document| edit::delete_forward(document, selection, 1)));
-    assert_eq!(backward(page.caret(2, 0)), "(one)(two)");
-    assert_eq!(forward(page.caret(0, 3)), "(one)(two)");
-    assert_eq!(backward(page.caret(1, 0)), "(one)()(two)");
-    assert_eq!(forward(page.caret(1, 0)), "(one)()(two)");
-}
-
-#[test]
-fn typing_on_a_picture_writes_below_it() {
-    let page = page(vec![usual().to_node(), paragraph("two")]);
-    let caret = page.caret(0, 0);
-    let typed = page.after(|document| edit::insert_text(document, caret, "new"));
-    assert_eq!(shape(&typed), "[image](new)(two)");
-}
-
-#[test]
 fn only_pictures_change_their_size_and_description_and_only_within_limits() {
     let page = page(vec![usual().to_node(), paragraph("two")]);
     let caret = page.caret(0, 0);

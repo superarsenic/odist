@@ -31,16 +31,6 @@ fn the_system_title_bar_takes_the_place_of_the_own_one(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
-fn the_own_bar_stays_without_menus_because_it_closes_the_window(cx: &mut TestAppContext) {
-    let folder = TestFolder::new();
-    let mut shelf = in_a_chapter(&folder, cx);
-    shelf.strike("ctrl-shift-m");
-    assert!(!shelf.has("menu-File"));
-    assert!(shelf.has("window-title"));
-    finish(&mut shelf);
-}
-
-#[gpui::test]
 fn a_bar_that_changes_later_is_kept_until_then_and_told(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);

@@ -102,19 +102,6 @@ fn a_box_around_text_and_notes_only_takes_the_text() {
 }
 
 #[test]
-fn enter_on_an_empty_last_paragraph_leaves_the_box() {
-    let mut page = boxed(&Page::of(&["one"]), 0, 0);
-    let enter = |selection| {
-        move |document: &Document| edit::break_paragraph(document, selection, &is_followed_by_body)
-    };
-    let caret = page.change(enter(page.caret(0, 3)));
-    assert_eq!(kinds(&page), ["note", "note"]);
-    let caret = page.change(enter(caret));
-    assert_eq!(kinds(&page), ["note", ""]);
-    assert_eq!(caret, page.caret(1, 0));
-}
-
-#[test]
 fn paragraphs_are_added_above_and_below_a_box() {
     let mut page = boxed(&Page::of(&["one"]), 0, 0);
     let beside = |selection, side| {

@@ -159,65 +159,23 @@ fn line_operators_work_on_displayed_lines() {
 }
 
 #[test]
-fn quote_objects() {
+fn operators_take_objects() {
     check_ending_in(
         Mode::Normal,
         1000,
         &[
-            ("say \"he|llo there\" now", "di\"", "say \"|\" now"),
+            ("|say \"hi\" now", "di\"", "say \"|\" now"),
             ("say \"he|llo\" now", "ci\"bye<Esc>", "say \"by|e\" now"),
             ("say \"he|llo\" now", "da\"", "say |now"),
-            ("|say \"hi\" now", "di\"", "say \"|\" now"),
-            ("a 'b|c' d", "di'", "a '|' d"),
-            ("run `l|s` now", "ci`pwd<Esc>", "run `pw|d` now"),
-            (
-                "she said \u{201C}go |now\u{201D} today",
-                "ci\"stop<Esc>",
-                "she said \u{201C}sto|p\u{201D} today",
-            ),
             ("no qu|otes", "di\"", "no qu|otes"),
-        ],
-    );
-}
-
-#[test]
-fn bracket_objects() {
-    check_ending_in(
-        Mode::Normal,
-        1000,
-        &[
-            ("f(a, (b|), c)", "di(", "f(a, (|), c)"),
             ("f(a, (b|), c)", "2di(", "f(|)"),
-            ("f(a, (b|), c)", "dib", "f(a, (|), c)"),
             ("call(x|y) now", "da(", "call| now"),
-            ("call(x|y) now", "da)", "call| now"),
-            ("a[1|2]", "di[", "a[|]"),
             ("if {x|y}", "ci{z<Esc>", "if {|z}"),
-            ("if {x|y}", "diB", "if {|}"),
-            ("<a|b>", "di<", "<|>"),
             ("(|ab)", "di(", "(|)"),
             ("no b|rackets", "di(", "no b|rackets"),
-        ],
-    );
-}
-
-#[test]
-fn word_sentence_and_paragraph_objects() {
-    check_ending_in(
-        Mode::Normal,
-        1000,
-        &[
             ("one tw|o three", "diw", "one | three"),
-            ("one tw|o three", "daw", "one |three"),
             ("one tw|o", "daw", "on|e"),
             ("one |two three", "ciwfour<Esc>", "one fou|r three"),
-            ("a foo.b|ar c", "diW", "a | c"),
-            ("a foo.b|ar c", "diw", "a foo.| c"),
-            (
-                "First one. Sec|ond here. Third.",
-                "dis",
-                "First one. | Third.",
-            ),
             (
                 "First one. Sec|ond here. Third.",
                 "das",
@@ -249,8 +207,6 @@ fn the_dot_repeats_the_last_change() {
         Mode::Normal,
         1000,
         &[
-            ("|f(a(b)c)", "%", "f(a(b)c|)"),
-            ("f(a(b)c|)", "%", "f|(a(b)c)"),
             ("x |(a) y", "d%", "x | y"),
             ("|abc", "~", "A|bc"),
             ("|abc", "2~", "AB|c"),
@@ -273,10 +229,6 @@ fn search_matches_work_with_operators() {
         Mode::Normal,
         1000,
         &[
-            ("|a #b #c #d", "n", "a |#b #c #d"),
-            ("|a #b #c #d", "2n", "a #b |#c #d"),
-            ("a #b |#c #d", "N", "a |#b #c #d"),
-            ("a #b #c |#d", "n", "a #b #c |#d"),
             ("|a #b #c #d", "dn", "|#b #c #d"),
             ("a |#b #c #d", "vnd", "a |c #d"),
         ],

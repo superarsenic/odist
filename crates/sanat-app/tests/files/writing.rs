@@ -186,20 +186,6 @@ fn the_sample_project_opens_with_its_pictures(cx: &mut TestAppContext) {
     assert!(!shelf.has_problem());
 }
 
-#[gpui::test]
-fn a_chapter_in_a_shared_folder_goes_through_a_copy_and_back(cx: &mut TestAppContext) {
-    let folder = TestFolder::new();
-    folder.write("One", "");
-    let mut shelf = Shelf::in_folders(&folder, true, cx);
-    shelf.open_book(&folder);
-    shelf.write("Salt");
-    shelf.wait_until_saved();
-    assert_eq!(text_in(&folder.chapter("One")), "");
-    shelf.finish_and_wait();
-    assert_eq!(text_in(&folder.chapter("One")), "Salt");
-    assert!(shelf.messages().is_empty());
-}
-
 fn rename(shelf: &mut Shelf, from: &Path, name: &str) -> Result<(), String> {
     let (project, from) = (shelf.project.clone(), from.to_owned());
     let task = shelf.cx.update(|window, cx| {

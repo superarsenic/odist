@@ -18,20 +18,6 @@ fn caret_area(desk: &mut Desk) -> sanat_scene::Rectangle {
 }
 
 #[gpui::test]
-fn up_and_down_keep_the_place_across_the_line(cx: &mut TestAppContext) {
-    let mut desk = Desk::new(&["first line of text", "ab", "third line of text"], cx);
-    desk.put_caret(0, 12);
-    let start = caret_x(&mut desk);
-    desk.press("down");
-    assert_eq!(desk.caret(), (1, 2));
-    desk.press("down");
-    assert_eq!(desk.caret().0, 2);
-    assert!((caret_x(&mut desk) - start).abs() < 6.0);
-    desk.press("up up");
-    assert_eq!(desk.caret(), (0, 12));
-}
-
-#[gpui::test]
 fn control_and_the_vertical_arrows_move_by_paragraph(cx: &mut TestAppContext) {
     let mut desk = Desk::new(&["one", "two", "three"], cx);
     desk.put_caret(1, 2);
@@ -140,7 +126,7 @@ fn up_and_down_return_to_the_same_place_across_a_shorter_line(cx: &mut TestAppCo
     assert_eq!(desk.caret(), (1, 2));
     desk.press("down");
     assert_eq!(desk.caret().0, 2);
-    assert!((caret_x(&mut desk) - start).abs() < 12.0);
+    assert!((caret_x(&mut desk) - start).abs() < 6.0);
     desk.press("up up");
     assert_eq!(desk.caret(), (0, 12));
     desk.press("down left down");

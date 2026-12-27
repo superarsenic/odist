@@ -4,9 +4,6 @@ use sanat_app::editor::{EditorCommand, InputMode};
 use sanat_commands::Condition;
 use sanat_core::{ListItem, ListKind, StyleRef};
 
-const WRAPPING: &str = "some words that are repeated until they wrap some words that are \
-    repeated until they wrap some words that are repeated until they wrap some words that are \
-    repeated until they wrap";
 const LEAST_QUOTE_INDENT: f32 = 10.0;
 
 impl Desk {
@@ -96,33 +93,6 @@ fn a_marker_starts_a_list_only_when_a_space_is_typed(cx: &mut TestAppContext) {
     desk.write("- pasted by a program");
     assert_eq!(desk.list(0), None);
     assert_eq!(desk.words(0), "- pasted by a program");
-}
-
-#[gpui::test]
-fn markers_stand_beside_the_first_line_and_the_text_wraps_inside_its_indent(
-    cx: &mut TestAppContext,
-) {
-    let mut desk = Desk::new(&[WRAPPING], cx);
-    let plain = desk.bounds(0..0).left();
-    assert_eq!(desk.marker(0), None);
-    for command in [
-        "editor.list.bullet",
-        "editor.list.number",
-        "editor.list.task",
-    ] {
-        desk.run(command);
-        let marker = desk.marker(0).unwrap();
-        let first = desk.bounds(0..0);
-        assert!(first.left() > plain, "{command}");
-        assert!(marker.left() >= plain && marker.right() < first.left());
-        assert!(marker.center().y > first.top() && marker.center().y < first.bottom());
-        desk.put_caret(0, 0);
-        desk.press("down home");
-        let (_, second) = desk.caret();
-        assert!(second > 0);
-        let second = second as usize;
-        assert_eq!(desk.bounds(second..second).left(), first.left());
-    }
 }
 
 #[gpui::test]

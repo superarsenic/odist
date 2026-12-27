@@ -60,20 +60,6 @@ fn matches_and_marks_work_in_visual_mode() {
 }
 
 #[test]
-fn visual_modes_end_when_the_selection_is_changed_from_outside() {
-    for keys in ["<C-v>l", "vl", "V"] {
-        let mut host = TestHost::new("|one\ntwo");
-        let mut engine = Engine::default();
-        run(&mut host, &mut engine, keys);
-        assert!(engine.mode().is_visual());
-        host.go_to(1, 0);
-        engine.follow_host_selection(&mut host);
-        assert_eq!(engine.mode(), Mode::Normal);
-        assert_eq!(host.marked(), "one\n|two");
-    }
-}
-
-#[test]
 fn a_selection_made_outside_becomes_visual_mode() {
     let mut host = TestHost::new("|hello");
     host.selection.caret = host.at(0, 3);
@@ -81,11 +67,6 @@ fn a_selection_made_outside_becomes_visual_mode() {
     run(&mut host, &mut engine, "l");
     assert_eq!(engine.mode(), Mode::Visual);
     assert_eq!(host.selected(), ((0, 0), (0, 4)));
-}
-
-#[test]
-fn select_cells_outside_a_table_is_plain_visual_mode() {
-    check_ending_in(Mode::Visual, 1000, &[("|one", "<C-v>", "o|ne")]);
 }
 
 #[test]

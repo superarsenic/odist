@@ -204,6 +204,7 @@ fn the_menu_bar_is_hidden_and_shown_by_shortcut(cx: &mut TestAppContext) {
     shelf.strike("ctrl-shift-m");
     assert!(!shelf.has("menu-File"));
     assert!(!shelf.is_turned_on(Switch::MenuBar));
+    assert!(shelf.has("window-title"));
     shelf.strike("f10");
     assert!(!shelf.has("option-app.quit"));
     shelf.strike("ctrl-shift-m");

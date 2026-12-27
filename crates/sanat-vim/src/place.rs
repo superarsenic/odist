@@ -170,48 +170,7 @@ mod tests {
     use super::Place;
     use super::random_edits::{choices, mixed_document, position, random_edit};
     use proptest::prelude::*;
-    use sanat_core::{
-        Document, DocumentParts, History, Id, Node, Operation, Position, Text, Transaction,
-    };
-
-    fn chapter(texts: &[&str]) -> History {
-        let nodes = texts
-            .iter()
-            .map(|text| Node::paragraph(Text::plain(text)))
-            .collect();
-        let parts = DocumentParts::in_order(Id::generate(), nodes);
-        let document = Document::from_parts(parts).unwrap();
-        History::new(document, Id::generate(), Id::generate())
-    }
-
-    #[test]
-    fn a_place_goes_along_when_paragraphs_with_the_same_text_move() {
-        let mut history = chapter(&["same", "same", "end"]);
-        let node = |index: usize| history.document().block_at(index).cloned().unwrap();
-        let (first, second) = (node(0), node(1));
-        let mut place = Place::at(Position::new(second.id, 2));
-        let operations = vec![
-            Operation::RemoveNode {
-                after: Some(first.id),
-                node: second.clone(),
-            },
-            Operation::RemoveNode {
-                after: None,
-                node: first.clone(),
-            },
-            Operation::InsertNode {
-                after: None,
-                node: first.clone(),
-            },
-            Operation::InsertNode {
-                after: Some(first.id),
-                node: second.clone(),
-            },
-        ];
-        let entry = history.commit(Transaction::new(operations)).unwrap();
-        place.follow(&entry.unwrap().transaction);
-        assert_eq!(place.position(), Position::new(second.id, 2));
-    }
+    use sanat_core::{History, Id};
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(400))]

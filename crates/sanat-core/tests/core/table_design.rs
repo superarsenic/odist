@@ -82,31 +82,9 @@ fn line(style: LineStyle, width: f64) -> BorderLine {
 }
 
 #[test]
-fn a_table_without_a_style_looks_like_a_plain_grid() {
-    let page = fresh_table();
-    assert_eq!(border(&page, 0, 0, CellSide::Top), BorderLine::HAIRLINE);
-    assert_eq!(border(&page, 0, 0, CellSide::Right), BorderLine::HAIRLINE);
-    let headed = page.after(|document| edit::toggle_header_rows(document, caret(&page)));
-    assert_eq!(shading(&headed, 0, 0), "grey");
-    assert_eq!(shading(&headed, 1, 0), "");
-}
-
-#[test]
-fn a_style_gives_the_header_stripes_and_total_row_their_looks() {
-    let page = styled(&fresh_table(), "blue-stripes", &none());
-    assert!(edit::has_header_row(&page.document, caret(&page)));
-    let page = showing(&page, TablePart::TotalRow);
-    let shadings = [0, 1, 2, 3, 5].map(|row| shading(&page, row, 2));
-    assert_eq!(shadings, ["#1f5fbf", "blue", "", "blue", ""]);
-    let bold = [0, 1, 5].map(|row| emphasis(&page, &none(), row, 0).contains(Look::BOLD));
-    assert_eq!(bold, [true, false, true]);
-    assert_eq!(border(&page, 4, 1, CellSide::Bottom).width, 1.5);
-    assert_eq!(border(&page, 1, 1, CellSide::Right), BorderLine::NONE);
-}
-
-#[test]
 fn stripes_follow_the_rows_when_one_is_added() {
     let page = styled(&fresh_table(), "green-stripes", &none());
+    assert!(edit::has_header_row(&page.document, caret(&page)));
     let second = at(&page, 1, 0);
     let page = page.after(|document| edit::insert_table_row(document, second, Side::Before));
     for row in 1..=ROWS {

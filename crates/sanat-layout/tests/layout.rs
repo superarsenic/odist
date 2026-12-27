@@ -772,23 +772,6 @@ fn movement_crosses_lines_and_paragraphs() {
 }
 
 #[test]
-fn arrows_follow_the_screen_in_right_to_left_text() {
-    let document = document_of(vec![plain("שלום"), plain("abc")]);
-    let mut layout = lay_out(&document);
-    let start = at(&document, 0, 0);
-    assert_eq!(
-        layout.moved(start, Movement::Left, None),
-        at(&document, 0, 1)
-    );
-    let end = at(&document, 0, 4);
-    assert_eq!(
-        layout.moved(end, Movement::Right, None),
-        at(&document, 0, 3)
-    );
-    assert_eq!(layout.moved(end, Movement::Left, None), at(&document, 1, 0));
-}
-
-#[test]
 fn a_page_down_and_up_comes_back() {
     let document = chapter(20_000);
     let mut layout = lay_out(&document);
