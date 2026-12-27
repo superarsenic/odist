@@ -31,6 +31,7 @@ mod shelf;
 mod sidebar;
 mod splits;
 mod start_screen;
+mod status_bar;
 mod style_shortcuts;
 mod styles;
 mod styles_dialog;

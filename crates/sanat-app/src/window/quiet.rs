@@ -2,7 +2,7 @@ use super::main_window::MainWindow;
 use super::status::state_text;
 use crate::files::SaveState;
 use crate::keys::Keys;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FAILED, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, Context, InteractiveElement, IntoElement, ParentElement, Role, SharedString,
     StatefulInteractiveElement, Styled, Task, Window, div, px, rgb,
@@ -11,7 +11,6 @@ use std::time::Duration;
 
 pub const SWITCH_QUIET: &str = "view.distractionFree.toggle";
 const HINT_SHOWN_FOR: Duration = Duration::from_secs(4);
-const FAILED: u32 = 0x00e5_534b;
 
 pub struct Quiet {
     shows_chapters: bool,

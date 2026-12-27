@@ -73,6 +73,7 @@ pub struct Chapter {
     is_shared: bool,
     is_gone: bool,
     holds_back: bool,
+    wants_checkpoint: bool,
     close_when_back: Option<Sender<Ended>>,
     closing: Option<Sender<Ended>>,
     bell: Sender<()>,
@@ -148,6 +149,7 @@ impl Chapter {
             is_shared,
             is_gone: false,
             holds_back: false,
+            wants_checkpoint: false,
             close_when_back: None,
             closing: None,
             bell,
@@ -284,6 +286,15 @@ impl Chapter {
         if let Some(saver) = &self.saver {
             saver.save_now();
         }
+        self.wants_checkpoint = true;
+        cx.notify();
+    }
+
+    pub fn has_reached_checkpoint(&self) -> bool {
+        self.wants_checkpoint
+            && self.state() == SaveState::Saved
+            && self.is_saved()
+            && !self.status().has_unpublished_changes
     }
 
     fn start_saving(
@@ -320,6 +331,7 @@ impl Chapter {
         if !has_news || self.holds_back || self.closing.is_some() {
             return;
         }
+        self.wants_checkpoint = false;
         let Some(saver) = &self.saver else {
             cx.notify();
             return;

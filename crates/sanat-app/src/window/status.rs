@@ -2,14 +2,14 @@ use super::commands::WindowCommand;
 use super::main_window::MainWindow;
 use super::vim::VimStatus;
 use super::word_count::CountText;
-use crate::editor::Zoom;
+use crate::editor::{CaretPage, Zoom};
 use crate::files::{Chapter, SaveState};
 use crate::keys::Keys;
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FAILED, RADIUS, SAVED, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
-    div, px, svg,
+    div, px, rgb, svg,
 };
 use gpui_component::tooltip::Tooltip;
 use sanat_commands::Command;
@@ -20,18 +20,32 @@ const CONTROL_SIZE: f32 = 22.0;
 const PERCENTAGE_WIDTH: f32 = 38.0;
 const ICON_SIZE: f32 = 14.0;
 const DISABLED_OPACITY: f32 = 0.4;
+const DOT_SIZE: f32 = 6.0;
+const CHECKPOINT: &str = "Checkpoint saved";
+
+pub struct Told {
+    pub vim: Option<VimStatus>,
+    pub styles: String,
+    pub words: Option<CountText>,
+    pub language: Option<String>,
+    pub exporting: Option<SharedString>,
+}
 
 pub fn status_bar(
     chapter: &Entity<Chapter>,
-    words: Option<CountText>,
-    vim: Option<VimStatus>,
-    language: Option<String>,
-    exporting: Option<SharedString>,
+    told: Told,
     cx: &mut Context<MainWindow>,
 ) -> impl IntoElement + use<> {
+    let view = chapter.read(cx).view().clone();
+    let page = view.update(cx, |view, _| view.page_of_caret());
     let theme = Theme::of(cx);
     let has_pages = chapter.read(cx).view().read(cx).page().paper().is_some();
-    let state = state_text(&chapter.read(cx).state());
+    let state = chapter.read(cx).state();
+    let state_name = if chapter.read(cx).has_reached_checkpoint() {
+        CHECKPOINT
+    } else {
+        state_text(&state)
+    };
     div()
         .id("status-bar")
         .role(Role::Group)
@@ -52,8 +66,14 @@ pub fn status_bar(
                 .flex()
                 .items_center()
                 .gap(px(10.0))
-                .children(vim.into_iter().flat_map(|vim| vim_part(vim, cx)))
-                .children(words.map(counts)),
+                .children(told.vim.into_iter().flat_map(|vim| vim_part(vim, cx)))
+                .child(label("styles", told.styles).min_w_0().truncate())
+                .children(page.map(page_label))
+                .children(told.exporting.map(|status| {
+                    label("export-status", status.to_string())
+                        .min_w_0()
+                        .truncate()
+                })),
         )
         .child(zoom_controls(has_pages, cx))
         .child(
@@ -62,10 +82,38 @@ pub fn status_bar(
                 .items_center()
                 .justify_end()
                 .gap(px(10.0))
-                .children(exporting.map(|status| label("export-status", status.to_string())))
-                .children(language.map(|tag| language_button(&tag, cx)))
-                .child(label("save-state", state.to_owned())),
+                .children(told.language.map(|tag| language_button(&tag, cx)))
+                .children(told.words.map(counts))
+                .child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(6.0))
+                        .child(state_dot(&state, cx))
+                        .child(label("save-state", state_name.to_owned())),
+                ),
         )
+}
+
+fn page_label(place: CaretPage) -> impl IntoElement {
+    let text = format!("Page {} of {}", place.number, place.count);
+    label("page", text).flex_none()
+}
+
+fn state_dot(state: &SaveState, cx: &App) -> impl IntoElement + use<> {
+    let (name, color) = match state {
+        SaveState::Saved => ("dot-saved", rgb(SAVED).into()),
+        SaveState::Saving => ("dot-saving", Theme::of(cx).muted),
+        SaveState::OnThisComputerOnly | SaveState::Gone | SaveState::NotSaved(_) => {
+            ("dot-failed", rgb(FAILED).into())
+        }
+    };
+    div()
+        .debug_selector(move || name.into())
+        .size(px(DOT_SIZE))
+        .rounded_full()
+        .bg(color)
 }
 
 fn vim_part(vim: VimStatus, cx: &App) -> Vec<AnyElement> {
@@ -96,6 +144,7 @@ fn counts(words: CountText) -> impl IntoElement {
     let details = words.details;
     let described = format!("{}. {}", words.summary, details.join(". "));
     label("words", words.summary)
+        .flex_none()
         .aria_label(described)
         .tooltip(move |window, cx| shown_details(details.clone()).build(window, cx))
 }

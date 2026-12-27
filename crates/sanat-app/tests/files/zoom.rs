@@ -124,7 +124,8 @@ fn the_zoom_controls_are_in_the_middle_and_cover_no_text(cx: &mut TestAppContext
     let last = across(&mut shelf, "view.zoomFitWidth");
     let middle = (first.left() + last.right()) / 2.0;
     assert!((middle - width / 2.0).abs() <= px(1.0));
-    assert!(across(&mut shelf, "1 word").right() <= first.left());
-    assert!(last.right() <= across(&mut shelf, "Saved").left());
+    assert!(across(&mut shelf, "Page 1 of 1").right() <= first.left());
+    assert!(last.right() <= across(&mut shelf, "1 word").left());
+    assert!(across(&mut shelf, "1 word").right() <= across(&mut shelf, "Saved").left());
     finish(&mut shelf);
 }

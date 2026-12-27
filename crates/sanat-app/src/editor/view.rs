@@ -38,7 +38,7 @@ use sanat_core::{
 };
 use sanat_layout::{
     Caret, FrameRequest, LineNumbers, MatchesIn, Overlays, Palette, PictureHandle, PictureState,
-    RoomBeside, TableBorder,
+    RoomBeside, Sheet, TableBorder,
 };
 use sanat_render::FramePainter;
 use sanat_scene::{Color, Frame, Point, Rectangle};
@@ -57,6 +57,12 @@ const BLINK_TIME: Duration = Duration::from_millis(530);
 pub enum ZoomStep {
     In,
     Out,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CaretPage {
+    pub number: u32,
+    pub count: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -177,6 +183,19 @@ impl EditorView {
 
     pub fn page(&self) -> &Page {
         &self.page
+    }
+
+    pub fn page_of_caret(&mut self) -> Option<CaretPage> {
+        let sheet = Sheet::Pages(*self.page.paper()?);
+        let caret = self.page.selection().caret;
+        let layout = self.page.layout_mut();
+        layout.set_sheet(sheet);
+        let count = layout.page_count()?.pages;
+        let number = layout.page_of(caret)? + 1;
+        Some(CaretPage {
+            number,
+            count: count.max(number),
+        })
     }
 
     pub fn wear(

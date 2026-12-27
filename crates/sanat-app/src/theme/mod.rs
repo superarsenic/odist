@@ -12,6 +12,8 @@ pub const FONT_SIZE: Pixels = px(13.0);
 const WIDGET_TEXT_SHARE: f32 = 0.875;
 pub const SMALL_FONT_SIZE: Pixels = px(12.0);
 pub const FIELD_HEIGHT: Pixels = px(28.0);
+pub const FAILED: u32 = 0x00e5_534b;
+pub const SAVED: u32 = 0x003f_b950;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shades {

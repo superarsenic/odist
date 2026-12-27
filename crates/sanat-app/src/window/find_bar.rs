@@ -6,7 +6,7 @@ use super::toolbar::{frame, icon};
 use crate::commands::bindings_in;
 use crate::editor::Covered;
 use crate::keys::{CommandHost, Keys};
-use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
+use crate::theme::{FAILED, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, Hsla, InteractiveElement,
     IntoElement, ParentElement, Result, Role, StatefulInteractiveElement, Styled, Subscription,
@@ -25,7 +25,6 @@ const MOST_WIDTH: f32 = 540.0;
 const STATUS_WIDTH: f32 = 80.0;
 const ICON: f32 = 16.0;
 const REPLACEMENT: &str = "Replace with";
-const FAILED: u32 = 0x00e5_534b;
 
 pub fn bind_keys(cx: &mut App) -> Result<()> {
     let bindings = bindings_in(Place::FindBar, CONTEXT, cx)?;

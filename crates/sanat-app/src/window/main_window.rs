@@ -1,6 +1,7 @@
 use super::about_dialog::{AboutDialog, Closed};
 use super::button::button;
 use super::carried_pictures::CarriedPictures;
+use super::character_choices::name_of_character_style;
 use super::commands::{TablePlace, WindowCommand};
 use super::details_dialog::{DetailsDialog, DetailsEvent};
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
@@ -19,18 +20,18 @@ use super::sidebar::Sidebar;
 use super::size_picker::{SizeEvent, SizeFor, SizePicker};
 use super::splits::Splits;
 use super::start_screen::{StartEvent, StartScreen};
-use super::status::status_bar;
+use super::status::{Told, status_bar};
 use super::style_key::StyleKey;
 use super::styles_dialog::{StylesClosed, StylesDialog};
 use super::text_tip::TextTip;
-use super::toolbar::Toolbar;
+use super::toolbar::{Toolbar, name_of_style};
 use super::vim::Vim;
 use super::window_title::centred_title;
 use super::word_count::WordCount;
 use crate::commands::Run;
 use crate::editor::{
     Aids, BoxCommand, EditorCommand, EditorView, LabelWanted, LinkCommand, LinkEvent, MenuWanted,
-    NamedPart, TableCommand, TypedOver, Zoom, ZoomStep,
+    NamedPart, Shared, TableCommand, TypedOver, Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
@@ -1113,6 +1114,20 @@ impl MainWindow {
             .unwrap_or_default()
     }
 
+    fn styles_at_caret(&self, cx: &App) -> String {
+        let project = self.project.read(cx);
+        let paragraph = name_of_style(project, self.style_at_caret(cx));
+        let of_words = self
+            .view(cx)
+            .map(|view| view.read(cx).page().character_style());
+        match of_words {
+            Some(Shared::Every(style)) => {
+                format!("{paragraph} · {}", name_of_character_style(project, style))
+            }
+            _ => paragraph,
+        }
+    }
+
     pub(super) fn update_style(
         &mut self,
         style: StyleRef,
@@ -1269,16 +1284,14 @@ impl MainWindow {
         let exporting = project.export_status();
         let has_room = window.viewport_size().width > ROOM_FOR_LANGUAGE;
         (!self.is_start_shown(cx)).then(|| {
-            let language = language.filter(|_| has_room);
-            status_bar(
-                &chapter,
+            let told = Told {
+                vim: self.vim_status(cx),
+                styles: self.styles_at_caret(cx),
                 words,
-                self.vim_status(cx),
-                language,
+                language: language.filter(|_| has_room),
                 exporting,
-                cx,
-            )
-            .into_any_element()
+            };
+            status_bar(&chapter, told, cx).into_any_element()
         })
     }
 }

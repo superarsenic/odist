@@ -54,4 +54,4 @@ pub use sight::{Covered, Zoom};
 pub use table_values::{TableValue, TableValues, can_be_formula};
 pub use tables::{TableCommand, TableSize};
 pub(crate) use view::palette;
-pub use view::{EditorView, TypedOver, ZoomStep};
+pub use view::{CaretPage, EditorView, TypedOver, ZoomStep};
