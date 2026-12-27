@@ -1050,6 +1050,10 @@ impl MainWindow {
     ) {
         match event {
             StartEvent::Open(folder) => self.enter_project(folder.clone(), window, cx),
+            StartEvent::Forget(folder) => {
+                self.project
+                    .update(cx, |project, cx| project.forget_recent(folder, cx));
+            }
             StartEvent::Create(name) => {
                 if let Err(error) = self.create_project(name, window, cx) {
                     start.update(cx, |start, cx| {

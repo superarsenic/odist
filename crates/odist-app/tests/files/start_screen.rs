@@ -108,3 +108,49 @@ fn messages_stay_above_the_screen_and_come_one_after_the_other(cx: &mut TestAppC
     assert!(!shelf.has(SCREEN));
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn recent_projects_are_removed_from_the_list_and_keep_their_files(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    let mut folders = vec![folder.book()];
+    for name in ["Novel", "Diary"] {
+        shelf.command(SHOW);
+        shelf.point_and_click("project-name");
+        shelf.cx.simulate_input(name);
+        shelf.strike("enter");
+        shelf.enter_project(name);
+        folders.insert(
+            0,
+            shelf
+                .cx
+                .read(|cx| shelf.project.read(cx).folder().unwrap().to_owned()),
+        );
+    }
+    let recent = |shelf: &mut Shelf| {
+        shelf.cx.run_until_parked();
+        shelf
+            .cx
+            .read(|cx| shelf.project.read(cx).recent_projects().to_vec())
+    };
+    shelf.wait_for("all projects are listed", |shelf| recent(shelf) == folders);
+    shelf.command(SHOW);
+    shelf.point_and_click("forget-1");
+    assert!(shelf.has(SCREEN) && shelf.has("recent-1") && !shelf.has("recent-2"));
+    assert_eq!(recent(&mut shelf), [folders[0].clone(), folders[2].clone()]);
+    assert_eq!(shelf.project_name(), "Diary");
+    shelf.strike("delete");
+    assert_eq!(recent(&mut shelf), [folders[0].clone()]);
+    shelf.strike("delete");
+    assert!(recent(&mut shelf).is_empty() && !shelf.has("recent-0"));
+    shelf.cx.simulate_input("typed");
+    shelf.strike("backspace");
+    assert!(shelf.has(SCREEN));
+    assert!(folders.iter().all(|folder| folder.is_dir()));
+    shelf.start_opening(folders[1].clone());
+    shelf.enter_project("Novel");
+    shelf.wait_for("an opened project is listed again", |shelf| {
+        recent(shelf) == [folders[1].clone()]
+    });
+    finish(&mut shelf);
+}

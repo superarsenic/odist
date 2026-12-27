@@ -55,9 +55,19 @@ impl ComputerSettings {
         self.set(&format!("{RECENT}{name}"), time.into());
         let others = known.iter().filter(|(_, other)| *other != name);
         for (_, forgotten) in others.skip(MOST_REMEMBERED - 1) {
-            self.remove(&format!("{RECENT}{forgotten}"));
-            self.remove(&format!("{VIEW}{forgotten}"));
+            self.forget(forgotten);
         }
+    }
+
+    pub fn forget_project(&self, project: &Path) {
+        if let Some(name) = name_of(project) {
+            self.forget(&name);
+        }
+    }
+
+    fn forget(&self, name: &str) {
+        self.remove(&format!("{RECENT}{name}"));
+        self.remove(&format!("{VIEW}{name}"));
     }
 
     pub fn view_of(&self, project: &Path) -> Option<Panes> {

@@ -381,6 +381,15 @@ impl Project {
         self.folder.as_deref()
     }
 
+    pub fn forget_recent(&mut self, project: &Path, cx: &mut Context<Self>) {
+        if let Some(settings) = &self.settings {
+            settings.forget_project(project);
+        }
+        self.recent.retain(|recent| recent != project);
+        self.read_recent_projects(cx);
+        cx.notify();
+    }
+
     pub fn recent_projects(&self) -> &[PathBuf] {
         &self.recent
     }

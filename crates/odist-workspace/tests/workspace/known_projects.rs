@@ -52,6 +52,27 @@ fn a_missing_project_is_not_shown_and_comes_back_with_its_folder() {
 }
 
 #[test]
+fn a_forgotten_project_leaves_nothing_behind_and_can_come_back() {
+    let computer = Computer::new();
+    let window = computer.window();
+    let [one, two] = ["one", "two"].map(|name| project(&computer, name));
+    for opened in [&one, &two] {
+        std::fs::write(opened.join("One.odist"), "").unwrap();
+        window.remember_project(opened);
+        window.keep_view(opened, &two_panes());
+    }
+    window.forget_project(&two.join(""));
+    assert_eq!(window.recent_projects(), std::slice::from_ref(&one));
+    assert!(window.view_of(&one).is_some());
+    assert!(window.view_of(&two).is_none());
+    window.close().unwrap();
+    let again = computer.window();
+    assert_eq!(again.recent_projects(), std::slice::from_ref(&one));
+    again.remember_project(&two);
+    assert_eq!(again.recent_projects(), [two, one]);
+}
+
+#[test]
 fn a_limited_number_of_projects_is_shown_and_remembered() {
     let computer = Computer::new();
     let window = computer.window();

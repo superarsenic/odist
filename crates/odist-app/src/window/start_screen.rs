@@ -1,5 +1,6 @@
 use super::button::{button, tick_mark};
 use super::dialogs::{error_text, field};
+use super::toolbar::icon;
 use crate::files::title;
 use crate::theme::{Theme, font_size, small_font_size};
 use crate::theme::{px, row_height, space};
@@ -7,18 +8,24 @@ use gpui::{
     App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role, SharedString,
     Stateful, StatefulInteractiveElement, Styled, Subscription, Toggled, Window, actions, div,
-    transparent_black,
+    prelude::FluentBuilder, transparent_black,
 };
+use gpui_base::A11yDisabledExt;
 use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::tooltip::Tooltip;
 use std::path::{Path, PathBuf};
 
-actions!(start_screen, [Next, Previous, Dismiss]);
+actions!(start_screen, [Next, Previous, Forget, Dismiss]);
 
 const CONTEXT: &str = "StartScreen";
 const LIST_CONTEXT: &str = "RecentProjects";
 const WIDTH: f32 = 600.0;
 const ROW_HEIGHT: f32 = 46.0;
 const MOST_ROWS: f32 = 7.0;
+const FORGET_BUTTON: f32 = 26.0;
+const FORGET_ICON: f32 = 14.0;
+const ROW_GROUP: &str = "recent-row";
+const FORGET: &str = "Remove from the list";
 const AT_START: &str = "Show this when Odist starts";
 const USE_VIM: &str = "Use Vim mode";
 
@@ -27,11 +34,14 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("escape", Dismiss, Some(CONTEXT)),
         KeyBinding::new("down", Next, Some(LIST_CONTEXT)),
         KeyBinding::new("up", Previous, Some(LIST_CONTEXT)),
+        KeyBinding::new("delete", Forget, Some(LIST_CONTEXT)),
+        KeyBinding::new("backspace", Forget, Some(LIST_CONTEXT)),
     ]);
 }
 
 pub enum StartEvent {
     Open(PathBuf),
+    Forget(PathBuf),
     Create(String),
     ChooseProject,
     OpenSample,
@@ -126,8 +136,7 @@ impl StartScreen {
     }
 
     fn step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let mut rows = self.recent.iter().map(|(_, focus)| focus);
-        let Some(current) = rows.position(|focus| focus.is_focused(window)) else {
+        let Some(current) = self.focused_row(window) else {
             return;
         };
         let next = if forward {
@@ -141,17 +150,70 @@ impl StartScreen {
         }
     }
 
+    fn focused_row(&self, window: &Window) -> Option<usize> {
+        let mut rows = self.recent.iter();
+        rows.position(|(_, focus)| focus.is_focused(window))
+    }
+
+    fn forget(&mut self, folder: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        let mut rows = self.recent.iter();
+        let Some(index) = rows.position(|(known, _)| known == folder) else {
+            return;
+        };
+        let (folder, _) = self.recent.remove(index);
+        let next = self.recent.get(index).or(self.recent.last());
+        let next = next.map_or_else(|| self.name.focus_handle(cx), |(_, focus)| focus.clone());
+        window.focus(&next, cx);
+        cx.emit(StartEvent::Forget(folder));
+        cx.notify();
+    }
+
+    fn forget_button(
+        index: usize,
+        name: &str,
+        folder: &Path,
+        is_shown: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let theme = Theme::of(cx);
+        let folder = folder.to_owned();
+        div()
+            .id(("forget", index))
+            .debug_selector(move || format!("forget-{index}"))
+            .role(Role::Button)
+            .aria_label(format!("{FORGET}: {name}"))
+            .flex_none()
+            .size(px(FORGET_BUTTON))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(theme.radius)
+            .when(!is_shown, |button| {
+                button.invisible().group_hover(ROW_GROUP, Styled::visible)
+            })
+            .hover(|style| style.bg(theme.pressed))
+            .tooltip(|window, cx| Tooltip::new(format!("{FORGET}  (Delete)")).build(window, cx))
+            .child(icon("windowClose", FORGET_ICON, theme.text))
+            .on_click(cx.listener(move |screen, _, window, cx| {
+                cx.stop_propagation();
+                screen.forget(&folder, window, cx);
+            }))
+            .a11y_disabled(false)
+    }
+
     fn row(
         &self,
         index: usize,
         folder: &Path,
         focus: &FocusHandle,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let theme = Theme::of(cx);
         let name = SharedString::from(title(folder));
         let place = SharedString::from(folder.display().to_string());
         let chosen = folder.to_owned();
+        let forget = Self::forget_button(index, &name, folder, focus.is_focused(window), cx);
         div()
             .id(("recent", index))
             .debug_selector(move || format!("recent-{index}"))
@@ -163,34 +225,45 @@ impl StartScreen {
             .flex_none()
             .px(px(10.0))
             .flex()
-            .flex_col()
-            .justify_center()
+            .items_center()
+            .gap(space(8.0))
+            .group(ROW_GROUP)
             .rounded(theme.radius)
             .border_1()
             .border_color(transparent_black())
             .hover(|style| style.bg(theme.hover))
             .focus(|style| style.border_color(theme.accent).bg(theme.hover))
-            .child(div().truncate().child(name))
             .child(
                 div()
-                    .truncate()
-                    .text_size(small_font_size())
-                    .text_color(theme.muted)
-                    .child(place),
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().truncate().child(name))
+                    .child(
+                        div()
+                            .truncate()
+                            .text_size(small_font_size())
+                            .text_color(theme.muted)
+                            .child(place),
+                    ),
             )
+            .child(forget)
             .on_click(cx.listener(move |_, _, _, cx| {
                 cx.emit(StartEvent::Open(chosen.clone()));
             }))
     }
 
-    fn recent_projects(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+    fn recent_projects(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement + use<>> {
         if self.recent.is_empty() {
             return None;
         }
         let theme = Theme::of(cx);
         let mut rows = Vec::new();
         for (index, (folder, focus)) in self.recent.iter().enumerate() {
-            rows.push(self.row(index, folder, focus, cx));
+            rows.push(self.row(index, folder, focus, window, cx));
         }
         let list = div()
             .id("recent-projects")
@@ -202,6 +275,13 @@ impl StartScreen {
             }))
             .on_action(cx.listener(|screen, _: &Previous, window, cx| {
                 screen.step(false, window, cx);
+            }))
+            .on_action(cx.listener(|screen, _: &Forget, window, cx| {
+                let focused = screen.focused_row(window);
+                let row = focused.and_then(|index| screen.recent.get(index));
+                if let Some((folder, _)) = row.cloned() {
+                    screen.forget(&folder, window, cx);
+                }
             }))
             .max_h(px(MOST_ROWS * row_height(ROW_HEIGHT)))
             .overflow_y_scroll()
@@ -273,7 +353,7 @@ impl Focusable for StartScreen {
 impl Render for StartScreen {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(cx);
-        let recent = self.recent_projects(cx);
+        let recent = self.recent_projects(window, cx);
         let choices = self.choices(cx);
         let [create, open, sample] = &self.buttons;
         let input = Input::new(&self.name).aria_label("Name of a new project");
