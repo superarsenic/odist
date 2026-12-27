@@ -203,7 +203,7 @@ pub const MENUS: &[Menu] = &[
                     switch("view.palette.gruvbox").named("Gruvbox"),
                     switch("view.palette.rosepine").named("Rosé Pine"),
                     switch("view.palette.oxocarbon").named("Oxocarbon"),
-                    switch("view.palette.blowtorch").named("Blowtorch"),
+                    switch("view.palette.naysayer").named("Naysayer"),
                     switch("view.palette.vague").named("Vague"),
                     switch("view.palette.catppuccin").named("Catppuccin"),
                     switch("view.palette.everforest").named("Everforest"),

@@ -261,8 +261,8 @@ const COMMANDS: [(&str, WindowCommand); 184] = [
         WindowCommand::ChoosePalette("oxocarbon"),
     ),
     (
-        "view.palette.blowtorch",
-        WindowCommand::ChoosePalette("blowtorch"),
+        "view.palette.naysayer",
+        WindowCommand::ChoosePalette("naysayer"),
     ),
     ("view.palette.vague", WindowCommand::ChoosePalette("vague")),
     (

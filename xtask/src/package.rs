@@ -15,6 +15,19 @@ const LICENCE_DATA: &str = "licences.json";
 const LICENCE_TEXTS: &str = "licences.txt";
 const LICENCE_VARIABLE: &str = "ODIST_LICENCES";
 const LAYOUT_LICENCE: &str = "xtask/licences/xkeyboard-config.txt";
+const SCHEME_LICENCES: &str = "xtask/licences/schemes";
+const SCHEMES: [(&str, &str); 10] = [
+    ("nord", "Nord"),
+    ("solarized", "Solarized"),
+    ("gruvbox", "Gruvbox"),
+    ("rosepine", "Rosé Pine"),
+    ("oxocarbon", "Oxocarbon"),
+    ("naysayer", "Naysayer"),
+    ("vague", "Vague"),
+    ("catppuccin", "Catppuccin"),
+    ("everforest", "Everforest"),
+    ("kanagawa", "Kanagawa"),
+];
 const LAYOUT_VERSION: &str = "2.49";
 const UNWINDING: &str = "profile.release.panic=\"unwind\"";
 const BYTES_PER_MEGABYTE: f64 = 1_000_000.0;
@@ -64,6 +77,7 @@ fn licences_of(workspace: &Workspace) -> Result<Licences, Problem> {
     parts.extend(fonts_below(&workspace.root.join("crates"))?);
     parts.push(rust_library(workspace)?);
     parts.push(keyboard_layouts(&workspace.root)?);
+    parts.extend(colour_schemes(&workspace.root)?);
     Licences::of(parts)
 }
 
@@ -76,6 +90,20 @@ fn keyboard_layouts(root: &Path) -> Result<Part, Problem> {
         licence: "MIT and similar".to_owned(),
         texts: vec![fs::read_to_string(&file).map_err(at(&file))?],
     })
+}
+
+fn colour_schemes(root: &Path) -> Result<Vec<Part>, Problem> {
+    let parts = SCHEMES.iter().map(|(id, label)| {
+        let file = root.join(SCHEME_LICENCES).join(format!("{id}.txt"));
+        Ok(Part {
+            name: format!("Colour scheme {label}"),
+            version: String::new(),
+            kind: Kind::Data,
+            licence: "MIT".to_owned(),
+            texts: vec![fs::read_to_string(&file).map_err(at(&file))?],
+        })
+    });
+    parts.collect()
 }
 
 fn write(folder: &Path, licences: &Licences) -> Result<(), Problem> {
@@ -101,6 +129,22 @@ mod tests {
     fn the_keyboard_layouts_have_a_text() {
         let part = keyboard_layouts(&root()).unwrap();
         assert!(part.texts[0].contains("Permission"));
+    }
+
+    #[test]
+    fn every_colour_scheme_from_elsewhere_has_a_text() {
+        for part in colour_schemes(&root()).unwrap() {
+            assert!(part.texts[0].contains("Copyright (c)"), "{}", part.name);
+            assert!(part.texts[0].contains("Permission is hereby granted"));
+        }
+        let palettes = root().join("crates/odist-app/src/theme/palettes.rs");
+        let palettes = fs::read_to_string(palettes).unwrap();
+        let ids = palettes
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("id: \"")?.strip_suffix("\","))
+            .filter(|id| !["odist", "contrast", "warmcontrast"].contains(id));
+        let known = SCHEMES.iter().map(|(id, _)| *id);
+        assert_eq!(ids.collect::<Vec<_>>(), known.collect::<Vec<_>>());
     }
 
     #[test]
