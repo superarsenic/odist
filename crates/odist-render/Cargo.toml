@@ -1,0 +1,23 @@
+[package]
+name = "odist-render"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+gpui.workspace = true
+image.workspace = true
+swash.workspace = true
+odist-scene.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+gpui_platform = { workspace = true, features = ["test-support"] }
+parley.workspace = true
+odist-core.workspace = true
+odist-text.workspace = true

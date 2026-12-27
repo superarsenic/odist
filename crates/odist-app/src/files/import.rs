@@ -1,0 +1,116 @@
+use super::computer::{Computer, Opened, OpeningNotes};
+use super::problem::Problem;
+use super::project::{Project, ProjectEvent};
+use crate::platform::dialogs;
+use gpui::{AppContext, Context, Window};
+use odist_store::DocumentStore;
+use odist_workspace::import_chapter;
+use std::path::{Path, PathBuf};
+
+const NOT_IMPORTED: &str = "Some files were not imported";
+const WITHOUT_IMAGES: &str = "Imported without some images";
+const ABOUT_IMAGES: &str =
+    "These images were not found beside the file. Their descriptions are in the text instead.";
+
+#[derive(Default)]
+struct Imported {
+    count: usize,
+    last: Option<(PathBuf, DocumentStore)>,
+    refused: Vec<String>,
+    incomplete: Vec<String>,
+}
+
+impl Imported {
+    fn from(files: &[PathBuf], folder: &Path, computer: &Computer) -> Self {
+        let mut imported = Self::default();
+        for file in files {
+            let create =
+                |path: &Path, document: &_, assets: &[_]| computer.create(path, document, assets);
+            match import_chapter(file, folder, create) {
+                Ok(chapter) => {
+                    if !chapter.missing_pictures.is_empty() {
+                        let name = file.file_name().unwrap_or(file.as_os_str());
+                        let missing = chapter.missing_pictures.join(", ");
+                        let line = format!("{}: {missing}", name.to_string_lossy());
+                        imported.incomplete.push(line);
+                    }
+                    imported.keep(chapter.chapter.inside(folder), chapter.store);
+                }
+                Err(problem) => imported.refused.push(problem.to_string()),
+            }
+        }
+        imported
+    }
+
+    fn keep(&mut self, path: PathBuf, store: DocumentStore) {
+        self.count += 1;
+        if let Some((former, store)) = self.last.replace((path, store))
+            && let Err(error) = store.close()
+        {
+            eprintln!("{} is not finished yet: {error}", former.display());
+        }
+    }
+}
+
+impl Project {
+    pub fn choose_chapters_to_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.folder().is_none() {
+            return;
+        }
+        let choosing = dialogs(cx).choose_files("Import", cx);
+        cx.spawn_in(window, async move |project, cx| {
+            let chosen = choosing.await;
+            let _ = project.update_in(cx, |project, window, cx| match chosen {
+                Ok(files) => project.import_chapters(files, window, cx),
+                Err(error) => {
+                    let problem = Problem::plain("The files can't be chosen", error);
+                    cx.emit(ProjectEvent::Problem(problem));
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub fn import_chapters(
+        &mut self,
+        files: Vec<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(folder) = self.folder().map(Path::to_owned) else {
+            return;
+        };
+        if files.is_empty() {
+            return;
+        }
+        let computer = self.computer().clone();
+        let importing =
+            cx.background_spawn(async move { Imported::from(&files, &folder, &computer) });
+        cx.spawn_in(window, async move |project, cx| {
+            let imported = importing.await;
+            let _ = project.update_in(cx, |project, window, cx| {
+                project.take_imported(imported, window, cx);
+            });
+        })
+        .detach();
+    }
+
+    fn take_imported(&mut self, imported: Imported, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some((path, store)) = imported.last {
+            let notes = OpeningNotes::default();
+            self.add(path, Ok(Opened { store, notes }), window, cx);
+        }
+        if imported.count > 1 {
+            let text = format!("{} chapters were imported", imported.count);
+            cx.emit(ProjectEvent::Message(text.into()));
+        }
+        if !imported.refused.is_empty() {
+            let text = imported.refused.join("\n");
+            cx.emit(ProjectEvent::Problem(Problem::plain(NOT_IMPORTED, text)));
+        }
+        if !imported.incomplete.is_empty() {
+            let text = format!("{ABOUT_IMAGES}\n\n{}", imported.incomplete.join("\n"));
+            cx.emit(ProjectEvent::Problem(Problem::plain(WITHOUT_IMAGES, text)));
+        }
+    }
+}

@@ -10,7 +10,7 @@ workspace = true
 
 [dependencies]
 object = { workspace = true }
-sanat-update.workspace = true
+odist-update.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true

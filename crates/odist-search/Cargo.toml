@@ -1,0 +1,18 @@
+[package]
+name = "odist-search"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+fancy-regex.workspace = true
+icu_segmenter.workspace = true
+odist-core.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

@@ -4655,6 +4655,199 @@ dependencies = [
 ]
 
 [[package]]
+name = "odist-app"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "etcetera",
+ "gpui",
+ "gpui-base",
+ "gpui-component",
+ "gpui_platform",
+ "odist-commands",
+ "odist-core",
+ "odist-interchange",
+ "odist-layout",
+ "odist-render",
+ "odist-scene",
+ "odist-search",
+ "odist-store",
+ "odist-text",
+ "odist-update",
+ "odist-vim",
+ "odist-workspace",
+ "serde_json",
+ "sys-locale",
+ "sysinfo",
+ "trash",
+ "windows-registry",
+]
+
+[[package]]
+name = "odist-commands"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "odist-core"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "rpds",
+ "serde_json",
+ "thiserror 2.0.24",
+ "uuid",
+]
+
+[[package]]
+name = "odist-interchange"
+version = "0.1.0"
+dependencies = [
+ "html5ever 0.40.1",
+ "odist-core",
+ "proptest",
+ "pulldown-cmark",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "odist-layout"
+version = "0.1.0"
+dependencies = [
+ "odist-core",
+ "odist-scene",
+ "odist-store",
+ "odist-text",
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
+name = "odist-pdf"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "krilla",
+ "odist-core",
+ "odist-layout",
+ "odist-scene",
+ "odist-text",
+ "proptest",
+ "serde_json",
+ "swash",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "odist-render"
+version = "0.1.0"
+dependencies = [
+ "gpui",
+ "gpui_platform",
+ "image",
+ "odist-core",
+ "odist-scene",
+ "odist-text",
+ "parley",
+ "swash",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "odist-scene"
+version = "0.1.0"
+
+[[package]]
+name = "odist-search"
+version = "0.1.0"
+dependencies = [
+ "fancy-regex",
+ "icu_segmenter",
+ "odist-core",
+ "proptest",
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "odist-store"
+version = "0.1.0"
+dependencies = [
+ "odist-core",
+ "odist-interchange",
+ "proptest",
+ "rusqlite",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.24",
+ "tracing",
+]
+
+[[package]]
+name = "odist-text"
+version = "0.1.0"
+dependencies = [
+ "icu_collator",
+ "icu_locale_core",
+ "icu_properties",
+ "icu_segmenter",
+ "insta",
+ "odist-core",
+ "odist-scene",
+ "parley",
+]
+
+[[package]]
+name = "odist-update"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "proptest",
+ "rustls",
+ "semver",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.24",
+ "ureq",
+]
+
+[[package]]
+name = "odist-vim"
+version = "0.1.0"
+dependencies = [
+ "icu_segmenter",
+ "odist-commands",
+ "odist-core",
+ "odist-search",
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
+name = "odist-workspace"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "odist-commands",
+ "odist-core",
+ "odist-interchange",
+ "odist-layout",
+ "odist-pdf",
+ "odist-scene",
+ "odist-search",
+ "odist-store",
+ "odist-text",
+ "proptest",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5992,199 +6185,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93fc1dc3aaa9bfed95e02e6eadabb4baf7e3078b0bd1b4d7b6b0b68378900502"
 dependencies = [
  "winapi-util",
-]
-
-[[package]]
-name = "sanat-app"
-version = "0.1.0"
-dependencies = [
- "arboard",
- "etcetera",
- "gpui",
- "gpui-base",
- "gpui-component",
- "gpui_platform",
- "sanat-commands",
- "sanat-core",
- "sanat-interchange",
- "sanat-layout",
- "sanat-render",
- "sanat-scene",
- "sanat-search",
- "sanat-store",
- "sanat-text",
- "sanat-update",
- "sanat-vim",
- "sanat-workspace",
- "serde_json",
- "sys-locale",
- "sysinfo",
- "trash",
- "windows-registry",
-]
-
-[[package]]
-name = "sanat-commands"
-version = "0.1.0"
-dependencies = [
- "proptest",
- "serde_json",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "sanat-core"
-version = "0.1.0"
-dependencies = [
- "proptest",
- "rpds",
- "serde_json",
- "thiserror 2.0.24",
- "uuid",
-]
-
-[[package]]
-name = "sanat-interchange"
-version = "0.1.0"
-dependencies = [
- "html5ever 0.40.1",
- "proptest",
- "pulldown-cmark",
- "sanat-core",
- "serde_json",
- "sha2",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "sanat-layout"
-version = "0.1.0"
-dependencies = [
- "proptest",
- "sanat-core",
- "sanat-scene",
- "sanat-store",
- "sanat-text",
- "serde_json",
-]
-
-[[package]]
-name = "sanat-pdf"
-version = "0.1.0"
-dependencies = [
- "image",
- "krilla",
- "proptest",
- "sanat-core",
- "sanat-layout",
- "sanat-scene",
- "sanat-text",
- "serde_json",
- "swash",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "sanat-render"
-version = "0.1.0"
-dependencies = [
- "gpui",
- "gpui_platform",
- "image",
- "parley",
- "sanat-core",
- "sanat-scene",
- "sanat-text",
- "swash",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "sanat-scene"
-version = "0.1.0"
-
-[[package]]
-name = "sanat-search"
-version = "0.1.0"
-dependencies = [
- "fancy-regex",
- "icu_segmenter",
- "proptest",
- "sanat-core",
- "thiserror 2.0.24",
-]
-
-[[package]]
-name = "sanat-store"
-version = "0.1.0"
-dependencies = [
- "proptest",
- "rusqlite",
- "sanat-core",
- "sanat-interchange",
- "serde_json",
- "sha2",
- "thiserror 2.0.24",
- "tracing",
-]
-
-[[package]]
-name = "sanat-text"
-version = "0.1.0"
-dependencies = [
- "icu_collator",
- "icu_locale_core",
- "icu_properties",
- "icu_segmenter",
- "insta",
- "parley",
- "sanat-core",
- "sanat-scene",
-]
-
-[[package]]
-name = "sanat-update"
-version = "0.1.0"
-dependencies = [
- "ed25519-dalek",
- "proptest",
- "rustls",
- "semver",
- "serde_json",
- "sha2",
- "thiserror 2.0.24",
- "ureq",
-]
-
-[[package]]
-name = "sanat-vim"
-version = "0.1.0"
-dependencies = [
- "icu_segmenter",
- "proptest",
- "sanat-commands",
- "sanat-core",
- "sanat-search",
- "serde_json",
-]
-
-[[package]]
-name = "sanat-workspace"
-version = "0.1.0"
-dependencies = [
- "image",
- "proptest",
- "sanat-commands",
- "sanat-core",
- "sanat-interchange",
- "sanat-layout",
- "sanat-pdf",
- "sanat-scene",
- "sanat-search",
- "sanat-store",
- "sanat-text",
- "serde_json",
- "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -8553,7 +8553,7 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "object",
- "sanat-update",
+ "odist-update",
  "serde_json",
  "sha2",
  "thiserror 2.0.24",

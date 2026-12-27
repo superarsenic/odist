@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 const LICENCE_DATA: &str = "licences.json";
 const LICENCE_TEXTS: &str = "licences.txt";
-const LICENCE_VARIABLE: &str = "SANAT_LICENCES";
+const LICENCE_VARIABLE: &str = "ODIST_LICENCES";
 const LAYOUT_LICENCE: &str = "xtask/licences/xkeyboard-config.txt";
 const LAYOUT_VERSION: &str = "2.49";
 const UNWINDING: &str = "profile.release.panic=\"unwind\"";
@@ -41,7 +41,7 @@ pub fn package(out: Option<PathBuf>) -> Result<(), Problem> {
         sign(&bundle)?;
         bundle
     } else {
-        let target = out.join(format!("sanat{EXE_SUFFIX}"));
+        let target = out.join(format!("odist{EXE_SUFFIX}"));
         fs::copy(&built, &target).map_err(at(&target))?;
         target
     };

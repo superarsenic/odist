@@ -6,9 +6,9 @@ use std::process::Command;
 
 pub const OLDEST_MACOS: &str = "12.0";
 pub const DEPLOYMENT_VARIABLE: &str = "MACOSX_DEPLOYMENT_TARGET";
-const BUNDLE: &str = "Sanat.app";
-const IDENTIFIER: &str = "app.sanat";
-const EXECUTABLE: &str = "sanat";
+const BUNDLE: &str = "Odist.app";
+const IDENTIFIER: &str = "app.odist";
+const EXECUTABLE: &str = "odist";
 const SIGNED_BY_NOBODY: &str = "-";
 
 pub fn bundle(program: &Path, licences: &Path, out: &Path) -> Result<PathBuf, Problem> {
@@ -42,8 +42,8 @@ pub fn sign(bundle: &Path) -> Result<(), Problem> {
 
 fn about_bundle(version: &str) -> String {
     let texts = [
-        ("CFBundleName", "Sanat"),
-        ("CFBundleDisplayName", "Sanat"),
+        ("CFBundleName", "Odist"),
+        ("CFBundleDisplayName", "Odist"),
         ("CFBundleIdentifier", IDENTIFIER),
         ("CFBundleExecutable", EXECUTABLE),
         ("CFBundlePackageType", "APPL"),
@@ -73,7 +73,7 @@ mod tests {
 
     #[test]
     fn a_bundle_holds_the_program_its_description_and_the_licences() {
-        let place = std::env::temp_dir().join(format!("sanat-bundle-{}", std::process::id()));
+        let place = std::env::temp_dir().join(format!("odist-bundle-{}", std::process::id()));
         fs::create_dir_all(&place).unwrap();
         let (program, licences) = (place.join("built"), place.join("texts"));
         fs::write(&program, "program").unwrap();
@@ -81,10 +81,10 @@ mod tests {
         for _ in 0..2 {
             let bundle = bundle(&program, &licences, &place).unwrap();
             let text = |file: &str| fs::read_to_string(bundle.join("Contents").join(file)).unwrap();
-            assert_eq!(text("MacOS/sanat"), "program");
+            assert_eq!(text("MacOS/odist"), "program");
             assert_eq!(text("Resources/licences.txt"), "licences");
             let about = text("Info.plist");
-            assert!(about.contains("<key>CFBundleExecutable</key><string>sanat</string>"));
+            assert!(about.contains("<key>CFBundleExecutable</key><string>odist</string>"));
             assert_eq!(
                 about.matches("<key>").count(),
                 about.matches("</key>").count()

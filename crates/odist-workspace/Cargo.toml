@@ -1,0 +1,26 @@
+[package]
+name = "odist-workspace"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+image.workspace = true
+odist-core.workspace = true
+odist-interchange.workspace = true
+odist-layout.workspace = true
+odist-pdf.workspace = true
+odist-scene.workspace = true
+odist-store.workspace = true
+odist-text.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+odist-commands.workspace = true
+odist-search.workspace = true

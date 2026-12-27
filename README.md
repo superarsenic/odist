@@ -1,4 +1,4 @@
-# Sanat
+# Odist
 
 A fast, keyboard-driven structured document editor for writers, TTRPG creators and keyboard-centric power users.
 
@@ -20,8 +20,8 @@ With [rustup](https://rustup.rs) and the Visual Studio build tools:
 
 ```powershell
 ./check.ps1                         # format, lints and all tests
-./check.ps1 -Package sanat-core    # the same for one crate
-cargo run --package sanat-app
+./check.ps1 -Package odist-core    # the same for one crate
+cargo run --package odist-app
 cargo xtask package                 # release program and licence texts in dist/windows
 ```
 
@@ -57,18 +57,18 @@ An older Rust that is installed without rustup ignores `rust-toolchain.toml`. If
        libxkbcommon-x11-devel libxcb-devel vulkan-loader mesa-vulkan-drivers
    ```
 
-2. Sanat draws with Vulkan, so the graphics card needs its driver. Debian, Ubuntu and Fedora get those for AMD and Intel above. On Arch, install `vulkan-radeon` for AMD, `vulkan-intel` for Intel or `nvidia-utils` for NVIDIA. Without a graphics card, `vulkan-swrast` draws with the processor.
+2. Odist draws with Vulkan, so the graphics card needs its driver. Debian, Ubuntu and Fedora get those for AMD and Intel above. On Arch, install `vulkan-radeon` for AMD, `vulkan-intel` for Intel or `nvidia-utils` for NVIDIA. Without a graphics card, `vulkan-swrast` draws with the processor.
 
 3. Get the code and start the program. `rustup` installs the Rust version named in `rust-toolchain.toml`.
 
    ```bash
    git clone https://github.com/superarsenic/sanat.git
-   cd sanat
+   cd odist
    rustup toolchain install
-   cargo run --release --locked --package sanat-app
+   cargo run --release --locked --package odist-app
    ```
 
-The first build compiles every dependency and takes a while. The program is then `target/release/sanat-app`.
+The first build compiles every dependency and takes a while. The program is then `target/release/odist-app`.
 
 ```bash
 cargo test --workspace --locked     # all tests
@@ -83,7 +83,7 @@ With Docker Desktop running. The source is mounted read-only and copied inside; 
 
 ```powershell
 docker/linux.ps1 check              # format, licences, lints and all tests
-docker/linux.ps1 test -p sanat-core
+docker/linux.ps1 test -p odist-core
 docker/linux.ps1 deny               # licences for Windows and Linux
 docker/linux.ps1 run                # opens the Linux app on the Windows desktop
 docker/linux.ps1 run -Display x11

@@ -82,7 +82,7 @@ mod tests {
 
     #[test]
     fn a_font_without_a_text_is_refused_by_name() {
-        let name = format!("sanat-xtask-fonts-{}", std::process::id());
+        let name = format!("odist-xtask-fonts-{}", std::process::id());
         let folder = std::env::temp_dir().join(name);
         let fonts = folder.join("some/fonts");
         fs::create_dir_all(&fonts).unwrap();

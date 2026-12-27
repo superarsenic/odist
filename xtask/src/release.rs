@@ -1,5 +1,5 @@
 use crate::problem::{Problem, at};
-use sanat_update::{
+use odist_update::{
     DESCRIPTION_NAME, Release, ReleaseFile, SIGNATURE_NAME, SigningKey, Version, sign,
 };
 use sha2::{Digest, Sha256};
@@ -7,9 +7,9 @@ use std::fs;
 use std::path::Path;
 
 const FILES: [(&str, &str); 3] = [
-    ("windows-x86_64", "sanat-windows-x86_64.exe"),
-    ("linux-x86_64", "sanat-linux-x86_64"),
-    ("macos-aarch64", "Sanat-macos-arm64.zip"),
+    ("windows-x86_64", "odist-windows-x86_64.exe"),
+    ("linux-x86_64", "odist-linux-x86_64"),
+    ("macos-aarch64", "Odist-macos-arm64.zip"),
 ];
 
 pub fn describe_release(key: &Path, folder: &Path) -> Result<(), Problem> {
@@ -46,7 +46,7 @@ pub fn describe_release(key: &Path, folder: &Path) -> Result<(), Problem> {
         let path = folder.join(name);
         fs::write(&path, content).map_err(at(&path))?;
     }
-    println!("Sanat {} is signed", release.version);
+    println!("Odist {} is signed", release.version);
     Ok(())
 }
 
@@ -67,7 +67,7 @@ mod tests {
 
     #[test]
     fn a_folder_of_programs_becomes_a_signed_release() {
-        let name = format!("sanat-release-{}", std::process::id());
+        let name = format!("odist-release-{}", std::process::id());
         let folder = std::env::temp_dir().join(name);
         fs::create_dir_all(&folder).unwrap();
         let key = folder.join("key");

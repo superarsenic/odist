@@ -35,20 +35,20 @@ jobs:
         run: cargo xtask package
       - name: Start the program
         run: |
-          dist/macos/Sanat.app/Contents/MacOS/sanat > started.txt 2>&1 &
-          sanat=$!
+          dist/macos/Odist.app/Contents/MacOS/odist > started.txt 2>&1 &
+          odist=$!
           sleep 10
           cat started.txt
-          kill -0 "$sanat"
+          kill -0 "$odist"
           screencapture -x started.png || true
-          kill "$sanat"
+          kill "$odist"
       - name: Pack
-        run: ditto -c -k --keepParent dist/macos/Sanat.app Sanat-macos-arm64.zip
+        run: ditto -c -k --keepParent dist/macos/Odist.app Odist-macos-arm64.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Sanat-macos-arm64
+          name: Odist-macos-arm64
           path: |
-            Sanat-macos-arm64.zip
+            Odist-macos-arm64.zip
             started.png
       - name: Keep built dependencies
         uses: actions/cache/save@v4
@@ -60,4 +60,4 @@ jobs:
       - name: Test what draws no windows
         run: >
           cargo test --locked --no-fail-fast --workspace
-          --exclude sanat-app --exclude sanat-render
+          --exclude odist-app --exclude odist-render

@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 
 const CONFIGURATION: &str = "xtask/about.toml";
-const MANIFEST: &str = "crates/sanat-app/Cargo.toml";
+const MANIFEST: &str = "crates/odist-app/Cargo.toml";
 const UNREADABLE: Problem = Problem::Output("cargo about");
 const NAMES: [&str; 7] = [
     "license",
@@ -260,8 +260,8 @@ mod tests {
         let about = json!({ "licenses": [
             { "id": "MIT", "text": "text", "used_by": [user("known", &[])] },
         ]});
-        let tree = "sanat-app v0.1.0 (C:\\sanat\\crates\\sanat-app)\n\
-                    own v0.1.0 (/sanat/crates/own)\nknown v1.0.0\nknown v1.0.0 (*)\n";
+        let tree = "odist-app v0.1.0 (C:\\odist\\crates\\odist-app)\n\
+                    own v0.1.0 (/odist/crates/own)\nknown v1.0.0\nknown v1.0.0 (*)\n";
         let shipped = others_in(tree);
         assert_eq!(shipped.len(), 1);
         let parts = parts_of(&about, |_| Ok(Vec::new())).unwrap();

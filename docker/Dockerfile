@@ -10,7 +10,7 @@ ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/cache/cargo
 COPY rust-toolchain.toml /tmp/toolchain/rust-toolchain.toml
 RUN cd /tmp/toolchain && rustup toolchain install
 
-COPY --chmod=755 docker/sanat-linux.sh /usr/local/bin/sanat-linux
+COPY --chmod=755 docker/odist-linux.sh /usr/local/bin/odist-linux
 WORKDIR /work
-ENTRYPOINT ["sanat-linux"]
+ENTRYPOINT ["odist-linux"]
 CMD ["check"]

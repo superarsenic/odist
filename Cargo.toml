@@ -17,19 +17,19 @@ unwrap_used = "deny"
 expect_used = "deny"
 
 [workspace.dependencies]
-sanat-core = { path = "crates/sanat-core" }
-sanat-store = { path = "crates/sanat-store" }
-sanat-interchange = { path = "crates/sanat-interchange" }
-sanat-search = { path = "crates/sanat-search" }
-sanat-commands = { path = "crates/sanat-commands" }
-sanat-vim = { path = "crates/sanat-vim" }
-sanat-text = { path = "crates/sanat-text" }
-sanat-layout = { path = "crates/sanat-layout" }
-sanat-pdf = { path = "crates/sanat-pdf" }
-sanat-scene = { path = "crates/sanat-scene" }
-sanat-workspace = { path = "crates/sanat-workspace" }
-sanat-update = { path = "crates/sanat-update" }
-sanat-render = { path = "crates/sanat-render" }
+odist-core = { path = "crates/odist-core" }
+odist-store = { path = "crates/odist-store" }
+odist-interchange = { path = "crates/odist-interchange" }
+odist-search = { path = "crates/odist-search" }
+odist-commands = { path = "crates/odist-commands" }
+odist-vim = { path = "crates/odist-vim" }
+odist-text = { path = "crates/odist-text" }
+odist-layout = { path = "crates/odist-layout" }
+odist-pdf = { path = "crates/odist-pdf" }
+odist-scene = { path = "crates/odist-scene" }
+odist-workspace = { path = "crates/odist-workspace" }
+odist-update = { path = "crates/odist-update" }
+odist-render = { path = "crates/odist-render" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
 gpui-base = "=1.1.0"

@@ -1,0 +1,242 @@
+use super::computer::Computer;
+use super::mailbox::mailbox;
+use super::problem::{Problem, in_plain_words};
+use super::project::{Project, ProjectEvent};
+use gpui::{App, AppContext, Context, SharedString, Task};
+use odist_core::{PageSetup, StyleSheet};
+use odist_interchange::{Assets, assets_used_by};
+use odist_store::{StoreError, files_beside, read_with_pictures};
+use odist_text::Typesetter;
+use odist_workspace::{
+    Cancel, ChapterContents, Date, FileExport, MissingPicture, PdfExport, PdfLook, PdfPlan,
+    Progress, ProjectPath, export_pdf, write_files,
+};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::SystemTime;
+
+const MOST_MEMORY_KEPT: usize = 256 << 20;
+const FAILED: &str = "The export failed";
+const WITHOUT_IMAGES: &str = "Exported without some images";
+const ANOTHER_PDF: &str = "Another PDF is still being written. Try again when it is finished.";
+
+pub type ExportEnd = Result<(), String>;
+
+pub(super) struct Exporting {
+    status: SharedString,
+    cancel: Cancel,
+    _work: Task<()>,
+}
+
+impl Drop for Exporting {
+    fn drop(&mut self) {
+        self.cancel.cancel();
+    }
+}
+
+pub struct ChapterReader {
+    folder: PathBuf,
+    computer: Arc<Computer>,
+    known: HashMap<ProjectPath, ChapterContents>,
+    kept: usize,
+}
+
+impl ChapterReader {
+    pub fn read(&mut self, chapter: &ProjectPath) -> Result<ChapterContents, String> {
+        if let Some(known) = self.known.get(chapter) {
+            return Ok(known.clone());
+        }
+        let path = chapter.inside(&self.folder);
+        let contents = self
+            .read_closed(&path)
+            .map_err(|error| in_plain_words(&error))?;
+        let pictures = contents.assets.values();
+        let size: usize = pictures.map(|picture| picture.bytes.len()).sum();
+        if self.kept + size <= MOST_MEMORY_KEPT {
+            self.kept += size;
+            self.known.insert(chapter.clone(), contents.clone());
+        }
+        Ok(contents)
+    }
+
+    fn read_closed(&self, path: &Path) -> Result<ChapterContents, StoreError> {
+        if !path.is_file() {
+            return Err(StoreError::Missing);
+        }
+        let is_all_in_the_file =
+            !self.computer.folders.is_shared(path) && files_beside(path).is_empty();
+        if is_all_in_the_file {
+            let (document, assets) = read_with_pictures(path)?;
+            return Ok(ChapterContents { document, assets });
+        }
+        let store = self.computer.open(path)?.store;
+        let document = store.document().clone();
+        let mut assets = Assets::new();
+        for id in assets_used_by(&document) {
+            if let Ok(Some(picture)) = store.asset(id) {
+                assets.insert(id.to_owned(), picture);
+            }
+        }
+        store.close()?;
+        Ok(ChapterContents { document, assets })
+    }
+}
+
+fn missing_text(missing: &[MissingPicture]) -> String {
+    let lines = missing.iter().map(|picture| {
+        let place = picture
+            .page
+            .map_or_else(String::new, |page| format!(", page {page}"));
+        format!(
+            "{}{place}: {}",
+            picture.chapter.title(),
+            picture.description
+        )
+    });
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+impl Project {
+    pub fn reader_of(&self, chapters: &[ProjectPath], cx: &App) -> Option<Task<ChapterReader>> {
+        let mut reader = ChapterReader {
+            folder: self.folder()?.to_owned(),
+            computer: self.computer().clone(),
+            known: HashMap::new(),
+            kept: 0,
+        };
+        let mut open = Vec::new();
+        for chapter in chapters {
+            let path = chapter.inside(&reader.folder);
+            let Some(shown) = self.chapter_at(&path, cx) else {
+                continue;
+            };
+            let shown = shown.read(cx);
+            let document = shown.view().read(cx).page().document().clone();
+            let used = assets_used_by(&document).into_iter();
+            let pictures: Vec<_> = used
+                .map(|id| (id.to_owned(), shown.read_picture(id, cx)))
+                .collect();
+            open.push((chapter.clone(), document, pictures));
+        }
+        Some(cx.spawn(async move |_| {
+            for (chapter, document, pictures) in open {
+                let mut assets = Assets::new();
+                for (id, reading) in pictures {
+                    if let Some(picture) = reading.await {
+                        assets.insert(id, picture);
+                    }
+                }
+                let contents = ChapterContents { document, assets };
+                reader.known.insert(chapter, contents);
+            }
+            reader
+        }))
+    }
+
+    pub fn export_status(&self) -> Option<SharedString> {
+        self.exporting
+            .as_ref()
+            .map(|exporting| exporting.status.clone())
+    }
+
+    fn tell_exported(&self, name: &str, missing: &[MissingPicture], cx: &mut Context<Self>) {
+        cx.emit(ProjectEvent::Message(format!("Exported {name}").into()));
+        if !missing.is_empty() {
+            let problem = Problem::plain(WITHOUT_IMAGES, missing_text(missing));
+            cx.emit(ProjectEvent::Problem(problem));
+        }
+    }
+
+    pub fn export_files(
+        &self,
+        files: Vec<FileExport>,
+        name: String,
+        cx: &mut Context<Self>,
+    ) -> Task<ExportEnd> {
+        let chapters: Vec<_> = files.iter().map(|file| file.chapter.clone()).collect();
+        let Some(reader) = self.reader_of(&chapters, cx) else {
+            return Task::ready(Ok(()));
+        };
+        let sheet = StyleSheet::new(self.styles().clone());
+        cx.spawn(async move |project, cx| {
+            let mut reader = reader.await;
+            let writing = cx.background_spawn(async move {
+                write_files(&files, &sheet, |chapter| reader.read(chapter))
+            });
+            let written = writing.await.map_err(|stopped| stopped.to_string())?;
+            let _ = project.update(cx, |project, cx| {
+                project.tell_exported(&name, &written.missing_pictures, cx);
+            });
+            Ok(())
+        })
+    }
+
+    pub fn export_pdf(
+        &mut self,
+        file: PathBuf,
+        plan: PdfPlan,
+        cx: &mut Context<Self>,
+    ) -> ExportEnd {
+        if self.exporting.is_some() {
+            return Err(ANOTHER_PDF.to_owned());
+        }
+        let Some(reader) = self.reader_of(&plan.chapters, cx) else {
+            return Ok(());
+        };
+        let look = PdfLook {
+            setup: PageSetup {
+                pageless: false,
+                ..*self.page_setup()
+            },
+            styles: Arc::clone(self.shared_styles()),
+            typesetter: Typesetter::new(self.fonts().clone()),
+            language: Some(self.language(cx)),
+            created: Some(Date::from(SystemTime::now())),
+        };
+        let name = file.file_name().unwrap_or(file.as_os_str());
+        let name = name.to_string_lossy().into_owned();
+        let cancel = Cancel::default();
+        let is_cancelled = cancel.clone();
+        let (sender, mut steps) = mailbox();
+        let work = cx.spawn(async move |project, cx| {
+            let mut reader = reader.await;
+            let writing = cx.background_spawn(async move {
+                let export =
+                    PdfExport::new(plan, look, |chapter: &ProjectPath| reader.read(chapter));
+                export_pdf(&file, export, &is_cancelled, |step| sender.send(step))
+            });
+            while let Some(step) = steps.next().await {
+                if let Progress::Pages(pages) = step {
+                    let _ = project.update(cx, |project, cx| project.show_pages(pages, cx));
+                }
+            }
+            let written = writing.await;
+            let _ = project.update(cx, |project, cx| {
+                project.exporting = None;
+                match written {
+                    Ok(written) => project.tell_exported(&name, &written.missing_pictures, cx),
+                    Err(error) => {
+                        let problem = Problem::plain(FAILED, error.to_string());
+                        cx.emit(ProjectEvent::Problem(problem));
+                    }
+                }
+                cx.notify();
+            });
+        });
+        self.exporting = Some(Exporting {
+            status: "Exporting PDF…".into(),
+            cancel,
+            _work: work,
+        });
+        cx.notify();
+        Ok(())
+    }
+
+    fn show_pages(&mut self, pages: usize, cx: &mut Context<Self>) {
+        if let Some(exporting) = &mut self.exporting {
+            exporting.status = format!("Exporting PDF: page {pages}").into();
+            cx.notify();
+        }
+    }
+}
