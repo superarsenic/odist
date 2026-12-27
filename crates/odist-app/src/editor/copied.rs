@@ -38,8 +38,12 @@ impl EditorView {
     }
 
     pub(super) fn mark(&self, frame: &mut Frame, selection: Selection, tint: Hsla) {
-        let origin = self.origin();
         let areas = self.page.layout().selection_rectangles(selection);
+        self.tint(frame, areas, tint);
+    }
+
+    pub(super) fn tint(&self, frame: &mut Frame, areas: Vec<Rectangle>, tint: Hsla) {
+        let origin = self.origin();
         let fills = areas.into_iter().map(|area| Fill {
             area: Rectangle::new(
                 area.x + origin.x,

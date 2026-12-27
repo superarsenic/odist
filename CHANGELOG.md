@@ -14,7 +14,7 @@ What is new for people who use Odist, newest version first.
 - The tabs Comments and Revisions list every comment of the chapter, also the resolved ones, and every part with revisions. A click goes to the words. They are there while their extension is on, and stay open while the cursor moves.
 - In Vim mode, copied text lights up for a moment, so you can see what `y` took.
 - "Duplicate chapter" makes a full copy of a chapter beside it.
-- A first draft of the extension Revisions, turned on in Preferences under Extensions. Select a paragraph or a few words and press + to keep the old text and write another version. Marks beside the page show which parts have revisions. A click on a mark opens a window where revisions are named, previewed, compared, shown on the page and deleted.
+- A first draft of the extension Revisions, turned on in Preferences under Extensions. Select a paragraph or a few words and press + to keep the old text and write another version. Marks beside the page show which parts have revisions. The part at the cursor is highlighted, and so is the one whose mark or entry in the list the mouse rests on. A click on a mark opens a window where revisions are named, previewed, compared, shown on the page and deleted.
 
 **Changed**
 - Commands have short names, such as "Dark mode" instead of "Switch between dark and light theme". Where a name leaves something open, an explanation appears when the mouse rests on it. The command palette says whether a switch is on or off.

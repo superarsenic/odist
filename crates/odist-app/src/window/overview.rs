@@ -255,7 +255,8 @@ impl Overview {
         let theme = Theme::of(cx);
         let handle = self.handles.get(index)?.clone();
         let current = self.seen.as_ref().and_then(|seen| seen.current);
-        let is_current = current == Some(row.id);
+        let id = row.id;
+        let is_current = current == Some(id);
         let details = row.created_ms.map(time_of).into_iter();
         let details = details.chain((!row.detail.is_empty()).then(|| row.detail.clone()));
         let detail = details.collect::<Vec<_>>().join(" · ");
@@ -310,7 +311,16 @@ impl Overview {
             .children(words)
             .child(div().line_clamp(LINES_OF_TEXT).child(row.text.clone()))
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-            .on_click(cx.listener(move |list, _, window, cx| list.go_to(index, window, cx)));
+            .on_click(cx.listener(move |list, _, window, cx| list.go_to(index, window, cx)))
+            .when(self.listed == Listed::Revisions, |shown| {
+                shown.on_hover(cx.listener(move |list, is_over: &bool, _, cx| {
+                    if let Some(view) = &list.view {
+                        view.update(cx, |view, cx| {
+                            view.point_at_revised_part(id, *is_over, cx);
+                        });
+                    }
+                }))
+            });
         Some(shown.into_any_element())
     }
 

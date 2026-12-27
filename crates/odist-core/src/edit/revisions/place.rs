@@ -29,7 +29,7 @@ impl RevisedPlace {
         }
     }
 
-    pub(super) fn covers(&self, document: &Document, selection: Selection) -> bool {
+    pub fn covers(&self, document: &Document, selection: Selection) -> bool {
         match self {
             Self::Blocks(blocks) => [selection.anchor, selection.caret].iter().all(|position| {
                 let mut blocks = blocks.iter();

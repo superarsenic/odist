@@ -389,6 +389,7 @@ impl EditorView {
         self.drop_border(cx);
         self.drop_image(cx);
         self.point_at(None, cx);
+        self.revised.forget_pointed();
         if let Err(refusal) = change(&mut self.page) {
             if let Refusal::Damaged(error) = &refusal {
                 eprintln!("The text could not be changed: {error}");
@@ -708,6 +709,7 @@ impl EditorView {
             };
             layout.draw_line_numbers(&mut frame, &request, &numbers);
         }
+        self.mark_revisions(&mut frame, cx);
         self.mark_comments(&mut frame, cx);
         self.mark_copied(&mut frame, cx);
         frame

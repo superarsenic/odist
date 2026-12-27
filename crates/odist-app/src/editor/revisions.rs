@@ -4,13 +4,14 @@ use super::page::Page;
 use super::view::EditorView;
 use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
-    AnyElement, Bounds, Context, Focusable, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, Pixels, Role, StatefulInteractiveElement, Styled, Window, div, point, px, size,
+    AnyElement, App, Bounds, Context, Focusable, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Pixels, Role, StatefulInteractiveElement, Styled, Window, div, point,
+    prelude::FluentBuilder, px, size,
 };
 use gpui_component::tooltip::Tooltip;
 use odist_core::edit::{RevisedPart, RevisedPlace, RevisionError, revised_parts};
 use odist_core::{Id, Selection};
-use odist_scene::Rectangle;
+use odist_scene::{Frame, Rectangle};
 use std::rc::Rc;
 
 const DOT: f32 = 9.0;
@@ -23,6 +24,8 @@ const SHORTEST_TRUNK: f32 = 10.0;
 const FROM_TEXT: f32 = 12.0;
 const ADD_SIZE: f32 = 26.0;
 const UNDERLINE_OPACITY: f32 = 0.55;
+const TINT_OPACITY: f32 = 0.13;
+const AROUND_BLOCK: f32 = 4.0;
 
 pub struct RevisionsWanted(pub Id);
 
@@ -30,9 +33,14 @@ pub struct RevisionsWanted(pub Id);
 pub(super) struct Revised {
     seen: Option<u64>,
     parts: Rc<[RevisedPart]>,
+    pointed: Option<Id>,
 }
 
 impl Revised {
+    pub(super) fn forget_pointed(&mut self) {
+        self.pointed = None;
+    }
+
     fn parts_of(&mut self, page: &Page) -> Rc<[RevisedPart]> {
         if self.seen != Some(page.revision()) {
             self.seen = Some(page.revision());
@@ -40,6 +48,35 @@ impl Revised {
         }
         self.parts.clone()
     }
+}
+
+fn joined_lines(lines: Vec<Rectangle>) -> Vec<Rectangle> {
+    let mut joined: Vec<Rectangle> = Vec::new();
+    for line in lines {
+        let above = joined.last_mut().filter(|above| {
+            let is_next = line.y >= above.y && line.y - above.bottom() <= line.height;
+            is_next && line.x < above.right() && above.x < line.right()
+        });
+        match above {
+            Some(above) => {
+                let (left, top) = (above.x.min(line.x), above.y);
+                let right = above.right().max(line.right());
+                let bottom = above.bottom().max(line.bottom());
+                *above = Rectangle::new(left, top, right - left, bottom - top);
+            }
+            None => joined.push(line),
+        }
+    }
+    joined
+}
+
+fn with_room(area: Rectangle) -> Rectangle {
+    Rectangle::new(
+        area.x - AROUND_BLOCK,
+        area.y,
+        area.width + 2.0 * AROUND_BLOCK,
+        area.height,
+    )
 }
 
 struct Marked {
@@ -67,6 +104,42 @@ impl EditorView {
         window.focus(&self.focus_handle(cx), cx);
     }
 
+    pub fn point_at_revised_part(&mut self, id: Id, is_over: bool, cx: &mut Context<Self>) {
+        let pointed = &mut self.revised.pointed;
+        if is_over {
+            *pointed = Some(id);
+        } else if *pointed == Some(id) {
+            *pointed = None;
+        }
+        cx.notify();
+    }
+
+    fn is_highlighted(&self, part: &RevisedPart) -> bool {
+        self.revised.pointed == Some(part.id)
+            || part
+                .place
+                .covers(self.page.document(), self.page.selection())
+    }
+
+    pub(super) fn mark_revisions(&mut self, frame: &mut Frame, cx: &App) {
+        if !Aids::of(cx).shows_revisions {
+            return;
+        }
+        let tint = Theme::of(cx).accent.opacity(TINT_OPACITY);
+        let parts = self.revised.parts_of(&self.page);
+        for part in parts.iter().filter(|part| self.is_highlighted(part)) {
+            let Some((anchor, caret)) = part.place.range(self.page.document()) else {
+                continue;
+            };
+            let lines = Selection { anchor, caret };
+            let mut areas = self.page.layout().selection_rectangles(lines);
+            if matches!(part.place, RevisedPlace::Blocks(_)) {
+                areas = joined_lines(areas).into_iter().map(with_room).collect();
+            }
+            self.tint(frame, areas, tint);
+        }
+    }
+
     pub fn tell_of_revisions(&self, error: RevisionError, cx: &mut Context<Self>) {
         cx.emit(Notice::Revision(error));
     }
@@ -89,7 +162,8 @@ impl EditorView {
             if matches!(part.place, RevisedPlace::Text { .. }) {
                 shown.extend(marked.lines.iter().map(|line| underline(*line, cx)));
             }
-            shown.extend(mark(index, part, &marked, cx));
+            let is_highlighted = self.is_highlighted(part);
+            shown.extend(mark(index, part, &marked, is_highlighted, cx));
             taken.extend(marked.lines.first().map(|line| Bounds {
                 origin: point(marked.left, line.top()),
                 size: size(width_of(part), line.size.height),
@@ -217,6 +291,7 @@ fn mark(
     index: usize,
     part: &RevisedPart,
     marked: &Marked,
+    is_highlighted: bool,
     cx: &mut Context<EditorView>,
 ) -> Option<AnyElement> {
     let theme = Theme::of(cx);
@@ -296,7 +371,10 @@ fn mark(
         .cursor_pointer()
         .rounded(RADIUS)
         .text_color(theme.text)
-        .hover(|style| style.bg(theme.accent_soft))
+        .when(is_highlighted, |mark| mark.bg(theme.accent_soft))
+        .on_hover(cx.listener(move |view, is_over: &bool, _, cx| {
+            view.point_at_revised_part(wanted, *is_over, cx);
+        }))
         .child(row)
         .child(trunk)
         .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
@@ -306,4 +384,91 @@ fn mark(
         })
         .on_click(cx.listener(move |_, _, _, cx| cx.emit(RevisionsWanted(wanted))));
     Some(mark.into_any_element())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::editor::Page;
+    use gpui::{Point, TestAppContext, VisualTestContext};
+    use odist_core::{Document, DocumentParts, Node, Position, Text};
+    use odist_scene::Layer;
+    use odist_text::Typesetter;
+
+    #[test]
+    fn the_lines_of_a_block_become_one_area_in_each_column() {
+        let lines = vec![
+            Rectangle::new(10.0, 0.0, 200.0, 20.0),
+            Rectangle::new(10.0, 20.0, 90.0, 20.0),
+            Rectangle::new(10.0, 48.0, 150.0, 20.0),
+            Rectangle::new(300.0, 0.0, 80.0, 20.0),
+            Rectangle::new(300.0, 900.0, 80.0, 20.0),
+        ];
+        let joined = [
+            Rectangle::new(10.0, 0.0, 200.0, 68.0),
+            Rectangle::new(300.0, 0.0, 80.0, 20.0),
+            Rectangle::new(300.0, 900.0, 80.0, 20.0),
+        ];
+        assert_eq!(joined_lines(lines), joined);
+    }
+
+    #[gpui::test]
+    fn a_part_is_tinted_at_the_caret_and_when_it_is_pointed_at(cx: &mut TestAppContext) {
+        cx.update(crate::start::prepare).unwrap();
+        cx.update(|cx| {
+            cx.set_global(Aids {
+                shows_revisions: true,
+                ..Aids::default()
+            });
+        });
+        let nodes = ["one two", "three"].map(|text| Node::paragraph(Text::plain(text)));
+        let parts = DocumentParts::in_order(Id::generate(), nodes.into());
+        let document = Document::from_parts(parts).unwrap();
+        let first = document.block_at(0).unwrap().id;
+        let last = document.block_at(1).unwrap().id;
+        let mut page = Page::new(document, Typesetter::with_bundled_fonts());
+        page.select(Selection {
+            anchor: Position::new(first, 4),
+            caret: Position::new(first, 7),
+        });
+        page.create_revision().unwrap();
+        let area = size(px(1100.0), px(700.0));
+        let window = cx.open_window(area, |window, cx| EditorView::new(page, window, cx));
+        let view = window.root(cx).unwrap();
+        let mut cx = VisualTestContext::from_window(window.into(), cx);
+        cx.run_until_parked();
+        let mut tints =
+            |change: &dyn Fn(&mut EditorView, &mut Window, &mut Context<EditorView>)| {
+                cx.update(|window, cx| {
+                    view.update(cx, |view, cx| {
+                        change(view, window, cx);
+                        let bounds = Bounds::new(Point::default(), area);
+                        view.frame(bounds, window, cx)
+                            .layer(Layer::Highlights)
+                            .fills
+                            .len()
+                    })
+                })
+            };
+        let caret_at = |node: Id, offset: u32| {
+            move |view: &mut EditorView, window: &mut Window, cx: &mut Context<EditorView>| {
+                view.with_page(window, cx, |page| {
+                    page.select(Selection::at(Position::new(node, offset)));
+                });
+            }
+        };
+        let point = |is_over: bool| {
+            move |view: &mut EditorView, _: &mut Window, cx: &mut Context<EditorView>| {
+                let part = revised_parts(view.page().document()).remove(0).id;
+                view.point_at_revised_part(part, is_over, cx);
+            }
+        };
+        assert_eq!(tints(&caret_at(first, 5)), 1);
+        assert_eq!(tints(&caret_at(first, 1)), 0);
+        assert_eq!(tints(&caret_at(last, 2)), 0);
+        assert_eq!(tints(&point(true)), 1);
+        assert_eq!(tints(&point(false)), 0);
+        tints(&point(true));
+        assert_eq!(tints(&caret_at(last, 1)), 0);
+    }
 }
