@@ -97,6 +97,11 @@ pub const COMMANDS: &[Command] = commands! {
         "view.palette.solarized", "Colour scheme: Solarized", Always, [], "vCo";
         "view.palette.gruvbox", "Colour scheme: Gruvbox", Always, [], "vCg";
         "view.palette.rosepine", "Colour scheme: Rosé Pine", Always, [], "vCr";
+        "view.palette.oxocarbon", "Colour scheme: Oxocarbon", Always, [], "vCx";
+        "view.palette.vague", "Colour scheme: Vague", Always, [], "vCv";
+        "view.palette.catppuccin", "Colour scheme: Catppuccin", Always, [], "vCc";
+        "view.palette.everforest", "Colour scheme: Everforest", Always, [], "vCe";
+        "view.palette.kanagawa", "Colour scheme: Kanagawa", Always, [], "vCk";
         "view.palette.contrast", "Colour scheme: High contrast", Always, [], "vCh";
         "view.palette.warmcontrast", "Colour scheme: Warm contrast", Always, [], "vCw";
         "view.accent.scheme", "Accent: Like the scheme", Always, [], "vAs";

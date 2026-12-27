@@ -105,7 +105,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 178] = [
+const COMMANDS: [(&str, WindowCommand); 183] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -256,6 +256,23 @@ const COMMANDS: [(&str, WindowCommand); 178] = [
     ("view.outline.focus", WindowCommand::GoToOutline),
     ("view.theme.toggle", WindowCommand::SwitchTheme),
     ("view.theme.system", WindowCommand::ThemeOfSystem),
+    (
+        "view.palette.oxocarbon",
+        WindowCommand::ChoosePalette("oxocarbon"),
+    ),
+    ("view.palette.vague", WindowCommand::ChoosePalette("vague")),
+    (
+        "view.palette.catppuccin",
+        WindowCommand::ChoosePalette("catppuccin"),
+    ),
+    (
+        "view.palette.everforest",
+        WindowCommand::ChoosePalette("everforest"),
+    ),
+    (
+        "view.palette.kanagawa",
+        WindowCommand::ChoosePalette("kanagawa"),
+    ),
     (
         "view.palette.contrast",
         WindowCommand::ChoosePalette("contrast"),
