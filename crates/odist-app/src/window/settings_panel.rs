@@ -274,6 +274,7 @@ impl MainWindow {
         self.accept_typed_settings(window, cx);
         self.settings_in_table.opened_itself = false;
         self.settings = None;
+        self.move_comments_into_tab(cx);
         self.settle_focus(window, cx);
         self.cover_view(window, cx);
         cx.notify();
@@ -393,7 +394,23 @@ impl MainWindow {
         }
     }
 
-    fn shown_list_follows(&self, cx: &mut Context<Self>) {
+    fn move_comments_into_tab(&mut self, cx: &mut Context<Self>) {
+        let view = self.view(cx);
+        let view = view.filter(|_| self.shows_settings_of(SettingsTab::Comments));
+        let wanted = view.as_ref().map(Entity::downgrade);
+        if wanted != self.comments_in_tab {
+            let before = std::mem::replace(&mut self.comments_in_tab, wanted);
+            if let Some(before) = before.and_then(|before| before.upgrade()) {
+                before.update(cx, |before, cx| before.show_comments_in_panel(false, cx));
+            }
+        }
+        if let Some(view) = view {
+            view.update(cx, |view, cx| view.show_comments_in_panel(true, cx));
+        }
+    }
+
+    fn shown_list_follows(&mut self, cx: &mut Context<Self>) {
+        self.move_comments_into_tab(cx);
         let list = self
             .settings
             .as_ref()

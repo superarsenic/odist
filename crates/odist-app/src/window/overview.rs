@@ -1,11 +1,12 @@
 use super::fields::section;
 use super::panel_actions::{Action, CommandAsked, action, action_button, in_two_columns};
-use crate::editor::{EditorView, Writer, time_of};
+use crate::editor::{EditorView, Wanted, Writer, time_of};
 use crate::theme::{FONT_SIZE, RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, Context, Entity, EventEmitter, FocusHandle, FontWeight, InteractiveElement,
-    IntoElement, KeyDownEvent, MouseButton, ParentElement, Render, Role, ScrollHandle,
+    IntoElement, KeyDownEvent, MouseButton, ParentElement, Point, Render, Role, ScrollHandle,
     StatefulInteractiveElement, Styled, Window, canvas, div, point, prelude::FluentBuilder, px,
+    transparent_black,
 };
 use odist_core::edit::{Comment, RevisedPart, revised_part_at, revised_parts};
 use odist_core::{Document, Id, Position, Selection};
@@ -13,6 +14,7 @@ use odist_core::{Document, Id, Position, Selection};
 const LONGEST_EXCERPT: usize = 120;
 const AROUND_ROW: f32 = 4.0;
 const LINES_OF_TEXT: usize = 3;
+const PADDING_OF_ROW: f32 = 8.0;
 const OPEN: &str = "OPEN";
 const RESOLVED: &str = "RESOLVED";
 
@@ -45,6 +47,7 @@ struct Seen {
     revision: u64,
     selection: Selection,
     current: Option<Id>,
+    written: Option<Wanted>,
 }
 
 fn excerpt(document: &Document, anchor: Position, caret: Position) -> String {
@@ -140,6 +143,10 @@ impl Overview {
                     Listed::Comments => view.comment_in_use(),
                     Listed::Revisions => None,
                 },
+                written: match self.listed {
+                    Listed::Comments => view.remark_being_written(),
+                    Listed::Revisions => None,
+                },
             }
         });
         if self.view == view && self.seen == seen {
@@ -173,8 +180,19 @@ impl Overview {
         }
         self.handles
             .resize_with(self.rows.len(), || cx.focus_handle());
+        let in_use = |seen: &Option<Seen>| {
+            let seen = seen.as_ref();
+            seen.map(|seen| (seen.document, seen.current, seen.written))
+        };
+        let is_other = in_use(&seen) != in_use(&self.seen);
         let current = seen.as_ref().and_then(|seen| seen.current);
         let current = self.rows.iter().position(|row| Some(row.id) == current);
+        if is_other {
+            self.wanted_in_sight = current;
+            if seen.as_ref().and_then(|seen| seen.written) == Some(Wanted::New) {
+                self.scroll.set_offset(Point::default());
+            }
+        }
         let last = self.rows.len().saturating_sub(1);
         self.reached = current.unwrap_or(self.reached).min(last);
         self.view = view;
@@ -192,7 +210,8 @@ impl Overview {
     }
 
     fn step(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if event.keystroke.modifiers.modified() {
+        let is_on_row = self.handles.iter().any(|row| row.is_focused(window));
+        if event.keystroke.modifiers.modified() || !is_on_row {
             return;
         }
         let next = match event.keystroke.key.as_str() {
@@ -224,6 +243,8 @@ impl Overview {
         }
         let list = cx.weak_entity();
         let scroll = self.scroll.clone();
+        let written = self.seen.as_ref().and_then(|seen| seen.written);
+        let shows_end_first = matches!(written, Some(Wanted::Answer(_)));
         let place = canvas(
             move |row, window, cx| {
                 let seen = scroll.bounds();
@@ -231,7 +252,8 @@ impl Overview {
                 let below = (row.bottom() + px(AROUND_ROW) - seen.bottom()).max(px(0.0));
                 window.defer(cx, move |_, cx| {
                     let offset = scroll.offset();
-                    let by = if above > px(0.0) { above } else { -below };
+                    let has_to_go_up = above > px(0.0) && !(shows_end_first && below > px(0.0));
+                    let by = if has_to_go_up { above } else { -below };
                     scroll.set_offset(point(offset.x, offset.y + by));
                     let _ = list.update(cx, |list, cx| {
                         list.wanted_in_sight = None;
@@ -251,7 +273,32 @@ impl Overview {
         )
     }
 
-    fn row(&self, index: usize, row: &Row, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn thread(&self, id: Id, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let current = self.seen.as_ref().and_then(|seen| seen.current);
+        let view = self.view.as_ref()?;
+        if self.listed != Listed::Comments || current != Some(id) {
+            return None;
+        }
+        view.update(cx, |view, cx| view.thread_in_panel(id, window, cx))
+    }
+
+    fn new_comment(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let view = self.view.as_ref()?;
+        if self.listed != Listed::Comments {
+            return None;
+        }
+        view.update(cx, |view, cx| view.new_comment_in_panel(window, cx))
+    }
+
+    fn row(
+        &self,
+        index: usize,
+        row: &Row,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let thread = self.thread(row.id, window, cx);
+        let is_opened = thread.is_some();
         let theme = Theme::of(cx);
         let handle = self.handles.get(index)?.clone();
         let current = self.seen.as_ref().and_then(|seen| seen.current);
@@ -279,10 +326,16 @@ impl Overview {
                     .child(row.title.clone()),
             )
             .child(div().flex_none().text_color(theme.muted).child(detail));
-        let words = (!row.words.is_empty()).then(|| {
+        let has_words = !row.words.is_empty();
+        let words = (has_words || is_opened).then(|| {
             let words = div().truncate().text_color(theme.muted);
-            words.child(format!("“{}”", row.words))
+            words.child(if has_words {
+                format!("“{}”", row.words)
+            } else {
+                "…".to_owned()
+            })
         });
+        let summary = (!is_opened).then(|| div().line_clamp(LINES_OF_TEXT).child(row.text.clone()));
         let shown = div()
             .id(("overview-row", index))
             .debug_selector(move || format!("{kind}-row-{}", index + 1))
@@ -290,26 +343,22 @@ impl Overview {
             .aria_label(label)
             .aria_selected(is_current)
             .track_focus(&handle.tab_stop(index == self.reached))
-            .relative()
             .w_full()
-            .p(px(8.0))
+            .p(px(PADDING_OF_ROW))
             .flex()
             .flex_col()
             .gap(px(3.0))
             .rounded(RADIUS)
             .border_1()
-            .border_color(theme.border)
+            .border_color(transparent_black())
             .cursor_pointer()
-            .text_size(SMALL_FONT_SIZE)
-            .map(|shown| match is_current {
-                true => shown.bg(theme.accent_soft),
-                false => shown.hover(|style| style.bg(theme.hover)),
+            .when(!is_current, |shown| {
+                shown.hover(|style| style.bg(theme.hover))
             })
             .focus(|style| style.border_color(theme.accent))
-            .children(self.bringing_into_sight(index, cx))
-            .child(head)
+            .children((!is_opened).then_some(head))
             .children(words)
-            .child(div().line_clamp(LINES_OF_TEXT).child(row.text.clone()))
+            .children(summary)
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(cx.listener(move |list, _, window, cx| list.go_to(index, window, cx)))
             .when(self.listed == Listed::Revisions, |shown| {
@@ -321,7 +370,22 @@ impl Overview {
                     }
                 }))
             });
-        Some(shown.into_any_element())
+        let thread = thread.map(|thread| {
+            let below_words = div().px(px(PADDING_OF_ROW)).pb(px(PADDING_OF_ROW));
+            below_words.child(thread)
+        });
+        let framed = div()
+            .relative()
+            .w_full()
+            .rounded(RADIUS)
+            .border_1()
+            .border_color(theme.border)
+            .text_size(SMALL_FONT_SIZE)
+            .when(is_current, |framed| framed.bg(theme.accent_soft))
+            .children(self.bringing_into_sight(index, cx))
+            .child(shown)
+            .children(thread);
+        Some(framed.into_any_element())
     }
 
     fn actions(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -343,7 +407,7 @@ impl Overview {
 }
 
 impl Render for Overview {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (name, nothing) = match self.listed {
             Listed::Comments => ("Comments", "No comments"),
             Listed::Revisions => ("Revisions", "No revisions"),
@@ -356,7 +420,7 @@ impl Render for Overview {
                 let count = self.rows.iter().filter(|row| row.group == group).count();
                 rows.push(section(format!("{group} · {count}"), cx));
             }
-            rows.extend(self.row(index, row, cx));
+            rows.extend(self.row(index, row, window, cx));
         }
         let list = div()
             .id("overview")
@@ -368,13 +432,17 @@ impl Render for Overview {
             .gap(px(6.0))
             .children(rows);
         let muted = Theme::of(cx).muted;
+        let new_comment = self.new_comment(window, cx);
+        let is_writing = new_comment.is_some();
         div()
             .flex()
             .flex_col()
             .gap(px(8.0))
             .text_size(FONT_SIZE)
             .child(self.actions(cx))
+            .children(new_comment)
             .map(|tab| match self.rows.is_empty() {
+                true if is_writing => tab,
                 true => tab.child(div().text_color(muted).child(nothing)),
                 false => tab.child(list),
             })

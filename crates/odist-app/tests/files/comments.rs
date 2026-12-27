@@ -351,3 +351,91 @@ fn the_list_of_comments_is_walked_with_the_arrows_and_stays_open(cx: &mut TestAp
     assert_eq!(shelf.tab(), "Comments");
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn in_the_comments_tab_a_comment_is_written_answered_and_resolved(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    remark(&mut shelf, "Why?");
+    shelf.command("editor.comment.list");
+    assert!(shelf.has(FIRST_ROW) && !shelf.has(FIRST));
+    let is_in_panel = |shelf: &mut Shelf, name: &'static str| {
+        let (panel, part) = (shelf.area("settings").unwrap(), shelf.area(name).unwrap());
+        part.left() >= panel.left() && part.right() <= panel.right()
+    };
+    assert!(is_in_panel(&mut shelf, "comment-Answer"));
+    shelf.point_and_click("comment-Answer");
+    assert!(is_in_panel(&mut shelf, FIELD));
+    shelf.cx.simulate_input("Because");
+    shelf.strike("shift-enter up down home end");
+    shelf.cx.simulate_input("of this");
+    shelf.strike("enter");
+    let answered = comments(&mut shelf).remove(0);
+    assert_eq!(answered.replies[0].text, "Because\nof this");
+    assert!(shelf.is_text_focused());
+
+    shelf.point_and_click("comment-Resolve");
+    assert!(comments(&mut shelf)[0].is_resolved && shelf.has(FIRST_ROW));
+    shelf.point_and_click("comment-Open again");
+    assert!(!comments(&mut shelf)[0].is_resolved);
+
+    shelf.strike("home ctrl-shift-right");
+    shelf.command("editor.comment.add");
+    assert!(is_in_panel(&mut shelf, NEW));
+    shelf.cx.simulate_input("half");
+    shelf.strike("escape");
+    assert!(!shelf.has(NEW) && shelf.has(FIRST_ROW));
+    remark(&mut shelf, "first word");
+    assert_eq!(texts(&mut shelf), ["first word", "Why?"]);
+    assert!(!shelf.has(FIRST) && !shelf.has(SECOND));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_cards_return_when_the_comments_tab_is_left(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    remark(&mut shelf, "Why?");
+    shelf.command("editor.comment.list");
+    assert!(!shelf.has(FIRST));
+    shelf.point_and_click("tool-settingsText");
+    assert!(shelf.has(FIRST));
+    shelf.point_and_click("tool-settingsComments");
+    shelf.point_and_click("comment-Answer");
+    shelf.cx.simulate_input("half");
+    assert!(!shelf.has(FIRST));
+    shelf.command("view.pageSetup.toggle");
+    assert!(shelf.has(FIRST) && shelf.has(FIELD), "the answer is lost");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_new_comment_and_the_one_at_the_cursor_come_into_sight_in_the_tab(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    shelf.cx.simulate_resize(size(px(WIDE), px(420.0)));
+    for number in 1..=8 {
+        remark(&mut shelf, &format!("remark {number}"));
+    }
+    shelf.strike("home ctrl-shift-right");
+    remark(&mut shelf, "first word");
+    shelf.command("editor.comment.list");
+    let is_seen = |shelf: &mut Shelf, name: &'static str| {
+        shelf.cx.run_until_parked();
+        let (form, part) = (
+            shelf.area("settings-form").unwrap(),
+            shelf.area(name).unwrap(),
+        );
+        part.top() >= form.top() && part.bottom() <= form.bottom() + px(1.0)
+    };
+    assert!(is_seen(&mut shelf, "comment-Resolve"));
+    shelf.command("editor.comment.previous");
+    assert!(is_seen(&mut shelf, "comment-Resolve"));
+    shelf.command("editor.comment.answer");
+    assert!(is_seen(&mut shelf, FIELD));
+    shelf.strike("escape");
+    shelf.command("editor.comment.add");
+    assert!(is_seen(&mut shelf, NEW));
+    shelf.strike("escape");
+    finish(&mut shelf);
+}

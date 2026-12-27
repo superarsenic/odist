@@ -70,7 +70,7 @@ impl Writer {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Wanted {
+pub enum Wanted {
     New,
     Answer(Id),
     Change { thread: Id, remark: Id },
@@ -184,6 +184,7 @@ pub(super) struct Remarks {
     pub(super) written: Option<Written>,
     pub(super) chosen: Option<Id>,
     pub(super) closed: Option<Id>,
+    pub(super) are_in_panel: bool,
     pub(super) buttons: std::collections::HashMap<(Id, &'static str), gpui::FocusHandle>,
 }
 
@@ -207,6 +208,17 @@ impl EditorView {
         active.map(|comment| comment.remark.id)
     }
 
+    pub fn remark_being_written(&self) -> Option<Wanted> {
+        self.remarks.written.as_ref().map(|written| written.wanted)
+    }
+
+    pub fn show_comments_in_panel(&mut self, are_in_panel: bool, cx: &mut Context<Self>) {
+        if self.remarks.are_in_panel != are_in_panel {
+            self.remarks.are_in_panel = are_in_panel;
+            cx.notify();
+        }
+    }
+
     pub fn comment_in_use(&self) -> Option<Id> {
         self.active_comment(&self.page.comments())
     }
@@ -220,7 +232,11 @@ impl EditorView {
     }
 
     fn comment_to_act_on(&self, cx: &App) -> Option<Comment> {
-        let shown = self.shown_comments(cx);
+        let shown = if self.remarks.are_in_panel {
+            self.page.comments().to_vec()
+        } else {
+            self.shown_comments(cx)
+        };
         let active = self.active_comment(&shown);
         let active = shown
             .into_iter()

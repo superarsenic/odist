@@ -41,7 +41,7 @@ pub use aids::Aids;
 pub use boxes::BoxCommand;
 pub use commands::{EditorCommand, Step};
 pub use comment_cards::{bind_keys, time_of};
-pub use comments::Writer;
+pub use comments::{Wanted, Writer};
 pub use formatting::{Formatting, FormattingPlace, Shared};
 pub use image_files::PictureSource;
 pub use images::{ImageCommand, ImageForm, PictureValues};

@@ -115,7 +115,8 @@ impl EditorView {
     }
 
     fn has_cards(&self, cx: &App) -> bool {
-        self.remarks.written.is_some() || !self.shown_comments(cx).is_empty()
+        let has_some = self.remarks.written.is_some() || !self.shown_comments(cx).is_empty();
+        has_some && !self.remarks.are_in_panel
     }
 
     fn room_for_cards(&self, cx: &App) -> f32 {
@@ -142,6 +143,9 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        if self.remarks.are_in_panel {
+            return None;
+        }
         let shown = self.shown_comments(cx);
         let active = self.active_comment(&shown);
         if self.remarks.closed.is_some() && self.remarks.closed != active {
@@ -315,7 +319,7 @@ impl EditorView {
     }
 
     pub(super) fn close_floating_comment(&mut self, cx: &mut Context<Self>) -> bool {
-        if self.room_for_comments.is_some() {
+        if self.room_for_comments.is_some() || self.remarks.are_in_panel {
             return false;
         }
         let shown = self.shown_comments(cx);
@@ -375,14 +379,6 @@ impl EditorView {
     ) -> AnyElement {
         let id = comment.remark.id;
         let start = comment.start;
-        let changed = match self.remarks.written.as_ref().map(|written| written.wanted) {
-            Some(Wanted::Change { remark, .. }) => Some(remark),
-            _ => None,
-        };
-        let is_answered = matches!(
-            self.remarks.written.as_ref().map(|written| written.wanted),
-            Some(Wanted::Answer(thread)) if thread == id
-        );
         let number = index + 1;
         let label = format!("Comment: {}", comment.remark.text);
         let mut card = Self::frame_of_card(
@@ -391,13 +387,82 @@ impl EditorView {
             format!("comment-{number}"),
             is_active,
             cx,
+        )
+        .children(self.thread(comment, is_active, window, cx));
+        if !is_active {
+            card = card
+                .cursor_pointer()
+                .on_click(cx.listener(move |view, _, window, cx| {
+                    view.choose_comment(id, start, window, cx);
+                }));
+        }
+        card.when(comment.is_resolved && !is_active, |card| card.opacity(0.6))
+            .into_any_element()
+    }
+
+    pub fn thread_in_panel(
+        &mut self,
+        id: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let comments = self.page.comments();
+        let comment = comments.iter().find(|comment| comment.remark.id == id)?;
+        let thread = self.thread(comment, true, window, cx);
+        Some(Self::part_of_panel(cx).children(thread).into_any_element())
+    }
+
+    pub fn new_comment_in_panel(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if self.remark_being_written() != Some(Wanted::New) {
+            return None;
+        }
+        let field = self.field_of_remark("Comment", window, cx);
+        let part = Self::part_of_panel(cx)
+            .id("new-comment")
+            .debug_selector(|| "new-comment".into())
+            .role(Role::Comment)
+            .aria_label("New comment");
+        Some(part.children(field).into_any_element())
+    }
+
+    fn part_of_panel(cx: &mut Context<Self>) -> gpui::Div {
+        div()
+            .key_context(CONTEXT)
+            .on_action(cx.listener(|view, _: &LeaveComment, window, cx| {
+                view.leave_remark(window, cx);
+            }))
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .text_size(SMALL_FONT_SIZE)
+    }
+
+    fn thread(
+        &mut self,
+        comment: &Comment,
+        is_active: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let id = comment.remark.id;
+        let changed = match self.remarks.written.as_ref().map(|written| written.wanted) {
+            Some(Wanted::Change { remark, .. }) => Some(remark),
+            _ => None,
+        };
+        let is_answered = matches!(
+            self.remarks.written.as_ref().map(|written| written.wanted),
+            Some(Wanted::Answer(thread)) if thread == id
         );
+        let mut parts = Vec::new();
         for remark in std::iter::once(&comment.remark).chain(&comment.replies) {
-            card =
-                card.child(self.remark(remark, is_active, changed == Some(remark.id), window, cx));
+            parts.push(self.remark(remark, is_active, changed == Some(remark.id), window, cx));
         }
         if is_answered {
-            card = card.children(self.field_of_remark("Answer", window, cx));
+            parts.extend(self.field_of_remark("Answer", window, cx));
         } else if is_active {
             let resolve = if comment.is_resolved {
                 "Open again"
@@ -413,17 +478,10 @@ impl EditorView {
             let resolve = resolve.on_click(cx.listener(move |view, _, window, cx| {
                 view.resolve_comment(id, is_resolved, window, cx);
             }));
-            card = card.child(div().flex().gap(px(6.0)).child(answer).child(resolve));
+            let buttons = div().flex().gap(px(6.0)).child(answer).child(resolve);
+            parts.push(buttons.into_any_element());
         }
-        if !is_active {
-            card = card
-                .cursor_pointer()
-                .on_click(cx.listener(move |view, _, window, cx| {
-                    view.choose_comment(id, start, window, cx);
-                }));
-        }
-        card.when(comment.is_resolved && !is_active, |card| card.opacity(0.6))
-            .into_any_element()
+        parts
     }
 
     fn new_card(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
