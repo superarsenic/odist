@@ -1,7 +1,6 @@
 use crate::ComputerSettings;
 use odist_core::Id;
 use serde_json::{Value, json};
-use std::path::Path;
 
 pub const SMALLEST_ZOOM: f64 = 0.25;
 pub const LARGEST_ZOOM: f64 = 4.0;
@@ -90,7 +89,6 @@ pub enum Switch {
     MenuBar,
     Toolbar,
     StatusBar,
-    SystemTitleBar,
     WhitePages,
     LineNumbers,
     RelativeLineNumbers,
@@ -132,11 +130,10 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 23] = [
         Self::MenuBar,
         Self::Toolbar,
         Self::StatusBar,
-        Self::SystemTitleBar,
         Self::WhitePages,
         Self::LineNumbers,
         Self::RelativeLineNumbers,
@@ -180,11 +177,6 @@ impl Switch {
                 "interface/statusBarVisible",
                 true,
                 Some("view.statusBar.toggle"),
-            ),
-            Self::SystemTitleBar => described(
-                "interface/systemTitleBar",
-                false,
-                Some("view.systemTitleBar.toggle"),
             ),
             Self::WhitePages => {
                 described("editor/whitePages", false, Some("view.whitePages.toggle"))
@@ -346,11 +338,6 @@ impl ComputerSettings {
             Switch::Vim => self.turn(Switch::VimExtension, true),
             _ => {}
         }
-    }
-
-    pub fn was_on(data_folder: &Path, work_folder: &Path, switch: Switch) -> bool {
-        let settings = Self::read_once(data_folder, work_folder);
-        switch.is_on_with(settings.get(switch.description().key))
     }
 
     pub fn turn(&self, switch: Switch, on: bool) {

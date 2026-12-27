@@ -168,7 +168,6 @@ pub const MENUS: &[Menu] = &[
             switch("view.menuBar.toggle"),
             switch("view.toolbar.toggle"),
             switch("view.statusBar.toggle"),
-            switch("view.systemTitleBar.toggle"),
             Separator,
             entry("view.split.right"),
             entry("view.split.down"),
@@ -201,6 +200,8 @@ pub const MENUS: &[Menu] = &[
                     switch("view.palette.solarized").named("Solarized"),
                     switch("view.palette.gruvbox").named("Gruvbox"),
                     switch("view.palette.rosepine").named("Rosé Pine"),
+                    switch("view.palette.contrast").named("High contrast"),
+                    switch("view.palette.warmcontrast").named("Warm contrast"),
                 ],
             ),
             submenu(

@@ -1,5 +1,5 @@
 use super::button::{button, tick_mark};
-use super::choice_row::{Face, Offered, choice_row};
+use super::choice_row::{Face, Offered, choice_row, picture_of};
 use super::color_chooser::{ColorChooser, ColorEvent};
 use super::color_mixer::{number_of, text_of};
 use super::commands::WindowCommand;
@@ -8,6 +8,7 @@ use super::fields::{DISABLED_OPACITY, section};
 use super::installed_extensions::InstalledList;
 use super::menu_bar::below;
 use super::quiet::SWITCH_QUIET;
+use super::toolbar::icon;
 use crate::editor::Writer;
 use crate::files::Project;
 use crate::keys::Keys;
@@ -40,6 +41,8 @@ const LIST_WIDTH: f32 = 230.0;
 const ROW: f32 = 34.0;
 const LABEL_WIDTH: f32 = 142.0;
 const BELOW_THE_ACCENTS: f32 = 36.0;
+const BELOW_THE_SCHEME: f32 = 70.0;
+const SCHEMES_WIDTH: f32 = 450.0;
 const NAME_WIDTH: f32 = 320.0;
 
 const LIGHT_OR_DARK: [(LightOrDark, &str); 3] = [
@@ -120,12 +123,7 @@ impl Topic {
                 ("COLOURS", &[Switch::WhitePages]),
                 (
                     "WINDOW",
-                    &[
-                        Switch::MenuBar,
-                        Switch::Toolbar,
-                        Switch::StatusBar,
-                        Switch::SystemTitleBar,
-                    ],
+                    &[Switch::MenuBar, Switch::Toolbar, Switch::StatusBar],
                 ),
             ],
             Self::Editing => &[
@@ -162,7 +160,6 @@ const fn label(switch: Switch) -> &'static str {
         Switch::MenuBar => "Menu bar",
         Switch::Toolbar => "Toolbar",
         Switch::StatusBar => "Status bar",
-        Switch::SystemTitleBar => "System title bar",
         Switch::WhitePages => "Dark pages",
         Switch::LineNumbers => "Line numbers",
         Switch::RelativeLineNumbers => "Relative line numbers",
@@ -223,6 +220,8 @@ pub struct PreferencesDialog {
     topic: Topic,
     author: Entity<InputState>,
     picker: Option<Picker>,
+    scheme: FocusHandle,
+    shows_schemes: bool,
     installed: Entity<InstalledList>,
     container: FocusHandle,
     list: FocusHandle,
@@ -262,6 +261,8 @@ impl PreferencesDialog {
             topic,
             author,
             picker: None,
+            scheme: cx.focus_handle(),
+            shows_schemes: false,
             installed,
             container: cx.focus_handle(),
             list: cx.focus_handle().tab_stop(true),
@@ -433,6 +434,87 @@ impl PreferencesDialog {
         Self::labelled(name, choice_row(name, offered, focus, window, cx)).into_any_element()
     }
 
+    fn switch_schemes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.shows_schemes = !self.shows_schemes;
+        let focus = if self.shows_schemes {
+            &self.choices[Field::Scheme as usize]
+        } else {
+            &self.scheme
+        };
+        window.focus(focus, cx);
+        cx.notify();
+    }
+
+    fn schemes(
+        &self,
+        offered: Vec<Offered<PreferencesEvent>>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let theme = Theme::of(cx);
+        let name = Field::Scheme.name();
+        let chosen = offered.iter().find(|offered| offered.is_chosen);
+        let picture = chosen.and_then(|chosen| match &chosen.face {
+            Face::Scheme(scheme) => Some(picture_of(scheme, theme.small_radius)),
+            _ => None,
+        });
+        let label = chosen.map_or("", |chosen| chosen.name);
+        let popup = self.shows_schemes.then(|| {
+            let focus = &self.choices[Field::Scheme as usize];
+            let cards = div()
+                .debug_selector(|| "schemes".into())
+                .occlude()
+                .w(px(SCHEMES_WIDTH))
+                .p(px(10.0))
+                .rounded(theme.popup_radius)
+                .border_1()
+                .border_color(theme.border)
+                .bg(theme.popup)
+                .shadow_lg()
+                .on_key_down(cx.listener(|dialog, event: &KeyDownEvent, window, cx| {
+                    if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                        cx.stop_propagation();
+                        dialog.switch_schemes(window, cx);
+                    }
+                }))
+                .on_mouse_down_out(cx.listener(|dialog, _, window, cx| {
+                    cx.stop_propagation();
+                    dialog.switch_schemes(window, cx);
+                }))
+                .child(choice_row(name, offered, focus, window, cx));
+            below(BELOW_THE_SCHEME, cards)
+        });
+        let button = div()
+            .id("scheme")
+            .debug_selector(|| "scheme".into())
+            .role(Role::Button)
+            .aria_label(format!("{name}: {label}"))
+            .aria_expanded(self.shows_schemes)
+            .track_focus(&self.scheme.clone().tab_stop(true))
+            .p(px(4.0))
+            .pr(px(10.0))
+            .flex()
+            .items_center()
+            .gap(px(10.0))
+            .rounded(theme.radius)
+            .border_1()
+            .border_color(theme.border)
+            .bg(theme.control)
+            .hover(|style| style.bg(theme.hover))
+            .focus(|style| style.border_color(theme.accent))
+            .children(picture)
+            .child(label)
+            .child(icon("chevronDown", 12.0, theme.muted))
+            .on_click(cx.listener(|dialog, _, window, cx| {
+                if !dialog.shows_schemes {
+                    dialog.switch_schemes(window, cx);
+                }
+            }))
+            .a11y_disabled(false);
+        let shown = div().relative().child(button).children(popup);
+        Self::labelled(name, shown).into_any_element()
+    }
+
     pub fn mix_accent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.show(Topic::Appearance, cx);
         let settings = self.project.read(cx).settings();
@@ -523,7 +605,7 @@ impl PreferencesDialog {
         div()
             .flex()
             .flex_col()
-            .child(self.choose(Field::Scheme, schemes, window, cx))
+            .child(self.schemes(schemes, window, cx))
             .child(self.choose(Field::LightOrDark, lights.into(), window, cx))
             .child(
                 div()
@@ -547,11 +629,13 @@ impl PreferencesDialog {
             is_possible: true,
             asks: PreferencesEvent::Run(WindowCommand::ChooseStyle(choice)),
         });
+        let has_high_contrast = Palette::chosen(settings).is_high_contrast;
         let backgrounds = BACKGROUNDS.map(|(choice, name)| Offered {
             name,
             face: Face::Word(theme.radius),
             is_chosen: choice == theme.window,
-            is_possible: backdrops(cx).offers(choice, cx),
+            is_possible: choice == WindowBackground::Solid
+                || !has_high_contrast && backdrops(cx).offers(choice, cx),
             asks: PreferencesEvent::Run(WindowCommand::ChooseBackground(choice)),
         });
         div()
@@ -713,6 +797,9 @@ impl Focusable for PreferencesDialog {
 
 impl Render for PreferencesDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.shows_schemes && !self.choices[Field::Scheme as usize].is_focused(window) {
+            self.shows_schemes = false;
+        }
         let room = window.viewport_size();
         let width = (f32::from(room.width) - AROUND).min(WIDTH);
         let height = (f32::from(room.height) - AROUND).min(HEIGHT);
@@ -722,7 +809,13 @@ impl Render for PreferencesDialog {
             .debug_selector(|| "preferences-dialog".into())
             .h(px(height))
             .flex()
-            .on_action(cx.listener(|_, _: &Dismiss, _, cx| cx.emit(PreferencesEvent::Closed)))
+            .on_action(cx.listener(|dialog, _: &Dismiss, window, cx| {
+                if dialog.shows_schemes {
+                    dialog.switch_schemes(window, cx);
+                } else {
+                    cx.emit(PreferencesEvent::Closed);
+                }
+            }))
             .child(self.left_side(window, cx))
             .child(self.right_side(window, cx))
             .focus_trap("preferences-dialog", &self.container)

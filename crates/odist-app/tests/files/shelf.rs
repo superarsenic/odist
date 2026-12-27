@@ -8,8 +8,8 @@ use odist_app::files::{
     save_with_a_writer,
 };
 use odist_app::platform::{
-    Backdrops, BarChange, Chosen, ChosenFiles, FileDialogs, Folders, TitleBarKind, TitleBars,
-    Trash, use_backdrops, use_dialogs, use_title_bars, use_trash,
+    Backdrops, Chosen, ChosenFiles, FileDialogs, Folders, Trash, use_backdrops, use_dialogs,
+    use_trash,
 };
 use odist_app::start::prepare;
 use odist_app::window::MainWindow;
@@ -196,34 +196,6 @@ impl Trash for TestTrash {
 }
 
 #[derive(Clone)]
-pub struct TestTitleBars {
-    pub shown: Rc<Cell<TitleBarKind>>,
-    pub change: Rc<Cell<BarChange>>,
-}
-
-impl Default for TestTitleBars {
-    fn default() -> Self {
-        Self {
-            shown: Rc::new(Cell::new(TitleBarKind::Own)),
-            change: Rc::new(Cell::new(BarChange::Now)),
-        }
-    }
-}
-
-impl TitleBars for TestTitleBars {
-    fn shown(&self, _: TitleBarKind, _: &Window) -> TitleBarKind {
-        self.shown.get()
-    }
-
-    fn change(&self, wanted: TitleBarKind, _: &Window) -> BarChange {
-        if self.change.get() == BarChange::Now {
-            self.shown.set(wanted);
-        }
-        self.change.get()
-    }
-}
-
-#[derive(Clone)]
 pub struct TestBackdrops(pub Rc<Cell<bool>>);
 
 impl Backdrops for TestBackdrops {
@@ -291,7 +263,6 @@ pub struct Shelf {
     fault: Fault,
     answers: PlannedDialogs,
     pub trash: TestTrash,
-    pub title_bars: TestTitleBars,
     pub has_tint: Rc<Cell<bool>>,
     _events: Subscription,
     pub cx: VisualTestContext,
@@ -311,7 +282,7 @@ impl Shelf {
 
     pub fn in_main_window(folder: &TestFolder, cx: &mut TestAppContext) -> Self {
         Self::shown_in(folder, false, cx, |project, window, cx| {
-            let main = cx.new(|cx| MainWindow::new(project, TitleBarKind::Own, window, cx));
+            let main = cx.new(|cx| MainWindow::new(project, window, cx));
             Root::new(main, window, cx)
         })
     }
@@ -328,8 +299,6 @@ impl Shelf {
         cx.update(|cx| use_dialogs(answers.clone(), cx));
         let trash = TestTrash::default();
         cx.update(|cx| use_trash(trash.clone(), cx));
-        let title_bars = TestTitleBars::default();
-        cx.update(|cx| use_title_bars(title_bars.clone(), cx));
         let has_tint = Rc::new(Cell::new(true));
         let backdrops = TestBackdrops(has_tint.clone());
         cx.update(|cx| use_backdrops(backdrops, cx));
@@ -359,7 +328,6 @@ impl Shelf {
             fault,
             answers,
             trash,
-            title_bars,
             has_tint,
             _events: subscription,
             cx,

@@ -220,3 +220,15 @@ fn the_picker_is_walked_with_tab_and_used_by_keyboard(cx: &mut TestAppContext) {
     ));
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn a_contrast_scheme_keeps_the_window_solid(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    run(&mut shelf, "Background: Translucent");
+    run(&mut shelf, "Colour scheme: High contrast");
+    assert_eq!(theme(&mut shelf).window, WindowBackground::Solid);
+    run(&mut shelf, "Colour scheme: Odist");
+    assert_eq!(theme(&mut shelf).window, WindowBackground::Translucent);
+    finish(&mut shelf);
+}

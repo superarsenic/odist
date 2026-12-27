@@ -41,7 +41,7 @@ use crate::editor::{
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
-use crate::platform::{BarChange, TitleBarKind, backdrop_of, backdrops, title_bars};
+use crate::platform::{backdrop_of, backdrops, has_own_title_bar};
 use crate::theme::{
     ACCENT_OF_SCHEME, Accent, FONT_SIZE, OWN_ACCENT, Palette as ColorScheme, SMALL_FONT_SIZE, Theme,
 };
@@ -126,7 +126,6 @@ pub struct MainWindow {
     words: Entity<WordCount>,
     start: Entity<StartScreen>,
     is_start_wanted: bool,
-    opened_with: TitleBarKind,
     dialog: Option<Dialog>,
     pub(super) menu: Option<OpenMenu>,
     pub(super) tools: Toolbar,
@@ -177,12 +176,7 @@ fn is_switch(command: &Command) -> bool {
 }
 
 impl MainWindow {
-    pub fn new(
-        project: Entity<Project>,
-        opened_with: TitleBarKind,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(project: Entity<Project>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let start = cx.new(|cx| StartScreen::new(window, cx));
         let watching_keys = Self::watch_keys(&project, window, cx);
         let words = cx.new(|_| WordCount::default());
@@ -238,7 +232,6 @@ impl MainWindow {
             words,
             start,
             is_start_wanted: false,
-            opened_with,
             dialog: None,
             menu: None,
             tools: Toolbar::default(),
@@ -447,7 +440,6 @@ impl MainWindow {
             ProjectEvent::Named(path) => self.ask_for_name(path.clone(), window, cx),
             ProjectEvent::SettingsReady | ProjectEvent::SettingsChanged => {
                 self.wear_settings(cx);
-                self.wear_title_bar(window, cx);
                 self.wear_zoom(window, cx);
                 self.cover_view(window, cx);
                 self.look_for_updates_at_start(window, cx);
@@ -471,28 +463,6 @@ impl MainWindow {
 
     pub(super) fn drop_dialog(&mut self) {
         self.dialog = None;
-    }
-
-    fn title_bar_shown(&self, window: &Window, cx: &App) -> TitleBarKind {
-        title_bars(cx).shown(self.opened_with, window)
-    }
-
-    fn wear_title_bar(&self, window: &Window, cx: &mut Context<Self>) -> BarChange {
-        let wanted = TitleBarKind::wanted(self.is_shown(Switch::SystemTitleBar, cx));
-        if self.title_bar_shown(window, cx) == wanted {
-            return BarChange::Now;
-        }
-        cx.notify();
-        title_bars(cx).change(wanted, window)
-    }
-
-    fn tell_about_title_bar(&self, change: BarChange, cx: &mut Context<Self>) {
-        let text = match change {
-            BarChange::Now => return,
-            BarChange::AtTheNextStart => "The title bar changes when Odist starts the next time.",
-            BarChange::NotOffered => "This desktop does not let Odist change the title bar.",
-        };
-        self.messages.update(cx, |bar, cx| bar.show(text, cx));
     }
 
     pub(super) fn wear_settings(&self, cx: &mut Context<Self>) {
@@ -1146,10 +1116,6 @@ impl MainWindow {
                         self.show_recent(cx);
                     }
                     Switch::WelcomeScreen => self.show_recent(cx),
-                    Switch::SystemTitleBar => {
-                        let change = self.wear_title_bar(window, cx);
-                        self.tell_about_title_bar(change, cx);
-                    }
                     _ => {}
                 }
             }
@@ -1264,7 +1230,9 @@ impl MainWindow {
                 !self.is_quiet()
             }
             (WindowCommand::ChooseBackground(background), _) => {
-                backdrops(cx).offers(background, cx)
+                background == WindowBackground::Solid
+                    || !ColorScheme::chosen(project.settings()).is_high_contrast
+                        && backdrops(cx).offers(background, cx)
             }
             (WindowCommand::OpenMenus, _) => !self.is_quiet() && self.is_shown(Switch::MenuBar, cx),
             (WindowCommand::SwitchMoreTools, _) => {
@@ -1735,7 +1703,7 @@ impl Render for MainWindow {
         let menus = self
             .is_shown(Switch::MenuBar, cx)
             .then(|| self.menu_titles(cx));
-        let has_own_bar = self.title_bar_shown(window, cx) == TitleBarKind::Own;
+        let has_own_bar = has_own_title_bar(window, cx);
         let is_bar_shown = !self.is_quiet() && (has_own_bar || menus.is_some());
         let title = if has_own_bar {
             centred_title(self.title(cx), cx)

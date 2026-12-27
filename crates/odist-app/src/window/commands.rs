@@ -98,7 +98,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 158] = [
+const COMMANDS: [(&str, WindowCommand); 159] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -247,6 +247,14 @@ const COMMANDS: [(&str, WindowCommand); 158] = [
     ("view.outline.focus", WindowCommand::GoToOutline),
     ("view.theme.toggle", WindowCommand::SwitchTheme),
     ("view.theme.system", WindowCommand::ThemeOfSystem),
+    (
+        "view.palette.contrast",
+        WindowCommand::ChoosePalette("contrast"),
+    ),
+    (
+        "view.palette.warmcontrast",
+        WindowCommand::ChoosePalette("warmcontrast"),
+    ),
     ("view.accent.scheme", WindowCommand::ChooseAccent("scheme")),
     ("view.accent.blue", WindowCommand::ChooseAccent("blue")),
     ("view.accent.teal", WindowCommand::ChooseAccent("teal")),
@@ -430,10 +438,6 @@ const COMMANDS: [(&str, WindowCommand); 158] = [
     (
         "view.tableGuides.toggle",
         WindowCommand::Turn(Switch::TableGuides),
-    ),
-    (
-        "view.systemTitleBar.toggle",
-        WindowCommand::Turn(Switch::SystemTitleBar),
     ),
     (
         "view.statusBar.toggle",

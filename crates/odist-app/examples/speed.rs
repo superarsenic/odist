@@ -5,7 +5,7 @@ use gpui::{
 };
 use gpui_component::Root;
 use odist_app::files::{Computer, Project};
-use odist_app::platform::{Folders, TitleBarKind};
+use odist_app::platform::Folders;
 use odist_app::start::prepare;
 use odist_app::window::MainWindow;
 use odist_core::{Document, Id, NodeKind, Position};
@@ -70,7 +70,7 @@ impl Desk {
                 let fonts = Fonts::new(FontSources::Bundled);
                 let project = cx.new(|cx| Project::new(computer, fonts, window, cx));
                 made = Some(project.clone());
-                let main = cx.new(|cx| MainWindow::new(project, TitleBarKind::Own, window, cx));
+                let main = cx.new(|cx| MainWindow::new(project, window, cx));
                 Root::new(main, window, cx)
             });
         let mut cx = VisualTestContext::from_window(window.into(), cx);

@@ -8,6 +8,7 @@ use gpui_component::theme::{Theme as WidgetTheme, ThemeMode};
 
 use crate::platform::backdrops;
 pub use accents::{ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT};
+use contrast::easily_readable;
 use odist_workspace::{ComputerSettings, InterfaceStyle, LightOrDark, Switch, WindowBackground};
 pub use palettes::PALETTES;
 
@@ -46,6 +47,7 @@ pub struct Shades {
 pub struct Palette {
     pub id: &'static str,
     pub label: &'static str,
+    pub is_high_contrast: bool,
     pub light: Shades,
     pub dark: Shades,
 }
@@ -162,7 +164,10 @@ impl Theme {
             None => shades,
         };
         let shades = if is_dark { palette.dark } else { palette.light };
-        let shades = with_accent(shades, is_dark);
+        let mut shades = with_accent(shades, is_dark);
+        if palette.is_high_contrast {
+            shades.accent = easily_readable(shades.accent, is_dark, &shades);
+        }
         let color = |shade| Hsla::from(rgb(shade));
         let accent = color(shades.accent);
         let pageless = PageColors::new(shades, is_dark);
@@ -260,7 +265,8 @@ impl Theme {
         let has_white_pages = settings.is_some_and(|settings| settings.is_on(Switch::WhitePages));
         let style = settings.map(ComputerSettings::interface_style);
         let window = settings.map(ComputerSettings::window_background);
-        let window = window.filter(|window| backdrops(cx).offers(*window, cx));
+        let window =
+            window.filter(|window| !palette.is_high_contrast && backdrops(cx).offers(*window, cx));
         Self::accented(
             palette,
             Accent::chosen(settings).as_ref(),
@@ -429,6 +435,39 @@ mod tests {
     }
 
     #[test]
+    fn contrast_schemes_are_easy_to_read_and_have_clear_edges() {
+        const FOR_TEXT: f32 = 7.0;
+        const FOR_EDGES: f32 = 3.0;
+        for palette in PALETTES.iter().filter(|palette| palette.is_high_contrast) {
+            for accent in accents().map(Some).chain([None]) {
+                for is_dark in [true, false] {
+                    let theme = Theme::accented(palette, accent.as_ref(), is_dark, false);
+                    let place = (palette.id, accent.map(|accent| accent.id), is_dark);
+                    let page = theme.page_colors(true);
+                    for surface in [
+                        theme.background,
+                        theme.surface,
+                        theme.control,
+                        theme.popup,
+                        page.paper,
+                    ] {
+                        for ink in [theme.text, theme.muted, theme.accent, page.text] {
+                            assert!(contrast(ink, surface) >= FOR_TEXT, "{place:?}");
+                        }
+                        assert!(contrast(theme.border, surface) >= FOR_EDGES, "{place:?}");
+                    }
+                    for ink in [theme.text, theme.muted, theme.accent] {
+                        assert!(contrast(ink, theme.hover) >= FOR_TEXT, "{place:?}");
+                    }
+                    assert!(contrast(theme.accent_text, theme.accent) >= FOR_TEXT);
+                    assert!(contrast(theme.desk, page.paper) >= FOR_EDGES, "{place:?}");
+                }
+            }
+        }
+        assert!(PALETTES.iter().any(|palette| palette.is_high_contrast));
+    }
+
+    #[test]
     fn an_own_accent_is_shown_as_chosen_where_it_is_readable() {
         let light_blue = Accent::own(0x00bc_d6ff);
         assert_eq!(light_blue.on_dark, 0x00bc_d6ff);
@@ -444,7 +483,7 @@ mod tests {
             let shade = if is_dark { 0x003c_3c3c } else { 0x00d8_d8d8 };
             Hsla::from(rgb(shade))
         };
-        for palette in &PALETTES {
+        for palette in PALETTES.iter().filter(|palette| !palette.is_high_contrast) {
             for accent in accents().map(Some).chain([None]) {
                 for is_dark in [true, false] {
                     let solid = Theme::accented(palette, accent.as_ref(), is_dark, false);

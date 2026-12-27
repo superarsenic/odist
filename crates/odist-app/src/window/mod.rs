@@ -70,14 +70,13 @@ mod word_count;
 
 use crate::commands::bindings_in;
 use crate::files::{Computer, Project};
-use crate::platform::TitleBarKind;
 use crate::start::after_first_frame;
 use crate::updates::updates;
 pub(crate) use button::button;
 pub(crate) use color_chooser::{ColorChooser, ColorEvent};
 use gpui::{
-    App, AppContext, Bounds, Result, Task, TitlebarOptions, WindowBounds, WindowHandle,
-    WindowOptions, px, size,
+    App, AppContext, Bounds, Result, Task, TitlebarOptions, WindowBounds, WindowDecorations,
+    WindowHandle, WindowOptions, px, size,
 };
 use gpui_component::{Root, TitleBar};
 use main_window::NAME;
@@ -85,7 +84,6 @@ pub(crate) use menu_bar::below;
 use odist_commands::Place;
 use odist_text::Fonts;
 use odist_update::has_update_failed;
-use odist_workspace::{ComputerSettings, Switch};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -120,15 +118,15 @@ pub fn bind_keys(cx: &mut App) -> Result<()> {
     Ok(())
 }
 
-fn options(bar: TitleBarKind, cx: &App) -> WindowOptions {
+fn options(cx: &App) -> WindowOptions {
     let extent = size(px(WIDTH), px(HEIGHT));
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, extent, cx))),
         window_min_size: Some(size(px(SMALLEST_WIDTH), px(SMALLEST_HEIGHT))),
-        window_decorations: Some(bar.decorations()),
+        window_decorations: Some(WindowDecorations::Client),
         titlebar: Some(TitlebarOptions {
             title: Some(NAME.into()),
-            appears_transparent: bar == TitleBarKind::Own,
+            appears_transparent: true,
             ..TitleBar::title_bar_options()
         }),
         ..TitleBar::window_options()
@@ -141,14 +139,7 @@ pub fn open(
     wanted: Option<PathBuf>,
     cx: &mut App,
 ) -> Task<Result<WindowHandle<Root>>> {
-    let folders = &computer.folders;
-    let is_system_wanted = ComputerSettings::was_on(
-        &folders.data(),
-        &computer.work_folder(),
-        Switch::SystemTitleBar,
-    );
-    let bar = TitleBarKind::wanted(is_system_wanted);
-    let options = options(bar, cx);
+    let options = options(cx);
     cx.open_window(options, move |window, cx| {
         window.set_window_title(NAME);
         let families = fonts.clone();
@@ -166,7 +157,7 @@ pub fn open(
                 None => project.open_last_if_wanted(window, cx),
             }
         });
-        let main = cx.new(|cx| MainWindow::new(project, bar, window, cx));
+        let main = cx.new(|cx| MainWindow::new(project, window, cx));
         if has_update_failed() {
             main.update(cx, |main, cx| main.tell(UPDATE_FAILED, cx));
         }

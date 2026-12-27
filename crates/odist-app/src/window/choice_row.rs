@@ -33,7 +33,7 @@ fn line(width: f32, color: Hsla) -> impl IntoElement {
     div().w(px(width)).h(px(LINE)).bg(color)
 }
 
-fn picture_of(scheme: &Theme, radius: Pixels) -> impl IntoElement + use<> {
+pub fn picture_of(scheme: &Theme, radius: Pixels) -> impl IntoElement + use<> {
     let page = scheme.page_colors(true);
     div()
         .w(px(CARD_WIDTH))

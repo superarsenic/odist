@@ -87,7 +87,6 @@ pub const COMMANDS: &[Command] = commands! {
         "view.menuBar.toggle", "Menu bar", ShowsBars, ["Mod+Shift+M"], "vm";
         "view.toolbar.toggle", "Toolbar", ShowsBars, [], "vk";
         "view.statusBar.toggle", "Status bar", ShowsBars, ["Mod+Shift+B"], "vb";
-        "view.systemTitleBar.toggle", "System title bar", Always, [], "vT";
         "view.distractionFree.toggle", "Distraction-free mode", Always, ["F11"], "vz";
         "view.theme.toggle", "Dark mode", Always, ["Mod+Shift+D"], "vd";
         "view.theme.system", "System theme", Always, [], "vD";
@@ -96,6 +95,8 @@ pub const COMMANDS: &[Command] = commands! {
         "view.palette.solarized", "Colour scheme: Solarized", Always, [], "vCo";
         "view.palette.gruvbox", "Colour scheme: Gruvbox", Always, [], "vCg";
         "view.palette.rosepine", "Colour scheme: Rosé Pine", Always, [], "vCr";
+        "view.palette.contrast", "Colour scheme: High contrast", Always, [], "vCh";
+        "view.palette.warmcontrast", "Colour scheme: Warm contrast", Always, [], "vCw";
         "view.accent.scheme", "Accent: Like the scheme", Always, [], "vAs";
         "view.accent.blue", "Accent: Blue", Always, [], "vAb";
         "view.accent.teal", "Accent: Teal", Always, [], "vAt";

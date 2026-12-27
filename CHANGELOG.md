@@ -10,10 +10,12 @@ What is new for people who use Odist, newest version first.
 - Every list of colours has a colour picker, a field for the colour code and "Your colours". Save a colour there to have it for texts, highlights, tables, borders, boxes, styles and the accent, in every project. Press Delete on a saved colour, or "Remove", to take it out.
 - The window background is Solid, Tinted by the wallpaper (Windows 11 22H2 or newer) or Translucent (Windows, Mac and Linux with Wayland). Bars and panels change, pages and menus stay solid.
 - The toolbar can be hidden, under View or in Preferences.
+- Two colour schemes with high contrast, High contrast and Warm contrast, each light and dark. All words and lines in them are easy to see, and the window stays solid.
 - All of these are also commands of their own in the command palette.
 
 **Changed**
-- Preferences show a small picture of each colour scheme.
+- Preferences show the colour scheme with a small picture. A click opens the pictures of all schemes.
+- Odist always draws its own title bar where the desktop allows it. The preference "System title bar" is gone.
 - Bars, pages and the space around them are easier to tell apart in the dark themes.
 - The pictures in the sample project are colour gradients that Odist draws itself, instead of a lighthouse. The table there and the preview in the styles window have other words, too.
 

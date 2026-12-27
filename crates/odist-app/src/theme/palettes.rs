@@ -1,9 +1,10 @@
 use super::{Palette, Shades};
 
-pub const PALETTES: [Palette; 5] = [
+pub const PALETTES: [Palette; 7] = [
     Palette {
         id: "odist",
         label: "Odist",
+        is_high_contrast: false,
         light: Shades {
             background: 0xfbfbfa,
             surface: 0xf3f3f1,
@@ -40,6 +41,7 @@ pub const PALETTES: [Palette; 5] = [
     Palette {
         id: "nord",
         label: "Nord",
+        is_high_contrast: false,
         light: Shades {
             background: 0xf4f6f9,
             surface: 0xeceff4,
@@ -76,6 +78,7 @@ pub const PALETTES: [Palette; 5] = [
     Palette {
         id: "solarized",
         label: "Solarized",
+        is_high_contrast: false,
         light: Shades {
             background: 0xfdf6e3,
             surface: 0xf5eed9,
@@ -112,6 +115,7 @@ pub const PALETTES: [Palette; 5] = [
     Palette {
         id: "gruvbox",
         label: "Gruvbox",
+        is_high_contrast: false,
         light: Shades {
             background: 0xfbf1c7,
             surface: 0xf2e5bc,
@@ -148,6 +152,7 @@ pub const PALETTES: [Palette; 5] = [
     Palette {
         id: "rosepine",
         label: "Rosé Pine",
+        is_high_contrast: false,
         light: Shades {
             background: 0xfaf4ed,
             surface: 0xf4ede8,
@@ -179,6 +184,80 @@ pub const PALETTES: [Palette; 5] = [
             desk: 0x0e0c15,
             paper: 0x1a1827,
             accent_text: 0x191724,
+        },
+    },
+    Palette {
+        id: "contrast",
+        label: "High contrast",
+        is_high_contrast: true,
+        light: Shades {
+            background: 0xffffff,
+            surface: 0xffffff,
+            control: 0xffffff,
+            popup: 0xffffff,
+            border: 0x5c5c5c,
+            text: 0x000000,
+            editor_text: 0x000000,
+            muted: 0x333333,
+            hover: 0xe6e6e6,
+            pressed: 0xcccccc,
+            accent: 0x0000b3,
+            desk: 0x949494,
+            paper: 0xffffff,
+            accent_text: 0xffffff,
+        },
+        dark: Shades {
+            background: 0x000000,
+            surface: 0x000000,
+            control: 0x000000,
+            popup: 0x0a0a0a,
+            border: 0xa0a0a0,
+            text: 0xffffff,
+            editor_text: 0xffffff,
+            muted: 0xd6d6d6,
+            hover: 0x2b2b2b,
+            pressed: 0x404040,
+            accent: 0xffe14d,
+            desk: 0x5e5e5e,
+            paper: 0x000000,
+            accent_text: 0x000000,
+        },
+    },
+    Palette {
+        id: "warmcontrast",
+        label: "Warm contrast",
+        is_high_contrast: true,
+        light: Shades {
+            background: 0xfff8e6,
+            surface: 0xfff8e6,
+            control: 0xfffdf5,
+            popup: 0xfffdf5,
+            border: 0x5e5238,
+            text: 0x1a1000,
+            editor_text: 0x1a1000,
+            muted: 0x3d3018,
+            hover: 0xf0e4c4,
+            pressed: 0xe0d2ac,
+            accent: 0x7a1f00,
+            desk: 0x8f8468,
+            paper: 0xfffaeb,
+            accent_text: 0xffffff,
+        },
+        dark: Shades {
+            background: 0x0f0b05,
+            surface: 0x0f0b05,
+            control: 0x1a140b,
+            popup: 0x1a140b,
+            border: 0xb09c74,
+            text: 0xffe9b8,
+            editor_text: 0xffe9b8,
+            muted: 0xe8cf98,
+            hover: 0x33291a,
+            pressed: 0x473a25,
+            accent: 0xffb454,
+            desk: 0x6b6048,
+            paper: 0x0f0b05,
+            accent_text: 0x0f0b05,
         },
     },
 ];
