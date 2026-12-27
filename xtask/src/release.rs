@@ -6,6 +6,8 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::Path;
 
+const CHANGELOG: &str = include_str!("../../CHANGELOG.md");
+const NOTES_NAME: &str = "notes.md";
 const FILES: [(&str, &str); 3] = [
     ("windows-x86_64", "odist-windows-x86_64.exe"),
     ("linux-x86_64", "odist-linux-x86_64"),
@@ -16,6 +18,7 @@ pub fn describe_release(key: &Path, folder: &Path) -> Result<(), Problem> {
     let key = read_key(key)?;
     let version = env!("CARGO_PKG_VERSION").parse();
     let version: Version = version.map_err(|_| Problem::Output("the version"))?;
+    let notes = notes_of(CHANGELOG, &version.to_string()).ok_or(Problem::NoNotes)?;
     let mut release = Release {
         version,
         files: [].into(),
@@ -42,12 +45,22 @@ pub fn describe_release(key: &Path, folder: &Path) -> Result<(), Problem> {
     for (name, content) in [
         (DESCRIPTION_NAME, &description[..]),
         (SIGNATURE_NAME, &signature),
+        (NOTES_NAME, notes.as_bytes()),
     ] {
         let path = folder.join(name);
         fs::write(&path, content).map_err(at(&path))?;
     }
     println!("Odist {} is signed", release.version);
     Ok(())
+}
+
+fn notes_of(changelog: &str, version: &str) -> Option<String> {
+    let mut lines = changelog.lines();
+    let heading = format!("## {version}");
+    lines.find(|line| *line == heading)?;
+    let notes: Vec<&str> = lines.take_while(|line| !line.starts_with("## ")).collect();
+    let notes = notes.join("\n").trim().to_owned();
+    (!notes.is_empty()).then(|| notes + "\n")
 }
 
 pub fn show_public_key(key: &Path) -> Result<(), Problem> {
@@ -66,6 +79,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_changelog_describes_the_version_of_today() {
+        assert!(notes_of(CHANGELOG, env!("CARGO_PKG_VERSION")).is_some());
+    }
+
+    #[test]
+    fn the_notes_of_a_version_are_only_its_own() {
+        let changelog = "# Changelog\n\n## 0.2.0\n\nNew\n- One\n\n## 0.1.1\n\n## 0.1.0\n\nOld\n";
+        let notes = |version| notes_of(changelog, version);
+        assert_eq!(notes("0.2.0").unwrap(), "New\n- One\n");
+        assert_eq!(notes("0.1.0").unwrap(), "Old\n");
+        assert_eq!(notes("0.1.1"), None);
+        assert_eq!(notes("0.2"), None);
+    }
+
+    #[test]
     fn a_folder_of_programs_becomes_a_signed_release() {
         let name = format!("odist-release-{}", std::process::id());
         let folder = std::env::temp_dir().join(name);
@@ -82,6 +110,7 @@ mod tests {
             Release::read(&read(DESCRIPTION_NAME), &read(SIGNATURE_NAME), &trusted).unwrap();
         assert_eq!(release.version.to_string(), env!("CARGO_PKG_VERSION"));
         assert_eq!(release.files.len(), 1);
+        assert!(!read(NOTES_NAME).is_empty());
         assert_eq!(release.file_for("linux-x86_64").unwrap().size, 7);
         fs::write(&key, b"short").unwrap();
         assert!(describe_release(&key, &folder).is_err());

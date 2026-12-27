@@ -27,6 +27,8 @@ pub enum Problem {
     ForeignLibraries(Vec<String>),
     #[error("the folder holds none of the programs of a release")]
     EmptyRelease,
+    #[error("CHANGELOG.md says nothing about this version")]
+    NoNotes,
 }
 
 pub fn at(path: &Path) -> impl FnOnce(io::Error) -> Problem {
