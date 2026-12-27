@@ -11,7 +11,7 @@ A fast, keyboard-driven structured document editor built for writers, students, 
 
 ## Download
 
-Test versions are on the [releases page](https://github.com/superarsenic/odist-alpha-releases/releases).
+Test versions are on the [releases page](https://github.com/superarsenic/odist-releases/releases).
 
 | System | File |
 |---|---|

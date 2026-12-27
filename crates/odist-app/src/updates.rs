@@ -10,9 +10,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const RELEASES_PAGE: &str = "https://github.com/superarsenic/odist-alpha-releases/releases";
+pub const RELEASES_PAGE: &str = "https://github.com/superarsenic/odist-releases/releases";
 
-const REPOSITORY: &str = "superarsenic/odist-alpha-releases";
+const REPOSITORY: &str = "superarsenic/odist-releases";
 const RELEASE_KEY: [u8; 32] = [
     191, 216, 234, 78, 162, 205, 168, 42, 212, 205, 211, 8, 70, 90, 170, 116, 202, 234, 250, 187,
     25, 129, 106, 112, 36, 24, 218, 183, 104, 58, 99, 217,
