@@ -32,7 +32,10 @@ pub use export_plan::{
     image_folder_for,
 };
 pub use export_text::{preview_of, text_of};
-pub use extensions::{INCLUDED_EXTENSIONS, IncludedExtension};
+pub use extensions::{
+    EXTENSION_ENDING, ExtensionPackage, ExtensionProblem, INCLUDED_EXTENSIONS, IncludedExtension,
+    InstalledExtension, InstalledExtensions, MAX_EXTENSION_BYTES,
+};
 pub use file_export::{ExportStopped, FileProblem, WrittenFiles, write_files};
 pub use languages::{KnownLanguage, known_languages, language_name};
 pub use odist_pdf::{Cancel, Date, Progress};

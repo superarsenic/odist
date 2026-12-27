@@ -1,0 +1,134 @@
+use crate::computer_settings::Computer;
+use odist_workspace::{
+    ExtensionPackage, ExtensionProblem, InstalledExtensions, MAX_EXTENSION_BYTES,
+};
+use serde_json::{Value, json};
+use std::fs;
+use std::path::PathBuf;
+
+fn manifest() -> Value {
+    json!({
+        "format": "odist-extension", "formatVersion": 1, "id": "odist.stat-blocks",
+        "name": "Stat blocks", "version": "1.0", "author": "Odist", "licence": "CC0-1.0"
+    })
+}
+
+fn with(field: &str, value: Value) -> Vec<u8> {
+    let mut manifest = manifest();
+    manifest[field] = value;
+    manifest.to_string().into_bytes()
+}
+
+fn chosen(computer: &Computer, bytes: &[u8]) -> PathBuf {
+    let file = computer.0.path().join("downloaded.json");
+    fs::write(&file, bytes).unwrap();
+    file
+}
+
+#[test]
+fn an_extension_is_installed_replaced_and_removed() {
+    let computer = Computer::new();
+    let extensions = InstalledExtensions::in_folder(&computer.data());
+    assert!(extensions.list().is_empty());
+    let first = extensions.install(&chosen(&computer, &with("extra", json!([1]))));
+    assert_eq!(first.unwrap().version, "1.0");
+    extensions
+        .install(&chosen(&computer, &with("version", json!("1.1"))))
+        .unwrap();
+    let list = extensions.list();
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].package.as_ref().unwrap().version, "1.1");
+    assert_eq!(list[0].name(), "Stat blocks");
+    extensions.remove("odist.stat-blocks").unwrap();
+    extensions.remove("odist.stat-blocks").unwrap();
+    assert!(extensions.list().is_empty());
+}
+
+#[test]
+fn a_refused_file_leaves_the_installed_extension_alone() {
+    let computer = Computer::new();
+    let extensions = InstalledExtensions::in_folder(&computer.data());
+    extensions
+        .install(&chosen(&computer, &with("version", json!("1.0"))))
+        .unwrap();
+    let refused = extensions.install(&chosen(&computer, &with("name", json!(""))));
+    assert!(matches!(refused, Err(ExtensionProblem::Damaged("name"))));
+    assert!(
+        extensions
+            .install(&computer.data().join("missing"))
+            .is_err()
+    );
+    assert_eq!(
+        extensions.list()[0].package.as_ref().unwrap().version,
+        "1.0"
+    );
+}
+
+#[test]
+fn only_sound_extensions_are_read() {
+    let read = |bytes: &[u8]| ExtensionPackage::read(bytes);
+    for text in ["", "[]", "{}", "{\"format\": \"odist-project\"}"] {
+        let refused = read(text.as_bytes());
+        assert!(
+            matches!(refused, Err(ExtensionProblem::NotAnExtension)),
+            "{text}"
+        );
+    }
+    let newer = read(&with("formatVersion", json!(2)));
+    assert!(matches!(newer, Err(ExtensionProblem::NewerFormat)));
+    let included = read(&with("id", json!("odist.vim")));
+    assert!(matches!(included, Err(ExtensionProblem::Included("Vim"))));
+    let large = read(&vec![b' '; MAX_EXTENSION_BYTES + 1]);
+    assert!(matches!(large, Err(ExtensionProblem::TooLarge)));
+    let long = "a".repeat(65);
+    for id in [
+        "", "odist", "a.b.c", "../a.b", "a/b.c", "A.b", "-a.b", "a.", &long,
+    ] {
+        let refused = read(&with("id", json!(id)));
+        assert!(
+            matches!(refused, Err(ExtensionProblem::Damaged("id"))),
+            "{id}"
+        );
+    }
+    for field in ["name", "version", "author", "licence"] {
+        for wrong in [Value::Null, json!(3), json!("a\nb"), json!("x".repeat(101))] {
+            let refused = read(&with(field, wrong));
+            assert!(matches!(refused, Err(ExtensionProblem::Damaged(named)) if named == field));
+        }
+    }
+}
+
+#[test]
+fn a_damaged_file_is_listed_so_that_it_can_be_removed() {
+    let computer = Computer::new();
+    let folder = computer.data().join("extensions");
+    fs::create_dir_all(&folder).unwrap();
+    for name in ["a.broken", "b.renamed"] {
+        let file = folder.join(format!("{name}.odist-extension"));
+        fs::write(file, with("version", json!("2"))).unwrap();
+    }
+    fs::write(folder.join("a.broken.odist-extension"), "{").unwrap();
+    fs::write(folder.join("notes.txt"), "").unwrap();
+    let extensions = InstalledExtensions::in_folder(&computer.data());
+    let list = extensions.list();
+    let names: Vec<_> = list.iter().map(|one| one.name()).collect();
+    assert_eq!(names, ["a.broken", "b.renamed"]);
+    assert!(list.iter().all(|one| one.package.is_err()));
+    extensions.remove("a.broken").unwrap();
+    assert_eq!(extensions.list().len(), 1);
+    assert!(extensions.remove("../preferences").is_err());
+}
+
+#[test]
+fn an_extension_is_on_until_it_is_turned_off() {
+    let computer = Computer::new();
+    let window = computer.window();
+    assert!(window.is_extension_on("a.b"));
+    window.turn_extension("a.b", false);
+    window.close().unwrap();
+    let again = computer.window();
+    assert!(!again.is_extension_on("a.b") && again.is_extension_on("a.c"));
+    again.forget_extension("a.b");
+    assert!(again.is_extension_on("a.b"));
+    again.close().unwrap();
+}

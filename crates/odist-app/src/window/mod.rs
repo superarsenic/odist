@@ -14,6 +14,7 @@ mod export_dialog;
 mod exporting;
 mod fields;
 mod find_bar;
+mod installed_extensions;
 mod key_file;
 mod key_hints;
 mod label_field;

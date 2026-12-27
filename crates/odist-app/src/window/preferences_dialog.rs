@@ -1,6 +1,7 @@
 use super::button::{button, tick_mark};
 use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::{Choices, DISABLED_OPACITY, choice_field, named_choices, section, show_choice};
+use super::installed_extensions::InstalledList;
 use super::quiet::SWITCH_QUIET;
 use crate::files::Project;
 use crate::keys::Keys;
@@ -147,6 +148,7 @@ pub struct PreferencesDialog {
     topic: Topic,
     palettes: Entity<SelectState<Choices>>,
     author: Entity<InputState>,
+    installed: Entity<InstalledList>,
     container: FocusHandle,
     list: FocusHandle,
     light_or_dark: FocusHandle,
@@ -189,12 +191,14 @@ impl PreferencesDialog {
                 }
             }),
         ];
+        let installed = cx.new(|cx| InstalledList::new(project.clone(), cx));
         Self {
             project,
             is_quiet,
             topic,
             palettes,
             author,
+            installed,
             container: cx.focus_handle(),
             list: cx.focus_handle().tab_stop(true),
             light_or_dark: cx.focus_handle().tab_stop(true),
@@ -456,7 +460,7 @@ impl PreferencesDialog {
     }
 
     fn extensions(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let mut shown = vec![section("THAT COME WITH ODIST", cx)];
+        let mut shown = vec![section("INCLUDED", cx)];
         for extension in INCLUDED_EXTENSIONS {
             shown.extend(self.wanted(extension.switch, cx));
             if self.is_on(extension.switch, cx) {
@@ -470,6 +474,7 @@ impl PreferencesDialog {
                 );
             }
         }
+        shown.push(self.installed.clone().into_any_element());
         shown
     }
 

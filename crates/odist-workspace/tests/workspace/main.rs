@@ -5,6 +5,7 @@ mod chapter_import;
 mod chapter_tree;
 mod computer_settings;
 mod export_plan;
+mod extensions;
 mod file_export;
 mod folder;
 mod known_projects;

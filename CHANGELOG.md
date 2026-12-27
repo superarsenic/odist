@@ -6,6 +6,7 @@ What is new for people who use Odist, newest version first.
 
 **New**
 - Preferences has a page for extensions, also reached with the command "Extensions…". Vim is the first one.
+- Extensions can be installed from a file, switched on and off, and removed on that page.
 - The welcome screen offers Vim's keys.
 
 **Changed**

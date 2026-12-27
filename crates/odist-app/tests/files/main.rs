@@ -10,6 +10,7 @@ mod counts;
 mod crash;
 mod details;
 mod export;
+mod extensions;
 mod find;
 mod footnotes;
 mod gutter;
