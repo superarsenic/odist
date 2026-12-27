@@ -383,6 +383,7 @@ pub const COMMANDS: &[Command] = commands! {
     Projects {
         "workspace.switchProject", "Open project…", Always, ["Mod+Alt+P"], "p";
         "workspace.createProject", "Create project…", Always, [], "cp";
+        "workspace.openProjectFile", "Open project file…", Always, [], "co";
         "workspace.openFolder", "Open folder as project…", Always, [], "cf";
         "workspace.exportProject", "Export project…", HasChapters, [], "cE";
         "workspace.language", "Project language…", Always, [], "cl";

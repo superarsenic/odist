@@ -186,6 +186,43 @@ fn the_sample_project_opens_with_its_pictures(cx: &mut TestAppContext) {
     assert!(!shelf.has_problem());
 }
 
+#[gpui::test]
+fn a_project_is_opened_by_any_of_its_files(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "");
+    let mut shelf = Shelf::new(&folder, cx);
+    shelf.act(Project::open_sample);
+    shelf.wait_for_title(Some("1 Start here"));
+    let sample = folder.0.join("Odist").join("Sample project");
+    let deeper = sample.join("Part").join("4 Tables.odist");
+    std::fs::create_dir(sample.join("Part")).unwrap();
+    std::fs::rename(sample.join("4 Tables.odist"), &deeper).unwrap();
+
+    shelf.will_choose(folder.chapter("One"));
+    shelf.act(Project::choose_project_file);
+    shelf.wait_for_title(Some("One"));
+    assert!(shelf.is_in(&folder.book()));
+    shelf.will_choose(deeper);
+    shelf.act(Project::choose_project_file);
+    shelf.wait_for_title(Some("4 Tables"));
+    assert!(shelf.is_in(&sample));
+
+    shelf.open_book(&folder);
+    shelf.will_choose(sample.join("project.odist-project"));
+    shelf.act(Project::choose_project_file);
+    shelf.wait_for("the sample is open", |shelf| shelf.is_in(&sample));
+    assert!(!shelf.has_problem());
+
+    let other = folder.0.join("notes.txt");
+    std::fs::write(&other, "").unwrap();
+    shelf.will_choose(other);
+    shelf.act(Project::choose_project_file);
+    let problem = shelf.wait_for_problem();
+    assert!(problem.title.contains("does not belong"));
+    assert!(shelf.is_in(&sample));
+    shelf.finish_and_wait();
+}
+
 fn rename(shelf: &mut Shelf, from: &Path, name: &str) -> Result<(), String> {
     let (project, from) = (shelf.project.clone(), from.to_owned());
     let task = shelf.cx.update(|window, cx| {

@@ -165,6 +165,10 @@ impl FileDialogs for PlannedDialogs {
         Task::ready(Ok(self.0.borrow_mut().drain(..).collect()))
     }
 
+    fn choose_file(&self, _: &str, _: &mut gpui::App) -> Task<Chosen> {
+        self.answer()
+    }
+
     fn choose_folder(&self, _: &str, _: &mut gpui::App) -> Task<Chosen> {
         self.answer()
     }

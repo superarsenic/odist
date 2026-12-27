@@ -551,13 +551,19 @@ mod tests {
             current: Some(folder("Novel")),
         });
         let shown = |query| titles(&offered.entries(query)).join("|");
-        assert_eq!(shown(""), "Novel|Old Diary|Create project…|Open folder…");
+        assert_eq!(
+            shown(""),
+            "Novel|Old Diary|Create project…|Open project file…|Open folder…"
+        );
         assert_eq!(
             shown(" diary"),
-            "Old Diary|Create project “diary”|Open folder…"
+            "Old Diary|Create project “diary”|Open project file…|Open folder…"
         );
-        assert_eq!(shown("nOVEL "), "Novel|Open folder…");
-        assert_eq!(shown("Nvl"), "Create project “Nvl”|Open folder…");
+        assert_eq!(shown("nOVEL "), "Novel|Open project file…|Open folder…");
+        assert_eq!(
+            shown("Nvl"),
+            "Create project “Nvl”|Open project file…|Open folder…"
+        );
         let entries = offered.entries("");
         assert_eq!(entries[0].badge, "current");
         assert_eq!(entries[1].badge, "");

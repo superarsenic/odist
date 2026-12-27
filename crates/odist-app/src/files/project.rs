@@ -19,15 +19,16 @@ use odist_core::style::BlockType;
 use odist_core::style::Styles;
 use odist_core::{EventRef, Id, PageSetup, ResolvedStyles};
 use odist_store::{
-    CopyAs, DOCUMENT_EXTENSION, DocumentStore, ProjectStore, RecoveredFile, StoreError,
-    discard_working_copy, files_beside, is_document_name, move_document, recover_working_copies,
-    resolved_path, set_journals_aside, without_document_ending,
+    CopyAs, DOCUMENT_EXTENSION, DocumentStore, PROJECT_FILE_NAME, ProjectStore, RecoveredFile,
+    StoreError, discard_working_copy, files_beside, is_document_name, move_document,
+    recover_working_copies, resolved_path, set_journals_aside, without_document_ending,
 };
 use odist_text::{Fonts, Typesetter};
 use odist_workspace::{
     ComputerSettings, InstalledExtensions, Panes, ProjectPath, Spelling, Switch, chapters_in,
     write_sample_project,
 };
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -36,6 +37,9 @@ const SPELLING: Spelling = Spelling {
     key: |key| key_for(System::CURRENT, key),
     advice: |text| advice_for(System::CURRENT, text),
 };
+const NOT_OF_A_PROJECT: &str = "This file does not belong to an Odist project";
+const FILES_OF_A_PROJECT: &str =
+    "Choose a chapter, whose name ends in “.odist”, or the file “project.odist-project”.";
 const NEW_CHAPTER: &str = "Untitled";
 const PROJECTS_FOLDER: &str = "Odist";
 const NAME_RULE: &str =
@@ -103,6 +107,17 @@ pub struct Project {
 }
 
 impl EventEmitter<ProjectEvent> for Project {}
+
+fn is_project_file(file: &Path) -> bool {
+    file.file_name() == Some(OsStr::new(PROJECT_FILE_NAME))
+}
+
+fn project_holding(file: &Path) -> Option<PathBuf> {
+    let own = file.parent()?;
+    let mut around = own.ancestors();
+    let marked = around.find(|folder| folder.join(PROJECT_FILE_NAME).is_file());
+    Some(marked.unwrap_or(own).to_owned())
+}
 
 fn listed_in(folder: &Path) -> Vec<ProjectPath> {
     chapters_in(folder).unwrap_or_default()
@@ -436,10 +451,10 @@ impl Project {
 
     pub fn open_file(&mut self, file: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         let file = std::path::absolute(&file).unwrap_or(file);
-        let Some(folder) = file.parent().map(Path::to_owned) else {
+        let Some(folder) = project_holding(&file) else {
             return;
         };
-        let chapter = ProjectPath::of(&folder, &file);
+        let chapter = ProjectPath::of(&folder, &file).filter(|_| is_document_name(&file));
         self.follow(Plan::Open(folder, chapter), window, cx);
     }
 
@@ -1274,6 +1289,23 @@ impl Project {
             let _ = project.update(cx, |project, cx| project.list_again(cx));
             moved.map_err(|error| in_plain_words(&error))
         })
+    }
+
+    pub fn choose_project_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let choosing = dialogs(cx).choose_file("Open", cx);
+        cx.spawn_in(window, async move |project, cx| {
+            let file = chosen(choosing.await, &project, cx)?;
+            let opened = project.update_in(cx, |project, window, cx| {
+                if is_document_name(&file) || is_project_file(&file) {
+                    project.open_file(file, window, cx);
+                } else {
+                    let problem = Problem::plain(NOT_OF_A_PROJECT, FILES_OF_A_PROJECT);
+                    cx.emit(ProjectEvent::Problem(problem));
+                }
+            });
+            opened.ok()
+        })
+        .detach();
     }
 
     pub fn choose_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {

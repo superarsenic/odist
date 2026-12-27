@@ -29,7 +29,16 @@ fn projects_are_created_found_and_remembered(cx: &mut TestAppContext) {
         .into_iter()
         .map(|row| row.0)
         .collect();
-    assert_eq!(titles, ["Novel", "book", "Create project…", "Open folder…"]);
+    assert_eq!(
+        titles,
+        [
+            "Novel",
+            "book",
+            "Create project…",
+            "Open project file…",
+            "Open folder…"
+        ]
+    );
     shelf.strike("escape");
 
     shelf.find_project(SHOW, "oo");

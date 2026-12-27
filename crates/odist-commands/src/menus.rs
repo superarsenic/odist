@@ -712,5 +712,6 @@ const fn project_entry(command: &'static str, own_label: Option<&'static str>) -
 pub const PROJECT_MENU: &[ProjectEntry] = &[
     ProjectEntry::RecentProjects,
     project_entry("workspace.createProject", None),
+    project_entry("workspace.openProjectFile", None),
     project_entry("workspace.openFolder", Some("Open folder…")),
 ];

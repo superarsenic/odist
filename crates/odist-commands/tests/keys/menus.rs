@@ -292,10 +292,11 @@ fn the_project_menu_lists_projects_before_ways_to_add_one() {
         labels,
         [
             ("workspace.createProject", "Create project…"),
+            ("workspace.openProjectFile", "Open project file…"),
             ("workspace.openFolder", "Open folder…")
         ]
     );
-    assert_eq!(PROJECT_MENU.len(), 3);
+    assert_eq!(PROJECT_MENU.len(), 4);
 }
 
 #[test]

@@ -32,7 +32,7 @@ pub fn bind_keys(cx: &mut App) {
 pub enum StartEvent {
     Open(PathBuf),
     Create(String),
-    ChooseFolder,
+    ChooseProject,
     OpenSample,
     ShowAtStart(bool),
     UseVim,
@@ -279,7 +279,7 @@ impl Render for StartScreen {
         let create = button("create", "Create project", create, cx)
             .on_click(cx.listener(|screen, _, _, cx| screen.create(cx)));
         let open = button("open", "Open project…", open, cx)
-            .on_click(cx.listener(|_, _, _, cx| cx.emit(StartEvent::ChooseFolder)));
+            .on_click(cx.listener(|_, _, _, cx| cx.emit(StartEvent::ChooseProject)));
         let sample = button("sample", "Sample project", sample, cx)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(StartEvent::OpenSample)));
         let name = div()

@@ -1025,7 +1025,9 @@ impl MainWindow {
                     });
                 }
             }
-            StartEvent::ChooseFolder => self.run_in_window(WindowCommand::OpenFolder, window, cx),
+            StartEvent::ChooseProject => {
+                self.run_in_window(WindowCommand::OpenProjectFile, window, cx);
+            }
             StartEvent::OpenSample => self.run_in_window(WindowCommand::OpenSample, window, cx),
             StartEvent::ShowAtStart(on) => {
                 if let Some(settings) = self.project.read(cx).settings() {
@@ -1490,6 +1492,7 @@ fn run_in_project(
     match command {
         WindowCommand::Quit => project.finish(window, cx),
         WindowCommand::OpenFolder => project.choose_folder(window, cx),
+        WindowCommand::OpenProjectFile => project.choose_project_file(window, cx),
         WindowCommand::OpenSample => project.open_sample(window, cx),
         WindowCommand::NewChapter => project.create_chapter(window, cx),
         WindowCommand::ImportChapters => project.choose_chapters_to_import(window, cx),

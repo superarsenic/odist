@@ -8,6 +8,7 @@ pub type ChosenFiles = Result<Vec<PathBuf>, String>;
 
 pub trait FileDialogs {
     fn choose_files(&self, prompt: &str, cx: &mut App) -> Task<ChosenFiles>;
+    fn choose_file(&self, prompt: &str, cx: &mut App) -> Task<Chosen>;
     fn choose_folder(&self, prompt: &str, cx: &mut App) -> Task<Chosen>;
     fn choose_new_path(&self, folder: &Path, name: &str, cx: &mut App) -> Task<Chosen>;
 }
@@ -27,6 +28,20 @@ pub fn dialogs(cx: &App) -> Rc<dyn FileDialogs> {
         .map_or_else(|| Rc::new(SystemDialogs) as _, |current| current.0.clone())
 }
 
+fn choose_one(is_file: bool, prompt: &str, cx: &mut App) -> Task<Chosen> {
+    let answer = cx.prompt_for_paths(PathPromptOptions {
+        files: is_file,
+        directories: !is_file,
+        multiple: false,
+        prompt: Some(prompt.to_owned().into()),
+    });
+    cx.spawn(async move |_| match answer.await {
+        Ok(Ok(paths)) => Ok(paths.and_then(|paths| paths.into_iter().next())),
+        Ok(Err(error)) => Err(error.to_string()),
+        Err(_) => Ok(None),
+    })
+}
+
 impl FileDialogs for SystemDialogs {
     fn choose_files(&self, prompt: &str, cx: &mut App) -> Task<ChosenFiles> {
         let answer = cx.prompt_for_paths(PathPromptOptions {
@@ -42,18 +57,12 @@ impl FileDialogs for SystemDialogs {
         })
     }
 
+    fn choose_file(&self, prompt: &str, cx: &mut App) -> Task<Chosen> {
+        choose_one(true, prompt, cx)
+    }
+
     fn choose_folder(&self, prompt: &str, cx: &mut App) -> Task<Chosen> {
-        let answer = cx.prompt_for_paths(PathPromptOptions {
-            files: false,
-            directories: true,
-            multiple: false,
-            prompt: Some(prompt.to_owned().into()),
-        });
-        cx.spawn(async move |_| match answer.await {
-            Ok(Ok(paths)) => Ok(paths.and_then(|paths| paths.into_iter().next())),
-            Ok(Err(error)) => Err(error.to_string()),
-            Err(_) => Ok(None),
-        })
+        choose_one(false, prompt, cx)
     }
 
     fn choose_new_path(&self, folder: &Path, name: &str, cx: &mut App) -> Task<Chosen> {

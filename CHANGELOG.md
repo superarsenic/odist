@@ -16,6 +16,7 @@ What is new for people who use Odist, newest version first.
 - A comment can start another wording of its words: "New revision" at the comment, or "New revision from comment" in the menus, while Review and Revisions are both on. The comment stays with every wording until it is resolved or deleted.
 - The words of a comment are highlighted more strongly while the mouse rests on its card or on its entry in the Comments tab. This also shows which words a resolved comment is about.
 - The sample project has a chapter about the included extensions: what they are, how to turn them on, and what Review, Revisions and Vim Mode do. An example in it has a version for players and one for the game master.
+- "Open project file…" opens a project by any of its files, so the file window shows which folder is a project. "Open project…" on the welcome screen does the same.
 - The sample project is written more plainly, and its headings say what each part is about.
 - In Vim mode, copied text lights up for a moment, so you can see what `y` took.
 - "Duplicate chapter" makes a full copy of a chapter beside it.

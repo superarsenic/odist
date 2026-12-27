@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 44] = [
+pub const EXPLANATIONS: [(&str, &str); 45] = [
     ("app.extensions.review", "Comments beside the page."),
     (
         "app.extensions.revisions",
@@ -134,6 +134,10 @@ pub const EXPLANATIONS: [(&str, &str); 44] = [
     ("editor.table.splitTable", "Above the row at the cursor."),
     ("editor.table.joinTables", "With the table below."),
     ("workspace.switchProject", "Finds a project or creates one."),
+    (
+        "workspace.openProjectFile",
+        "Opens the project that a chapter or project file belongs to.",
+    ),
     ("workspace.openSample", "Opens a new copy."),
 ];
 
