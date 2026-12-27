@@ -16,4 +16,4 @@ pub use release::{MAX_DESCRIPTION_BYTES, Release, ReleaseFile, sign, this_system
 pub use replace::{Replaced, former_of, new_beside, replace};
 pub use semver::Version;
 pub use source::{DESCRIPTION_NAME, Offer, SIGNATURE_NAME, Source};
-pub use start::{Started, confirm_start, has_update_failed, start_watched};
+pub use start::{Started, confirm_start, has_update_failed, start_watched, start_when_free};

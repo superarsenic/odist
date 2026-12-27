@@ -15,6 +15,9 @@ What is new for people who use Odist, newest version first.
 **Changed**
 - The Vim button is there only while the extension Vim Mode is on. It turns the mode on and off, and the list beside it holds all settings of the mode, now also how j and k move. The shortcut for Vim mode works always and turns the extension on when needed.
 
+**Fixed**
+- On Linux, a good update could in rare cases be taken for a broken one and undone, when the new program was still being let go by the system.
+
 ## 0.2.0
 
 The first version that updates itself. It is a test version: the file format may still change.

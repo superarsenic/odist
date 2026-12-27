@@ -3,7 +3,7 @@
 
 use odist_update::{
     Installation, Release, ReleaseFile, Restarted, SigningKey, Started, UpdateError, confirm_start,
-    former_of, new_beside, receive, replace, sign, start_watched,
+    former_of, new_beside, receive, replace, sign, start_watched, start_when_free,
 };
 use proptest::prelude::*;
 use sha2::{Digest, Sha256};
@@ -236,12 +236,30 @@ fn a_running_program_can_be_replaced() {
         .0
         .join(format!("running{}", std::env::consts::EXE_SUFFIX));
     fs::copy(std::env::current_exe().unwrap(), &program).unwrap();
-    let mut running = child(&program, "waits").spawn().unwrap();
+    let mut running = start_when_free(&mut child(&program, "waits")).unwrap();
     let new = folder.file("new", b"new");
     let replaced = replace(&program, &new).unwrap();
     assert_eq!(fs::read(replaced.program()).unwrap(), b"new");
     running.kill().unwrap();
     running.wait().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_program_that_is_still_held_open_for_writing_starts_once_it_is_free() {
+    let folder = Folder::new();
+    let program = folder.0.join("held");
+    fs::copy(std::env::current_exe().unwrap(), &program).unwrap();
+    let held = fs::OpenOptions::new().append(true).open(&program).unwrap();
+    let busy = child(&program, "ends").spawn().unwrap_err();
+    assert_eq!(busy.kind(), std::io::ErrorKind::ExecutableFileBusy);
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(SHORT);
+        drop(held);
+    });
+    let mut started = start_when_free(&mut child(&program, "ends")).unwrap();
+    assert!(started.wait().unwrap().success());
+    release.join().unwrap();
 }
 
 fn child(program: &std::path::Path, behaviour: &str) -> Command {
