@@ -3,6 +3,7 @@
 mod bundle;
 mod crates;
 mod fonts;
+mod home;
 mod licences;
 mod package;
 mod problem;

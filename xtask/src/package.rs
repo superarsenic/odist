@@ -1,6 +1,7 @@
 use crate::bundle::{DEPLOYMENT_VARIABLE, OLDEST_MACOS, bundle, sign};
 use crate::crates::shipped_crates;
 use crate::fonts::fonts_below;
+use crate::home::leave_out_home;
 use crate::licences::{Kind, Licences, Part};
 use crate::problem::{Problem, at};
 use crate::program::check_libraries;
@@ -29,6 +30,7 @@ pub fn package(out: Option<PathBuf>) -> Result<(), Problem> {
         .args(["--config", UNWINDING])
         .env(DEPLOYMENT_VARIABLE, OLDEST_MACOS)
         .env(LICENCE_VARIABLE, data.join(LICENCE_DATA));
+    leave_out_home(&mut building);
     run(building)?;
     let built = workspace.target_folder.join("release");
     let built = built.join(format!("{PROGRAM}{EXE_SUFFIX}"));

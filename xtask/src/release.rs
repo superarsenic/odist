@@ -1,3 +1,4 @@
+use crate::home::names_home;
 use crate::problem::{Problem, at};
 use odist_update::{
     DESCRIPTION_NAME, Release, ReleaseFile, SIGNATURE_NAME, SigningKey, Version, sign,
@@ -30,6 +31,9 @@ pub fn describe_release(key: &Path, folder: &Path) -> Result<(), Problem> {
             continue;
         }
         let content = fs::read(&path).map_err(at(&path))?;
+        if names_home(&content) {
+            return Err(Problem::NamesHome(name.to_owned()));
+        }
         let file = ReleaseFile {
             name: name.to_owned(),
             size: content.len() as u64,

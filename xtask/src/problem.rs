@@ -25,6 +25,8 @@ pub enum Problem {
         .0.join("\n  ")
     )]
     ForeignLibraries(Vec<String>),
+    #[error("{0} names the home folder of this computer, which must not become public")]
+    NamesHome(String),
     #[error("the folder holds none of the programs of a release")]
     EmptyRelease,
     #[error("CHANGELOG.md says nothing about this version")]
