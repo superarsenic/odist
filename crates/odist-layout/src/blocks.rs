@@ -1,6 +1,7 @@
 use crate::background::Finished;
 use crate::boxes::{Area, BOX_MARGIN, Framing, Labels};
 use crate::changes::{Changes, Extent};
+use crate::contents_block::is_contents;
 use crate::flow::{Content, Edge, Flow, Key, Leaf, LineMark, Lines, Part, Unit, on_grid};
 use crate::footnotes::{Counted, NOTES_GAP, holds_marks};
 use crate::grid::{CellFrame, Grid, share_above};
@@ -12,8 +13,8 @@ use crate::units::layout_units;
 use crate::written::{Room, Shape, Source, WrittenParagraph, is_caption};
 use odist_core::style::ParagraphLook;
 use odist_core::{
-    CharOffset, Document, Id, IdMap, Look, Marks, Node, NodeKind, NotePlace, Numbers,
-    ParagraphBreak, ResolvedStyles, TextDirection,
+    CharOffset, ContentsEntry, Document, Id, IdMap, Look, Marks, Node, NodeKind, NotePlace,
+    Numbers, ParagraphBreak, ResolvedStyles, TextDirection,
 };
 use odist_text::Typesetter;
 use std::cell::Cell;
@@ -32,6 +33,7 @@ pub(crate) struct Settings {
     pub(crate) longest_turned_line: f32,
     pub(crate) column_height: Option<f32>,
     pub(crate) epoch: u64,
+    pub(crate) entries: Arc<[ContentsEntry]>,
 }
 
 #[derive(Clone, Debug)]
@@ -102,6 +104,7 @@ impl Block {
             && laid_out.room.lays_out_like(&self.area.room)
             && Arc::ptr_eq(&laid_out.node, &self.node)
             && laid_out.counted == self.counted
+            && laid_out.written.lists(&settings.entries)
             && matches!(self.body, Body::Text(_))
     }
 }
@@ -119,6 +122,7 @@ pub(crate) struct Blocks {
     blocks: IdMap<Block>,
     root: Stack,
     unsettled: BTreeSet<(Reverse<u32>, Option<Id>)>,
+    contents: BTreeSet<Id>,
     stale: IdMap<()>,
     with_pictures: IdMap<()>,
     flow: Option<Flow>,
@@ -144,6 +148,7 @@ impl Blocks {
             blocks: IdMap::default(),
             root: Stack::default(),
             unsettled: BTreeSet::new(),
+            contents: BTreeSet::new(),
             stale: IdMap::default(),
             with_pictures: IdMap::default(),
             flow: None,
@@ -422,6 +427,9 @@ impl Blocks {
                 count: Count::default(),
                 body,
             };
+            if is_contents(&block.node) {
+                self.contents.insert(id);
+            }
             self.blocks.insert(id, block);
         }
     }
@@ -475,6 +483,7 @@ impl Blocks {
         self.stale.remove(&id);
         self.with_pictures.remove(&id);
         self.marked.remove(&id);
+        self.contents.remove(&id);
         let removed = self.blocks.remove(&id);
         if let Some(stack) = removed.as_ref().and_then(|block| block.body.children()) {
             for child in stack.children() {
@@ -933,6 +942,17 @@ impl Blocks {
 
     pub(crate) fn unit_index(&self, id: Id) -> Option<usize> {
         self.flow()?.position(self.first_key_of(id)?)
+    }
+
+    pub(crate) fn has_contents(&self) -> bool {
+        !self.contents.is_empty()
+    }
+
+    pub(crate) fn mark_contents_stale(&mut self) {
+        let contents: Vec<Id> = self.contents.iter().copied().collect();
+        for id in contents {
+            self.mark_stale(id);
+        }
     }
 
     pub(crate) fn mark_stale(&mut self, id: Id) {

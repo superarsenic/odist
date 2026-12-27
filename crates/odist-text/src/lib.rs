@@ -14,7 +14,9 @@ mod word_order;
 
 pub use builder::Typesetter;
 pub use fonts::{BUNDLED_FIXED_WIDTH, BUNDLED_SERIF, BUNDLED_SERIF_FILES, FontSources, Fonts};
-pub use layout::{CaretRect, LayoutLine, ParagraphLayout, PlacedObject, Stroke, TextRun};
+pub use layout::{
+    CaretRect, LayoutLine, ParagraphLayout, PlacedObject, StackedPart, Stroke, TextRun,
+};
 pub use sample::{mixed_script_sample, synthetic_novel};
 pub use scene::{LineDecorations, Paint};
 pub use style::{

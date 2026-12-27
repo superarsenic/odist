@@ -93,7 +93,66 @@ pub struct ParagraphLayout {
     pub(crate) words: OnceLock<Box<[u32]>>,
 }
 
+#[derive(Clone, Debug)]
+pub struct StackedPart {
+    pub layout: ParagraphLayout,
+    pub left: f32,
+    pub space_above: f32,
+}
+
 impl ParagraphLayout {
+    pub fn stacked(parts: Vec<StackedPart>, width: f32) -> Option<Self> {
+        let first = parts.first()?;
+        let (right_to_left, alignment) = (first.layout.right_to_left, first.layout.alignment);
+        let texts: Vec<&str> = parts.iter().map(|part| &*part.layout.text).collect();
+        let text: Arc<str> = texts.join("\n").into();
+        let last = parts.len() - 1;
+        let mut lines = Vec::new();
+        let (mut top, mut start) = (0.0, 0);
+        for (index, part) in parts.into_iter().enumerate() {
+            let length = part.layout.chars.len();
+            let below = part.layout.height() + part.space_above;
+            let count = part.layout.lines.len();
+            for (number, mut line) in part.layout.lines.into_iter().enumerate() {
+                line.start.0 += start;
+                line.end.0 += start;
+                line.top += top + part.space_above;
+                line.baseline += top + part.space_above;
+                if number == 0 {
+                    line.top -= part.space_above;
+                    line.height += part.space_above;
+                }
+                if number + 1 == count && index < last {
+                    line.end.0 += 1;
+                }
+                for run in &mut line.runs {
+                    run.start.0 += start;
+                    run.end.0 += start;
+                    run.x += part.left;
+                }
+                for object in &mut line.objects {
+                    object.offset.0 += start;
+                    object.area.x += part.left;
+                }
+                lines.push(line);
+            }
+            top += below;
+            start += length + 1;
+        }
+        let chars = CharMap::of(&text);
+        Some(Self {
+            graphemes: Graphemes::of(&text, &chars),
+            chars,
+            text,
+            lines,
+            max_width: Some(width),
+            right_to_left,
+            alignment,
+            first_line_indent: 0.0,
+            words: OnceLock::new(),
+        })
+    }
+
     pub fn lines(&self) -> &[LayoutLine] {
         &self.lines
     }

@@ -1,0 +1,168 @@
+#![forbid(unsafe_code)]
+#![allow(clippy::unwrap_used)]
+
+mod support;
+
+use odist_core::edit;
+use odist_core::{Id, Node, PageSetup, Position, Selection, StyleRef, Transaction, attribute};
+use odist_layout::{Changes, DocumentLayout, Movement, Sheet};
+use odist_scene::{Layer, Point};
+use support::*;
+
+fn heading(level: u8, text: &str) -> Node {
+    plain(text).styled(StyleRef::Heading(level))
+}
+
+fn book() -> Vec<Node> {
+    vec![
+        Node::contents(),
+        heading(1, "First"),
+        plain("words"),
+        heading(2, "Second"),
+        heading(4, "Hidden"),
+    ]
+}
+
+fn block(layout: &DocumentLayout, index: usize) -> Id {
+    layout.document().block_at(index).unwrap().id
+}
+
+fn listed(layout: &mut DocumentLayout) -> String {
+    let id = block(layout, 0);
+    let written = layout.paragraph(id).unwrap();
+    written.layout().shown_text().to_owned()
+}
+
+fn apply(layout: &mut DocumentLayout, transaction: &Transaction) {
+    let document = layout.document().apply(transaction).unwrap();
+    layout.update(document, &Changes::of(transaction));
+}
+
+#[test]
+fn the_headings_are_listed_down_to_the_chosen_level() {
+    let mut layout = lay_out_all(&document_of(book()));
+    assert_eq!(listed(&mut layout), "First\nSecond");
+    let mut nodes = book();
+    nodes[0] = with(Node::contents(), attribute::CONTENTS_LEVELS, 1);
+    assert_eq!(listed(&mut lay_out_all(&document_of(nodes))), "First");
+    let mut nodes = book();
+    nodes[0] = with(Node::contents(), attribute::CONTENTS_LEVELS, 6);
+    let mut layout = lay_out_all(&document_of(nodes));
+    assert_eq!(listed(&mut layout), "First\nSecond\nHidden");
+    let id = block(&layout, 0);
+    let written = layout.paragraph(id).unwrap();
+    let starts = written.layout().lines().iter().map(|line| line.runs[0].x);
+    assert!(
+        starts
+            .collect::<Vec<_>>()
+            .is_sorted_by(|one, next| one < next)
+    );
+}
+
+#[test]
+fn the_list_follows_every_change_of_a_heading() {
+    let mut layout = lay_out_all(&document_of(book()));
+    let first = Position::new(block(&layout, 1), 5);
+    let typed = edit::insert_text(layout.document(), Selection::at(first), " part");
+    apply(&mut layout, &typed);
+    assert_eq!(listed(&mut layout), "First part\nSecond");
+    finish(&mut layout);
+    let words = Selection::at(Position::new(block(&layout, 2), 0));
+    let styled = edit::set_style(layout.document(), words, StyleRef::Heading(1));
+    apply(&mut layout, &styled);
+    finish(&mut layout);
+    assert_eq!(listed(&mut layout), "First part\nwords\nSecond");
+    let fresh = lay_out_all(layout.document());
+    assert_eq!(layout.content_height(), fresh.content_height());
+}
+
+#[test]
+fn a_list_laid_out_in_the_background_from_old_headings_is_refused() {
+    let mut nodes: Vec<Node> = (0..200).map(|_| plain("words")).collect();
+    nodes.extend([Node::contents(), heading(1, "Old")]);
+    let mut layout = lay_out(&document_of(nodes));
+    let pool = Waiting::default();
+    layout.continue_in_background(&pool, &no_wake());
+    let title = block(&layout, 201);
+    let typed = edit::insert_text(
+        layout.document(),
+        Selection::at(Position::new(title, 3)),
+        "er",
+    );
+    apply(&mut layout, &typed);
+    pool.finish();
+    layout.take_finished();
+    finish(&mut layout);
+    let contents = block(&layout, 200);
+    let written = layout.paragraph(contents).unwrap();
+    assert_eq!(written.layout().shown_text(), "Older");
+}
+
+#[test]
+fn a_point_on_an_entry_finds_its_heading_and_the_caret_stays_on_the_block() {
+    for sheet in [Sheet::endless(WIDTH), Sheet::pages(&PageSetup::default())] {
+        let mut layout = lay_out_on(&document_of(book()), sheet);
+        finish(&mut layout);
+        let contents = block(&layout, 0);
+        for (line, heading) in [(0, 1), (1, 3)] {
+            let area = layout.line_area(contents, line).unwrap().area;
+            let left = if line == 0 { 4.0 } else { 40.0 };
+            let point = Point {
+                x: area.x + left,
+                y: area.y + area.height / 2.0,
+            };
+            let (found, _) = layout.contents_entry_at(point).unwrap();
+            assert_eq!(found, block(&layout, heading));
+            let hit = layout.hit_test(point).unwrap();
+            assert_eq!(hit, Position::new(contents, 0));
+            let beside = Point {
+                x: area.x + 400.0,
+                ..point
+            };
+            assert!(layout.contents_entry_at(beside).is_none());
+        }
+    }
+}
+
+#[test]
+fn every_movement_leaves_the_list() {
+    let mut nodes = book();
+    nodes.insert(0, plain("above"));
+    let mut layout = lay_out_all(&document_of(nodes));
+    let start = Position::new(block(&layout, 1), 0);
+    for (movement, expected) in [
+        (Movement::Left, 0),
+        (Movement::WordLeft, 0),
+        (Movement::Up, 0),
+        (Movement::Right, 2),
+        (Movement::WordRight, 2),
+        (Movement::Down, 2),
+        (Movement::LineEnd, 1),
+    ] {
+        let reached = layout.moved(start, movement, None);
+        assert_eq!(reached.node, block(&layout, expected), "{movement:?}");
+        assert!(layout.document().holds_position(reached), "{movement:?}");
+    }
+}
+
+#[test]
+fn a_long_list_goes_on_over_several_pages() {
+    let mut nodes = vec![Node::contents()];
+    nodes.extend((0..150).map(|number| heading(1, &format!("Heading {number}"))));
+    let mut layout = lay_out_on(&document_of(nodes), Sheet::pages(&PageSetup::default()));
+    finish(&mut layout);
+    let contents = block(&layout, 0);
+    let page_of =
+        |layout: &mut DocumentLayout, line| layout.line_area(contents, line).unwrap().page.unwrap();
+    assert_eq!(page_of(&mut layout, 0), 0);
+    assert!(page_of(&mut layout, 149) >= 2);
+}
+
+#[test]
+fn a_block_without_entries_says_what_it_is() {
+    let layout = lay_out_all(&document_of(vec![Node::contents(), plain("words")]));
+    let shown = frame(&layout);
+    let runs = &shown.layer(Layer::Text).glyphs;
+    let text: String = runs.iter().map(|run| &*run.text).collect();
+    assert!(text.contains("contents"), "{text}");
+}

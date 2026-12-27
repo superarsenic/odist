@@ -3,17 +3,22 @@ use odist_commands::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-const SHARED_SHORTCUTS: [(&str, &str, &str); 3] = [
-    ("Alt+Enter", "editor.link.open", "editor.list.check"),
+const SHARED_SHORTCUTS: [(&str, &[&str]); 3] = [
+    (
+        "Alt+Enter",
+        &[
+            "editor.link.open",
+            "editor.contents.open",
+            "editor.list.check",
+        ],
+    ),
     (
         "Alt+Shift+Up",
-        "editor.table.moveRowUp",
-        "editor.section.moveUp",
+        &["editor.table.moveRowUp", "editor.section.moveUp"],
     ),
     (
         "Alt+Shift+Down",
-        "editor.table.moveRowDown",
-        "editor.section.moveDown",
+        &["editor.table.moveRowDown", "editor.section.moveDown"],
     ),
 ];
 
@@ -79,7 +84,7 @@ fn shortcuts_are_shared_only_where_the_first_command_is_the_more_specific_one() 
         .collect();
     let expected = SHARED_SHORTCUTS
         .iter()
-        .map(|(shortcut, specific, general)| (shortcut.parse().unwrap(), vec![*specific, *general]))
+        .map(|(shortcut, users)| (shortcut.parse().unwrap(), users.to_vec()))
         .collect();
     assert_eq!(shared, expected);
 }

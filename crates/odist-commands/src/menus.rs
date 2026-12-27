@@ -1,6 +1,6 @@
 use crate::command::Condition::{
     HasExtensionBlocks, HasReview, HasRevisions, HasVim, InExtensionBlock, InTable, OnChange,
-    OnComment, OnImage, OnLink,
+    OnComment, OnContents, OnImage, OnLink,
 };
 use crate::menu::MenuItem::{Part, Separator};
 use crate::menu::Shown::{Unless, When};
@@ -292,6 +292,7 @@ pub const MENUS: &[Menu] = &[
             entry("editor.image.insertInText"),
             submenu("Selected image", IMAGE),
             entry("editor.horizontalLine.insert"),
+            entry("editor.contents.insert"),
             Separator,
             entry("editor.callout.choose"),
             submenu(
@@ -702,6 +703,7 @@ pub const TEXT_MENU: Menu = menu(
         Separator,
         Part(When(HasReview), COMMENT_AT_CARET),
         Part(When(HasReview), CHANGE_AT_CARET),
+        Part(When(OnContents), &[entry("editor.contents.open")]),
         Part(When(HasRevisions), REVISIONS),
         Separator,
         Part(When(OnImage), IMAGE),

@@ -17,6 +17,30 @@ pub fn insert_horizontal_line(
     selection: Selection,
     is_followed_by_body: &dyn Fn(StyleRef) -> bool,
 ) -> Transaction {
+    let line = Node::horizontal_line();
+    insert_without_text(document, selection, line, is_followed_by_body)
+}
+
+pub fn contents_at(document: &Document, selection: Selection) -> Option<Id> {
+    let node = document.node(selection.caret.node)?;
+    (selection.is_empty() && node.kind == NodeKind::Contents).then_some(node.id)
+}
+
+pub fn insert_contents(
+    document: &Document,
+    selection: Selection,
+    is_followed_by_body: &dyn Fn(StyleRef) -> bool,
+) -> Transaction {
+    let contents = Node::contents();
+    insert_without_text(document, selection, contents, is_followed_by_body)
+}
+
+fn insert_without_text(
+    document: &Document,
+    selection: Selection,
+    block: Node,
+    is_followed_by_body: &dyn Fn(StyleRef) -> bool,
+) -> Transaction {
     let mut builder = Builder::new(document, selection);
     if !document.holds_selection(selection) {
         return builder.finish_keeping_selection();
@@ -25,8 +49,8 @@ pub fn insert_horizontal_line(
     let Some(beside) = builder.node(caret.node) else {
         return builder.finish_keeping_selection();
     };
-    let line = Node::horizontal_line().styled(style_beside(document, &beside));
-    let caret = place_on_own_lines(&mut builder, caret, vec![line], is_followed_by_body);
+    let block = block.styled(style_beside(document, &beside));
+    let caret = place_on_own_lines(&mut builder, caret, vec![block], is_followed_by_body);
     builder.finish(UndoGrouping::Separate, caret)
 }
 

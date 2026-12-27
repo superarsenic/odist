@@ -9,6 +9,7 @@ mod changes;
 mod character_styles;
 mod column_jumps;
 mod comments;
+mod contents;
 mod counts;
 mod crash;
 mod details;

@@ -1,3 +1,6 @@
+use crate::contents_block::{
+    WrittenContents, WrittenEntry, indent_of, is_contents, label_without_entries, shown_entries,
+};
 use crate::custom_block::custom_block_label;
 use crate::footnotes::{Counted, write_mark};
 use crate::markers::Marker;
@@ -6,13 +9,13 @@ use crate::turned::{TurnedText, Turning};
 use crate::units::layout_units;
 use odist_core::style::{LineSpacingRule, ParagraphLook};
 use odist_core::{
-    Alignment, CharOffset, ColorChoice, Id, InlineObject, Look, Marks, Node, NodeKind,
-    ResolvedStyles, StyleRef,
+    Alignment, CharOffset, ColorChoice, ContentsEntry, Id, InlineObject, Look, Marks, Node,
+    NodeKind, ResolvedStyles, StyleRef,
 };
 use odist_scene::{Point, Rectangle};
 use odist_text::{
-    LayoutStyle, LineSpacing, LineSpacingMode, ObjectBox, ParagraphLayout, SpanStyle, StyledSpan,
-    TextAlignment, Typesetter,
+    LayoutStyle, LineSpacing, LineSpacingMode, ObjectBox, ParagraphLayout, SpanStyle, StackedPart,
+    StyledSpan, TextAlignment, Typesetter,
 };
 use std::borrow::Cow;
 use std::ops::Range;
@@ -98,6 +101,7 @@ pub(crate) struct Source<'a> {
     pub(crate) counted: &'a Counted,
     pub(crate) insertion: Option<Insertion>,
     pub(crate) with_other_number: Option<Arc<WrittenParagraph>>,
+    pub(crate) entries: &'a Arc<[ContentsEntry]>,
 }
 
 #[derive(Clone, Debug)]
@@ -176,6 +180,7 @@ pub struct WrittenParagraph {
     is_picture: bool,
     is_line: bool,
     label: Option<Arc<ParagraphLayout>>,
+    contents: Option<WrittenContents>,
 }
 
 impl WrittenParagraph {
@@ -190,6 +195,7 @@ impl WrittenParagraph {
             counted,
             insertion,
             with_other_number,
+            entries,
         } = source;
         let look = &*text_look(styles, styles.paragraph_of(node), &room.text);
         let column = Column::of(styles, look, node, room);
@@ -200,8 +206,16 @@ impl WrittenParagraph {
         if let Some(picture) = Picture::of(node) {
             return Self::of_picture(typesetter, picture, (look, style), (&column, room));
         }
+        if is_contents(node)
+            && let Some(written) = Self::of_contents(typesetter, entries, (node, &style), &column)
+        {
+            return written;
+        }
         let may_be_labelled = node.list().is_none() && room.turned.is_none() && insertion.is_none();
-        if let Some(label) = custom_block_label(node).filter(|_| may_be_labelled) {
+        if let Some(label) = custom_block_label(node)
+            .filter(|_| may_be_labelled)
+            .or_else(|| label_without_entries(node, entries))
+        {
             return Self::of_custom_block(typesetter, &label, style, &column);
         }
         let item = node.list().filter(|_| room.turned.is_none());
@@ -227,6 +241,7 @@ impl WrittenParagraph {
                 is_picture: false,
                 is_line: false,
                 label: None,
+                contents: None,
             };
         }
         let mut paints = Vec::new();
@@ -276,6 +291,7 @@ impl WrittenParagraph {
             is_picture: false,
             is_line: false,
             label: None,
+            contents: None,
         }
     }
 
@@ -307,6 +323,7 @@ impl WrittenParagraph {
             insertion: None,
             paints: Vec::new(),
             label: None,
+            contents: None,
         }
     }
 
@@ -327,7 +344,71 @@ impl WrittenParagraph {
             is_picture: false,
             is_line: true,
             label: None,
+            contents: None,
         }
+    }
+
+    fn of_contents(
+        typesetter: &mut Typesetter,
+        source: &Arc<[ContentsEntry]>,
+        (node, style): (&Node, &LayoutStyle),
+        column: &Column,
+    ) -> Option<Self> {
+        let style = LayoutStyle {
+            first_line_indent: 0.0,
+            alignment: TextAlignment::Start,
+            ..style.clone()
+        };
+        let mut entries = Vec::new();
+        let mut parts = Vec::new();
+        let mut lines = 0;
+        for entry in shown_entries(node, source) {
+            let indent = indent_of(entry, style.size).min(column.width * LARGEST_INDENT_SHARE);
+            let width = (column.width - indent).max(NARROWEST_TEXT);
+            let layout = typesetter.lay_out(&entry.title, &style, &[], Some(width));
+            let first = lines;
+            lines += layout.lines().len();
+            entries.push(WrittenEntry {
+                heading: entry.heading,
+                lines: first..lines,
+            });
+            parts.push(StackedPart {
+                left: if layout.is_right_to_left() {
+                    0.0
+                } else {
+                    indent
+                },
+                layout,
+                space_above: 0.0,
+            });
+        }
+        let layout = ParagraphLayout::stacked(parts, column.width)?;
+        Some(Self {
+            layout: Arc::new(layout),
+            left: column.start,
+            marker: None,
+            note_number: None,
+            turned: None,
+            insertion: None,
+            paints: Vec::new(),
+            objects: Vec::new(),
+            is_picture: false,
+            is_line: false,
+            label: None,
+            contents: Some(WrittenContents {
+                source: Arc::clone(source),
+                entries,
+            }),
+        })
+    }
+
+    pub(crate) fn contents(&self) -> Option<&WrittenContents> {
+        self.contents.as_ref()
+    }
+
+    pub(crate) fn lists(&self, entries: &Arc<[ContentsEntry]>) -> bool {
+        let contents = self.contents.as_ref();
+        contents.is_none_or(|contents| Arc::ptr_eq(&contents.source, entries))
     }
 
     fn of_custom_block(
@@ -360,6 +441,7 @@ impl WrittenParagraph {
             is_picture: false,
             is_line: false,
             label: Some(Arc::new(label)),
+            contents: None,
         }
     }
 
@@ -445,6 +527,9 @@ impl WrittenParagraph {
     }
 
     pub fn document_offset(&self, shown: CharOffset) -> CharOffset {
+        if self.contents.is_some() {
+            return CharOffset(0);
+        }
         match &self.insertion {
             Some(insertion) if shown >= insertion.end() => CharOffset(shown.0 - insertion.length()),
             Some(insertion) => shown.min(insertion.offset),

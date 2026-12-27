@@ -161,7 +161,7 @@ fn text_menu(on_link: bool, on_image: bool, in_table: bool) -> Vec<Row> {
         Condition::OnLink => on_link,
         Condition::OnImage => on_image,
         Condition::InTable => in_table,
-        Condition::HasReview | Condition::HasRevisions => false,
+        Condition::HasReview | Condition::HasRevisions | Condition::OnContents => false,
         other => panic!("{other:?}"),
     }))
 }

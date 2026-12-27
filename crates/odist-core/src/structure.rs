@@ -61,8 +61,16 @@ impl Node {
         let content_fits = match (&self.kind, &self.content) {
             (NodeKind::Unknown(_), _)
             | (NodeKind::Paragraph, Content::Text(_))
-            | (NodeKind::Image | NodeKind::HorizontalLine, Content::Leaf) => true,
-            (NodeKind::Paragraph | NodeKind::Image | NodeKind::HorizontalLine, _) => false,
+            | (NodeKind::Image | NodeKind::HorizontalLine | NodeKind::Contents, Content::Leaf) => {
+                true
+            }
+            (
+                NodeKind::Paragraph
+                | NodeKind::Image
+                | NodeKind::HorizontalLine
+                | NodeKind::Contents,
+                _,
+            ) => false,
             (_, content) => matches!(content, Content::Children(_)),
         };
         content_fits

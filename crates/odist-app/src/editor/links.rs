@@ -32,6 +32,7 @@ pub enum LinkEvent {
     Edit,
     Open(Arc<str>),
     PointedAt(Option<Pointed>),
+    ChooseHeading,
 }
 
 impl EventEmitter<LinkEvent> for EditorView {}

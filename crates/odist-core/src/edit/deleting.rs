@@ -34,7 +34,7 @@ pub fn delete_backward(
     let previous = document.previous_block(node.id);
     if previous.is_some() && starts_with_a_break(document, node.id) {
         set_break(&mut builder, node.id, None);
-    } else if node.kind == NodeKind::HorizontalLine {
+    } else if matches!(node.kind, NodeKind::HorizontalLine | NodeKind::Contents) {
         return remove_block(builder, node.id);
     } else if node.list().is_some() {
         builder.set_attribute(node.id, attribute::LIST, None);

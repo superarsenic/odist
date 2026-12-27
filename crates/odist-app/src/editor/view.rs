@@ -11,6 +11,7 @@ use super::images::ImageCommand;
 use super::input_mode::InputMode;
 use super::layout_pool::LayoutPool;
 use super::links::LinkCommand;
+use super::links::LinkEvent;
 use super::mouse::{Drag, Grip, MenuWanted};
 use super::naming::LabelWanted;
 use super::notice::{Notice, Refusal};
@@ -836,6 +837,7 @@ impl EditorView {
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) if is_composing => {}
             EditorCommand::Comment(command) => self.run_on_comment(command, window, cx),
             EditorCommand::Change(command) => self.run_on_change(command, window, cx),
+            EditorCommand::OpenContents => cx.emit(LinkEvent::ChooseHeading),
             EditorCommand::Copy => {
                 self.copy(cx);
             }

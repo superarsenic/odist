@@ -43,7 +43,27 @@ impl DocumentLayout {
         ))
     }
 
+    fn is_contents(&mut self, node: Id) -> bool {
+        let written = self.paragraph(node);
+        written.is_some_and(|written| written.contents().is_some())
+    }
+
+    fn out_of_contents(&mut self, from: Position, movement: Movement) -> Option<Position> {
+        if !self.is_contents(from.node) {
+            return None;
+        }
+        let forward = match movement {
+            Movement::Left | Movement::WordLeft => false,
+            Movement::Right | Movement::WordRight => true,
+            _ => return None,
+        };
+        Some(self.edge_of_neighbour(from.node, forward).unwrap_or(from))
+    }
+
     pub fn moved(&mut self, from: Position, movement: Movement, x: Option<f32>) -> Position {
+        if let Some(outside) = self.out_of_contents(from, movement) {
+            return outside;
+        }
         let to = match movement {
             Movement::Left => self.beside(from, false),
             Movement::Right => self.beside(from, true),
@@ -213,7 +233,11 @@ impl DocumentLayout {
         let x = x.or_else(|| self.caret_x(from))?;
         let written = self.paragraph(from.node)?;
         let layout = written.layout();
-        let line = layout.line_at(written.shown_offset(from.offset));
+        let line = if down && written.contents().is_some() {
+            layout.lines().len() - 1
+        } else {
+            layout.line_at(written.shown_offset(from.offset))
+        };
         let next = if down {
             Some(line + 1).filter(|&next| next < layout.lines().len())
         } else {

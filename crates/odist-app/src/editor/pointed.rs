@@ -3,6 +3,7 @@ use super::view::EditorView;
 use gpui::{Bounds, Context, CursorStyle, MouseDownEvent, MouseMoveEvent, Pixels, Window};
 use odist_core::{Id, edit};
 use odist_scene::{Point, Rectangle};
+use odist_workspace::ProjectPlace;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,7 +23,17 @@ impl EditorView {
     fn target_at(&mut self, point: Point) -> Option<(Target, Rectangle)> {
         self.mark_at(point)
             .or_else(|| self.note_number_at(point))
+            .or_else(|| self.contents_entry_at(point))
             .or_else(|| self.link_at(point))
+    }
+
+    fn contents_entry_at(&mut self, point: Point) -> Option<(Target, Rectangle)> {
+        let (heading, area) = self.page.layout_mut().contents_entry_at(point)?;
+        let place = ProjectPlace {
+            document: self.page.document().id(),
+            paragraph: Some(heading),
+        };
+        Some((Target::Link(place.to_string().into()), area))
     }
 
     fn mark_at(&mut self, point: Point) -> Option<(Target, Rectangle)> {

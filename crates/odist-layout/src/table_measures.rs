@@ -92,6 +92,7 @@ impl DocumentLayout {
                         counted: &self.blocks.counted(child),
                         insertion: None,
                         with_other_number: None,
+                        entries: &self.settings.entries,
                     };
                     let styles = &self.settings.styles;
                     natural_width(&mut self.typesetter, styles, source, &area.room)

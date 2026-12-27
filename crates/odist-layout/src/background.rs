@@ -148,6 +148,7 @@ fn finish(order: Order, typesetter: &mut Typesetter, settings: &Settings) -> Vec
             counted: &paragraph.counted,
             insertion: None,
             with_other_number: paragraph.with_other_number.clone(),
+            entries: &settings.entries,
         })
         .collect();
     let written = written_by(typesetter, settings, &nodes, &order.room);

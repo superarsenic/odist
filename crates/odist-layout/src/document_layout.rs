@@ -71,6 +71,7 @@ impl DocumentLayout {
                 longest_turned_line: longest_turned_line(&sheet),
                 column_height: column_height(&sheet),
                 epoch: 0,
+                entries: Arc::default(),
             },
             marginalia: Marginalia::default(),
             background: Background::new(&typesetter),
@@ -91,6 +92,7 @@ impl DocumentLayout {
         blocks.flow_in_pages(sheet.paper().is_some(), NotePlace::default());
         blocks.update(document, &Changes::unknown(), settings);
         blocks.renumber_everything(document, numbers);
+        layout.follow_headings();
         layout.show();
         layout
     }
@@ -103,6 +105,7 @@ impl DocumentLayout {
         self.document = document;
         self.blocks.update(&self.document, changes, &self.settings);
         self.follow_numbers(changes);
+        self.follow_headings();
         debug_assert_eq!(
             self.blocks.first_missed_change(&self.document, None),
             None,
@@ -223,6 +226,7 @@ impl DocumentLayout {
         if styles.generation() != self.settings.styles.generation() {
             self.settings.styles = styles;
             self.blocks.read_tables(&self.document, &self.settings);
+            self.follow_headings();
             self.lay_out_everything_again();
         }
     }
@@ -301,6 +305,7 @@ impl DocumentLayout {
                     counted,
                     with_other_number: former.filter(|_| insertion.is_none()),
                     insertion,
+                    entries: &self.settings.entries,
                 }
             })
             .collect();

@@ -2,6 +2,7 @@ mod annotation;
 mod apply;
 mod attributes;
 mod calculation;
+mod contents;
 mod document;
 pub mod edit;
 pub mod encoding;
@@ -30,6 +31,7 @@ mod walk;
 
 pub use annotation::{Annotation, AnnotationMark, AnnotationRole, AnnotationSet, Reviewer};
 pub use attributes::Attributes;
+pub use contents::ContentsEntry;
 pub use document::{Document, DocumentParts};
 pub use footnote::FOOTNOTE_OBJECT;
 pub use formula::{FormulaError, is_formula, stored_formula};

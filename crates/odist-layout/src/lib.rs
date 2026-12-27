@@ -7,6 +7,7 @@ mod borders;
 mod boxes;
 mod changes;
 mod contents;
+mod contents_block;
 mod custom_block;
 mod descent;
 mod document_layout;

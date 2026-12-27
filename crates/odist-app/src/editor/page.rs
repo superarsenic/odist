@@ -317,6 +317,7 @@ impl Page {
             Condition::HasSelection => !self.selection.is_empty(),
             Condition::HasComments => !self.comments().is_empty(),
             Condition::OnComment => self.comment_at_caret().is_some(),
+            Condition::OnContents => edit::contents_at(self.document(), self.selection).is_some(),
             Condition::HasChanges => edit::has_changes(self.document()),
             Condition::OnChange => {
                 self.change_at_caret().is_some()
@@ -456,6 +457,13 @@ impl Page {
                 });
                 self.commit(edit)
             }
+            EditorCommand::InsertContents => {
+                let edit = edit::insert_contents(document, selection, &|style| {
+                    self.styles.is_followed_by_body(style)
+                });
+                self.commit(edit)
+            }
+            EditorCommand::OpenContents => Ok(()),
             EditorCommand::RemoveExtensionBlock => {
                 self.commit(edit::remove_extension_block(document, selection))
             }
@@ -528,7 +536,7 @@ impl Page {
 
     fn is_on_a_block_without_text(&self) -> bool {
         let line = edit::horizontal_line_at(self.document(), self.selection);
-        line.is_some() || self.meets(Condition::OnBlockImage)
+        line.is_some() || self.meets(Condition::OnBlockImage) || self.meets(Condition::OnContents)
     }
 
     pub fn copied_fragment(&self, whole_cells: bool) -> Option<Document> {

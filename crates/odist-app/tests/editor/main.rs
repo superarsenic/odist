@@ -3,6 +3,7 @@
 mod boxes;
 mod breaks;
 mod clipboard;
+mod contents;
 mod desk;
 mod footnotes;
 mod formatting;

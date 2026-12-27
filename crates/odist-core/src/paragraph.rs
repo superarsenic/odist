@@ -6,6 +6,7 @@ pub const LIST_LEVEL_COUNT: u8 = 9;
 
 pub mod attribute {
     pub const ALIGNMENT: &str = "alignment";
+    pub const CONTENTS_LEVELS: &str = "contentsLevels";
     pub const COLUMNS: &str = "columns";
     pub const LIST: &str = "list";
     pub const BREAK: &str = "break";

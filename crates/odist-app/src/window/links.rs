@@ -1,3 +1,4 @@
+use super::commands::WindowCommand;
 use super::main_window::MainWindow;
 use super::palette_entries::{Links, Offered};
 use crate::editor::LinkEvent;
@@ -20,6 +21,9 @@ impl MainWindow {
             LinkEvent::Edit => self.offer_links(window, cx),
             LinkEvent::Open(address) => self.open_link(address, window, cx),
             LinkEvent::PointedAt(pointed) => self.point_at(pointed.clone(), cx),
+            LinkEvent::ChooseHeading => {
+                self.run_in_window(WindowCommand::ShowHeadings, window, cx);
+            }
         }
     }
 
