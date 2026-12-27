@@ -39,6 +39,8 @@ fn the_button_at_the_selection_makes_a_revision_that_is_marked(cx: &mut TestAppC
     let mut shelf = with_revisions(&folder, cx);
     assert!(shelf.has(ADD) && !shelf.has(MARK));
     shelf.point_and_click(ADD);
+    let (mark, add) = (shelf.area(MARK).unwrap(), shelf.area(ADD).unwrap());
+    assert!(add.left() >= mark.right(), "the button covers the mark");
     assert_eq!(names(&mut shelf), ["Revision 1", "Revision 2"]);
     assert!(shelf.has(MARK));
     shelf.cx.simulate_input("book");

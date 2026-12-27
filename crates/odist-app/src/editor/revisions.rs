@@ -1,12 +1,11 @@
 use super::aids::Aids;
 use super::notice::Notice;
 use super::page::Page;
-use super::paste_bar::corner_beside;
 use super::view::EditorView;
 use crate::theme::{RADIUS, SMALL_FONT_SIZE, Theme};
 use gpui::{
     AnyElement, Bounds, Context, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    Pixels, Role, StatefulInteractiveElement, Styled, Window, div, px, size,
+    Pixels, Role, StatefulInteractiveElement, Styled, Window, div, point, px, size,
 };
 use gpui_component::tooltip::Tooltip;
 use odist_core::edit::{RevisedPart, RevisedPlace, RevisionError, revised_parts};
@@ -20,6 +19,7 @@ const MOST_DOTS: usize = 6;
 const COUNT_WIDTH: f32 = 22.0;
 const LINE: f32 = 2.0;
 const AROUND: f32 = 4.0;
+const SHORTEST_TRUNK: f32 = 10.0;
 const FROM_TEXT: f32 = 12.0;
 const ADD_SIZE: f32 = 26.0;
 const UNDERLINE_OPACITY: f32 = 0.55;
@@ -66,6 +66,7 @@ impl EditorView {
         }
         let parts = self.revised.parts_of(&self.page);
         let mut shown = Vec::new();
+        let mut taken = Vec::new();
         for (index, part) in parts.iter().enumerate() {
             let Some(marked) = self.marked(part) else {
                 continue;
@@ -74,9 +75,13 @@ impl EditorView {
                 shown.extend(marked.lines.iter().map(|line| underline(*line, cx)));
             }
             shown.extend(mark(index, part, &marked, cx));
+            taken.extend(marked.lines.first().map(|line| Bounds {
+                origin: point(marked.left, line.top()),
+                size: size(width_of(part), line.size.height),
+            }));
         }
         if !has_paste_bar {
-            shown.extend(self.add_button(cx));
+            shown.extend(self.add_button(&taken, cx));
         }
         shown
     }
@@ -99,27 +104,50 @@ impl EditorView {
         if !lines.iter().any(is_seen) {
             return None;
         }
+        Some(Marked {
+            lines,
+            left: self.left_in_margin(width_of(part)),
+        })
+    }
+
+    fn left_in_margin(&self, width: Pixels) -> Pixels {
         let text_width = self.page.paper().map_or_else(
             || self.sight.column_width(),
             |paper| paper.width - paper.margin_left - paper.margin_right,
         );
-        let edge = in_view(Rectangle::new(text_width, 0.0, 0.0, 0.0)).left() + px(FROM_TEXT);
-        let covered = px(self.covered().right);
-        let furthest = self.area().size.width - covered - width_of(part) - px(AROUND);
-        Some(Marked {
-            lines,
-            left: edge.min(furthest),
-        })
+        let edge = self.in_window(Rectangle::new(text_width, 0.0, 0.0, 0.0));
+        let edge = edge.left() - self.area().left() + px(FROM_TEXT);
+        edge.min(self.furthest_left(width))
     }
 
-    fn add_button(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn furthest_left(&self, width: Pixels) -> Pixels {
+        let area = self.area();
+        area.size.width - px(self.covered().right) - width - px(AROUND)
+    }
+
+    fn add_button(
+        &mut self,
+        taken: &[Bounds<Pixels>],
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         if self.page.selection().is_empty() || self.drag.is_some() {
             return None;
         }
         let caret = self.shown_caret()?;
-        let caret = self.in_window(caret);
-        let own = size(px(ADD_SIZE), px(ADD_SIZE));
-        let corner = corner_beside(own, caret, self.area(), self.covered(), false)?;
+        let area = self.area();
+        let caret = self.in_window(caret) - area.origin;
+        if caret.bottom() <= px(0.0) || caret.top() >= area.size.height {
+            return None;
+        }
+        let top = caret.top() + (caret.size.height - px(ADD_SIZE)) / 2.0;
+        let own = px(ADD_SIZE);
+        let beside = taken
+            .iter()
+            .filter(|mark| mark.top() < top + own && top < mark.bottom())
+            .map(|mark| mark.right() + px(AROUND))
+            .reduce(Pixels::max);
+        let left = beside.unwrap_or_else(|| self.left_in_margin(own));
+        let left = left.min(self.furthest_left(own));
         let theme = Theme::of(cx);
         let button = div()
             .id("create-revision")
@@ -127,8 +155,8 @@ impl EditorView {
             .role(Role::Button)
             .aria_label("Create a revision")
             .absolute()
-            .left(corner.x)
-            .top(corner.y)
+            .left(left)
+            .top(top)
             .size(px(ADD_SIZE))
             .flex()
             .items_center()
@@ -230,7 +258,11 @@ fn mark(
     let trunk = div()
         .ml(px(AROUND + (DOT - LINE) / 2.0))
         .w(px(LINE))
-        .h(trunk)
+        .h(if trunk < px(SHORTEST_TRUNK) {
+            px(0.0)
+        } else {
+            trunk
+        })
         .bg(theme.accent);
     let wanted = part.id;
     let tip = name.clone();
