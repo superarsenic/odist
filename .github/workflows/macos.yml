@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Restore built dependencies
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             ~/.cargo/registry
@@ -50,6 +50,13 @@ jobs:
           path: |
             Sanat-macos-arm64.zip
             started.png
+      - name: Keep built dependencies
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: macos-${{ github.run_id }}
       - name: Test what draws no windows
         run: >
           cargo test --locked --no-fail-fast --workspace

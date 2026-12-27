@@ -247,6 +247,10 @@ pub fn hold_as_the_older_program_does(path: &Path) {
 }
 
 #[test]
+#[cfg_attr(
+    target_os = "macos",
+    ignore = "the older program was never made for macOS"
+)]
 fn a_file_that_the_older_program_holds_open_is_not_read() {
     if let Some(path) = std::env::var_os(HELD_BY_CHILD) {
         hold_as_the_older_program_does(path.as_ref());

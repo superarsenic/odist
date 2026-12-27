@@ -230,6 +230,10 @@ fn copies_that_cannot_be_read_or_placed_are_named() {
 }
 
 #[test]
+#[cfg_attr(
+    target_os = "macos",
+    ignore = "the older program was never made for macOS"
+)]
 fn a_chapter_that_is_open_in_the_older_program_stops_the_import() {
     if let Some(path) = std::env::var_os(HELD_BY_CHILD) {
         hold_as_the_older_program_does(path.as_ref());

@@ -112,11 +112,21 @@ pub fn resolved_path(path: &Path) -> Result<PathBuf, StoreError> {
         return Ok(present.clone());
     }
     let Some(folder) = if_present(folder.canonicalize())? else {
-        return Ok(absolute);
+        return with_present_part_resolved(&absolute);
     };
     let spelled = present.as_deref().and_then(Path::file_name);
     let spelled = spelled.filter(|spelled| is_other_spelling(name, spelled));
     Ok(plain(folder).join(spelled.unwrap_or(name)))
+}
+
+fn with_present_part_resolved(absolute: &Path) -> Result<PathBuf, StoreError> {
+    for folder in absolute.ancestors().skip(1) {
+        if let Some(present) = if_present(folder.canonicalize())? {
+            let missing = absolute.strip_prefix(folder).unwrap_or(absolute);
+            return Ok(plain(present).join(missing));
+        }
+    }
+    Ok(absolute.to_owned())
 }
 
 fn is_other_spelling(name: &OsStr, spelled: &OsStr) -> bool {

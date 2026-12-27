@@ -348,6 +348,21 @@ fn changes_stay_on_this_computer_while_the_cloud_folder_is_missing() {
     assert_eq!(text_in(&cloud.chapter()), "start offline and more again");
 }
 
+#[cfg(unix)]
+#[test]
+fn a_chapter_behind_a_link_opens_while_its_cloud_folder_is_missing() {
+    let cloud = Cloud::with(&plain(&["start"]));
+    let link = cloud.folder.file("link");
+    std::os::unix::fs::symlink(cloud.folder.file("."), &link).unwrap();
+    let chapter = link.join("Wölke").join("Chapter.sana");
+    let open = || DocumentStore::open_through_copy(&chapter, &cloud.work()).unwrap();
+    let mut store = open();
+    append(&mut store, " offline");
+    fs::rename(cloud.shared(), cloud.folder.file("away")).unwrap();
+    assert!(store.close().is_err());
+    assert_eq!(first_text(open().document()), "start offline");
+}
+
 fn held_lock(cloud: &Cloud, chapter: &str) -> fs::File {
     let mut files = files_in(&cloud.work()).into_iter();
     let origin = files.find(|file| {
