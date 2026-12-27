@@ -1,4 +1,5 @@
 use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
+use proptest::prelude::*;
 use sanat_interchange::Asset;
 use sanat_workspace::{decoded, imported_picture};
 use std::io::Cursor;
@@ -47,6 +48,20 @@ fn damaged_pictures_are_none() {
     assert_eq!(size_of(&whole[..40]), None);
     assert_eq!(size_of(b""), None);
     assert_eq!(size_of(b"text"), None);
+}
+
+#[test]
+fn a_small_file_that_claims_a_huge_canvas_is_refused() {
+    let mut gif = written(24, 16, ImageFormat::Gif);
+    let claim = |gif: &mut Vec<u8>, width: u16, height: u16| {
+        gif[6..8].copy_from_slice(&width.to_le_bytes());
+        gif[8..10].copy_from_slice(&height.to_le_bytes());
+    };
+    claim(&mut gif, 200, 100);
+    assert_eq!(size_of(&gif), Some((200, 100)));
+    claim(&mut gif, 20_000, 16_000);
+    assert_eq!(size_of(&gif), None);
+    assert!(imported_picture(&gif).is_none());
 }
 
 #[test]
@@ -104,4 +119,44 @@ fn damaged_and_unknown_pictures_are_refused() {
         assert_eq!(imported_picture(bytes), None);
     }
     assert_eq!(imported_picture(&written(6, 4, ImageFormat::Qoi)), None);
+}
+
+const EVERY_KIND: [ImageFormat; 7] = [
+    ImageFormat::Png,
+    ImageFormat::Jpeg,
+    ImageFormat::Gif,
+    ImageFormat::WebP,
+    ImageFormat::Bmp,
+    ImageFormat::Ico,
+    ImageFormat::Tiff,
+];
+
+const TELLING_BYTES: [u8; 6] = [0x00, 0x01, 0x7f, 0x80, 0xfe, 0xff];
+
+fn changed_bytes() -> impl Strategy<Value = Vec<(prop::sample::Index, u8)>> {
+    let byte = prop_oneof![any::<u8>(), prop::sample::select(TELLING_BYTES.to_vec())];
+    prop::collection::vec((any::<prop::sample::Index>(), byte), 1..6)
+}
+
+proptest! {
+    #[test]
+    fn changed_pictures_are_read_or_refused(
+        format in prop::sample::select(EVERY_KIND.to_vec()),
+        only_the_start in any::<bool>(),
+        changes in changed_bytes(),
+        kept in 0.5..1.5_f64,
+    ) {
+        let mut bytes = written(24, 16, format);
+        let reach = if only_the_start { bytes.len().min(64) } else { bytes.len() };
+        for (place, byte) in changes {
+            bytes[place.index(reach)] = byte;
+        }
+        let length = bytes.len() as f64 * kept.min(1.0);
+        bytes.truncate(length as usize);
+        size_of(&bytes);
+        if let Some(imported) = imported_picture(&bytes) {
+            prop_assert!(imported.picture.is_valid());
+            prop_assert!(decoded(&imported.asset).is_some());
+        }
+    }
 }
