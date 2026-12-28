@@ -121,15 +121,18 @@ for key, _, _ in SCHEMES:
     for mode in ("light", "dark"):
         assert (HERE / f"img/schemes/{key}-{mode}.webp").is_file(), key
 (OUT / "schemes.css").write_text("\n".join(css) + "\n", encoding="utf-8", newline="\n")
-buttons = "".join(f'<button type="button" id="scheme-{k}" data-pick="{k}" style="--ll:{d["light"][0]};--la:{d["light"][1]};--dl:{d["dark"][0]};--da:{d["dark"][1]}"><i></i>{t}</button>' for k, t, d in SCHEMES)
+FIRST = ["odist", "steelblue", "sapphire", "naysayer"]
+buttons = {k: f'<button type="button" id="scheme-{k}" data-pick="{k}" style="--ll:{d["light"][0]};--la:{d["light"][1]};--dl:{d["dark"][0]};--da:{d["dark"][1]}"><i></i>{t}</button>' for k, t, d in SCHEMES}
+first = "".join(buttons[k] for k in FIRST)
+more = "".join(b for k, b in buttons.items() if k not in FIRST)
 modes = "".join(f'<button type="button" id="mode-{k}" data-turn="{k}">{t}</button>' for k, t in (("light", "Light"), ("dark", "Dark")))
 GALLERY = [("columns", "Pages and columns", "Naysayer"), ("tables", "Table styles", "Odist"), ("pages", "Page settings", "Odist"), ("facing", "Facing pages", "Sapphire with metallic colours"), ("palette", "Command palette", "Rosé Pine"), ("search", "Search in all chapters", "Steel Blue"), ("changes", "Comments and tracked changes", "Everforest"), ("revisions", "Revisions", "Kanagawa"), ("split", "Two chapters side by side", "Nord"), ("hints", "Vim mode with key hints", "Gruvbox"), ("contents", "Table of contents of a project", "Solarized"), ("keys", "Key bindings", "Catppuccin"), ("export", "Export", "Odist"), ("preferences", "Preferences", "Oxocarbon"), ("free", "Distraction-free mode", "Vague")]
 gallery = "".join(f'<a href="img/gallery/{k}.webp"><img src="img/gallery/{k}-small.webp" width="800" height="500" loading="lazy" alt=""><b>{t}</b><span>{c}</span></a>' for k, t, c in GALLERY)
 page("index.html", "Odist", tagline, f'''<main class="front">
 <section class="top"><div><h1>Structured document editor</h1><p class="lead">{tagline}</p></div>
 <div class="get"><a class="button" id="get" href="#download">Download</a><p id="version">Windows, macOS and Linux</p></div></section>
-<div class="modes" role="group" aria-label="Light or dark">{modes}</div>
-<div class="schemes" role="group" aria-label="Colour scheme">{buttons}</div>
+<div class="looks"><div class="modes" role="group" aria-label="Light or dark">{modes}</div>
+<div class="schemes" role="group" aria-label="Colour scheme">{first}<details id="more"><summary>More themes</summary><div>{more}</div></details></div></div>
 <div class="shots"><img id="shot" width="2400" height="1306" alt="A chapter with a table, the list of chapters and the table settings"><noscript><img src="img/schemes/odist-light.webp" width="2400" height="1306" alt="A chapter with a table, the list of chapters and the table settings"></noscript></div>
 <section id="download"><h2>Download</h2>
 <div class="wide"><table class="files"><thead><tr><th>System</th><th>Processor</th><th>File</th></tr></thead><tbody>{rows}</tbody></table></div>

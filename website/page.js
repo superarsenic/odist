@@ -3,10 +3,12 @@
   const shot = document.getElementById("shot");
   const schemes = [...document.querySelectorAll("[data-pick]")];
   const modes = [...document.querySelectorAll("[data-turn]")];
+  const more = document.getElementById("more");
   const show = () => {
     const { scheme, mode } = root.dataset;
     schemes.forEach(b => b.setAttribute("aria-pressed", b.dataset.pick === scheme));
     modes.forEach(b => b.setAttribute("aria-pressed", b.dataset.turn === mode));
+    more?.firstElementChild.classList.toggle("chosen", !!more.querySelector("[aria-pressed=true]"));
     if (shot) shot.src = `img/schemes/${scheme}-${mode}.webp`;
   };
   const change = (name, value) => {
@@ -18,6 +20,20 @@
   schemes.forEach(b => b.addEventListener("click", () => change("scheme", b.dataset.pick)));
   modes.forEach(b => b.addEventListener("click", () => change("mode", b.dataset.turn)));
   show();
+  if (more) {
+    const close = () => { more.open = false; };
+    more.addEventListener("click", event => {
+      if (!event.target.closest("[data-pick]")) return;
+      close();
+      more.firstElementChild.focus();
+    });
+    more.addEventListener("keydown", event => {
+      if (event.key !== "Escape") return;
+      close();
+      more.firstElementChild.focus();
+    });
+    document.addEventListener("click", event => { if (!more.contains(event.target)) close(); });
+  }
 
   for (const pre of document.querySelectorAll("pre")) {
     const box = document.createElement("div");
