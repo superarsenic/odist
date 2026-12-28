@@ -1178,6 +1178,15 @@ impl MainWindow {
             }
             WindowCommand::ShowDetails => self.show_details(window, cx),
             WindowCommand::ShowLanguages => self.offer_languages(window, cx),
+            WindowCommand::SaveTemplate => {
+                self.project
+                    .update(cx, |project, cx| project.save_template(window, cx));
+            }
+            WindowCommand::ApplyTemplate => {
+                self.accept_typed_settings(window, cx);
+                self.project
+                    .update(cx, |project, cx| project.apply_template(window, cx));
+            }
             WindowCommand::ShowPreferences => self.show_preferences(Topic::Appearance, window, cx),
             WindowCommand::ShowExtensions => self.show_preferences(Topic::Extensions, window, cx),
             WindowCommand::ShowAbout => self.show_about(window, cx),
@@ -1368,9 +1377,12 @@ impl MainWindow {
                 | WindowCommand::ImportChapters,
                 _,
             ) => project.folder().is_some(),
-            (WindowCommand::ShowLanguages, _) => {
-                project.can_change_look() && !self.is_start_shown(cx)
-            }
+            (
+                WindowCommand::ShowLanguages
+                | WindowCommand::SaveTemplate
+                | WindowCommand::ApplyTemplate,
+                _,
+            ) => project.can_change_look() && !self.is_start_shown(cx),
             (WindowCommand::Chapter(number), _) => number < chapters,
             (WindowCommand::Turn(Switch::MenuBar | Switch::Toolbar | Switch::StatusBar), _) => {
                 !self.is_quiet()

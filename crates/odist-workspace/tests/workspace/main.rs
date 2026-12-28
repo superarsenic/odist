@@ -16,6 +16,7 @@ mod preferences;
 mod preferences_file;
 mod project_path;
 mod project_place;
+mod project_template;
 #[path = "../../../odist-pdf/tests/pdf/reader.rs"]
 #[allow(dead_code)]
 mod reader;

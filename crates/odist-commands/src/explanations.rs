@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 49] = [
+pub const EXPLANATIONS: [(&str, &str); 51] = [
     (
         "app.extensions.review",
         "Comments beside the page, and tracked changes.",
@@ -158,6 +158,14 @@ pub const EXPLANATIONS: [(&str, &str); 49] = [
         "Opens the project that a chapter or project file belongs to.",
     ),
     ("workspace.openSample", "Opens a new copy."),
+    (
+        "workspace.saveTemplate",
+        "Keeps styles and page settings in a file, without the text.",
+    ),
+    (
+        "workspace.applyTemplate",
+        "Gives the project the styles and page settings of a file.",
+    ),
 ];
 
 impl Command {

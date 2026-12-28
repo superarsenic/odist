@@ -60,6 +60,41 @@ fn read_again(styles: &Styles) -> Styles {
 }
 
 #[test]
+fn styles_of_a_template_replace_all_but_the_own_ones_it_does_not_know() {
+    let (remark, key) = (id(REMARK), id(KEY));
+    let bold = |name: &str| json!({ "style": name, "changes": { "bold": true } });
+    let mut project = sample();
+    project["styles"]
+        .as_array_mut()
+        .unwrap()
+        .extend([bold("Quote"), bold("Body")]);
+    project["tableStyles"] = json!([{ "id": KEY, "name": "Mine" }]);
+    let project = Styles::from_json(&project);
+    let template = Styles::from_json(&json!({
+        "styles": [
+            { "style": "Body", "changes": { "italic": true } },
+            { "style": format!("custom:{REMARK}"), "name": "Aside", "basedOn": "Body", "changes": {} },
+        ],
+    }));
+    let both = template.with_own_styles_of(&project);
+    let body = both.paragraphs.look(StyleRef::Body).unwrap();
+    assert!(body.italic && !body.bold);
+    let usual = Styles::default().paragraphs.look(StyleRef::Quote);
+    assert_ne!(project.paragraphs.look(StyleRef::Quote), usual);
+    assert_eq!(
+        both.paragraphs.changes(StyleRef::Quote),
+        template.paragraphs.changes(StyleRef::Quote)
+    );
+    let remark = both.paragraphs.name(StyleRef::Custom(remark));
+    assert_eq!(remark.as_deref(), Some("Aside"));
+    let key = both.characters.name(CharacterStyleRef::Custom(key));
+    assert_eq!(key.as_deref(), Some("Key"));
+    assert!(both.boxes.look(BoxStyleRef::Custom(id(TRY_IT))).is_some());
+    assert_eq!(both.tables, project.tables);
+    assert_eq!(template.with_own_styles_of(&both), both);
+}
+
+#[test]
 fn the_styles_of_the_sample_project_are_read_and_written() {
     let styles = Styles::from_json(&sample());
     let remark = StyleRef::Custom(id(REMARK));

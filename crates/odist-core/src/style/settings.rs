@@ -1,13 +1,16 @@
 use super::Styles;
+use crate::Id;
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
+const CUSTOM: &str = "custom:";
+const BLOCKS: &str = "blockStyle/";
 const FAMILIES: [(&str, &str, &str); 5] = [
     ("styles", "paragraphStyle/", "style"),
     ("characterStyles", "characterStyle/", "style"),
     ("boxStyles", "boxStyle/", "style"),
     ("tableStyles", "tableStyle/", "id"),
-    ("blockStyles", "blockStyle/", "id"),
+    ("blockStyles", BLOCKS, "id"),
 ];
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -35,7 +38,21 @@ impl StyleSettings {
     }
 }
 
+fn is_own(setting: &str) -> bool {
+    let name = setting.split_once('/').map_or(setting, |(_, name)| name);
+    let id = name.strip_prefix(CUSTOM).unwrap_or(name);
+    setting.starts_with(BLOCKS) || Id::parse(id).is_some()
+}
+
 impl Styles {
+    #[must_use]
+    pub fn with_own_styles_of(&self, other: &Self) -> Self {
+        let mut own = other.to_settings();
+        own.retain(|setting, _| is_own(setting));
+        own.extend(self.to_settings());
+        Self::from_settings(&own)
+    }
+
     pub fn to_settings(&self) -> BTreeMap<String, Value> {
         StyleSettings::of(&self.to_json()).settings
     }

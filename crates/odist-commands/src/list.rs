@@ -449,6 +449,8 @@ pub const COMMANDS: &[Command] = commands! {
         "workspace.openFolder", "Open folder as project…", Always, [], "cf";
         "workspace.exportProject", "Export project…", HasChapters, [], "cE";
         "workspace.language", "Project language…", Always, [], "cl";
+        "workspace.saveTemplate", "Save look as template…", Always, [], "cw";
+        "workspace.applyTemplate", "Apply template…", Always, [], "cW";
         "workspace.openSample", "Sample project", Always, [], "cS";
     }
 };

@@ -42,6 +42,8 @@ pub enum WindowCommand {
     DuplicateChapter,
     ShowDetails,
     ShowLanguages,
+    SaveTemplate,
+    ApplyTemplate,
     ShowPreferences,
     ExportPreferences,
     ImportPreferences,
@@ -107,7 +109,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 188] = [
+const COMMANDS: [(&str, WindowCommand); 190] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -164,6 +166,8 @@ const COMMANDS: [(&str, WindowCommand); 188] = [
         WindowCommand::DuplicateChapter,
     ),
     ("workspace.language", WindowCommand::ShowLanguages),
+    ("workspace.saveTemplate", WindowCommand::SaveTemplate),
+    ("workspace.applyTemplate", WindowCommand::ApplyTemplate),
     ("workspace.chapterDetails", WindowCommand::ShowDetails),
     (
         "editor.section.moveUp",

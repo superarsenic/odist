@@ -119,6 +119,13 @@ pub const MENUS: &[Menu] = &[
                     entry("workspace.exportProject").named("Project…"),
                 ],
             ),
+            submenu(
+                "Template",
+                &[
+                    entry("workspace.saveTemplate"),
+                    entry("workspace.applyTemplate"),
+                ],
+            ),
             Separator,
             entry("workspace.switchProject"),
             entry("app.welcome"),

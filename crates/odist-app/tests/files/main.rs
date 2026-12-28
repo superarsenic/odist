@@ -46,6 +46,7 @@ mod styles_dialog;
 mod table_settings;
 mod table_sizes;
 mod table_styles;
+mod templates;
 mod text_menu;
 mod text_settings;
 mod themes;

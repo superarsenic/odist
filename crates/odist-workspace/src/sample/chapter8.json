@@ -226,6 +226,23 @@
       "text": "Export this project as Markdown. Then import one of the files. Open the new chapter and the initial chapter in a split view. Compare them to see what Markdown keeps."
     },
     {
+      "id": "426f14d0-d016-551e-b892-9c8e2937fc6a",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Templates"
+    },
+    {
+      "id": "7e2ec5da-8909-5cda-ab6b-b2a8432dd002",
+      "kind": "paragraph",
+      "text": "Save look as template… keeps the styles and the page settings of a project in one file. This file does not contain text. Apply template… gives this look to a different project. The styles that you made in that project stay.",
+      "runs": [
+        {"length": 22, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 99},
+        {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 87}
+      ]
+    },
+    {
       "id": "46736b2b-f657-541c-ac9f-9e20094f4b64",
       "kind": "paragraph",
       "style": "Heading 1",
