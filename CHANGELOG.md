@@ -2,22 +2,18 @@
 
 What is new for people who use Odist, newest version first.
 
-## After 0.6
+## 0.6.0
 
 **New**
+- Tracked changes, in the extension Review. "Track changes" (Ctrl+Alt+Shift+E) is turned on for each chapter and stays with it. Inserted text is then underlined and deleted text is struck through, in the colour of its author, with a line in the margin. New formatting of characters gets the line in the margin only. Paragraph styles, tables and new pictures change at once.
+- Changes are accepted and rejected one by one, in the selected text or all together, in the menus under Edit and in the Comments tab, which lists them. "Show changes as accepted" shows the finished text until you press Escape, click or write.
+- Exports contain the text with all changes accepted, and the export window says so.
 - A table of contents can be put anywhere in a chapter, from the menu Insert. It lists the headings of the chapter or of the whole project and follows every change to them. Ctrl+click an entry to go to its heading, or press Alt+Enter to choose one.
 - "New contents chapter" makes a chapter that lists the whole project: every chapter with its headings below it. "Chapter titles" in the Contents tab leaves the chapters out.
 - The Contents tab of the settings panel sets what is listed and how many levels of headings. Each level has its own paragraph style, Contents 1 to Contents 6.
 - In a PDF, a table of contents has page numbers after a dotted line, and each entry leads to its heading. "Page numbers" in the Contents tab leaves them out. Markdown gets a linked list and plain text a simple one.
 - The page numbers of a table of contents are also on the screen when the text is shown on pages. For the whole project, they go on from chapter to chapter, as in a PDF of all chapters.
 - Chapters and folders can be put in any order: drag them in the list of chapters, use "Move chapter up" and "Move chapter down", or press Shift+K and Shift+J in the list. The order is kept in the project and used by exports, tables of contents and "Next chapter". Files keep their names, and a chapter stays in its folder.
-
-## Next
-
-**New**
-- Tracked changes, in the extension Review. "Track changes" (Ctrl+Alt+Shift+E) is turned on for each chapter and stays with it. Inserted text is then underlined and deleted text is struck through, in the colour of its author, with a line in the margin. New formatting of characters gets the line in the margin only. Paragraph styles, tables and new pictures change at once.
-- Changes are accepted and rejected one by one, in the selected text or all together, in the menus under Edit and in the Comments tab, which lists them. "Show changes as accepted" shows the finished text until you press Escape, click or write.
-- Exports contain the text with all changes accepted, and the export window says so.
 - The size of the interface is Small, Normal, Large, Very large or Largest, which is twice the normal size. Menus, toolbar, panels, windows and comments grow together, and pages keep their own zoom. A window that is too small for the chosen size shows a smaller one until it has room. It is at the top of Preferences under Appearance, and under View.
 - The interface can be compact: rows, fields, bars and the gaps between them are lower, and the text keeps its size. It is in Preferences under Appearance, and under View.
 - The interface can use any installed font: Preferences under Appearance, or "Interface font…" under View.
