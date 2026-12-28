@@ -136,10 +136,14 @@ fn the_controls_of_pages_and_zoom_are_in_the_middle_and_cover_no_text(cx: &mut T
     let width = shelf.cx.update(|window, _| window.viewport_size().width);
     let first = across(&mut shelf, "view.facingPages.toggle");
     let zoom_out = across(&mut shelf, "view.zoomOut");
-    assert!(zoom_out.left() - first.right() >= px(20.0));
+    let zoom_in = across(&mut shelf, "view.zoomIn");
     let last = across(&mut shelf, "view.zoomFitWidth");
-    let middle = (first.left() + last.right()) / 2.0;
-    assert!((middle - width / 2.0).abs() <= px(1.0));
+    let before = zoom_out.left() - first.right();
+    let after = last.left() - zoom_in.right();
+    assert!(before >= px(20.0));
+    assert!((before - after).abs() <= px(1.0), "{before} and {after}");
+    let percentage = across(&mut shelf, "view.zoomReset").center().x;
+    assert!((percentage - width / 2.0).abs() <= px(1.0));
     assert!(across(&mut shelf, "Page 1 of 1").right() <= first.left());
     assert!(last.right() <= across(&mut shelf, "1 word").left());
     assert!(across(&mut shelf, "1 word").right() <= across(&mut shelf, "Saved").left());

@@ -111,12 +111,12 @@ fn nothing_in_the_smallest_window_covers_the_zoom_controls(cx: &mut TestAppConte
     shelf.strike("ctrl-a");
     shelf.command("editor.character.apply.emphasis");
     shelf.cx.simulate_resize(size(px(640.0), px(480.0)));
-    let zoom_out = shelf.area("view.zoomOut").unwrap();
-    let zoom_in = shelf.area("view.zoomIn").unwrap();
+    let first = shelf.area("view.facingPages.toggle").unwrap();
+    let last = shelf.area("view.zoomFitWidth").unwrap();
     let styles = shelf.area("Body text · Emphasis").unwrap();
     let page = shelf.area("Page 1 of 1").unwrap();
     assert!(styles.right() <= page.left());
-    assert!(page.right() <= zoom_out.left());
-    assert!(shelf.area("dot-saved").unwrap().left() >= zoom_in.right());
+    assert!(page.right() <= first.left());
+    assert!(shelf.area("dot-saved").unwrap().left() >= last.right());
     finish(&mut shelf);
 }

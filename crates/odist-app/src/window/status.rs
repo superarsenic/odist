@@ -85,7 +85,8 @@ pub fn status_bar(
                 .items_center()
                 .gap(px(SPACE_BESIDE_ZOOM))
                 .children(has_pages.then(|| facing_pages_button(cx)))
-                .child(zoom_controls(has_pages, cx)),
+                .child(zoom_controls(cx))
+                .children(has_pages.then(|| fit_width_button(cx))),
         )
         .child(
             side()
@@ -180,7 +181,7 @@ fn side() -> Div {
     div().flex_1().min_w_0().truncate()
 }
 
-fn zoom_controls(has_pages: bool, cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
+fn zoom_controls(cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
     let zoom = Zoom::of(cx).0;
     let percentage = format!("{:.0}%", zoom * 100.0);
     let shown = percentage.clone();
@@ -212,21 +213,17 @@ fn zoom_controls(has_pages: bool, cx: &mut Context<MainWindow>) -> impl IntoElem
             cx,
         ),
     ];
-    let fit = has_pages.then(|| {
-        control(
-            "view.zoomFitWidth",
-            WindowCommand::FitWidth,
-            true,
-            icon("icons/fit-width.svg", cx),
-            cx,
-        )
-    });
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .children(steps)
-        .children(fit)
+    div().flex().flex_none().items_center().children(steps)
+}
+
+fn fit_width_button(cx: &mut Context<MainWindow>) -> AnyElement {
+    control(
+        "view.zoomFitWidth",
+        WindowCommand::FitWidth,
+        true,
+        icon("icons/fit-width.svg", cx),
+        cx,
+    )
 }
 
 fn facing_pages_button(cx: &mut Context<MainWindow>) -> AnyElement {
