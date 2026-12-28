@@ -20,7 +20,7 @@ impl DocumentLayout {
 
     pub fn content_height(&self) -> f64 {
         match (self.sheet.paper(), self.blocks.flow()) {
-            (Some(paper), Some(flow)) => paper.page_top(flow.page_count()),
+            (Some(paper), Some(flow)) => paper.height_of_pages(flow.page_count()),
             _ => self.blocks.height() + 2.0 * self.sheet.top_margin(),
         }
     }
@@ -154,7 +154,7 @@ impl DocumentLayout {
     fn anchor_on_page(&self, top: f64) -> Option<Anchor> {
         let paper = self.sheet.paper()?;
         let flow = self.blocks.flow()?;
-        let from_page = paper.page_at(top, flow.page_count());
+        let from_page = *paper.pages_at(top, flow.page_count()).start();
         let mut nearest = None;
         for page in from_page..flow.page_count() {
             for piece in self.things_on_pages(page..=page).own.pieces {

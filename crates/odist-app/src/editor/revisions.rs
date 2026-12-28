@@ -205,6 +205,7 @@ impl EditorView {
         if areas.is_empty() {
             areas.extend(self.page.layout_mut().caret_rectangle(anchor));
         }
+        let beside = areas.first().map_or(0.0, |area| area.x);
         let corner = self.area().origin;
         let in_view = |area: Rectangle| {
             let area = self.in_window(area);
@@ -218,16 +219,19 @@ impl EditorView {
         }
         Some(Marked {
             lines,
-            left: self.left_in_margin(width_of(part)),
+            left: self.left_in_margin(beside, width_of(part)),
         })
     }
 
-    fn left_in_margin(&self, width: Pixels) -> Pixels {
-        let text_width = self.page.paper().map_or_else(
+    fn left_in_margin(&self, beside: f32, width: Pixels) -> Pixels {
+        let text_right = self.page.paper().map_or_else(
             || self.sight.column_width(),
-            |paper| paper.width - paper.margin_left - paper.margin_right,
+            |paper| {
+                let text_width = paper.width - paper.margin_left - paper.margin_right;
+                paper.page_left_near(beside) + text_width
+            },
         );
-        let edge = self.in_window(Rectangle::new(text_width, 0.0, 0.0, 0.0));
+        let edge = self.in_window(Rectangle::new(text_right, 0.0, 0.0, 0.0));
         let edge = edge.left() - self.area().left() + px(FROM_TEXT);
         edge.min(self.furthest_left(width))
     }
@@ -246,6 +250,7 @@ impl EditorView {
             return None;
         }
         let caret = self.shown_caret()?;
+        let caret_left = caret.x;
         let area = self.area();
         let caret = self.in_window(caret) - area.origin;
         if caret.bottom() <= px(0.0) || caret.top() >= area.size.height {
@@ -258,7 +263,7 @@ impl EditorView {
             .filter(|mark| mark.top() < top + own && top < mark.bottom())
             .map(|mark| mark.right() + px(AROUND))
             .reduce(Pixels::max);
-        let left = beside.unwrap_or_else(|| self.left_in_margin(own));
+        let left = beside.unwrap_or_else(|| self.left_in_margin(caret_left, own));
         let left = left.min(self.furthest_left(own));
         let theme = Theme::of(cx);
         let button = div()

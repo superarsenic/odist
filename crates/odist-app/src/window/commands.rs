@@ -109,7 +109,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 190] = [
+const COMMANDS: [(&str, WindowCommand); 192] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -587,6 +587,14 @@ const COMMANDS: [(&str, WindowCommand); 190] = [
         WindowCommand::Choose(Contents::Highlights),
     ),
     ("view.pageless.toggle", WindowCommand::SwitchPageless),
+    (
+        "view.facingPages.toggle",
+        WindowCommand::Turn(Switch::FacingPages),
+    ),
+    (
+        "view.firstPageAlone.toggle",
+        WindowCommand::Turn(Switch::FirstPageAlone),
+    ),
     (
         "view.footnotesOnPages.toggle",
         WindowCommand::SwitchFootnotes,

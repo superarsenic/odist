@@ -168,6 +168,7 @@ impl Topic {
                     "BESIDE THE TEXT",
                     &[Switch::LineNumbers, Switch::ParagraphBars],
                 ),
+                ("PAGES", &[Switch::FacingPages, Switch::FirstPageAlone]),
                 (
                     "TABLES",
                     &[Switch::TableGuides, Switch::TableSettingsInTables],
@@ -200,6 +201,8 @@ const fn label(switch: Switch) -> &'static str {
         Switch::Toolbar => "Toolbar",
         Switch::StatusBar => "Status bar",
         Switch::WhitePages => "Dark pages",
+        Switch::FacingPages => "Facing pages",
+        Switch::FirstPageAlone => "First page on the right",
         Switch::LineNumbers => "Line numbers",
         Switch::RelativeLineNumbers => "Relative line numbers",
         Switch::ParagraphBars => "Paragraph bars",
@@ -234,6 +237,7 @@ const fn needed_by(switch: Switch) -> Option<Switch> {
         Switch::ParagraphBars => Some(Switch::LineNumbers),
         Switch::RelativeLineNumbers => Some(Switch::LineNumbers),
         Switch::ResolvedComments => Some(Switch::Comments),
+        Switch::FirstPageAlone => Some(Switch::FacingPages),
         _ => None,
     }
 }

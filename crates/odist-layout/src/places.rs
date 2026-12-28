@@ -35,6 +35,7 @@ pub(crate) struct Piece {
 #[derive(Clone, Copy, Default)]
 pub(crate) struct InColumn {
     pub(crate) x: f32,
+    pub(crate) page: u32,
     pub(crate) index: u8,
     pub(crate) columns: u8,
 }
@@ -166,7 +167,7 @@ impl DocumentLayout {
         }
         let top = paper.page_top(page) - self.top;
         Some(Rectangle::new(
-            -paper.margin_left,
+            paper.page_left(page) - paper.margin_left,
             top as f32,
             paper.width,
             paper.height,
@@ -205,7 +206,9 @@ impl DocumentLayout {
             return RangeInclusive::new(1, 0);
         };
         let count = flow.page_count();
-        paper.page_at(self.top, count)..=paper.page_at(self.top + self.view_height, count)
+        let first = *paper.pages_at(self.top, count).start();
+        let last = *paper.pages_at(self.top + self.view_height, count).end();
+        first..=last
     }
 
     pub(crate) fn things_in_view(&self) -> PageThings<'_> {
@@ -285,7 +288,7 @@ impl DocumentLayout {
             let page = self
                 .sheet
                 .paper()?
-                .page_at(y, self.blocks.flow()?.page_count());
+                .page_at(point.x, y, self.blocks.flow()?.page_count());
             if !self.lay_out_pages(page..=page) {
                 return self.hit_on_ready_page(page, point.x, y);
             }

@@ -155,7 +155,7 @@ impl<'a> Walk<'a> {
                     id: leaf.id,
                     index,
                     lines: leaf.lines_of(number),
-                    column: column_of(self.paper, fragment.column, fragment.columns),
+                    column: column_of(self.paper, page, fragment.column, fragment.columns),
                     text_top: self.paper.text_top(page) + f64::from(y),
                 });
             }
@@ -178,7 +178,7 @@ impl<'a> Walk<'a> {
                 id,
                 index,
                 lines: 0..blocks.line_count(id),
-                column: column_of(self.paper, fragment.column, fragment.columns),
+                column: column_of(self.paper, page, fragment.column, fragment.columns),
                 text_top: self.paper.text_top(page) + f64::from(y),
             });
         }
@@ -203,7 +203,7 @@ impl<'a> Walk<'a> {
             if self.pages.contains(&place.row.page) {
                 let top = y_of(paper, place);
                 let seen = self.layout.blocks.seen_in_rows(table, header.clone(), top);
-                let column = column_of(paper, place.column, place.row.columns);
+                let column = column_of(paper, place.row.page, place.column, place.row.columns);
                 self.layout.add_seen(seen, column, &mut self.found.repeated);
             }
         }
@@ -213,7 +213,7 @@ impl<'a> Walk<'a> {
                 let top = y_of(paper, place);
                 let rows = group.rows.clone();
                 let seen = self.layout.blocks.seen_in_rows(table, rows, top);
-                let column = column_of(paper, place.column, place.row.columns);
+                let column = column_of(paper, place.row.page, place.column, place.row.columns);
                 self.layout.add_seen(seen, column, &mut self.found.own);
             }
             return;
@@ -253,15 +253,20 @@ impl<'a> Walk<'a> {
     }
 }
 
-fn column_of(paper: &Paper, index: u8, columns: u8) -> InColumn {
+fn column_of(paper: &Paper, page: u32, index: u8, columns: u8) -> InColumn {
     InColumn {
-        x: offset_of(paper, index, columns),
+        x: left_of(paper, page, index, columns),
+        page,
         index,
         columns,
     }
 }
 
-pub(crate) fn offset_of(paper: &Paper, column: u8, columns: u8) -> f32 {
+pub(crate) fn left_of(paper: &Paper, page: u32, column: u8, columns: u8) -> f32 {
+    paper.page_left(page) + offset_of(paper, column, columns)
+}
+
+fn offset_of(paper: &Paper, column: u8, columns: u8) -> f32 {
     f32::from(column) * paper.column_stride(columns)
 }
 
@@ -277,7 +282,7 @@ pub(crate) fn areas_on_paper(
 ) -> Vec<PlacedArea> {
     let frames = frames.with_inset(inset);
     let placed = |area: FlowArea| PlacedArea {
-        x: left + offset_of(paper, area.column, area.columns),
+        x: left + left_of(paper, area.page, area.column, area.columns),
         top: paper.text_top(area.page) + f64::from(area.y),
         width,
         height: area.height,
@@ -397,7 +402,7 @@ impl DocumentLayout {
         let at = flow.units().get(self.blocks.unit_index(id)?)?.at();
         let paper = self.sheet.paper()?;
         Some(PlacedArea {
-            x: offset_of(paper, at.column, at.row.columns),
+            x: left_of(paper, at.row.page, at.column, at.row.columns),
             top: y_of(paper, at),
             width: paper.column_width(at.row.columns),
             height: 0.0,
@@ -461,7 +466,7 @@ impl DocumentLayout {
             rows_top: y_of(paper, place) - first,
             page: place.row.page,
             column: place.column,
-            x: offset_of(paper, place.column, place.row.columns),
+            x: left_of(paper, place.row.page, place.column, place.row.columns),
         })
     }
 
@@ -518,7 +523,7 @@ impl DocumentLayout {
                     fragment.y + level.drop_of_turned(self, node)
                 };
                 Some(LinePlace {
-                    x: offset_of(paper, fragment.column, fragment.columns),
+                    x: left_of(paper, page, fragment.column, fragment.columns),
                     text_top: paper.text_top(page) + f64::from(y),
                     page: Some(page),
                     column: fragment.column,
@@ -545,6 +550,7 @@ impl DocumentLayout {
 
     pub(crate) fn hit_on_ready_page(&self, page: u32, x: f32, y: f64) -> Option<Position> {
         let paper = self.sheet.paper()?;
+        let x = x - paper.page_left(page);
         let on_page = (y - paper.text_top(page)) as f32;
         let level = self.top_level()?;
         let units = self.blocks.flow()?.units_on(page);

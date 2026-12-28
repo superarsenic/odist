@@ -149,6 +149,8 @@ pub const COMMANDS: &[Command] = commands! {
         "view.whitePages.toggle", "Dark pages", HasDarkPages, ["Mod+Alt+Shift+P"], "vw";
         "view.pageless.toggle", "Pageless", HasChapter, ["Mod+Alt+L"], "vp";
         "view.footnotesOnPages.toggle", "Footnotes on pages", HasPages, [], "vF";
+        "view.facingPages.toggle", "Facing pages", HasPages, [], "v2";
+        "view.firstPageAlone.toggle", "First page on the right", HasPages, [], "v1";
         "view.centerPages", "Centre pages", HasChapter, ["Mod+Alt+C"], "vc";
         "view.zoomIn", "Zoom in", CanZoomIn, ["Mod+=", "Mod++", "Mod+Shift++"], "v+";
         "view.zoomOut", "Zoom out", CanZoomOut, ["Mod+-", "Mod+_"], "v-";

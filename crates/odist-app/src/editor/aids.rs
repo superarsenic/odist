@@ -1,4 +1,5 @@
 use gpui::{App, Global};
+use odist_layout::Arrangement;
 use odist_workspace::{ComputerSettings, Switch};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -14,6 +15,8 @@ pub struct Aids {
     pub offers_review: bool,
     pub shows_comments: bool,
     pub shows_resolved_comments: bool,
+    pub shows_facing_pages: bool,
+    pub shows_first_page_alone: bool,
 }
 
 impl Global for Aids {}
@@ -31,8 +34,20 @@ impl Aids {
             offers_review: is_on(Switch::ReviewExtension),
             shows_comments: !is_quiet && is_on(Switch::ReviewExtension) && is_on(Switch::Comments),
             shows_resolved_comments: is_on(Switch::ResolvedComments),
+            shows_facing_pages: is_on(Switch::FacingPages),
+            shows_first_page_alone: is_on(Switch::FirstPageAlone),
             shows_revisions: !is_quiet && is_on(Switch::RevisionsExtension),
             dims_others: is_quiet && is_on(Switch::DimOtherParagraphs),
+        }
+    }
+
+    pub fn arrangement(self) -> Arrangement {
+        if self.shows_facing_pages {
+            Arrangement::Facing {
+                first_is_alone: self.shows_first_page_alone,
+            }
+        } else {
+            Arrangement::OnePerRow
         }
     }
 

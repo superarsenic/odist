@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 51] = [
+pub const EXPLANATIONS: [(&str, &str); 53] = [
     (
         "app.extensions.review",
         "Comments beside the page, and tracked changes.",
@@ -83,6 +83,14 @@ pub const EXPLANATIONS: [(&str, &str); 51] = [
         "Turned off, pages stay white in dark mode, as they are printed.",
     ),
     ("view.pageless.toggle", "One long page without breaks."),
+    (
+        "view.facingPages.toggle",
+        "Two pages side by side, as in an open book.",
+    ),
+    (
+        "view.firstPageAlone.toggle",
+        "With facing pages, the first page stands alone on the right.",
+    ),
     (
         "view.footnotesOnPages.toggle",
         "Footnotes stand at the bottom of their page.",

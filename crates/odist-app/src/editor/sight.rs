@@ -134,7 +134,7 @@ impl Sight {
     fn sheet_width(&self, paper: Option<&Paper>) -> f32 {
         paper.map_or_else(
             || self.shown_column_width(),
-            |paper| paper.width * self.zoom.scale(),
+            |paper| paper.row_width() * self.zoom.scale(),
         )
     }
 
@@ -217,7 +217,7 @@ impl Sight {
         let fitting = paper.map_or(1.0, |paper| {
             let covered = self.covered.left + self.covered.right;
             let around = self.room.left + self.room.right;
-            f64::from((self.width - covered - around) / paper.width)
+            f64::from((self.width - covered - around) / paper.row_width())
         });
         Zoom(fitting.clamp(SMALLEST_ZOOM, LARGEST_ZOOM))
     }
@@ -350,6 +350,7 @@ fn towards_content(current: f32, change: f32, furthest: f32) -> f32 {
 mod tests {
     use super::*;
     use odist_core::PageSetup;
+    use odist_layout::Arrangement;
 
     fn sight(width: f32, zoom: f64) -> Sight {
         let mut sight = Sight::with_zoom(Zoom(zoom));
@@ -393,6 +394,24 @@ mod tests {
         let right = left + paper.width * zoom.scale();
         assert!((left - AROUND_PAGES).abs() < 1.0);
         assert!((500.0 - right - AROUND_PAGES).abs() < 1.0);
+    }
+
+    #[test]
+    fn facing_pages_are_fitted_and_centred_together() {
+        let first_is_alone = true;
+        let paper = paper().arranged(Arrangement::Facing { first_is_alone });
+        let mut fitted = sight(1000.0, 1.0);
+        fitted.settle(Some(&paper));
+        let (zoom, side) = fitted.fit_width_or_go_back(Some(&paper));
+        fitted.set_zoom(zoom);
+        fitted.put_side(side, Some(&paper));
+        fitted.settle(Some(&paper));
+        let text_left = fitted.origin(Some(&paper)).x;
+        let left = (text_left - paper.margin_left) * zoom.scale();
+        let right = left + paper.row_width() * zoom.scale();
+        assert!(paper.row_width() > 2.0 * paper.width);
+        assert!((left - AROUND_PAGES).abs() < 1.0);
+        assert!((1000.0 - right - AROUND_PAGES).abs() < 1.0);
     }
 
     #[test]

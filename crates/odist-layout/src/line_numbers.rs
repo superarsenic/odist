@@ -2,7 +2,7 @@ use crate::blocks::Blocks;
 use crate::document_layout::DocumentLayout;
 use crate::frame::{FrameRequest, PixelGrid};
 use crate::places::{InColumn, Piece, Shown};
-use crate::sheet::Sheet;
+use crate::sheet::{Paper, Sheet};
 use crate::stack::Count;
 use odist_core::{Id, MAX_TEXT_COLUMNS, Position};
 use odist_scene::{Color, Fill, Frame, GlyphRun, Layer, PlacedGlyph, Point, Rectangle};
@@ -168,6 +168,14 @@ impl DocumentLayout {
         let usual = self.settings.columns.usual;
         let columns = self.blocks.most_columns().max(usual);
         let lanes = |count: f32| count * LANE_WIDTH + GAP_BESIDE_SHEET;
+        let is_facing = self.sheet.paper().is_some_and(Paper::has_facing_pages);
+        if is_facing && shows_numbers {
+            let side = lanes(f32::from(columns));
+            return RoomBeside {
+                left: side,
+                right: side,
+            };
+        }
         let left = if columns >= MAX_TEXT_COLUMNS {
             LEFT_LANES_FOR_MOST_COLUMNS
         } else {
@@ -249,6 +257,21 @@ impl DocumentLayout {
                 is_right: false,
             };
         };
+        if paper.has_facing_pages() {
+            let is_right = paper.is_on_the_right(column.page);
+            let from_edge = if is_right {
+                column.columns.saturating_sub(column.index + 1)
+            } else {
+                column.index
+            };
+            let away = gap + f32::from(from_edge) * LANE_WIDTH / zoom;
+            let edge = if is_right {
+                paper.row_width() - paper.margin_left + away
+            } else {
+                -paper.margin_left - away
+            };
+            return Lane { edge, is_right };
+        }
         if column.is_last_of_several() {
             return Lane {
                 edge: paper.width - paper.margin_left + gap,

@@ -134,7 +134,7 @@ impl EditorView {
         let free = self.sight.width() - covered.left - covered.right;
         let wanted = self.room_for_cards(cx);
         let sheet = self.page.paper().map_or(NARROWEST_TEXT, |paper| {
-            paper.width * self.sight.zoom().scale()
+            paper.row_width() * self.sight.zoom().scale()
         });
         (sheet + left + wanted <= free + ROUNDING).then_some(wanted)
     }
@@ -323,7 +323,7 @@ impl EditorView {
     fn left_of_cards(&self, cx: &App) -> Pixels {
         let sheet_right = self.page.paper().map_or_else(
             || self.sight.column_width(),
-            |paper| paper.width - paper.margin_left,
+            |paper| paper.row_width() - paper.margin_left,
         );
         let edge = self.in_window(Rectangle::new(sheet_right, 0.0, 0.0, 0.0));
         edge.left() + gpui::px(self.room_for_cards(cx)) - px(WIDTH + FROM_EDGE)

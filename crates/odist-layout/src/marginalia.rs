@@ -1,5 +1,6 @@
 use crate::document_layout::DocumentLayout;
 use crate::line_numbers::Digits;
+use crate::paged::left_of;
 use crate::units::layout_units;
 use odist_core::{Id, PageNumberPosition, ParagraphBreak, ResolvedStyles, StyleRef};
 use odist_scene::Rectangle;
@@ -192,6 +193,7 @@ impl DocumentLayout {
             PageNumberPosition::TopRight | PageNumberPosition::BottomRight => room,
         };
         let y = band_top + (band - line.height) / 2.0;
+        let x = paper.page_left(page) + x;
         Some(Rectangle::new(x, y, line.width, line.height))
     }
 
@@ -257,7 +259,7 @@ impl DocumentLayout {
         } else {
             start.row.top + start.y
         };
-        let left = f32::from(start.column) * paper.column_stride(start.row.columns);
+        let left = left_of(paper, start.row.page, start.column, start.row.columns);
         let top = paper.text_top(start.row.page);
         Some((left, top + f64::from(above_text)))
     }

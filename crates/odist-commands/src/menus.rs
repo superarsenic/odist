@@ -221,6 +221,8 @@ pub const MENUS: &[Menu] = &[
                 "Pages",
                 &[
                     switch("view.pageless.toggle"),
+                    switch("view.facingPages.toggle"),
+                    switch("view.firstPageAlone.toggle").while_on(&["view.facingPages.toggle"]),
                     switch("view.footnotesOnPages.toggle"),
                     switch("view.whitePages.toggle"),
                     Separator,

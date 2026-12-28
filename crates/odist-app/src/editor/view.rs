@@ -669,6 +669,7 @@ impl EditorView {
         self.sight
             .resize(bounds.size.width.into(), bounds.size.height.into());
         self.shows_numbers = aids.shows_numbers;
+        self.page.arrange(aids.arrangement());
         let zoom = Zoom::of(cx);
         if zoom.is_same(self.sight.zoom()) {
             self.fit_page();

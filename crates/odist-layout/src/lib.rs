@@ -48,7 +48,7 @@ pub use odist_core::NotePlace;
 pub use palette::Palette;
 pub use pictures::{GrabbedPicture, PictureHandle};
 pub use places::LineArea;
-pub use sheet::{Paper, Sheet};
+pub use sheet::{Arrangement, Paper, Sheet};
 pub use tables::TableBorder;
 pub use units::{LAYOUT_UNITS_PER_INCH, layout_units};
 pub use written::WrittenParagraph;

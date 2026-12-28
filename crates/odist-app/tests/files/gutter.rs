@@ -2,6 +2,8 @@ use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{Modifiers, TestAppContext, px, size};
 use odist_app::editor::Aids;
+use odist_layout::Arrangement;
+use odist_store::PROJECT_FILE_NAME;
 use std::time::Duration;
 
 const OPTIONS: &str = "tool-editorOptions";
@@ -89,4 +91,28 @@ fn a_hint_goes_away_when_its_menu_or_list_opens(cx: &mut TestAppContext) {
         shelf.strike("escape");
     }
     finish(&mut shelf);
+}
+
+#[gpui::test]
+fn facing_pages_are_chosen_and_kept_without_changing_the_project(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    let arrangement = |shelf: &mut Shelf| gutter(shelf).arrangement();
+    assert_eq!(arrangement(&mut shelf), Arrangement::OnePerRow);
+    shelf.command("view.facingPages.toggle");
+    let first_is_alone = true;
+    assert_eq!(
+        arrangement(&mut shelf),
+        Arrangement::Facing { first_is_alone }
+    );
+    shelf.command("view.firstPageAlone.toggle");
+    let first_is_alone = false;
+    let in_pairs = Arrangement::Facing { first_is_alone };
+    assert_eq!(arrangement(&mut shelf), in_pairs);
+    assert!(!folder.book().join(PROJECT_FILE_NAME).exists());
+    finish(&mut shelf);
+    let mut again = Shelf::in_main_window(&folder, cx);
+    again.open_book(&folder);
+    assert_eq!(arrangement(&mut again), in_pairs);
+    finish(&mut again);
 }

@@ -118,20 +118,21 @@ impl DocumentLayout {
 
     pub(crate) fn notes_rules(&self) -> Vec<NotesRule> {
         let middle = f64::from(NOTES_GAP) / 2.0;
-        let rule = |top: f64| NotesRule {
-            left: 0.0,
+        let rule = |(left, top): (f32, f64)| NotesRule {
+            left,
             top,
             width: self.settings.columns.width(1) * RULE_SHARE,
         };
         let (Some(paper), Some(flow)) = (self.sheet.paper(), self.blocks.flow()) else {
             let top = self.notes().and_then(|notes| self.blocks.top_of(notes));
             let top = top.map(|top| self.sheet.top_margin() + top + middle);
-            return top.map(rule).into_iter().collect();
+            return top.map(|top| rule((0.0, top))).into_iter().collect();
         };
         if self.note_place == NotePlace::FootOfPage {
             let tops = self.visible_pages().filter_map(|page| {
                 let top = flow.top_of_notes(page)?;
-                (top >= NOTES_GAP).then(|| paper.text_top(page) + f64::from(top) - middle)
+                let place = paper.text_top(page) + f64::from(top) - middle;
+                (top >= NOTES_GAP).then(|| (paper.page_left(page), place))
             });
             return tops.map(rule).collect();
         }

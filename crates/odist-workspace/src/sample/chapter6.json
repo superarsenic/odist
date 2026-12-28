@@ -36,6 +36,17 @@
       ]
     },
     {
+      "id": "5b0a7c1e-8f35-4d0a-9a55-6f0f4c2d7e31",
+      "kind": "paragraph",
+      "text": "Facing pages shows two pages side by side, as in an open book. First page on the right puts the first page alone on the right. These commands change only the view on your computer.",
+      "runs": [
+        {"length": 12, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 51},
+        {"length": 23, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 94}
+      ]
+    },
+    {
       "id": "e40c5566-752d-5bd7-b635-020da9dc39e0",
       "kind": "paragraph",
       "style": "Heading 1",

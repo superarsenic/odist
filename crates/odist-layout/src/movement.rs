@@ -1,4 +1,5 @@
 use crate::document_layout::DocumentLayout;
+use crate::paged::left_of;
 use crate::written::WrittenParagraph;
 use odist_core::{CellPlace, CharOffset, Id, Position};
 use odist_scene::{Point, Rectangle};
@@ -104,8 +105,7 @@ impl DocumentLayout {
         } else {
             place.column.checked_sub(1)
         }?;
-        let stride = self.sheet.paper()?.column_stride(columns);
-        let x = f32::from(column) * stride + JUST_INSIDE;
+        let x = left_of(self.sheet.paper()?, page, column, columns) + JUST_INSIDE;
         let found = self.hit_test(Point { x, y })?;
         let reached = self.line_place(found.node, self.line_of_caret(found)?)?;
         (reached.column == column && reached.page == Some(page)).then_some(found)

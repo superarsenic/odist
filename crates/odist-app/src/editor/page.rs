@@ -17,7 +17,7 @@ use odist_core::{
     StyleSheet, TableExtent, Transaction, UndoGrouping,
 };
 use odist_interchange::{Paste, PasteContent, PasteLook};
-use odist_layout::{Changes, Composition, DocumentLayout, Movement, Paper, Sheet};
+use odist_layout::{Arrangement, Changes, Composition, DocumentLayout, Movement, Paper, Sheet};
 use odist_scene::{Point, Rectangle};
 use odist_text::Typesetter;
 use odist_vim::Place;
@@ -39,6 +39,7 @@ pub struct Page {
     styles: Arc<ResolvedStyles>,
     layout: DocumentLayout,
     paper: Option<Paper>,
+    arrangement: Arrangement,
     selection: Selection,
     wished_x: Option<f32>,
     pending_marks: Option<Marks>,
@@ -110,6 +111,7 @@ impl Page {
         let manuscript = self.manuscript.for_another_view();
         let mut page = Self::showing(manuscript, Arc::clone(&self.styles), typesetter);
         page.paper = self.paper;
+        page.arrangement = self.arrangement;
         page.layout.set_note_place(self.note_place());
         page.select_without_scrolling(self.selection);
         page
@@ -141,6 +143,7 @@ impl Page {
             resting: None,
             styles,
             paper: None,
+            arrangement: Arrangement::default(),
             selection: Selection::at(start),
             is_caret_wanted: false,
             unfollowed: Vec::new(),
@@ -253,7 +256,7 @@ impl Page {
     }
 
     pub fn set_setup(&mut self, setup: &PageSetup) {
-        self.paper = (!setup.pageless).then(|| Paper::new(setup));
+        self.paper = (!setup.pageless).then(|| Paper::new(setup).arranged(self.arrangement));
         self.layout.set_note_place(setup.note_place);
     }
 
@@ -263,6 +266,11 @@ impl Page {
 
     pub fn paper(&self) -> Option<&Paper> {
         self.paper.as_ref()
+    }
+
+    pub fn arrange(&mut self, arrangement: Arrangement) {
+        self.arrangement = arrangement;
+        self.paper = self.paper.map(|paper| paper.arranged(arrangement));
     }
 
     pub fn set_gap_between_pages(&mut self, gap: f32) {

@@ -98,6 +98,8 @@ pub enum Switch {
     Toolbar,
     StatusBar,
     WhitePages,
+    FacingPages,
+    FirstPageAlone,
     LineNumbers,
     RelativeLineNumbers,
     ParagraphBars,
@@ -138,13 +140,15 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 27] = [
         Self::Compact,
         Self::CursorBlinks,
         Self::MenuBar,
         Self::Toolbar,
         Self::StatusBar,
         Self::WhitePages,
+        Self::FacingPages,
+        Self::FirstPageAlone,
         Self::LineNumbers,
         Self::RelativeLineNumbers,
         Self::ParagraphBars,
@@ -197,6 +201,14 @@ impl Switch {
             Self::WhitePages => {
                 described("editor/whitePages", false, Some("view.whitePages.toggle"))
             }
+            Self::FacingPages => {
+                described("editor/facingPages", false, Some("view.facingPages.toggle"))
+            }
+            Self::FirstPageAlone => described(
+                "editor/firstPageAlone",
+                true,
+                Some("view.firstPageAlone.toggle"),
+            ),
             Self::LineNumbers => {
                 described("editor/lineNumbers", true, Some("view.lineNumbers.toggle"))
             }
