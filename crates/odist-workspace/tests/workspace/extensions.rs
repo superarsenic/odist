@@ -78,7 +78,7 @@ fn only_sound_extensions_are_read() {
             "{text}"
         );
     }
-    let newer = read(&with("formatVersion", json!(2)));
+    let newer = read(&with("formatVersion", json!(3)));
     assert!(matches!(newer, Err(ExtensionProblem::NewerFormat)));
     let included = read(&with("id", json!("odist.vim")));
     assert!(matches!(
@@ -201,4 +201,26 @@ fn only_extensions_that_are_on_offer_their_blocks() {
     window.turn_extension("odist.stat-blocks", false);
     assert!(window.offered_blocks(&extensions).is_empty());
     window.close().unwrap();
+}
+
+#[test]
+fn code_needs_the_format_that_older_versions_refuse() {
+    let with_code = |version: u64, code: Value| {
+        let mut manifest = manifest();
+        manifest["formatVersion"] = json!(version);
+        manifest["code"] = code;
+        ExtensionPackage::read(manifest.to_string().as_bytes())
+    };
+    let package = with_code(2, json!("local a = 1")).unwrap();
+    assert_eq!(package.code.as_deref(), Some("local a = 1"));
+    let plain = ExtensionPackage::read(&with("formatVersion", json!(2))).unwrap();
+    assert_eq!(plain.code, None);
+    assert!(matches!(
+        with_code(1, json!("local a = 1")),
+        Err(ExtensionProblem::Damaged("formatVersion"))
+    ));
+    assert!(matches!(
+        with_code(2, json!(5)),
+        Err(ExtensionProblem::Damaged("code"))
+    ));
 }

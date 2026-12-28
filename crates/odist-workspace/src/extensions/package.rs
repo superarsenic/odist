@@ -9,7 +9,8 @@ pub const EXTENSION_ENDING: &str = "odist-extension";
 pub const MAX_EXTENSION_BYTES: usize = 16 * 1024 * 1024;
 
 const FORMAT: &str = "odist-extension";
-const FORMAT_VERSION: u64 = 1;
+const WITHOUT_CODE: u64 = 1;
+const FORMAT_VERSION: u64 = 2;
 
 #[derive(Debug, Error)]
 pub enum ExtensionProblem {
@@ -35,6 +36,7 @@ pub struct ExtensionPackage {
     pub author: String,
     pub licence: String,
     pub blocks: Vec<BlockType>,
+    pub code: Option<String>,
 }
 
 impl ExtensionPackage {
@@ -48,8 +50,9 @@ impl ExtensionPackage {
         if manifest.get("format").and_then(Value::as_str) != Some(FORMAT) {
             return Err(ExtensionProblem::NotAnExtension);
         }
-        match manifest.get("formatVersion").and_then(Value::as_u64) {
-            Some(FORMAT_VERSION) => {}
+        let version = manifest.get("formatVersion").and_then(Value::as_u64);
+        match version {
+            Some(WITHOUT_CODE..=FORMAT_VERSION) => {}
             Some(version) if version > FORMAT_VERSION => return Err(ExtensionProblem::NewerFormat),
             _ => return Err(ExtensionProblem::Damaged("formatVersion")),
         }
@@ -61,7 +64,16 @@ impl ExtensionPackage {
         if let Some(known) = included.find(|known| known.id == id) {
             return Err(ExtensionProblem::Included(known.name));
         }
+        let code = match manifest.get("code") {
+            None => None,
+            Some(_) if version == Some(WITHOUT_CODE) => {
+                return Err(ExtensionProblem::Damaged("formatVersion"));
+            }
+            Some(Value::String(code)) => Some(code.clone()),
+            Some(_) => return Err(ExtensionProblem::Damaged("code")),
+        };
         Ok(Self {
+            code,
             blocks: blocks_of(&manifest, &id)?,
             id,
             name: line(&manifest, "name")?,
