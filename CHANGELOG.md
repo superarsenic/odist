@@ -2,6 +2,11 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.1
+
+**Fixed**
+- The line number of a merged cell no longer stands on top of the number of the row beside it. The number of the row is shown, or that of the merged cell while the cursor is in it.
+
 ## 0.7.0
 
 **New**

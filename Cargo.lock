@@ -4700,7 +4700,7 @@ dependencies = [
 
 [[package]]
 name = "odist-app"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "arboard",
  "embed-resource",
@@ -4732,7 +4732,7 @@ dependencies = [
 
 [[package]]
 name = "odist-commands"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "proptest",
  "serde_json",
@@ -4741,7 +4741,7 @@ dependencies = [
 
 [[package]]
 name = "odist-core"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "proptest",
  "rpds",
@@ -4752,7 +4752,7 @@ dependencies = [
 
 [[package]]
 name = "odist-interchange"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "html5ever 0.40.1",
  "odist-core",
@@ -4765,7 +4765,7 @@ dependencies = [
 
 [[package]]
 name = "odist-layout"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "odist-core",
  "odist-scene",
@@ -4777,7 +4777,7 @@ dependencies = [
 
 [[package]]
 name = "odist-pdf"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "image",
  "krilla",
@@ -4793,7 +4793,7 @@ dependencies = [
 
 [[package]]
 name = "odist-render"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "gpui",
  "gpui_platform",
@@ -4808,11 +4808,11 @@ dependencies = [
 
 [[package]]
 name = "odist-scene"
-version = "0.7.0"
+version = "0.7.1"
 
 [[package]]
 name = "odist-script"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "mlua",
  "serde_json",
@@ -4821,7 +4821,7 @@ dependencies = [
 
 [[package]]
 name = "odist-search"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "fancy-regex",
  "icu_segmenter",
@@ -4832,7 +4832,7 @@ dependencies = [
 
 [[package]]
 name = "odist-store"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "odist-core",
  "odist-interchange",
@@ -4846,7 +4846,7 @@ dependencies = [
 
 [[package]]
 name = "odist-text"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "icu_collator",
  "icu_locale_core",
@@ -4860,7 +4860,7 @@ dependencies = [
 
 [[package]]
 name = "odist-update"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "ed25519-dalek",
  "proptest",
@@ -4874,7 +4874,7 @@ dependencies = [
 
 [[package]]
 name = "odist-vim"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "icu_segmenter",
  "odist-commands",
@@ -4887,7 +4887,7 @@ dependencies = [
 
 [[package]]
 name = "odist-workspace"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "image",
  "odist-commands",
@@ -8603,7 +8603,7 @@ checksum = "5a9ad9395d31fa8d98f36d24dd4385da5ddf54e17dfa2a1a95e3cc5036e9b9a2"
 
 [[package]]
 name = "xtask"
-version = "0.7.0"
+version = "0.7.1"
 dependencies = [
  "object",
  "odist-update",
