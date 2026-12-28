@@ -1018,7 +1018,7 @@ impl Render for EditorView {
         let paste_bar = paste_bar.map(|bar| bar.element(&self.paste_bar.clone(), cx));
         let revisions = self.revision_marks(paste_bar.is_some(), cx);
         let comments = self.comment_cards(window, cx);
-        let offered_tags = self.tag_list(cx);
+        let offered_tags = self.tag_list(window, cx);
         let view = cx.entity();
         let painted = view.clone();
         let painter = self.painter.clone();

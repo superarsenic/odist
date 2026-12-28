@@ -4,8 +4,9 @@ use super::paste_bar::corner_beside;
 use super::view::EditorView;
 use crate::theme::{Theme, px, row_height, small_font_size};
 use gpui::{
-    AnyElement, App, Context, Global, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    Role, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, size,
+    AnyElement, App, Context, Focusable, Global, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Role, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder,
+    size,
 };
 use odist_core::edit::complete_tag;
 use odist_core::{Selection, TagCount, WrittenTag, tag_begun_before, tag_key};
@@ -146,8 +147,15 @@ impl EditorView {
         true
     }
 
-    pub(super) fn tag_list(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn tag_list(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         self.withdraw_outdated_tags();
+        if !self.focus_handle(cx).is_focused(window) {
+            self.offered_tags = None;
+        }
         self.offered_tags.as_ref()?;
         let caret = self.shown_caret()?;
         let caret = self.in_window(caret);

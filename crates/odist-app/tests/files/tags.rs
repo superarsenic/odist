@@ -153,6 +153,10 @@ fn known_tags_are_offered_while_one_is_typed(cx: &mut TestAppContext) {
     shelf.cx.simulate_input(" #p");
     shelf.point_and_click("offered-tag-1");
     assert!(shelf.text().contains("new #plot "));
+    shelf.cx.simulate_input("#p");
+    assert!(shelf.has("offered-tags"));
+    shelf.command("editor.tag.list");
+    assert!(shelf.has(FIRST) && !shelf.has("offered-tags"));
     finish(&mut shelf);
 }
 
