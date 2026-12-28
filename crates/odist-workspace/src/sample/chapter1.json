@@ -104,10 +104,10 @@
       "id": "e0bffff1-a04e-5df5-9897-2dae354eed46",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Import and export: PDF, Markdown, plain text, JSON and project files",
+      "text": "Import and export: PDF, Word, Markdown, plain text, JSON and project files",
       "runs": [
         {"length": 17, "link": "odist:3d66b2f4-bb71-5de8-9111-27a5f5a0f20b"},
-        {"length": 51}
+        {"length": 57}
       ]
     },
     {

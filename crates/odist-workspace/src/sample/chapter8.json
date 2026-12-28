@@ -91,6 +91,33 @@
       "text": "The pages as you see them, with links and an outline of the headings"
     },
     {
+      "id": "5cf99a26-e6a1-4e14-9ff2-0690b1ffba78",
+      "kind": "row",
+      "parent": "c6d84d8c-f89e-5afb-978f-02da21a4d50b"
+    },
+    {
+      "id": "a7b5eb6e-07f5-42d5-b3e3-077744592ea7",
+      "kind": "cell",
+      "parent": "5cf99a26-e6a1-4e14-9ff2-0690b1ffba78"
+    },
+    {
+      "id": "161f27a7-d96d-4966-8f06-2ae7455f2cad",
+      "kind": "paragraph",
+      "parent": "a7b5eb6e-07f5-42d5-b3e3-077744592ea7",
+      "text": "Word"
+    },
+    {
+      "id": "8ecb4bc8-5a35-4847-9e33-3cadf2b1e901",
+      "kind": "cell",
+      "parent": "5cf99a26-e6a1-4e14-9ff2-0690b1ffba78"
+    },
+    {
+      "id": "1c0304a1-8ad4-4f39-a9ce-e4117e6ff444",
+      "kind": "paragraph",
+      "parent": "8ecb4bc8-5a35-4847-9e33-3cadf2b1e901",
+      "text": "All text and formats, with comments and tracked changes. The file opens in Word and LibreOffice."
+    },
+    {
       "id": "863fb700-4dd9-5244-976f-f7ddcec87319",
       "kind": "row",
       "parent": "c6d84d8c-f89e-5afb-978f-02da21a4d50b"
@@ -174,7 +201,7 @@
     {
       "id": "1d7f7089-2ba7-5132-94d7-19d898f25e59",
       "kind": "paragraph",
-      "text": "A PDF contains all selected chapters in one file. The other formats make one file for each chapter in a new folder."
+      "text": "A PDF or a Word file contains all selected chapters. The other formats make one file for each chapter in a new folder."
     },
     {
       "id": "c5feab99-70e9-4c8e-b9e9-6e5d672076a9",

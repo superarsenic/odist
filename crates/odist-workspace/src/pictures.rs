@@ -1,3 +1,4 @@
+use image::codecs::jpeg::JpegEncoder;
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbaImage};
 use odist_interchange::{Asset, Assets, MAX_ASSET_BYTES, Picture};
@@ -11,6 +12,7 @@ use std::mem;
 use std::sync::Arc;
 
 const LONGEST_DRAWN_SIDE: u32 = 2560;
+const JPEG_QUALITY: u8 = 95;
 const LONGEST_SIDE: u32 = 65_535;
 const MOST_MEMORY_TO_DECODE: u64 = 1 << 30;
 const MOST_MEMORY_KEPT: usize = 128 << 20;
@@ -62,6 +64,26 @@ fn as_png(image: &DynamicImage) -> Option<Vec<u8>> {
         Some(bytes.into_inner())
     };
     write(image).or_else(|| write(&image.to_rgba8().into()))
+}
+
+pub(crate) fn drawn_everywhere(asset: &Asset) -> Option<Asset> {
+    let format = image::guess_format(&asset.bytes).ok()?;
+    if matches!(format, ImageFormat::Png | ImageFormat::Gif) {
+        return Some(asset.clone());
+    }
+    let (_, image, orientation) = opened(&asset.bytes)?;
+    if format != ImageFormat::Jpeg {
+        return Asset::image(ImageFormat::Png.to_mime_type(), &as_png(&image)?);
+    }
+    if orientation == Orientation::NoTransforms {
+        return Some(asset.clone());
+    }
+    let mut image = image;
+    image.apply_orientation(orientation);
+    let mut bytes = Vec::new();
+    let mut writer = JpegEncoder::new_with_quality(&mut bytes, JPEG_QUALITY);
+    writer.encode_image(&image.into_rgb8()).ok()?;
+    Asset::image(format.to_mime_type(), &bytes)
 }
 
 pub fn decoded(asset: &Asset) -> Option<Bitmap> {

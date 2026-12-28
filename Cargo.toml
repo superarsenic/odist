@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "xtask"]
 
 [workspace.package]
-version = "0.7.1"
+version = "0.7.2"
 edition = "2024"
 rust-version = "1.100"
 license = "GPL-3.0-or-later"
@@ -69,6 +69,8 @@ proptest = "1.12.0"
 insta = "1.49.0"
 krilla = { version = "=0.8.2", default-features = false, features = ["raster-images"] }
 mlua = { version = "=0.12.3", default-features = false, features = ["luau", "send"] }
+quick-xml = "0.41.0"
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 object = { version = "0.40.0", default-features = false, features = ["elf", "macho", "pe", "read_core", "std"] }
 
 [profile.dev]

@@ -10,6 +10,7 @@ mod image_path;
 mod json;
 mod link;
 mod markdown;
+mod office;
 mod paste;
 mod print_colors;
 
@@ -30,6 +31,7 @@ pub use json::{Import, JSON_VERSION, MAX_JSON_BYTES, from_json, to_json};
 pub use link::{external, is_external, typed_address, with_links};
 pub use markdown::{MAX_MARKDOWN_BYTES, MarkdownImport, from_markdown};
 pub use odist_core::{IMAGE_OBJECT, Picture};
+pub use office::{Book, BookChapter, LinkTarget, PageNumbers, WriteError, write_word};
 pub use paste::{
     ClipboardContents, MAX_PASTED_TEXT_BYTES, Paste, PasteContent, PasteLook, PasteTarget,
     read_paste,

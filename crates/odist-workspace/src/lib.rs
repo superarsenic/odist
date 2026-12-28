@@ -26,6 +26,7 @@ mod project_path;
 mod project_place;
 mod project_template;
 mod sample_project;
+mod word_export;
 
 pub use chapter_import::{ChapterNotImported, ImportProblem, ImportedChapter, import_chapter};
 pub use chapter_order::{ChapterOrder, Place, neighbour_around};
@@ -63,3 +64,4 @@ pub use project_path::ProjectPath;
 pub use project_place::ProjectPlace;
 pub use project_template::{ProjectTemplate, TEMPLATE_ENDING, TemplateError};
 pub use sample_project::{SampleError, SampleProject, Spelling, write_sample_project};
+pub use word_export::{WordExportError, WordLook, export_word};

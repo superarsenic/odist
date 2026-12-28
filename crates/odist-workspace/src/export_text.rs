@@ -13,7 +13,7 @@ pub fn text_of(
     listed: &Listed,
 ) -> Option<String> {
     match (format, image_folder) {
-        (Format::Pdf, _) => None,
+        (Format::Pdf | Format::Word, _) => None,
         (Format::Markdown, Some(folder)) => {
             Some(markdown_with(document, sheet, assets, folder, listed))
         }

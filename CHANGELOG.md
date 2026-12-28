@@ -2,6 +2,11 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.2
+
+**New**
+- Odist exports Word files (.docx). All selected chapters go into one file, with their styles, lists, tables, boxes, pictures, columns, links, footnotes and tables of contents. Comments and tracked changes stay comments and tracked changes in Word. The preview in the export window shows the pages.
+
 ## 0.7.1
 
 **Fixed**

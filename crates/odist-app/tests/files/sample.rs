@@ -62,6 +62,19 @@ fn the_whole_sample_is_exported_and_a_part_of_it_comes_back(cx: &mut TestAppCont
     assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
     assert!(!shelf.has_problem());
 
+    let word = folder.0.join("book.docx");
+    shelf.command("workspace.exportProject");
+    shelf.point_and_click("export-format-Word");
+    shelf.will_choose(word.clone());
+    shelf.point_and_click("Export…");
+    shelf.wait_until_closed();
+    shelf.wait_for("the Word file is written", |shelf| !shelf.is_exporting());
+    assert!(std::fs::read(&word).unwrap().starts_with(b"PK"));
+    assert!(!shelf.has_problem());
+    if let Some(samples) = std::env::var_os("ODIST_SAMPLES") {
+        std::fs::copy(&word, std::path::Path::new(&samples).join("sample.docx")).unwrap();
+    }
+
     shelf.command("workspace.exportProject");
     shelf.point_and_click("export-format-Markdown");
     shelf.will_choose(folder.0.clone());

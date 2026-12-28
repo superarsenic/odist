@@ -32,6 +32,9 @@ impl Shelf {
             ExportTarget::Pdf { file, plan } => self.cx.update(|_, cx| {
                 project.update(cx, |project, cx| project.export_pdf(file, plan, cx))
             }),
+            ExportTarget::Word { file, plan } => self.cx.update(|_, cx| {
+                project.update(cx, |project, cx| project.export_word(file, plan, cx))
+            }),
             ExportTarget::Files(files) => {
                 let writing = self.cx.update(|_, cx| {
                     project.update(cx, |project, cx| {
@@ -164,7 +167,12 @@ fn a_pdf_is_written_in_the_background_one_at_a_time(cx: &mut TestAppContext) {
     let target = plan.target(&file, &[]).unwrap();
     assert_eq!(shelf.write_out(target.clone()), Ok(()));
     assert!(shelf.is_exporting());
-    assert!(shelf.write_out(target).unwrap_err().contains("Another PDF"));
+    assert!(
+        shelf
+            .write_out(target)
+            .unwrap_err()
+            .contains("Another export")
+    );
     shelf.wait_for("the PDF is written", |shelf| !shelf.is_exporting());
     assert!(std::fs::read(&file).unwrap().starts_with(b"%PDF"));
     assert!(
@@ -293,7 +301,7 @@ fn the_window_works_from_the_keyboard_and_stays_open_when_an_export_fails(cx: &m
     shelf.strike("enter");
     shelf.wait_for_sight_of("error");
     assert!(shelf.has(DIALOG) && !folder.0.join("One.txt").exists());
-    shelf.strike("shift-tab shift-tab shift-tab down");
+    shelf.strike("shift-tab shift-tab shift-tab down down");
     assert!(!shelf.has("error"));
     shelf.wait_for_sight_of("export-text-text\n");
     shelf.will_choose(folder.0.join("missing").join("One"));

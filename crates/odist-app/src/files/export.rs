@@ -3,23 +3,24 @@ use super::mailbox::mailbox;
 use super::problem::{Problem, in_plain_words};
 use super::project::{Project, ProjectEvent};
 use gpui::{App, AppContext, Context, SharedString, Task};
-use odist_core::{PageSetup, StyleSheet};
+use odist_core::{Document, PageSetup, StyleSheet};
 use odist_interchange::{Assets, assets_used_by};
 use odist_store::{StoreError, files_beside, read_with_pictures};
 use odist_text::Typesetter;
 use odist_workspace::{
     Cancel, ChapterContents, Date, FileExport, MissingPicture, PdfExport, PdfLook, PdfPlan,
-    Progress, ProjectPath, export_pdf, write_files,
+    Progress, ProjectPath, WordExportError, WordLook, export_pdf, export_word, write_files,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const MOST_MEMORY_KEPT: usize = 256 << 20;
 const FAILED: &str = "The export failed";
 const WITHOUT_IMAGES: &str = "Exported without some images";
-const ANOTHER_PDF: &str = "Another PDF is still being written. Try again when it is finished.";
+const ANOTHER_EXPORT: &str =
+    "Another export is still being written. Try again when it is finished.";
 
 pub type ExportEnd = Result<(), String>;
 
@@ -38,6 +39,7 @@ impl Drop for Exporting {
 pub struct ChapterReader {
     folder: PathBuf,
     computer: Arc<Computer>,
+    keeps_changes: bool,
     known: HashMap<ProjectPath, ChapterContents>,
     kept: usize,
 }
@@ -68,7 +70,7 @@ impl ChapterReader {
             !self.computer.folders.is_shared(path) && files_beside(path).is_empty();
         if is_all_in_the_file {
             let (document, assets) = read_with_pictures(path)?;
-            return Ok(ChapterContents::accepted(document, assets));
+            return Ok(self.contents(document, assets));
         }
         let store = self.computer.open(path)?.store;
         let document = store.document().clone();
@@ -79,7 +81,15 @@ impl ChapterReader {
             }
         }
         store.close()?;
-        Ok(ChapterContents::accepted(document, assets))
+        Ok(self.contents(document, assets))
+    }
+
+    fn contents(&self, document: Document, assets: Assets) -> ChapterContents {
+        if self.keeps_changes {
+            ChapterContents::new(document, assets)
+        } else {
+            ChapterContents::accepted(document, assets)
+        }
     }
 }
 
@@ -99,9 +109,19 @@ fn missing_text(missing: &[MissingPicture]) -> String {
 
 impl Project {
     pub fn reader_of(&self, chapters: &[ProjectPath], cx: &App) -> Option<Task<ChapterReader>> {
+        self.reader(chapters, false, cx)
+    }
+
+    fn reader(
+        &self,
+        chapters: &[ProjectPath],
+        keeps_changes: bool,
+        cx: &App,
+    ) -> Option<Task<ChapterReader>> {
         let mut reader = ChapterReader {
             folder: self.folder()?.to_owned(),
             computer: self.computer().clone(),
+            keeps_changes,
             known: HashMap::new(),
             kept: 0,
         };
@@ -127,7 +147,7 @@ impl Project {
                         assets.insert(id, picture);
                     }
                 }
-                let contents = ChapterContents::accepted(document, assets);
+                let contents = reader.contents(document, assets);
                 reader.known.insert(chapter, contents);
             }
             reader
@@ -179,21 +199,12 @@ impl Project {
         cx: &mut Context<Self>,
     ) -> ExportEnd {
         if self.exporting.is_some() {
-            return Err(ANOTHER_PDF.to_owned());
+            return Err(ANOTHER_EXPORT.to_owned());
         }
         let Some(reader) = self.reader_of(&plan.chapters, cx) else {
             return Ok(());
         };
-        let look = PdfLook {
-            setup: PageSetup {
-                pageless: false,
-                ..*self.page_setup()
-            },
-            styles: Arc::clone(self.shared_styles()),
-            typesetter: Typesetter::new(self.fonts().clone()),
-            language: Some(self.language(cx)),
-            created: Some(Date::from(SystemTime::now())),
-        };
+        let look = self.printed_look(cx);
         let name = file.file_name().unwrap_or(file.as_os_str());
         let name = name.to_string_lossy().into_owned();
         let cancel = Cancel::default();
@@ -226,6 +237,70 @@ impl Project {
         });
         self.exporting = Some(Exporting {
             status: "Exporting PDF…".into(),
+            cancel,
+            _work: work,
+        });
+        cx.notify();
+        Ok(())
+    }
+
+    fn printed_look(&self, cx: &App) -> PdfLook {
+        PdfLook {
+            setup: PageSetup {
+                pageless: false,
+                ..*self.page_setup()
+            },
+            styles: Arc::clone(self.shared_styles()),
+            typesetter: Typesetter::new(self.fonts().clone()),
+            language: Some(self.language(cx)),
+            created: Some(Date::from(SystemTime::now())),
+        }
+    }
+
+    pub fn export_word(
+        &mut self,
+        file: PathBuf,
+        plan: PdfPlan,
+        cx: &mut Context<Self>,
+    ) -> ExportEnd {
+        if self.exporting.is_some() {
+            return Err(ANOTHER_EXPORT.to_owned());
+        }
+        let Some(reader) = self.reader(&plan.chapters, true, cx) else {
+            return Ok(());
+        };
+        let since = SystemTime::now().duration_since(UNIX_EPOCH).ok();
+        let look = WordLook {
+            pages: self.printed_look(cx),
+            sheet: StyleSheet::new(self.styles().clone()),
+            created_ms: since.and_then(|since| i64::try_from(since.as_millis()).ok()),
+        };
+        let name = file.file_name().unwrap_or(file.as_os_str());
+        let name = name.to_string_lossy().into_owned();
+        let cancel = Cancel::default();
+        let is_cancelled = cancel.clone();
+        let work = cx.spawn(async move |project, cx| {
+            let mut reader = reader.await;
+            let writing = cx.background_spawn(async move {
+                let read = |chapter: &ProjectPath| reader.read(chapter);
+                export_word(&file, plan, look, read, &is_cancelled)
+            });
+            let written = writing.await;
+            let _ = project.update(cx, |project, cx| {
+                project.exporting = None;
+                match written {
+                    Ok(missing) => project.tell_exported(&name, &missing, cx),
+                    Err(WordExportError::Cancelled) => {}
+                    Err(error) => {
+                        let problem = Problem::plain(FAILED, error.to_string());
+                        cx.emit(ProjectEvent::Problem(problem));
+                    }
+                }
+                cx.notify();
+            });
+        });
+        self.exporting = Some(Exporting {
+            status: "Exporting Word…".into(),
             cancel,
             _work: work,
         });

@@ -25,3 +25,4 @@ thiserror.workspace = true
 proptest.workspace = true
 odist-commands.workspace = true
 odist-search.workspace = true
+zip.workspace = true

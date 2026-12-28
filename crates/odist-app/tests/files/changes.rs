@@ -201,6 +201,8 @@ fn an_export_says_that_changes_are_accepted(cx: &mut TestAppContext) {
     shelf.cx.simulate_input(" new");
     shelf.command("workspace.exportChapter");
     shelf.wait_for("the notice", |shelf| shelf.has("export-changes"));
+    shelf.point_and_click("export-format-Word");
+    shelf.wait_for("no notice", |shelf| !shelf.has("export-changes"));
     shelf.strike("escape");
     finish(&mut shelf);
 }

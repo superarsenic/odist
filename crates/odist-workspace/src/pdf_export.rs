@@ -6,7 +6,7 @@ use odist_core::{
     ChapterHeadings, CharOffset, Document, Headings, Id, Marks, NodeKind, Operation, PageSetup,
     PagesOfHeadings, Position, ResolvedStyles, Selection, Transaction,
 };
-use odist_interchange::{Assets, assets_used_by, is_external};
+use odist_interchange::{Assets, PageNumbers, assets_used_by, is_external};
 use odist_layout::{DocumentLayout, FrameRequest, Overlays, Palette, Paper, Pool, Sheet, Wake};
 use odist_pdf::{
     Bookmark, Cancel, Date, Details, ExportError, Exported, Filled, Link, LinkTarget,
@@ -183,6 +183,36 @@ where
             look,
             read,
         }
+    }
+
+    pub fn pages_of_listed_headings(
+        mut self,
+        cancel: &Cancel,
+    ) -> Result<Option<PageNumbers>, PdfExportError> {
+        while let Some(path) = self.waiting.pop_front() {
+            if cancel.is_cancelled() {
+                return Ok(None);
+            }
+            self.take_chapter(path)?;
+        }
+        self.find_targets();
+        while let Stage::FindingPlaces { last } = self.stage {
+            if cancel.is_cancelled() {
+                return Ok(None);
+            }
+            if let Some(open) = self.laid_out_chapter()? {
+                self.leave(open);
+                if self.next > last {
+                    self.start_writing();
+                }
+            }
+        }
+        let mut pages = PageNumbers::new();
+        for index in 0..self.chapters.len() {
+            let listed = self.pages_of_headings(index).in_chapter;
+            pages.extend(listed.iter().map(|(place, page)| (*place, page.clone())));
+        }
+        Ok(Some(pages))
     }
 
     pub fn missing_pictures(&self) -> &[MissingPicture] {

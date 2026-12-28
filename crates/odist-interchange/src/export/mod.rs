@@ -6,7 +6,9 @@ mod lists;
 mod markdown;
 mod plain;
 
+pub use content::ContentOf;
 pub use contents::{Listed, markdown_anchors};
+pub use html::table::{HAIRLINE_COLOR, HAIRLINE_WIDTH};
 pub use html::{to_html, to_html_fragment};
 pub use markdown::{DEFAULT_IMAGE_FOLDER, markdown_with, to_markdown};
 pub use plain::{plain_text_with, to_plain_text};

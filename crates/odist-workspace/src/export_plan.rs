@@ -10,6 +10,7 @@ const NAMELESS_PROJECT: &str = "Project";
 pub enum Format {
     #[default]
     Pdf,
+    Word,
     Markdown,
     Text,
     Json,
@@ -40,6 +41,7 @@ pub struct FileExport {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ExportTarget {
     Pdf { file: PathBuf, plan: PdfPlan },
+    Word { file: PathBuf, plan: PdfPlan },
     Files(Vec<FileExport>),
 }
 
@@ -65,11 +67,18 @@ pub struct ExportPlan {
 }
 
 impl Format {
-    pub const ALL: [Self; 4] = [Self::Pdf, Self::Markdown, Self::Text, Self::Json];
+    pub const ALL: [Self; 5] = [
+        Self::Pdf,
+        Self::Word,
+        Self::Markdown,
+        Self::Text,
+        Self::Json,
+    ];
 
     pub fn extension(self) -> &'static str {
         match self {
             Self::Pdf => "pdf",
+            Self::Word => "docx",
             Self::Markdown => "md",
             Self::Text => "txt",
             Self::Json => "json",
@@ -83,9 +92,18 @@ impl Format {
             .find(|format| extension.eq_ignore_ascii_case(format.extension()))
     }
 
+    pub const fn holds_a_whole_book(self) -> bool {
+        matches!(self, Self::Pdf | Self::Word)
+    }
+
+    pub const fn keeps_changes(self) -> bool {
+        matches!(self, Self::Word)
+    }
+
     fn folder_name(self, name: &str) -> String {
         let kind = match self {
             Self::Pdf => "PDF",
+            Self::Word => "Word",
             Self::Markdown => "Markdown",
             Self::Text => "text",
             Self::Json => "JSON",
@@ -201,7 +219,7 @@ impl ExportPlan {
                 && self.with_images
                 && only.is_some_and(|only| self.with_pictures.contains(only))
         };
-        self.format != Format::Pdf && (self.included_count() > 1 || makes_image_files())
+        !self.format.holds_a_whole_book() && (self.included_count() > 1 || makes_image_files())
     }
 
     pub fn project_name(&self) -> String {
@@ -259,9 +277,16 @@ impl ExportPlan {
         }
         self.last_folder = place.parent().map(Path::to_owned);
         let file = place.to_owned();
-        if self.format == Format::Pdf {
-            let plan = self.pdf_plan();
-            return Ok(ExportTarget::Pdf { file, plan });
+        match self.format {
+            Format::Pdf => {
+                let plan = self.pdf_plan();
+                return Ok(ExportTarget::Pdf { file, plan });
+            }
+            Format::Word => {
+                let plan = self.pdf_plan();
+                return Ok(ExportTarget::Word { file, plan });
+            }
+            Format::Markdown | Format::Text | Format::Json => {}
         }
         let only = self.included().next().cloned().into_iter();
         let files = only.map(|chapter| FileExport {

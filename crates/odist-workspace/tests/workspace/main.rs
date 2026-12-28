@@ -21,6 +21,7 @@ mod project_template;
 #[allow(dead_code)]
 mod reader;
 mod sample_project;
+mod word_export;
 
 use odist_workspace::ProjectPath;
 

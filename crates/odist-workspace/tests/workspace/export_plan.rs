@@ -131,7 +131,8 @@ fn a_file_with_another_ending_is_refused() {
         assert_eq!(problem.to_string(), "the file name must end in .pdf");
     }
     assert_eq!(Format::of_file(Path::new("a.JSON")), Some(Format::Json));
-    assert_eq!(Format::of_file(Path::new("a.docx")), None);
+    assert_eq!(Format::of_file(Path::new("a.DOCX")), Some(Format::Word));
+    assert_eq!(Format::of_file(Path::new("a.doc")), None);
 }
 
 #[test]

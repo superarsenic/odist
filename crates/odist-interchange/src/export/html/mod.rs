@@ -1,12 +1,12 @@
 mod inline;
 mod lists;
-mod table;
+pub mod table;
 
 use super::content::ContentOf;
 use super::contents::{Listed, NestedEntry};
 use crate::asset::Assets;
 use crate::base64;
-use crate::print_colors::{SHADING_COLORS, TEXT_COLORS};
+use crate::print_colors::{TEXT_COLORS, printed_background};
 use inline::{escaped, look_style, run_html, runs_of};
 use lists::Lists;
 use odist_core::Picture;
@@ -19,7 +19,6 @@ use serde_json::Value;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-const OWN_COLOR_STRENGTH: f64 = 0.13;
 const WIDTH: &str = "width";
 const HEIGHT: &str = "height";
 const POSITION: &str = "position";
@@ -337,18 +336,10 @@ fn edge_style(look: &BoxLook) -> String {
 }
 
 fn background_style(look: &BoxLook, is_own_color: bool) -> String {
-    let softened = |channel: u8| {
-        let distance = (255.0 - f64::from(channel)) * OWN_COLOR_STRENGTH;
-        (255.0 - distance).round() as u8
-    };
-    let color = match look.background {
-        None => return String::new(),
-        Some(ColorChoice::Exact(color)) if is_own_color => Rgb {
-            red: softened(color.red),
-            green: softened(color.green),
-            blue: softened(color.blue),
-        },
-        Some(color) => SHADING_COLORS.printed(color),
-    };
-    format!("background-color:{};", color.text())
+    let color = look
+        .background
+        .map(|color| printed_background(color, is_own_color));
+    color.map_or_else(String::new, |color| {
+        format!("background-color:{};", color.text())
+    })
 }

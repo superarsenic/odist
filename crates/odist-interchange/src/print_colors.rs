@@ -1,5 +1,7 @@
 use odist_core::{ColorChoice, NamedColor, Rgb};
 
+const OWN_COLOR_STRENGTH: f64 = 0.13;
+
 pub struct PrintColors([u32; NamedColor::ALL.len()]);
 
 pub const TEXT_COLORS: PrintColors = PrintColors([
@@ -42,6 +44,21 @@ impl PrintColors {
         let mut named = NamedColor::ALL.into_iter().map(ColorChoice::Named);
         let same = named.find(|name| self.printed(*name) == color);
         same.unwrap_or(ColorChoice::Exact(color))
+    }
+}
+
+pub fn printed_background(color: ColorChoice, is_own_color: bool) -> Rgb {
+    let softened = |channel: u8| {
+        let distance = (255.0 - f64::from(channel)) * OWN_COLOR_STRENGTH;
+        (255.0 - distance).round() as u8
+    };
+    match color {
+        ColorChoice::Exact(color) if is_own_color => Rgb {
+            red: softened(color.red),
+            green: softened(color.green),
+            blue: softened(color.blue),
+        },
+        color => SHADING_COLORS.printed(color),
     }
 }
 

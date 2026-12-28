@@ -136,7 +136,7 @@ fn write(file: &Path, bytes: &[u8], may_replace: bool) -> Result<(), FileProblem
         .map_err(|error| problem_with(file, error))
 }
 
-fn problem_with(file: &Path, error: io::Error) -> FileProblem {
+pub(crate) fn problem_with(file: &Path, error: io::Error) -> FileProblem {
     let file = file.to_owned();
     match error.kind() {
         ErrorKind::AlreadyExists => FileProblem::Exists(file),

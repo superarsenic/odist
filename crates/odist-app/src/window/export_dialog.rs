@@ -82,6 +82,7 @@ impl EventEmitter<ExportClosed> for ExportDialog {}
 const fn label(format: Format) -> &'static str {
     match format {
         Format::Pdf => "PDF",
+        Format::Word => "Word",
         Format::Markdown => "Markdown",
         Format::Text => "Plain text",
         Format::Json => "JSON",
@@ -235,7 +236,7 @@ impl ExportDialog {
             return;
         };
         self.unreadable = None;
-        if self.plan.format == Format::Pdf {
+        if self.plan.format.holds_a_whole_book() {
             self.writing_text = None;
             if self.on_pages.as_ref() != Some(&chapter) {
                 let project = self.project.read(cx);
@@ -373,7 +374,7 @@ impl ExportDialog {
             _ => return,
         };
         cx.stop_propagation();
-        if self.plan.format == Format::Pdf {
+        if self.plan.format.holds_a_whole_book() {
             self.pages
                 .update(cx, |pages, cx| pages.scroll_by(on_screen(distance), cx));
             return;
@@ -483,6 +484,10 @@ impl ExportDialog {
         match target {
             ExportTarget::Pdf { file, plan } => {
                 let begun = project.update(cx, |project, cx| project.export_pdf(file, plan, cx));
+                self.end(begun, cx);
+            }
+            ExportTarget::Word { file, plan } => {
+                let begun = project.update(cx, |project, cx| project.export_word(file, plan, cx));
                 self.end(begun, cx);
             }
             ExportTarget::Files(files) => {
@@ -729,7 +734,7 @@ impl ExportDialog {
                 .text_color(theme.muted)
                 .child(problem)
                 .into_any_element()
-        } else if self.plan.format == Format::Pdf {
+        } else if self.plan.format.holds_a_whole_book() {
             self.pages.clone().into_any_element()
         } else {
             let selector = format!("export-text-{}", self.text);
@@ -770,7 +775,7 @@ impl ExportDialog {
             })
             .bg(theme.control)
             .child(shown)
-            .when(self.plan.format != Format::Pdf, |preview| {
+            .when(!self.plan.format.holds_a_whole_book(), |preview| {
                 preview.vertical_scrollbar(&self.text_scroll)
             })
             .into_any_element()
@@ -819,13 +824,9 @@ impl ExportDialog {
                     self.plan.with_outline,
                     cx,
                 ),
-                div()
-                    .flex_none()
-                    .text_size(small_font_size())
-                    .text_color(Theme::of(cx).muted)
-                    .child("Paper, margins and page numbers are set in Page settings.")
-                    .into_any_element(),
+                paper_note(cx),
             ],
+            Format::Word => vec![paper_note(cx)],
             Format::Markdown => vec![self.tick("Include the images", self.plan.with_images, cx)],
             Format::Text | Format::Json => Vec::new(),
         }
@@ -905,9 +906,10 @@ impl ExportDialog {
         let shown = self.plan.shown();
         let title = shown.map_or_else(|| "Preview".to_owned(), |shown| shown.title().to_owned());
         let selector = format!("export-title-{title}");
-        let has_pages = self.plan.format == Format::Pdf && self.unreadable.is_none();
+        let has_pages = self.plan.format.holds_a_whole_book() && self.unreadable.is_none();
         let contents = self.contents.as_ref();
-        let has_changes = contents.is_some_and(|(_, contents)| contents.had_changes);
+        let has_changes = contents
+            .is_some_and(|(_, contents)| contents.had_changes && !self.plan.format.keeps_changes());
         let count =
             self.pages
                 .read(cx)
@@ -959,6 +961,15 @@ impl ExportDialog {
             .child(self.bottom(cx))
             .into_any_element()
     }
+}
+
+fn paper_note(cx: &App) -> AnyElement {
+    div()
+        .flex_none()
+        .text_size(small_font_size())
+        .text_color(Theme::of(cx).muted)
+        .child("Paper, margins and page numbers are set in Page settings.")
+        .into_any_element()
 }
 
 fn small(button: Stateful<Div>) -> Stateful<Div> {
