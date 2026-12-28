@@ -9,7 +9,7 @@ use odist_core::{
     NodeKind, Operation, PageSetup, Position, Selection, StyleRef, Text, Transaction, attribute,
 };
 use odist_layout::{Changes, DocumentLayout, LineNumbers, NotePlace, Sheet};
-use odist_scene::{Layer, Point, Rectangle};
+use odist_scene::{GlyphRun, Layer, Point, Rectangle};
 use proptest::prelude::*;
 use std::sync::Arc;
 use support::tables::{LETTERS, NewCell, apply, cells, table_nodes};
@@ -586,6 +586,30 @@ fn is_in_first_cells(document: &Document, id: Id) -> bool {
     cells.all(|cell| document.siblings(cell.parent).first() == Some(&cell.id))
 }
 
+fn is_in_merged_cell(document: &Document, id: Id) -> bool {
+    let mut ancestors = document.ancestors(id);
+    ancestors.any(|node| node.attributes.get(attribute::ROW_SPAN).is_some())
+}
+
+fn assert_numbers_stand_apart(numbers: &[GlyphRun]) {
+    let areas: Vec<Rectangle> = numbers
+        .iter()
+        .map(|run| Rectangle {
+            x: run.origin.x,
+            y: run.origin.y - run.size,
+            width: run.glyphs.last().unwrap().x + 1.0,
+            height: run.size,
+        })
+        .collect();
+    for (index, one) in areas.iter().enumerate() {
+        for other in &areas[index + 1..] {
+            let is_beside = one.right() <= other.x || other.right() <= one.x;
+            let is_above = one.bottom() <= other.y || other.bottom() <= one.y;
+            assert!(is_beside || is_above, "{one:?} {other:?}");
+        }
+    }
+}
+
 fn assert_numbered_in_order(layout: &mut DocumentLayout) {
     layout.scroll_to(0.0);
     layout.set_view_height(layout.content_height() as f32 + 1.0);
@@ -601,11 +625,19 @@ fn assert_numbered_in_order(layout: &mut DocumentLayout) {
         .filter(is_across)
         .collect();
     let frame = numbers_at(layout, 1.0, &NUMBERS);
-    let shown = frame.layer(Layer::LineNumbers).glyphs.iter();
-    let shown = shown.map(|run| run.text.parse().unwrap());
+    let numbers = &frame.layer(Layer::LineNumbers).glyphs;
+    assert_numbers_stand_apart(numbers);
+    let shown = numbers.iter().map(|run| run.text.parse().unwrap());
     let mut shown: Vec<usize> = shown.filter(is_across).collect();
     shown.sort_unstable();
-    assert_eq!(shown, expected);
+    let may_give_way = |number: &usize| {
+        let node = document.block_at(number - 1).unwrap();
+        is_in_merged_cell(document, node.id)
+    };
+    let expected = expected
+        .into_iter()
+        .filter(|number| shown.contains(number) || !may_give_way(number));
+    assert_eq!(shown, expected.collect::<Vec<_>>());
 }
 
 fn assert_like_a_new_one(layout: &mut DocumentLayout, sheet: Sheet) {

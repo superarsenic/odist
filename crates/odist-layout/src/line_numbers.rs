@@ -100,9 +100,52 @@ impl Digits {
     }
 }
 
+#[derive(Clone, Copy)]
 struct Lane {
     edge: f32,
     is_right: bool,
+}
+
+struct Mark<T> {
+    drawn: T,
+    merged_cell: Option<Id>,
+    lane: Lane,
+    top: f32,
+    bottom: f32,
+    is_current: bool,
+}
+
+impl<T> Mark<T> {
+    fn touches(&self, other: &Self) -> bool {
+        self.lane.is_right == other.lane.is_right
+            && (self.lane.edge - other.lane.edge).abs() < 0.5
+            && self.top < other.bottom
+            && other.top < self.bottom
+    }
+}
+
+struct Marks<T>(Vec<Mark<T>>);
+
+impl<T> Marks<T> {
+    fn without_overlaps(self) -> impl Iterator<Item = T> {
+        let mut is_hidden = vec![false; self.0.len()];
+        for (index, mark) in self.0.iter().enumerate() {
+            if mark.merged_cell.is_none() {
+                continue;
+            }
+            for (other_index, other) in self.0.iter().enumerate().skip(index + 1) {
+                if other.merged_cell == mark.merged_cell || !mark.touches(other) {
+                    continue;
+                }
+                let hidden = if mark.is_current { other_index } else { index };
+                if let Some(is_hidden) = is_hidden.get_mut(hidden) {
+                    *is_hidden = true;
+                }
+            }
+        }
+        let marks = self.0.into_iter().zip(is_hidden);
+        marks.filter_map(|(mark, is_hidden)| (!is_hidden).then_some(mark.drawn))
+    }
 }
 
 struct Counter<'a> {
@@ -209,12 +252,14 @@ impl DocumentLayout {
             caret_in,
             caret: self.place_of_caret(numbers.caret, caret_in, &mut counter),
         };
+        let mut bars = Marks(Vec::new());
+        let mut written = Marks(Vec::new());
         for piece in self.things_in_view().own.pieces {
             if self.blocks.numbered(piece.id) != piece.id {
                 continue;
             }
             if numbers.paragraph_bars {
-                self.draw_bar(frame, &grid, &shows, &piece);
+                bars.0.extend(self.bar_of(&grid, &shows, &piece));
             }
             let shown = self.shown(std::slice::from_ref(&piece)).pop();
             let Some((shown, above)) = shown.zip(counter.above(piece.id)) else {
@@ -226,8 +271,12 @@ impl DocumentLayout {
                 above,
                 lane: self.lane_of(piece.column, numbers.zoom),
             };
-            self.write_numbers(frame, &grid, &shows, &numbered);
+            self.write_numbers(&mut written, &grid, &shows, &numbered);
         }
+        let fills = &mut frame.layer_mut(Layer::ParagraphBars).fills;
+        fills.extend(bars.without_overlaps());
+        let glyphs = &mut frame.layer_mut(Layer::LineNumbers).glyphs;
+        glyphs.extend(written.without_overlaps());
     }
 
     fn place_of_caret(
@@ -286,11 +335,12 @@ impl DocumentLayout {
 
     fn write_numbers(
         &self,
-        frame: &mut Frame,
+        marks: &mut Marks<GlyphRun>,
         grid: &PixelGrid,
         shows: &Shows<'_>,
         piece: &NumberedPiece,
     ) {
+        let merged_cell = self.blocks.merged_cell_of(piece.id);
         let written = &piece.shown.written;
         let lines = if written.turned().is_some() {
             0..1
@@ -329,14 +379,19 @@ impl DocumentLayout {
                 y: grid.baseline(piece.shown.text_top + baseline),
             };
             number.run.color = shows.color(is_current);
-            frame.layer_mut(Layer::LineNumbers).glyphs.push(number.run);
+            marks.0.push(Mark {
+                merged_cell,
+                lane: piece.lane,
+                top: number.run.origin.y - number.run.size,
+                bottom: number.run.origin.y,
+                is_current,
+                drawn: number.run,
+            });
         }
     }
 
-    fn draw_bar(&self, frame: &mut Frame, grid: &PixelGrid, shows: &Shows<'_>, piece: &Piece) {
-        let Some(written) = self.blocks.written(piece.id) else {
-            return;
-        };
+    fn bar_of(&self, grid: &PixelGrid, shows: &Shows<'_>, piece: &Piece) -> Option<Mark<Fill>> {
+        let written = self.blocks.written(piece.id)?;
         let layout = written.layout();
         let lines = if written.turned().is_some() {
             0..1
@@ -344,9 +399,7 @@ impl DocumentLayout {
             piece.lines.clone()
         };
         let lines = layout.lines().get(lines).unwrap_or_default();
-        let (Some(first), Some(last)) = (lines.first(), lines.last()) else {
-            return;
-        };
+        let (first, last) = (lines.first()?, lines.last()?);
         let width = layout.max_width().unwrap_or(first.width);
         let height = last.bottom() - first.top;
         let area = written.place(Rectangle::new(0.0, first.top, width, height));
@@ -364,15 +417,23 @@ impl DocumentLayout {
             height: area.height - 2.0 * gap,
         };
         let area = grid.area(bar, piece.text_top);
-        if area.height > 0.0 && grid.shows(area) {
-            let color = if piece.id == shows.caret_in {
-                shows.numbers.current
-            } else {
-                shows.numbers.color.with_alpha(BAR_OPACITY)
-            };
-            let fills = &mut frame.layer_mut(Layer::ParagraphBars).fills;
-            fills.push(Fill { area, color });
+        if area.height <= 0.0 || !grid.shows(area) {
+            return None;
         }
+        let is_current = piece.id == shows.caret_in;
+        let color = if is_current {
+            shows.numbers.current
+        } else {
+            shows.numbers.color.with_alpha(BAR_OPACITY)
+        };
+        Some(Mark {
+            drawn: Fill { area, color },
+            merged_cell: self.blocks.merged_cell_of(piece.id),
+            lane,
+            top: area.y,
+            bottom: area.bottom(),
+            is_current,
+        })
     }
 }
 
@@ -387,6 +448,13 @@ impl Shows<'_> {
 }
 
 impl Blocks {
+    fn merged_cell_of(&self, paragraph: Id) -> Option<Id> {
+        self.ancestors(paragraph).find(|id| {
+            let frame = self.cell_frame(*id);
+            frame.is_some_and(|frame| frame.cell.row_span > 1)
+        })
+    }
+
     fn numbered(&self, paragraph: Id) -> Id {
         let turned = self.turned_cell_of(paragraph);
         let first = turned.and_then(|cell| self.first_leaf(cell));

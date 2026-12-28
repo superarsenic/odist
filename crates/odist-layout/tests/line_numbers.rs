@@ -299,6 +299,32 @@ fn a_row_below_a_merged_cell_has_the_number_of_its_own_first_cell() {
 }
 
 #[test]
+fn numbers_beside_a_merged_cell_never_stand_on_each_other() {
+    let mut rows = cells(&LETTERS);
+    rows[0][0].attributes = vec![
+        (attribute::ROW_SPAN, "2"),
+        (attribute::VERTICAL_ALIGNMENT, "bottom"),
+    ];
+    rows[1].remove(0);
+    let document = between(table_nodes(None, rows));
+    for layout in [lay_out_all(&document), on_pages(&document, 1)] {
+        for (caret, expected) in [
+            (0, ["1", "5", "7", "10"]),
+            (1, ["1", "2", "7", "10"]),
+            (4, ["1", "5", "7", "10"]),
+        ] {
+            let frame = with_caret(&layout, caret, 0, NUMBERS);
+            assert_eq!(texts(&frame), expected);
+            let bars = bars(&frame);
+            assert_eq!(bars.len(), expected.len());
+            for pair in bars.windows(2) {
+                assert!(pair[0].area.bottom() <= pair[1].area.y);
+            }
+        }
+    }
+}
+
+#[test]
 fn a_table_in_a_first_cell_has_numbers_and_one_in_another_cell_has_none() {
     for (cell, expected) in [
         (0, vec!["1", "2", "3", "5", "9", "12", "15"]),
