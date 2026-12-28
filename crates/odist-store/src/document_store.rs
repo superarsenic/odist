@@ -1,3 +1,4 @@
+use crate::chapter_type::{ChapterType, refuse_other_types};
 use crate::database::Database;
 use crate::loading::{asset_in, load};
 use crate::saved_rows::ChangedRows;
@@ -98,8 +99,10 @@ impl DocumentStore {
     }
 
     pub fn open(path: &Path) -> Result<Self, StoreError> {
+        refuse_other_types(path)?;
         let database = Database::open(path)?;
         let connection = database.connection();
+        ChapterType::in_file(connection)?.must_be_text()?;
         let loaded = load(connection)?;
         Ok(Self {
             head: log::head(connection, loaded.document.id())?,
@@ -141,6 +144,7 @@ impl DocumentStore {
     pub fn open_through_copy(path: &Path, work_folder: &Path) -> Result<Self, StoreError> {
         let copy = WorkingCopy::of(path, work_folder)?;
         let _lock = copy.lock()?;
+        refuse_other_types(path)?;
         let (mut copy, leftover) = copy.prepare()?;
         let opened = Self::open(copy.file()).and_then(|store| {
             copy.opened(store.database()?)?;

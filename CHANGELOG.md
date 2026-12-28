@@ -2,6 +2,11 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.8
+
+**New**
+- Later versions of Odist will have chapters that are not text, such as maps. This version already names the type of such a chapter in the list of chapters. It does not open or change the file, and it leaves the chapter out of search and exports.
+
 ## 0.7.7
 
 **New**

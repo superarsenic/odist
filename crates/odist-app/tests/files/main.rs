@@ -6,6 +6,7 @@ mod appearance;
 mod boxes;
 mod carried_pictures;
 mod changes;
+mod chapter_types;
 mod character_styles;
 mod column_jumps;
 mod comments;

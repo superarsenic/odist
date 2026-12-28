@@ -1,3 +1,4 @@
+use crate::chapter_type::ChapterType;
 use crate::claim::ReadingClaim;
 use crate::database::{distrust_contents, reachable};
 use crate::loading::{asset_in, load};
@@ -33,6 +34,16 @@ fn read<R>(
     path: &Path,
     take: impl FnOnce(&Connection, Document) -> Result<R, StoreError>,
 ) -> Result<R, StoreError> {
+    with_closed_file(path, |connection| {
+        ChapterType::in_file(connection)?.must_be_text()?;
+        take(connection, load(connection)?.document)
+    })
+}
+
+pub(crate) fn with_closed_file<R>(
+    path: &Path,
+    take: impl FnOnce(&Connection) -> Result<R, StoreError>,
+) -> Result<R, StoreError> {
     let path = &reachable(path);
     if path.is_dir() {
         return Err(StoreError::NotAnOdistFile);
@@ -44,8 +55,7 @@ fn read<R>(
         | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let connection = Connection::open_with_flags(address_without_locks(path)?, flags)?;
     distrust_contents(&connection)?;
-    let document = load(&connection)?.document;
-    take(&connection, document)
+    take(&connection)
 }
 
 fn address_without_locks(path: &Path) -> Result<String, StoreError> {

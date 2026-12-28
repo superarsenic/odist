@@ -77,7 +77,7 @@ impl Project {
             return;
         }
         let mut uncounted = Vec::new();
-        for chapter in self.chapters().to_vec() {
+        for chapter in self.text_chapters().cloned().collect::<Vec<_>>() {
             let Some(file) = self.path_of(&chapter) else {
                 continue;
             };

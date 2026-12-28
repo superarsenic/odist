@@ -38,7 +38,7 @@ impl Project {
         let styles = self.resolved_styles();
         let current = self.current_place(cx);
         let (mut open, mut closed) = (Vec::new(), Vec::new());
-        for chapter in self.chapters() {
+        for chapter in self.text_chapters() {
             let Some(file) = self.path_of(chapter) else {
                 continue;
             };
@@ -112,7 +112,7 @@ impl Project {
 
     pub fn documents_to_search(&self, cx: &App) -> Task<SearchedChapters> {
         let mut chapters = Vec::new();
-        for chapter in self.chapters() {
+        for chapter in self.text_chapters() {
             let Some(file) = self.path_of(chapter) else {
                 continue;
             };

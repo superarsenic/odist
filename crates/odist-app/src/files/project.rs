@@ -1,4 +1,5 @@
 use super::chapter::{Chapter, ChapterEvent, ChapterLook, Ended, SaveState};
+use super::chapter_types::{OtherTypes, other_types};
 use super::computer::{Computer, Opened, OpeningNotes, blank_document, document_of, free_chapter};
 use super::export::Exporting;
 use super::headings::ClosedHeadings;
@@ -90,6 +91,7 @@ struct Contents {
     order: ChapterOrder,
     extension_values: Settings,
     listed: Vec<ProjectPath>,
+    other_types: OtherTypes,
     problem: Option<StoreError>,
 }
 
@@ -117,6 +119,7 @@ pub struct Project {
     order: ChapterOrder,
     extension_values: Settings,
     listed: Vec<ProjectPath>,
+    pub(super) other_types: OtherTypes,
     pub(super) open: Vec<OpenChapter>,
     opening_beside: Vec<PathBuf>,
     current: Option<Entity<Chapter>>,
@@ -140,8 +143,10 @@ fn project_holding(file: &Path) -> Option<PathBuf> {
     Some(marked.unwrap_or(own).to_owned())
 }
 
-fn listed_in(folder: &Path) -> Vec<ProjectPath> {
-    chapters_in(folder).unwrap_or_default()
+fn listed_in(folder: &Path) -> (Vec<ProjectPath>, OtherTypes) {
+    let listed = chapters_in(folder).unwrap_or_default();
+    let types = other_types(folder, &listed);
+    (listed, types)
 }
 
 fn contents_of(
@@ -177,6 +182,7 @@ fn contents_of(
         kept,
         order,
         extension_values,
+        other_types: other_types(folder, &listed),
         listed,
         problem,
     })
@@ -297,6 +303,7 @@ impl Project {
             order: ChapterOrder::default(),
             extension_values: Settings::new(),
             listed: Vec::new(),
+            other_types: OtherTypes::new(),
             open: Vec::new(),
             opening_beside: Vec::new(),
             current: None,
@@ -491,11 +498,6 @@ impl Project {
         path.is_some_and(|path| self.chapter_at(&path, cx).is_some())
     }
 
-    fn position(&self, cx: &App) -> Option<usize> {
-        let place = self.current_place(cx)?;
-        self.listed.iter().position(|listed| *listed == place)
-    }
-
     fn arrange(&mut self, cx: &mut Context<Self>) {
         self.listed = self.order.arranged(self.found.clone());
         cx.notify();
@@ -550,10 +552,11 @@ impl Project {
         self.words.forget();
         let listing = cx.background_spawn(async move { (listed_in(&folder), folder) });
         cx.spawn(async move |project, cx| {
-            let (listed, folder) = listing.await;
+            let ((listed, other_types), folder) = listing.await;
             let _ = project.update(cx, |project, cx| {
                 if project.folder.as_ref() == Some(&folder) {
-                    if project.found != listed {
+                    if project.found != listed || project.other_types != other_types {
+                        project.other_types = other_types;
                         project.found = listed;
                         project.arrange(cx);
                     }
@@ -730,6 +733,7 @@ impl Project {
         self.extension_values = contents.extension_values;
         self.words.start_over();
         self.found = contents.listed;
+        self.other_types = contents.other_types;
         self.listed = self.order.arranged(self.found.clone());
         if let Some(error) = contents.problem {
             let title = format!("The settings of “{}” can't be read", title(&folder));
@@ -742,7 +746,7 @@ impl Project {
         let chapter = wanted
             .or_else(|| self.panes.active_chapter().cloned())
             .filter(|chapter| self.listed.contains(chapter))
-            .or_else(|| self.listed.first().cloned());
+            .or_else(|| self.text_chapters().next().cloned());
         self.folder = Some(folder);
         cx.emit(ProjectEvent::Entered);
         cx.notify();
@@ -968,17 +972,18 @@ impl Project {
     }
 
     pub fn step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let count = self.listed.len();
-        if count == 0 {
-            return;
-        }
-        let by = if forward { 1 } else { count - 1 };
-        let next = match self.position(cx) {
-            Some(position) => (position + by) % count,
-            None if forward => 0,
-            None => count - 1,
+        let place = self.current_place(cx);
+        let texts: Vec<&ProjectPath> = self.text_chapters().collect();
+        let position = texts.iter().position(|text| Some(*text) == place.as_ref());
+        let next = match (position, forward) {
+            (Some(position), true) => texts.get(position + 1).or(texts.first()),
+            (Some(position), false) => texts[..position].last().or(texts.last()),
+            (None, true) => texts.first(),
+            (None, false) => texts.last(),
         };
-        self.open_number(next, window, cx);
+        if let Some(next) = next.copied().cloned() {
+            self.open_chapter(&next, window, cx);
+        }
     }
 
     pub fn open_number(&mut self, number: usize, window: &mut Window, cx: &mut Context<Self>) {

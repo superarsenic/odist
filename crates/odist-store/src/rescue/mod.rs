@@ -5,6 +5,7 @@ mod private_copy;
 mod rows;
 mod tree;
 
+use crate::chapter_type::chapter_type;
 use crate::check::CheckValue;
 use crate::claim::Claim;
 use crate::document_store::{DocumentStore, NewFile, Setting, now_ms};
@@ -428,12 +429,16 @@ pub fn rescue_document(
     work_folder: &Path,
 ) -> Result<Vec<LeftOut>, StoreError> {
     check_that_nothing_is_there(to)?;
+    let chapter_type = chapter_type(from);
     let _claim = Claim::on(from)?.ok_or(StoreError::InUse)?;
     let is_known = match numbers_in_header(from) {
         Ok((id, version)) => check_format(id, version).map(|()| true)?,
         Err(StoreError::NotAnOdistFile) => false,
         Err(error) => return Err(error),
     };
+    if let Ok(kind) = chapter_type {
+        kind.must_be_text()?;
+    }
     let folder = PrivateFolder::within(work_folder)?;
     let rescued = read_best(from, &folder.0).map_err(|error| match is_known {
         false if is_damage(&error) => StoreError::NotAnOdistFile,

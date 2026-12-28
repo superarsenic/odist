@@ -71,6 +71,10 @@ pub fn in_plain_words(error: &StoreError) -> String {
         StoreError::NewerFormat(_) => {
             "It was made with a newer version of Odist. Open it with that version.".into()
         }
+        StoreError::OtherType(name) => format!(
+            "It is a chapter of the type “{name}”, which this version of Odist doesn't know. \
+             The file was not changed."
+        ),
         StoreError::Unreadable(detail) => {
             format!("The file is damaged. It was not changed. ({detail})")
         }
@@ -316,6 +320,7 @@ mod tests {
             StoreError::NotAnOdistFile,
             StoreError::OlderFormat(20),
             StoreError::NewerFormat(200),
+            StoreError::OtherType("map".into()),
             StoreError::Unreadable("row".into()),
             StoreError::ForeignJournal,
             StoreError::ReadOnly,

@@ -620,6 +620,11 @@ impl MainWindow {
                 .and_then(|path| project.chapter_at(&path, cx)),
             ChapterRow::Folder { .. } => None,
         };
+        let other_type = match shown {
+            ChapterRow::Chapter { path, .. } => project.other_type_of(path),
+            ChapterRow::Folder { .. } => None,
+        };
+        let other_type = other_type.map(|name| SharedString::from(name.to_owned()));
         let is_unsaved = opened
             .as_ref()
             .is_some_and(|chapter| chapter.read(cx).state() != SaveState::Saved);
@@ -659,6 +664,17 @@ impl MainWindow {
             .when(is_quiet, |row| row.text_color(theme.muted))
             .child(icon(face, ICON, face_color))
             .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+            .when_some(other_type, |row, name| {
+                let selector = name.clone();
+                row.child(
+                    div()
+                        .debug_selector(move || format!("type-{selector}"))
+                        .flex_none()
+                        .text_size(small_font_size())
+                        .text_color(theme.muted)
+                        .child(name),
+                )
+            })
             .when(is_unsaved, |row| {
                 row.aria_description("Not saved yet").child(
                     div()

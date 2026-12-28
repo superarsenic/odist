@@ -1,3 +1,4 @@
+mod chapter_type;
 mod check;
 mod claim;
 #[cfg(test)]
@@ -30,6 +31,7 @@ mod working_copy;
 #[cfg(test)]
 mod writer_faults;
 
+pub use chapter_type::{CHAPTER_TYPE, ChapterType, chapter_type};
 pub use database::set_journals_aside;
 pub use document_store::DocumentStore;
 pub use document_writer::{

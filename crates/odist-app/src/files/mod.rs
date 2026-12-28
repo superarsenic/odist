@@ -1,4 +1,5 @@
 mod chapter;
+mod chapter_types;
 mod computer;
 mod export;
 mod headings;

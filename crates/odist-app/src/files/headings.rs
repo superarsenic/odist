@@ -68,7 +68,7 @@ impl Project {
         }
         let mut headings = Vec::new();
         let mut unread = Vec::new();
-        for chapter in self.chapters().to_vec() {
+        for chapter in self.text_chapters().cloned().collect::<Vec<_>>() {
             let Some(file) = self.path_of(&chapter) else {
                 continue;
             };
@@ -112,7 +112,7 @@ impl Project {
         let setup = self.page_setup().clone();
         let mut pages_before = 0;
         let mut numbers = HashMap::new();
-        for chapter in self.chapters().to_vec() {
+        for chapter in self.text_chapters().cloned().collect::<Vec<_>>() {
             let Some(file) = self.path_of(&chapter) else {
                 continue;
             };

@@ -19,7 +19,8 @@ impl MainWindow {
             return;
         };
         let mut plan = self.export_plan.clone();
-        let (chapters, current) = (project.chapters().to_vec(), project.current_place(cx));
+        let chapters = project.text_chapters().cloned().collect();
+        let current = project.current_place(cx);
         plan.begin(folder, chapters, current.as_ref(), scope);
         let project = self.project().clone();
         let dialog = cx.new(|cx| ExportDialog::new(project, plan, cx));

@@ -344,6 +344,16 @@ impl Shelf {
         });
     }
 
+    pub fn act_with<T>(
+        &mut self,
+        act: impl FnOnce(&mut Project, &mut Window, &mut Context<Project>) -> T,
+    ) -> T {
+        self.cx.update(|window, cx| {
+            self.project
+                .update(cx, |project, cx| act(project, window, cx))
+        })
+    }
+
     pub fn wait_for(&mut self, what: &str, mut is_reached: impl FnMut(&mut Self) -> bool) {
         let start = Instant::now();
         loop {

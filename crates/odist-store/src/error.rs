@@ -18,6 +18,8 @@ pub enum StoreError {
     OlderFormat(u32),
     #[error("the file was made by a newer version of Odist (format {0})")]
     NewerFormat(u32),
+    #[error("the chapter has the type \"{0}\", which this version does not know")]
+    OtherType(String),
     #[error("the file is damaged or holds something this version cannot read: {0}")]
     Unreadable(String),
     #[error("a journal of changes lies beside the file, but it belongs to another state of it")]
