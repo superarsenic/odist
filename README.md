@@ -9,6 +9,8 @@ A fast, keyboard-driven structured document editor built for writers, students, 
 
 The [web page of Odist](https://superarsenic.github.io/odist/) has the downloads, a gallery and a [guide to extensions](https://superarsenic.github.io/odist/extensions.html).
 
+Odist is built with [Rust](https://rust-lang.org) and [GPUI](https://gpui.rs).
+
 - [Download](#download)
 - [First steps](#first-steps)
 - [Your files](#your-files)
