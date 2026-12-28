@@ -1,5 +1,6 @@
 mod counter;
 mod error;
+mod excerpt;
 mod expression;
 mod matcher;
 mod pattern;
@@ -11,5 +12,6 @@ mod touched;
 
 pub use counter::{TextCounter, TextCounts};
 pub use error::SearchError;
+pub use excerpt::{Excerpt, Excerpts};
 pub use pattern::{CharRange, Options, Pattern, Replacement};
 pub use searcher::{DocumentSearcher, Match};

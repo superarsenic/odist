@@ -16,6 +16,7 @@ use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered, Projects};
 use super::panel_widths::{Pulled, SIDE_PANELS};
 use super::preferences_dialog::{PreferencesDialog, PreferencesEvent, Topic};
+use super::project_search::ProjectSearch;
 use super::quiet::Quiet;
 use super::review_offer::ReviewOffer;
 use super::revisions_dialog::RevisionsDialog;
@@ -98,6 +99,7 @@ pub(super) enum Question {
     Update(Entity<RestartCover>),
     Size(Entity<SizePicker>),
     Label(Entity<LabelField>),
+    Search(Entity<ProjectSearch>),
 }
 
 struct Dialog {
@@ -122,6 +124,7 @@ impl Dialog {
             Question::Update(cover) => cover.focus_handle(cx),
             Question::Size(picker) => picker.focus_handle(cx),
             Question::Label(label) => label.focus_handle(cx),
+            Question::Search(search) => search.focus_handle(cx),
         }
     }
 }
@@ -1057,7 +1060,7 @@ impl MainWindow {
         self.settle_focus(window, cx);
     }
 
-    fn leave_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn leave_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.is_start_wanted = false;
         self.settle_focus(window, cx);
     }
@@ -1134,6 +1137,7 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         match command {
+            WindowCommand::FindInProject => self.find_in_project(window, cx),
             WindowCommand::ShowCommands => self.show_palette(COMMANDS, window, cx),
             WindowCommand::ShowCharacterStyles => self.offer_character_styles(window, cx),
             WindowCommand::ShowBoxStyles => self.offer_box_styles(window, cx),
@@ -1941,6 +1945,7 @@ impl Render for MainWindow {
             Question::Update(cover) => cover.clone().into_any_element(),
             Question::Size(picker) => picker.clone().into_any_element(),
             Question::Label(label) => label.clone().into_any_element(),
+            Question::Search(search) => search.clone().into_any_element(),
         });
         let side_width = self.panel_width(SidePanel::Chapters, window, cx);
         let messages = div()

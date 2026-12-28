@@ -30,6 +30,7 @@ mod page_setup;
 mod paste_bar;
 mod preferences;
 mod project_list;
+mod project_search;
 mod quiet;
 mod revisions;
 mod sample;

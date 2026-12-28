@@ -955,7 +955,7 @@ impl Project {
             .awaited
             .take_if(|awaited| Some(&awaited.file) == file.as_ref());
         if let Some(awaited) = awaited {
-            self.go_to(awaited.paragraph, window, cx);
+            self.go_to(awaited.selection, window, cx);
         }
         cx.notify();
     }

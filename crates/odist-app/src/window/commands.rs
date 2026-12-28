@@ -21,6 +21,7 @@ pub enum TablePlace {
 pub enum WindowCommand {
     Quit,
     ShowCommands,
+    FindInProject,
     ShowHeadings,
     ShowChapters,
     ShowCharacterStyles,
@@ -111,8 +112,9 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 194] = [
+const COMMANDS: [(&str, WindowCommand); 195] = [
     ("palette.commands", WindowCommand::ShowCommands),
+    ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
     (

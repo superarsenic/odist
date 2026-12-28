@@ -124,3 +124,14 @@ fn the_arrow_keys_go_through_the_list(cx: &mut TestAppContext) {
     assert!(!shelf.has("styles-shortcut-Ctrl+Shift+H"));
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn the_palette_offers_the_page_before_the_file(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.strike("ctrl-shift-p");
+    shelf.cx.simulate_input("Key bindings");
+    shelf.strike("enter");
+    assert!(shelf.has("preferences-title-Key bindings"));
+    finish(&mut shelf);
+}

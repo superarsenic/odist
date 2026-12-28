@@ -1,5 +1,6 @@
 use super::find_bar::Fields;
-use super::main_window::MainWindow;
+use super::main_window::{MainWindow, Question};
+use super::project_search::{ProjectSearch, ProjectSearchEvent};
 use crate::editor::EditorView;
 use gpui::{App, AppContext, Context, Entity, EntityId, Task, Window};
 use odist_core::edit::{self, TextReplacement};
@@ -536,6 +537,64 @@ impl MainWindow {
         self.start_search(false, window, cx);
     }
 
+    fn selected_seed(&self, cx: &App) -> Option<String> {
+        let view = self.view(cx)?;
+        let page = view.read(cx).page();
+        let (start, end) = page.document().ordered(page.selection());
+        let is_short = start.node == end.node && end.offset.0 - start.offset.0 <= LONGEST_SEED;
+        if !is_short || start == end || self.search.options.regular_expression {
+            return None;
+        }
+        let text = page.document().node(start.node)?.text()?;
+        let rest = text.as_str().chars().skip(start.offset.0 as usize);
+        Some(
+            rest.take((end.offset.0 - start.offset.0) as usize)
+                .collect(),
+        )
+    }
+
+    pub(super) fn find_in_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.has_dialog() {
+            return;
+        }
+        let mut query = self.search.query();
+        query.options = self.search.chosen_options();
+        if let Some(seed) = self.selected_seed(cx) {
+            query.pattern = seed;
+        }
+        let project = self.project().clone();
+        let panel = cx.new(|cx| ProjectSearch::new(&project, query, window, cx));
+        let answer = cx.subscribe_in(&panel, window, |main, _, event, window, cx| {
+            main.close_dialog(window, cx);
+            if let ProjectSearchEvent::Chosen {
+                chapter,
+                selection,
+                query,
+            } = event
+            {
+                main.remember_place(window, cx);
+                main.keep_query(query, window, cx);
+                main.leave_start(window, cx);
+                main.project().clone().update(cx, |project, cx| {
+                    project.open_selection(chapter, *selection, window, cx);
+                });
+            }
+        });
+        self.ask(Question::Search(panel), answer, window, cx);
+    }
+
+    fn keep_query(&mut self, query: &SearchQuery, window: &mut Window, cx: &mut Context<Self>) {
+        self.search.chosen_options = None;
+        self.search.options = query.options;
+        self.search.pattern.clone_from(&query.pattern);
+        self.search.is_backward = false;
+        self.search.compile();
+        if self.search.is_open {
+            self.write_pattern(query.pattern.clone(), window, cx);
+        }
+        self.seek(window, cx);
+    }
+
     fn start_search(&mut self, replacing: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(view) = self.view(cx) else {
             return;
@@ -549,15 +608,7 @@ impl MainWindow {
             anchor: start,
             caret: end,
         });
-        let is_short = start.node == end.node && end.offset.0 - start.offset.0 <= LONGEST_SEED;
-        let takes_selection = is_short && start != end && !self.search.options.regular_expression;
-        let node = page.document().node(start.node);
-        let seed = node.and_then(|node| node.text()).map(|text| {
-            let length = (end.offset.0.saturating_sub(start.offset.0)) as usize;
-            let rest = text.as_str().chars().skip(start.offset.0 as usize);
-            rest.take(length).collect::<String>()
-        });
-        if let Some(seed) = seed.filter(|_| takes_selection) {
+        if let Some(seed) = self.selected_seed(cx) {
             self.set_pattern(&seed, window, cx);
         }
         self.seek(window, cx);

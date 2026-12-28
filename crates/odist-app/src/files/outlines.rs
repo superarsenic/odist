@@ -1,6 +1,6 @@
 use super::project::{Project, ProjectEvent};
 use gpui::{App, AppContext, Context, Task, Window};
-use odist_core::{Id, Position, ResolvedStyles, Selection};
+use odist_core::{Document, Id, Position, ResolvedStyles, Selection};
 use odist_store::read_document;
 use odist_workspace::{ChapterOutline, ProjectPath, ProjectPlace};
 use std::path::PathBuf;
@@ -23,9 +23,14 @@ impl Closed {
     }
 }
 
+pub struct SearchedChapters {
+    pub documents: Vec<(ProjectPath, Document)>,
+    pub unread: usize,
+}
+
 pub struct AwaitedPlace {
     pub file: PathBuf,
-    pub paragraph: Id,
+    pub selection: Selection,
 }
 
 impl Project {
@@ -93,26 +98,65 @@ impl Project {
                     return;
                 };
                 let file = project.path_of(&outline.chapter);
-                project.await_place(
-                    file.zip(place.paragraph)
-                        .map(|(file, paragraph)| AwaitedPlace { file, paragraph }),
-                );
+                project.await_place(file.zip(place.paragraph).map(|(file, paragraph)| {
+                    AwaitedPlace {
+                        file,
+                        selection: Selection::at(Position::new(paragraph, 0)),
+                    }
+                }));
                 project.open_chapter(&outline.chapter, window, cx);
             });
         })
         .detach();
     }
 
-    pub(super) fn go_to(&self, paragraph: Id, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn documents_to_search(&self, cx: &App) -> Task<SearchedChapters> {
+        let mut chapters = Vec::new();
+        for chapter in self.chapters() {
+            let Some(file) = self.path_of(chapter) else {
+                continue;
+            };
+            let open = self.chapter_at(&file, cx).map(|open| {
+                let view = open.read(cx).view().read(cx);
+                view.page().document().clone()
+            });
+            chapters.push((chapter.clone(), file, open));
+        }
+        cx.background_spawn(async move {
+            let all = chapters.len();
+            let read = chapters.into_iter().filter_map(|(chapter, file, open)| {
+                Some((chapter, open.or_else(|| read_document(&file).ok())?))
+            });
+            let documents: Vec<_> = read.collect();
+            SearchedChapters {
+                unread: all - documents.len(),
+                documents,
+            }
+        })
+    }
+
+    pub fn open_selection(
+        &mut self,
+        chapter: &ProjectPath,
+        selection: Selection,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let file = self.path_of(chapter);
+        self.await_place(file.map(|file| AwaitedPlace { file, selection }));
+        self.open_chapter(chapter, window, cx);
+    }
+
+    pub(super) fn go_to(&self, selection: Selection, window: &mut Window, cx: &mut Context<Self>) {
         let Some(chapter) = self.current().cloned() else {
             return;
         };
         let view = chapter.read(cx).view().clone();
         let is_there = view.update(cx, |view, cx| {
-            let is_there = view.page().document().node(paragraph).is_some();
+            let is_there = view.page().document().node(selection.anchor.node).is_some();
             if is_there {
                 view.with_page(window, cx, |page| {
-                    page.select(Selection::at(Position::new(paragraph, 0)));
+                    page.select(selection);
                 });
             }
             is_there
@@ -120,7 +164,7 @@ impl Project {
         if !is_there {
             let name = self.current_place(cx);
             let name = name.as_ref().map_or("", |place| place.title());
-            let gone = format!("The heading is no longer in “{name}”.");
+            let gone = format!("The place is no longer in “{name}”.");
             cx.emit(ProjectEvent::Message(gone.into()));
         }
     }

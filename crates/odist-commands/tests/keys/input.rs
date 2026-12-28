@@ -310,8 +310,8 @@ fn a_new_shortcut_needs_a_modifier_and_a_free_key() {
     let keymap = Keymap::of_system(System::Other);
     let assign = |text: &str| keymap.stroke_for(FIND, &press(text));
     assert_eq!(
-        assign("Ctrl+Alt+Shift+F"),
-        Ok("Ctrl+Alt+Shift+F".parse().unwrap())
+        assign("Ctrl+Alt+Shift+Q"),
+        Ok("Ctrl+Alt+Shift+Q".parse().unwrap())
     );
     assert_eq!(assign("Shift+F9"), Ok("Shift+F9".parse().unwrap()));
     assert_eq!(assign("Ctrl+F"), Ok("Ctrl+F".parse().unwrap()));

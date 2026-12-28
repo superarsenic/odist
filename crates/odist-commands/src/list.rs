@@ -70,6 +70,7 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.lineBreak", "Line break", CanType, ["Shift+Enter"], "el";
         "editor.find", "Find…", HasChapter, ["Mod+F"], "/";
         "editor.replace", "Find and replace…", HasChapter, ["Mod+H"], "R";
+        "editor.findInProject", "Find in all chapters…", HasChapters, ["Mod+Alt+Shift+F"], "c/";
         "editor.findNext", "Next match", HasSearchPattern, ["F3"], "en";
         "editor.findPrevious", "Previous match", HasSearchPattern, ["Shift+F3"], "eN";
     }

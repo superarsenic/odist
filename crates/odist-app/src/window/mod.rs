@@ -44,6 +44,7 @@ mod panel_actions;
 mod panel_widths;
 mod paragraph_fields;
 mod preferences_dialog;
+mod project_search;
 mod quiet;
 mod review_offer;
 mod revisions;
@@ -117,6 +118,7 @@ pub fn bind_keys(cx: &mut App) -> Result<()> {
     find_bar::bind_keys(cx)?;
     key_list::bind_keys(cx);
     palette::bind_keys(cx);
+    project_search::bind_keys(cx)?;
     settings_panel::bind_keys(cx);
     versions::bind_keys(cx);
     label_field::bind_keys(cx);

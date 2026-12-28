@@ -165,6 +165,7 @@ pub const MENUS: &[Menu] = &[
             Separator,
             entry("editor.find"),
             entry("editor.replace"),
+            entry("editor.findInProject"),
             submenu(
                 "Go to",
                 &[

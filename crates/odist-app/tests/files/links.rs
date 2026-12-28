@@ -178,7 +178,7 @@ fn places_that_are_gone_and_other_addresses_are_refused(cx: &mut TestAppContext)
         paragraph: Some(Id::generate()),
     };
     shelf.open_address(&without_heading.to_string());
-    shelf.wait_for_message("The heading is no longer in “Port”.");
+    shelf.wait_for_message("The place is no longer in “Port”.");
 }
 
 #[gpui::test]

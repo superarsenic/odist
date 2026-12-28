@@ -81,7 +81,13 @@ pub fn best_matches<T>(
         })
         .collect();
     if !pattern.trim().is_empty() {
-        matches.sort_by_key(|(_, found)| Reverse(found.score));
+        matches.sort_by_key(|(item, found)| {
+            let letters = title(item)
+                .chars()
+                .filter(|letter| letter.is_alphanumeric());
+            let is_whole = letters.count() <= found.positions.len();
+            (Reverse(found.score), !is_whole)
+        });
     }
     matches
 }
