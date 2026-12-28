@@ -22,6 +22,7 @@ What is new for people who use Odist, newest version first.
 - The sample project has a chapter with a table of contents of the whole project.
 
 **Changed**
+- Odist is now free software under the GNU GPL, version 3 or later, and its source is public at https://github.com/superarsenic/odist.
 - Community extensions, which are all extensions installed from a file, are off until you enable them in Preferences under Extensions. Odist first warns that they may contain vulnerabilities or malicious code. If you already use one, for example the stat block, enable them once. What you wrote with it stays as it is.
 - A click on the logo in the top bar opens a menu with About Odist, Update, Preferences, Key bindings, Extensions and Quit, which were under File and Tools before. "Check for updates…" is now called "Update Odist". The menu is there even when the other menus are hidden.
 - The menus are shorter, above all View: entries that belong together are in submenus, such as Pages, Zoom, Split view and Interface under View, or Export and Chapter under File. Everything keeps its shortcut and its name in the command palette.

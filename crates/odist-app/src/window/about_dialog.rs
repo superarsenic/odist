@@ -20,6 +20,7 @@ use std::sync::Arc;
 actions!(about, [Next, Previous, PageDown, PageUp]);
 
 const CONTEXT: &str = "OdistAbout";
+const LICENCE: &str = "Free software under the GNU GPL, version 3 or later";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const WIDTH: f32 = 860.0;
 const LIST_WIDTH: f32 = 270.0;
@@ -261,6 +262,7 @@ impl Render for AboutDialog {
             .gap(space(8.0))
             .child(heading(NAME))
             .child(div().text_color(muted).child(format!("Version {VERSION}")))
+            .child(div().text_color(muted).child(LICENCE))
             .child(section("LICENCES OF THE PARTS", cx))
             .children(shown)
             .children(nothing)

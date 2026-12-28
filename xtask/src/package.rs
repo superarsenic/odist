@@ -15,6 +15,8 @@ const BUNDLE_ICON: &str = "crates/odist-app/assets/brand/odist.icns";
 const LICENCE_DATA: &str = "licences.json";
 const LICENCE_TEXTS: &str = "licences.txt";
 const LICENCE_VARIABLE: &str = "ODIST_LICENCES";
+const OWN_NAME: &str = "Odist";
+const OWN_LICENCE: &str = "LICENSE";
 const LAYOUT_LICENCE: &str = "xtask/licences/xkeyboard-config.txt";
 #[cfg(test)]
 const OWN_SCHEMES: [&str; 5] = ["odist", "steelblue", "sapphire", "contrast", "warmcontrast"];
@@ -82,11 +84,23 @@ pub fn write_licences(out: Option<PathBuf>) -> Result<(), Problem> {
 
 fn licences_of(workspace: &Workspace) -> Result<Licences, Problem> {
     let mut parts = shipped_crates(workspace)?;
+    parts.push(odist(&workspace.root)?);
     parts.extend(fonts_below(&workspace.root.join("crates"))?);
     parts.push(rust_library(workspace)?);
     parts.push(keyboard_layouts(&workspace.root)?);
     parts.extend(colour_schemes(&workspace.root)?);
     Licences::of(parts)
+}
+
+fn odist(root: &Path) -> Result<Part, Problem> {
+    let file = root.join(OWN_LICENCE);
+    Ok(Part {
+        name: OWN_NAME.to_owned(),
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        kind: Kind::Library,
+        licence: env!("CARGO_PKG_LICENSE").to_owned(),
+        texts: vec![fs::read_to_string(&file).map_err(at(&file))?],
+    })
 }
 
 fn keyboard_layouts(root: &Path) -> Result<Part, Problem> {
@@ -132,6 +146,14 @@ fn write(folder: &Path, licences: &Licences) -> Result<(), Problem> {
 mod tests {
     use super::*;
     use crate::tools::root;
+
+    #[test]
+    fn odist_itself_is_listed_with_its_own_licence() {
+        let part = odist(&root()).unwrap();
+        assert_eq!(part.licence, "GPL-3.0-or-later");
+        assert!(part.texts[0].contains("GNU GENERAL PUBLIC LICENSE"));
+        assert!(part.texts[0].contains("END OF TERMS AND CONDITIONS"));
+    }
 
     #[test]
     fn the_keyboard_layouts_have_a_text() {
