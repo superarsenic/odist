@@ -1,0 +1,56 @@
+name: Start on an Intel Mac
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [macos]
+    paths: [.github/workflows/macos-start.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  BUILD: "52396514439"
+  RELEASE: v0.7.0
+
+jobs:
+  start:
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Get the programs
+        run: |
+          mkdir new old pictures
+          gh run download "$BUILD" -n Odist-macos-x86_64 -D new
+          gh release download "$RELEASE" -p Odist-macos-x86_64.zip -D old
+          for each in new old; do ditto -x -k "$each/Odist-macos-x86_64.zip" "$each"; done
+          sw_vers
+          system_profiler SPDisplaysDataType
+      - name: Start them
+        run: |
+          for each in new old new; do
+            round=$((round + 1))
+            name="$round-$each"
+            RUST_BACKTRACE=1 "$each/Odist.app/Contents/MacOS/odist" > "pictures/$name.txt" 2>&1 &
+            odist=$!
+            past=0
+            for moment in 5 10 20 40; do
+              sleep $((moment - past))
+              past=$moment
+              screencapture -x "pictures/$name-$moment.png" || true
+              ps -o pid,stat,time,%cpu,rss -p "$odist" || echo "ended"
+            done
+            sample "$odist" 2 -file "pictures/$name-sample.txt" > /dev/null 2>&1 || true
+            kill "$odist" || true
+            wait "$odist" || true
+            cat "pictures/$name.txt"
+          done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: started
+          path: pictures

@@ -4,6 +4,11 @@ on:
   workflow_dispatch:
   push:
     branches: [macos]
+    paths-ignore:
+      - .github/workflows/macos-start.yml
+      - .github/workflows/macos.yml
+      - '**.md'
+      - website/**
 
 permissions:
   contents: read
