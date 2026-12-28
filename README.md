@@ -28,7 +28,16 @@ A fast, keyboard-driven structured document editor built for writers, students, 
 
 ## Key Features
 
-*This section is not written yet.*
+- **Your hands stay on the keyboard.** Every command is in one palette with its shortcut, and you can change any key. If you like Vim, there is a full mode for it, with macros, registers and your own mappings.
+- **Projects, not loose files.** A project is a folder of chapters that you can drag into order, search all at once and open side by side.
+- **Real pages.** Write on a page the way it will print, with columns, footnotes and facing pages like an open book, or turn the pages off and just write.
+- **Structure that takes care of itself.** Styles keep a long text consistent, a table of contents follows your headings, and templates carry the look of one project to the next.
+- **Tables that calculate.** Use formulas, merge cells, and put lists, pictures or even other tables inside them.
+- **Made for revising.** Leave comments, track changes, and keep several versions of a sentence or a scene side by side. One chapter can hold two endings, or a text for the players and one for the game master.
+- **Blocks for your own needs.** Design a block with named fields, such as a stat block for a monster, and use it wherever you want.
+- **Extensions.** Small programs in Lua can add commands, panels and more. They are off until you allow them, and they cannot reach your files or the network.
+- **Looks the way you like.** Choose from many light and dark colour schemes, change the font and the size of the interface, or hide everything except your text.
+- **Your work stays yours.** Your files are on your own computer. There is no account and no tracking, and you can export to PDF, Markdown, plain text and JSON.
 
 ## Download
 
