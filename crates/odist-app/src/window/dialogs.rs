@@ -13,13 +13,13 @@ use std::path::PathBuf;
 
 actions!(dialog, [Dismiss]);
 
-const CONTEXT: &str = "OdistDialog";
+pub const KEYS: &str = "OdistDialog";
 const PROBLEM_WIDTH: f32 = 460.0;
 const NAME_WIDTH: f32 = 360.0;
 const SHADE: f32 = 0.35;
 
 pub fn bind_keys(cx: &mut App) {
-    cx.bind_keys([KeyBinding::new("escape", Dismiss, Some(CONTEXT))]);
+    cx.bind_keys([KeyBinding::new("escape", Dismiss, Some(KEYS))]);
 }
 
 pub struct ProblemDialog {
@@ -230,7 +230,7 @@ pub fn styled_frame(width: f32, cx: &App) -> Stateful<Div> {
     let theme = Theme::of(cx);
     div()
         .id("dialog")
-        .key_context(CONTEXT)
+        .key_context(KEYS)
         .w(px(width))
         .max_w_full()
         .rounded(theme.popup_radius)

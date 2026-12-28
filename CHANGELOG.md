@@ -2,6 +2,11 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.0
+
+**Changed**
+- An update is a small button in the title bar instead of a box over the text. It shows when Odist looks for a new version, offers it, shows how much is downloaded and then says "Restart to update". You go on writing meanwhile and restart when it suits you. The × puts it off or stops the download, and "Check for updates…" brings a finished download back.
+
 ## 0.6.0
 
 **New**

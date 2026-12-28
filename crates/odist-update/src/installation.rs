@@ -4,12 +4,12 @@ use crate::source::{Offer, Source};
 use crate::start::{Started, start_unwatched, start_watched};
 use std::env;
 use std::ffi::{OsStr, OsString};
-use std::fs;
+use std::fs::{self, File};
 use std::io;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 const BUNDLE_ENDING: &str = "app";
 const PROGRAM_IN_BUNDLE: &str = "Contents/MacOS/odist";
@@ -17,6 +17,7 @@ const PACKED_ENDING: &str = ".zip";
 const PACKED: &str = ".packed";
 const UNPACKED: &str = ".unpacked";
 const SIGN: &str = ".started";
+const WAITS_AT_MOST: Duration = Duration::from_secs(24 * 60 * 60);
 const UNPACKER: &str = "/usr/bin/ditto";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,7 +90,10 @@ impl Installation {
         } else {
             Err(UpdateError::Unreadable)
         };
-        let moved = found.and_then(|bundle| Ok(fs::rename(bundle, new)?));
+        let moved = found.and_then(|bundle| {
+            File::open(&bundle)?.set_modified(SystemTime::now())?;
+            Ok(fs::rename(bundle, new)?)
+        });
         remove(&folder)?;
         moved
     }
@@ -126,8 +130,20 @@ impl Installation {
 
     pub fn tidy(&self) -> io::Result<()> {
         remove(&former_of(&self.program))?;
-        remove(&new_beside(&self.program))
+        let new = new_beside(&self.program);
+        if may_be_waiting(&new) {
+            return Ok(());
+        }
+        remove(&new)
     }
+}
+
+fn may_be_waiting(new: &Path) -> bool {
+    let changed = new.metadata().and_then(|about| about.modified());
+    changed.is_ok_and(|changed| {
+        let age = SystemTime::now().duration_since(changed);
+        age.map_or(true, |age| age < WAITS_AT_MOST)
+    })
 }
 
 fn bundle_in(folder: &Path) -> Result<PathBuf, UpdateError> {

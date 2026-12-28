@@ -1,21 +1,22 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder, text_in};
-use gpui::{
-    Keystroke, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, PlatformInput, Point,
-    TestAppContext, px, size,
-};
-use odist_app::updates::{Progress, RELEASES_PAGE, Updates, VERSION, use_updates};
+use gpui::{TestAppContext, px, size};
+use odist_app::updates::{Progress, RELEASES_PAGE, Updates, use_updates};
 use odist_store::StoreError;
 use odist_update::{Offer, ReleaseFile, Restarted, UpdateError};
 use odist_workspace::Switch;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 const CHECK: &str = "app.checkForUpdates";
-const FOUND: &str = "Update and restart";
-const FOUND_TEXT: &str = "update-New version found";
+const FOUND: &str = "update-Update to 9.0.0";
+const READY: &str = "update-Restart to update";
+const FAILED: &str = "update-Update failed";
+const CROSS: &str = "update-close";
 const NOTICE: &str = "update-notice";
+const UP_TO_DATE: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
 struct Plan {
@@ -120,9 +121,13 @@ fn an_update_saves_the_text_before_it_restarts(cx: &mut TestAppContext) {
     shelf.strike("y");
     assert_eq!(updates.counts(), (1, 0, 0));
     shelf.point_and_click(FOUND);
+    shelf.wait_for("the download", |shelf| shelf.has(READY));
+    shelf.strike("z");
+    assert_eq!(updates.counts(), (1, 1, 0));
+    shelf.point_and_click(READY);
     shelf.wait_for("the restart", |_| updates.counts().2 == 1);
     let restarts = updates.0.lock().unwrap().restarts.clone();
-    assert_eq!(restarts, [(Some(chapter), "xytext".to_owned())]);
+    assert_eq!(restarts, [(Some(chapter), "xyztext".to_owned())]);
     assert!(!shelf.is_window_open());
 }
 
@@ -133,7 +138,7 @@ fn an_offer_can_wait(cx: &mut TestAppContext) {
     let mut shelf = in_a_chapter(&folder, cx);
     for is_button in [false, true] {
         shelf.command(CHECK);
-        assert!(shelf.has(FOUND) && shelf.has(FOUND_TEXT));
+        assert!(shelf.has(FOUND));
         shelf.strike("x");
         shelf.command(CHECK);
         shelf.strike("z");
@@ -155,13 +160,16 @@ fn an_offer_can_wait(cx: &mut TestAppContext) {
 #[gpui::test]
 fn the_newest_version_says_so(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
-    TestUpdates::with(|_| {}, cx);
+    let updates = TestUpdates::with(|_| {}, cx);
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.command(CHECK);
     shelf.cx.run_until_parked();
+    assert!(shelf.has("update-Odist is up to date") && shelf.is_text_focused());
+    shelf.command(CHECK);
+    assert_eq!(updates.counts().0, 2);
+    shelf.cx.executor().advance_clock(UP_TO_DATE);
+    shelf.cx.run_until_parked();
     assert!(!shelf.has(NOTICE) && shelf.is_text_focused());
-    let text = format!("message-Odist {VERSION} is the newest version.");
-    assert!(shelf.has(Box::leak(text.into_boxed_str())));
     finish(&mut shelf);
 }
 
@@ -173,9 +181,13 @@ fn a_changed_download_is_refused_and_the_page_is_offered(cx: &mut TestAppContext
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.command(CHECK);
     shelf.point_and_click(FOUND);
-    assert!(shelf.has("update-The new version isn't as it was released, so it was not installed."));
-    shelf.point_and_click("Open the download page");
+    shelf.wait_for("the refusal", |shelf| shelf.has(FAILED));
+    assert!(
+        shelf.has("message-The new version isn't as it was released, so it was not installed.")
+    );
+    shelf.point_and_click(FAILED);
     assert_eq!(shelf.cx.opened_url().as_deref(), Some(RELEASES_PAGE));
+    shelf.command(CHECK);
     shelf.strike("escape");
     assert!(!shelf.has(NOTICE));
     assert_eq!(updates.counts(), (1, 0, 0));
@@ -193,6 +205,8 @@ fn text_that_cannot_be_saved_stops_the_update(cx: &mut TestAppContext) {
     shelf.strike("x");
     shelf.command(CHECK);
     shelf.point_and_click(FOUND);
+    shelf.wait_for("the download", |shelf| shelf.has(READY));
+    shelf.point_and_click(READY);
     let problem = shelf.wait_for_problem();
     assert_eq!(updates.counts(), (1, 1, 0));
     let keep = problem
@@ -203,6 +217,7 @@ fn text_that_cannot_be_saved_stops_the_update(cx: &mut TestAppContext) {
     shelf.repair_disk();
     shelf.strike("y");
     shelf.wait_until_saved();
+    assert!(shelf.has(READY));
     finish(&mut shelf);
     assert_eq!(updates.counts(), (1, 1, 0));
 }
@@ -215,7 +230,10 @@ fn a_program_that_cannot_start_again_says_so(cx: &mut TestAppContext) {
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.command(CHECK);
     shelf.point_and_click(FOUND);
+    shelf.wait_for("the download", |shelf| shelf.has(READY));
+    shelf.point_and_click(READY);
     shelf.wait_for("the restart", |_| updates.counts().2 == 1);
+    assert!(shelf.has("not-started") && !shelf.has(NOTICE));
     assert!(shelf.has("Open the download page"));
     shelf.strike("escape");
     assert!(!shelf.is_window_open());
@@ -239,7 +257,7 @@ fn odist_looks_by_itself_only_when_asked_to(cx: &mut TestAppContext) {
     again.open_book(&folder);
     again.wait_for("the notice", |shelf| shelf.has(NOTICE));
     assert!(again.is_text_focused());
-    again.point_and_click("Later");
+    again.point_and_click(CROSS);
     assert!(!again.has(NOTICE) && again.is_text_focused());
     assert_eq!(updates.counts(), (1, 0, 0));
     finish(&mut again);
@@ -247,7 +265,10 @@ fn odist_looks_by_itself_only_when_asked_to(cx: &mut TestAppContext) {
     let mut last = Shelf::in_main_window(&folder, cx);
     last.open_book(&folder);
     last.wait_for("the notice", |shelf| shelf.has(NOTICE));
+    assert_eq!(updates.counts(), (2, 0, 0));
     last.point_and_click(FOUND);
+    last.wait_for("the download", |shelf| shelf.has(READY));
+    last.point_and_click(READY);
     last.wait_for("the restart", |_| updates.counts().2 == 1);
     assert_eq!(updates.counts(), (2, 1, 1));
 }
@@ -257,63 +278,74 @@ fn a_program_without_updates_offers_the_page(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.command(CHECK);
-    assert!(shelf.has("update-This copy of Odist can't update itself."));
-    assert!(shelf.has("Open the download page"));
-    shelf.point_and_click("Close");
+    assert!(shelf.has("message-This copy of Odist can't update itself."));
+    shelf.point_and_click(FAILED);
+    assert_eq!(shelf.cx.opened_url().as_deref(), Some(RELEASES_PAGE));
+    shelf.point_and_click(CROSS);
     assert!(!shelf.has(NOTICE) && shelf.is_text_focused());
     finish(&mut shelf);
 }
 
 #[gpui::test]
-fn the_notice_is_small_and_in_the_lower_left_corner(cx: &mut TestAppContext) {
+fn the_button_stands_in_the_title_bar_beside_the_commands(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     TestUpdates::with(|plan| plan.is_newer = true, cx);
     let mut shelf = in_a_chapter(&folder, cx);
-    let window = size(px(1400.0), px(900.0));
-    shelf.cx.simulate_resize(window);
     shelf.command(CHECK);
-    let notice = shelf.area(NOTICE).unwrap();
-    assert!(notice.size.width <= px(390.0) && notice.size.height <= px(90.0));
-    assert!(notice.center().x < window.width / 2.0);
-    assert!(notice.top() > window.height * 0.8);
+    let mut widths = Vec::new();
+    for width in [640.0, 720.0, 800.0, 1400.0] {
+        shelf.cx.simulate_resize(size(px(width), px(900.0)));
+        let notice = shelf.area(NOTICE).unwrap();
+        let menus = shelf.area("menu-Tools").unwrap();
+        let commands = shelf.area("commands").unwrap();
+        assert!(notice.left() >= menus.right(), "{width}");
+        assert!(notice.right() <= commands.left(), "{width}");
+        assert!(commands.right() <= px(width), "{width}");
+        assert!(notice.bottom() <= px(34.0), "{width}");
+        widths.push(notice.size.width);
+    }
+    assert!(widths[0] < px(60.0) && widths[1] > px(100.0));
     finish(&mut shelf);
 }
 
 #[gpui::test]
-fn a_restart_waits_until_an_open_window_is_closed(cx: &mut TestAppContext) {
+fn without_a_title_bar_the_button_is_in_the_lower_left_corner(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    TestUpdates::with(|plan| plan.is_newer = true, cx);
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1400.0), px(900.0)));
+    shelf.command("view.distractionFree.toggle");
+    shelf.command(CHECK);
+    let notice = shelf.area(NOTICE).unwrap();
+    assert!(notice.center().x < px(700.0) && notice.top() > px(720.0));
+    shelf.command(CHECK);
+    shelf.strike("escape");
+    assert!(!shelf.has(NOTICE));
+    shelf.command("view.distractionFree.toggle");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_downloaded_version_can_wait_and_come_back(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let updates = TestUpdates::with(|plan| plan.is_newer = true, cx);
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.command(CHECK);
-    let place = shelf.area(FOUND).unwrap().center();
-    let (down, up) = (press_at(place), release_at(place));
-    shelf.cx.update(|window, cx| {
-        window.dispatch_event(down, cx);
-        window.dispatch_event(up, cx);
-        window.dispatch_keystroke(Keystroke::parse("ctrl-shift-p").unwrap(), cx);
-    });
-    shelf.cx.run_until_parked();
-    assert_eq!(updates.counts(), (1, 1, 0));
-    assert!(shelf.is_window_open() && shelf.has("update-Odist 9.0.0 is ready."));
+    shelf.command(CHECK);
+    shelf.press_enter();
+    shelf.wait_for("the download", |shelf| shelf.has(READY));
+    assert!(shelf.is_text_focused());
+    shelf.command("palette.commands");
     shelf.strike("escape");
+    assert_eq!(updates.counts(), (1, 1, 0));
+    shelf.point_and_click(CROSS);
+    assert!(!shelf.has(NOTICE) && shelf.is_text_focused());
+    shelf.strike("x");
+    shelf.command(CHECK);
+    assert!(shelf.has(READY));
+    assert_eq!(updates.counts(), (1, 1, 0));
+    shelf.press_enter();
     shelf.wait_for("the restart", |_| updates.counts().2 == 1);
+    assert_eq!(updates.0.lock().unwrap().restarts[0].1, "xtext");
     assert!(!shelf.is_window_open());
-}
-
-fn press_at(position: Point<Pixels>) -> PlatformInput {
-    PlatformInput::MouseDown(MouseDownEvent {
-        button: MouseButton::Left,
-        position,
-        click_count: 1,
-        ..Default::default()
-    })
-}
-
-fn release_at(position: Point<Pixels>) -> PlatformInput {
-    PlatformInput::MouseUp(MouseUpEvent {
-        button: MouseButton::Left,
-        position,
-        click_count: 1,
-        ..Default::default()
-    })
 }

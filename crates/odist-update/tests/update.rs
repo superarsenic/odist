@@ -12,7 +12,7 @@ use std::ops::ControlFlow;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 const PROGRAM: &[u8] = b"the new program";
 const CHILD: &str = "ODIST_UPDATE_CHILD";
@@ -200,6 +200,22 @@ fn a_program_is_replaced_and_can_come_back() {
     }
     assert!(kept.undo().is_err());
     assert_eq!(fs::read(&program).unwrap(), b"new");
+}
+
+#[test]
+fn a_download_waits_a_day_for_the_restart() {
+    let folder = Folder::new();
+    let program = folder.file("odist", b"old");
+    let new = folder.file(".odist.new", b"new");
+    let installation = Installation::of(&program);
+    installation.tidy().unwrap();
+    assert_eq!(folder.names(), [".odist.new", "odist"]);
+    let two_days_ago = SystemTime::now() - Duration::from_secs(2 * 24 * 60 * 60);
+    let file = fs::File::options().write(true).open(&new).unwrap();
+    file.set_modified(two_days_ago).unwrap();
+    drop(file);
+    installation.tidy().unwrap();
+    assert_eq!(folder.names(), ["odist"]);
 }
 
 #[test]

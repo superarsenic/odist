@@ -29,7 +29,7 @@ use super::style_key::StyleKey;
 use super::styles_dialog::{StylesClosed, StylesDialog};
 use super::text_tip::TextTip;
 use super::toolbar::{Toolbar, name_of_style};
-use super::update_notice::{Restart, UpdateNotice, Updating, in_the_corner};
+use super::update_notice::{Restart, RestartCover, Updating};
 use super::vim::Vim;
 use super::window_title::centred_title;
 use super::word_count::WordCount;
@@ -92,7 +92,7 @@ pub(super) enum Question {
     Preferences(Entity<PreferencesDialog>),
     About(Entity<AboutDialog>),
     Export(Entity<ExportDialog>),
-    Update(Entity<UpdateNotice>),
+    Update(Entity<RestartCover>),
     Size(Entity<SizePicker>),
     Label(Entity<LabelField>),
 }
@@ -115,7 +115,7 @@ impl Dialog {
             Question::Preferences(dialog) => dialog.focus_handle(cx),
             Question::About(dialog) => dialog.focus_handle(cx),
             Question::Export(dialog) => dialog.focus_handle(cx),
-            Question::Update(dialog) => dialog.focus_handle(cx),
+            Question::Update(cover) => cover.focus_handle(cx),
             Question::Size(picker) => picker.focus_handle(cx),
             Question::Label(label) => label.focus_handle(cx),
         }
@@ -1007,7 +1007,6 @@ impl MainWindow {
         self.dialog = None;
         self.settle_focus(window, cx);
         self.show_next_problem(window, cx);
-        cx.defer_in(window, Self::finish_for_update);
     }
 
     fn show_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1855,6 +1854,7 @@ impl Render for MainWindow {
         } else {
             div().flex_1().into_any_element()
         };
+        let update = self.updating.as_ref().map(Updating::notice);
         let bar = TitleBar::new()
             .bg(theme.bar)
             .h(px(row_height(TITLE_BAR_HEIGHT)))
@@ -1864,6 +1864,7 @@ impl Render for MainWindow {
             }))
             .children(menus)
             .child(title)
+            .children(update.clone())
             .child(commands);
         let dialog = self.dialog.as_ref().map(|dialog| match &dialog.question {
             Question::Problem(dialog) => shaded(dialog.clone()).into_any_element(),
@@ -1876,7 +1877,7 @@ impl Render for MainWindow {
             Question::Preferences(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::About(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Export(dialog) => shaded(dialog.clone()).into_any_element(),
-            Question::Update(dialog) => in_the_corner(dialog.clone()).into_any_element(),
+            Question::Update(cover) => cover.clone().into_any_element(),
             Question::Size(picker) => picker.clone().into_any_element(),
             Question::Label(label) => label.clone().into_any_element(),
         });
@@ -1890,7 +1891,7 @@ impl Render for MainWindow {
             .flex_col()
             .items_start()
             .gap(space(8.0))
-            .children(self.updating.as_ref().map(Updating::notice))
+            .children(update.filter(|_| !is_bar_shown))
             .children(self.review_offer(cx))
             .child(self.messages.clone())
             .children(self.quiet_status(cx));

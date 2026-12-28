@@ -10,7 +10,7 @@ macro_rules! icons {
     };
 }
 
-const FILES: [(&str, &[u8]); 46] = icons![
+const FILES: [(&str, &[u8]); 48] = icons![
     "align-center",
     "align-end",
     "align-justify",
@@ -36,6 +36,7 @@ const FILES: [(&str, &[u8]); 46] = icons![
     "moon",
     "more",
     "contents",
+    "download",
     "note",
     "outdent",
     "page",
@@ -53,6 +54,7 @@ const FILES: [(&str, &[u8]); 46] = icons![
     "trash",
     "underline",
     "undo",
+    "warning",
     "window-close",
     "window-maximize",
     "window-minimize",
