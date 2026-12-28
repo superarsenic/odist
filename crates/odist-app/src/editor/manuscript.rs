@@ -92,6 +92,14 @@ impl Manuscript {
         self.shared.borrow_mut().history.break_undo_group();
     }
 
+    pub fn begin_undo_step(&self) {
+        self.shared.borrow_mut().history.begin_undo_step();
+    }
+
+    pub fn end_undo_step(&self) {
+        self.shared.borrow_mut().history.end_undo_step();
+    }
+
     pub fn has_news(&self) -> bool {
         !self.inbox.borrow().is_empty()
     }

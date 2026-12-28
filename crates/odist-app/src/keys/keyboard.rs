@@ -1,6 +1,9 @@
 use super::Keys;
 use gpui::{App, AppContext, Context, Entity, Subscription, Task, WeakEntity, Window};
-use odist_commands::{Command, Condition, Focus, KeyInput, KeyPress, LocalCommand, Outcome, Place};
+use odist_commands::{
+    Command, Condition, Focus, Key, KeyInput, KeyPress, LocalCommand, Modifiers, Named, Outcome,
+    Place,
+};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,6 +22,8 @@ pub trait CommandHost: Sized + 'static {
     fn run_own_command(&mut self, _: &str, _: &mut Window, _: &mut Context<Self>) -> bool {
         false
     }
+
+    fn note_command(&mut self, _: &str) {}
 
     fn press_in_vim(&mut self, _: &KeyPress, _: &mut Window, _: &mut Context<Self>) -> bool {
         false
@@ -75,6 +80,9 @@ impl<H: CommandHost> Keyboard<H> {
             Outcome::Unused if focus == Focus::Document => {
                 LocalCommand::pressed(Place::Text, press).any(|command| {
                     let has_run = run_if_possible(&host, command, window, cx);
+                    if has_run && !is_noted_as_text(press) {
+                        host.update(cx, |host, _| host.note_command(command.id));
+                    }
                     has_run || command.needs == Condition::CanType
                 })
             }
@@ -108,6 +116,11 @@ impl<H: CommandHost> Keyboard<H> {
     }
 }
 
+fn is_noted_as_text(press: &KeyPress) -> bool {
+    press.modifiers.without_shift() == Modifiers::NONE
+        && matches!(press.key, Key::Named(Named::Enter | Named::Backspace))
+}
+
 fn run_first_possible<H: CommandHost>(
     host: &Entity<H>,
     commands: &[String],
@@ -120,6 +133,7 @@ fn run_first_possible<H: CommandHost>(
             None => host.update(cx, |host, cx| host.run_own_command(id, window, cx)),
         };
         if has_run {
+            host.update(cx, |host, _| host.note_command(id));
             return;
         }
     }

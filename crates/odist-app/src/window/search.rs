@@ -579,6 +579,7 @@ impl MainWindow {
             if self.search.pattern.is_empty() {
                 self.restore_pattern_before_jump(window, cx);
             }
+            self.vim.note_search(Some(&self.search.pattern));
             self.wish(Wish::FinishJump, window, cx);
         }
     }
@@ -655,6 +656,7 @@ impl MainWindow {
         let view = self.view(cx);
         if self.search.jump.is_some() {
             self.search.is_open = false;
+            self.vim.note_search(None);
             self.restore_pattern_before_jump(window, cx);
             self.search.wishes.clear();
             if let Some((jump, view)) = self.search.jump.take().zip(view) {

@@ -115,6 +115,7 @@ impl Engine {
         }
         self.pending.clear();
         let Ok(command) = parsed else {
+            self.fail();
             return;
         };
         match command.verb {
@@ -122,6 +123,10 @@ impl Engine {
                 self.select_object(view, object, command.count.unwrap_or(1), visual);
             }
             Verb::Act(Action::SetMark(name)) => self.set_mark(name, visual.caret),
+            Verb::Act(Action::RecordMacro(name)) => self.record_macro(name),
+            Verb::Act(Action::PlayMacro(name)) => {
+                self.play_macro(view, name, command.count.unwrap_or(1));
+            }
             Verb::Move(motion) => self.move_visual(view, motion, command.count, visual),
             Verb::OperateOnSelection(operator) => {
                 self.operate_on_selection(view, operator, visual);
@@ -146,6 +151,7 @@ impl Engine {
             return;
         }
         let Some(target) = self.target(view, caret, motion, count) else {
+            self.fail();
             return;
         };
         if motion.is_jump() {

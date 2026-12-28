@@ -200,6 +200,14 @@ const PREVIOUS_PLACES: &[Section] = &[Section(
     ],
 )];
 
+const RECORDED: &[Section] = &[Section(
+    "Record",
+    &[("a–z", "a new macro"), ("A–Z", "add to a macro")],
+)];
+const PLAYED: &[Section] = &[Section(
+    "Play",
+    &[("a–z", "macro"), ("@", "the last one again")],
+)];
 const NEW_MARK: &[Section] = &[Section("Type", &[("a–z", "name of the mark")])];
 const REPLACEMENT: &[Section] = &[Section("Type", &[("…", "replacement character")])];
 const CHARACTER: &[Section] = &[Section("Type", &[("…", "character to find")])];
@@ -254,6 +262,8 @@ pub fn hints_after(pending: &[char], mode: Mode, uses_display_lines: bool) -> Ve
         }
         ']' => listed(NEXT_PLACES, ""),
         '[' => listed(PREVIOUS_PLACES, ""),
+        'q' => listed(RECORDED, ""),
+        '@' => listed(PLAYED, ""),
         'm' => listed(NEW_MARK, ""),
         '\'' => listed(MARK_LINES, ""),
         '`' => listed(MARK_PLACES, ""),

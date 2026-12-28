@@ -5,6 +5,7 @@ mod moving;
 mod normal;
 mod operating;
 mod putting;
+mod replaying;
 mod substituting;
 mod typing;
 mod visual;
@@ -21,6 +22,7 @@ use crate::view::View;
 use crate::windows::{WINDOW_PREFIX, window_command};
 use odist_commands::{Hint, KeyPress, Leader, LeaderStep};
 use odist_core::{Id, Position, Selection, TableExtent, Transaction};
+use replaying::{Recording, Replay, TypedSearch};
 use std::collections::HashMap;
 use typing::{Change, ReplaceStep};
 
@@ -47,6 +49,10 @@ pub struct Engine {
     last_change: Option<Change>,
     is_repeating: bool,
     replaced: Vec<ReplaceStep>,
+    recording_macro: Option<Recording>,
+    replay: Replay,
+    typed_search: Option<TypedSearch>,
+    named_command: Option<String>,
 }
 
 impl Engine {
@@ -54,11 +60,25 @@ impl Engine {
         let Some(mut view) = View::of(host) else {
             return false;
         };
+        self.begin_keys();
+        let was_recording = self.recording_macro.is_some();
+        let consumed = self.feed_step(&mut view, key);
+        if was_recording {
+            self.note_key(key, consumed);
+        }
+        self.play_waiting(&mut view);
+        consumed
+    }
+
+    fn feed_step(&mut self, view: &mut View<'_>, key: char) -> bool {
+        if self.feed_named_command(view, key) {
+            return true;
+        }
         let was_paused = self.resumed.is_some();
-        let consumed = self.feed_mode(&mut view, key);
+        let consumed = self.feed_mode(view, key);
         let is_finished = self.pending.is_empty() && !self.is_in_leader && !self.is_choosing();
         if was_paused && is_finished {
-            self.resume_typing(&mut view);
+            self.resume_typing(view);
         }
         consumed
     }
@@ -78,6 +98,8 @@ impl Engine {
         self.is_in_leader = false;
         self.resumed = None;
         self.recording = None;
+        self.recording_macro = None;
+        self.named_command = None;
         self.replaced.clear();
         self.register = None;
         self.command_line.clear();
@@ -185,6 +207,7 @@ impl Engine {
             return true;
         }
         match self.pending.as_slice() {
+            [] if self.is_recording_stopped_by(key) => self.stop_recording(),
             [] if key == WINDOW_PREFIX => self.pending.push(key),
             [WINDOW_PREFIX] => {
                 self.pending.clear();

@@ -46,6 +46,7 @@ impl Engine {
                 view.host.show_message(&format!("{count} replaced"));
             }
             Ok(_) => {
+                self.fail();
                 let message = format!("Not found: {}", query.pattern);
                 view.host.show_message(&message);
             }

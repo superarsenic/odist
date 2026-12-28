@@ -19,7 +19,10 @@ impl Engine {
                 self.leave_command_line(view);
                 match parse_ex(&line) {
                     Ok(command) => self.run_ex(view, command),
-                    Err(message) => view.host.show_message(&message),
+                    Err(message) => {
+                        view.host.show_message(&message);
+                        self.fail();
+                    }
                 }
                 self.clamp(view);
             }

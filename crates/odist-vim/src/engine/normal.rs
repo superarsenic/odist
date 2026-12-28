@@ -29,6 +29,9 @@ impl Engine {
             return true;
         }
         self.pending.clear();
+        if parsed.is_err() {
+            self.fail();
+        }
         if let Ok(command) = parsed {
             self.register = command.register;
             self.execute(view, command);
@@ -61,10 +64,14 @@ impl Engine {
     fn move_cursor(&mut self, view: &mut View<'_>, motion: Motion, count: Option<u32>) {
         let from = view.cursor();
         let Some(target) = self.target(view, from, motion, count) else {
+            self.fail();
             return;
         };
         view.place_cursor(target.position);
         self.clamp(view);
+        if self.is_stuck(view, motion, from) {
+            self.fail();
+        }
         if motion.is_jump() {
             self.leave_for_jump(view, from);
         }
@@ -115,10 +122,12 @@ impl Engine {
             }
             Action::Search(direction) => {
                 self.leave_for_jump(view, from);
-                view.host.open_search(direction);
+                self.search_for(view, direction);
             }
             Action::SetMark(name) => self.set_mark(name, from),
             Action::Jump(direction) => self.step_through_jumps(view, direction, count),
+            Action::RecordMacro(name) => self.record_macro(name),
+            Action::PlayMacro(name) => self.play_macro(view, name, count),
             Action::OpenBelow => self.open_below(view),
             Action::OpenAbove => self.open_above(view),
             Action::DeleteCharacters(direction) => {
@@ -142,6 +151,22 @@ impl Engine {
             Action::Replace => self.enter(Mode::Replace),
             Action::Put(direction) => self.put(view, direction, count),
             Action::DeleteToLineEnd | Action::ChangeToLineEnd | Action::Repeat => {}
+        }
+    }
+
+    fn is_stuck(&self, view: &mut View<'_>, motion: Motion, from: Position) -> bool {
+        let to = view.cursor();
+        match motion {
+            Motion::Vertical(..) | Motion::HalfPage(_) | Motion::NextLine => {
+                view.is_on_same_line(from, to)
+            }
+            Motion::Character(_)
+            | Motion::WordStart(..)
+            | Motion::WordEnd(..)
+            | Motion::Sentence(_)
+            | Motion::Paragraph(_)
+            | Motion::Column(_) => from == to,
+            _ => false,
         }
     }
 

@@ -26,6 +26,6 @@ mod words;
 pub use command::Direction;
 pub use engine::Engine;
 pub use host::{Host, ScreenPlace, SearchQuery};
-pub use keys::{BACKSPACE, ENTER, ESCAPE, control, parse_keys};
+pub use keys::{BACKSPACE, COMMAND, ENTER, ESCAPE, control, parse_keys, written_keys};
 pub use mode::Mode;
 pub use place::Place;

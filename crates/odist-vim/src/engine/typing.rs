@@ -74,6 +74,8 @@ pub fn changes_the_text(verb: Verb) -> bool {
                 | Action::Search(_)
                 | Action::SetMark(_)
                 | Action::Jump(_)
+                | Action::RecordMacro(_)
+                | Action::PlayMacro(_)
         ),
     }
 }
@@ -163,7 +165,7 @@ impl Engine {
         self.enter(Mode::Normal);
     }
 
-    fn leave_typing(&mut self, view: &mut View<'_>) {
+    pub(super) fn leave_typing(&mut self, view: &mut View<'_>) {
         self.keep_recording();
         self.replaced.clear();
         let position = view.before(view.cursor());
@@ -183,7 +185,7 @@ impl Engine {
         }
     }
 
-    fn type_again(&mut self, view: &mut View<'_>, key: char) {
+    pub(super) fn type_again(&mut self, view: &mut View<'_>, key: char) {
         if self.mode == Mode::Replace {
             if key < ' ' {
                 self.feed_typing(view, key);

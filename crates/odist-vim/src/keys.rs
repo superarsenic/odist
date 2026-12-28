@@ -3,16 +3,19 @@ use odist_commands::{Key, KeyPress, Modifiers, Named, Typed};
 pub const ESCAPE: char = '\u{1B}';
 pub const ENTER: char = '\r';
 pub const BACKSPACE: char = '\u{8}';
+pub const COMMAND: char = '\u{1C}';
 
-const NAMED_KEYS: [(&str, char); 5] = [
+const NAMED_KEYS: [(&str, char); 6] = [
     ("<Esc>", ESCAPE),
     ("<CR>", ENTER),
     ("<BS>", BACKSPACE),
+    ("<Cmd>", COMMAND),
     ("<lt>", '<'),
     ("<Space>", ' '),
 ];
 const CONTROL_PREFIX: &str = "<C-";
 const CONTROL_BITS: u8 = 0x1F;
+const LOWER_CASE_BITS: u8 = 0x60;
 
 pub const fn control(letter: char) -> char {
     (letter as u8 & CONTROL_BITS) as char
@@ -52,6 +55,22 @@ fn control_of(key: Key) -> Option<char> {
     }
 }
 
+pub fn written_keys(keys: &[char]) -> String {
+    let mut text = String::new();
+    for key in keys {
+        let name = NAMED_KEYS.iter().find(|(_, named)| named == key);
+        match name.filter(|_| *key != ' ') {
+            Some((name, _)) => text.push_str(name),
+            None if *key < ' ' => {
+                let letter = char::from(*key as u8 | LOWER_CASE_BITS);
+                text.extend([CONTROL_PREFIX, letter.encode_utf8(&mut [0; 4]), ">"]);
+            }
+            None => text.push(*key),
+        }
+    }
+    text
+}
+
 pub fn parse_keys(notation: &str) -> Vec<char> {
     let mut keys = Vec::new();
     let mut rest = notation;
@@ -84,7 +103,7 @@ fn first_character(notation: &str) -> Option<(char, &str)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{BACKSPACE, ENTER, ESCAPE, control, parse_keys};
+    use super::{BACKSPACE, COMMAND, ENTER, ESCAPE, control, parse_keys, written_keys};
 
     #[test]
     fn key_notation() {
@@ -92,6 +111,17 @@ mod tests {
             parse_keys("d<Esc>x<CR><BS><C-r><lt><Space>"),
             ['d', ESCAPE, 'x', ENTER, BACKSPACE, control('r'), '<', ' ']
         );
+    }
+
+    #[test]
+    fn written_keys_are_read_as_the_same_keys() {
+        let all: Vec<char> = (1..0x20)
+            .filter_map(char::from_u32)
+            .chain("a <C-x> é".chars())
+            .collect();
+        assert_eq!(parse_keys(&written_keys(&all)), all);
+        let keys = [COMMAND, 'x', ENTER, control('w'), '<'];
+        assert_eq!(written_keys(&keys), "<Cmd>x<CR><C-w><lt>");
     }
 
     #[test]

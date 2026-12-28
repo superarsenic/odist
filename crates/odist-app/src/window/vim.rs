@@ -5,7 +5,7 @@ use crate::editor::{EditorCommand, EditorView, InputMode, Page};
 use crate::keys::{CommandHost, Keys};
 use crate::platform::clipboard;
 use gpui::{Context, Entity, Window};
-use odist_commands::{Command, KeyPress};
+use odist_commands::{Command, KeyPress, LocalCommand};
 use odist_core::{Document, Position, Selection, StyleRef, Transaction};
 use odist_interchange::{Cancel, read_fragment};
 use odist_search::{CharRange, Options};
@@ -33,6 +33,14 @@ impl Vim {
         self.message = message;
     }
 
+    pub fn note_search(&mut self, pattern: Option<&str>) {
+        self.engine.note_search(pattern);
+    }
+
+    pub fn note_command(&mut self, id: &str) {
+        self.engine.note_command(id);
+    }
+
     fn input_mode(&self) -> InputMode {
         match self.engine.mode() {
             Mode::Insert => InputMode::Typing,
@@ -50,10 +58,15 @@ impl Vim {
             is_typing: mode.is_typing(),
             text: if mode == Mode::CommandLine {
                 format!(":{}", self.engine.command_line())
-            } else if self.message.is_empty() {
-                self.pending_keys()
-            } else {
+            } else if !self.message.is_empty() {
                 self.message.clone()
+            } else if let (true, Some(name)) = (
+                self.engine.pending_keys().is_empty(),
+                self.engine.recorded_macro(),
+            ) {
+                format!("Recording @{name}")
+            } else {
+                self.pending_keys()
             },
         }
     }
@@ -202,6 +215,7 @@ impl MainWindow {
             view,
             window,
             cx,
+            joined: None,
         };
         let result = act(&mut engine, &mut lent);
         let mut hints = engine.hints(&lent);
@@ -222,6 +236,7 @@ struct Lent<'a, 'c> {
     view: Entity<EditorView>,
     window: &'a mut Window,
     cx: &'a mut Context<'c, MainWindow>,
+    joined: Option<Entity<EditorView>>,
 }
 
 impl Lent<'_, '_> {
@@ -328,6 +343,17 @@ impl Host for Lent<'_, '_> {
         self.apply(|page| page.run(EditorCommand::Redo))
     }
 
+    fn begin_undo_step(&mut self) {
+        self.page().begin_undo_step();
+        self.joined = Some(self.view.clone());
+    }
+
+    fn end_undo_step(&mut self) {
+        if let Some(view) = self.joined.take() {
+            view.read(self.cx).page().end_undo_step();
+        }
+    }
+
     fn show_copied(&mut self, copied: Selection) {
         self.view
             .update(self.cx, |view, cx| view.show_copied(copied, cx));
@@ -374,7 +400,8 @@ impl Host for Lent<'_, '_> {
     }
 
     fn run_command(&mut self, id: &str) -> bool {
-        if let Some(command) = Command::find(id) {
+        let command = Command::find(id).or_else(|| LocalCommand::find(id));
+        if let Some(command) = command {
             if self.main.can_run(command, self.cx) {
                 self.main.run_command(command, self.window, self.cx);
             }

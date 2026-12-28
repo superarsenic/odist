@@ -36,6 +36,9 @@ pub trait Host {
     fn undo(&mut self) -> Option<Arc<Transaction>>;
     fn redo(&mut self) -> Option<Arc<Transaction>>;
 
+    fn begin_undo_step(&mut self) {}
+    fn end_undo_step(&mut self) {}
+
     fn show_copied(&mut self, _copied: Selection) {}
     fn write_clipboard(&mut self, fragment: &Document);
     fn read_clipboard(&mut self) -> Option<Document>;

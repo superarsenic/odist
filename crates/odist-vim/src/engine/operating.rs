@@ -31,6 +31,8 @@ impl Engine {
             Extent::Motion(motion) => {
                 if let Some(target) = self.operator_target(view, from, motion, count) {
                     self.apply_to_target(view, operator, from, target);
+                } else {
+                    self.fail();
                 }
             }
         }
@@ -314,6 +316,7 @@ impl Engine {
         let from = view.cursor();
         let levels = |style: StyleRef| view.host.heading_level(style);
         let Some(range) = object_range(&view.page, from, object, count, &levels) else {
+            self.fail();
             return;
         };
         if range.linewise {

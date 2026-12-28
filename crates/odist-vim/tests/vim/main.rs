@@ -6,6 +6,7 @@ mod containers;
 mod edits;
 mod formatting;
 mod host;
+mod macros;
 mod motions;
 mod objects;
 mod places;

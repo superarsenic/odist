@@ -273,6 +273,14 @@ impl Host for TestHost {
         self.applied(entry)
     }
 
+    fn begin_undo_step(&mut self) {
+        self.history.begin_undo_step();
+    }
+
+    fn end_undo_step(&mut self) {
+        self.history.end_undo_step();
+    }
+
     fn show_copied(&mut self, copied: Selection) {
         let copied = edit::copy_fragment(self.document(), copied);
         self.copied.push(copied.plain_text());

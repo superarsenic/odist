@@ -287,6 +287,14 @@ impl Page {
         }
     }
 
+    pub fn begin_undo_step(&self) {
+        self.manuscript.begin_undo_step();
+    }
+
+    pub fn end_undo_step(&self) {
+        self.manuscript.end_undo_step();
+    }
+
     pub fn select(&mut self, selection: Selection) {
         if self.select_without_scrolling(selection) {
             self.show_caret();

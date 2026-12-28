@@ -1829,6 +1829,10 @@ impl CommandHost for MainWindow {
         self.run_own(id, window, cx)
     }
 
+    fn note_command(&mut self, id: &str) {
+        self.vim.note_command(id);
+    }
+
     fn press_in_vim(
         &mut self,
         press: &KeyPress,

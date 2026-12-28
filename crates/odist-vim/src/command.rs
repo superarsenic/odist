@@ -1,5 +1,6 @@
 use crate::host::ScreenPlace;
 use crate::keys::{BACKSPACE, ENTER, control};
+use crate::registers::is_macro_name;
 use crate::words::WordKind;
 use std::iter::Peekable;
 use std::slice::Iter;
@@ -14,6 +15,7 @@ pub const REDO: char = control('r');
 pub const SELECT_CELLS: char = control('v');
 
 const OBJECTS: &str = "wWspchrCt\"'`()b[]{}B<>";
+const PLAYED_SIGNS: &str = "@\"+*";
 const REGISTER_SIGNS: &str = "\"-_+*";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -181,6 +183,8 @@ pub enum Action {
     Search(Direction),
     SetMark(char),
     Jump(Direction),
+    RecordMacro(char),
+    PlayMacro(char),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -293,6 +297,8 @@ impl<'k> Parser<'k> {
             None => match key {
                 'i' | 'a' => Verb::Select(self.object(key)?),
                 'm' => Verb::Act(Action::SetMark(self.key()?)),
+                'q' => Verb::Act(Action::RecordMacro(self.macro_name(false)?)),
+                '@' => Verb::Act(Action::PlayMacro(self.macro_name(true)?)),
                 _ => Verb::Move(self.motion(key)?),
             },
         };
@@ -342,6 +348,16 @@ impl<'k> Parser<'k> {
         }
     }
 
+    fn macro_name(&mut self, is_played: bool) -> Parsed<char> {
+        let name = self.key()?;
+        let may_be_played = is_played && PLAYED_SIGNS.contains(name);
+        if is_macro_name(name) || may_be_played {
+            Ok(name)
+        } else {
+            Err(Unfinished::Unknown)
+        }
+    }
+
     fn action(&mut self, key: char) -> Parsed<Option<Action>> {
         use Direction::{Backward, Forward};
         Ok(Some(match key {
@@ -374,6 +390,8 @@ impl<'k> Parser<'k> {
             '/' => Action::Search(Forward),
             '?' => Action::Search(Backward),
             'm' => Action::SetMark(self.key()?),
+            'q' => Action::RecordMacro(self.macro_name(false)?),
+            '@' => Action::PlayMacro(self.macro_name(true)?),
             OLDER_JUMP => Action::Jump(Backward),
             NEWER_JUMP => Action::Jump(Forward),
             _ => return Ok(None),
@@ -542,7 +560,8 @@ mod tests {
     #[test]
     fn unfinished_commands_wait_for_more_keys() {
         for keys in [
-            "", "2", "d", "2d3", "\"", "\"a", "g", "gU", "di", "f", "df", "]", "r", "m", "'", "dg",
+            "", "2", "d", "2d3", "\"", "\"a", "q", "@", "g", "gU", "di", "f", "df", "]", "r", "m",
+            "'", "dg",
         ] {
             assert_eq!(normal(keys), Err(Unfinished::NeedsMoreKeys), "{keys}");
         }
@@ -551,7 +570,7 @@ mod tests {
     #[test]
     fn unknown_commands_are_refused() {
         for keys in [
-            "z", "Q", "gz", "diz", "\"!", "]x", "dx", "dv", "dm", "d<C-r>",
+            "z", "Q", "gz", "diz", "\"!", "]x", "dx", "dv", "dm", "d<C-r>", "q!", "@!", "q@",
         ] {
             assert_eq!(normal(keys), Err(Unfinished::Unknown), "{keys}");
         }

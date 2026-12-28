@@ -96,6 +96,7 @@ pub struct History {
     undo_groups: Vec<UndoGroup>,
     redo_groups: Vec<UndoGroup>,
     open_group: Option<OpenGroup>,
+    joined: Option<UndoStep>,
 }
 
 impl History {
@@ -120,6 +121,7 @@ impl History {
             undo_groups: Vec::new(),
             redo_groups: Vec::new(),
             open_group: None,
+            joined: None,
         }
     }
 
@@ -207,17 +209,28 @@ impl History {
         self.open_group = None;
     }
 
+    pub fn begin_undo_step(&mut self) {
+        self.open_group = None;
+        self.joined = Some(UndoStep::Starts);
+    }
+
+    pub fn end_undo_step(&mut self) {
+        self.open_group = None;
+        self.joined = None;
+    }
+
     pub fn commit(&mut self, transaction: Transaction) -> Result<Option<LogEntry>, ApplyError> {
         if transaction.is_empty() {
             return Ok(None);
         }
         let transaction = edit::settled(&self.document, dated(transaction));
-        let step = if self.continues_group(&transaction) {
-            UndoStep::Continues
-        } else {
-            UndoStep::Starts
+        let step = match self.joined {
+            Some(step) => step,
+            None if self.continues_group(&transaction) => UndoStep::Continues,
+            None => UndoStep::Starts,
         };
         let entry = self.record(transaction, step)?;
+        self.joined = self.joined.map(|_| UndoStep::Continues);
         let transaction = &entry.transaction;
         self.add_to_undo(transaction, step);
         self.open_group = transaction
@@ -245,6 +258,7 @@ impl History {
         let entry = self.record(transaction, UndoStep::Starts)?;
         self.redo_groups.extend(self.undo_groups.pop());
         self.open_group = None;
+        self.joined = self.joined.map(|_| UndoStep::Starts);
         Ok(Some(entry))
     }
 
@@ -262,6 +276,7 @@ impl History {
         let entry = self.record(transaction, UndoStep::Starts)?;
         self.undo_groups.extend(self.redo_groups.pop());
         self.open_group = None;
+        self.joined = self.joined.map(|_| UndoStep::Starts);
         Ok(Some(entry))
     }
 

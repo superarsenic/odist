@@ -826,3 +826,50 @@ fn copied_text_lights_up_for_a_moment(cx: &mut TestAppContext) {
     assert_eq!(shelf.block(1), "one two");
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn a_macro_repeats_keys_searches_and_shortcuts_in_one_step(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.insert("one cat, two cat, red cat");
+    shelf.strike(SWITCH);
+    shelf.feed("0qa");
+    assert!(shelf.has("Recording @a"));
+    shelf.feed("/cat\nve");
+    shelf.strike("ctrl-b");
+    shelf.feed("\u{1b}");
+    shelf.strike("left");
+    shelf.feed("q");
+    assert!(!shelf.has("Recording @a"));
+    let bold = |shelf: &mut Shelf| {
+        shelf.view(|view, _, _| {
+            let document = view.page().document();
+            let text = document.first_block().unwrap().text().unwrap().clone();
+            let runs = text
+                .runs()
+                .iter()
+                .filter(|run| run.marks.look.contains(Look::BOLD));
+            runs.count()
+        })
+    };
+    assert_eq!(bold(&mut shelf), 1);
+    shelf.feed("2@a");
+    assert_eq!(bold(&mut shelf), 3);
+    shelf.feed("u");
+    assert_eq!(bold(&mut shelf), 1);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_macro_types_into_several_paragraphs(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.insert("one\ntwo\nthree");
+    shelf.strike(SWITCH);
+    shelf.feed("ggqqA, and more\u{1b}jq9@q");
+    let text = "one, and more\ntwo, and more\nthreetext, and more";
+    assert_eq!(shelf.text(), text);
+    shelf.feed("u");
+    assert_eq!(shelf.text(), "one, and more\ntwo\nthreetext");
+    finish(&mut shelf);
+}

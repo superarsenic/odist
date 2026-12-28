@@ -4,8 +4,8 @@ use crate::steps::Steps;
 use crate::view::is_line_space;
 use odist_core::edit;
 use odist_core::{
-    AnnotationSet, Content, Document, Id, Node, NodeKind, Position, Selection, Table, TableExtent,
-    Text,
+    AnnotationSet, Content, Document, DocumentParts, Id, Node, NodeKind, Position, Selection,
+    Table, TableExtent, Text,
 };
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -83,6 +83,19 @@ pub struct Registers {
 }
 
 impl Registers {
+    pub fn keep_macro(&mut self, name: char, keys: &str) {
+        let slot = name.to_ascii_lowercase();
+        let earlier = self.named.get(&slot).filter(|_| name != slot);
+        let mut text = earlier.map_or_else(String::new, |held| held.fragment.plain_text());
+        text.push_str(keys);
+        let node = Node::paragraph(Text::plain(&text));
+        let parts = DocumentParts::in_order(Id::generate(), vec![node]);
+        if let Ok(fragment) = Document::from_parts(parts) {
+            let register = Register::of(fragment, Shape::Characters);
+            self.named.insert(slot, register);
+        }
+    }
+
     pub fn store(
         &mut self,
         host: &mut dyn Host,
@@ -161,6 +174,10 @@ impl Registers {
             .chain(&self.clipboard)
             .map(|register| &register.fragment)
     }
+}
+
+pub fn is_macro_name(name: char) -> bool {
+    name.is_ascii_alphanumeric()
 }
 
 fn ends_with_space(document: &Document) -> bool {
