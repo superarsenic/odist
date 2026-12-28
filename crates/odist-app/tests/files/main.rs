@@ -3,6 +3,7 @@
 mod about;
 mod accessibility;
 mod appearance;
+mod book;
 mod boxes;
 mod carried_pictures;
 mod changes;

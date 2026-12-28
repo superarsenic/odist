@@ -15,7 +15,7 @@ use std::path::Path;
 const DIALOG: &str = "export-dialog";
 
 impl Shelf {
-    fn plan_all(&mut self, format: Format) -> ExportPlan {
+    pub fn plan_all(&mut self, format: Format) -> ExportPlan {
         self.cx.read(|cx| {
             let project = self.project.read(cx);
             let (folder, chapters) = (project.folder().unwrap(), project.chapters().to_vec());
@@ -26,7 +26,7 @@ impl Shelf {
         })
     }
 
-    fn write_out(&mut self, target: ExportTarget) -> ExportEnd {
+    pub fn write_out(&mut self, target: ExportTarget) -> ExportEnd {
         let project = self.project.clone();
         match target {
             ExportTarget::Pdf { file, plan } => self.cx.update(|_, cx| {
