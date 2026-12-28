@@ -26,21 +26,6 @@ A fast, keyboard-driven structured document editor built for writers, students, 
 - [Problems and ideas](#problems-and-ideas)
 - [Licence](#licence)
 
-## Key Features
-
-- Command palette with every command, and shortcuts you can change
-- Vim mode with macros, registers and custom mappings
-- Projects with chapters, split views and search across all chapters
-- Page view with columns, footnotes and facing pages
-- Paragraph styles, templates and tables of contents
-- Tables with formulas, merged cells and nested tables
-- Comments, tracked changes and multiple versions of the same text
-- Custom blocks with named fields, for example stat blocks for TTRPGs
-- Extensions written in Lua
-- Light and dark colour schemes, and a distraction-free mode
-- Export to PDF, Markdown, plain text and JSON
-- Works offline, with no account and no telemetry
-
 ## Download
 
 Test versions are on the [releases page](https://github.com/superarsenic/odist/releases).
