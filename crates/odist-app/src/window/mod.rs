@@ -4,6 +4,7 @@ mod block_styles_dialog;
 mod box_choices;
 mod box_form;
 mod box_tab;
+mod brand_note;
 mod button;
 mod carried_pictures;
 mod character_choices;

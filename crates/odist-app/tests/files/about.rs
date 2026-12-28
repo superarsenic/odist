@@ -30,6 +30,19 @@ fn with_about(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
 }
 
 #[gpui::test]
+fn a_click_on_the_icon_shows_it_and_escape_leads_back_to_the_text(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.point_and_click("app-icon");
+    assert!(shelf.has(DIALOG));
+    shelf.strike("escape");
+    assert!(!shelf.has(DIALOG));
+    shelf.strike("x");
+    assert_eq!(shelf.written(), "xtext");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
 fn every_part_and_its_whole_licence_can_be_read_by_keyboard(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     cx.update(|cx| use_licences(some_licences(), cx));

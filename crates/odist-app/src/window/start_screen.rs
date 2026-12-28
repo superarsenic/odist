@@ -26,8 +26,8 @@ const FORGET_BUTTON: f32 = 26.0;
 const FORGET_ICON: f32 = 14.0;
 const ROW_GROUP: &str = "recent-row";
 const FORGET: &str = "Remove from the list";
-const WORDMARK_WIDTH: f32 = 132.0;
-const WORDMARK_SHAPE: f32 = 780.0 / 2748.4;
+const WORDMARK_WIDTH: f32 = 140.0;
+const WORDMARK_SHAPE: f32 = 0.3;
 const AT_START: &str = "Show this when Odist starts";
 const USE_VIM: &str = "Use Vim mode";
 

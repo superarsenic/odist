@@ -1,5 +1,6 @@
 use super::about_dialog::{AboutDialog, Closed};
 use super::block_styles_dialog::{BlockStylesClosed, BlockStylesDialog};
+use super::brand_note::brand_note;
 use super::button::button;
 use super::carried_pictures::CarriedPictures;
 use super::character_choices::name_of_character_style;
@@ -57,7 +58,7 @@ use crate::theme::{px, row_height, space};
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
-    StatefulInteractiveElement, Styled, Subscription, Task, Window, div, svg,
+    StatefulInteractiveElement, Styled, Subscription, Task, Window, div,
 };
 use gpui_component::TitleBar;
 use odist_commands::{
@@ -79,11 +80,10 @@ pub const NAME: &str = "Odist";
 pub const KEYS: &str = "MainWindow";
 const ROOM_FOR_KEYS_IN_THE_BAR: f32 = 800.0;
 const TEXT_FIELD: &str = "Input";
-const APP_ICON: f32 = 18.0;
-const NOTE_SHAPE: f32 = 636.0 / 1000.0;
 const SHOW_COMMANDS: &str = "palette.commands";
 const ROOM_FOR_LANGUAGE: f32 = 900.0;
 const TITLE_BAR_HEIGHT: f32 = 34.0;
+const APP_ICON_HEIGHT: f32 = 24.0;
 const BETWEEN_TITLES: &str = " — ";
 
 pub(super) enum Question {
@@ -2007,16 +2007,25 @@ impl Render for MainWindow {
     }
 }
 
-fn app_icon(cx: &App) -> impl IntoElement + use<> {
+fn app_icon(cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
+    let theme = Theme::of(cx);
+    let title = format!("About {NAME}");
     div()
+        .id("app-icon")
         .debug_selector(|| "app-icon".into())
+        .role(Role::Button)
+        .aria_label(title)
+        .occlude()
+        .flex()
         .flex_none()
-        .ml(px(6.0))
-        .child(
-            svg()
-                .path("brand/note.svg")
-                .w(px(APP_ICON))
-                .h(px(APP_ICON * NOTE_SHAPE))
-                .text_color(Theme::of(cx).text),
-        )
+        .items_center()
+        .h(px(APP_ICON_HEIGHT))
+        .ml(px(3.0))
+        .px(px(3.0))
+        .rounded(theme.radius)
+        .hover(|style| style.bg(theme.hover))
+        .active(|style| style.bg(theme.pressed))
+        .child(brand_note(font_size(), theme.text))
+        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+        .on_click(cx.listener(|main, _, window, cx| main.show_about(window, cx)))
 }

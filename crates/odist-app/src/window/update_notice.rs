@@ -1,3 +1,4 @@
+use super::brand_note::brand_note;
 use super::button::button;
 use super::dialogs::{Dismiss, KEYS, frame};
 use super::main_window::{MainWindow, NAME, Question};
@@ -271,8 +272,9 @@ impl UpdateNotice {
                     .into_any_element()
             }
             Step::Newest => shown("check", theme.text),
-            Step::Found(_) => shown("download", theme.text),
-            Step::Ready(_) => shown("match", theme.text),
+            Step::Found(_) | Step::Ready(_) => {
+                brand_note(small_font_size(), theme.text).into_any_element()
+            }
             Step::Failed(_) => shown("warning", theme.failed),
         }
     }
