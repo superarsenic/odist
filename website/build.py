@@ -164,7 +164,10 @@ page("index.html", "Odist", tagline, f'''<main class="front">
 <section id="download"><h2>Download</h2>
 <div class="wide"><table class="files"><thead><tr><th>System</th><th>Processor</th><th>File</th></tr></thead><tbody>{rows}</tbody></table></div>
 <div class="notes"><div><h3>Starting it</h3><p>Odist is one file and needs no installation. On Linux, make it executable first: <code>chmod +x odist-linux-x86_64</code></p></div>
-<div><h3>Warnings</h3><p>The files have no certificate from Microsoft or Apple yet, so Windows and macOS warn about them. These are test versions. Keep a backup of your work.</p></div>
+<div><h3>Warnings</h3><p>The files have no certificate from Microsoft or Apple yet, so Windows and macOS warn about them when you open them for the first time.</p>
+<p><strong>macOS:</strong> click <b>Done</b>. Open <b>System Settings</b>, then <b>Privacy &amp; Security</b>. Scroll down to <b>Security</b> and click <b>Open Anyway</b> beside the message about Odist.</p>
+<p><strong>Windows:</strong> click <b>More info</b>, then <b>Run anyway</b>.</p>
+<p>These are test versions. Keep a backup of your work.</p></div>
 <div><h3>Older versions</h3><p>All versions are on the <a href="{GITHUB}/releases">releases page</a>.</p></div></div></section>
 <section id="gallery"><h2>Gallery</h2><div class="gallery">{gallery}</div></section>
 <dialog id="large" aria-label="Large picture"><figure><img id="picture" alt=""><figcaption><span id="caption"></span><button type="button" id="before">Previous</button><button type="button" id="after">Next</button><button type="button" id="close">Close</button></figcaption></figure></dialog>
