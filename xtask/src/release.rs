@@ -17,11 +17,11 @@ const FILES: [(&str, &str); 5] = [
     ("windows-aarch64", "odist-windows-arm64.exe"),
 ];
 
-pub fn describe_release(key: &Path, folder: &Path) -> Result<(), Problem> {
+pub fn describe_release(key: &Path, folder: &Path, last: &str) -> Result<(), Problem> {
     let key = read_key(key)?;
     let version = env!("CARGO_PKG_VERSION").parse();
     let version: Version = version.map_err(|_| Problem::Output("the version"))?;
-    let notes = notes_of(CHANGELOG, &version.to_string()).ok_or(Problem::NoNotes)?;
+    let notes = notes_since(CHANGELOG, &version.to_string(), last).ok_or(Problem::NoNotes)?;
     if let Some(name) = person_in(&notes) {
         return Err(Problem::NamesPerson(name));
     }
@@ -70,6 +70,25 @@ fn notes_of(changelog: &str, version: &str) -> Option<String> {
     let notes: Vec<&str> = lines.take_while(|line| !line.starts_with("## ")).collect();
     let notes = notes.join("\n").trim().to_owned();
     (!notes.is_empty()).then(|| notes + "\n")
+}
+
+fn notes_since(changelog: &str, version: &str, last: &str) -> Option<String> {
+    let versions: Vec<&str> = changelog
+        .lines()
+        .filter_map(|line| line.strip_prefix("## "))
+        .collect();
+    let place = |wanted: &str| versions.iter().position(|version| *version == wanted);
+    let new = versions.get(place(version)?..place(last)?)?;
+    if let [only] = new {
+        return notes_of(changelog, only);
+    }
+    let sections: Option<Vec<String>> = new
+        .iter()
+        .map(|version| Some(format!("## {version}\n\n{}", notes_of(changelog, version)?)))
+        .collect();
+    sections
+        .filter(|sections| !sections.is_empty())
+        .map(|sections| sections.join("\n"))
 }
 
 fn person_in(notes: &str) -> Option<String> {
@@ -132,6 +151,20 @@ mod tests {
     }
 
     #[test]
+    fn the_notes_of_a_release_cover_every_version_since_the_last_one() {
+        let changelog = "# Changelog\n\n## 0.3.0\n\nThree\n\n## 0.2.0\n\nTwo\n\n## 0.1.0\n\nOne\n";
+        let notes = |version, last| notes_since(changelog, version, last);
+        assert_eq!(
+            notes("0.3.0", "0.1.0").unwrap(),
+            "## 0.3.0\n\nThree\n\n## 0.2.0\n\nTwo\n"
+        );
+        assert_eq!(notes("0.3.0", "0.2.0").unwrap(), "Three\n");
+        assert_eq!(notes("0.3.0", "0.3.0"), None);
+        assert_eq!(notes("0.1.0", "0.3.0"), None);
+        assert_eq!(notes("0.3.0", "0.0.9"), None);
+    }
+
+    #[test]
     fn every_system_has_a_file_of_its_own_and_this_one_is_among_them() {
         let own = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
         assert!(FILES.iter().any(|(system, _)| *system == own));
@@ -146,10 +179,10 @@ mod tests {
         fs::create_dir_all(&folder).unwrap();
         let key = folder.join("key");
         fs::write(&key, [1; 32]).unwrap();
-        let empty = describe_release(&key, &folder);
+        let empty = describe_release(&key, &folder, "0.7.0");
         assert!(matches!(empty, Err(Problem::EmptyRelease)));
         fs::write(folder.join(FILES[1].1), b"program").unwrap();
-        describe_release(&key, &folder).unwrap();
+        describe_release(&key, &folder, "0.7.0").unwrap();
         let read = |name: &str| fs::read(folder.join(name)).unwrap();
         let trusted = read_key(&key).unwrap().verifying_key();
         let release =
@@ -159,7 +192,7 @@ mod tests {
         assert!(!read(NOTES_NAME).is_empty());
         assert_eq!(release.file_for("linux-x86_64").unwrap().size, 7);
         fs::write(&key, b"short").unwrap();
-        assert!(describe_release(&key, &folder).is_err());
+        assert!(describe_release(&key, &folder, "0.7.0").is_err());
         fs::remove_dir_all(&folder).unwrap();
     }
 }
