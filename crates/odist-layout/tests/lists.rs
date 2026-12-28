@@ -60,12 +60,12 @@ fn labels(layout: &DocumentLayout) -> Vec<String> {
 #[test]
 fn markers_stand_beside_the_first_line_and_the_text_wraps_inside_its_indent() {
     for sheet in [Sheet::endless(WIDTH), Sheet::pages(&PageSetup::default())] {
-        let mut layout = lay_out_on(&document_of(vec![plain(WORDS)]), sheet);
+        let mut layout = lay_out_on(&document_of(vec![plain(WORDS)]), sheet.clone());
         let plain = caret(&mut layout, 0, 0).x;
         assert_eq!(marker(&mut layout, 0), None);
         for kind in KINDS {
             let document = document_of(vec![entry(WORDS, ListItem::new(kind, 0))]);
-            let mut layout = lay_out_on(&document, sheet);
+            let mut layout = lay_out_on(&document, sheet.clone());
             let marker = marker(&mut layout, 0).unwrap();
             let first = caret(&mut layout, 0, 0);
             assert_eq!(first.x, plain + 2.0 * layout_size(&layout));

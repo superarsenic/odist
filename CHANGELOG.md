@@ -2,6 +2,14 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.7
+
+**New**
+- Pages can have a header and a footer. Each has a left, a centre and a right place, which shows the title of the project, the title of the chapter or your own text. You find them in the Page tab of the project settings.
+- Left pages can have a header and a footer of their own. The page number then stands on the outer side of both pages.
+- The first page of a chapter has no header and footer, unless you turn them on for it.
+- PDF, Word and LibreOffice files contain the headers and footers.
+
 ## 0.7.6
 
 **New**

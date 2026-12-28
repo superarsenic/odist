@@ -783,7 +783,7 @@ proptest! {
                 }
                 take(&mut history, &mut layout, step);
                 if let Some(new) = sheet_of(step) {
-                    layout.set_sheet(new);
+                    layout.set_sheet(new.clone());
                     sheet = new;
                 }
                 late.finish();
@@ -807,7 +807,7 @@ proptest! {
         } else {
             Sheet::pages(&PageSetup { columns, ..PageSetup::default() })
         };
-        layout.set_sheet(sheet);
+        layout.set_sheet(sheet.clone());
         finish(&mut layout);
         for (which, text) in typed {
             let document = layout.document().clone();

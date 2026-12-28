@@ -12,7 +12,7 @@ impl Shelf {
     fn look(&mut self) -> (Styles, PageSetup) {
         self.cx.read(|cx| {
             let project = self.project.read(cx);
-            (project.styles().clone(), *project.page_setup())
+            (project.styles().clone(), project.page_setup().clone())
         })
     }
 

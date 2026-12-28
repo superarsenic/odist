@@ -69,7 +69,7 @@ impl ProjectLook {
         let has_other_styles = written != *self.written;
         let is_changed = has_other_styles || setup != self.setup || language != self.language;
         if has_other_styles {
-            *self = Self::of(written, setup);
+            *self = Self::of(written, setup.clone());
         }
         self.setup = setup;
         self.language = language;

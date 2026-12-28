@@ -64,7 +64,7 @@ impl DocumentLayout {
             numbers: Numbers::of(&document),
             document,
             blocks: Blocks::new(typesetter.clone()),
-            sheet,
+            sheet: sheet.clone(),
             composition: None,
             anchor: None,
             top: 0.0,
@@ -167,7 +167,7 @@ impl DocumentLayout {
     }
 
     pub fn set_sheet(&mut self, sheet: Sheet) {
-        let former = std::mem::replace(&mut self.sheet, sheet);
+        let former = std::mem::replace(&mut self.sheet, sheet.clone());
         if former == sheet {
             return;
         }

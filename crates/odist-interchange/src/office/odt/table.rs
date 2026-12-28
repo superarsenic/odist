@@ -43,7 +43,7 @@ struct CellFormat {
 }
 
 pub struct Begun {
-    page: Option<&'static str>,
+    page: Option<super::OpenedPage>,
     has_page_break: bool,
 }
 
@@ -116,15 +116,14 @@ impl Writer<'_, '_> {
         if begun.has_page_break {
             own.add("fo:break-before", "page");
         }
-        let first = self.book.setup.first_page_number;
-        if begun.page.is_some() && first != 1 {
+        if let Some(first) = begun.page.as_ref().and_then(|page| page.number) {
             own.add("style:page-number", first.to_string());
         }
         let mut look = Xml::default();
         own.write(&mut look, "style:table-properties", &Xml::default());
         let mut attributes: Vec<Attribute> = Vec::new();
         if let Some(page) = &begun.page {
-            attributes.push(("style:master-page-name", page));
+            attributes.push(("style:master-page-name", &page.master));
         }
         self.automatic.name("table", &attributes, &look)
     }

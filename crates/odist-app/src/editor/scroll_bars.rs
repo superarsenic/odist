@@ -268,7 +268,7 @@ impl EditorView {
         match way {
             Way::Down => self.scroll_to(reached, cx),
             Way::Sideways => {
-                let paper = self.page.paper().copied();
+                let paper = self.page.paper().cloned();
                 self.sight.put_side(Some(reached as f32), paper.as_ref());
             }
         }

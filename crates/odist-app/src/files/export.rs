@@ -249,7 +249,7 @@ impl Project {
         PdfLook {
             setup: PageSetup {
                 pageless: false,
-                ..*self.page_setup()
+                ..self.page_setup().clone()
             },
             styles: Arc::clone(self.shared_styles()),
             typesetter: Typesetter::new(self.fonts().clone()),

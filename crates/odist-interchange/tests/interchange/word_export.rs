@@ -4,7 +4,8 @@ use odist_core::style::{BoxStyleRef, CharacterChanges, ParagraphChanges};
 use odist_core::{
     Annotation, AnnotationMark, AnnotationRole, AnnotationSet, CharacterStyleRef, ColorChoice,
     Document, DocumentParts, Id, InlineObject, ListItem, ListKind, Look, Marks, NamedColor, Node,
-    NodeKind, NotePlace, PageSetup, ParagraphBreak, StyleRef, StyleSheet, attribute,
+    NodeKind, NotePlace, PageNumberPosition, PageSetup, ParagraphBreak, RunningText, RunningTexts,
+    StyleRef, StyleSheet, attribute,
 };
 use odist_interchange::{
     Asset, Book, BookChapter, LinkTarget, PageNumbers, WriteError, write_word,
@@ -49,6 +50,7 @@ pub fn with_book<T>(
     }
     let book = Book {
         title: "Book & more",
+        project: "Book",
         chapters: &chapters,
         sheet,
         setup,
@@ -397,6 +399,7 @@ fn an_export_can_be_cancelled() {
     let (sheet, pages) = (StyleSheet::default(), PageNumbers::new());
     let book = Book {
         title: "Book",
+        project: "Book",
         chapters: &chapters,
         sheet: &sheet,
         setup: PageSetup::default(),
@@ -559,4 +562,81 @@ proptest! {
         prop_assert_eq!(count("<w:commentRangeStart "), count("<w:commentRangeEnd "));
         prop_assert_eq!(count("<w:bookmarkStart "), count("<w:bookmarkEnd "));
     }
+}
+
+pub fn with_running_texts(mut setup: PageSetup) -> PageSetup {
+    let mut texts = RunningTexts::default();
+    texts.put(PageNumberPosition::TopLeft, RunningText::Project);
+    texts.put(PageNumberPosition::TopRight, RunningText::Chapter);
+    texts.put(
+        PageNumberPosition::BottomRight,
+        RunningText::own("Ann & Lee"),
+    );
+    setup.running_texts = texts;
+    setup
+}
+
+#[test]
+fn headers_and_footers_change_with_the_chapter_and_the_page() {
+    let chapter = |text: &str| build(vec![paragraph(text)]);
+    let chapters = || vec![chapter("one"), chapter("two")];
+    let setup = with_running_texts(PageSetup {
+        page_number_position: PageNumberPosition::BottomRight,
+        ..PageSetup::default()
+    });
+    let sheet = StyleSheet::default();
+    let file = written(chapters(), &sheet, setup.clone());
+    keep_sample("heads.docx", &file);
+    let parts = parts_of(file);
+    let document = &parts["word/document.xml"];
+    assert_eq!(document.matches("<w:titlePg/>").count(), 2);
+    assert_eq!(
+        document
+            .matches("<w:headerReference w:type=\"default\"")
+            .count(),
+        2
+    );
+    assert_eq!(
+        document
+            .matches("<w:footerReference w:type=\"default\"")
+            .count(),
+        1
+    );
+    assert_eq!(
+        document
+            .matches("<w:footerReference w:type=\"first\"")
+            .count(),
+        1
+    );
+    assert!(!document.contains("w:type=\"even\""));
+    holds(
+        &parts["word/header1.xml"],
+        &["Book", "Chapter 1", "<w:tab w:val=\"right\""],
+    );
+    let headers = parts
+        .iter()
+        .filter(|(name, _)| name.starts_with("word/header"));
+    assert_eq!(headers.count(), 2);
+    let footers = parts
+        .iter()
+        .filter(|(name, _)| name.starts_with("word/footer"));
+    let mut footers: Vec<bool> = footers
+        .map(|(_, xml)| xml.contains("Ann &amp; Lee"))
+        .collect();
+    footers.sort_unstable();
+    assert_eq!(footers, [false, true]);
+
+    let differing = PageSetup {
+        left_pages_differ: true,
+        running_text_on_first_page: true,
+        left_running_texts: setup.running_texts.mirrored(),
+        ..setup
+    };
+    let file = written(chapters(), &sheet, differing);
+    keep_sample("heads-left.docx", &file);
+    let parts = parts_of(file);
+    holds(&parts["word/settings.xml"], &["<w:evenAndOddHeaders/>"]);
+    let document = &parts["word/document.xml"];
+    assert!(!document.contains("w:titlePg"));
+    assert_eq!(document.matches("w:type=\"even\"").count(), 3);
 }

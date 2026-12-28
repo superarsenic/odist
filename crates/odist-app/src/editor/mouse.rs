@@ -252,7 +252,7 @@ impl EditorView {
             return;
         }
         let distance = event.position - std::mem::replace(&mut grip.last, event.position);
-        let paper = self.page.paper().copied();
+        let paper = self.page.paper().cloned();
         self.sight.drag(
             distance.x.into(),
             distance.y.into(),
@@ -333,7 +333,7 @@ impl EditorView {
     }
 
     fn scroll_window_by(&mut self, x: f32, y: f32) {
-        let paper = self.page.paper().copied();
+        let paper = self.page.paper().cloned();
         self.sight
             .scroll(x, y, self.page.layout_mut(), paper.as_ref());
     }

@@ -67,7 +67,7 @@ fn measure_everything(folder: &Path) -> Outcome {
             ("in pages", Sheet::pages(&PageSetup::default())),
         ] {
             println!(" {kind}");
-            measure_opening(&path, sheet)?;
+            measure_opening(&path, sheet.clone())?;
             measure_work(&chapter, sheet)?;
         }
         std::fs::remove_file(path)?;
@@ -118,7 +118,7 @@ fn measure_opening(path: &Path, sheet: Sheet) -> Outcome {
         let started = Instant::now();
         let store = DocumentStore::open(path)?;
         let read = Instant::now();
-        let mut editor = Editor::open(store.document().clone(), sheet, &pool)?;
+        let mut editor = Editor::open(store.document().clone(), sheet.clone(), &pool)?;
         editor.go_on()?;
         whole.push(started.elapsed());
         without_reading.push(read.elapsed());
@@ -139,7 +139,7 @@ fn measure_opening(path: &Path, sheet: Sheet) -> Outcome {
 
 fn measure_work(chapter: &Chapter, sheet: Sheet) -> Outcome {
     let pool = Threads::new();
-    let mut editor = Editor::open(chapter.document.clone(), sheet, &pool)?;
+    let mut editor = Editor::open(chapter.document.clone(), sheet.clone(), &pool)?;
     editor.settle()?;
     let places = [
         ("at the start", Some(chapter.first)),
@@ -329,7 +329,11 @@ impl<'a> Editor<'a> {
         let mut steps = Vec::new();
         let caret = self.layout.caret_rectangle(self.caret);
         for round in 0..LARGE_CHANGES {
-            let new = if round % 2 == 0 { other } else { sheet };
+            let new = if round % 2 == 0 {
+                other.clone()
+            } else {
+                sheet.clone()
+            };
             let laid_out = self.layout.paragraphs_laid_out();
             let started = Instant::now();
             self.layout.set_sheet(new);

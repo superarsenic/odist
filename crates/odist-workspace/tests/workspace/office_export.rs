@@ -49,6 +49,7 @@ fn plan(chapters: &[&str]) -> PdfPlan {
     PdfPlan {
         chapters: chapters.iter().map(|name| path(name)).collect(),
         title: "Book".into(),
+        project: "Book".into(),
         with_outline: false,
     }
 }

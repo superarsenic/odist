@@ -19,7 +19,7 @@ impl Project {
     fn template(&self) -> ProjectTemplate {
         ProjectTemplate {
             styles: self.styles().clone(),
-            setup: *self.page_setup(),
+            setup: self.page_setup().clone(),
         }
     }
 

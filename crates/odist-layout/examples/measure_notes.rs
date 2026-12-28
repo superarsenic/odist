@@ -48,7 +48,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         for (name, sheet, place) in &sheets {
             let notes = document.footnote_marks().len();
             println!("{PARAGRAPHS} paragraphs, {notes} notes, {name}");
-            measure_all(&document, *sheet, *place)?;
+            measure_all(&document, sheet.clone(), *place)?;
         }
     }
     Ok(())

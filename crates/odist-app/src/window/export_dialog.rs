@@ -241,7 +241,10 @@ impl ExportDialog {
             self.writing_text = None;
             if self.on_pages.as_ref() != Some(&chapter) {
                 let project = self.project.read(cx);
-                let (setup, styles) = (*project.page_setup(), project.shared_styles().clone());
+                let (setup, styles) = (
+                    project.page_setup().clone(),
+                    project.shared_styles().clone(),
+                );
                 self.pages
                     .update(cx, |pages, cx| pages.show(contents, &setup, &styles, cx));
                 self.on_pages = Some(chapter);

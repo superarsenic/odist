@@ -11,6 +11,7 @@ pub type PageNumbers = HashMap<(Id, Id), String>;
 
 pub struct Book<'a> {
     pub title: &'a str,
+    pub project: &'a str,
     pub chapters: &'a [BookChapter],
     pub sheet: &'a StyleSheet,
     pub setup: PageSetup,

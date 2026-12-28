@@ -319,17 +319,16 @@ impl DocumentLayout {
                 area: grid.area(area, self.top),
                 color: palette.page,
             });
-            let number = self
-                .marginalia
-                .number(page)
-                .zip(self.page_number_area(page));
-            if let Some((number, area)) = number {
+            for line in self.marginalia.running_lines(page) {
+                let Some(area) = self.running_line_area(page, line) else {
+                    continue;
+                };
                 let origin = (area.x, self.top + f64::from(area.y));
                 write_label(
                     frame,
                     grid,
                     Layer::PageNumbers,
-                    number,
+                    &line.text,
                     origin,
                     palette.text,
                 );

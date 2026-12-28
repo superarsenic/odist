@@ -42,7 +42,7 @@ impl Chapter {
         let mut layout = DocumentLayout::new(
             document,
             StyleSheet::default().resolved().clone(),
-            Sheet::Pages(paper),
+            Sheet::Pages(paper.clone().clone()),
             paper.height,
             Typesetter::with_bundled_fonts(),
         );

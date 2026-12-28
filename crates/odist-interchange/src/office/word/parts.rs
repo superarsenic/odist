@@ -4,8 +4,8 @@ use crate::office::flow::Section;
 use crate::office::frames::picture_extension;
 use crate::office::xml::{Attribute, Xml};
 use crate::office::{WriteError, moment};
+use odist_core::PageNumberFormat;
 use odist_core::edit::{ChapterDetails, is_tracked};
-use odist_core::{PageNumberFormat, PageNumberPosition};
 use std::collections::HashMap;
 
 const MARKUP: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
@@ -21,7 +21,6 @@ const EXTENDED_COMMENTS: &str =
 const DETAILS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties";
 const VALUES: &str = "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes";
 const DETAILS_ID: &str = "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}";
-const PAGE_RELATION: &str = "rIdPage";
 const FIRST_DETAIL: usize = 2;
 const WORD_2013: u32 = 15;
 const SHARE_OF_MARGIN: f64 = 0.5;
@@ -30,7 +29,7 @@ const SHARE_OF_MARGIN: f64 = 0.5;
 pub struct Relations {
     entries: Vec<(&'static str, String, bool)>,
     known: HashMap<(&'static str, String), String>,
-    page: Option<(&'static str, String)>,
+    heads: Vec<(&'static str, String, String)>,
 }
 
 impl Relations {
@@ -69,17 +68,16 @@ impl Relations {
                 }
                 xml.leaf("Relationship", &attributes);
             }
-            if let Some((kind, file)) = &self.page {
+            for (kind, id, file) in &self.heads {
                 let kind = format!("{RELATIONS}/{kind}");
-                let attributes: [Attribute; 3] =
-                    [("Id", &PAGE_RELATION), ("Type", &kind), ("Target", file)];
+                let attributes: [Attribute; 3] = [("Id", id), ("Type", &kind), ("Target", file)];
                 xml.leaf("Relationship", &attributes);
             }
         })
     }
 }
 
-fn part(tag: &str, content: impl FnOnce(&mut Xml)) -> Xml {
+pub fn part(tag: &str, content: impl FnOnce(&mut Xml)) -> Xml {
     Xml::document(
         tag,
         &[
@@ -130,15 +128,15 @@ impl Word<'_, '_> {
         let setup = &self.book.setup;
         let geometry = &self.geometry;
         let margins = geometry.margins;
-        let has_number = section.is_first && setup.page_numbers;
+        let heads = self.heads.of_chapter(self.current);
+        let heads = heads.filter(|_| section.opens_chapter);
         xml.within("w:sectPr", &[], |xml| {
-            if has_number {
-                let tag = if setup.page_number_position.is_at_the_top() {
-                    "w:headerReference"
-                } else {
-                    "w:footerReference"
-                };
-                xml.leaf(tag, &[("w:type", &"default"), ("r:id", &PAGE_RELATION)]);
+            for reference in heads.map_or(&[][..], |heads| &heads.references) {
+                let tag = format!("w:{}Reference", reference.kind);
+                xml.leaf(
+                    &tag,
+                    &[("w:type", &reference.pages), ("r:id", &reference.id)],
+                );
             }
             xml.within(&format!("w:{}Pr", self.note_name()), &[], |xml| {
                 xml.leaf("w:numFmt", &[("w:val", &"decimal")]);
@@ -191,35 +189,10 @@ impl Word<'_, '_> {
             if !section.ends_chapter && self.book.chapters.len() > 1 {
                 xml.leaf("w:noEndnote", &[]);
             }
-            if has_number && !setup.number_first_page {
+            if heads.is_some_and(|heads| heads.first_page_differs) {
                 xml.leaf("w:titlePg", &[]);
             }
         });
-    }
-
-    fn page_number_xml(&self) -> Xml {
-        let position = self.book.setup.page_number_position;
-        let place = match position {
-            PageNumberPosition::TopLeft | PageNumberPosition::BottomLeft => "left",
-            PageNumberPosition::TopCenter | PageNumberPosition::BottomCenter => "center",
-            PageNumberPosition::TopRight | PageNumberPosition::BottomRight => "right",
-        };
-        let tag = if position.is_at_the_top() {
-            "w:hdr"
-        } else {
-            "w:ftr"
-        };
-        part(tag, |xml| {
-            xml.within("w:p", &[], |xml| {
-                xml.within("w:pPr", &[], |xml| {
-                    xml.leaf("w:spacing", &[("w:before", &0), ("w:after", &0)]);
-                    xml.leaf("w:jc", &[("w:val", &place)]);
-                });
-                super::blocks::field_start(xml, " PAGE ");
-                xml.within("w:r", &[], |xml| super::runs::write_text(xml, "1", false));
-                super::blocks::field_character(xml, "end");
-            });
-        })
     }
 
     fn notes_xml(&self) -> Xml {
@@ -310,6 +283,9 @@ impl Word<'_, '_> {
         part("w:settings", |xml| {
             if is_tracked {
                 xml.leaf("w:trackRevisions", &[]);
+            }
+            if self.book.setup.left_pages_differ {
+                xml.leaf("w:evenAndOddHeaders", &[]);
             }
             let name = self.note_name();
             xml.within(&format!("w:{name}Pr"), &[], |xml| {
@@ -415,15 +391,7 @@ impl Word<'_, '_> {
                 self.extended_comments_xml(),
             ));
         }
-        let setup = &self.book.setup;
-        let page = setup.page_numbers.then(|| {
-            let kind = if setup.page_number_position.is_at_the_top() {
-                "header"
-            } else {
-                "footer"
-            };
-            (kind, format!("{kind}1.xml"), self.page_number_xml())
-        });
+        let heads = self.heads.parts(self.column(1));
         let own_details = self.own_details_xml();
         let core = self.core_xml();
         let package = &mut self.package;
@@ -453,7 +421,7 @@ impl Word<'_, '_> {
             for (_, kind, file, _) in &parts {
                 add(&format!("/word/{file}"), &format!("{MAIN_TYPE}.{kind}+xml"));
             }
-            if let Some((kind, file, _)) = &page {
+            for (kind, _, file, _) in &heads {
                 add(&format!("/word/{file}"), &format!("{MAIN_TYPE}.{kind}+xml"));
             }
             add(
@@ -485,8 +453,8 @@ impl Word<'_, '_> {
             links.add(relation, &file, false);
             package.add_xml(&format!("word/{file}"), xml)?;
         }
-        if let Some((kind, file, xml)) = page {
-            links.page = Some((kind, file.clone()));
+        for (kind, id, file, xml) in heads {
+            links.heads.push((kind, id, file.clone()));
             package.add_xml(&format!("word/{file}"), xml)?;
         }
         package.add_xml("word/_rels/document.xml.rels", links.xml())?;

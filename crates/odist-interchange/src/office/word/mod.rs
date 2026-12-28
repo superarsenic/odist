@@ -1,4 +1,5 @@
 mod blocks;
+mod heads;
 mod look;
 mod numbering;
 mod parts;
@@ -17,6 +18,7 @@ use super::names::StyleNames;
 use super::package::Package;
 use super::xml::Xml;
 use crate::export::ContentOf;
+use heads::PlacedHeads;
 use numbering::Numbering;
 use odist_core::{Document, Id, Marks, NotePlace, PageGeometry, StyleRef};
 use parts::Relations;
@@ -57,6 +59,8 @@ pub fn write_word(
         last_id: 0,
         needs_page_break: false,
         problem: None,
+        heads: PlacedHeads::of(book),
+        current: 0,
     };
     let mut body = Xml::default();
     for (index, chapter) in book.chapters.iter().enumerate() {
@@ -107,10 +111,13 @@ struct Word<'a, 'f> {
     last_id: u32,
     needs_page_break: bool,
     problem: Option<WriteError>,
+    heads: PlacedHeads,
+    current: usize,
 }
 
 impl Word<'_, '_> {
     fn chapter(&mut self, xml: &mut Xml, chapter: &Chapter) -> Result<(), WriteError> {
+        self.current = chapter.index;
         let is_first = chapter.index == 0;
         let is_last = chapter.index + 1 == self.book.chapters.len();
         let (mut items, last) = flow_of(&chapter.content, self.geometry.columns, is_first);

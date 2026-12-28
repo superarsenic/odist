@@ -40,7 +40,8 @@ use gpui::{
 use odist_commands::{Command, Focus};
 use odist_core::style::BlockType;
 use odist_core::{
-    CharOffset, Id, LogEntry, PageSetup, Position, ResolvedStyles, Reviewer, Selection, Transaction,
+    CharOffset, Id, LogEntry, PageSetup, Position, ResolvedStyles, Reviewer, RunningNames,
+    Selection, Transaction,
 };
 use odist_layout::{
     Caret, FrameRequest, LineNumbers, MatchesIn, Overlays, Palette, PictureHandle, PictureState,
@@ -210,7 +211,7 @@ impl EditorView {
     }
 
     pub fn page_of_caret(&mut self) -> Option<CaretPage> {
-        let sheet = Sheet::Pages(*self.page.paper()?);
+        let sheet = Sheet::Pages(self.page.paper()?.clone());
         let caret = self.page.selection().caret;
         let layout = self.page.layout_mut();
         layout.set_sheet(sheet);
@@ -225,13 +226,14 @@ impl EditorView {
     pub fn wear(
         &mut self,
         styles: &Arc<ResolvedStyles>,
-        setup: &PageSetup,
+        (setup, names): (&PageSetup, RunningNames),
         cx: &mut Context<Self>,
     ) {
         if self.page.styles().generation() != styles.generation() {
             self.page.set_styles(Arc::clone(styles));
         }
         self.page.set_setup(setup);
+        self.page.set_running_names(names);
         cx.notify();
     }
 

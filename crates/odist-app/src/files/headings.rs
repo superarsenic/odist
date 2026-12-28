@@ -109,7 +109,7 @@ impl Project {
         if self.closed_headings.measuring.is_some() {
             return;
         }
-        let setup = *self.page_setup();
+        let setup = self.page_setup().clone();
         let mut pages_before = 0;
         let mut numbers = HashMap::new();
         for chapter in self.chapters().to_vec() {
@@ -150,7 +150,7 @@ impl Project {
     ) {
         let cancel = Cancel::default();
         let name = chapter.title().into();
-        let setup = *self.page_setup();
+        let setup = self.page_setup().clone();
         let styles = Arc::clone(self.shared_styles());
         let fonts = self.fonts().clone();
         let measuring = cx.background_spawn({

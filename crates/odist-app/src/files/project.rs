@@ -20,7 +20,7 @@ use odist_commands::{System, advice_for, key_for};
 use odist_core::edit::extension_value_name;
 use odist_core::style::BlockType;
 use odist_core::style::Styles;
-use odist_core::{EventRef, Id, Node, PageSetup, ResolvedStyles, StyleRef, Text};
+use odist_core::{EventRef, Id, Node, PageSetup, ResolvedStyles, RunningNames, StyleRef, Text};
 use odist_store::{
     CopyAs, DOCUMENT_EXTENSION, DocumentStore, PROJECT_FILE_NAME, ProjectStore, RecoveredFile,
     Settings, StoreError, discard_working_copy, files_beside, is_document_name, move_document,
@@ -910,7 +910,8 @@ impl Project {
         let look = ChapterLook {
             styles: self.look.styles.clone(),
             written: self.look.shared_written(),
-            setup: self.look.setup,
+            setup: self.look.setup.clone(),
+            names: self.running_names(&path),
             typesetter: Typesetter::new(self.fonts.clone()),
             author,
         };
@@ -1349,6 +1350,7 @@ impl Project {
             let _ = project.update_in(cx, |project, window, cx| {
                 let now = chapter.read(cx).path().to_owned();
                 project.rename_in_panes(&former, &now);
+                project.show_look(cx);
                 project.rename_in_order(&former, &now, cx);
                 if project.current.as_ref() == Some(&chapter) {
                     project.show(Some(chapter), window, cx);
@@ -1593,15 +1595,25 @@ impl Project {
     fn show_look(&mut self, cx: &mut Context<Self>) {
         self.closed_headings.forget();
         for open in &self.open {
-            let views: Vec<_> = open.chapter.read(cx).views().cloned().collect();
+            let chapter = open.chapter.read(cx);
+            let names = self.running_names(chapter.path());
+            let views: Vec<_> = chapter.views().cloned().collect();
             for view in views {
+                let names = names.clone();
                 view.update(cx, |view, cx| {
                     view.set_written_styles(self.look.shared_written());
-                    view.wear(&self.look.styles, &self.look.setup, cx);
+                    view.wear(&self.look.styles, (&self.look.setup, names), cx);
                 });
             }
         }
         cx.notify();
+    }
+
+    fn running_names(&self, chapter: &Path) -> RunningNames {
+        RunningNames {
+            project: self.folder().map(title).unwrap_or_default().into(),
+            chapter: name_of(chapter).into(),
+        }
     }
 
     pub fn page_setup(&self) -> &PageSetup {
@@ -1641,13 +1653,13 @@ impl Project {
         change: impl FnOnce(&mut PageSetup),
         cx: &mut Context<Self>,
     ) {
-        let mut setup = self.look.setup;
+        let mut setup = self.look.setup.clone();
         change(&mut setup);
         if setup != self.look.setup && self.can_change_look() {
             self.look.setup = setup;
             self.show_look(cx);
             match &self.kept {
-                Some(kept) => project_settings::keep_setup(kept, &setup),
+                Some(kept) => project_settings::keep_setup(kept, &self.look.setup),
                 None => self.create_settings(cx),
             }
         }

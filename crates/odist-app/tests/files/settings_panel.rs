@@ -1,16 +1,17 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
-use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, point, px, size};
+use gpui::{Bounds, Modifiers, Pixels, ScrollDelta, ScrollEvent, TestAppContext, point, px, size};
 use odist_app::editor::Zoom;
 use odist_app::files::Project;
-use odist_core::{NotePlace, PageSetup, Paper};
+use odist_core::{NotePlace, PageNumberPosition, PageSetup, Paper, RunningText};
 
 const SWITCH: &str = "ctrl-alt-shift-l";
 
 impl Shelf {
     fn setup(&mut self) -> PageSetup {
         self.cx.run_until_parked();
-        self.cx.read(|cx| *self.project.read(cx).page_setup())
+        self.cx
+            .read(|cx| self.project.read(cx).page_setup().clone())
     }
 
     fn place_of_view(&mut self) -> (f64, f64, f64) {
@@ -270,5 +271,61 @@ fn closing_the_panel_accepts_a_typed_number(cx: &mut TestAppContext) {
         assert!(!shelf.has("settings"));
         assert_eq!(shelf.setup().margins.top.to_string(), typed);
     }
+    finish(&mut shelf);
+}
+
+impl Shelf {
+    fn scroll_and_click(&mut self, name: &'static str) {
+        let panel = self.area("settings").unwrap();
+        for distance in [4_000.0, -120.0] {
+            for _ in 0..40 {
+                let inside = |place: Bounds<Pixels>| {
+                    place.top() >= panel.top() && place.bottom() <= panel.bottom()
+                };
+                if distance < 0.0 && self.area(name).is_some_and(inside) {
+                    return self.point_and_click(name);
+                }
+                self.cx.simulate_event(ScrollEvent {
+                    position: panel.center(),
+                    delta: ScrollDelta::Pixels(point(px(0.0), px(distance))),
+                    ..ScrollEvent::default()
+                });
+            }
+        }
+        panic!("{name} is not in the panel");
+    }
+}
+
+#[gpui::test]
+fn headers_and_footers_are_set_in_the_page_tab(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = open(&folder, cx);
+    shelf.strike(SWITCH);
+    shelf.scroll_and_click("header-field-Left");
+    shelf.strike("down enter");
+    shelf.scroll_and_click("header-field-Right");
+    shelf.strike("down down enter");
+    shelf.scroll_and_click("footer-field-Left");
+    shelf.strike("down down down enter");
+    shelf.scroll_and_click("footer-text-Left");
+    shelf.cx.simulate_input("Ann Lee");
+    shelf.strike("enter");
+    let texts = shelf.setup().running_texts;
+    assert_eq!(*texts.at(PageNumberPosition::TopLeft), RunningText::Project);
+    assert_eq!(
+        *texts.at(PageNumberPosition::TopRight),
+        RunningText::Chapter
+    );
+    assert_eq!(
+        *texts.at(PageNumberPosition::BottomLeft),
+        RunningText::own("Ann Lee")
+    );
+    assert!(!shelf.has("left-header-field-Left"));
+    shelf.scroll_and_click("switch-Different left pages");
+    assert_eq!(shelf.setup().left_running_texts, texts.mirrored());
+    shelf.scroll_and_click("left-header-field-Left");
+    shelf.strike("escape");
+    shelf.scroll_and_click("switch-On the first page of a chapter");
+    assert!(shelf.setup().running_text_on_first_page);
     finish(&mut shelf);
 }

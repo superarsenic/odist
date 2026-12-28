@@ -224,7 +224,9 @@ fn tab_reaches_every_field_and_escape_returns_to_the_text(cx: &mut TestAppContex
     let mut shelf = open(&folder, cx);
     shelf.strike(SWITCH);
     shelf.strike("tab tab tab up");
-    let setup = shelf.cx.read(|cx| *shelf.project.read(cx).page_setup());
+    let setup = shelf
+        .cx
+        .read(|cx| shelf.project.read(cx).page_setup().clone());
     assert_eq!(setup.margins.top, 26.4);
     shelf.strike("shift-tab shift-tab shift-tab");
     shelf.strike("escape");

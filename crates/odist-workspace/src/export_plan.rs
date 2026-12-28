@@ -33,6 +33,7 @@ pub enum ExportScope {
 pub struct PdfPlan {
     pub chapters: Vec<ProjectPath>,
     pub title: String,
+    pub project: String,
     pub with_outline: bool,
 }
 
@@ -320,6 +321,7 @@ impl ExportPlan {
         PdfPlan {
             chapters: self.included().cloned().collect(),
             title: self.name(),
+            project: self.project_name(),
             with_outline: self.with_outline,
         }
     }

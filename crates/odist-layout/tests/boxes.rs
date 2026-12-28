@@ -144,7 +144,7 @@ fn a_box_longer_than_a_page_continues_on_the_next_one() {
     let id = callout.id;
     let mut nodes = vec![callout];
     nodes.extend((0..81).map(|_| plain("line").inside(id)));
-    let mut layout = lay_out_on(&document_of(nodes), sheets()[1]);
+    let mut layout = lay_out_on(&document_of(nodes), sheets()[1].clone());
     let areas = layout.box_areas(id);
     assert!(areas.len() >= 2);
     for (page, area) in areas.iter().enumerate() {
@@ -263,7 +263,7 @@ fn a_letter_in_a_long_box_places_only_its_paragraph() {
     let mut nodes = vec![callout];
     nodes.extend((0..1_000).map(|_| plain("some words").inside(id)));
     let document = document_of(nodes);
-    let mut layout = lay_out_on(&document, sheets()[1]);
+    let mut layout = lay_out_on(&document, sheets()[1].clone());
     finish(&mut layout);
     let (laid_out, placed) = (layout.paragraphs_laid_out(), layout.items_placed());
     let caret = Selection::at(at(&document, 500, 3));

@@ -1,5 +1,6 @@
 use odist_core::{
-    Margins, NotePlace, PageNumberFormat, PageNumberPosition, PageSetup, Paper, roman_numeral,
+    LONGEST_RUNNING_TEXT, Margins, NotePlace, PageKind, PageNumberFormat, PageNumberPosition,
+    PageSetup, Paper, RunningNames, RunningPart, RunningText, RunningTexts, roman_numeral,
 };
 use serde_json::json;
 
@@ -36,7 +37,7 @@ fn values_stay_in_range_and_leave_room_for_text() {
         first_page_number: 20_000,
         ..PageSetup::default()
     };
-    let limited = setup.within_limits();
+    let limited = setup.clone().within_limits();
     assert_eq!((limited.columns, limited.first_page_number), (3, 9999));
     assert_eq!(limited.margins, margins(100.0));
     assert_eq!(limited.column_gap, 8.0);
@@ -106,6 +107,10 @@ fn a_page_setup_is_read_back_and_damage_falls_back_to_the_usual() {
         first_page_number: 7,
         number_first_page: false,
         note_place: NotePlace::FootOfPage,
+        running_texts: texts(&[(PageNumberPosition::TopLeft, RunningText::Project)]),
+        left_running_texts: texts(&[(PageNumberPosition::BottomRight, RunningText::own("Ann"))]),
+        left_pages_differ: true,
+        running_text_on_first_page: true,
     };
     assert_eq!(PageSetup::from_json(&setup.to_json()), setup);
     let usual = PageSetup::default();
@@ -121,4 +126,92 @@ fn a_page_setup_is_read_back_and_damage_falls_back_to_the_usual() {
         (odd.columns, odd.first_page_number, odd.paper),
         (3, 0, Paper::B5)
     );
+}
+
+fn texts(given: &[(PageNumberPosition, RunningText)]) -> RunningTexts {
+    let mut texts = RunningTexts::default();
+    for (place, text) in given {
+        texts.put(*place, text.clone());
+    }
+    texts
+}
+
+#[test]
+fn running_texts_depend_on_the_page() {
+    use PageNumberPosition::{BottomLeft, BottomRight, TopCenter, TopLeft, TopRight};
+    let names = RunningNames {
+        project: "Storm".into(),
+        chapter: "One".into(),
+    };
+    let mut setup = PageSetup {
+        page_number_position: BottomRight,
+        number_first_page: false,
+        running_texts: texts(&[
+            (TopLeft, RunningText::Project),
+            (TopRight, RunningText::Chapter),
+            (BottomRight, RunningText::own("Ann\u{7} Lee")),
+            (TopCenter, RunningText::own(" ")),
+        ]),
+        ..PageSetup::default()
+    };
+    let shown = |setup: &PageSetup, page: PageKind| {
+        let places = PageNumberPosition::ALL.into_iter();
+        let written = places.map(|place| {
+            let parts = setup.running_parts(page, place, &names).into_iter();
+            let parts = parts.map(|part| match part {
+                RunningPart::Text(text) => text.to_string(),
+                RunningPart::Number => "#".to_owned(),
+            });
+            parts.collect::<Vec<_>>().join(" ")
+        });
+        written.collect::<Vec<_>>().join("|")
+    };
+    let usual = PageKind::default();
+    let left = PageKind {
+        is_left: true,
+        ..usual
+    };
+    let opening = PageKind {
+        opens_chapter: true,
+        ..usual
+    };
+    let first = PageKind {
+        opens_book: true,
+        ..opening
+    };
+    assert_eq!(shown(&setup, usual), "Storm||One|||Ann Lee #");
+    assert_eq!(shown(&setup, left), "Storm||One|||Ann Lee #");
+    assert_eq!(shown(&setup, opening), "|||||#");
+    assert_eq!(shown(&setup, first), "|||||");
+    setup.left_running_texts = setup.running_texts.mirrored();
+    setup.left_pages_differ = true;
+    setup.running_text_on_first_page = true;
+    assert_eq!(shown(&setup, left), "One||Storm|# Ann Lee||");
+    assert_eq!(shown(&setup, usual), "Storm||One|||Ann Lee #");
+    assert_eq!(shown(&setup, first), "Storm||One|||Ann Lee");
+    assert!(setup.is_left_page(1) && !setup.is_left_page(0));
+    setup.first_page_number = 2;
+    assert!(setup.is_left_page(0));
+    assert_eq!(setup.number_place(left), Some(BottomLeft));
+}
+
+#[test]
+fn damaged_running_texts_are_left_out_and_long_ones_are_cut() {
+    let long = "a".repeat(LONGEST_RUNNING_TEXT + 5);
+    let written = serde_json::json!({
+        "top-left": "chapter",
+        "top-right": 7,
+        "bottom-left": {"text": long},
+        "bottom-right": "unknown",
+        "nowhere": "project",
+    });
+    let read = RunningTexts::from_json(&written);
+    let expected = texts(&[
+        (PageNumberPosition::TopLeft, RunningText::Chapter),
+        (
+            PageNumberPosition::BottomLeft,
+            RunningText::Own("a".repeat(LONGEST_RUNNING_TEXT).into()),
+        ),
+    ]);
+    assert_eq!(read, expected);
 }

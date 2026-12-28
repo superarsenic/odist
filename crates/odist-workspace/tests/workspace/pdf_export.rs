@@ -5,8 +5,9 @@ use image::{DynamicImage, ImageFormat, Rgb, RgbImage};
 use odist_core::edit;
 use odist_core::style::Styles;
 use odist_core::{
-    Document, DocumentParts, Id, MarkRun, Marks, Node, NotePlace, Operation, PageSetup, Position,
-    Selection, StyleRef, StyleSheet, Text, Transaction,
+    Document, DocumentParts, Id, MarkRun, Marks, Node, NotePlace, Operation, PageNumberPosition,
+    PageSetup, Position, RunningText, RunningTexts, Selection, StyleRef, StyleSheet, Text,
+    Transaction,
 };
 use odist_interchange::{Asset, Assets, Picture};
 use odist_pdf::{Cancel, Compression, Details, ExportError, Filled, Progress};
@@ -707,4 +708,34 @@ fn chapters_measured_for_the_screen_have_the_pages_of_the_pdf() {
     let expected = ["Far", "Near", "Farther"].map(|title| page_of(&pdf, title));
     assert_eq!(pages, expected);
     assert_eq!(before as usize, pdf.pages().len());
+}
+
+#[test]
+fn headers_name_the_project_and_the_chapter() {
+    let book = book(vec![
+        ("Calm", document(long_text(900))),
+        ("Storm", document(long_text(900))),
+    ]);
+    let mut texts = RunningTexts::default();
+    texts.put(PageNumberPosition::TopLeft, RunningText::Project);
+    texts.put(PageNumberPosition::TopRight, RunningText::Chapter);
+    let setup = PageSetup {
+        running_texts: texts,
+        ..PageSetup::default()
+    };
+    let plan = PdfPlan {
+        project: "Weather".into(),
+        ..plan_of(&book)
+    };
+    let pdf = read_with(plan, look(setup), &book);
+    let shown = |page: usize| {
+        let text = pdf.text(page);
+        ["Weather", "Calm", "Storm"].map(|name| text.contains(name))
+    };
+    let pages = pdf.pages().len();
+    assert!(pages >= 4);
+    assert_eq!(shown(0), [false; 3]);
+    assert_eq!(shown(1), [true, true, false]);
+    assert_eq!(shown(pages / 2), [false; 3]);
+    assert_eq!(shown(pages - 1), [true, false, true]);
 }

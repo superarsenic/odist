@@ -232,7 +232,7 @@ fn picture_in_cell(attributes: &[(&'static str, &'static str)]) -> (Vec<Node>, u
 fn pictures_fit_into_cells_boxes_and_turned_text() {
     for sheet in [Sheet::endless(WIDTH), pages()] {
         let (nodes, block) = picture_in_cell(&[]);
-        let mut layout = finished(nodes, sheet);
+        let mut layout = finished(nodes, sheet.clone());
         let across = area_at(&mut layout, block);
         assert_near(f64::from(across.width / across.height), 420.0 / 240.0, 0.01);
         let cell = layout.document().node(id_at(&layout, block)).unwrap();
@@ -241,7 +241,7 @@ fn pictures_fit_into_cells_boxes_and_turned_text() {
         assert!(across.y > cell.y && across.bottom() < cell.bottom());
         for (direction, turn) in [("up", Turn::Up), ("down", Turn::Down)] {
             let (nodes, block) = picture_in_cell(&[(attribute::TEXT_DIRECTION, direction)]);
-            let mut layout = finished(nodes, sheet);
+            let mut layout = finished(nodes, sheet.clone());
             let area = area_at(&mut layout, block);
             assert_near(f64::from(area.height / area.width), 420.0 / 240.0, 0.01);
             assert!(area.height > 40.0);
@@ -770,7 +770,7 @@ fn a_paragraph_that_holds_only_a_picture_follows_its_alignment_and_has_two_place
     for sheet in [Sheet::endless(WIDTH), pages()] {
         for alignment in ["start", "center", "end"] {
             let node = with(picture_only(), attribute::ALIGNMENT, alignment);
-            let mut layout = finished(vec![node, plain("after")], sheet);
+            let mut layout = finished(vec![node, plain("after")], sheet.clone());
             let area = in_text(&mut layout, 0, 0);
             let (before, after) = (caret(&mut layout, 0, 0), caret(&mut layout, 0, 1));
             assert_near(f64::from(before.x), f64::from(area.x), 0.5);
@@ -843,7 +843,7 @@ fn a_picture_in_the_text_of_a_box_or_a_cell_stays_inside_it() {
     for sheet in [Sheet::endless(WIDTH), pages()] {
         let around = Node::container(NodeKind::Callout);
         let inside = large().inside(around.id);
-        let mut layout = finished(vec![around, inside], sheet);
+        let mut layout = finished(vec![around, inside], sheet.clone());
         let area = in_text(&mut layout, 0, 5);
         let boxed = layout.box_areas(layout.document().roots()[0]);
         assert_eq!(boxed.len(), 1);
@@ -917,11 +917,11 @@ fn hostile_values_give_a_picture_of_a_possible_size_or_none() {
             for value in hostile_values() {
                 let what = format!("{name}: {value}");
                 let own_line = with(picture((300, 200)), name, value.clone());
-                let mut layout = finished(vec![own_line, plain("after")], sheet);
+                let mut layout = finished(vec![own_line, plain("after")], sheet.clone());
                 assert_is_sound(&mut layout, 0, &what);
                 let mark = picture_mark((300, 200), &[(name, value)]);
                 let nodes = vec![with_a_picture_in_the_text(mark), plain("after")];
-                assert_is_sound(&mut finished(nodes, sheet), 5, &what);
+                assert_is_sound(&mut finished(nodes, sheet.clone()), 5, &what);
             }
         }
     }
@@ -934,13 +934,13 @@ fn pictures_of_extreme_shapes_stay_within_the_line_and_the_page() {
         let what = format!("{width} × {height}");
         for sheet in [Sheet::endless(WIDTH), pages()] {
             let nodes = vec![picture((width, height)), plain("after")];
-            let mut layout = finished(nodes, sheet);
+            let mut layout = finished(nodes, sheet.clone());
             assert_is_sound(&mut layout, 0, &what);
             let widest = layout.line_area(id_at(&layout, 0), 0).unwrap().area.width;
             for share in [25, 100, 4_000] {
                 let mark = picture_mark((width, height), &[("height", share.into())]);
                 let nodes = vec![with_a_picture_in_the_text(mark), plain("after")];
-                let mut layout = finished(nodes, sheet);
+                let mut layout = finished(nodes, sheet.clone());
                 assert_is_sound(&mut layout, 5, &what);
                 assert!(in_text(&mut layout, 0, 5).width <= widest + 0.01, "{what}");
             }

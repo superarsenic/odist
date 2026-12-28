@@ -254,12 +254,14 @@ impl Writer<'_, '_> {
         };
         let needs_page_break = std::mem::take(&mut self.needs_page_break);
         let is_at_start = std::mem::take(&mut self.is_at_start);
+        let opening = self.opening.take();
         let carried = self.carried.take();
         let open_insertion = self.open_insertion.take();
         let mut content = Xml::default();
         self.children(&mut content, chapter, node, &inside);
         self.needs_page_break = needs_page_break;
         self.is_at_start = is_at_start;
+        self.opening = opening;
         self.carried = carried;
         self.open_insertion = open_insertion;
         let attributes: [Attribute; 2] = [("text:id", &id), ("text:note-class", &class)];

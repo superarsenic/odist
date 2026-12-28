@@ -84,7 +84,7 @@ fn turn(layout: &mut DocumentLayout, direction: &str) {
 fn turned_text_stays_in_its_cell_and_answers_the_mouse() {
     for sheet in sheets() {
         for direction in ["up", "down"] {
-            let mut layout = ready(table_with(LONG, &[]), sheet);
+            let mut layout = ready(table_with(LONG, &[]), sheet.clone());
             let level = first_area(&layout).height;
             turn(&mut layout, direction);
             let cell = first_area(&layout);
@@ -135,7 +135,7 @@ fn turned_text_lines_up_with_the_end_of_a_taller_row() {
         for (direction, starts_at_bottom) in [("up", true), ("down", false)] {
             let mut nodes = table_with("aaa", &[(attribute::TEXT_DIRECTION, direction)]);
             nodes[1] = with(nodes[1].clone(), attribute::ROW_HEIGHT, 150);
-            let mut layout = ready(nodes, sheet);
+            let mut layout = ready(nodes, sheet.clone());
             let area = first_area(&layout);
             assert_eq!(area.height, 200.0);
             let is_at_bottom = |caret: Rectangle| caret.y - area.y > area.bottom() - caret.bottom();
@@ -202,7 +202,7 @@ fn a_second_paragraph_of_a_turned_cell_goes_beside_the_first() {
         for direction in ["up", "down"] {
             let mut layout = ready(
                 table_with("aaa", &[(attribute::TEXT_DIRECTION, direction)]),
-                sheet,
+                sheet.clone(),
             );
             let document = layout.document().clone();
             let split =
@@ -254,7 +254,7 @@ fn turned_text_is_drawn_turned() {
         for (direction, turn) in [("up", Turn::Up), ("down", Turn::Down)] {
             let layout = ready(
                 table_with("aaa", &[(attribute::TEXT_DIRECTION, direction)]),
-                sheet,
+                sheet.clone(),
             );
             let document = layout.document();
             let selection = Selection {

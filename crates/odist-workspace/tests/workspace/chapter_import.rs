@@ -475,6 +475,7 @@ fn office_file(document: Document, asset: &Asset, is_open_document: bool) -> Vec
     }];
     let book = Book {
         title: "Book",
+        project: "Book",
         chapters: &chapters,
         sheet: &sheet,
         setup: PageSetup::default(),

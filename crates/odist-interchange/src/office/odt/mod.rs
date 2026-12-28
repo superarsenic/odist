@@ -2,6 +2,7 @@ mod automatic;
 mod blocks;
 mod lists;
 mod look;
+mod masters;
 mod pages;
 pub mod reading;
 mod runs;
@@ -17,6 +18,7 @@ use super::package::Package;
 use super::xml::Xml;
 use automatic::Automatic;
 use look::length;
+use masters::Masters;
 use odist_core::{Id, Marks, Node, NotePlace, PageGeometry, StyleRef};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -26,8 +28,6 @@ const HYPERLINK: &str = "Internet_20_link";
 const CONTENTS_LINK: &str = "Index_20_Link";
 const NOTE_MARK: &str = "Footnote_20_anchor";
 const BOX_LABEL: &str = "Box_20_Label";
-const FIRST_PAGE: &str = "First_20_Page";
-const USUAL_PAGE: &str = "Standard";
 
 pub fn write_open_document(
     book: &Book,
@@ -54,6 +54,8 @@ pub fn write_open_document(
         written_notes: HashMap::new(),
         needs_page_break: false,
         is_at_start: true,
+        masters: Masters::of(book),
+        opening: None,
         carried: None,
         open_insertion: None,
         problem: None,
@@ -69,6 +71,11 @@ pub fn write_open_document(
 struct Carried {
     before: Xml,
     holder: Option<Arc<Node>>,
+}
+
+struct OpenedPage {
+    master: String,
+    number: Option<u32>,
 }
 
 struct Writer<'a, 'f> {
@@ -88,6 +95,8 @@ struct Writer<'a, 'f> {
     written_notes: HashMap<(usize, Id), String>,
     needs_page_break: bool,
     is_at_start: bool,
+    masters: Masters,
+    opening: Option<String>,
     carried: Option<Carried>,
     open_insertion: Option<String>,
     problem: Option<WriteError>,
@@ -112,6 +121,7 @@ impl Writer<'_, '_> {
             && !chapter.document.footnote_marks().is_empty();
         let mut content = Xml::default();
         self.needs_page_break |= chapter.index > 0;
+        self.opening = self.masters.opening(chapter.index);
         for (section, items) in sections {
             self.section(&mut content, chapter, section, items);
         }
@@ -201,14 +211,12 @@ impl Writer<'_, '_> {
         }
     }
 
-    fn take_first_page(&mut self) -> Option<&'static str> {
-        std::mem::take(&mut self.is_at_start).then(|| {
-            let setup = &self.book.setup;
-            if setup.page_numbers && !setup.number_first_page {
-                FIRST_PAGE
-            } else {
-                USUAL_PAGE
-            }
+    fn take_first_page(&mut self) -> Option<OpenedPage> {
+        let is_at_start = std::mem::take(&mut self.is_at_start);
+        let first = self.book.setup.first_page_number;
+        self.opening.take().map(|master| OpenedPage {
+            master,
+            number: (is_at_start && first != 1).then_some(first),
         })
     }
 }

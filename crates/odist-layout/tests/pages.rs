@@ -6,8 +6,9 @@ mod support;
 use odist_core::edit::{self, is_followed_by_body};
 use odist_core::style::ParagraphChanges;
 use odist_core::{
-    Document, Node, NodeKind, PageNumberFormat, PageNumberPosition, PageSetup, Position, Selection,
-    StyleRef, StyleSheet, Transaction, attribute,
+    Document, Node, NodeKind, PageNumberFormat, PageNumberPosition, PageSetup, Position,
+    RunningNames, RunningText, RunningTexts, Selection, StyleRef, StyleSheet, Transaction,
+    attribute,
 };
 use odist_layout::{
     BreakLabels, Changes, DocumentLayout, LineArea, Movement, Overlays, PageCount, Paper, Sheet,
@@ -648,7 +649,7 @@ fn many_boxes_changed_at_once_equal_a_new_layout() {
         longer.extend([callout, first, second]);
     }
     let sheet = Sheet::pages(&PageSetup::default());
-    let mut layout = lay_out_on(&document_of(nodes), sheet);
+    let mut layout = lay_out_on(&document_of(nodes), sheet.clone());
     finish(&mut layout);
     let document = document_of(longer);
     layout.update(document.clone(), &Changes::unknown());
@@ -666,4 +667,63 @@ fn many_boxes_changed_at_once_equal_a_new_layout() {
         let caret = layout.caret_rectangle(Position::new(node.id, 0)).unwrap();
         assert!(caret.y > above.y, "box {}", index / 2);
     }
+}
+
+#[test]
+fn headers_and_footers_show_the_names_beside_the_page_number() {
+    let mut texts = RunningTexts::default();
+    texts.put(PageNumberPosition::TopLeft, RunningText::Project);
+    texts.put(PageNumberPosition::TopRight, RunningText::Chapter);
+    let mut setup = PageSetup {
+        page_number_position: PageNumberPosition::TopRight,
+        left_running_texts: texts.mirrored(),
+        running_texts: texts,
+        ..setup(1)
+    };
+    let mut layout = in_pages(&chapter(1_500), 1);
+    let names = |chapter: &str| RunningNames {
+        project: "Storm".into(),
+        chapter: chapter.into(),
+    };
+    let shown = |layout: &mut DocumentLayout, page: u32| -> String {
+        let area = layout.page_area(page).unwrap();
+        layout.scroll_by(area.y.into());
+        let frame = frame(layout);
+        let area = layout.page_area(page).unwrap();
+        let runs = frame.layer(Layer::PageNumbers).glyphs.iter();
+        let on_page = runs.filter(|run| {
+            run.origin.y > ORIGIN.y + area.y && run.origin.y < ORIGIN.y + area.bottom()
+        });
+        on_page
+            .map(|run| run.text.to_string())
+            .collect::<Vec<_>>()
+            .join("|")
+    };
+    layout.set_sheet(Sheet::pages(&setup));
+    layout.set_running_names(names("One"));
+    assert_eq!(shown(&mut layout, 0), "1");
+    assert_eq!(shown(&mut layout, 1), "Storm|One\u{2003}2");
+    setup.left_pages_differ = true;
+    setup.running_text_on_first_page = true;
+    layout.set_sheet(Sheet::pages(&setup));
+    assert_eq!(shown(&mut layout, 1), "2\u{2003}One|Storm");
+    let page = layout.page_area(1).unwrap();
+    let left = layout
+        .running_text_area(1, PageNumberPosition::TopLeft)
+        .unwrap();
+    let right = layout
+        .running_text_area(1, PageNumberPosition::TopRight)
+        .unwrap();
+    assert!((left.x - (page.x + MARGIN)).abs() < 1.0);
+    assert!((right.right() - (page.right() - MARGIN)).abs() < 1.0);
+    assert_eq!(shown(&mut layout, 0), "Storm|One\u{2003}1");
+    layout.set_running_names(names(&"A very long name ".repeat(12)));
+    let long = shown(&mut layout, 0);
+    assert!(long.starts_with("Storm|A very long name") && long.ends_with("…\u{2003}1"));
+    let place = |place| layout.running_text_area(0, place).unwrap();
+    let (left, right) = (
+        place(PageNumberPosition::TopLeft),
+        place(PageNumberPosition::TopRight),
+    );
+    assert!(left.right() < right.x && right.width > page.width / 4.0);
 }

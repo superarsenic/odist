@@ -8,7 +8,7 @@ use gpui::{
     WeakEntity, Window,
 };
 use odist_core::style::Styles;
-use odist_core::{Document, EventRef, Id, LogEntry, PageSetup, ResolvedStyles};
+use odist_core::{Document, EventRef, Id, LogEntry, PageSetup, ResolvedStyles, RunningNames};
 use odist_interchange::{Asset, Assets, assets_used_by};
 use odist_layout::PictureState;
 use odist_store::{
@@ -55,6 +55,7 @@ pub struct ChapterLook {
     pub styles: Arc<ResolvedStyles>,
     pub written: Arc<Styles>,
     pub setup: PageSetup,
+    pub names: RunningNames,
     pub typesetter: Typesetter,
     pub author: Id,
 }
@@ -116,8 +117,9 @@ impl Chapter {
             recent: recent_changes(&store),
         };
         let document = store.document().clone();
-        let page =
+        let mut page =
             Page::resume(document, writing, look.styles, look.typesetter).on_paper(&look.setup);
+        page.set_running_names(look.names);
         let is_shared = store.is_working_copy();
         let chapter = cx.new(|cx| Self::showing(page, path, is_shared, computer, window, cx));
         chapter.update(cx, |chapter, cx| {

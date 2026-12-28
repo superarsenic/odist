@@ -161,8 +161,7 @@ impl Writer<'_, '_> {
     pub fn paragraph_style(&mut self, format: &ParagraphFormat) -> String {
         let parent = format.style.clone().unwrap_or_default();
         let page = self.take_first_page();
-        let first = self.book.setup.first_page_number;
-        let number = page.is_some().then_some(first).filter(|first| *first != 1);
+        let number = page.as_ref().and_then(|page| page.number);
         let mut look = Xml::default();
         write_paragraph(&mut look, format, number);
         if look.is_empty() && page.is_none() {
@@ -170,7 +169,7 @@ impl Writer<'_, '_> {
         }
         let mut attributes: Vec<Attribute> = vec![("style:parent-style-name", &parent)];
         if let Some(page) = &page {
-            attributes.push(("style:master-page-name", page));
+            attributes.push(("style:master-page-name", &page.master));
         }
         self.automatic.name("paragraph", &attributes, &look)
     }

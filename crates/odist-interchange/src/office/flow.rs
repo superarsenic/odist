@@ -7,6 +7,7 @@ pub struct Section {
     pub starts_page: bool,
     pub columns: u8,
     pub is_first: bool,
+    pub opens_chapter: bool,
     pub ends_chapter: bool,
 }
 
@@ -31,6 +32,7 @@ pub fn flow_of<'a>(
             starts_page: true,
             columns,
             is_first: is_first_chapter,
+            opens_chapter: true,
             ends_chapter: false,
         });
         let Some(before) = items.last_mut() else {
@@ -48,6 +50,7 @@ pub fn flow_of<'a>(
                 starts_page,
                 columns,
                 is_first: false,
+                opens_chapter: false,
                 ends_chapter: false,
             };
         }
@@ -61,6 +64,7 @@ pub fn flow_of<'a>(
         starts_page: true,
         columns: usual_columns,
         is_first: is_first_chapter,
+        opens_chapter: true,
         ends_chapter: true,
     });
     let last = Section {

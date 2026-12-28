@@ -2,12 +2,17 @@ use crate::document_layout::DocumentLayout;
 use crate::line_numbers::Digits;
 use crate::paged::left_of;
 use crate::units::layout_units;
-use odist_core::{Id, PageNumberPosition, ParagraphBreak, ResolvedStyles, StyleRef};
+use odist_core::{
+    Id, PageKind, PageNumberPosition, ParagraphBreak, ResolvedStyles, RunningNames, RunningPart,
+    StyleRef,
+};
 use odist_scene::Rectangle;
 use odist_text::{LayoutStyle, ParagraphLayout, Typesetter};
 use std::collections::HashMap;
 use std::sync::Arc;
 
+const NUMBER_GAP: &str = "\u{2003}";
+const SPACE_BETWEEN_TEXTS: f32 = 12.0;
 const PAGE_NUMBER_SIZE: f32 = 0.85;
 const BREAK_LABEL_SIZE: f32 = 0.7;
 const MISSING_PICTURE: &str = "This image is missing or damaged";
@@ -32,12 +37,20 @@ impl Default for BreakLabels {
     }
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct RunningLine {
+    place: PageNumberPosition,
+    has_number: bool,
+    pub(crate) text: Arc<ParagraphLayout>,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Marginalia {
     pub(crate) labels: BreakLabels,
     missing_picture_text: Option<Arc<str>>,
     missing_pictures: HashMap<(u32, u32), Option<Arc<ParagraphLayout>>>,
-    numbers: HashMap<u32, Arc<ParagraphLayout>>,
+    names: RunningNames,
+    running: HashMap<u32, Vec<RunningLine>>,
     written_labels: HashMap<Arc<str>, Arc<ParagraphLayout>>,
     pub(crate) digits: Digits,
 }
@@ -45,12 +58,12 @@ pub(crate) struct Marginalia {
 impl Marginalia {
     pub(crate) fn forget(&mut self) {
         self.missing_pictures.clear();
-        self.numbers.clear();
+        self.running.clear();
         self.written_labels.clear();
     }
 
-    pub(crate) fn number(&self, page: u32) -> Option<&Arc<ParagraphLayout>> {
-        self.numbers.get(&page)
+    pub(crate) fn running_lines(&self, page: u32) -> &[RunningLine] {
+        self.running.get(&page).map_or(&[], Vec::as_slice)
     }
 
     pub(crate) fn say_of_missing_pictures(&mut self, text: Arc<str>) {
@@ -91,6 +104,46 @@ fn small_text(
     Arc::new(typesetter.lay_out(text, &style, &[], max_width))
 }
 
+fn fitting_line(
+    parts: &[RunningPart],
+    number: &str,
+    room: f32,
+    mut lay_out: impl FnMut(&str) -> Arc<ParagraphLayout>,
+) -> Arc<ParagraphLayout> {
+    let own = parts.iter().find_map(|part| match part {
+        RunningPart::Text(text) => Some(&**text),
+        RunningPart::Number => None,
+    });
+    let own = own.unwrap_or_default();
+    let mut line_with = |text: &str| {
+        let pieces = parts.iter().map(|part| match part {
+            RunningPart::Text(_) => text,
+            RunningPart::Number => number,
+        });
+        lay_out(&pieces.collect::<Vec<_>>().join(NUMBER_GAP))
+    };
+    let fits = |line: &ParagraphLayout| line.lines().first().is_none_or(|line| line.width <= room);
+    let whole = line_with(own);
+    if own.is_empty() || fits(&whole) {
+        return whole;
+    }
+    let letters: Vec<char> = own.chars().collect();
+    let mut shortened = |count: usize| {
+        let start: String = letters[..count].iter().collect();
+        line_with(&format!("{}…", start.trim_end()))
+    };
+    let (mut fitting, mut too_long) = (0, letters.len());
+    while too_long - fitting > 1 {
+        let middle = usize::midpoint(fitting, too_long);
+        if fits(&shortened(middle)) {
+            fitting = middle;
+        } else {
+            too_long = middle;
+        }
+    }
+    shortened(fitting)
+}
+
 fn whole_size(area: Rectangle) -> (u32, u32) {
     (area.width as u32, area.height as u32)
 }
@@ -107,23 +160,13 @@ impl DocumentLayout {
         self.prepare_missing_pictures();
         self.marginalia.digits.prepare(&mut self.typesetter);
         let pages = self.visible_pages();
-        let marginalia = &mut self.marginalia;
-        marginalia.numbers.retain(|page, _| pages.contains(page));
+        self.marginalia
+            .running
+            .retain(|page, _| pages.contains(page));
         for page in pages {
-            let text = self
-                .sheet
-                .paper()
-                .and_then(|paper| paper.setup().page_number(paper.pages_before + page));
-            if let Some(text) = text {
-                marginalia.numbers.entry(page).or_insert_with(|| {
-                    let styles = &self.settings.styles;
-                    small_text(
-                        &mut self.typesetter,
-                        styles,
-                        &text,
-                        (PAGE_NUMBER_SIZE, None),
-                    )
-                });
+            if !self.marginalia.running.contains_key(&page) {
+                let lines = self.running_lines_of(page);
+                self.marginalia.running.insert(page, lines);
             }
         }
         for item in self.visible_items() {
@@ -137,6 +180,60 @@ impl DocumentLayout {
                 small_text(typesetter, styles, text, (BREAK_LABEL_SIZE, None))
             });
         }
+    }
+
+    pub fn set_running_names(&mut self, names: RunningNames) {
+        if self.marginalia.names != names {
+            self.marginalia.names = names;
+            self.marginalia.running.clear();
+            self.show();
+        }
+    }
+
+    pub fn running_names(&self) -> &RunningNames {
+        &self.marginalia.names
+    }
+
+    fn running_lines_of(&mut self, page: u32) -> Vec<RunningLine> {
+        let Some(paper) = self.sheet.paper() else {
+            return Vec::new();
+        };
+        let (setup, index) = (paper.setup(), paper.pages_before + page);
+        let kind = PageKind {
+            is_left: setup.is_left_page(index),
+            opens_chapter: page == 0,
+            opens_book: index == 0,
+        };
+        let names = &self.marginalia.names;
+        let mut lines = Vec::new();
+        for is_at_the_top in [true, false] {
+            let places = PageNumberPosition::ALL
+                .into_iter()
+                .filter(|place| place.is_at_the_top() == is_at_the_top);
+            let texts: Vec<_> = places
+                .map(|place| (place, setup.running_parts(kind, place, names)))
+                .filter(|(_, parts)| !parts.is_empty())
+                .collect();
+            let is_in_the_middle = |place: PageNumberPosition| place == place.mirrored();
+            let shares = match texts.len() {
+                1 => 1.0,
+                _ if texts.iter().any(|(place, _)| is_in_the_middle(*place)) => 3.0,
+                _ => 2.0,
+            };
+            let room = paper.column_width(1) / shares - SPACE_BETWEEN_TEXTS * (shares - 1.0);
+            let number = setup.number_of_page(index);
+            for (place, parts) in texts {
+                let (typesetter, styles) = (&mut self.typesetter, &self.settings.styles);
+                lines.push(RunningLine {
+                    place,
+                    has_number: parts.contains(&RunningPart::Number),
+                    text: fitting_line(&parts, &number, room, |text| {
+                        small_text(typesetter, styles, text, (PAGE_NUMBER_SIZE, None))
+                    }),
+                });
+            }
+        }
+        lines
     }
 
     fn prepare_missing_pictures(&mut self) {
@@ -172,10 +269,22 @@ impl DocumentLayout {
     }
 
     pub fn page_number_area(&self, page: u32) -> Option<Rectangle> {
+        let lines = self.marginalia.running_lines(page);
+        let line = lines.iter().find(|line| line.has_number)?;
+        self.running_line_area(page, line)
+    }
+
+    pub fn running_text_area(&self, page: u32, place: PageNumberPosition) -> Option<Rectangle> {
+        let lines = self.marginalia.running_lines(page);
+        let line = lines.iter().find(|line| line.place == place)?;
+        self.running_line_area(page, line)
+    }
+
+    pub(crate) fn running_line_area(&self, page: u32, shown: &RunningLine) -> Option<Rectangle> {
         let paper = self.sheet.paper()?;
-        let line = self.marginalia.number(page)?.lines().first()?;
+        let line = shown.text.lines().first()?;
         let sheet = self.page_area(page)?;
-        let position = paper.setup().page_number_position;
+        let position = shown.place;
         let band = if position.is_at_the_top() {
             paper.margin_top
         } else {

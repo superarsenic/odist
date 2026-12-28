@@ -4,7 +4,7 @@ use crate::{ChapterContents, MissingPicture, PdfPlan, ProjectPath, ProjectPlace}
 use odist_core::edit::{Outline, heading_title};
 use odist_core::{
     ChapterHeadings, CharOffset, Document, Headings, Id, Marks, NodeKind, Operation, PageSetup,
-    PagesOfHeadings, Position, ResolvedStyles, Selection, Transaction,
+    PagesOfHeadings, Position, ResolvedStyles, RunningNames, Selection, Transaction,
 };
 use odist_interchange::{Assets, PageNumbers, assets_used_by, is_external};
 use odist_layout::{DocumentLayout, FrameRequest, Overlays, Palette, Paper, Pool, Sheet, Wake};
@@ -101,6 +101,7 @@ pub struct PdfExport<R> {
     places: HashMap<Target, Place>,
     headings: Arc<[ChapterHeadings]>,
     pages_before: u32,
+    project: Arc<str>,
     has_several_chapters: bool,
     with_outline: bool,
     missing_pictures: Vec<MissingPicture>,
@@ -179,6 +180,7 @@ where
             places: HashMap::new(),
             headings: Arc::default(),
             pages_before: 0,
+            project: plan.project.into(),
             missing_pictures: Vec::new(),
             look,
             read,
@@ -480,11 +482,15 @@ where
         let mut layout = DocumentLayout::new(
             document,
             self.look.styles.clone(),
-            Sheet::Pages(paper),
+            Sheet::Pages(paper.clone()),
             paper.height,
             self.look.typesetter.clone(),
         );
         layout.set_note_place(self.look.setup.note_place);
+        layout.set_running_names(RunningNames {
+            project: Arc::clone(&self.project),
+            chapter: path.title().into(),
+        });
         layout.show_project_headings(Arc::clone(&self.headings));
         layout.show_pages_of_headings(Some(pages));
         Ok(Some(OpenChapter {

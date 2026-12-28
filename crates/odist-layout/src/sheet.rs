@@ -2,6 +2,7 @@ use crate::flow::on_grid;
 use crate::units::layout_units;
 use odist_core::{MAX_TEXT_COLUMNS, PageSetup};
 use std::ops::RangeInclusive;
+use std::sync::Arc;
 
 const ENDLESS_MARGIN: f32 = 48.0;
 const NARROWEST_COLUMN: f32 = 100.0;
@@ -18,7 +19,7 @@ pub enum Arrangement {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Sheet {
     Endless { width: f32, margin: f32 },
     Pages(Paper),
@@ -79,7 +80,7 @@ impl Columns {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Paper {
     pub width: f32,
     pub height: f32,
@@ -92,7 +93,7 @@ pub struct Paper {
     pub gap_between_pages: f32,
     pub pages_before: u32,
     arrangement: Arrangement,
-    setup: PageSetup,
+    setup: Arc<PageSetup>,
 }
 
 impl Paper {
@@ -110,7 +111,7 @@ impl Paper {
             gap_between_pages: PAGE_GAP,
             pages_before: 0,
             arrangement: Arrangement::default(),
-            setup: *setup,
+            setup: Arc::new(setup.clone()),
         }
     }
 

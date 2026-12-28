@@ -51,7 +51,7 @@ impl PagePreview {
     ) {
         let setup = PageSetup {
             pageless: false,
-            ..*setup
+            ..setup.clone()
         };
         self.show_as_set_up(contents, &setup, styles, cx);
     }
@@ -108,7 +108,7 @@ impl PagePreview {
 
     pub fn scroll_by(&mut self, distance: f32, cx: &mut Context<Self>) {
         if let Some(page) = &mut self.page {
-            let paper = page.paper().copied();
+            let paper = page.paper().cloned();
             self.sight
                 .scroll(0.0, distance, page.layout_mut(), paper.as_ref());
             cx.notify();
@@ -154,7 +154,7 @@ impl PagePreview {
     ) -> Option<Frame> {
         let was_finished = self.page_count().is_some();
         let page = self.page.as_mut()?;
-        let paper = page.paper().copied();
+        let paper = page.paper().cloned();
         self.sight
             .resize(bounds.size.width.into(), bounds.size.height.into());
         self.sight

@@ -1,15 +1,13 @@
 use super::look::length;
-use super::{FIRST_PAGE, MIME_TYPE, USUAL_PAGE, Writer};
+use super::masters::{HEAD_STYLES, SEVERAL_PLACES, layout_name};
+use super::{MIME_TYPE, Writer};
 use crate::office::xml::{Attribute, Xml};
 use crate::office::{WriteError, moment};
 use odist_core::edit::{ChapterDetails, is_tracked};
-use odist_core::{PageNumberFormat, PageNumberPosition, StyleRef};
+use odist_core::{PageNumberFormat, StyleRef};
 
 const VERSION: &str = "1.3";
 const SHARE_OF_MARGIN: f64 = 0.5;
-const PAGE_LAYOUT: &str = "Page";
-const FIRST_PAGE_LAYOUT: &str = "PageFirst";
-const NUMBER_STYLE: &str = "PageNumber";
 const LINE: f64 = 1.3;
 
 fn part(tag: &str, content: impl FnOnce(&mut Xml)) -> Xml {
@@ -40,13 +38,12 @@ fn part(tag: &str, content: impl FnOnce(&mut Xml)) -> Xml {
 }
 
 impl Writer<'_, '_> {
-    fn write_page_layout(&self, xml: &mut Xml, name: &str, has_number: bool) {
+    fn write_page_layout(&self, xml: &mut Xml, name: &str, [has_header, has_footer]: [bool; 2]) {
         let setup = &self.book.setup;
         let geometry = &self.geometry;
         let margins = geometry.margins;
-        let is_at_the_top = setup.page_number_position.is_at_the_top();
         let left_for = |margin: f64, is_here: bool| {
-            if has_number && is_here {
+            if is_here {
                 margin * SHARE_OF_MARGIN
             } else {
                 margin
@@ -54,8 +51,8 @@ impl Writer<'_, '_> {
         };
         let [width, height, left, right] =
             [geometry.width, geometry.height, margins.left, margins.right].map(length);
-        let top = length(left_for(margins.top, is_at_the_top));
-        let bottom = length(left_for(margins.bottom, !is_at_the_top));
+        let top = length(left_for(margins.top, has_header));
+        let bottom = length(left_for(margins.bottom, has_footer));
         let format = match setup.page_number_format {
             PageNumberFormat::Arabic => "1",
             PageNumberFormat::LowerRoman => "i",
@@ -80,92 +77,82 @@ impl Writer<'_, '_> {
                     ("style:num-format", &format),
                 ],
             );
-            if !has_number {
-                return;
-            }
-            let (tag, margin, space) = if is_at_the_top {
-                ("style:header-style", margins.top, "fo:margin-bottom")
-            } else {
-                ("style:footer-style", margins.bottom, "fo:margin-top")
-            };
-            let room = margin * SHARE_OF_MARGIN;
-            let line = (self.body_size * LINE).min(room);
-            xml.within(tag, &[], |xml| {
-                xml.leaf(
-                    "style:header-footer-properties",
-                    &[
-                        ("fo:min-height", &length(line)),
-                        (space, &length(room - line)),
-                    ],
-                );
-            });
-        });
-    }
-
-    fn styles_xml(&self) -> Xml {
-        let setup = &self.book.setup;
-        let hides_first = setup.page_numbers && !setup.number_first_page;
-        part("office:document-styles", |xml| {
-            xml.within("office:styles", &[], |xml| self.write_styles(xml));
-            xml.within("office:automatic-styles", &[], |xml| {
-                self.write_page_layout(xml, PAGE_LAYOUT, setup.page_numbers);
-                if hides_first {
-                    self.write_page_layout(xml, FIRST_PAGE_LAYOUT, false);
+            let kinds = [
+                (
+                    has_header,
+                    "style:header-style",
+                    margins.top,
+                    "fo:margin-bottom",
+                ),
+                (
+                    has_footer,
+                    "style:footer-style",
+                    margins.bottom,
+                    "fo:margin-top",
+                ),
+            ];
+            for (is_here, tag, margin, space) in kinds {
+                if !is_here {
+                    continue;
                 }
-                let parent = self.names.paragraph(StyleRef::Body).unwrap_or_default();
-                let attributes: [Attribute; 3] = [
-                    ("style:name", &NUMBER_STYLE),
-                    ("style:family", &"paragraph"),
-                    ("style:parent-style-name", &parent),
-                ];
-                let side = match setup.page_number_position {
-                    PageNumberPosition::TopLeft | PageNumberPosition::BottomLeft => "start",
-                    PageNumberPosition::TopCenter | PageNumberPosition::BottomCenter => "center",
-                    PageNumberPosition::TopRight | PageNumberPosition::BottomRight => "end",
-                };
-                xml.within("style:style", &attributes, |xml| {
+                let room = margin * SHARE_OF_MARGIN;
+                let line = (self.body_size * LINE).min(room);
+                xml.within(tag, &[], |xml| {
                     xml.leaf(
-                        "style:paragraph-properties",
+                        "style:header-footer-properties",
                         &[
-                            ("fo:margin-top", &"0pt"),
-                            ("fo:margin-bottom", &"0pt"),
-                            ("fo:text-align", &side),
+                            ("fo:min-height", &length(line)),
+                            (space, &length(room - line)),
                         ],
                     );
                 });
-            });
-            xml.within("office:master-styles", &[], |xml| {
-                let usual: [Attribute; 2] = [
-                    ("style:name", &USUAL_PAGE),
-                    ("style:page-layout-name", &PAGE_LAYOUT),
+            }
+        });
+    }
+
+    fn write_head_styles(&self, xml: &mut Xml) {
+        let parent = self.names.paragraph(StyleRef::Body).unwrap_or_default();
+        for (name, side) in HEAD_STYLES {
+            let attributes: [Attribute; 3] = [
+                ("style:name", &name),
+                ("style:family", &"paragraph"),
+                ("style:parent-style-name", &parent),
+            ];
+            xml.within("style:style", &attributes, |xml| {
+                let properties: [Attribute; 3] = [
+                    ("fo:margin-top", &"0pt"),
+                    ("fo:margin-bottom", &"0pt"),
+                    ("fo:text-align", &side),
                 ];
-                xml.within("style:master-page", &usual, |xml| {
-                    if !setup.page_numbers {
+                xml.within("style:paragraph-properties", &properties, |xml| {
+                    if name != SEVERAL_PLACES {
                         return;
                     }
-                    let tag = if setup.page_number_position.is_at_the_top() {
-                        "style:header"
-                    } else {
-                        "style:footer"
-                    };
-                    xml.within(tag, &[], |xml| {
-                        xml.within("text:p", &[("text:style-name", &NUMBER_STYLE)], |xml| {
-                            let current = [("text:select-page", &"current" as _)];
-                            xml.within("text:page-number", &current, |xml| xml.text("1"));
-                        });
+                    let margins = self.geometry.margins;
+                    let width = self.geometry.width - margins.left - margins.right;
+                    xml.within("style:tab-stops", &[], |xml| {
+                        for (kind, share) in [("center", 0.5), ("right", 1.0)] {
+                            let place = length(width * share);
+                            let attributes: [Attribute; 2] =
+                                [("style:position", &place), ("style:type", &kind)];
+                            xml.leaf("style:tab-stop", &attributes);
+                        }
                     });
                 });
-                if hides_first {
-                    let shown = FIRST_PAGE.replace("_20_", " ");
-                    let first: [Attribute; 4] = [
-                        ("style:name", &FIRST_PAGE),
-                        ("style:display-name", &shown),
-                        ("style:page-layout-name", &FIRST_PAGE_LAYOUT),
-                        ("style:next-style-name", &USUAL_PAGE),
-                    ];
-                    xml.leaf("style:master-page", &first);
-                }
             });
+        }
+    }
+
+    fn styles_xml(&self) -> Xml {
+        part("office:document-styles", |xml| {
+            xml.within("office:styles", &[], |xml| self.write_styles(xml));
+            xml.within("office:automatic-styles", &[], |xml| {
+                for heads in self.masters.layouts() {
+                    self.write_page_layout(xml, &layout_name(heads), heads);
+                }
+                self.write_head_styles(xml);
+            });
+            xml.within("office:master-styles", &[], |xml| self.masters.write(xml));
         })
     }
 

@@ -1,5 +1,7 @@
 use crate::MAX_TEXT_COLUMNS;
+use crate::running_text::{PageKind, RunningNames, RunningPart, RunningText, RunningTexts};
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 const POINTS_PER_MILLIMETRE: f64 = 72.0 / 25.4;
 const LARGEST_MARGIN: f64 = 100.0;
@@ -127,6 +129,21 @@ impl PageNumberPosition {
     pub const fn is_at_the_top(self) -> bool {
         matches!(self, Self::TopLeft | Self::TopCenter | Self::TopRight)
     }
+
+    pub const fn is_on_the_left(self) -> bool {
+        matches!(self, Self::TopLeft | Self::BottomLeft)
+    }
+
+    #[must_use]
+    pub const fn mirrored(self) -> Self {
+        match self {
+            Self::TopLeft => Self::TopRight,
+            Self::TopRight => Self::TopLeft,
+            Self::BottomLeft => Self::BottomRight,
+            Self::BottomRight => Self::BottomLeft,
+            Self::TopCenter | Self::BottomCenter => self,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -190,7 +207,7 @@ fn shrinking(margins: f64, extent: f64) -> f64 {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PageSetup {
     pub pageless: bool,
     pub paper: Paper,
@@ -204,6 +221,10 @@ pub struct PageSetup {
     pub first_page_number: u32,
     pub number_first_page: bool,
     pub note_place: NotePlace,
+    pub running_texts: RunningTexts,
+    pub left_running_texts: RunningTexts,
+    pub left_pages_differ: bool,
+    pub running_text_on_first_page: bool,
 }
 
 impl Default for PageSetup {
@@ -226,6 +247,10 @@ impl Default for PageSetup {
             first_page_number: 1,
             number_first_page: true,
             note_place: NotePlace::EndOfChapter,
+            running_texts: RunningTexts::default(),
+            left_running_texts: RunningTexts::default(),
+            left_pages_differ: false,
+            running_text_on_first_page: false,
         }
     }
 }
@@ -271,7 +296,7 @@ impl PageSetup {
     }
 
     pub fn in_points(&self) -> PageGeometry {
-        let setup = self.within_limits();
+        let setup = self.clone().within_limits();
         let size = setup.millimetres();
         let margins = setup.margins.fitted(size);
         let [width, height] = size.map(points);
@@ -285,10 +310,63 @@ impl PageSetup {
     }
 
     pub fn page_number(&self, page_index: u32) -> Option<String> {
-        if !self.page_numbers || (page_index == 0 && !self.number_first_page) {
+        let page = PageKind {
+            opens_book: page_index == 0,
+            ..PageKind::default()
+        };
+        self.number_place(page)
+            .map(|_| self.number_of_page(page_index))
+    }
+
+    pub fn is_left_page(&self, page_index: u32) -> bool {
+        self.first_page_number
+            .saturating_add(page_index)
+            .is_multiple_of(2)
+    }
+
+    pub fn number_place(&self, page: PageKind) -> Option<PageNumberPosition> {
+        if !self.page_numbers || (page.opens_book && !self.number_first_page) {
             return None;
         }
-        Some(self.number_of_page(page_index))
+        let is_mirrored = self.left_pages_differ && page.is_left;
+        Some(if is_mirrored {
+            self.page_number_position.mirrored()
+        } else {
+            self.page_number_position
+        })
+    }
+
+    pub fn running_parts(
+        &self,
+        page: PageKind,
+        place: PageNumberPosition,
+        names: &RunningNames,
+    ) -> Vec<RunningPart> {
+        let texts = if self.left_pages_differ && page.is_left {
+            &self.left_running_texts
+        } else {
+            &self.running_texts
+        };
+        let is_shown = self.running_text_on_first_page || !page.opens_chapter;
+        let text = match texts.at(place) {
+            _ if !is_shown => None,
+            RunningText::Nothing => None,
+            RunningText::Project => Some(&names.project),
+            RunningText::Chapter => Some(&names.chapter),
+            RunningText::Own(text) => Some(text),
+        };
+        let text = text.filter(|text| !text.trim().is_empty());
+        let mut parts = Vec::new();
+        parts.extend(text.map(|text| RunningPart::Text(Arc::clone(text))));
+        if self.number_place(page) == Some(place) {
+            let at = if place.is_on_the_left() {
+                0
+            } else {
+                parts.len()
+            };
+            parts.insert(at, RunningPart::Number);
+        }
+        parts
     }
 
     pub fn number_of_page(&self, page_index: u32) -> String {
@@ -325,6 +403,10 @@ impl PageSetup {
             "firstPageNumber": self.first_page_number,
             "numberFirstPage": self.number_first_page,
             "footnotes": self.note_place.name(),
+            "runningTexts": self.running_texts.to_json(),
+            "leftRunningTexts": self.left_running_texts.to_json(),
+            "leftPagesDiffer": self.left_pages_differ,
+            "runningTextOnFirstPage": self.running_text_on_first_page,
         })
     }
 
@@ -364,6 +446,13 @@ impl PageSetup {
             note_place: name("footnotes")
                 .and_then(NotePlace::from_name)
                 .unwrap_or_default(),
+            running_texts: RunningTexts::from_json(&value["runningTexts"]),
+            left_running_texts: RunningTexts::from_json(&value["leftRunningTexts"]),
+            left_pages_differ: flag("leftPagesDiffer", usual.left_pages_differ),
+            running_text_on_first_page: flag(
+                "runningTextOnFirstPage",
+                usual.running_text_on_first_page,
+            ),
         }
         .within_limits()
     }

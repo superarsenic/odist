@@ -65,7 +65,7 @@ where
         let mut blocks = chapter.document.blocks();
         blocks.any(|node| node.kind == NodeKind::Contents && node.shows_page_numbers())
     });
-    let setup = look.pages.setup;
+    let setup = look.pages.setup.clone();
     let language = look.pages.language.clone();
     let pages = if shows_page_numbers {
         let accepted = |path: &ProjectPath| {
@@ -82,6 +82,7 @@ where
     };
     let book = Book {
         title: &plan.title,
+        project: &plan.project,
         chapters: &chapters,
         sheet: &look.sheet,
         setup,

@@ -38,7 +38,7 @@ impl UnmeasuredChapter {
         let mut layout = DocumentLayout::new(
             self.document,
             self.styles,
-            Sheet::Pages(paper),
+            Sheet::Pages(paper.clone()),
             paper.height,
             self.typesetter,
         );

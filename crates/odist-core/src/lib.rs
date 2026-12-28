@@ -20,6 +20,7 @@ mod order;
 mod page_setup;
 mod paragraph;
 mod picture;
+mod running_text;
 mod structure;
 pub mod style;
 mod table;
@@ -51,6 +52,9 @@ pub use paragraph::{
     Alignment, LIST_LEVEL_COUNT, ListItem, ListKind, MAX_TEXT_COLUMNS, ParagraphBreak, attribute,
 };
 pub use picture::{BlockPicture, IMAGE_OBJECT, Picture, TextPicture, is_image_object};
+pub use running_text::{
+    LONGEST_RUNNING_TEXT, PageKind, RunningNames, RunningPart, RunningText, RunningTexts,
+};
 pub use structure::{MAX_CONTAINER_DEPTH, MAX_TABLE_DEPTH, StructureError};
 pub use style::{MAX_INDENT, ResolvedStyles, StyleSheet};
 pub use table::{CellArea, CellPlace, MAX_TABLE_SPAN, Table, TableCell, TableExtent};

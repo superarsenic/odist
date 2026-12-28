@@ -13,8 +13,8 @@ use odist_core::edit::{self, ChapterDetails, Comment, DetailsError, Outline, Sid
 use odist_core::style::BlockType;
 use odist_core::{
     CharOffset, ColorChoice, Document, EventRef, History, Id, LogEntry, Look, Marks, NamedColor,
-    Node, NotePlace, PageSetup, Position, ResolvedStyles, Reviewer, Selection, StyleRef,
-    StyleSheet, TableExtent, Transaction, UndoGrouping,
+    Node, NotePlace, PageSetup, Position, ResolvedStyles, Reviewer, RunningNames, Selection,
+    StyleRef, StyleSheet, TableExtent, Transaction, UndoGrouping,
 };
 use odist_interchange::{Paste, PasteContent, PasteLook};
 use odist_layout::{Arrangement, Changes, Composition, DocumentLayout, Movement, Paper, Sheet};
@@ -110,7 +110,8 @@ impl Page {
     pub fn for_another_view(&self, typesetter: Typesetter) -> Self {
         let manuscript = self.manuscript.for_another_view();
         let mut page = Self::showing(manuscript, Arc::clone(&self.styles), typesetter);
-        page.paper = self.paper;
+        page.paper = self.paper.clone();
+        page.set_running_names(self.layout.running_names().clone());
         page.arrangement = self.arrangement;
         page.layout.set_note_place(self.note_place());
         page.select_without_scrolling(self.selection);
@@ -260,6 +261,10 @@ impl Page {
         self.layout.set_note_place(setup.note_place);
     }
 
+    pub fn set_running_names(&mut self, names: RunningNames) {
+        self.layout.set_running_names(names);
+    }
+
     pub fn note_place(&self) -> NotePlace {
         self.layout.note_place()
     }
@@ -270,16 +275,20 @@ impl Page {
 
     pub fn arrange(&mut self, arrangement: Arrangement) {
         self.arrangement = arrangement;
-        self.paper = self.paper.map(|paper| paper.arranged(arrangement));
+        self.paper = self.paper.take().map(|paper| paper.arranged(arrangement));
     }
 
     pub fn set_gap_between_pages(&mut self, gap: f32) {
-        self.paper = self.paper.map(|paper| paper.with_gap_between_pages(gap));
+        self.paper = self
+            .paper
+            .clone()
+            .map(|paper| paper.with_gap_between_pages(gap));
     }
 
     pub fn fit(&mut self, width: f32, height: f32) {
         let sheet = self
             .paper
+            .clone()
             .map_or_else(|| Sheet::endless(width), Sheet::Pages);
         self.layout.set_sheet(sheet);
         if self.layout.view_height() != f64::from(height) {

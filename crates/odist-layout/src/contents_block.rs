@@ -98,7 +98,7 @@ impl DocumentLayout {
     }
 
     pub fn number_headings(&mut self) -> bool {
-        let paper = self.sheet.paper().copied();
+        let paper = self.sheet.paper().cloned();
         let Some(paper) = paper.filter(|_| self.blocks.has_contents()) else {
             return self.show_pages_of_headings(None);
         };

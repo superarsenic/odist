@@ -1,7 +1,7 @@
 use crate::documents::{annotation, build, documents, marked, paragraph, runs};
 use crate::export::{listed, notes, object, with};
 use crate::word_export::{
-    annotated, change, holds, keep_sample, parts_of, sample, with_book, within,
+    annotated, change, holds, keep_sample, parts_of, sample, with_book, with_running_texts, within,
 };
 use odist_core::{
     Annotation, AnnotationMark, AnnotationRole, AnnotationSet, Document, Id, InlineObject,
@@ -335,4 +335,52 @@ proptest! {
         prop_assert!(count("<office:annotation-end ") <= count("<office:annotation "));
         prop_assert!(!content.contains("<table:table-cell></table:table-cell>"));
     }
+}
+
+#[test]
+fn headers_and_footers_change_with_the_chapter_and_the_page() {
+    let mut chapters = vec![];
+    for name in ["one", "two", "three"] {
+        let mut nodes = vec![paragraph(name).styled(StyleRef::Heading(1))];
+        nodes.extend((0..60).map(|_| paragraph(&"words of a page ".repeat(9))));
+        chapters.push(build(nodes));
+    }
+    let setup = with_running_texts(PageSetup {
+        page_number_position: PageNumberPosition::BottomRight,
+        ..PageSetup::default()
+    });
+    let sheet = StyleSheet::default();
+    let file = written(chapters.clone(), &sheet, setup.clone());
+    keep_sample("heads.odt", &file);
+    let parts = parts_of(file);
+    let styles = &parts["styles.xml"];
+    holds(
+        styles,
+        &[
+            "<style:master-page style:name=\"Standard\" style:page-layout-name=\"PageHeaderFooter\"",
+            "style:name=\"Chapter_20_2\"",
+            "style:next-style-name=\"Chapter_20_2\"",
+            "Book<text:tab/><text:tab/>Chapter 3</text:p></style:header>",
+            "Ann &amp; Lee",
+        ],
+    );
+    let content = &parts["content.xml"];
+    for master in ["First_20_Page", "First_20_Page_20_2", "First_20_Page_20_3"] {
+        holds(content, &[&format!("style:master-page-name=\"{master}\"")]);
+    }
+
+    let differing = PageSetup {
+        left_pages_differ: true,
+        running_text_on_first_page: true,
+        left_running_texts: setup.running_texts.mirrored(),
+        ..setup
+    };
+    let file = written(chapters, &sheet, differing);
+    keep_sample("heads-left.odt", &file);
+    let parts = parts_of(file);
+    holds(
+        &parts["styles.xml"],
+        &["<style:header-left><text:p text:style-name=\"HeadTabs\">Chapter 1<text:tab/>"],
+    );
+    assert!(!parts["styles.xml"].contains("First_20_Page"));
 }
