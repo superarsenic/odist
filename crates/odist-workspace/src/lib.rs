@@ -42,7 +42,7 @@ pub use export_plan::{
 pub use export_text::{preview_of, text_of};
 pub use extensions::{
     EXTENSION_ENDING, ExtensionPackage, ExtensionProblem, INCLUDED_EXTENSIONS, IncludedExtension,
-    InstalledExtension, InstalledExtensions, MAX_EXTENSION_BYTES,
+    InstalledExtension, InstalledExtensions, MAX_EXTENSION_BYTES, ttrpg_blocks,
 };
 pub use file_export::{ExportStopped, FileProblem, WrittenFiles, write_files};
 pub use languages::{KnownLanguage, known_languages, language_name};

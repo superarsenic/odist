@@ -566,6 +566,7 @@ impl MainWindow {
             Condition::HasVim => self.offers_vim(cx),
             Condition::HasReview => self.offers_review(cx),
             Condition::HasRevisions => self.offers_revisions(cx),
+            Condition::HasTtrpg => self.offers_ttrpg(cx),
             Condition::HasExtensionBlocks => self.has_extension_blocks(cx),
             _ => false,
         };

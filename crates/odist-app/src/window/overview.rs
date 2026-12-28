@@ -1,19 +1,26 @@
 use super::fields::section;
 use super::panel_actions::{
-    Action, CommandAsked, action, action_button, command_switch, in_two_columns,
+    Action, CommandAsked, action, action_button, command_switch, in_two_columns, plain_button,
 };
 use super::versions::VersionList;
-use crate::editor::{EditorView, Wanted, Writer, time_of};
+use crate::editor::{EditorView, Page, Wanted, Writer, time_of};
 use crate::theme::{Theme, field_height, font_size, small_font_size};
 use crate::theme::{px, space};
 use gpui::{
     AnyElement, AppContext, Context, Entity, EventEmitter, FocusHandle, FontWeight,
     InteractiveElement, IntoElement, KeyDownEvent, MouseButton, ParentElement, Point, Render, Role,
-    ScrollHandle, StatefulInteractiveElement, Styled, Window, canvas, div, point,
+    ScrollHandle, SharedString, StatefulInteractiveElement, Styled, Window, canvas, div, point,
     prelude::FluentBuilder, transparent_black,
 };
+use gpui_base::A11yDisabledExt;
+use odist_commands::Condition;
 use odist_core::edit::{Change, ChangeKind, Comment, RevisedPart, revised_part_at, revised_parts};
-use odist_core::{Document, Id, Position, Selection};
+use odist_core::style::BlockType;
+use odist_core::{Document, Id, Node, Position, Selection};
+use odist_workspace::ttrpg_blocks;
+use std::borrow::Cow;
+use std::collections::HashSet;
+use std::sync::Arc;
 
 const LONGEST_EXCERPT: usize = 120;
 const AROUND_ROW: f32 = 4.0;
@@ -23,6 +30,8 @@ const OPEN: &str = "OPEN";
 const RESOLVED: &str = "RESOLVED";
 const CHANGES: &str = "CHANGES";
 const PARTS: &str = "PARTS";
+const NAMELESS: &str = "Without a name";
+const FORMER_STAT_BLOCK: &str = "odist.stat-blocks/stat-block";
 
 const FOR_COMMENTS: [Action; 1] = [action("editor.comment.add", "Add comment")];
 const FOR_CHANGES: [Action; 2] = [
@@ -39,12 +48,15 @@ const FOR_REVISIONS: [Action; 3] = [
 pub enum Listed {
     Comments,
     Revisions,
+    Blocks,
 }
+
+pub struct BlockWanted(pub BlockType);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Row {
     id: Id,
-    group: &'static str,
+    group: Cow<'static, str>,
     title: String,
     detail: String,
     created_ms: Option<i64>,
@@ -64,8 +76,12 @@ struct Seen {
 fn excerpt(document: &Document, anchor: Position, caret: Position) -> String {
     let words = document.selected_text(Selection { anchor, caret });
     let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
+    shortened(&words)
+}
+
+fn shortened(words: &str) -> String {
     if words.chars().count() <= LONGEST_EXCERPT {
-        return words;
+        return words.to_owned();
     }
     let mut short: String = words.chars().take(LONGEST_EXCERPT).collect();
     short.push('…');
@@ -75,7 +91,7 @@ fn excerpt(document: &Document, anchor: Position, caret: Position) -> String {
 fn row_of_comment(document: &Document, comment: &Comment, writer: &Writer) -> Row {
     Row {
         id: comment.remark.id,
-        group: if comment.is_resolved { RESOLVED } else { OPEN },
+        group: if comment.is_resolved { RESOLVED } else { OPEN }.into(),
         title: writer.name_on(&comment.remark),
         detail: match comment.replies.len() {
             0 => String::new(),
@@ -103,7 +119,7 @@ fn row_of_change(document: &Document, change: &Change, writer: &Writer) -> Row {
     };
     Row {
         id: change.id,
-        group: CHANGES,
+        group: CHANGES.into(),
         title: writer.name_for(&change.author_name, change.author),
         detail: String::new(),
         created_ms: Some(change.created_ms),
@@ -118,7 +134,7 @@ fn row_of_part(document: &Document, part: &RevisedPart) -> Row {
     let range = part.place.range(document);
     Row {
         id: part.id,
-        group: PARTS,
+        group: PARTS.into(),
         title: name.map_or_else(String::new, |revision| revision.name.clone()),
         detail: shown.map_or_else(String::new, |shown| {
             format!("{} of {}", shown + 1, part.revisions.len())
@@ -143,6 +159,7 @@ pub struct Overview {
 }
 
 impl EventEmitter<CommandAsked> for Overview {}
+impl EventEmitter<BlockWanted> for Overview {}
 
 impl Overview {
     pub fn new(listed: Listed, scroll: ScrollHandle, cx: &mut Context<Self>) -> Self {
@@ -189,10 +206,11 @@ impl Overview {
                 current: match self.listed {
                     Listed::Comments => view.comment_in_use().or_else(|| page.change_at_caret()),
                     Listed::Revisions => None,
+                    Listed::Blocks => block_at_caret(page),
                 },
                 written: match self.listed {
                     Listed::Comments => view.remark_being_written(),
-                    Listed::Revisions => None,
+                    Listed::Revisions | Listed::Blocks => None,
                 },
             }
         });
@@ -223,6 +241,7 @@ impl Overview {
                     let rows = parts.iter().map(|part| row_of_part(document, part));
                     rows.collect()
                 }
+                Listed::Blocks => rows_of_blocks(document),
             }
         });
         let mut seen = seen;
@@ -287,6 +306,7 @@ impl Overview {
             Listed::Comments if is_change => view.go_to_change(id, window, cx),
             Listed::Comments => view.go_to_words_of_comment(id, window, cx),
             Listed::Revisions => view.go_to_revised_part(id, window, cx),
+            Listed::Blocks => view.go_to_block(id, window, cx),
         });
     }
 
@@ -367,6 +387,7 @@ impl Overview {
             Listed::Comments if row.group == CHANGES => "change",
             Listed::Comments => "comment",
             Listed::Revisions => "part",
+            Listed::Blocks => "block",
         };
         let head = div()
             .flex()
@@ -421,6 +442,7 @@ impl Overview {
                     view.update(cx, |view, cx| match listed {
                         Listed::Comments => view.point_at_comment(id, *is_over, cx),
                         Listed::Revisions => view.point_at_revised_part(id, *is_over, cx),
+                        Listed::Blocks => {}
                     });
                 }
             }));
@@ -462,6 +484,30 @@ impl Overview {
         Some(framed.into_any_element())
     }
 
+    fn block_button(
+        &self,
+        index: usize,
+        block: &'static BlockType,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let can_be_put = self.view.as_ref().is_some_and(|view| {
+            let page = view.read(cx).page();
+            page.meets(Condition::CanHoldTable)
+        });
+        let label = SharedString::from(&*block.name);
+        let selector = format!("put-{}", block.name);
+        let focus = (index == 0).then_some(&self.first_action);
+        plain_button(("block", index), &label, can_be_put, focus, cx)
+            .debug_selector(move || selector)
+            .when(can_be_put, |button| {
+                button.on_click(cx.listener(move |_, _, _, cx| {
+                    cx.emit(BlockWanted(block.clone()));
+                }))
+            })
+            .a11y_disabled(!can_be_put)
+            .into_any_element()
+    }
+
     fn actions(&self, cx: &mut Context<Self>) -> AnyElement {
         let has_rows = !self.rows.is_empty();
         let mut actions = Vec::new();
@@ -481,8 +527,72 @@ impl Overview {
                 actions.extend(action_button(show, has_rows, None, cx));
                 actions.extend(action_button(save, has_rows, None, cx));
             }
+            Listed::Blocks => {
+                let blocks = ttrpg_blocks().iter().enumerate();
+                actions.extend(blocks.map(|(index, block)| self.block_button(index, block, cx)));
+            }
         }
         in_two_columns(actions)
+    }
+}
+
+fn is_ttrpg_block(node: &Node) -> Option<&'static BlockType> {
+    let (_, name) = node.kind.name().split_once('/')?;
+    if !node.is_framed() || node.is_field() {
+        return None;
+    }
+    let is_same = |block: &&BlockType| {
+        let is_own = *block.id == *node.kind.name();
+        is_own || node.kind.name() == FORMER_STAT_BLOCK && block.id.ends_with(name)
+    };
+    ttrpg_blocks().iter().find(is_same)
+}
+
+fn block_at_caret(page: &Page) -> Option<Id> {
+    let mut around = page.document().ancestors(page.selection().caret.node);
+    around
+        .find(|node| is_ttrpg_block(node).is_some())
+        .map(|node| node.id)
+}
+
+fn rows_of_blocks(document: &Document) -> Vec<Row> {
+    let mut rows = Vec::new();
+    let mut seen = HashSet::new();
+    for paragraph in document.body_blocks() {
+        for node in document.ancestors(paragraph.id) {
+            let Some(kind) = is_ttrpg_block(node).filter(|_| seen.insert(node.id)) else {
+                continue;
+            };
+            rows.push((kind, row_of_block(document, node, kind)));
+        }
+    }
+    let order = |kind: &BlockType| ttrpg_blocks().iter().position(|one| one.id == kind.id);
+    rows.sort_by_key(|(kind, _)| order(kind));
+    rows.into_iter().map(|(_, row)| row).collect()
+}
+
+fn row_of_block(document: &Document, node: &Node, kind: &BlockType) -> Row {
+    let words = |paragraph: Option<&Arc<Node>>| {
+        let text = paragraph.and_then(|node| node.text());
+        text.map_or_else(String::new, |text| {
+            let words: Vec<&str> = text.as_str().split_whitespace().collect();
+            shortened(&words.join(" "))
+        })
+    };
+    let mut paragraphs = document.blocks_within(node.id);
+    let title = words(paragraphs.next());
+    Row {
+        id: node.id,
+        group: kind.name.to_uppercase().into(),
+        title: if title.is_empty() {
+            NAMELESS.to_owned()
+        } else {
+            title
+        },
+        detail: String::new(),
+        created_ms: None,
+        words: String::new(),
+        text: words(paragraphs.next()),
     }
 }
 
@@ -491,12 +601,13 @@ impl Render for Overview {
         let (name, nothing) = match self.listed {
             Listed::Comments => ("Comments", "No comments or changes"),
             Listed::Revisions => ("Revisions", "No revisions"),
+            Listed::Blocks => ("TTRPG", "No blocks"),
         };
         let mut rows = Vec::new();
         let mut group = "";
         for (index, row) in self.rows.iter().enumerate() {
             if row.group != group {
-                group = row.group;
+                group = &row.group;
                 let count = self.rows.iter().filter(|row| row.group == group).count();
                 rows.push(section(format!("{group} · {count}"), cx));
             }

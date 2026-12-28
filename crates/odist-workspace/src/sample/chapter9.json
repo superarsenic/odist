@@ -19,7 +19,7 @@
     {
       "id": "0948f557-0222-5019-b949-45197fba5280",
       "kind": "paragraph",
-      "text": "An extension adds functions that only some writers use. Odist includes three extensions: Review, Revisions and Vim Mode. At first, they are off."
+      "text": "An extension adds functions that only some writers use. Odist includes four extensions: Review, Revisions, TTRPG and Vim Mode. At first, they are off."
     },
     {
       "id": "c6c3f044-ad50-567d-988b-216bb4295c9b",
@@ -35,13 +35,15 @@
     {
       "id": "2f4a32df-a9f7-53d5-a903-7af79f1471a4",
       "kind": "paragraph",
-      "text": "Extensions… opens the list in Preferences. Click an extension to set it to on or off. This applies to all projects on this computer. You can also use the commands Review extension, Revisions extension and Vim Mode extension.",
+      "text": "Extensions… opens the list in Preferences. Click an extension to set it to on or off. This applies to all projects on this computer. You can also use the commands Review extension, Revisions extension, TTRPG extension and Vim Mode extension.",
       "runs": [
         {"length": 11, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 152},
         {"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 2},
         {"length": 19, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 2},
+        {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 5},
         {"length": 18, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 1}
@@ -55,11 +57,11 @@
     {
       "id": "482cbc57-3a9b-5e8c-b20f-ffb5be96a645",
       "kind": "paragraph",
-      "text": "Then you can install these extensions from files. The names of these files end with .odist-extension. They add blocks with fields, for example stat blocks for role-playing games. Block… adds a block to the text. They can also contain code, but this code cannot open files or use the network.",
+      "text": "Then you can install these extensions from files. The names of these files end with .odist-extension. They add blocks with fields, for example a form for a recipe. Block… adds a block to the text. They can also contain code, but this code cannot open files or use the network.",
       "runs": [
         {"length": 84},
         {"length": 16, "style": "Code"},
-        {"length": 79},
+        {"length": 64},
         {"length": 6, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 106}
       ]
@@ -163,6 +165,26 @@
         {"length": 28},
         {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 82}
+      ]
+    },
+    {
+      "id": "8897e08f-ca6c-5d18-99f2-e2835994572c",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "TTRPG: blocks for role-playing games"
+    },
+    {
+      "id": "4a6831d2-1d86-5f64-a551-6a123d6ed8b1",
+      "kind": "paragraph",
+      "text": "TTRPG adds blocks for tabletop role-playing games: Stat block, Spell, Magic item, Character, Location, Faction and Trap. The blocks do not use the rules of one game."
+    },
+    {
+      "id": "65a424b9-6110-56a0-870a-d401fabc9374",
+      "kind": "paragraph",
+      "text": "TTRPG blocks opens a tab in the settings panel. Click a name at the top to add a block to the text. Below, the tab shows the blocks of the chapter. Click a block to go to it.",
+      "runs": [
+        {"length": 12, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 162}
       ]
     },
     {

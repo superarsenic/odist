@@ -2,6 +2,12 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.9
+
+**New**
+- Extension "TTRPG" for tabletop role-playing games. It comes with Odist and is off at first. It adds blocks for stat blocks, spells, magic items, characters, locations, factions and traps.
+- The extension has a tab in the settings panel. The tab adds blocks to the text and lists the blocks of the chapter.
+
 ## 0.7.8
 
 **New**

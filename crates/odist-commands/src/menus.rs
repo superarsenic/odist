@@ -1,6 +1,6 @@
 use crate::command::Condition::{
-    HasExtensionBlocks, HasReview, HasRevisions, HasVim, InExtensionBlock, InTable, OnChange,
-    OnComment, OnContents, OnImage, OnLink,
+    HasExtensionBlocks, HasReview, HasRevisions, HasTtrpg, HasVim, InExtensionBlock, InTable,
+    OnChange, OnComment, OnContents, OnImage, OnLink,
 };
 use crate::menu::MenuItem::{Part, Separator};
 use crate::menu::Shown::{Unless, When};
@@ -195,6 +195,7 @@ pub const MENUS: &[Menu] = &[
             Part(When(HasReview), COMMENTS),
             Part(When(HasReview), CHANGES),
             Part(When(HasRevisions), &[submenu("Revisions", REVISIONS)]),
+            Part(When(HasTtrpg), &[entry("editor.extensionBlock.list")]),
         ],
     ),
     menu(
@@ -834,6 +835,7 @@ pub enum SettingsTab {
     Contents,
     Comments,
     Revisions,
+    Ttrpg,
     Extension(u32),
 }
 
@@ -868,7 +870,7 @@ const REVISIONS_TAB: Menu = menu("", REVISIONS_IN_TAB);
 const PLAIN_TAB: Menu = menu("", &[FOLLOW_THE_CURSOR]);
 
 impl SettingsTab {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Page,
         Self::Text,
         Self::Table,
@@ -877,17 +879,23 @@ impl SettingsTab {
         Self::Contents,
         Self::Comments,
         Self::Revisions,
+        Self::Ttrpg,
     ];
 
     pub const fn is_list(self) -> bool {
-        matches!(self, Self::Comments | Self::Revisions | Self::Extension(_))
+        matches!(
+            self,
+            Self::Comments | Self::Revisions | Self::Ttrpg | Self::Extension(_)
+        )
     }
 
     pub const fn menu(self) -> Menu {
         match self {
             Self::Page => PAGE_TAB,
             Self::Text => TEXT_TAB,
-            Self::Table | Self::Image | Self::Contents | Self::Extension(_) => PLAIN_TAB,
+            Self::Table | Self::Image | Self::Contents | Self::Ttrpg | Self::Extension(_) => {
+                PLAIN_TAB
+            }
             Self::Box => BOX_TAB,
             Self::Comments => COMMENTS_TAB,
             Self::Revisions => REVISIONS_TAB,

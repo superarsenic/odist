@@ -1235,6 +1235,9 @@ impl MainWindow {
                         self.show_recent(cx);
                     }
                     Switch::WelcomeScreen => self.show_recent(cx),
+                    Switch::TtrpgExtension => self
+                        .project
+                        .update(cx, |project, cx| project.read_extensions(cx)),
                     _ => {}
                 }
             }
@@ -1453,6 +1456,7 @@ impl MainWindow {
             }
             (_, Condition::HasReview) => self.offers_review(cx),
             (_, Condition::HasRevisions) => self.offers_revisions(cx),
+            (_, Condition::HasTtrpg) => self.offers_ttrpg(cx),
             (WindowCommand::ShowExtensionBlocks, _) => {
                 let view = self.view(cx).filter(|_| self.has_extension_blocks(cx));
                 view.is_some_and(|view| {

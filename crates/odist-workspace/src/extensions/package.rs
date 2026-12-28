@@ -41,6 +41,15 @@ pub struct ExtensionPackage {
 
 impl ExtensionPackage {
     pub fn read(bytes: &[u8]) -> Result<Self, ExtensionProblem> {
+        let package = Self::parse(bytes)?;
+        let mut included = INCLUDED_EXTENSIONS.iter();
+        match included.find(|known| known.id == package.id) {
+            Some(known) => Err(ExtensionProblem::Included(known.name)),
+            None => Ok(package),
+        }
+    }
+
+    pub(super) fn parse(bytes: &[u8]) -> Result<Self, ExtensionProblem> {
         if bytes.len() > MAX_EXTENSION_BYTES {
             return Err(ExtensionProblem::TooLarge);
         }
@@ -59,10 +68,6 @@ impl ExtensionPackage {
         let id = line(&manifest, "id")?;
         if !is_extension_id(&id) {
             return Err(ExtensionProblem::Damaged("id"));
-        }
-        let mut included = INCLUDED_EXTENSIONS.iter();
-        if let Some(known) = included.find(|known| known.id == id) {
-            return Err(ExtensionProblem::Included(known.name));
         }
         let code = match manifest.get("code") {
             None => None,

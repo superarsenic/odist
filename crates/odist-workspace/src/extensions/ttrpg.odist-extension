@@ -1,0 +1,101 @@
+{
+  "format": "odist-extension",
+  "formatVersion": 1,
+  "id": "odist.ttrpg",
+  "name": "TTRPG",
+  "version": "1.0",
+  "author": "Odist",
+  "licence": "CC0-1.0",
+  "blocks": [
+    {
+      "type": "stat-block",
+      "name": "Stat block",
+      "boxStyle": "sidebar",
+      "fields": [
+        { "name": "name", "kind": "text", "style": "Heading 3" },
+        { "name": "type", "kind": "text" },
+        { "name": "defences", "kind": "values", "values": ["Armour", "Health", "Speed"] },
+        { "name": "abilities", "kind": "values", "values": ["STR", "DEX", "CON", "INT", "WIS", "CHA"] },
+        { "name": "traits", "title": "Traits", "kind": "text" },
+        { "name": "actions", "title": "Actions", "kind": "text" }
+      ]
+    },
+    {
+      "type": "spell",
+      "name": "Spell",
+      "boxStyle": "sidebar",
+      "fields": [
+        { "name": "name", "kind": "text", "style": "Heading 3" },
+        { "name": "type", "kind": "text" },
+        { "name": "casting", "kind": "values", "values": ["Casting time", "Range", "Duration", "Components"] },
+        { "name": "effect", "title": "Effect", "kind": "text" },
+        { "name": "stronger", "title": "At higher levels", "kind": "text" }
+      ]
+    },
+    {
+      "type": "magic-item",
+      "name": "Magic item",
+      "boxStyle": "sidebar",
+      "fields": [
+        { "name": "name", "kind": "text", "style": "Heading 3" },
+        { "name": "type", "kind": "text" },
+        { "name": "worth", "kind": "values", "values": ["Rarity", "Price", "Weight"] },
+        { "name": "look", "title": "Look", "kind": "text" },
+        { "name": "properties", "title": "Properties", "kind": "text" }
+      ]
+    },
+    {
+      "type": "character",
+      "name": "Character",
+      "boxStyle": "sidebar",
+      "fields": [
+        { "name": "name", "kind": "text", "style": "Heading 3" },
+        { "name": "role", "kind": "text" },
+        { "name": "life", "kind": "values", "values": ["Ancestry", "Age", "Home"] },
+        { "name": "look", "title": "Look and manner", "kind": "text" },
+        { "name": "goal", "title": "Goal", "kind": "text" },
+        { "name": "secret", "title": "Secret", "kind": "text" }
+      ]
+    },
+    {
+      "type": "location",
+      "name": "Location",
+      "boxStyle": "sidebar",
+      "fields": [
+        { "name": "name", "kind": "text", "style": "Heading 3" },
+        { "name": "type", "kind": "text" },
+        { "name": "description", "title": "Description", "kind": "text" },
+        { "name": "features", "title": "Features", "kind": "text" },
+        { "name": "people", "title": "People and creatures", "kind": "text" },
+        { "name": "secret", "title": "Secret", "kind": "text" }
+      ]
+    },
+    {
+      "type": "faction",
+      "name": "Faction",
+      "boxStyle": "sidebar",
+      "fields": [
+        { "name": "name", "kind": "text", "style": "Heading 3" },
+        { "name": "type", "kind": "text" },
+        { "name": "power", "kind": "values", "values": ["Leader", "Members", "Base"] },
+        { "name": "goal", "title": "Goal", "kind": "text" },
+        { "name": "methods", "title": "Methods", "kind": "text" },
+        { "name": "relations", "title": "Friends and enemies", "kind": "text" },
+        { "name": "secret", "title": "Secret", "kind": "text" }
+      ]
+    },
+    {
+      "type": "trap",
+      "name": "Trap",
+      "boxStyle": "sidebar",
+      "fields": [
+        { "name": "name", "kind": "text", "style": "Heading 3" },
+        { "name": "type", "kind": "text" },
+        { "name": "checks", "kind": "values", "values": ["Notice", "Disarm", "Damage"] },
+        { "name": "trigger", "title": "Trigger", "kind": "text" },
+        { "name": "effect", "title": "Effect", "kind": "text" },
+        { "name": "countermeasures", "title": "Countermeasures", "kind": "text" }
+      ]
+    }
+  ]
+}

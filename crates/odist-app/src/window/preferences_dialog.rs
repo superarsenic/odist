@@ -221,6 +221,7 @@ const fn label(switch: Switch) -> &'static str {
         Switch::ResolvedComments => "Resolved comments",
         Switch::ReviewExtension => "Review",
         Switch::RevisionsExtension => "Revisions",
+        Switch::TtrpgExtension => "TTRPG",
         Switch::VimExtension => "Vim Mode",
         Switch::Vim => "Vim mode",
         Switch::VimKeyHints => "Key hints",

@@ -131,6 +131,19 @@ impl EditorView {
         window.focus(&self.focus_handle(cx), cx);
     }
 
+    pub fn go_to_block(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+        self.accept_composition(window, cx);
+        let first = self.page.document().first_block_within(id);
+        if let Some(first) = first.map(|first| first.id) {
+            self.change(window, cx, |page| {
+                page.select(Selection::at(odist_core::Position::new(first, 0)));
+                page.show_caret();
+                Ok(())
+            });
+        }
+        window.focus(&self.focus_handle(cx), cx);
+    }
+
     pub fn point_at_revised_part(&mut self, id: Id, is_over: bool, cx: &mut Context<Self>) {
         let pointed = &mut self.revised.pointed;
         if is_over {

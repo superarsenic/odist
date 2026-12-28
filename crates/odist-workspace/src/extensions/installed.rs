@@ -1,3 +1,4 @@
+use super::included::{INCLUDED_EXTENSIONS, IncludedExtension};
 use super::package::{
     EXTENSION_ENDING, ExtensionPackage, ExtensionProblem, MAX_EXTENSION_BYTES, is_extension_id,
 };
@@ -96,12 +97,15 @@ fn read_small(file: &Path) -> Result<Vec<u8>, ExtensionProblem> {
 
 impl ComputerSettings {
     pub fn used_extensions(&self, extensions: &InstalledExtensions) -> Vec<ExtensionPackage> {
-        if !self.uses_community_extensions() {
-            return Vec::new();
+        let included = INCLUDED_EXTENSIONS.iter();
+        let included = included.filter(|extension| self.is_on(extension.switch));
+        let mut used: Vec<_> = included.filter_map(IncludedExtension::package).collect();
+        if self.uses_community_extensions() {
+            let list = extensions.list().into_iter();
+            let on = list.filter(|extension| self.is_extension_on(&extension.id));
+            used.extend(on.filter_map(|extension| extension.package.ok()));
         }
-        let list = extensions.list().into_iter();
-        let on = list.filter(|extension| self.is_extension_on(&extension.id));
-        on.filter_map(|extension| extension.package.ok()).collect()
+        used
     }
 
     pub fn uses_community_extensions(&self) -> bool {

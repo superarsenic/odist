@@ -124,6 +124,7 @@ pub enum Condition {
     HasNumberedChapter,
     HasVim,
     HasRevisions,
+    HasTtrpg,
     HasReview,
     HasComments,
     OnComment,

@@ -5,7 +5,7 @@ use super::extension_tab::ExtensionTab;
 use super::image_tab::ImageTab;
 use super::main_window::MainWindow;
 use super::menu_bar::MenuPlace;
-use super::overview::{Listed, Overview};
+use super::overview::{BlockWanted, Listed, Overview};
 use super::page_form::PageForm;
 use super::panel_actions::CommandAsked;
 use super::table_form::TableForm;
@@ -46,6 +46,7 @@ const fn label_of(tab: SettingsTab) -> &'static str {
         SettingsTab::Contents => "Contents",
         SettingsTab::Comments => "Comments",
         SettingsTab::Revisions => "Revisions",
+        SettingsTab::Ttrpg => "TTRPG",
     }
 }
 
@@ -59,6 +60,7 @@ const fn icon_of(tab: SettingsTab) -> Option<&'static str> {
         SettingsTab::Contents => "contents",
         SettingsTab::Comments => "comment",
         SettingsTab::Revisions => "revisions",
+        SettingsTab::Ttrpg => "dice",
         SettingsTab::Extension(_) => return None,
     })
 }
@@ -134,12 +136,13 @@ pub struct SettingsPanel {
     boxes: Entity<BoxTab>,
     comments: Entity<Overview>,
     revisions: Entity<Overview>,
+    ttrpg: Entity<Overview>,
     pub(super) extension: Entity<ExtensionTab>,
     offered: Vec<SettingsTab>,
     rail: Vec<FocusHandle>,
     form: FocusHandle,
     scroll: ScrollHandle,
-    _wishes: [Subscription; 8],
+    _wishes: [Subscription; 9],
 }
 
 #[derive(Default)]
@@ -167,6 +170,7 @@ impl SettingsPanel {
             SettingsTab::Revisions => self
                 .revisions
                 .update(cx, |revisions, cx| revisions.focus(window, cx)),
+            SettingsTab::Ttrpg => self.ttrpg.update(cx, |ttrpg, cx| ttrpg.focus(window, cx)),
             SettingsTab::Extension(_) => self
                 .extension
                 .update(cx, |extension, cx| extension.focus(window, cx)),
@@ -210,7 +214,7 @@ impl MainWindow {
         let boxes = cx.new(|cx| BoxTab::new(project, window, cx));
         let extensions = self.extensions.clone();
         let extension = cx.new(|_| ExtensionTab::new(extensions));
-        let [comments, revisions] = [Listed::Comments, Listed::Revisions]
+        let [comments, revisions, ttrpg] = [Listed::Comments, Listed::Revisions, Listed::Blocks]
             .map(|listed| cx.new(|cx| Overview::new(listed, scroll.clone(), cx)));
         let wishes = [
             cx.subscribe_in(&text, window, |main, _, _: &StylesWanted, window, cx| {
@@ -222,6 +226,13 @@ impl MainWindow {
             cx.subscribe_in(&boxes, window, Self::run_from_tab),
             cx.subscribe_in(&comments, window, Self::run_from_tab),
             cx.subscribe_in(&revisions, window, Self::run_from_tab),
+            cx.subscribe_in(
+                &ttrpg,
+                window,
+                |main, _, wanted: &BlockWanted, window, cx| {
+                    main.put_extension_block(&wanted.0, window, cx);
+                },
+            ),
             cx.subscribe_in(&extension, window, |main, _, used, window, cx| {
                 main.use_widget(used, window, cx);
             }),
@@ -238,6 +249,7 @@ impl MainWindow {
             boxes,
             comments,
             revisions,
+            ttrpg,
             extension,
             offered: Vec::new(),
             rail: Vec::new(),
@@ -271,6 +283,7 @@ impl MainWindow {
             SettingsTab::Contents => is_at(Condition::OnContents),
             SettingsTab::Comments => self.offers_review(cx),
             SettingsTab::Revisions => self.offers_revisions(cx),
+            SettingsTab::Ttrpg => self.offers_ttrpg(cx),
             SettingsTab::Extension(serial) => {
                 let tabs = self.extensions.read(cx).tabs();
                 tabs.iter().any(|(known, _)| *known == serial)
@@ -511,6 +524,7 @@ impl MainWindow {
             .and_then(|panel| match panel.tabs.shown {
                 SettingsTab::Comments => Some(&panel.comments),
                 SettingsTab::Revisions => Some(&panel.revisions),
+                SettingsTab::Ttrpg => Some(&panel.ttrpg),
                 _ => None,
             });
         if let Some(list) = list {
@@ -621,6 +635,7 @@ impl MainWindow {
                 SettingsTab::Contents => "settingsContents",
                 SettingsTab::Comments => "settingsComments",
                 SettingsTab::Revisions => "settingsRevisions",
+                SettingsTab::Ttrpg => "settingsTtrpg",
                 SettingsTab::Extension(_) => "settingsExtension",
             };
             let id = match tab {
@@ -711,6 +726,7 @@ impl MainWindow {
             SettingsTab::Contents => panel.contents.clone().into_any_element(),
             SettingsTab::Comments => panel.comments.clone().into_any_element(),
             SettingsTab::Revisions => panel.revisions.clone().into_any_element(),
+            SettingsTab::Ttrpg => panel.ttrpg.clone().into_any_element(),
             SettingsTab::Extension(_) => panel.extension.clone().into_any_element(),
         };
         let form = div()

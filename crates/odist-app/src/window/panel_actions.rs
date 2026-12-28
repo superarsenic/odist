@@ -3,8 +3,9 @@ use super::toolbar::{described, title_of};
 use crate::theme::{Theme, field_height};
 use crate::theme::{px, space};
 use gpui::{
-    AnyElement, Context, EventEmitter, FocusHandle, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, Role, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder,
+    AnyElement, Context, Div, ElementId, EventEmitter, FocusHandle, InteractiveElement,
+    IntoElement, MouseButton, ParentElement, Role, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, div, prelude::FluentBuilder,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::checkbox::Checkbox;
@@ -23,20 +24,18 @@ pub const fn action(command: &'static str, label: &'static str) -> Action {
 
 pub struct CommandAsked(pub &'static Command);
 
-pub fn action_button<F: EventEmitter<CommandAsked>>(
-    action: Action,
+pub fn plain_button<F>(
+    id: impl Into<ElementId>,
+    label: &SharedString,
     is_enabled: bool,
     focus: Option<&FocusHandle>,
-    cx: &mut Context<F>,
-) -> Option<AnyElement> {
-    let command = Command::find(action.command)?;
+    cx: &Context<F>,
+) -> Stateful<Div> {
     let theme = Theme::of(cx);
-    let hint = described(title_of(action.command), action.command, cx);
-    let button = div()
-        .id(action.command)
-        .debug_selector(move || format!("action-{}", action.command))
+    div()
+        .id(id)
         .role(Role::Button)
-        .aria_label(action.label)
+        .aria_label(label.clone())
         .h(field_height())
         .px(px(6.0))
         .flex()
@@ -46,8 +45,7 @@ pub fn action_button<F: EventEmitter<CommandAsked>>(
         .border_1()
         .border_color(theme.border)
         .bg(theme.control)
-        .child(action.label)
-        .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+        .child(label.clone())
         .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
         .map(|button| {
             if is_enabled {
@@ -55,13 +53,29 @@ pub fn action_button<F: EventEmitter<CommandAsked>>(
                     .tab_index(0)
                     .hover(|style| style.bg(theme.hover))
                     .focus(|style| style.border_color(theme.accent))
-                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(CommandAsked(command))))
             } else {
                 button.opacity(DISABLED_OPACITY)
             }
         })
         .when_some(focus, |button, focus| {
             button.track_focus(&focus.clone().tab_stop(true))
+        })
+}
+
+pub fn action_button<F: EventEmitter<CommandAsked>>(
+    action: Action,
+    is_enabled: bool,
+    focus: Option<&FocusHandle>,
+    cx: &mut Context<F>,
+) -> Option<AnyElement> {
+    let command = Command::find(action.command)?;
+    let hint = described(title_of(action.command), action.command, cx);
+    let label = SharedString::from(action.label);
+    let button = plain_button(action.command, &label, is_enabled, focus, cx)
+        .debug_selector(move || format!("action-{}", action.command))
+        .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+        .when(is_enabled, |button| {
+            button.on_click(cx.listener(move |_, _, _, cx| cx.emit(CommandAsked(command))))
         })
         .a11y_disabled(!is_enabled);
     Some(button.into_any_element())

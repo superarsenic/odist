@@ -2,9 +2,10 @@ use super::main_window::MainWindow;
 use super::palette_entries::{Choice, Entry, Offered, Pick, PickSearch};
 use crate::files::Project;
 use crate::keys::CommandHost;
-use gpui::{App, Context, Window};
+use gpui::{App, Context, Focusable, Window};
 use odist_commands::Command;
 use odist_core::style::BlockType;
+use odist_workspace::Switch;
 
 pub const INSERT_BLOCK: &str = "editor.extensionBlock.insert";
 const FURTHER_COMMANDS: [&str; 2] = [
@@ -24,6 +25,10 @@ pub fn block_called(command: &str, project: &Project) -> Option<BlockType> {
 }
 
 impl MainWindow {
+    pub(super) fn offers_ttrpg(&self, cx: &App) -> bool {
+        self.is_shown(Switch::TtrpgExtension, cx) && self.view(cx).is_some()
+    }
+
     pub(super) fn has_extension_blocks(&self, cx: &App) -> bool {
         let project = self.project().read(cx);
         let has_blocks = !project.extension_blocks().is_empty()
@@ -71,6 +76,7 @@ impl MainWindow {
     ) {
         if let Some(view) = self.view(cx) {
             view.update(cx, |view, cx| view.put_extension_block(kind, window, cx));
+            window.focus(&view.focus_handle(cx), cx);
         }
     }
 }
