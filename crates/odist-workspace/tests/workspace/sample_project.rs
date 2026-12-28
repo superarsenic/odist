@@ -4,7 +4,10 @@ use odist_commands::{
 };
 use odist_core::edit::{Versions, show_version};
 use odist_core::style::Styles;
-use odist_core::{Document, MarkRun, Node, Position, Selection, StyleRef, StyleSheet, Text};
+use odist_core::{
+    ChapterHeadings, Document, Headings, MarkRun, Node, Position, Selection, StyleRef, StyleSheet,
+    Text,
+};
 use odist_interchange::{Assets, assets_used_by, to_json};
 use odist_search::{Options, Pattern};
 use odist_store::{DocumentStore, PROJECT_FILE_NAME, ProjectFile, Settings, SettingsKind};
@@ -22,6 +25,7 @@ const KEYS: &[(&str, &str)] = &[
     ("Alt+0", "editor.style.apply.body"),
     ("Alt+1", "editor.style.apply.heading1"),
     ("Alt+6", "editor.style.apply.heading6"),
+    ("Alt+Enter", "editor.contents.open"),
     ("Alt+Enter", "editor.link.open"),
     ("Alt+Enter", "editor.list.check"),
     ("Alt+Q", "editor.style.apply.quote"),
@@ -284,7 +288,7 @@ fn every_copy_is_a_project_of_its_own() {
     );
     assert_eq!(names_in(&folder).len(), 3);
     assert!(names_in(&folder.join("sample project 2")).is_empty());
-    assert_eq!(names_in(&first.folder).len(), 10);
+    assert_eq!(names_in(&first.folder).len(), 11);
     assert_eq!(chapters_in(&first.folder).unwrap(), first.chapters);
     let ids = |project: &SampleProject| -> HashSet<_> {
         let chapters = project.chapters.iter();
@@ -297,7 +301,7 @@ fn every_copy_is_a_project_of_its_own() {
             .collect()
     };
     let (one, other) = (ids(&first), ids(&second));
-    assert_eq!(one.len(), 9);
+    assert_eq!(one.len(), 10);
     assert!(one.is_disjoint(&other));
 }
 
@@ -525,6 +529,30 @@ fn chapter_about_extensions(sample: &Sample) -> &Document {
     let mut chapters = sample.chapters.iter();
     let chapter = chapters.find(|(path, _, _)| path.title() == "9 Included extensions");
     &chapter.unwrap().1
+}
+
+#[test]
+fn a_table_of_contents_lists_every_other_chapter() {
+    let sample = sample();
+    let styles = StyleSheet::new(sample.styles.clone());
+    let all = sample.chapters.iter().map(|(path, document, _)| {
+        ChapterHeadings::of(document, path.title().into(), styles.resolved())
+    });
+    let all: Vec<_> = all.collect();
+    let (path, document, _) = sample.chapters.last().unwrap();
+    assert_eq!(path.title(), "Contents");
+    let mut blocks = document.blocks();
+    let contents = blocks.find(|node| node.lists_project()).unwrap();
+    let headings = Headings::of(document, styles.resolved(), &all);
+    let shown: Vec<_> = headings.shown(contents).collect();
+    for (chapter, headings) in sample.project.chapters.iter().zip(&all) {
+        let title = headings.title.as_ref();
+        let is_shown = shown
+            .iter()
+            .any(|entry| title.is_some_and(|title| title.heading == entry.heading));
+        assert_eq!(is_shown, chapter != path, "{}", chapter.title());
+    }
+    assert!(shown.iter().any(|entry| entry.title == "Table styles"));
 }
 
 #[test]

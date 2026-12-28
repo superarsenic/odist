@@ -1,0 +1,58 @@
+{
+  "format": "odist-document",
+  "version": 100,
+  "id": "7d3f0c52-9b1e-5a64-8c27-2f6f0a4d9e10",
+  "nodes": [
+    {
+      "id": "97d894d1-1d67-5a7c-ad3d-a5fea20b71c8",
+      "kind": "paragraph",
+      "style": "Title",
+      "text": "Contents"
+    },
+    {
+      "id": "b92f2802-260b-508d-8e40-997cd6b0d9eb",
+      "kind": "paragraph",
+      "text": "This chapter contains a table of contents of the full project. When a heading changes, the table changes automatically. To go to a heading, hold Ctrl and click it in the table. You can also put the cursor in the table and push Alt+Enter.",
+      "runs": [
+        {"length": 227},
+        {"length": 9, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 1}
+      ]
+    },
+    {
+      "id": "21f86a5d-8567-53ac-ad0c-6924f9e75b05",
+      "kind": "paragraph",
+      "text": "In the menu Insert, Table of contents adds a table to a chapter. New contents chapter adds a chapter such as this one. Push Ctrl+Alt+Shift+L to open the settings panel. The Contents tab sets the levels of headings, the chapter titles and the page numbers.",
+      "runs": [
+        {"length": 20},
+        {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 28},
+        {"length": 20, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 39},
+        {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 115}
+      ]
+    },
+    {
+      "id": "d588ddae-41f4-566b-88fd-f6a6e9974a32",
+      "kind": "callout",
+      "attributes": {"kind":"custom:d4f1cf95-54c9-57a3-82e4-afb27aaf869a"}
+    },
+    {
+      "id": "b84941b6-a278-55c9-bd87-3ccae425e588",
+      "kind": "paragraph",
+      "parent": "d588ddae-41f4-566b-88fd-f6a6e9974a32",
+      "text": "Drag this chapter to the top of the list of chapters. Then a PDF of the full project starts with this table."
+    },
+    {
+      "id": "e4801f0e-a91c-5d96-b635-9bcc0b47763a",
+      "kind": "contents",
+      "attributes": {"contentsOfProject":true}
+    },
+    {
+      "id": "bae0fbc4-47db-548d-aff5-ce9861facaec",
+      "kind": "paragraph",
+      "text": ""
+    }
+  ]
+}

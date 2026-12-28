@@ -121,6 +121,16 @@
       ]
     },
     {
+      "id": "820c856c-f1be-5385-9d64-c75890d9cdf1",
+      "kind": "paragraph",
+      "attributes": {"list":{"kind":"number"}},
+      "text": "Contents: a table of contents of the full project",
+      "runs": [
+        {"length": 8, "link": "odist:7d3f0c52-9b1e-5a64-8c27-2f6f0a4d9e10"},
+        {"length": 41}
+      ]
+    },
+    {
       "id": "361a4496-3860-53ef-a5e8-c820c3daf498",
       "kind": "paragraph",
       "text": "To open a chapter, hold Ctrl and click its name. Hold Ctrl and click also opens other links. You can also put the cursor in the name and push Alt+Enter.",
@@ -195,7 +205,7 @@
     {
       "id": "dc097145-cc9d-5537-9cea-06402f25a132",
       "kind": "paragraph",
-      "text": "A project is a folder. Each chapter is a file in this folder. Push Ctrl+Shift+F to show the chapters on the left. Push Ctrl+N to add a chapter, F2 to change its name, or Ctrl+W to close it. Odist shows the chapters in the sequence of their names. Thus, put a number at the start of each name.",
+      "text": "A project is a folder. Each chapter is a file in this folder. Push Ctrl+Shift+F to show the chapters on the left. Push Ctrl+N to add a chapter, F2 to change its name, or Ctrl+W to close it. Drag a chapter in the list to change its position.",
       "runs": [
         {"length": 67},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
@@ -205,7 +215,7 @@
         {"length": 2, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 24},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 116}
+        {"length": 64}
       ]
     },
     {

@@ -49,6 +49,7 @@ const CHAPTERS: &[Chapter] = chapters! {
     "7 Search, views and settings", "cca6063e-fbb5-571b-8339-886062bd159c", "chapter7.json";
     "8 Import and export", "3d66b2f4-bb71-5de8-9111-27a5f5a0f20b", "chapter8.json";
     "9 Included extensions", "48e5c128-cac7-5476-914a-f37bacb039a0", "chapter9.json";
+    "Contents", "7d3f0c52-9b1e-5a64-8c27-2f6f0a4d9e10", "chapter10.json";
 };
 
 #[derive(Clone, Copy)]
