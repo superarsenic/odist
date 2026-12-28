@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod chapter_import;
+mod chapter_order;
 mod chapter_outline;
 mod chapter_tree;
 mod chapters;
@@ -26,6 +27,7 @@ mod project_place;
 mod sample_project;
 
 pub use chapter_import::{ChapterNotImported, ImportProblem, ImportedChapter, import_chapter};
+pub use chapter_order::{ChapterOrder, Place, neighbour_around};
 pub use chapter_outline::{ChapterOutline, ListedHeading};
 pub use chapter_tree::{ChapterRow, chapter_rows, folders_around};
 pub use chapters::chapters_in;

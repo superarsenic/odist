@@ -115,6 +115,8 @@ pub enum Condition {
     HasCharacterStyle,
     CanMoveSectionUp,
     CanMoveSectionDown,
+    CanMoveChapterUp,
+    CanMoveChapterDown,
     HasChapters,
     HasNumberedChapter,
     HasVim,

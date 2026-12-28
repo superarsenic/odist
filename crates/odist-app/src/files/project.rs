@@ -26,8 +26,8 @@ use odist_store::{
 };
 use odist_text::{Fonts, Typesetter};
 use odist_workspace::{
-    ComputerSettings, InstalledExtensions, Panes, ProjectPath, Spelling, Switch, chapters_in,
-    write_sample_project,
+    ChapterOrder, ComputerSettings, InstalledExtensions, Panes, Place, ProjectPath, Spelling,
+    Switch, chapters_in, write_sample_project,
 };
 use std::ffi::OsStr;
 use std::fs;
@@ -76,6 +76,7 @@ struct Contents {
     panes: Panes,
     look: ProjectLook,
     kept: Option<ProjectStore>,
+    order: ChapterOrder,
     listed: Vec<ProjectPath>,
     problem: Option<StoreError>,
 }
@@ -99,6 +100,8 @@ pub struct Project {
     is_save_problem_told: bool,
     bell_of_project: Sender<()>,
     _listening_to_project: Task<()>,
+    found: Vec<ProjectPath>,
+    order: ChapterOrder,
     listed: Vec<ProjectPath>,
     pub(super) open: Vec<OpenChapter>,
     opening_beside: Vec<PathBuf>,
@@ -142,8 +145,11 @@ fn contents_of(
         Err(error) => (None, Some(error)),
     };
     let mut look = ProjectLook::default();
+    let mut order = ChapterOrder::default();
     if let Some(kept) = &kept {
-        look.follow(&kept.settings());
+        let settings = kept.settings();
+        look.follow(&settings);
+        order = project_settings::chapter_order(&settings);
     }
     Ok(Contents {
         folder: folder.clone(),
@@ -152,6 +158,7 @@ fn contents_of(
             .unwrap_or_else(|| Panes::plain(None)),
         look,
         kept,
+        order,
         listed,
         problem,
     })
@@ -266,6 +273,8 @@ impl Project {
             is_save_problem_told: false,
             bell_of_project,
             _listening_to_project: listening_to_project,
+            found: Vec::new(),
+            order: ChapterOrder::default(),
             listed: Vec::new(),
             open: Vec::new(),
             opening_beside: Vec::new(),
@@ -450,6 +459,52 @@ impl Project {
         self.listed.iter().position(|listed| *listed == place)
     }
 
+    fn arrange(&mut self, cx: &mut Context<Self>) {
+        self.listed = self.order.arranged(self.found.clone());
+        cx.notify();
+    }
+
+    fn order_chapters(&mut self, order: ChapterOrder, cx: &mut Context<Self>) {
+        if self.order == order || !self.can_change_look() {
+            return;
+        }
+        self.order = order;
+        self.arrange(cx);
+        match &self.kept {
+            Some(kept) => project_settings::keep_chapter_order(kept, &self.order),
+            None => self.create_settings(cx),
+        }
+    }
+
+    pub fn can_put_chapter(&self, item: &str, next_to: &str, place: Place) -> bool {
+        let moved = self.order.after_moving(&self.listed, item, next_to, place);
+        self.can_change_look() && moved.is_some()
+    }
+
+    pub fn put_chapter(&mut self, item: &str, next_to: &str, place: Place, cx: &mut Context<Self>) {
+        let moved = self.order.after_moving(&self.listed, item, next_to, place);
+        if let Some(order) = moved {
+            self.order_chapters(order, cx);
+        }
+    }
+
+    pub fn can_step_chapter(&self, item: &str, place: Place) -> bool {
+        let moved = self.order.after_stepping(&self.listed, item, place);
+        self.can_change_look() && moved.is_some()
+    }
+
+    pub fn step_chapter(&mut self, item: &str, place: Place, cx: &mut Context<Self>) {
+        if let Some(order) = self.order.after_stepping(&self.listed, item, place) {
+            self.order_chapters(order, cx);
+        }
+    }
+
+    fn rename_in_order(&mut self, from: &Path, to: &Path, cx: &mut Context<Self>) {
+        if let Some((from, to)) = self.place_of(from).zip(self.place_of(to)) {
+            self.order_chapters(self.order.after_renaming(&from, &to), cx);
+        }
+    }
+
     pub fn list_again(&mut self, cx: &mut Context<Self>) {
         let Some(folder) = self.folder.clone() else {
             return;
@@ -460,9 +515,9 @@ impl Project {
             let (listed, folder) = listing.await;
             let _ = project.update(cx, |project, cx| {
                 if project.folder.as_ref() == Some(&folder) {
-                    if project.listed != listed {
-                        project.listed = listed;
-                        cx.notify();
+                    if project.found != listed {
+                        project.found = listed;
+                        project.arrange(cx);
                     }
                     project.follow_headings(cx);
                 }
@@ -632,7 +687,9 @@ impl Project {
         self.kept = contents.kept;
         self.is_save_problem_told = false;
         self.is_settings_file_unreadable = contents.problem.is_some();
-        self.listed = contents.listed;
+        self.order = contents.order;
+        self.found = contents.listed;
+        self.listed = self.order.arranged(self.found.clone());
         if let Some(error) = contents.problem {
             let title = format!("The settings of “{}” can't be read", title(&folder));
             let text = format!(
@@ -1165,6 +1222,7 @@ impl Project {
         };
         let target = free_chapter(&folder, &format!("{} copy", name_of(&path)));
         let to = target.clone();
+        let original = path.clone();
         let computer = self.computer.clone();
         let copying = match self.chapter_at(&path, cx) {
             Some(chapter) => chapter.update(cx, |chapter, cx| {
@@ -1191,6 +1249,10 @@ impl Project {
             };
             let _ = project.update_in(cx, |project, window, cx| match opened {
                 Ok((opened, missing)) => {
+                    let original = project.place_of(&original);
+                    if let Some((original, copy)) = original.zip(project.place_of(&target)) {
+                        project.order_chapters(project.order.with_copy(&original, &copy), cx);
+                    }
                     project.list_again(cx);
                     project.add(target.clone(), Ok(opened), window, cx);
                     tell_about_copy(&target, &missing, cx);
@@ -1246,6 +1308,7 @@ impl Project {
             let _ = project.update_in(cx, |project, window, cx| {
                 let now = chapter.read(cx).path().to_owned();
                 project.rename_in_panes(&former, &now);
+                project.rename_in_order(&former, &now, cx);
                 if project.current.as_ref() == Some(&chapter) {
                     project.show(Some(chapter), window, cx);
                 }
@@ -1326,12 +1389,18 @@ impl Project {
         let work_folder = self.computer.work_folder();
         let moving = cx.background_spawn(async move {
             publish_waiting_changes(&path, &work_folder)?;
-            move_document(&path, &target)
+            move_document(&path, &target)?;
+            Ok::<_, StoreError>((path, target))
         });
         cx.spawn(async move |project, cx| {
             let moved = moving.await;
-            let _ = project.update(cx, |project, cx| project.list_again(cx));
-            moved.map_err(|error| in_plain_words(&error))
+            let _ = project.update(cx, |project, cx| {
+                if let Ok((from, to)) = &moved {
+                    project.rename_in_order(from, to, cx);
+                }
+                project.list_again(cx);
+            });
+            moved.map(|_| ()).map_err(|error| in_plain_words(&error))
         })
     }
 
@@ -1452,8 +1521,14 @@ impl Project {
             return;
         };
         let problem = kept.status().problem;
-        if self.look.follow(&kept.settings()) {
+        let settings = kept.settings();
+        if self.look.follow(&settings) {
             self.show_look(cx);
+        }
+        let order = project_settings::chapter_order(&settings);
+        if self.order != order {
+            self.order = order;
+            self.arrange(cx);
         }
         if let Some(error) = problem.as_ref().filter(|_| !self.is_save_problem_told) {
             let text = format!(
@@ -1582,6 +1657,7 @@ impl Project {
                         if let Some(tag) = &look.language {
                             project_settings::keep_language(&kept, tag);
                         }
+                        project_settings::keep_chapter_order(&kept, &project.order);
                         project.kept = Some(kept);
                     }
                     Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(

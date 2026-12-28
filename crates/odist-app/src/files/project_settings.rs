@@ -4,12 +4,14 @@ use odist_core::{PageSetup, ResolvedStyles, StyleSheet};
 use odist_store::{
     PROJECT_FILE_NAME, ProjectFile, ProjectPace, ProjectStore, Settings, SettingsKind, StoreError,
 };
+use odist_workspace::ChapterOrder;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 const STYLES: &str = "styles";
 const PAGE_SETUP: &str = "pageSetup";
 const LANGUAGE: &str = "language";
+const CHAPTER_ORDER: &str = "chapterOrder";
 
 #[derive(Clone)]
 pub struct ProjectLook {
@@ -132,6 +134,19 @@ pub fn keep_setup(store: &ProjectStore, setup: &PageSetup) {
 
 pub fn keep_language(store: &ProjectStore, tag: &str) {
     store.set(LANGUAGE, tag.into());
+}
+
+pub fn chapter_order(settings: &Settings) -> ChapterOrder {
+    let order = settings.get(CHAPTER_ORDER);
+    order.map(ChapterOrder::from_json).unwrap_or_default()
+}
+
+pub fn keep_chapter_order(store: &ProjectStore, order: &ChapterOrder) {
+    if order.is_empty() {
+        store.remove(CHAPTER_ORDER);
+    } else {
+        store.set(CHAPTER_ORDER, order.to_json());
+    }
 }
 
 pub fn keep_styles(store: &ProjectStore, former: &Styles, styles: &Styles) {

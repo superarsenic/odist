@@ -272,6 +272,8 @@ fn chapters_and_headings_have_their_own_small_menus() {
         [
             "workspace.renameChapter",
             "workspace.duplicateChapter",
+            "workspace.moveChapterUp",
+            "workspace.moveChapterDown",
             "workspace.deleteChapter"
         ]
     );

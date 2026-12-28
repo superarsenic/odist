@@ -520,3 +520,139 @@ fn a_chapter_is_duplicated_with_what_was_just_written(cx: &mut TestAppContext) {
     assert_ne!(id_of("First"), id_of("First copy"));
     assert_ne!(id_of("Second"), id_of("Second copy"));
 }
+
+impl Shelf {
+    fn chapter_names(&mut self) -> Vec<String> {
+        self.cx.run_until_parked();
+        let project = self.project.clone();
+        self.cx.read(|cx| {
+            let chapters = project.read(cx).chapters().iter();
+            chapters.map(|chapter| chapter.title().to_owned()).collect()
+        })
+    }
+
+    fn drag_row(&mut self, from: &'static str, to: &'static str, height: f32) {
+        self.hold(from, to, height);
+        let area = self.area(to).unwrap();
+        let end = point(
+            area.left() + px(30.0),
+            area.top() + area.size.height * height,
+        );
+        self.cx
+            .simulate_mouse_up(end, MouseButton::Left, Modifiers::none());
+        self.cx.run_until_parked();
+    }
+
+    fn hold(&mut self, from: &'static str, to: &'static str, height: f32) {
+        let start = self.area(from).unwrap().center();
+        let area = self.area(to).unwrap();
+        let end = point(
+            area.left() + px(30.0),
+            area.top() + area.size.height * height,
+        );
+        let plain = Modifiers::none();
+        self.cx.simulate_mouse_move(start, None, plain);
+        self.cx.simulate_mouse_down(start, MouseButton::Left, plain);
+        let held = Some(MouseButton::Left);
+        self.cx
+            .simulate_mouse_move(start + point(px(6.0), px(6.0)), held, plain);
+        self.cx.simulate_mouse_move(end, held, plain);
+        self.cx.simulate_mouse_move(end, held, plain);
+        self.cx.run_until_parked();
+    }
+}
+
+#[gpui::test]
+fn chapters_are_dragged_to_a_place_that_stays(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Alpha", "Beta", "Gamma"], cx);
+    shelf.strike("ctrl-shift-f");
+    shelf.hold("chapter-Gamma", "chapter-Alpha", 0.2);
+    assert!(shelf.has("drop-line"));
+    assert!(shelf.has("chapter-in-hand"));
+    let place = shelf.area("chapter-Alpha").unwrap();
+    let end = point(
+        place.left() + px(30.0),
+        place.top() + place.size.height * 0.2,
+    );
+    shelf
+        .cx
+        .simulate_mouse_up(end, MouseButton::Left, Modifiers::none());
+    assert_eq!(shelf.chapter_names(), ["Gamma", "Alpha", "Beta"]);
+    assert!(!shelf.has("drop-line"));
+    shelf.wait_for_title(Some("Alpha"));
+    let gamma = shelf.area("chapter-Gamma").unwrap();
+    assert!(gamma.top() < shelf.area("chapter-Alpha").unwrap().top());
+    shelf.drag_row("chapter-Gamma", "chapter-Alpha", 0.8);
+    assert_eq!(shelf.chapter_names(), ["Alpha", "Gamma", "Beta"]);
+    shelf.drag_row("chapter-Gamma", "chapter-Alpha", 0.9);
+    assert_eq!(shelf.chapter_names(), ["Alpha", "Gamma", "Beta"]);
+    shelf.strike("ctrl-pagedown");
+    shelf.wait_for_title(Some("Gamma"));
+    shelf.command("workspace.newChapter");
+    shelf.wait_for("the new chapter comes last", |shelf| {
+        shelf.chapter_names().len() == 4 && shelf.chapter_names()[..3] == ["Alpha", "Gamma", "Beta"]
+    });
+    shelf.strike("escape");
+    finish(&mut shelf);
+    let mut shelf = Shelf::in_main_window(&folder, cx);
+    let first = folder.chapter("Beta");
+    shelf.act(|project, window, cx| project.open_file(first, window, cx));
+    shelf.wait_for_title(Some("Beta"));
+    assert_eq!(shelf.chapter_names()[..3], ["Alpha", "Gamma", "Beta"]);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn chapters_and_folders_move_by_command_and_keyboard(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Beta", "part/One", "part/Two", "Zone"], cx);
+    let before = shelf.chapter_names();
+    shelf.strike("ctrl-shift-f");
+    let place = before.iter().position(|name| name == "Beta").unwrap();
+    shelf.command("workspace.moveChapterDown");
+    let after = shelf.chapter_names();
+    assert_ne!(after, before);
+    shelf.command("workspace.moveChapterUp");
+    assert_eq!(shelf.chapter_names(), before);
+    assert_eq!(before[place], "Beta");
+    shelf.point_and_click("chapter-part");
+    shelf.strike("shift-j shift-j shift-j");
+    assert_eq!(shelf.chapter_names(), ["Beta", "Zone", "One", "Two"]);
+    shelf.strike("shift-k shift-k");
+    assert_eq!(shelf.chapter_names(), ["One", "Two", "Beta", "Zone"]);
+    shelf.drag_row("chapter-Two", "chapter-One", 0.1);
+    assert_eq!(shelf.chapter_names(), ["Two", "One", "Beta", "Zone"]);
+    shelf.drag_row("chapter-Two", "chapter-Zone", 0.8);
+    assert_eq!(shelf.chapter_names(), ["Two", "One", "Beta", "Zone"]);
+    shelf.drag_row("chapter-Beta", "chapter-One", 0.8);
+    assert_eq!(shelf.chapter_names(), ["Two", "One", "Beta", "Zone"]);
+    shelf.drag_row("chapter-Zone", "chapter-One", 0.8);
+    assert_eq!(shelf.chapter_names(), ["Two", "One", "Zone", "Beta"]);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_renamed_or_duplicated_chapter_keeps_its_place(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Alpha", "Beta", "Gamma"], cx);
+    shelf.strike("ctrl-shift-f");
+    shelf.drag_row("chapter-Gamma", "chapter-Alpha", 0.2);
+    for (chapter, name) in [("chapter-Gamma", "Middle"), ("chapter-Alpha", "Zeta")] {
+        press_mouse(&mut shelf, chapter, MouseButton::Right, 1);
+        shelf.point_and_click("option-workspace.renameChapter");
+        shelf.cx.simulate_input(name);
+        shelf.strike("enter");
+        shelf.wait_for("the new name", |shelf| {
+            shelf.chapter_names().iter().any(|shown| shown == name)
+        });
+    }
+    assert_eq!(shelf.chapter_names(), ["Middle", "Zeta", "Beta"]);
+    press_mouse(&mut shelf, "chapter-Middle", MouseButton::Right, 1);
+    shelf.point_and_click("option-workspace.duplicateChapter");
+    shelf.wait_for("the copy stands below", |shelf| {
+        shelf.chapter_names() == ["Middle", "Middle copy", "Zeta", "Beta"]
+    });
+    shelf.strike("escape");
+    finish(&mut shelf);
+}

@@ -6,7 +6,7 @@ use odist_commands::{Contents, SettingsTab};
 use odist_core::edit::Side;
 use odist_workspace::{
     CursorColor, CursorShape, CursorThickness, Direction, ExportScope, InterfaceSize,
-    InterfaceStyle, Resize, SidePanel, SplitDirection, Switch, WindowBackground,
+    InterfaceStyle, Place, Resize, SidePanel, SplitDirection, Switch, WindowBackground,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +50,7 @@ pub enum WindowCommand {
     CheckForUpdates,
     Export(ExportScope),
     MoveSection(Side),
+    MoveChapter(Place),
     Splits(SplitCommand),
     DeleteChapter,
     CloseChapter,
@@ -106,7 +107,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 186] = [
+const COMMANDS: [(&str, WindowCommand); 188] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -150,6 +151,14 @@ const COMMANDS: [(&str, WindowCommand); 186] = [
         WindowCommand::Export(ExportScope::Project),
     ),
     ("workspace.renameChapter", WindowCommand::RenameChapter),
+    (
+        "workspace.moveChapterUp",
+        WindowCommand::MoveChapter(Place::Before),
+    ),
+    (
+        "workspace.moveChapterDown",
+        WindowCommand::MoveChapter(Place::After),
+    ),
     (
         "workspace.duplicateChapter",
         WindowCommand::DuplicateChapter,

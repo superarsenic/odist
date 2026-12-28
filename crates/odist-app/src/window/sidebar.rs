@@ -7,16 +7,19 @@ use crate::files::{SaveState, title};
 use crate::theme::{Theme, small_font_size};
 use crate::theme::{px, row_height, space};
 use gpui::{
-    AnyElement, App, ClickEvent, Context, FocusHandle, FontWeight, InteractiveElement, IntoElement,
-    KeyDownEvent, Modifiers, MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Role,
-    ScrollStrategy, SharedString, StatefulInteractiveElement, Styled, UniformListScrollHandle,
-    Window, div, point, prelude::FluentBuilder, uniform_list,
+    AnyElement, App, AppContext, ClickEvent, Context, DragMoveEvent, FocusHandle, FontWeight,
+    InteractiveElement, IntoElement, KeyDownEvent, Modifiers, MouseButton, MouseDownEvent,
+    ParentElement, Pixels, Point, Render, Role, ScrollStrategy, SharedString,
+    StatefulInteractiveElement, Styled, UniformListScrollHandle, Window, div, point,
+    prelude::FluentBuilder, uniform_list,
 };
 use gpui_component::scroll::ScrollableElement;
 use gpui_component::tooltip::Tooltip;
 use odist_core::Id;
 use odist_core::edit::{Side, heading_title};
-use odist_workspace::{ChapterRow, ProjectPath, chapter_rows, folders_around};
+use odist_workspace::{
+    ChapterRow, Place, ProjectPath, chapter_rows, folders_around, neighbour_around,
+};
 use std::collections::BTreeSet;
 use std::ops::Range;
 use std::path::PathBuf;
@@ -36,6 +39,7 @@ const DELETE_CHAPTER: &str = "workspace.deleteChapter";
 const ROW_GROUP: &str = "chapter-row";
 const DELETE_ICON: f32 = 14.0;
 const DELETE_BUTTON: f32 = 22.0;
+const DROP_LINE: f32 = 2.0;
 const EMPTY_HEADING: &str = "Empty heading";
 
 pub struct Sidebar {
@@ -47,10 +51,71 @@ pub struct Sidebar {
     menu_target: Option<(ProjectPath, Point<Pixels>)>,
     heading_menu: Option<Point<Pixels>>,
     is_outline_used: bool,
+    drop_place: Option<DropPlace>,
     chapters: FocusHandle,
     outline: FocusHandle,
     chapters_scroll: UniformListScrollHandle,
     outline_scroll: UniformListScrollHandle,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct DropPlace {
+    next_to: String,
+    place: Place,
+    line: usize,
+    depth: usize,
+}
+
+struct DraggedChapter {
+    path: String,
+    name: SharedString,
+}
+
+struct ChapterInHand(SharedString);
+
+impl Render for ChapterInHand {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::of(cx);
+        div()
+            .debug_selector(|| "chapter-in-hand".into())
+            .px(px(EDGE))
+            .h(px(row_height(CHAPTER_ROW)))
+            .flex()
+            .items_center()
+            .rounded(theme.radius)
+            .border_1()
+            .border_color(theme.accent)
+            .bg(theme.bar)
+            .text_color(theme.text)
+            .child(self.0.clone())
+    }
+}
+
+fn is_inside(path: &str, item: &str) -> bool {
+    let rest = path.strip_prefix(item);
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+fn drop_place(rows: &[ChapterRow], moved: &str, at: f32) -> Option<DropPlace> {
+    let index = (at.max(0.0) as usize).min(rows.len().checked_sub(1)?);
+    let path = rows[index].path();
+    let next_to = neighbour_around(path, moved)?;
+    let first = rows.iter().position(|row| row.path() == next_to)?;
+    let inside = rows[first..].iter();
+    let count = inside.take_while(|row| is_inside(row.path(), next_to));
+    let end = first + count.count();
+    let is_before = index == first && at - (index as f32) < 0.5;
+    let (place, line) = if is_before {
+        (Place::Before, first)
+    } else {
+        (Place::After, end)
+    };
+    Some(DropPlace {
+        next_to: next_to.to_owned(),
+        place,
+        line,
+        depth: rows[first].depth(),
+    })
 }
 
 struct Heading {
@@ -149,6 +214,7 @@ impl Sidebar {
             menu_target: None,
             heading_menu: None,
             is_outline_used: false,
+            drop_place: None,
             chapters: cx.focus_handle().tab_stop(true),
             outline: cx.focus_handle().tab_stop(true),
             chapters_scroll: UniformListScrollHandle::new(),
@@ -251,6 +317,98 @@ impl MainWindow {
         }
     }
 
+    fn item_meant(&self, cx: &App) -> Option<String> {
+        let target = self.side.menu_target.as_ref();
+        let target = target.map(|(target, _)| target.clone());
+        let place = target.or_else(|| self.project().read(cx).current_place(cx))?;
+        Some(place.as_str().to_owned())
+    }
+
+    pub(super) fn can_step_chapter(&self, place: Place, cx: &App) -> bool {
+        let meant = self.item_meant(cx).filter(|_| !self.is_start_shown(cx));
+        meant.is_some_and(|item| self.project().read(cx).can_step_chapter(&item, place))
+    }
+
+    pub(super) fn step_chapter(
+        &mut self,
+        place: Place,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let chosen = self.side.chosen_row.clone();
+        let chosen = chosen.filter(|_| self.side.chapters.is_focused(window));
+        if let Some(item) = chosen.or_else(|| self.item_meant(cx)) {
+            self.step_item(&item, place, cx);
+        }
+    }
+
+    fn step_item(&mut self, item: &str, place: Place, cx: &mut Context<Self>) {
+        let project = self.project().clone();
+        project.update(cx, |project, cx| project.step_chapter(item, place, cx));
+        let chapters = project.read(cx).chapters().to_vec();
+        self.choose_chapter_row(&chapters, item);
+        cx.notify();
+    }
+
+    fn drag_chapter(&mut self, event: &DragMoveEvent<DraggedChapter>, cx: &mut Context<Self>) {
+        let moved = event.drag(cx).path.clone();
+        let (at, area) = (event.event.position, event.bounds);
+        let scroll = self.side.chapters_scroll.0.borrow().base_handle.clone();
+        let height = px(row_height(CHAPTER_ROW));
+        let project = self.project().read(cx);
+        let rows = self.side.rows(project.chapters());
+        let row = (at.y - area.top() - scroll.offset().y) / height;
+        let found = area
+            .contains(&at)
+            .then(|| drop_place(&rows, &moved, row))
+            .flatten()
+            .filter(|found| project.can_put_chapter(&moved, &found.next_to, found.place));
+        if area.contains(&at) {
+            let shown = row.max(0.0) as usize;
+            let next = if at.y < area.top() + height {
+                shown.checked_sub(1)
+            } else if at.y > area.bottom() - height {
+                Some(shown + 1)
+            } else {
+                None
+            };
+            if let Some(next) = next.filter(|next| *next < rows.len()) {
+                let list = &self.side.chapters_scroll;
+                list.scroll_to_item(next, ScrollStrategy::Nearest);
+                cx.notify();
+            }
+        }
+        if self.side.drop_place != found {
+            self.side.drop_place = found;
+            cx.notify();
+        }
+    }
+
+    fn drop_chapter(&mut self, dragged: &DraggedChapter, cx: &mut Context<Self>) {
+        if let Some(found) = self.side.drop_place.take() {
+            self.project().clone().update(cx, |project, cx| {
+                project.put_chapter(&dragged.path, &found.next_to, found.place, cx);
+            });
+        }
+        cx.notify();
+    }
+
+    fn drop_line(&self, cx: &App) -> Option<AnyElement> {
+        let found = self.side.drop_place.as_ref();
+        let found = found.filter(|_| cx.has_active_drag())?;
+        let count = |count: usize| u16::try_from(count).map_or(0.0, f32::from);
+        let scroll = self.side.chapters_scroll.0.borrow().base_handle.clone();
+        let line = div()
+            .debug_selector(|| "drop-line".into())
+            .absolute()
+            .left(px(EDGE + INDENT * count(found.depth)))
+            .right(px(EDGE))
+            .top(px(row_height(CHAPTER_ROW) * count(found.line)) + scroll.offset().y - px(1.0))
+            .h(px(DROP_LINE))
+            .bg(Theme::of(cx).accent);
+        Some(line.into_any_element())
+    }
+
     pub(super) fn chapter_meant(&self, window: &Window, cx: &App) -> Option<PathBuf> {
         let project = self.project().read(cx);
         if let Some((target, _)) = &self.side.menu_target {
@@ -290,6 +448,19 @@ impl MainWindow {
         cx: &mut Context<Self>,
     ) {
         let key = event.keystroke.key.as_str();
+        if event.keystroke.modifiers == Modifiers::shift()
+            && let Some(place) = match key {
+                "j" => Some(Place::After),
+                "k" => Some(Place::Before),
+                _ => None,
+            }
+        {
+            if let Some(item) = self.side.chosen_row.clone() {
+                self.step_item(&item, place, cx);
+            }
+            cx.stop_propagation();
+            return;
+        }
         let wants_menu = key == "menu" || (key == "f10" && event.keystroke.modifiers.shift);
         if !wants_menu && !is_plain(event) {
             return;
@@ -467,6 +638,13 @@ impl MainWindow {
             .debug_selector(move || format!("chapter-{selector}"))
             .relative()
             .group(ROW_GROUP)
+            .on_drag(
+                DraggedChapter {
+                    path: shown.path().to_owned(),
+                    name: name.clone(),
+                },
+                |dragged, _, _, cx| cx.new(|_| ChapterInHand(dragged.name.clone())),
+            )
             .when(look.is_current, |row| {
                 row.child(
                     div()
@@ -539,6 +717,8 @@ impl MainWindow {
             .aria_label("Chapters")
             .track_focus(&self.side.chapters)
             .on_key_down(cx.listener(Self::press_in_chapters))
+            .on_drag_move(cx.listener(|main, event, _, cx| main.drag_chapter(event, cx)))
+            .on_drop(cx.listener(|main, dragged, _, cx| main.drop_chapter(dragged, cx)))
             .relative()
             .flex_1()
             .min_h_0()
@@ -547,6 +727,7 @@ impl MainWindow {
                     .track_scroll(&self.side.chapters_scroll)
                     .size_full(),
             )
+            .children(self.drop_line(cx))
             .vertical_scrollbar(&self.side.chapters_scroll)
             .into_any_element()
     }

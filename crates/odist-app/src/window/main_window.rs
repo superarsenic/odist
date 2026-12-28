@@ -1131,6 +1131,7 @@ impl MainWindow {
             WindowCommand::SwitchQuiet => self.switch_quiet(window, cx),
             WindowCommand::Splits(command) => self.run_split(command, window, cx),
             WindowCommand::MoveSection(side) => self.move_section(side, window, cx),
+            WindowCommand::MoveChapter(place) => self.step_chapter(place, window, cx),
             WindowCommand::StepPanel(panel, step) => self.step_panel(panel, step, window, cx),
             WindowCommand::ResetPanelWidths => {
                 self.reset_panels(&SIDE_PANELS, window, cx);
@@ -1317,6 +1318,7 @@ impl MainWindow {
                     .any(|panel| kept.has_own_panel_width(panel))
             }),
             (WindowCommand::MoveSection(side), _) => self.can_move_section(side, cx),
+            (WindowCommand::MoveChapter(place), _) => self.can_step_chapter(place, cx),
             (WindowCommand::Splits(command), _) => {
                 !self.is_start_shown(cx) && project.can_run_split(command)
             }
