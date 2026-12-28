@@ -334,6 +334,13 @@ impl Host for TestHost {
 
     fn run_command(&mut self, id: &str) -> bool {
         self.commands.push(id.to_owned());
+        let look = match id {
+            "editor.format.bold" => odist_core::Look::BOLD,
+            "editor.format.italic" => odist_core::Look::ITALIC,
+            _ => return id != "missing.command",
+        };
+        let formatting = edit::toggle_look(self.document(), self.selection, look);
+        self.commit(formatting);
         id != "missing.command"
     }
 

@@ -1,4 +1,4 @@
-use crate::command::{Operator, REGISTER_PREFIX};
+use crate::command::{Operator, REGISTER_PREFIX, SURROUND, parse_normal};
 use crate::mode::Mode;
 use crate::windows::{WINDOW_KEYS, WINDOW_PREFIX};
 use odist_commands::Hint;
@@ -176,6 +176,38 @@ const AFTER_G_CASE: Section = Section(
     ],
 );
 
+const SIGNS: &[Section] = &[
+    Section(
+        "Brackets",
+        &[
+            (")", "( )"),
+            ("(", "( ) with spaces"),
+            ("]", "[ ]"),
+            ("}", "{ }"),
+            (">", "< >"),
+        ],
+    ),
+    Section(
+        "Quotes",
+        &[
+            ("\"", "straight double quotes"),
+            ("'", "straight single quotes"),
+            ("q", "double quotes “ ”"),
+            ("Q", "single quotes ‘ ’"),
+            ("`", "backticks"),
+        ],
+    ),
+    Section(
+        "Format",
+        &[
+            ("*", "bold"),
+            ("/", "italic"),
+            ("_", "underline"),
+            ("~", "strikethrough"),
+        ],
+    ),
+];
+
 const NEXT_PLACES: &[Section] = &[Section(
     "Go to",
     &[
@@ -240,11 +272,36 @@ pub fn hints_after(pending: &[char], mode: Mode, uses_display_lines: bool) -> Ve
         [REGISTER_PREFIX, _, ..] => drop(keys.drain(..2)),
         _ => {}
     }
+    match keys.as_slice() {
+        ['S'] if is_visual => return listed(SIGNS, ""),
+        ['d' | 'c', SURROUND] | ['c', SURROUND, _] if !is_visual => return listed(SIGNS, ""),
+        ['y', SURROUND, rest @ ..] if !is_visual => {
+            let extent = [&['y'], rest].concat();
+            if parse_normal(&extent).is_ok() {
+                return listed(SIGNS, "");
+            }
+            if rest.is_empty() {
+                return after_operator(&SURROUND.to_string());
+            }
+            return hints_after(&extent, mode, uses_display_lines);
+        }
+        _ => {}
+    }
     if let (false, Some(operator)) = (is_visual, only_operator(&keys)) {
-        return grouped(
-            listed(AFTER_OPERATOR, &operator.key().to_string()),
-            |hint| hint.section == "Objects",
-        );
+        let mut hints = after_operator(&operator.key().to_string());
+        if matches!(
+            operator,
+            Operator::Delete | Operator::Change | Operator::Yank
+        ) {
+            hints.push(Hint {
+                keys: SURROUND.to_string(),
+                label: surrounding_label(operator).to_owned(),
+                section: "Surround",
+                group: true,
+                ..Hint::default()
+            });
+        }
+        return hints;
     }
     let Some(last) = keys.last() else {
         return Vec::new();
@@ -270,6 +327,20 @@ pub fn hints_after(pending: &[char], mode: Mode, uses_display_lines: bool) -> Ve
         'r' => listed(REPLACEMENT, ""),
         key if takes_character(*key) => listed(CHARACTER, ""),
         _ => Vec::new(),
+    }
+}
+
+fn after_operator(repeated_key: &str) -> Vec<Hint> {
+    grouped(listed(AFTER_OPERATOR, repeated_key), |hint| {
+        hint.section == "Objects"
+    })
+}
+
+fn surrounding_label(operator: Operator) -> &'static str {
+    match operator {
+        Operator::Delete => "remove brackets, quotes, bold",
+        Operator::Change => "change brackets, quotes, bold",
+        _ => "add brackets, quotes, bold",
     }
 }
 

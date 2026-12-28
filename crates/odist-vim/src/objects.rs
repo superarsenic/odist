@@ -246,6 +246,31 @@ fn sentences(text: &[char], offset: usize, around: bool, steps: usize) -> Option
     })
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Enclosed {
+    pub open: usize,
+    pub close: usize,
+}
+
+pub fn enclosing_pair(text: &[char], offset: usize, sign: char, steps: usize) -> Option<Enclosed> {
+    let inside = |pair| bracketed(text, offset, false, pair, steps);
+    let span = match sign {
+        'q' => inside(DOUBLE_QUOTES),
+        'Q' => inside(SINGLE_QUOTES),
+        _ => match bracket_pair(sign) {
+            Some(pair) => inside(pair),
+            None if sign.is_ascii_punctuation() => quoted(text, offset, false, sign)
+                .filter(|span| span.start <= offset + 1 && offset <= span.end)
+                .or_else(|| inside(typographic_pair(sign)?)),
+            None => None,
+        },
+    }?;
+    Some(Enclosed {
+        open: span.start.checked_sub(1)?,
+        close: span.end,
+    })
+}
+
 fn quoted(text: &[char], offset: usize, around: bool, quote: char) -> Option<Range<usize>> {
     let quotes: Vec<usize> = (0..text.len())
         .filter(|at| text[*at] == quote && (*at == 0 || text[at - 1] != '\\'))

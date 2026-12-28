@@ -937,3 +937,36 @@ fn the_file_of_mappings_is_made_from_the_menu_command(cx: &mut TestAppContext) {
     );
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn a_style_becomes_an_operator_that_waits_for_its_text(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    write_mappings(&folder, &mut shelf, "noremap gb <Op>editor.format.bold<CR>");
+    shelf.insert("one two ");
+    shelf.strike(SWITCH);
+    shelf.feed("0gb");
+    assert!(shelf.has("Bold"));
+    shelf.feed("iww.");
+    let look = |shelf: &mut Shelf, at: u32| {
+        shelf.view(|view, _, _| {
+            let text = view
+                .page()
+                .document()
+                .first_block()
+                .unwrap()
+                .text()
+                .unwrap()
+                .clone();
+            text.marks_at(odist_core::CharOffset(at))
+                .unwrap()
+                .look
+                .contains(Look::BOLD)
+        })
+    };
+    assert!(look(&mut shelf, 0) && look(&mut shelf, 5));
+    assert!(!look(&mut shelf, 3) && !look(&mut shelf, 8));
+    shelf.feed("u");
+    assert!(look(&mut shelf, 0) && !look(&mut shelf, 5));
+    finish(&mut shelf);
+}

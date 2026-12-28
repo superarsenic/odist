@@ -4,12 +4,14 @@ pub const ESCAPE: char = '\u{1B}';
 pub const ENTER: char = '\r';
 pub const BACKSPACE: char = '\u{8}';
 pub const COMMAND: char = '\u{1C}';
+pub const OPERATOR: char = '\u{1D}';
 
-const NAMED_KEYS: [(&str, char); 6] = [
+const NAMED_KEYS: [(&str, char); 7] = [
     ("<Esc>", ESCAPE),
     ("<CR>", ENTER),
     ("<BS>", BACKSPACE),
     ("<Cmd>", COMMAND),
+    ("<Op>", OPERATOR),
     ("<lt>", '<'),
     ("<Space>", ' '),
 ];

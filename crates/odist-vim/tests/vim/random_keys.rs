@@ -7,7 +7,7 @@ use odist_vim::{BACKSPACE, ENTER, ESCAPE, Engine, Host, Mode, control};
 use proptest::prelude::*;
 
 const KEYS: &str =
-    "hjklwbeWBE0^${}G;,%nN*#HML()gftFTq@[]'`mdcyiaAIoOvV:/?u~r.x\"123rphsCtB<>$'<,|!+_-";
+    "hjklwbeWBE0^${}G;,%nN*#HML()gftFTqq@[]'`mdcyiaAIoOvV:/?u~r.x\"123rphsCtB<>$'<,|!+_-SQ";
 
 fn keys() -> impl Strategy<Value = Vec<char>> {
     let controls = [ESCAPE, ENTER, BACKSPACE]

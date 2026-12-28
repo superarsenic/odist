@@ -10,10 +10,12 @@ use odist_core::edit;
 use odist_core::{
     LINE_BREAK, OBJECT_CHARACTER, Operation, Position, Selection, Transaction, UndoGrouping,
 };
+use std::sync::Arc;
 
 #[derive(Clone, Debug)]
 pub struct Change {
     command: Command,
+    runs: Option<Arc<str>>,
     typed: Vec<char>,
 }
 
@@ -28,6 +30,7 @@ impl Change {
     fn by(command: Command) -> Self {
         Self {
             command,
+            runs: None,
             typed: Vec::new(),
         }
     }
@@ -59,7 +62,10 @@ pub fn changes_the_text(verb: Verb) -> bool {
         Verb::Operate(Operator::Yank, Extent::Lines | Extent::Motion(_) | Extent::Object(_)) => {
             false
         }
-        Verb::Operate(..) | Verb::OperateOnSelection(_) => true,
+        Verb::Operate(..)
+        | Verb::OperateOnSelection(_)
+        | Verb::RemoveSurrounding(_)
+        | Verb::ChangeSurrounding(..) => true,
         Verb::Move(_) | Verb::Select(_) => false,
         Verb::Act(action) => !matches!(
             action,
@@ -123,7 +129,10 @@ impl Engine {
         if self.is_repeating || !changes_the_text(command.verb) {
             return;
         }
-        let change = Change::by(command);
+        let change = Change {
+            runs: self.operator_command.clone(),
+            ..Change::by(command)
+        };
         if self.mode.is_typing() {
             self.recording = Some(change);
         } else {
@@ -132,9 +141,15 @@ impl Engine {
     }
 
     pub(super) fn repeat_last_change(&mut self, view: &mut View<'_>, count: Option<u32>) {
-        let Some(Change { mut command, typed }) = self.last_change.clone() else {
+        let Some(change) = self.last_change.clone() else {
             return;
         };
+        let Change {
+            mut command,
+            runs,
+            typed,
+        } = change;
+        self.operator_command = runs;
         command.count = count.or(command.count);
         self.is_repeating = true;
         self.register = command.register;

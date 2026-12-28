@@ -40,6 +40,9 @@ impl Engine {
     }
 
     pub(super) fn land(&self, view: &mut View<'_>, position: Position) {
+        if self.keeps_selection {
+            return;
+        }
         if view.page.holds(position.node) {
             view.place_cursor(position);
         }

@@ -1,6 +1,7 @@
 use crate::host::ScreenPlace;
-use crate::keys::{BACKSPACE, ENTER, control};
+use crate::keys::{BACKSPACE, ENTER, OPERATOR, control};
 use crate::registers::is_macro_name;
+use crate::surroundings::surrounding_of;
 use crate::words::WordKind;
 use std::iter::Peekable;
 use std::slice::Iter;
@@ -14,6 +15,8 @@ pub const NEWER_JUMP: char = control('i');
 pub const REDO: char = control('r');
 pub const SELECT_CELLS: char = control('v');
 
+pub const SURROUND: char = 's';
+pub const WHOLE_LINES: char = '_';
 const OBJECTS: &str = "wWspchrCt\"'`()b[]{}B<>";
 const PLAYED_SIGNS: &str = "@\"+*";
 const REGISTER_SIGNS: &str = "\"-_+*";
@@ -48,6 +51,8 @@ pub enum Operator {
     LowerCase,
     UpperCase,
     SwitchCase,
+    Surround(char),
+    Run,
 }
 
 impl Operator {
@@ -59,6 +64,7 @@ impl Operator {
             '>' => Self::Indent,
             '<' => Self::Outdent,
             '=' => Self::ClearFormatting,
+            OPERATOR => Self::Run,
             _ => return None,
         })
     }
@@ -83,6 +89,8 @@ impl Operator {
             Self::LowerCase => 'u',
             Self::UpperCase => 'U',
             Self::SwitchCase => '~',
+            Self::Surround(_) => SURROUND,
+            Self::Run => WHOLE_LINES,
         }
     }
 }
@@ -207,6 +215,8 @@ pub enum Verb {
     Operate(Operator, Extent),
     Select(Object),
     OperateOnSelection(Operator),
+    RemoveSurrounding(char),
+    ChangeSurrounding(char, char),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -283,6 +293,22 @@ impl<'k> Parser<'k> {
             count = multiplied(count, self.count());
             key = self.key()?;
         }
+        if self.surrounds(key) {
+            let verb = match key {
+                'd' => Verb::RemoveSurrounding(self.sign()?),
+                'c' => Verb::ChangeSurrounding(self.sign()?, self.sign()?),
+                _ => {
+                    count = multiplied(count, self.count());
+                    let extent = self.extent(Operator::Surround(SURROUND))?;
+                    Verb::Operate(Operator::Surround(self.sign()?), extent)
+                }
+            };
+            return Ok(Command {
+                register,
+                count,
+                verb,
+            });
+        }
         let verb = match self.operator(key) {
             Some(operator) => {
                 count = multiplied(count, self.count());
@@ -311,7 +337,11 @@ impl<'k> Parser<'k> {
         let Some(key) = self.keys.next() else {
             return Awaited::Command;
         };
-        if self.operator(*key).is_none() {
+        if self.surrounds(*key) {
+            if *key != 'y' {
+                return Awaited::Other;
+            }
+        } else if self.operator(*key).is_none() {
             return Awaited::Other;
         }
         self.count();
@@ -330,6 +360,7 @@ impl<'k> Parser<'k> {
             None => match key {
                 'i' | 'a' => Verb::Select(self.object(key)?),
                 'm' => Verb::Act(Action::SetMark(self.key()?)),
+                'S' => Verb::OperateOnSelection(Operator::Surround(self.sign()?)),
                 'q' => Verb::Act(Action::RecordMacro(self.macro_name(false)?)),
                 '@' => Verb::Act(Action::PlayMacro(self.macro_name(true)?)),
                 _ => Verb::Move(self.motion(key)?),
@@ -340,6 +371,19 @@ impl<'k> Parser<'k> {
             count,
             verb,
         })
+    }
+
+    fn surrounds(&mut self, key: char) -> bool {
+        matches!(key, 'd' | 'c' | 'y') && self.keys.next_if_eq(&&SURROUND).is_some()
+    }
+
+    fn sign(&mut self) -> Parsed<char> {
+        let sign = self.key()?;
+        if surrounding_of(sign).is_some() {
+            Ok(sign)
+        } else {
+            Err(Unfinished::Unknown)
+        }
     }
 
     fn operator(&mut self, key: char) -> Option<Operator> {
@@ -357,7 +401,7 @@ impl<'k> Parser<'k> {
 
     fn extent(&mut self, operator: Operator) -> Parsed<Extent> {
         let key = self.key()?;
-        if key == operator.key() {
+        if key == operator.key() || key == WHOLE_LINES {
             return Ok(Extent::Lines);
         }
         if key == 'g' && self.keys.next_if(|key| **key == operator.key()).is_some() {

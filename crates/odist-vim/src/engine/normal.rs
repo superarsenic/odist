@@ -4,7 +4,7 @@ use crate::command::{
     Action, Command, Extent, Motion, Operator, Unfinished, Verb, is_control_action,
     is_control_motion, parse_normal,
 };
-use crate::keys::ESCAPE;
+use crate::keys::{ESCAPE, OPERATOR};
 use crate::mode::Mode;
 use crate::motions::{Reach, Target};
 use crate::view::View;
@@ -19,7 +19,8 @@ impl Engine {
             if key == ESCAPE {
                 return true;
             }
-            if key < ' ' && !is_control_action(key) && !is_control_motion(key) {
+            let is_command = key == OPERATOR || is_control_action(key) || is_control_motion(key);
+            if key < ' ' && !is_command {
                 return false;
             }
         }
@@ -56,6 +57,12 @@ impl Engine {
             Verb::Act(action) => self.act(view, action, command.count.unwrap_or(1)),
             Verb::Operate(operator, extent) => {
                 self.operate(view, operator, extent, command.count);
+            }
+            Verb::RemoveSurrounding(sign) => {
+                self.remove_surrounding(view, sign, command.count.unwrap_or(1));
+            }
+            Verb::ChangeSurrounding(old, new) => {
+                self.change_surrounding(view, old, new, command.count.unwrap_or(1));
             }
             Verb::OperateOnSelection(_) | Verb::Select(_) => {}
         }

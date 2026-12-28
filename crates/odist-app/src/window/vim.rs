@@ -9,7 +9,7 @@ use odist_commands::{Command, KeyPress, LocalCommand};
 use odist_core::{Document, Position, Selection, StyleRef, Transaction};
 use odist_interchange::{Cancel, read_fragment};
 use odist_search::{CharRange, Options};
-use odist_vim::{Direction, Engine, Host, Mode, ScreenPlace, SearchQuery};
+use odist_vim::{Direction, Engine, Host, Mode, OPERATOR, ScreenPlace, SearchQuery};
 use odist_workspace::Switch;
 use std::sync::Arc;
 
@@ -83,7 +83,20 @@ impl Vim {
                 };
                 format!("{name} {}", written(rest)).trim_end().to_owned()
             }
-            _ => written(keys),
+            _ => match self.engine.operator_command() {
+                Some(id) if keys.contains(&OPERATOR) => {
+                    let title = Command::find(id).map_or(id, |command| command.title);
+                    let others: Vec<char> = keys
+                        .iter()
+                        .copied()
+                        .filter(|key| *key != OPERATOR)
+                        .collect();
+                    format!("{title} {}", written(&others))
+                        .trim_end()
+                        .to_owned()
+                }
+                _ => written(keys),
+            },
         }
     }
 }

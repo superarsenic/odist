@@ -88,6 +88,7 @@ impl Engine {
 
     pub(super) fn feed_unmapped(&mut self, view: &mut View<'_>, key: char) -> bool {
         self.mapped_in_a_row = 0;
+        self.keeps_selection = false;
         self.feed_step(view, key)
     }
 

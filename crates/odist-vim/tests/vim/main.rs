@@ -14,5 +14,6 @@ mod objects;
 mod places;
 mod random_keys;
 mod registers;
+mod surrounding;
 mod tables;
 mod visual;

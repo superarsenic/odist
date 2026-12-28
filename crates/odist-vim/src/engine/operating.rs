@@ -177,6 +177,8 @@ impl Engine {
                 self.change_case(view, operator, start, end);
                 self.land(view, start);
             }
+            Operator::Surround(sign) => self.surround(view, start, end, sign),
+            Operator::Run => self.run_on(view, start, end),
             Operator::Delete | Operator::Change => {
                 self.delete(view, start, end);
                 let start = if view.page.document().holds_position(start) {
@@ -224,6 +226,7 @@ impl Engine {
                 self.edit_range(view, operator, start, end);
             }
             Operator::Delete => self.delete_lines(view, first, last),
+            Operator::Surround(sign) => self.surround(view, start, end, sign),
             Operator::Indent | Operator::Outdent => {
                 self.change_indent(view, operator, start, end);
             }
@@ -294,7 +297,9 @@ impl Engine {
                 self.clear_formatting(view, start, end, true);
                 self.land(view, landing);
             }
-            Operator::Change => self.edit_range(view, operator, start, end),
+            Operator::Change | Operator::Surround(_) => {
+                self.edit_range(view, operator, start, end);
+            }
             _ => {
                 self.edit_range(view, operator, start, end);
                 self.land(view, landing);

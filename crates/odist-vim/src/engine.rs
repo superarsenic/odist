@@ -9,6 +9,7 @@ mod operating;
 mod putting;
 mod replaying;
 mod substituting;
+mod surrounding;
 mod typing;
 mod visual;
 
@@ -56,7 +57,9 @@ pub struct Engine {
     recording_macro: Option<Recording>,
     replay: Replay,
     typed_search: Option<TypedSearch>,
-    named_command: Option<String>,
+    named_command: Option<(char, String)>,
+    operator_command: Option<Arc<str>>,
+    keeps_selection: bool,
     mappings: Arc<Mappings>,
     typed_ahead: Vec<char>,
     mapped_in_a_row: usize,

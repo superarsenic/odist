@@ -3,7 +3,7 @@ use crate::command::{
     Action, Motion, Object, Operator, REGISTER_PREFIX, SELECT_CELLS, Unfinished, Verb,
     is_control_motion, is_register_name, parse_visual,
 };
-use crate::keys::ESCAPE;
+use crate::keys::{ESCAPE, OPERATOR};
 use crate::mode::Mode;
 use crate::objects::object_range;
 use crate::tables::extent_of_object;
@@ -95,7 +95,7 @@ impl Engine {
                     },
                 ),
                 'p' | 'P' => self.put_over_selection(view),
-                _ if key < ' ' && !is_control_motion(key) => return false,
+                _ if key < ' ' && key != OPERATOR && !is_control_motion(key) => return false,
                 _ => match operator_on_selection(key) {
                     Some(operator) => self.operate_on_selection(view, operator, visual),
                     None => self.continue_visual_command(view, key, visual),
@@ -131,7 +131,10 @@ impl Engine {
             Verb::OperateOnSelection(operator) => {
                 self.operate_on_selection(view, operator, visual);
             }
-            Verb::Act(_) | Verb::Operate(..) => {}
+            Verb::Act(_)
+            | Verb::Operate(..)
+            | Verb::RemoveSurrounding(_)
+            | Verb::ChangeSurrounding(..) => {}
         }
     }
 

@@ -1,6 +1,6 @@
 use super::{Engine, run_named};
 use crate::host::SearchQuery;
-use crate::keys::{BACKSPACE, COMMAND, ENTER, ESCAPE, parse_keys, written_keys};
+use crate::keys::{BACKSPACE, COMMAND, ENTER, ESCAPE, OPERATOR, parse_keys, written_keys};
 use crate::mode::Mode;
 use crate::view::View;
 use crate::{Direction, registers::is_macro_name};
@@ -341,14 +341,15 @@ impl Engine {
     }
 
     pub(super) fn feed_named_command(&mut self, view: &mut View<'_>, key: char) -> bool {
-        if key == COMMAND && self.named_command.is_none() {
-            self.named_command = Some(String::new());
+        if matches!(key, COMMAND | OPERATOR) && self.named_command.is_none() {
+            self.named_command = Some((key, String::new()));
             return true;
         }
-        let Some(mut name) = self.named_command.take() else {
+        let Some((kind, mut name)) = self.named_command.take() else {
             return false;
         };
         match key {
+            ENTER if kind == OPERATOR => self.wait_for_operator(view, &name),
             ENTER => {
                 self.run_line(view, &name);
                 if self.mode == Mode::Normal || self.mode.is_visual() {
@@ -358,7 +359,7 @@ impl Engine {
             ESCAPE => {}
             _ => {
                 name.push(key);
-                self.named_command = Some(name);
+                self.named_command = Some((kind, name));
             }
         }
         true

@@ -1,4 +1,4 @@
-use crate::keys::{BACKSPACE, COMMAND, ENTER, ESCAPE, control, written_keys};
+use crate::keys::{BACKSPACE, COMMAND, ENTER, ESCAPE, OPERATOR, control, written_keys};
 use odist_commands::Hint;
 use std::collections::BTreeMap;
 use std::ops::Bound;
@@ -13,13 +13,14 @@ const REFUSED_ARGUMENTS: [&str; 2] = ["<expr>", "<script>"];
 const LEADER: &str = "leader";
 const LONGEST_FILE: usize = 1 << 20;
 
-const NAMED: [(&str, char); 10] = [
+const NAMED: [(&str, char); 11] = [
     ("esc", ESCAPE),
     ("cr", ENTER),
     ("enter", ENTER),
     ("return", ENTER),
     ("bs", BACKSPACE),
     ("cmd", COMMAND),
+    ("op", OPERATOR),
     ("space", ' '),
     ("lt", '<'),
     ("bar", '|'),
@@ -221,7 +222,7 @@ impl Mappings {
 }
 
 fn hint_of(keys: String, mapping: &Mapping) -> Hint {
-    if let [COMMAND, id @ .., ENTER] = &*mapping.plays
+    if let [COMMAND | OPERATOR, id @ .., ENTER] = &*mapping.plays
         && !id.contains(&ENTER)
         && id.contains(&'.')
     {
