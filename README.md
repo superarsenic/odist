@@ -1,4 +1,9 @@
-# Odist
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/logo-white.svg">
+    <img src=".github/logo-black.svg" alt="Odist" width="280">
+  </picture>
+</h1>
 
 A fast, keyboard-driven structured document editor built for writers, students, ttrpg designers and keyboard-centric power users.
 
