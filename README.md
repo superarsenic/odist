@@ -7,8 +7,24 @@
 
 A fast, keyboard-driven structured document editor built for writers, students, ttrpg designers and keyboard-centric power users.
 
-<img width="2559" height="1396" alt="image" src="https://github.com/user-attachments/assets/9799bef9-283b-4fc3-8340-b0abf704eee4" />
-<img width="2559" height="1392" alt="image" src="https://github.com/user-attachments/assets/9e774def-8d11-44cd-bd9e-d5069a36272f" />
+![A chapter with a table and the list of chapters, in light colours](.github/screenshot-light.png)
+
+![Two facing pages in the colour scheme Sapphire, in dark colours](.github/screenshot-dark.png)
+
+## Contents
+
+- [Key Features](#key-features)
+- [Download](#download)
+- [First steps](#first-steps)
+- [Your files](#your-files)
+- [Build Odist](#build-odist)
+  - [Windows](#windows)
+  - [Linux](#linux)
+  - [macOS](#macos)
+- [Make a release program](#make-a-release-program)
+- [Do the tests](#do-the-tests)
+- [Problems and ideas](#problems-and-ideas)
+- [Licence](#licence)
 
 ## Key Features
 
