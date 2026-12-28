@@ -1,0 +1,70 @@
+name: Windows on ARM
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [windows-arm]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-arm-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: Windows 11, ARM
+    runs-on: windows-11-arm
+    timeout-minutes: 120
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_BUILD_JOBS: 2
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore built dependencies
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: windows-arm-${{ github.run_id }}
+          restore-keys: windows-arm-
+      - name: Package
+        run: cargo xtask package
+      - name: Start the program
+        run: |
+          $odist = Start-Process dist/windows/odist.exe -PassThru
+          Start-Sleep 15
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
+          $drawing = [System.Drawing.Graphics]::FromImage($picture)
+          $drawing.CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$PWD/started.png")
+          if ($odist.HasExited) { throw "Odist ended with $($odist.ExitCode)" }
+          Stop-Process $odist
+      - name: Pack
+        run: Copy-Item dist/windows/odist.exe odist-windows-arm64.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: odist-windows-arm64
+          path: |
+            odist-windows-arm64.exe
+            started.png
+      - name: Keep built dependencies
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: windows-arm-${{ github.run_id }}
+      - name: Test what draws no windows
+        run: >
+          cargo test --locked --no-fail-fast --workspace
+          --exclude odist-app --exclude odist-render

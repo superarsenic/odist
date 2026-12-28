@@ -5,6 +5,7 @@ What is new for people who use Odist, newest version first.
 ## 0.7.0
 
 **New**
+- Odist also runs on Macs with an Intel processor and on Windows computers with an ARM processor, each with a file of its own.
 - Writing goals. A chapter and the whole project can each have a goal in words. The new Goals tab of the settings panel shows the words written, the goal and a bar for both, and the status bar shows "1,200 of 2,000 words" for the chapter. Open it with "Writing goals" or "Goal of the project…" under Tools. An empty field means no goal.
 - The sample project has a chapter with a table of contents of the whole project.
 

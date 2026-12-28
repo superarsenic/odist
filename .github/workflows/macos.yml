@@ -14,9 +14,19 @@ concurrency:
 
 jobs:
   package:
-    name: Apple silicon
-    runs-on: macos-15
-    timeout-minutes: 60
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple silicon
+            machine: macos-15
+            processor: arm64
+          - name: Intel
+            machine: macos-15-intel
+            processor: x86_64
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 90
     env:
       CARGO_TERM_COLOR: never
     steps:
@@ -29,8 +39,8 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: macos-${{ github.run_id }}
-          restore-keys: macos-
+          key: macos-${{ matrix.processor }}-${{ github.run_id }}
+          restore-keys: macos-${{ matrix.processor }}-
       - name: Package
         run: cargo xtask package
       - name: Start the program
@@ -43,12 +53,12 @@ jobs:
           screencapture -x started.png || true
           kill "$odist"
       - name: Pack
-        run: ditto -c -k --keepParent dist/macos/Odist.app Odist-macos-arm64.zip
+        run: ditto -c -k --keepParent dist/macos/Odist.app "Odist-macos-${{ matrix.processor }}.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: Odist-macos-arm64
+          name: Odist-macos-${{ matrix.processor }}
           path: |
-            Odist-macos-arm64.zip
+            Odist-macos-${{ matrix.processor }}.zip
             started.png
       - name: Keep built dependencies
         uses: actions/cache/save@v4
@@ -56,7 +66,7 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: macos-${{ github.run_id }}
+          key: macos-${{ matrix.processor }}-${{ github.run_id }}
       - name: Test what draws no windows
         run: >
           cargo test --locked --no-fail-fast --workspace

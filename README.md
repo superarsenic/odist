@@ -16,8 +16,10 @@ Test versions are on the [releases page](https://github.com/superarsenic/odist-r
 | System | File |
 |---|---|
 | Windows 11, x86-64 | `odist-windows-x86_64.exe` |
+| Windows 11, ARM | `odist-windows-arm64.exe` |
 | Linux, x86-64, with glibc 2.36 or newer | `odist-linux-x86_64` |
 | macOS, Apple silicon | `Odist-macos-arm64.zip` |
+| macOS, Intel | `Odist-macos-x86_64.zip` |
 
 Odist is one file. You do not install it. On Linux, make the file executable before you start it: `chmod +x odist-linux-x86_64`.
 

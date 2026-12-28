@@ -9,10 +9,12 @@ use std::path::Path;
 
 const CHANGELOG: &str = include_str!("../../CHANGELOG.md");
 const NOTES_NAME: &str = "notes.md";
-const FILES: [(&str, &str); 3] = [
+const FILES: [(&str, &str); 5] = [
     ("windows-x86_64", "odist-windows-x86_64.exe"),
     ("linux-x86_64", "odist-linux-x86_64"),
     ("macos-aarch64", "Odist-macos-arm64.zip"),
+    ("macos-x86_64", "Odist-macos-x86_64.zip"),
+    ("windows-aarch64", "odist-windows-arm64.exe"),
 ];
 
 pub fn describe_release(key: &Path, folder: &Path) -> Result<(), Problem> {
@@ -81,6 +83,7 @@ fn read_key(path: &Path) -> Result<SigningKey, Problem> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     #[test]
     fn the_changelog_describes_the_version_of_today() {
@@ -95,6 +98,14 @@ mod tests {
         assert_eq!(notes("0.1.0").unwrap(), "Old\n");
         assert_eq!(notes("0.1.1"), None);
         assert_eq!(notes("0.2"), None);
+    }
+
+    #[test]
+    fn every_system_has_a_file_of_its_own_and_this_one_is_among_them() {
+        let own = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
+        assert!(FILES.iter().any(|(system, _)| *system == own));
+        let names: BTreeSet<_> = FILES.iter().map(|(_, name)| name).collect();
+        assert_eq!(names.len(), FILES.len());
     }
 
     #[test]
