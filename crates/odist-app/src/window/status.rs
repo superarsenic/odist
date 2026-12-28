@@ -2,7 +2,7 @@ use super::commands::WindowCommand;
 use super::main_window::MainWindow;
 use super::vim::VimStatus;
 use super::word_count::CountText;
-use crate::editor::{CaretPage, Zoom};
+use crate::editor::{Aids, CaretPage, Zoom};
 use crate::files::{Chapter, SaveState};
 use crate::keys::Keys;
 use crate::theme::{SAVED, Theme, small_font_size};
@@ -10,16 +10,17 @@ use crate::theme::{px, row_height, space};
 use gpui::{
     AnyElement, App, ClickEvent, Context, Div, Entity, FontWeight, InteractiveElement, IntoElement,
     MouseButton, ParentElement, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
-    div, rgb, svg,
+    Toggled, div, prelude::FluentBuilder, rgb, svg,
 };
 use gpui_component::tooltip::Tooltip;
 use odist_commands::Command;
-use odist_workspace::{LARGEST_ZOOM, SMALLEST_ZOOM, language_name};
+use odist_workspace::{LARGEST_ZOOM, SMALLEST_ZOOM, Switch, language_name};
 
 const HEIGHT: f32 = 28.0;
 const CONTROL_SIZE: f32 = 22.0;
 const PERCENTAGE_WIDTH: f32 = 38.0;
 const ICON_SIZE: f32 = 14.0;
+const SPACE_BESIDE_ZOOM: f32 = 24.0;
 const DISABLED_OPACITY: f32 = 0.4;
 const DOT_SIZE: f32 = 6.0;
 const CHECKPOINT: &str = "Checkpoint saved";
@@ -77,7 +78,15 @@ pub fn status_bar(
                         .truncate()
                 })),
         )
-        .child(zoom_controls(has_pages, cx))
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(SPACE_BESIDE_ZOOM))
+                .children(has_pages.then(|| facing_pages_button(cx)))
+                .child(zoom_controls(has_pages, cx)),
+        )
         .child(
             side()
                 .flex()
@@ -220,6 +229,26 @@ fn zoom_controls(has_pages: bool, cx: &mut Context<MainWindow>) -> impl IntoElem
         .children(fit)
 }
 
+fn facing_pages_button(cx: &mut Context<MainWindow>) -> AnyElement {
+    let is_on = Aids::of(cx).shows_facing_pages;
+    let theme = Theme::of(cx);
+    let color = if is_on { theme.accent } else { theme.muted };
+    let icon = svg()
+        .path("icons/facing-pages.svg")
+        .size(px(ICON_SIZE))
+        .text_color(color);
+    let button = named_control("view.facingPages.toggle", cx)
+        .aria_toggled(Toggled::from(is_on))
+        .when(is_on, |button| button.bg(theme.accent_soft))
+        .child(icon);
+    working(
+        button,
+        "view.facingPages.toggle",
+        WindowCommand::Turn(Switch::FacingPages),
+        cx,
+    )
+}
+
 fn language_button(tag: &str, cx: &mut Context<MainWindow>) -> AnyElement {
     let name = language_name(tag);
     let selector = format!("language-{name}");
@@ -252,11 +281,22 @@ fn control(
     content: AnyElement,
     cx: &mut Context<MainWindow>,
 ) -> AnyElement {
-    let theme = Theme::of(cx);
+    let button = named_control(id, cx).child(content);
+    if is_enabled {
+        working(button, id, command, cx)
+    } else {
+        button.opacity(DISABLED_OPACITY).into_any_element()
+    }
+}
+
+fn title_and_keys(id: &'static str, cx: &App) -> (&'static str, String) {
     let title = Command::find(id).map_or(id, |command| command.title);
-    let keys = cx.global::<Keys>().shown_for(id);
-    let described = format!("{title}  {keys}").trim_end().to_owned();
-    let button = div()
+    (title, cx.global::<Keys>().shown_for(id))
+}
+
+fn named_control(id: &'static str, cx: &App) -> Stateful<Div> {
+    let (title, keys) = title_and_keys(id, cx);
+    div()
         .id(id)
         .debug_selector(move || id.into())
         .role(Role::Button)
@@ -267,12 +307,19 @@ fn control(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(theme.radius)
-        .child(content)
-        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default());
-    if !is_enabled {
-        return button.opacity(DISABLED_OPACITY).into_any_element();
-    }
+        .rounded(Theme::of(cx).radius)
+        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+}
+
+fn working(
+    button: Stateful<Div>,
+    id: &'static str,
+    command: WindowCommand,
+    cx: &mut Context<MainWindow>,
+) -> AnyElement {
+    let theme = Theme::of(cx);
+    let (title, keys) = title_and_keys(id, cx);
+    let described = format!("{title}  {keys}").trim_end().to_owned();
     button
         .hover(|style| style.bg(theme.hover))
         .active(|style| style.bg(theme.pressed))

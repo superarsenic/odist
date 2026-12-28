@@ -1,6 +1,6 @@
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, point, px};
-use odist_app::editor::Zoom;
+use odist_app::editor::{Aids, Zoom};
 use odist_app::files::Project;
 
 impl Shelf {
@@ -90,6 +90,19 @@ fn the_wheel_with_ctrl_zooms_one_step_for_each_notch(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn facing_pages_are_turned_on_and_off_in_the_bottom_bar(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("One", "text");
+    let mut shelf = in_a_chapter(&folder, cx);
+    for is_on in [true, false] {
+        shelf.press_button("view.facingPages.toggle");
+        let shown = shelf.cx.read(|cx| Aids::of(cx).shows_facing_pages);
+        assert_eq!(shown, is_on);
+    }
+    finish(&mut shelf);
+}
+
+#[gpui::test]
 fn zooming_to_the_page_width_is_offered_only_with_pages(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     folder.write("One", "text");
@@ -101,13 +114,14 @@ fn zooming_to_the_page_width_is_offered_only_with_pages(cx: &mut TestAppContext)
     assert_eq!(shelf.zoom(), 1.0);
     shelf.keys("ctrl-alt-l");
     assert!(!shelf.shows("view.zoomFitWidth"));
+    assert!(!shelf.shows("view.facingPages.toggle"));
     shelf.keys("ctrl-alt-0");
     assert_eq!(shelf.zoom(), 1.0);
     finish(&mut shelf);
 }
 
 #[gpui::test]
-fn the_zoom_controls_are_in_the_middle_and_cover_no_text(cx: &mut TestAppContext) {
+fn the_controls_of_pages_and_zoom_are_in_the_middle_and_cover_no_text(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     folder.write("One", "text");
     let mut shelf = in_a_chapter(&folder, cx);
@@ -120,7 +134,9 @@ fn the_zoom_controls_are_in_the_middle_and_cover_no_text(cx: &mut TestAppContext
     });
     let across = |shelf: &mut Shelf, name| shelf.cx.debug_bounds(name).unwrap();
     let width = shelf.cx.update(|window, _| window.viewport_size().width);
-    let first = across(&mut shelf, "view.zoomOut");
+    let first = across(&mut shelf, "view.facingPages.toggle");
+    let zoom_out = across(&mut shelf, "view.zoomOut");
+    assert!(zoom_out.left() - first.right() >= px(20.0));
     let last = across(&mut shelf, "view.zoomFitWidth");
     let middle = (first.left() + last.right()) / 2.0;
     assert!((middle - width / 2.0).abs() <= px(1.0));
