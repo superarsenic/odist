@@ -156,7 +156,7 @@ modes = "".join(f'<button type="button" id="mode-{k}" data-turn="{k}">{t}</butto
 GALLERY = [("columns", "Pages and columns", "Naysayer"), ("tables", "Table styles", "Odist"), ("pages", "Page settings", "Odist"), ("facing", "Facing pages", "Sapphire with metallic colours"), ("palette", "Command palette", "Rosé Pine"), ("search", "Search in all chapters", "Steel Blue"), ("changes", "Comments and tracked changes", "Everforest"), ("revisions", "Revisions", "Kanagawa"), ("split", "Two chapters side by side", "Nord"), ("hints", "Vim mode with key hints", "Gruvbox"), ("contents", "Table of contents of a project", "Solarized"), ("keys", "Key bindings", "Catppuccin"), ("export", "Export", "Odist"), ("preferences", "Preferences", "Oxocarbon"), ("free", "Distraction-free mode", "Vague")]
 gallery = "".join(f'<a href="img/gallery/{k}.webp"><img src="img/gallery/{k}-small.webp" width="800" height="500" loading="lazy" alt=""><b>{t}</b><span>{c}</span></a>' for k, t, c in GALLERY)
 page("index.html", "Odist", tagline, f'''<main class="front">
-<section class="top"><div><h1>Structured document editor</h1><p class="lead">{tagline}</p></div>
+<section class="top"><div><h1>A quiet document editor</h1><p class="lead">{tagline}</p></div>
 <div class="get"><a class="button" id="get" href="#download">Download</a><p id="version">Windows, macOS and Linux</p></div></section>
 <div class="looks"><div class="modes" role="group" aria-label="Light or dark">{modes}</div>
 <div class="schemes" role="group" aria-label="Colour scheme">{first}<details id="more"><summary>More themes</summary><div>{more}</div></details></div></div>
