@@ -11,6 +11,7 @@ use std::env::consts::EXE_SUFFIX;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+const BUNDLE_ICON: &str = "crates/odist-app/assets/brand/odist.icns";
 const LICENCE_DATA: &str = "licences.json";
 const LICENCE_TEXTS: &str = "licences.txt";
 const LICENCE_VARIABLE: &str = "ODIST_LICENCES";
@@ -54,7 +55,12 @@ pub fn package(out: Option<PathBuf>) -> Result<(), Problem> {
     let out = out.unwrap_or_else(|| workspace.root.join("dist").join(std::env::consts::OS));
     write(&out, &licences)?;
     let target = if cfg!(target_os = "macos") {
-        let bundle = bundle(&built, &out.join(LICENCE_TEXTS), &out)?;
+        let bundle = bundle(
+            &built,
+            &out.join(LICENCE_TEXTS),
+            &workspace.root.join(BUNDLE_ICON),
+            &out,
+        )?;
         sign(&bundle)?;
         bundle
     } else {

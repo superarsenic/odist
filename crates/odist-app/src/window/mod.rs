@@ -127,6 +127,11 @@ pub fn bind_keys(cx: &mut App) -> Result<()> {
     Ok(())
 }
 
+fn window_icon() -> Option<Arc<image::RgbaImage>> {
+    let icon = image::load_from_memory(include_bytes!("../../assets/brand/window.png")).ok()?;
+    Some(Arc::new(icon.into_rgba8()))
+}
+
 fn options(cx: &App) -> WindowOptions {
     let extent = size(px(WIDTH), px(HEIGHT));
     WindowOptions {
@@ -138,6 +143,7 @@ fn options(cx: &App) -> WindowOptions {
             appears_transparent: true,
             ..TitleBar::title_bar_options()
         }),
+        icon: window_icon(),
         ..TitleBar::window_options()
     }
 }

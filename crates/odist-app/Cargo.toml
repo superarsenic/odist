@@ -15,6 +15,7 @@ gpui.workspace = true
 gpui_platform.workspace = true
 gpui-base.workspace = true
 gpui-component.workspace = true
+image.workspace = true
 odist-commands.workspace = true
 odist-core.workspace = true
 odist-interchange.workspace = true
@@ -38,6 +39,9 @@ windows-registry.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 gpui_platform = { workspace = true, features = ["font-kit", "runtime_shaders"] }
+
+[build-dependencies]
+embed-resource.workspace = true
 
 [dev-dependencies]
 gpui = { workspace = true, features = ["test-support"] }

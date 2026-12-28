@@ -4703,11 +4703,13 @@ name = "odist-app"
 version = "0.6.0"
 dependencies = [
  "arboard",
+ "embed-resource",
  "etcetera",
  "gpui",
  "gpui-base",
  "gpui-component",
  "gpui_platform",
+ "image",
  "odist-commands",
  "odist-core",
  "odist-interchange",

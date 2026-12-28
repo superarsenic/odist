@@ -8,10 +8,16 @@ pub const OLDEST_MACOS: &str = "12.0";
 pub const DEPLOYMENT_VARIABLE: &str = "MACOSX_DEPLOYMENT_TARGET";
 const BUNDLE: &str = "Odist.app";
 const IDENTIFIER: &str = "app.odist";
+const ICON: &str = "odist.icns";
 const EXECUTABLE: &str = "odist";
 const SIGNED_BY_NOBODY: &str = "-";
 
-pub fn bundle(program: &Path, licences: &Path, out: &Path) -> Result<PathBuf, Problem> {
+pub fn bundle(
+    program: &Path,
+    licences: &Path,
+    icon: &Path,
+    out: &Path,
+) -> Result<PathBuf, Problem> {
     let bundle = out.join(BUNDLE);
     if bundle.exists() {
         fs::remove_dir_all(&bundle).map_err(at(&bundle))?;
@@ -26,6 +32,7 @@ pub fn bundle(program: &Path, licences: &Path, out: &Path) -> Result<PathBuf, Pr
     for (from, to) in [
         (program, programs.join(EXECUTABLE)),
         (licences, resources.join("licences.txt")),
+        (icon, resources.join(ICON)),
     ] {
         fs::copy(from, &to).map_err(at(&to))?;
     }
@@ -46,6 +53,7 @@ fn about_bundle(version: &str) -> String {
         ("CFBundleDisplayName", "Odist"),
         ("CFBundleIdentifier", IDENTIFIER),
         ("CFBundleExecutable", EXECUTABLE),
+        ("CFBundleIconFile", ICON),
         ("CFBundlePackageType", "APPL"),
         ("CFBundleInfoDictionaryVersion", "6.0"),
         ("CFBundleShortVersionString", version),
@@ -78,11 +86,14 @@ mod tests {
         let (program, licences) = (place.join("built"), place.join("texts"));
         fs::write(&program, "program").unwrap();
         fs::write(&licences, "licences").unwrap();
+        let icon = place.join("picture");
+        fs::write(&icon, "icon").unwrap();
         for _ in 0..2 {
-            let bundle = bundle(&program, &licences, &place).unwrap();
+            let bundle = bundle(&program, &licences, &icon, &place).unwrap();
             let text = |file: &str| fs::read_to_string(bundle.join("Contents").join(file)).unwrap();
             assert_eq!(text("MacOS/odist"), "program");
             assert_eq!(text("Resources/licences.txt"), "licences");
+            assert_eq!(text("Resources/odist.icns"), "icon");
             let about = text("Info.plist");
             assert!(about.contains("<key>CFBundleExecutable</key><string>odist</string>"));
             assert_eq!(
