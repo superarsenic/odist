@@ -50,7 +50,7 @@ def markdown(text):
     return "\n".join(out), heads
 
 def page(name, title, text, body, here):
-    links = [("index.html#gallery", "Gallery", ""), ("index.html#download", "Download", ""), ("extensions.html", "Extension guide", "extensions"), ("changes.html", "What's new", "changes"), (GITHUB, "GitHub", "")]
+    links = [("index.html#download", "Download", ""), ("index.html#gallery", "Gallery", ""), ("extensions.html", "Extension guide", "extensions"), ("changes.html", "What's new", "changes"), (GITHUB, "GitHub", "")]
     nav = "".join(f'<a href="{a}"' + (' aria-current="page"' if k and k == here else "") + f">{t}</a>" for a, t, k in links)
     (OUT / name).write_text(f'''<!DOCTYPE html>
 <html lang="en">
@@ -86,13 +86,13 @@ page("index.html", "Odist", tagline, f'''<main class="front">
 <div class="get"><a class="button" id="get" href="#download">Download</a><p id="version">Windows, macOS and Linux</p></div></section>
 <div class="schemes" role="group" aria-label="Colour scheme">{buttons}</div>
 <div class="shots">{pictures}</div>
-<section id="gallery"><h2>Gallery</h2><div class="gallery">{gallery}</div></section>
-<dialog id="large" aria-label="Large picture"><figure><img id="picture" alt=""><figcaption><span id="caption"></span><button type="button" id="before">Previous</button><button type="button" id="after">Next</button><button type="button" id="close">Close</button></figcaption></figure></dialog>
 <section id="download"><h2>Download</h2>
 <div class="wide"><table class="files"><thead><tr><th>System</th><th>Processor</th><th>File</th></tr></thead><tbody>{rows}</tbody></table></div>
 <div class="notes"><div><h3>Starting it</h3><p>Odist is one file and needs no installation. On Linux, make it executable first: <code>chmod +x odist-linux-x86_64</code></p></div>
 <div><h3>Warnings</h3><p>The files have no certificate from Microsoft or Apple yet, so Windows and macOS warn about them. These are test versions. Keep a backup of your work.</p></div>
 <div><h3>Older versions</h3><p>All versions are on the <a href="{GITHUB}/releases">releases page</a>.</p></div></div></section>
+<section id="gallery"><h2>Gallery</h2><div class="gallery">{gallery}</div></section>
+<dialog id="large" aria-label="Large picture"><figure><img id="picture" alt=""><figcaption><span id="caption"></span><button type="button" id="before">Previous</button><button type="button" id="after">Next</button><button type="button" id="close">Close</button></figcaption></figure></dialog>
 </main>''', "")
 
 for name, source, title, text, key in [("extensions.html", HERE / "extensions.md", "Odist extension guide", "How to write an extension for Odist in Lua, with every function of the API.", "extensions"), ("changes.html", REPO / "CHANGELOG.md", "What's new in Odist", "What changed in every version of Odist.", "changes")]:

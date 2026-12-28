@@ -34,7 +34,7 @@ h1,h2,h3{font-family:"Noto Serif",Georgia,serif;line-height:1.2;margin:0;text-wr
 .shots{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bar)}
 .shots img{display:none;width:100%;height:auto}
 :root:not([data-scheme=dark],[data-scheme=naysayer]) [data-shot=light],[data-scheme=dark] [data-shot=dark],[data-scheme=naysayer] [data-shot=naysayer]{display:block}
-#download{padding:64px 0 72px}
+#download{padding-top:64px}
 h2{font-size:28px}
 #download h2{margin-bottom:18px}
 .wide{overflow-x:auto}
@@ -67,7 +67,7 @@ footer{background:var(--bar);border-top:1px solid var(--line);padding:22px 24px;
 footer p{margin:0}
 @media(max-width:860px){.top{flex-direction:column;align-items:start;padding-top:36px}.get{text-align:start}.button{display:inline-block}.notes{grid-template-columns:1fr}.reading{display:block}.chapters{position:static;display:flex;overflow-x:auto;padding:10px 16px;max-height:none}.chapters a{flex:none}.paper{border:0;padding-top:34px}.shots{overflow-x:auto}.shots img{width:auto;max-width:none;height:min(105vw,520px)}}
 @media(max-width:560px){.bar{flex-wrap:wrap;padding:6px 16px;position:static}.bar nav{margin-inline:-12px}.bar nav a{padding:8px 9px;font-size:15px}.front{padding:0 16px}.files{font-size:14px}.files th,.files td{padding:9px 8px}html{scroll-padding-top:12px}}
-#gallery{padding-top:64px}
+#gallery{padding:64px 0 72px}
 #gallery h2{margin-bottom:18px}
 .gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 22px}
 .gallery a{display:flex;flex-direction:column;color:var(--ink);text-decoration:none}
