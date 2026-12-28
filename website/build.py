@@ -178,6 +178,8 @@ for name, source, title, text, key in [("extensions.html", HERE / "extensions.md
     first, rest = raw.split("\n", 1)
     if key == "changes": first = "# What's new"
     body, heads = markdown(rest)
-    nav = "".join(f'<a href="#{slug(t)}">{inline(t).replace("<code>", "").replace("</code>", "")}</a>' for l, t in heads if l == 2)
+    nav = "".join(f'<a href="#{slug(t)}"' + (' class="call"' if l == 3 else "") + f'>{inline(t.split("(")[0]).replace("<code>", "").replace("</code>", "")}</a>' for l, t in heads if l == 2 or t.startswith("odist."))
+    for link in re.findall(r'href="#([^"]+)"', body):
+        assert f'id="{link}"' in body, link
     page(name, title, text, f'<div class="reading"><nav class="chapters" aria-label="Chapters">{nav}</nav><main class="paper"><h1>{html.escape(first[2:])}</h1>{body}</main></div>', key)
 print("built")

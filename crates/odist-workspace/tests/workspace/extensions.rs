@@ -224,3 +224,18 @@ fn code_needs_the_format_that_older_versions_refuse() {
         Err(ExtensionProblem::Damaged("code"))
     ));
 }
+
+#[test]
+fn the_files_in_the_guide_can_be_installed() {
+    let guide = include_str!("../../../../website/extensions.md").replace("\r\n", "\n");
+    let files: Vec<&str> = guide.split("\n```json\n").skip(1).collect();
+    let blocks = files.iter().map(|file| {
+        let file = file.split("\n```").next().unwrap();
+        let package = ExtensionPackage::read(file.as_bytes());
+        package
+            .unwrap_or_else(|problem| panic!("{problem}: {file}"))
+            .blocks
+            .len()
+    });
+    assert_eq!(blocks.collect::<Vec<_>>(), [0, 1]);
+}

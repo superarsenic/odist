@@ -57,6 +57,7 @@ code{font:.9em "JetBrains Mono",monospace;background:var(--pick);padding:.12em .
 .reading{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1280px;margin:auto}
 .chapters{position:sticky;top:57px;align-self:start;max-height:calc(100vh - 57px);overflow:auto;padding:36px 20px 24px 0}
 .chapters a{display:block;padding:7px 12px;border-radius:7px;color:var(--ink);text-decoration:none;font-size:15px}
+.chapters .call{padding:4px 12px 4px 26px;font:13px "JetBrains Mono",monospace;color:var(--soft)}
 .chapters a:hover,.chapters .now{background:var(--pick)}
 .paper{background:var(--paper);border-inline:1px solid var(--line);padding:56px clamp(20px,7vw,104px) 88px}
 .paper>p,.paper>ul,.paper>ol{max-width:70ch}
