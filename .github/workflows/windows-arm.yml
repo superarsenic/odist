@@ -39,8 +39,15 @@ jobs:
         run: cargo xtask package
       - name: Start the program
         run: |
+          Get-Process WWAHost, UserOOBEBroker, WebExperienceHostApp, msedgewebview2 -ErrorAction Ignore |
+            Stop-Process -Force -ErrorAction Ignore
           $odist = Start-Process dist/windows/odist.exe -PassThru
           Start-Sleep 15
+          $odist.Refresh()
+          "Window: '$($odist.MainWindowTitle)' $($odist.MainWindowHandle)"
+          (New-Object -ComObject WScript.Shell).AppActivate($odist.Id)
+          Start-Sleep 2
+          Get-Process | Where-Object MainWindowHandle -ne 0 | Format-Table Name, MainWindowTitle
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $picture = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
@@ -48,6 +55,7 @@ jobs:
           $drawing.CopyFromScreen(0, 0, 0, 0, $picture.Size)
           $picture.Save("$PWD/started.png")
           if ($odist.HasExited) { throw "Odist ended with $($odist.ExitCode)" }
+          if ($odist.MainWindowHandle -eq 0) { throw "Odist shows no window" }
           Stop-Process $odist
       - name: Pack
         run: Copy-Item dist/windows/odist.exe odist-windows-arm64.exe
