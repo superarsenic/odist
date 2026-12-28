@@ -15,6 +15,31 @@ def inline(text):
     text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
     return re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r'<a href="\2">\1</a>', text)
 
+STRING = r'"(?:[^"\\\n]|\\.)*"'
+NUMBER = r"\b\d+(?:\.\d+)?\b"
+LUA_WORDS = "and break do else elseif end for function if in local nil not or repeat return then true false until while"
+PYTHON_WORDS = "and as assert def else False for from if import in None not or return True while with"
+CODE = {
+    "json": [("name", STRING + r"(?=\s*:)"), ("text", STRING), ("number", NUMBER)],
+    "lua": [("text", STRING), ("mixed", r"`[^`]*`"), ("word", r"\b(?:" + LUA_WORDS.replace(" ", "|") + r")\b"), ("number", NUMBER), ("name", r"\b(?:odist|table|string|math)\.\w+(?=\()|\b\w+(?=\()")],
+    "python": [("text", STRING), ("word", r"\b(?:" + PYTHON_WORDS.replace(" ", "|") + r")\b"), ("number", NUMBER), ("name", r"\b\w+(?=\()")],
+}
+
+def mark(kind, text):
+    return f'<span class="{kind}">{html.escape(text, quote=False)}</span>'
+
+def highlight(code, language):
+    rules, out, end = CODE[language], [], 0
+    for found in re.finditer("|".join(f"(?P<{kind}>{rule})" for kind, rule in rules), code):
+        out.append(html.escape(code[end:found.start()], quote=False))
+        if found.lastgroup == "mixed":
+            for part in re.split(r"(\{[^}]*\})", found[0]):
+                out.append("{" + highlight(part[1:-1], language) + "}" if part.startswith("{") else mark("text", part) if part else "")
+        else:
+            out.append(mark(found.lastgroup, found[0]))
+        end = found.end()
+    return "".join(out) + html.escape(code[end:], quote=False)
+
 def slug(text):
     return re.sub(r"[^a-z0-9]+", "-", re.sub(r"[`*]", "", text).lower()).strip("-")
 
@@ -23,10 +48,10 @@ def markdown(text):
     while i < len(lines):
         line = lines[i]
         if line.startswith("```"):
-            i += 1; code = []
+            language = line[3:]; i += 1; code = []
             while not lines[i].startswith("```"):
                 code.append(lines[i]); i += 1
-            out.append("<pre tabindex=\"0\"><code>" + html.escape("\n".join(code), quote=False) + "</code></pre>")
+            out.append("<pre tabindex=\"0\"><code>" + highlight("\n".join(code), language) + "</code></pre>")
         elif m := re.match(r"(#{2,3}) (.+)", line):
             level, title = len(m[1]), m[2]
             heads.append((level, title))
@@ -101,6 +126,7 @@ def readable(color, ink, grounds):
     return ink
 
 SCHEMES, css = [], []
+HUES = {"light": {"text": 0x2B7A3D, "number": 0xA8500A, "name": 0x7A3FB0}, "dark": {"text": 0x93CF9A, "number": 0xF0AE75, "name": 0xCBA6F0}}
 source = (REPO / "crates/odist-app/src/theme/palettes.rs").read_text(encoding="utf-8")
 for block in source.split("    Palette {")[1:]:
     key, label = re.search(r'id: "([^"]+)"', block)[1], re.search(r'label: "([^"]+)"', block)[1]
@@ -111,6 +137,7 @@ for block in source.split("    Palette {")[1:]:
         desk = shades["desk"] if contrast(ink, shades["desk"]) >= 7 else shades["background"]
         grounds = [desk, shades["paper"], shades["surface"]]
         names = {"bar": shades["surface"], "desk": desk, "paper": shades["paper"], "ink": ink, "soft": readable(shades["muted"], ink, grounds), "line": shades["border"], "accent": shades["accent"], "link": readable(shades["accent"], ink, grounds), "on": shades["accent_text"], "pick": shades["pressed"]}
+        names |= {f"code-{k}": readable(v, ink, [shades["surface"]]) for k, v in HUES[mode].items()}
         css.append(f'[data-scheme={key}][data-mode={mode}]{{color-scheme:{mode};' + ";".join(f"--{k}:#{v:06x}" for k, v in names.items()) + "}")
         dots[mode] = (f'#{shades["surface"]:06x}', f'#{shades["accent"]:06x}')
     SCHEMES.append((key, label, dots))

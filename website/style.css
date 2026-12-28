@@ -90,3 +90,7 @@ figcaption{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12
 figcaption button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
 @media(max-width:860px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 14px}}
 @media(max-width:460px){.gallery{grid-template-columns:1fr}}
+pre .word{color:var(--link);font-weight:700}
+pre .text{color:var(--code-text)}
+pre .number{color:var(--code-number)}
+pre .name{color:var(--code-name)}

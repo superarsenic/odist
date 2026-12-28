@@ -6,7 +6,7 @@ An extension is one text file with the ending `.odist-extension`. It can add blo
 
 This extension keeps a note about the chapter that is open: how many words it had when you last pressed a button.
 
-```
+```json
 {
   "format": "odist-extension",
   "formatVersion": 2,
@@ -20,7 +20,7 @@ This extension keeps a note about the chapter that is open: how many words it ha
 
 Save this as `extension.json` in a new folder named `word-mark`. Save the code beside it as `main.luau`:
 
-```
+```lua
 odist.command("show", "Show word mark", function()
 	odist.showTab()
 end)
@@ -48,7 +48,7 @@ end)
 
 Put both into one file. The file is JSON, and its field `code` holds the code as text. This Python script does it:
 
-```
+```python
 import json, pathlib, sys
 
 folder = pathlib.Path(sys.argv[1]).resolve()
@@ -89,7 +89,7 @@ Call these three while the code starts, not later from inside a function.
 
 Adds a command to the command palette. `run` is called when somebody uses it. `id` has letters, digits and hyphens, and each command needs its own. `title` has 28 letters at most. An extension can have 50 commands.
 
-```
+```lua
 odist.command("reset", "Reset word mark", function()
 	if odist.chapter then
 		odist.chapter.data.mark = nil
@@ -107,7 +107,7 @@ Adds a tab to the settings panel. An extension can have one. `view` returns a li
 
 Adds a text to the status bar. `view` returns the text, or `nil` to show nothing.
 
-```
+```lua
 odist.status(function()
 	local mark = odist.chapter and odist.chapter.data.mark
 	return mark and `Mark at {mark}` or nil
@@ -134,7 +134,7 @@ A line of text.
 
 A bar. `part` goes from `0` for empty to `1` for full. Screen readers read `label`.
 
-```
+```lua
 odist.progress(0.4, "400 of 1,000 words")
 ```
 
@@ -142,7 +142,7 @@ odist.progress(0.4, "400 of 1,000 words")
 
 A field for a whole number above 0, with a plus and a minus button. `value` is the number to show, or `nil` for an empty field. `changed` is called with the new number, or with `nil` when the field was emptied. `step` is what the buttons add; without it they add 1.
 
-```
+```lua
 odist.number("Goal", odist.chapter.data.goal, function(typed)
 	odist.chapter.data.goal = typed
 end, 100)
@@ -156,7 +156,7 @@ A button. `pressed` is called on a click.
 
 `false` in the list is skipped, so a part can depend on something. Do not use `nil` for this in the middle of a list: Lua may end the list there.
 
-```
+```lua
 return {
 	odist.section("Chapter"),
 	odist.chapter ~= nil and odist.text(odist.chapter.title),
@@ -180,7 +180,7 @@ An extension can not read the text of a chapter.
 
 `odist.chapter.data` is saved in the chapter, and people can undo changes to it. `odist.project.data` is saved with the project.
 
-```
+```lua
 odist.project.data.goal = 50000
 odist.project.data.goal = nil
 ```
@@ -195,7 +195,7 @@ odist.project.data.goal = nil
 
 An extension can add blocks with named fields, with or without code. This is the stat block from the extension Stat blocks, a little shorter:
 
-```
+```json
 "blocks": [
   {
     "type": "stat-block",
