@@ -25,6 +25,7 @@ struct Replayed {
     keys: Arc<[char]>,
     next: usize,
     times: u32,
+    is_mapped: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -42,9 +43,10 @@ pub struct TypedSearch {
 }
 
 impl Replay {
-    fn next_key(&mut self) -> Option<char> {
+    fn next_key(&mut self) -> Option<(char, bool)> {
         loop {
             let replayed = self.waiting.last_mut()?;
+            let is_mapped = replayed.is_mapped;
             let key = replayed.keys.get(replayed.next).copied();
             replayed.next += 1;
             if replayed.next >= replayed.keys.len() {
@@ -54,8 +56,8 @@ impl Replay {
                     self.waiting.pop();
                 }
             }
-            if key.is_some() {
-                return key;
+            if let Some(key) = key {
+                return Some((key, is_mapped));
             }
         }
     }
@@ -136,10 +138,23 @@ impl Engine {
         };
         self.replay.last_played = Some(name);
         let text = held.fragment.plain_text().replace(['\n', LINE_BREAK], "\r");
-        self.play_keys(view, parse_keys(&text), count);
+        self.play_keys(view, parse_keys(&text), count, true);
     }
 
-    pub(super) fn play_keys(&mut self, view: &mut View<'_>, keys: Vec<char>, times: u32) {
+    pub(super) fn next_mapped_key(&mut self) -> Option<char> {
+        if !self.replay.waiting.last()?.is_mapped {
+            return None;
+        }
+        self.replay.next_key().map(|(key, _)| key)
+    }
+
+    pub(super) fn play_keys(
+        &mut self,
+        view: &mut View<'_>,
+        keys: Vec<char>,
+        times: u32,
+        is_mapped: bool,
+    ) {
         if keys.is_empty() || times == 0 {
             return;
         }
@@ -152,6 +167,7 @@ impl Engine {
             keys: keys.into(),
             next: 0,
             times,
+            is_mapped,
         });
     }
 
@@ -177,9 +193,9 @@ impl Engine {
         }
     }
 
-    pub(super) fn play_now(&mut self, view: &mut View<'_>, keys: Vec<char>) {
+    pub(super) fn play_now(&mut self, view: &mut View<'_>, keys: Vec<char>, is_mapped: bool) {
         let waiting = std::mem::take(&mut self.replay.waiting);
-        self.play_keys(view, keys, 1);
+        self.play_keys(view, keys, 1, is_mapped);
         self.play_to_the_end(view);
         self.return_to_normal(view);
         self.replay.waiting = waiting;
@@ -195,11 +211,18 @@ impl Engine {
             return;
         }
         self.replay.ends_at = Some(Instant::now() + LONGEST_REPLAY);
-        view.host.begin_undo_step();
+        let is_a_step = !self.mode.is_typing();
+        if is_a_step {
+            view.host.begin_undo_step();
+        }
         act(self, view);
-        view.host.end_undo_step();
+        if is_a_step {
+            view.host.end_undo_step();
+        }
         self.replay.ends_at = None;
-        self.typed_search = None;
+        if let Some(search) = self.typed_search.take().filter(|_| !self.has_failed()) {
+            view.host.open_search(search.direction);
+        }
     }
 
     pub(super) fn is_out_of_time(&mut self, view: &mut View<'_>) -> bool {
@@ -212,12 +235,12 @@ impl Engine {
     }
 
     fn play_to_the_end(&mut self, view: &mut View<'_>) {
-        while let Some(key) = self.replay.next_key() {
+        while let Some((key, is_mapped)) = self.replay.next_key() {
             if self.is_out_of_time(view) {
                 self.return_to_normal(view);
             }
             if !self.replay.has_failed {
-                self.play_key(view, key);
+                self.play_key(view, key, is_mapped);
             }
             if self.replay.has_failed {
                 self.replay.stop();
@@ -241,10 +264,18 @@ impl Engine {
         }
     }
 
-    fn play_key(&mut self, view: &mut View<'_>, key: char) {
+    fn play_key(&mut self, view: &mut View<'_>, key: char, is_mapped: bool) {
         if self.typed_search.is_some() {
             self.type_in_search(view, key);
-        } else if !self.feed_step(view, key) && self.mode.is_typing() {
+        } else if is_mapped {
+            self.play_mapped(view, key);
+        } else {
+            self.play_unmapped(view, key);
+        }
+    }
+
+    pub(super) fn play_unmapped(&mut self, view: &mut View<'_>, key: char) {
+        if !self.feed_unmapped(view, key) && self.mode.is_typing() {
             self.type_again(view, key);
         }
     }
@@ -298,6 +329,17 @@ impl Engine {
         }
     }
 
+    fn run_line(&mut self, view: &mut View<'_>, line: &str) {
+        let is_command = line.starts_with(|first: char| first.is_ascii_lowercase())
+            && line.contains('.')
+            && !line.contains([' ', '/']);
+        if is_command {
+            run_named(view, line);
+        } else {
+            self.run_command_line(view, line);
+        }
+    }
+
     pub(super) fn feed_named_command(&mut self, view: &mut View<'_>, key: char) -> bool {
         if key == COMMAND && self.named_command.is_none() {
             self.named_command = Some(String::new());
@@ -308,7 +350,7 @@ impl Engine {
         };
         match key {
             ENTER => {
-                run_named(view, &name);
+                self.run_line(view, &name);
                 if self.mode == Mode::Normal || self.mode.is_visual() {
                     self.follow_selection(view);
                 }

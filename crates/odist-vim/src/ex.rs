@@ -83,7 +83,7 @@ pub enum ExCommand {
     GoTo(Address),
     Substitute(AddressRange, Substitution),
     Operate(AddressRange, Operator, Option<char>),
-    Normal(Option<AddressRange>, String),
+    Normal(Option<AddressRange>, String, bool),
     ForEach(Global),
     ClearHighlight,
     Save,
@@ -259,7 +259,11 @@ fn parse_line_command(range: Option<AddressRange>, command: &str) -> Option<ExCo
     let command = command.trim_start_matches(is_blank);
     let (name, argument) = command.split_once(is_blank).unwrap_or((command, ""));
     if matches!(name, "norm" | "normal" | "norm!" | "normal!") {
-        return Some(ExCommand::Normal(range, argument.to_owned()));
+        return Some(ExCommand::Normal(
+            range,
+            argument.to_owned(),
+            !name.ends_with('!'),
+        ));
     }
     let operator = match name {
         "d" | "delete" => Operator::Delete,

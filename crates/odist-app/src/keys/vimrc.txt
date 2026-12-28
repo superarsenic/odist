@@ -1,0 +1,14 @@
+" Mappings of Vim mode. Remove the quotation mark at the start of a line to use it.
+"
+" map, nmap, vmap, imap and omap     keys that can use other mappings
+" noremap, nnoremap, vnoremap, ...   keys with their usual meaning
+"
+" inoremap jj <Esc>
+" nnoremap Y y$
+" nnoremap <leader>. <Cmd>editor.format.bold<CR>
+"
+" The leader key:
+" let mapleader = ","
+"
+" The names of all commands are in keymap-defaults.json, which the
+" command "Key bindings file" puts beside this file.

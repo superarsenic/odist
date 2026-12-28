@@ -1,6 +1,6 @@
 use super::project::chosen;
 use super::{Problem, Project, ProjectEvent};
-use crate::keys::KeyFile;
+use crate::keys::{KeyFile, MappingsFile};
 use crate::platform::dialogs;
 use gpui::{AppContext, Context, Window};
 use odist_workspace::PreferencesFile;
@@ -11,8 +11,9 @@ const NAME_OF_EARLIER: &str = "preferences-before-import.json";
 const NOT_EXPORTED: &str = "The preferences were not exported";
 const NOT_IMPORTED: &str = "The preferences were not imported";
 
-fn write(mut file: PreferencesFile, keys: &KeyFile, path: &Path) -> Result<(), String> {
-    file.keys = keys.content()?;
+fn write(mut file: PreferencesFile, folder: &Path, path: &Path) -> Result<(), String> {
+    file.keys = KeyFile::in_folder(folder).content()?;
+    file.mappings = MappingsFile::in_folder(folder).content()?;
     file.write(path)
         .map_err(|error| format!("{} can't be written: {error}", path.display()))
 }
@@ -25,9 +26,9 @@ impl Project {
             let path = chosen(choosing.await, &project, cx)?;
             let writing = project.update(cx, |project, cx| {
                 let file = project.settings()?.exported();
-                let keys = KeyFile::in_folder(&project.data_folder());
+                let folder = project.data_folder();
                 Some(cx.background_spawn(async move {
-                    write(file, &keys, &path)
+                    write(file, &folder, &path)
                         .map(|()| format!("Preferences exported to {}.", path.display()))
                 }))
             });
@@ -72,11 +73,13 @@ fn prepare(
     folder: &Path,
 ) -> Result<(PreferencesFile, PathBuf), String> {
     let mut file = PreferencesFile::read(path).map_err(|error| error.to_string())?;
-    let keys = KeyFile::in_folder(folder);
     let kept = folder.join(NAME_OF_EARLIER);
-    write(earlier, &keys, &kept)?;
+    write(earlier, folder, &kept)?;
     if let Some(content) = file.keys.take() {
-        keys.use_content(content)?;
+        KeyFile::in_folder(folder).use_content(content)?;
+    }
+    if let Some(content) = file.mappings.take() {
+        MappingsFile::in_folder(folder).use_content(&content)?;
     }
     Ok((file, kept))
 }

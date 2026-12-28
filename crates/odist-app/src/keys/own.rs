@@ -1,5 +1,6 @@
 use super::Keys;
 use odist_commands::{Category, Command, Hint, KeymapFile};
+use odist_vim::Mappings;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,6 +17,11 @@ impl Keys {
 
     pub fn use_file(&mut self, file: KeymapFile) {
         self.file = file;
+        self.renew_keymap();
+    }
+
+    pub fn use_mappings(&mut self, text: String) {
+        self.mappings_text = text;
         self.renew_keymap();
     }
 
@@ -47,6 +53,10 @@ impl Keys {
 
     fn renew_keymap(&mut self) {
         let own: Vec<&str> = self.own.iter().map(|own| own.id.as_str()).collect();
-        self.keymap = Arc::new(self.file.keymap(&own).0);
+        let mut keymap = self.file.keymap(&own).0;
+        let (mappings, _) = Mappings::read(&self.mappings_text, keymap.leader.key);
+        keymap.leader.key = mappings.leader().or(keymap.leader.key);
+        self.keymap = Arc::new(keymap);
+        self.mappings = Arc::new(mappings);
     }
 }

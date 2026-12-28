@@ -17,13 +17,7 @@ impl Engine {
             ENTER => {
                 let line = std::mem::take(&mut self.command_line);
                 self.leave_command_line(view);
-                match parse_ex(&line) {
-                    Ok(command) => self.run_ex(view, command),
-                    Err(message) => {
-                        view.host.show_message(&message);
-                        self.fail();
-                    }
-                }
+                self.run_command_line(view, &line);
                 self.clamp(view);
             }
             BACKSPACE => {
@@ -48,6 +42,16 @@ impl Engine {
         self.clamp(view);
     }
 
+    pub(super) fn run_command_line(&mut self, view: &mut View<'_>, line: &str) {
+        match parse_ex(line) {
+            Ok(command) => self.run_ex(view, command),
+            Err(message) => {
+                view.host.show_message(&message);
+                self.fail();
+            }
+        }
+    }
+
     pub(super) fn run_ex(&mut self, view: &mut View<'_>, command: ExCommand) {
         match command {
             ExCommand::Nothing => {}
@@ -58,7 +62,9 @@ impl Engine {
             ExCommand::Operate(range, operator, register) => {
                 self.operate_on_range(view, range, operator, register);
             }
-            ExCommand::Normal(range, keys) => self.run_normal(view, range, &keys),
+            ExCommand::Normal(range, keys, is_mapped) => {
+                self.run_normal(view, range, &keys, is_mapped);
+            }
             ExCommand::ForEach(global) => self.run_for_each(view, &global),
             ExCommand::ClearHighlight => view.host.clear_search_highlight(),
             ExCommand::Save => run(view, SAVE),

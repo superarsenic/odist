@@ -2,9 +2,9 @@ use super::carried_pictures::pictures_in;
 use super::main_window::MainWindow;
 use super::search::is_backward;
 use crate::editor::{EditorCommand, EditorView, InputMode, Page};
-use crate::keys::{CommandHost, Keys};
+use crate::keys::{CommandHost, Keys, TIME_FOR_NEXT_KEY};
 use crate::platform::clipboard;
-use gpui::{Context, Entity, Window};
+use gpui::{Context, Entity, Task, Window};
 use odist_commands::{Command, KeyPress, LocalCommand};
 use odist_core::{Document, Position, Selection, StyleRef, Transaction};
 use odist_interchange::{Cancel, read_fragment};
@@ -20,6 +20,7 @@ const CONTROL_NAMES_FROM: u32 = '@' as u32;
 pub struct Vim {
     engine: Engine,
     message: String,
+    waiting: Option<Task<()>>,
 }
 
 pub struct VimStatus {
@@ -61,7 +62,7 @@ impl Vim {
             } else if !self.message.is_empty() {
                 self.message.clone()
             } else if let (true, Some(name)) = (
-                self.engine.pending_keys().is_empty(),
+                self.engine.waiting_keys().is_empty(),
                 self.engine.recorded_macro(),
             ) {
                 format!("Recording @{name}")
@@ -72,7 +73,7 @@ impl Vim {
     }
 
     fn pending_keys(&self) -> String {
-        let keys = self.engine.pending_keys();
+        let keys = &self.engine.waiting_keys();
         match keys.split_first() {
             Some((leader, rest)) if self.engine.is_in_leader_sequence() => {
                 let name = if *leader == ' ' {
@@ -126,6 +127,8 @@ impl MainWindow {
     pub(super) fn use_leader(&mut self, cx: &gpui::App) {
         let leader = cx.global::<Keys>().keymap.leader.clone();
         self.vim.engine.set_leader(leader);
+        let mappings = Arc::clone(&cx.global::<Keys>().mappings);
+        self.vim.engine.set_mappings(mappings);
     }
 
     pub(super) fn show_vim(&self, cx: &mut Context<Self>) {
@@ -192,8 +195,21 @@ impl MainWindow {
         }
         self.vim.message.clear();
         let is_taken = self.with_vim(window, cx, |engine, host| engine.press(host, press));
+        self.wait_for_next_key(window, cx);
         cx.notify();
         is_taken.unwrap_or(false)
+    }
+
+    fn wait_for_next_key(&mut self, window: &Window, cx: &Context<Self>) {
+        self.vim.waiting = self.vim.engine.is_waiting_for_time().then(|| {
+            cx.spawn_in(window, async move |main, cx| {
+                cx.background_executor().timer(TIME_FOR_NEXT_KEY).await;
+                let _ = main.update_in(cx, |main, window, cx| {
+                    main.with_vim(window, cx, |engine, host| engine.time_is_up(host));
+                    cx.notify();
+                });
+            })
+        });
     }
 
     fn with_vim<R>(

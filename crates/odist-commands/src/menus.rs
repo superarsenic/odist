@@ -628,6 +628,7 @@ pub const MENUS: &[Menu] = &[
                     switch("view.whichKey.toggle"),
                     switch("view.relativeLineNumbers.toggle"),
                     switch("view.vimDisplayLines.toggle"),
+                    entry("app.vimMappings"),
                 ],
             ),
             Separator,

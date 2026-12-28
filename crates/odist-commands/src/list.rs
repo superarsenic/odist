@@ -26,6 +26,7 @@ pub const COMMANDS: &[Command] = commands! {
         "app.extensions.review", "Review extension", Always, [], "mR";
         "app.extensions.revisions", "Revisions extension", Always, [], "vK";
         "app.keyBindings", "Key bindings file", Always, [], "K";
+        "app.vimMappings", "Vim mappings file", HasVim, [], "vM";
         "app.welcome", "Welcome screen", Always, [], "W";
         "app.about", "About Odist", Always, [], "?";
         "app.checkForUpdates", "Check for updates…", Always, [], "U";

@@ -251,6 +251,8 @@ fn preferences_travel_in_a_file_and_the_earlier_ones_are_kept(cx: &mut TestAppCo
     let data = folder.0.join("data");
     let keymap = data.join("keymap.json");
     let earlier = data.join("preferences-before-import.json");
+    let mappings = data.join("vimrc.txt");
+    std::fs::write(&mappings, "nmap Q dw").unwrap();
     let own_keys = r#"{"shortcuts": {"editor.format.bold": "F9"}}"#;
     std::fs::write(&keymap, own_keys).unwrap();
     shelf.act(|project, _, _| project.settings().unwrap().set_palette("nord"));
@@ -261,6 +263,7 @@ fn preferences_travel_in_a_file_and_the_earlier_ones_are_kept(cx: &mut TestAppCo
     assert!(written(&file).contains("nord") && written(&file).contains("F9"));
 
     std::fs::remove_file(&keymap).unwrap();
+    std::fs::remove_file(&mappings).unwrap();
     shelf.act(|project, _, _| project.settings().unwrap().set_palette("gruvbox"));
     shelf.will_choose(file.clone());
     shelf.point_and_click("Import…");
@@ -275,6 +278,7 @@ fn preferences_travel_in_a_file_and_the_earlier_ones_are_kept(cx: &mut TestAppCo
     let nord = [true, false].map(|is_dark| Theme::new(nord, is_dark, false).background);
     assert!(nord.contains(&worn.background));
     assert!(written(&keymap).contains("F9"));
+    assert_eq!(written(&mappings), "nmap Q dw");
     assert!(written(&earlier).contains("gruvbox"));
     shelf.strike("escape");
     finish(&mut shelf);

@@ -222,10 +222,21 @@ pub enum Unfinished {
     Unknown,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Awaited {
+    Command,
+    Motion,
+    Other,
+}
+
 type Parsed<T> = Result<T, Unfinished>;
 
 pub fn parse_normal(keys: &[char]) -> Parsed<Command> {
     Parser::new(keys).command()
+}
+
+pub fn awaited(keys: &[char]) -> Awaited {
+    Parser::new(keys).awaited()
 }
 
 pub fn parse_visual(keys: &[char]) -> Parsed<Command> {
@@ -287,6 +298,28 @@ impl<'k> Parser<'k> {
             count,
             verb,
         })
+    }
+
+    fn awaited(mut self) -> Awaited {
+        self.count();
+        if self.keys.next_if_eq(&&REGISTER_PREFIX).is_some() {
+            if self.keys.next().is_none() {
+                return Awaited::Other;
+            }
+            self.count();
+        }
+        let Some(key) = self.keys.next() else {
+            return Awaited::Command;
+        };
+        if self.operator(*key).is_none() {
+            return Awaited::Other;
+        }
+        self.count();
+        if self.keys.peek().is_none() {
+            Awaited::Motion
+        } else {
+            Awaited::Other
+        }
     }
 
     fn visual_command(mut self) -> Parsed<Command> {

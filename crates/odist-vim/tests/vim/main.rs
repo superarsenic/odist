@@ -8,6 +8,7 @@ mod formatting;
 mod global;
 mod host;
 mod macros;
+mod mappings;
 mod motions;
 mod objects;
 mod places;

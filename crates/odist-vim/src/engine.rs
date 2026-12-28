@@ -2,6 +2,7 @@ mod cells;
 mod command_line;
 mod editing;
 mod global;
+mod mapping;
 mod moving;
 mod normal;
 mod operating;
@@ -15,6 +16,7 @@ use crate::command::{Find, REGISTER_PREFIX};
 use crate::hints::{hints_after, takes_character};
 use crate::host::Host;
 use crate::keys::{ESCAPE, control, key_of};
+use crate::mappings::Mappings;
 use crate::mode::Mode;
 use crate::motions::DISPLAY_LINES_OPTION;
 use crate::places::Places;
@@ -25,6 +27,7 @@ use odist_commands::{Hint, KeyPress, Leader, LeaderStep};
 use odist_core::{Id, Position, Selection, TableExtent, Transaction};
 use replaying::{Recording, Replay, TypedSearch};
 use std::collections::HashMap;
+use std::sync::Arc;
 use typing::{Change, ReplaceStep};
 
 const ONE_COMMAND: char = control('o');
@@ -54,6 +57,9 @@ pub struct Engine {
     replay: Replay,
     typed_search: Option<TypedSearch>,
     named_command: Option<String>,
+    mappings: Arc<Mappings>,
+    typed_ahead: Vec<char>,
+    mapped_in_a_row: usize,
 }
 
 impl Engine {
@@ -63,11 +69,11 @@ impl Engine {
         };
         self.begin_keys();
         let was_recording = self.recording_macro.is_some();
-        let consumed = self.feed_step(&mut view, key);
+        self.typed_ahead.push(key);
+        let consumed = self.take_typed(&mut view, false);
         if was_recording {
             self.note_key(key, consumed);
         }
-        self.play_waiting(&mut view);
         consumed
     }
 
@@ -85,7 +91,13 @@ impl Engine {
     }
 
     pub fn press(&mut self, host: &mut dyn Host, press: &KeyPress) -> bool {
-        key_of(press, self.expects_text()).is_some_and(|key| self.feed(host, key))
+        if let Some(key) = key_of(press, self.expects_text()) {
+            return self.feed(host, key);
+        }
+        if !self.typed_ahead.is_empty() {
+            self.time_is_up(host);
+        }
+        false
     }
 
     pub fn feed_all(&mut self, host: &mut dyn Host, keys: &[char]) {
@@ -101,6 +113,7 @@ impl Engine {
         self.recording = None;
         self.recording_macro = None;
         self.named_command = None;
+        self.typed_ahead.clear();
         self.replaced.clear();
         self.register = None;
         self.command_line.clear();
@@ -163,6 +176,7 @@ impl Engine {
     pub fn is_idle(&self) -> bool {
         self.mode == Mode::Normal
             && self.pending.is_empty()
+            && self.typed_ahead.is_empty()
             && !self.is_in_leader
             && self.resumed.is_none()
     }
@@ -176,7 +190,10 @@ impl Engine {
             return Vec::new();
         }
         if self.is_in_leader {
-            return self.leader.hints(&self.leader_sequence());
+            let mut hints = self.leader.hints(&self.leader_sequence());
+            let mode = self.mode_of_leader(host);
+            self.mappings.add_hints(mode, &self.pending, &mut hints);
+            return hints;
         }
         let uses_display_lines = host.option(DISPLAY_LINES_OPTION).unwrap_or(true);
         hints_after(&self.pending, self.mode, uses_display_lines)
@@ -229,17 +246,29 @@ impl Engine {
             return;
         }
         self.pending.push(key);
-        let step = if key == ESCAPE {
-            LeaderStep::Unknown
-        } else {
-            self.leader.step(&self.leader_sequence())
-        };
-        if step == LeaderStep::Waiting {
+        if key == ESCAPE {
+            self.is_in_leader = false;
+            self.pending.clear();
             return;
         }
+        let mode = self.mode_of_leader(view.host);
+        let is_mapped = self.mappings.exactly(mode, &self.pending).is_some();
+        let continues = self.mappings.has_longer(mode, &self.pending)
+            || (!is_mapped && self.leader.step(&self.leader_sequence()) == LeaderStep::Waiting);
+        if !continues {
+            self.end_leader(view);
+        }
+    }
+
+    fn end_leader(&mut self, view: &mut View<'_>) {
+        let mode = self.mode_of_leader(view.host);
+        let mapping = self.mappings.exactly(mode, &self.pending).cloned();
+        let step = self.leader.step(&self.leader_sequence());
+        let keys = std::mem::take(&mut self.pending);
         self.is_in_leader = false;
-        self.pending.clear();
-        if let LeaderStep::Run(command) = step {
+        if let Some(mapping) = mapping {
+            self.start_mapping(view, &keys, &mapping);
+        } else if let LeaderStep::Run(command) = step {
             run_named(view, &command);
             self.follow_selection(view);
         }

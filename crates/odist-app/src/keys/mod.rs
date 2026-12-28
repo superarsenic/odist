@@ -4,20 +4,23 @@ mod own;
 mod places;
 mod press;
 
-pub use file::{KeyFile, NewKeys, TIME_BETWEEN_LOOKS};
-pub use keyboard::{CommandHost, Keyboard};
+pub use file::{KeyFile, MappingsFile, NewKeys, NewMappings, TIME_BETWEEN_LOOKS};
+pub use keyboard::{CommandHost, Keyboard, TIME_FOR_NEXT_KEY};
 pub use own::OwnCommand;
 pub use places::KeyPlaces;
 pub use press::key_press;
 
 use gpui::{App, Global, KeystrokeEvent, Subscription, Window};
 use odist_commands::{KeyPress, Keymap, KeymapFile};
+use odist_vim::Mappings;
 use std::sync::Arc;
 
 pub struct Keys {
     pub keymap: Arc<Keymap>,
     pub uses_vim: bool,
     pub places: KeyPlaces,
+    pub mappings: Arc<Mappings>,
+    mappings_text: String,
     file: KeymapFile,
     own: Vec<OwnCommand>,
     _layout_changes: Subscription,
@@ -48,6 +51,8 @@ pub fn prepare(cx: &mut App) {
         keymap: Arc::new(Keymap::default()),
         uses_vim: false,
         places: current_places(cx),
+        mappings: Arc::default(),
+        mappings_text: String::new(),
         file: KeymapFile::default(),
         own: Vec::new(),
         _layout_changes: layout_changes,

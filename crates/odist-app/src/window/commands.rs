@@ -31,6 +31,7 @@ pub enum WindowCommand {
     ShowStart,
     ShowProjects,
     EditKeys,
+    EditMappings,
     CreateProject,
     OpenFolder,
     OpenProjectFile,
@@ -109,7 +110,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 192] = [
+const COMMANDS: [(&str, WindowCommand); 193] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -136,6 +137,7 @@ const COMMANDS: [(&str, WindowCommand); 192] = [
     ("app.extensions", WindowCommand::ShowExtensions),
     ("app.checkForUpdates", WindowCommand::CheckForUpdates),
     ("app.keyBindings", WindowCommand::EditKeys),
+    ("app.vimMappings", WindowCommand::EditMappings),
     ("workspace.switchProject", WindowCommand::ShowProjects),
     ("workspace.createProject", WindowCommand::CreateProject),
     ("workspace.openFolder", WindowCommand::OpenFolder),

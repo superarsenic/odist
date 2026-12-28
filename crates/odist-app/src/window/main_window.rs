@@ -1149,6 +1149,7 @@ impl MainWindow {
             WindowCommand::ShowStart => self.show_start(window, cx),
             WindowCommand::ShowProjects => self.offer_projects(window, cx),
             WindowCommand::EditKeys => self.edit_keys(window, cx),
+            WindowCommand::EditMappings => self.edit_mappings(window, cx),
             WindowCommand::ExportPreferences => {
                 self.project
                     .update(cx, |project, cx| project.export_preferences(window, cx));

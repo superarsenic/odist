@@ -7,7 +7,7 @@ use odist_commands::{
 use std::sync::Arc;
 use std::time::Duration;
 
-const TIME_FOR_NEXT_KEY: Duration = Duration::from_secs(1);
+pub const TIME_FOR_NEXT_KEY: Duration = Duration::from_secs(1);
 
 pub trait CommandHost: Sized + 'static {
     fn key_focus(&self, window: &Window, cx: &App) -> Focus;

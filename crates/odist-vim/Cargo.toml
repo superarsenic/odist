@@ -13,6 +13,7 @@ icu_segmenter.workspace = true
 odist-commands.workspace = true
 odist-core.workspace = true
 odist-search.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

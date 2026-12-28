@@ -1,6 +1,7 @@
 use super::Keys;
 use gpui::App;
-use odist_commands::{KeymapFile, Mistake, Shortcut, defaults_as_file};
+use odist_commands::{DEFAULT_LEADER, KeymapFile, Shortcut, defaults_as_file};
+use odist_vim::Mappings;
 use serde_json::{Map, Value};
 use std::fs::{self, File};
 use std::io::{ErrorKind, Read, Write};
@@ -10,7 +11,9 @@ use std::time::{Duration, SystemTime};
 
 pub const TIME_BETWEEN_LOOKS: Duration = Duration::from_secs(1);
 const NAME: &str = "keymap.json";
-const NAME_WHILE_WRITING: &str = "keymap.json.new";
+const WHILE_WRITING: &str = ".new";
+const NAME_OF_MAPPINGS: &str = "vimrc.txt";
+const FIRST_MAPPINGS: &str = include_str!("vimrc.txt");
 const NAME_OF_DEFAULTS: &str = "keymap-defaults.json";
 const MOST_BYTES_READ: u64 = (1 << 20) + 1;
 const MOST_MISTAKES_TOLD: usize = 8;
@@ -33,6 +36,18 @@ enum Seen {
 pub struct KeyFile {
     path: PathBuf,
     seen: Seen,
+}
+
+#[derive(Clone, Debug)]
+pub struct MappingsFile {
+    path: PathBuf,
+    seen: Seen,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct NewMappings {
+    text: Option<String>,
+    pub complaint: Option<String>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -71,12 +86,7 @@ impl KeyFile {
     }
 
     fn text(&self) -> Result<String, String> {
-        let file = File::open(&self.path).map_err(|error| error.to_string())?;
-        let mut bytes = Vec::new();
-        file.take(MOST_BYTES_READ)
-            .read_to_end(&mut bytes)
-            .map_err(|error| error.to_string())?;
-        Ok(String::from_utf8_lossy(&bytes).into_owned())
+        text_at(&self.path)
     }
 
     fn unread(&self, reason: &str) -> NewKeys {
@@ -95,7 +105,7 @@ impl KeyFile {
                 let (_, mistakes) = file.keymap(&[]);
                 NewKeys {
                     file: Some(file),
-                    complaint: complaint_about(&mistakes),
+                    complaint: complaint_about(NAME, &mistakes),
                 }
             }
             Err(error) => self.unread(&error.to_string()),
@@ -140,19 +150,83 @@ impl KeyFile {
             let path = self.path.display();
             format!("{path} can't be written: {error}")
         };
-        if let Some(folder) = self.path.parent() {
-            fs::create_dir_all(folder).map_err(describe)?;
-        }
-        match File::create_new(&self.path) {
-            Ok(mut file) => file
-                .write_all(KeymapFile::default().write().as_bytes())
-                .map_err(describe)?,
-            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
-            Err(error) => return Err(describe(error)),
-        }
+        create_missing(&self.path, &KeymapFile::default().write()).map_err(describe)?;
         let defaults = self.path.with_file_name(NAME_OF_DEFAULTS);
         fs::write(defaults, defaults_as_file()).map_err(describe)?;
         Ok(self.path.clone())
+    }
+}
+
+impl MappingsFile {
+    pub fn in_folder(folder: &Path) -> Self {
+        Self {
+            path: folder.join(NAME_OF_MAPPINGS),
+            seen: Seen::default(),
+        }
+    }
+
+    pub fn look(&mut self) -> Option<NewMappings> {
+        let seen = seen_at(&self.path);
+        if seen == self.seen {
+            return None;
+        }
+        let was_unread = self.seen == Seen::Nothing;
+        self.seen = seen;
+        let text = match &self.seen {
+            Seen::Missing if was_unread => return None,
+            Seen::Nothing | Seen::Missing => Ok(String::new()),
+            Seen::Failed(reason) => Err(reason.clone()),
+            Seen::File { .. } => text_at(&self.path),
+        };
+        Some(match text {
+            Ok(text) => {
+                let (_, mistakes) = Mappings::read(&text, Some(DEFAULT_LEADER));
+                NewMappings {
+                    text: Some(text),
+                    complaint: complaint_about(NAME_OF_MAPPINGS, &mistakes),
+                }
+            }
+            Err(reason) => NewMappings {
+                text: None,
+                complaint: Some(format!(
+                    "{} can't be read, so the mappings stay as they were: {reason}",
+                    self.path.display()
+                )),
+            },
+        })
+    }
+
+    pub fn content(&self) -> Result<Option<String>, String> {
+        if seen_at(&self.path) == Seen::Missing {
+            return Ok(None);
+        }
+        let text = text_at(&self.path);
+        text.map(Some)
+            .map_err(|reason| format!("{NAME_OF_MAPPINGS} can't be read: {reason}"))
+    }
+
+    pub fn use_content(&self, text: &str) -> Result<(), String> {
+        let _alone = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);
+        let path = fs::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
+        replace(&path, text)
+            .map_err(|error| format!("{NAME_OF_MAPPINGS} can't be changed: {error}"))
+    }
+
+    pub fn prepare_to_edit(&self) -> Result<PathBuf, String> {
+        create_missing(&self.path, FIRST_MAPPINGS)
+            .map_err(|error| format!("{} can't be written: {error}", self.path.display()))?;
+        Ok(self.path.clone())
+    }
+}
+
+impl NewMappings {
+    pub fn use_in(&mut self, cx: &mut App) -> bool {
+        let text = self.text.take();
+        let is_new = text.is_some();
+        if let Some(text) = text {
+            cx.global_mut::<Keys>().use_mappings(text);
+        }
+        is_new
     }
 }
 
@@ -167,11 +241,33 @@ impl NewKeys {
     }
 }
 
+fn text_at(path: &Path) -> Result<String, String> {
+    let file = File::open(path).map_err(|error| error.to_string())?;
+    let mut bytes = Vec::new();
+    file.take(MOST_BYTES_READ)
+        .read_to_end(&mut bytes)
+        .map_err(|error| error.to_string())?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn create_missing(path: &Path, text: &str) -> std::io::Result<()> {
+    if let Some(folder) = path.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    match File::create_new(path) {
+        Ok(mut file) => file.write_all(text.as_bytes()),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
 fn replace(path: &Path, text: &str) -> std::io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
-    let unfinished = path.with_file_name(NAME_WHILE_WRITING);
+    let mut name = path.file_name().unwrap_or_default().to_owned();
+    name.push(WHILE_WRITING);
+    let unfinished = path.with_file_name(name);
     let mut file = File::create(&unfinished)?;
     file.write_all(text.as_bytes())?;
     file.sync_all()?;
@@ -190,7 +286,7 @@ fn seen_at(path: &Path) -> Seen {
     }
 }
 
-fn complaint_about(mistakes: &[Mistake]) -> Option<String> {
+fn complaint_about(name: &str, mistakes: &[impl ToString]) -> Option<String> {
     let mut lines: Vec<String> = mistakes
         .iter()
         .take(MOST_MISTAKES_TOLD)
@@ -200,7 +296,7 @@ fn complaint_about(mistakes: &[Mistake]) -> Option<String> {
     if left_out > 0 {
         lines.push(format!("… and {left_out} more"));
     }
-    (!lines.is_empty()).then(|| format!("Everything else in {NAME} is used.\n{}", lines.join("\n")))
+    (!lines.is_empty()).then(|| format!("Everything else in {name} is used.\n{}", lines.join("\n")))
 }
 
 #[cfg(test)]
@@ -260,7 +356,7 @@ mod tests {
         for kept in ["\"own\": 1", "\"leader\": \",\"", "F9", strong] {
             assert!(written().contains(kept), "{kept}");
         }
-        assert!(!folder.0.join(NAME_WHILE_WRITING).exists());
+        assert!(!folder.0.join("keymap.json.new").exists());
     }
 
     #[test]

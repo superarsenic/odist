@@ -35,10 +35,11 @@ impl Engine {
         view: &mut View<'_>,
         range: Option<AddressRange>,
         keys: &str,
+        is_mapped: bool,
     ) {
         let keys = parse_keys(keys);
         let Some(range) = range else {
-            self.as_one_step(view, |engine, view| engine.play_now(view, keys));
+            self.as_one_step(view, |engine, view| engine.play_now(view, keys, is_mapped));
             return;
         };
         let Some(paragraphs) = self.paragraphs_in(view, range) else {
@@ -46,7 +47,7 @@ impl Engine {
         };
         self.as_one_step(view, |engine, view| {
             engine.visit(view, &paragraphs, |engine, view| {
-                engine.play_now(view, keys.clone());
+                engine.play_now(view, keys.clone(), is_mapped);
             });
         });
     }

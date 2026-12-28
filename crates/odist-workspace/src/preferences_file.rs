@@ -12,6 +12,7 @@ const FORMAT: &str = "odist-preferences";
 const VERSION: u64 = 1;
 const PREFERENCES: &str = "preferences";
 const KEYS: &str = "keys";
+const MAPPINGS: &str = "vimMappings";
 const MOST_BYTES: u64 = 4 << 20;
 const AUTHOR: &str = "author/";
 const NOT_SHARED: [&str; 4] = [RECENT, VIEW, AUTHOR, COMMUNITY];
@@ -32,6 +33,7 @@ pub enum PreferencesFileError {
 pub struct PreferencesFile {
     preferences: Settings,
     pub keys: Option<Map<String, Value>>,
+    pub mappings: Option<String>,
 }
 
 fn is_shared(key: &str) -> bool {
@@ -70,9 +72,15 @@ impl PreferencesFile {
             Some(Value::Object(keys)) => Some(keys),
             Some(_) => return Err(refused()),
         };
+        let mappings = match part(MAPPINGS) {
+            None => None,
+            Some(Value::String(mappings)) => Some(mappings),
+            Some(_) => return Err(refused()),
+        };
         Ok(Self {
             preferences: preferences.into_iter().collect(),
             keys,
+            mappings,
         })
     }
 
@@ -84,6 +92,9 @@ impl PreferencesFile {
         });
         if let Some(keys) = &self.keys {
             content[KEYS] = Value::Object(keys.clone());
+        }
+        if let Some(mappings) = &self.mappings {
+            content[MAPPINGS] = mappings.as_str().into();
         }
         let text = format!("{content:#}\n");
         odist_pdf::replace(file, text.as_bytes(), || false).map(|_| ())
@@ -97,6 +108,7 @@ impl ComputerSettings {
         PreferencesFile {
             preferences,
             keys: None,
+            mappings: None,
         }
     }
 

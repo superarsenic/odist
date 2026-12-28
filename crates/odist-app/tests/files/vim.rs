@@ -873,3 +873,67 @@ fn a_macro_types_into_several_paragraphs(cx: &mut TestAppContext) {
     assert_eq!(shelf.text(), "one, and more\ntwo\nthreetext");
     finish(&mut shelf);
 }
+
+fn write_mappings(folder: &TestFolder, shelf: &mut Shelf, text: &str) {
+    std::fs::write(folder.0.join("data").join("vimrc.txt"), text).unwrap();
+    shelf.cx.executor().advance_clock(Duration::from_secs(1));
+    shelf.cx.run_until_parked();
+}
+
+#[gpui::test]
+fn own_mappings_are_read_from_their_file_and_again_after_a_change(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    let started = "imap jj <Esc>\nnmap <leader>zz A.<Esc>";
+    write_mappings(&folder, &mut shelf, started);
+    shelf.insert("one ");
+    shelf.strike(SWITCH);
+    shelf.feed("Aajjj");
+    assert_eq!(shelf.text(), "one texta");
+    write_mappings(
+        &folder,
+        &mut shelf,
+        "let mapleader = \",\"\nnmap <leader>zz A!<Esc>",
+    );
+    shelf.feed(",zz");
+    assert!(shelf.text().ends_with('!'));
+    write_mappings(&folder, &mut shelf, "nmap <F5> x");
+    assert!(shelf.has("problem-text"));
+    shelf.strike("escape");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_key_that_may_begin_a_mapping_is_typed_after_a_moment(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    write_mappings(&folder, &mut shelf, "imap jk <Esc>");
+    shelf.strike(SWITCH);
+    shelf.feed("ggIj");
+    assert_eq!(shelf.text(), "text");
+    assert!(shelf.has("j"));
+    shelf.cx.executor().advance_clock(Duration::from_secs(1));
+    shelf.cx.run_until_parked();
+    assert_eq!(shelf.text(), "jtext");
+    shelf.feed("just");
+    assert_eq!(shelf.text(), "jjusttext");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_file_of_mappings_is_made_from_the_menu_command(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.strike(SWITCH);
+    shelf.strike("space");
+    shelf.feed("vM");
+    let file = folder.0.join("data").join("vimrc.txt");
+    shelf.wait_for("the file is made", |_| file.exists());
+    let (mappings, mistakes) =
+        odist_vim::Mappings::read(&std::fs::read_to_string(file).unwrap(), None);
+    assert_eq!(
+        (mappings, mistakes.len()),
+        (odist_vim::Mappings::default(), 0)
+    );
+    finish(&mut shelf);
+}
