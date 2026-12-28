@@ -4,8 +4,15 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
         build-essential clang lld mold rsync pkg-config \
         libfontconfig-dev libfreetype-dev libwayland-dev libxkbcommon-dev \
-        libxkbcommon-x11-dev libxcb1-dev \
-    && rm -rf /var/lib/apt/lists/*
+        libxkbcommon-x11-dev libxcb1-dev libc++-dev libc++abi-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && llvm="$(dirname "$(readlink -f /usr/lib/*-linux-gnu/libc++.a)")" \
+    && test -f "$llvm/libc++.a" && test -f "$llvm/libc++abi.a" \
+    && rm -f /usr/lib/*-linux-gnu/libc++.so "$llvm/libc++.so" \
+    && echo "INPUT($llvm/libc++.a $llvm/libc++abi.a)" > "$llvm/libc++.so" \
+    && ln -s "$llvm/libc++.so" "/usr/lib/$(uname -m)-linux-gnu/libc++.so"
+
+ENV CXX=clang++ CXXFLAGS=-stdlib=libc++ CXXSTDLIB=c++
 
 COPY rust-toolchain.toml /tmp/toolchain/rust-toolchain.toml
 RUN cd /tmp/toolchain && rustup toolchain install
