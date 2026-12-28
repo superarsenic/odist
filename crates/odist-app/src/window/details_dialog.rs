@@ -1,6 +1,7 @@
 use super::button::button;
 use super::dialogs::{Dismiss, error_text, field, frame, heading};
 use super::fields::section;
+use crate::platform::room_in;
 use crate::theme::Theme;
 use crate::theme::{px, space};
 use gpui::{
@@ -242,7 +243,7 @@ impl Render for DetailsDialog {
             .role(Role::Dialog)
             .aria_label("Chapter details")
             .debug_selector(|| "details-dialog".into())
-            .max_h(window.viewport_size().height - px(AROUND))
+            .max_h(room_in(window).height - px(AROUND))
             .on_action(cx.listener(|_, _: &Dismiss, _, cx| cx.emit(DetailsEvent::Dismissed)))
             .child(heading("Chapter details"))
             .child(Self::labelled(&self.title, "Title", window, cx))

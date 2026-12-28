@@ -3,6 +3,7 @@ use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::DISABLED_OPACITY;
 use crate::editor::{EditorView, PagePreview};
 use crate::files::Chapter;
+use crate::platform::room_in;
 use crate::theme::Theme;
 use crate::theme::px;
 use crate::theme::{in_units, row_height, space};
@@ -529,7 +530,7 @@ impl Focusable for RevisionsDialog {
 
 impl Render for RevisionsDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let room = window.viewport_size();
+        let room = room_in(window);
         let width = (in_units(room.width) - AROUND).min(WIDTH);
         let height = (in_units(room.height) - AROUND).min(HEIGHT);
         let part = self.part(cx);

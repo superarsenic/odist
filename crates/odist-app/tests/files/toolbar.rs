@@ -1,6 +1,6 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
-use gpui::{Modifiers, TestAppContext, point, px, size};
+use gpui::{Decorations, Modifiers, TestAppContext, Tiling, point, px, size};
 use odist_app::editor::{Formatting, Page, Shared};
 use odist_core::{
     ColorChoice, Document, Id, ListItem, ListKind, NamedColor, Position, Selection, StyleRef,
@@ -24,6 +24,43 @@ impl Shelf {
 
     fn document(&mut self) -> Document {
         self.page(|page| page.document().clone())
+    }
+
+    fn overlapping_tools(&mut self) -> Vec<String> {
+        let mut wrong = Vec::new();
+        for step in 0..80u16 {
+            let width = 360.0 + 20.0 * f32::from(step);
+            self.resize(width);
+            let names = [
+                "tool-view.sidebar.toggle",
+                "tool-editor.undo",
+                "tool-editorOptions",
+                "tool-styles",
+                "tool-fonts",
+                "tool-sizes",
+                "textTools",
+                "tool-view.moreTools.toggle",
+                "tool-view.whitePages.toggle",
+                "tool-view.pageSetup.toggle",
+                "tool-view.theme.toggle",
+            ];
+            let bar = self.area("toolbar").unwrap();
+            let areas: Vec<_> = names
+                .iter()
+                .filter_map(|name| Some((*name, self.area(name)?)))
+                .collect();
+            for (index, (name, area)) in areas.iter().enumerate() {
+                if area.left() < bar.left() || area.right() > bar.right() {
+                    wrong.push(format!("{width}: {name} leaves the bar"));
+                }
+                for (other, beside) in &areas[index + 1..] {
+                    if area.intersects(beside) {
+                        wrong.push(format!("{width}: {name} and {other}"));
+                    }
+                }
+            }
+        }
+        wrong
     }
 
     pub fn select(&mut self, from: u32, to: u32) {
@@ -365,38 +402,25 @@ fn the_tools_never_overlap_in_any_window(cx: &mut TestAppContext) {
         shelf.point_and_click("tool-view.theme.toggle");
     }
     assert!(shelf.has("tool-view.whitePages.toggle"));
-    let mut wrong = Vec::new();
-    for step in 0..80u16 {
-        let width = 360.0 + 20.0 * f32::from(step);
-        shelf.resize(width);
-        let names = [
-            "tool-view.sidebar.toggle",
-            "tool-editor.undo",
-            "tool-editorOptions",
-            "tool-styles",
-            "tool-fonts",
-            "tool-sizes",
-            "textTools",
-            "tool-view.moreTools.toggle",
-            "tool-view.whitePages.toggle",
-            "tool-view.pageSetup.toggle",
-            "tool-view.theme.toggle",
-        ];
-        let areas: Vec<_> = names
-            .iter()
-            .filter_map(|name| Some((*name, shelf.area(name)?)))
-            .collect();
-        for (index, (name, area)) in areas.iter().enumerate() {
-            if area.left() < px(0.0) || area.right() > px(width) {
-                wrong.push(format!("{width}: {name} leaves the window"));
-            }
-            for (other, beside) in &areas[index + 1..] {
-                if area.intersects(beside) {
-                    wrong.push(format!("{width}: {name} and {other}"));
-                }
-            }
-        }
+    let wrong = shelf.overlapping_tools();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_tools_never_overlap_inside_the_shadow_of_the_window(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    if !shelf.has("tool-view.whitePages.toggle") {
+        shelf.point_and_click("tool-view.theme.toggle");
     }
+    assert!(shelf.has("tool-view.whitePages.toggle"));
+    let tiling = Tiling::default();
+    let window = shelf.cx.update(|window, _| window.window_handle());
+    shelf
+        .cx
+        .simulate_window_decorations_change(window, Decorations::Client { tiling });
+    let wrong = shelf.overlapping_tools();
     assert!(wrong.is_empty(), "{wrong:#?}");
     finish(&mut shelf);
 }

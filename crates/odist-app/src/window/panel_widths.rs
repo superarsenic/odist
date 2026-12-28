@@ -1,4 +1,5 @@
 use super::main_window::MainWindow;
+use crate::platform::room_in;
 use crate::theme::Theme;
 use crate::theme::in_units;
 use crate::theme::px;
@@ -85,7 +86,7 @@ impl MainWindow {
             chapters: wanted(SidePanel::Chapters),
             settings: wanted(SidePanel::Settings),
         };
-        let room = in_units(window.viewport_size().width);
+        let room = in_units(room_in(window).width);
         widths.fitting(room).of(panel)
     }
 

@@ -1,6 +1,7 @@
 use super::brand_note::{brand_name, brand_note};
 use super::main_window::MainWindow;
 use crate::keys::{CommandHost, Keys};
+use crate::platform::room_in;
 use crate::theme::Theme;
 use crate::theme::{font_size, px, space};
 use gpui::{
@@ -254,7 +255,7 @@ impl MainWindow {
     }
 
     pub(super) fn menu_titles(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let has_room = window.viewport_size().width >= px(ROOM_FOR_THE_NAME);
+        let has_room = room_in(window).width >= px(ROOM_FOR_THE_NAME);
         let mut titles = vec![self.own_title(has_room, cx)];
         if self.is_shown(Switch::MenuBar, cx) {
             titles.extend(MENUS.iter().enumerate().skip(1).map(|(index, menu)| {
@@ -361,7 +362,7 @@ fn filled(
     window: &mut Window,
     cx: &mut Context<PopupMenu>,
 ) -> PopupMenu {
-    let tallest = window.viewport_size().height - px(ROOM_FOR_THE_BAR);
+    let tallest = room_in(window).height - px(ROOM_FOR_THE_BAR);
     let menu = menu.min_w(px(WIDTH)).max_h(tallest).scrollable(true);
     lines.iter().fold(menu, |menu, line| match line {
         Line::Separator => menu.separator(),

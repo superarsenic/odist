@@ -6,6 +6,7 @@ use crate::borders::{BorderAction, COLOR_COMMANDS};
 use crate::editor::{EditorCommand, EditorView, Formatting, FormattingPlace, Shared, palette};
 use crate::files::Project;
 use crate::keys::{CommandHost, Keys};
+use crate::platform::room_in;
 use crate::theme::px;
 use crate::theme::{Theme, font_size, small_font_size};
 use crate::theme::{in_units, row_height, space};
@@ -441,7 +442,7 @@ impl MainWindow {
             .iter()
             .map(|tool| width_of(std::slice::from_ref(*tool)))
             .sum();
-        let width = in_units(window.viewport_size().width);
+        let width = in_units(room_in(window).width);
         let fixed = self.shown_tools(FIXED_TOOLS, cx);
         let fixed_width = fixed
             .iter()

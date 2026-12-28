@@ -3,6 +3,7 @@ use super::fields::DISABLED_OPACITY;
 use super::toolbar::{described, icon};
 use crate::editor::Page;
 use crate::files::Project;
+use crate::platform::room_in;
 use crate::theme::SYSTEM_FONT;
 use crate::theme::px;
 use crate::theme::{Theme, font_size, small_font_size};
@@ -602,7 +603,7 @@ impl Chooser {
         } else {
             0.0
         };
-        let room = in_units(window.viewport_size().height) - ROOM_ABOVE_AND_BELOW - footer;
+        let room = in_units(room_in(window).height) - ROOM_ABOVE_AND_BELOW - footer;
         let wanted = self.offered.row_height() * count as f32;
         let row = self.offered.row_height();
         div()

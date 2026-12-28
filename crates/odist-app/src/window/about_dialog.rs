@@ -3,6 +3,7 @@ use super::dialogs::{Dismiss, field, frame, heading};
 use super::fields::section;
 use super::main_window::NAME;
 use crate::licences::{Licences, Part, licences};
+use crate::platform::room_in;
 use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
 use crate::theme::{in_units, row_height, space};
@@ -227,7 +228,7 @@ impl Render for AboutDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = Theme::of(cx).muted;
         let has_parts = !self.licences.parts().is_empty();
-        let room = in_units(window.viewport_size().height) - ROOM_AROUND;
+        let room = in_units(room_in(window).height) - ROOM_AROUND;
         let height = room.clamp(LEAST_HEIGHT, HEIGHT);
         let shown = has_parts.then(|| {
             let input = Input::new(&self.query).aria_label("Search the parts");

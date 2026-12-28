@@ -3,6 +3,7 @@ use super::button::button;
 use super::dialogs::{Dismiss, KEYS, frame};
 use super::main_window::{MainWindow, NAME, Question};
 use super::toolbar::icon;
+use crate::platform::room_in;
 use crate::theme::{Theme, in_units, px, row_height, small_font_size, space};
 use crate::updates::{RELEASES_PAGE, Updates, VERSION, in_plain_words, updates};
 use gpui::accesskit::Live;
@@ -359,7 +360,7 @@ impl Render for UpdateNotice {
             return div().into_any_element();
         }
         let theme = Theme::of(cx);
-        let has_words = in_units(window.viewport_size().width) >= ROOM_FOR_WORDS;
+        let has_words = in_units(room_in(window).width) >= ROOM_FOR_WORDS;
         div()
             .id("update-notice")
             .debug_selector(|| "update-notice".into())

@@ -1,4 +1,5 @@
 use super::toolbar::icon;
+use crate::platform::frame_of;
 use crate::theme::Theme;
 use crate::theme::{px, space};
 use gpui::{
@@ -27,7 +28,7 @@ pub fn centred_title(title: String, cx: &App) -> AnyElement {
             let unlimited = size(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
             let mut shown = in_the_middle(title.clone(), &theme);
             let mut extent = shown.layout_as_root(unlimited, window, cx);
-            let middle = window.viewport_size().width / 2.0;
+            let middle = frame_of(window).center().x;
             let left = left_in_the_middle(room, extent.width, middle);
             if left.is_none() {
                 if room.size.width < px(NARROWEST) {

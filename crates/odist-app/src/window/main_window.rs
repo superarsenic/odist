@@ -47,7 +47,7 @@ use crate::editor::{
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
-use crate::platform::{backdrop_of, backdrops, has_own_title_bar};
+use crate::platform::{backdrop_of, backdrops, has_own_title_bar, room_in};
 use crate::theme::InterfaceFont;
 use crate::theme::{
     ACCENT_OF_SCHEME, Accent, OWN_ACCENT, Palette as ColorScheme, Theme, font_size, small_font_size,
@@ -535,7 +535,7 @@ impl MainWindow {
     fn wear_size(&self, window: &mut Window, cx: &mut Context<Self>) {
         let settings = self.project.read(cx).settings();
         let size = settings.map(ComputerSettings::interface_size);
-        let room = window.viewport_size();
+        let room = room_in(window);
         let room = [room.width, room.height].map(f32::from);
         let least = [SMALLEST_WIDTH, SMALLEST_HEIGHT];
         let is_compact = settings.is_some_and(|settings| settings.is_on(Switch::Compact));
@@ -1739,7 +1739,7 @@ impl MainWindow {
         let words = self.words.read(cx).text();
         let language = project.can_change_look().then(|| project.language(cx));
         let exporting = project.export_status();
-        let has_room = window.viewport_size().width > px(ROOM_FOR_LANGUAGE);
+        let has_room = room_in(window).width > px(ROOM_FOR_LANGUAGE);
         (!self.is_start_shown(cx)).then(|| {
             let told = Told {
                 vim: self.vim_status(cx),
@@ -1885,7 +1885,7 @@ impl Render for MainWindow {
         let is_toolbar_shown = self.is_toolbar_shown(cx);
         let tools = is_toolbar_shown.then(|| self.toolbar(window, cx)).flatten();
         let keys = cx.global::<Keys>().shown_for(SHOW_COMMANDS);
-        let has_room_for_keys = window.viewport_size().width >= px(ROOM_FOR_KEYS_IN_THE_BAR);
+        let has_room_for_keys = room_in(window).width >= px(ROOM_FOR_KEYS_IN_THE_BAR);
         let commands_text = if has_room_for_keys {
             format!("Commands  {keys}")
         } else {
@@ -1959,7 +1959,7 @@ impl Render for MainWindow {
             .children(self.review_offer(cx))
             .child(self.messages.clone())
             .children(self.quiet_status(cx));
-        let room = in_units(window.viewport_size().width);
+        let room = in_units(room_in(window).width);
         let find_bar = (!self.is_divided(cx))
             .then(|| self.find_bar(room, window, cx))
             .flatten();

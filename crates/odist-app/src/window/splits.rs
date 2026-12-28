@@ -2,6 +2,7 @@ use super::main_window::MainWindow;
 use super::toolbar::{described, icon};
 use crate::editor::{EditorView, Notice, ZoomStep};
 use crate::files::SplitCommand;
+use crate::platform::room_in;
 use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
 use crate::theme::{in_units, row_height, space};
@@ -133,7 +134,7 @@ impl MainWindow {
         let theme = Theme::of(cx);
         let left = self.panel_width(SidePanel::Chapters, window, cx);
         let right = self.panel_width(SidePanel::Settings, window, cx);
-        let width = in_units(window.viewport_size().width) - left - right;
+        let width = in_units(room_in(window).width) - left - right;
         let project = self.project().read(cx);
         let dividers = project.panes().dividers();
         let panes: Vec<_> = project

@@ -1,6 +1,7 @@
 use super::main_window::MainWindow;
 use super::vim::written;
 use crate::keys::CommandHost;
+use crate::platform::room_in;
 use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
 use crate::theme::{in_units, space};
@@ -111,7 +112,7 @@ impl MainWindow {
             return None;
         }
         let theme = Theme::of(cx);
-        let most = columns_in(window.viewport_size().width);
+        let most = columns_in(room_in(window).width);
         let columns = packed(&self.key_hints.sections, most);
         let panel = div()
             .id("key-hints")

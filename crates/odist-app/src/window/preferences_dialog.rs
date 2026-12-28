@@ -14,7 +14,7 @@ use super::toolbar::icon;
 use crate::editor::{Cursor, Writer};
 use crate::files::Project;
 use crate::keys::Keys;
-use crate::platform::backdrops;
+use crate::platform::{backdrops, room_in};
 use crate::theme::px;
 use crate::theme::{
     ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT, PALETTES, Palette, Theme, small_font_size,
@@ -1053,7 +1053,7 @@ impl Render for PreferencesDialog {
         if self.shows_schemes && !self.choices[Field::Scheme as usize].is_focused(window) {
             self.shows_schemes = false;
         }
-        let room = window.viewport_size();
+        let room = room_in(window);
         let width = (in_units(room.width) - AROUND).min(WIDTH);
         let height = (in_units(room.height) - AROUND).min(HEIGHT);
         styled_frame(width, cx)

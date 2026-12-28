@@ -12,6 +12,7 @@ use super::style_form::{StyleForm, StylePlace};
 use super::style_key::{StyleKey, StyleTab};
 use crate::editor::{EditorView, Sample, StylePreview, StyledWords};
 use crate::files::Project;
+use crate::platform::room_in;
 use crate::theme::px;
 use crate::theme::{Theme, small_font_size};
 use crate::theme::{in_units, row_height, space};
@@ -838,7 +839,7 @@ impl Focusable for StylesDialog {
 
 impl Render for StylesDialog {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let room = window.viewport_size();
+        let room = room_in(window);
         let width = (in_units(room.width) - AROUND).min(WIDTH);
         let height = (in_units(room.height) - AROUND).min(HEIGHT);
         styled_frame(width, cx)
