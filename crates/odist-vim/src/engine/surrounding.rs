@@ -43,6 +43,7 @@ impl Engine {
         sign: char,
     ) {
         let Some((start, end)) = without_outer_spaces(view, start, end) else {
+            self.land(view, start);
             self.fail();
             return;
         };

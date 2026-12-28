@@ -148,3 +148,13 @@ fn hints_list_the_signs() {
         assert!(hints.iter().any(|hint| hint.keys == expected), "{keys}");
     }
 }
+
+#[test]
+fn surrounding_only_spaces_changes_nothing_and_drops_the_selection() {
+    let mut host = TestHost::new("a    b");
+    let mut engine = Engine::default();
+    run(&mut host, &mut engine, "lvlS)");
+    assert!(host.selection.is_empty());
+    assert_eq!(engine.mode(), Mode::Normal);
+    assert_eq!(text_of(&host, 0).as_str(), "a    b");
+}
