@@ -2,6 +2,11 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.5
+
+**New**
+- "Import chapters…" reads LibreOffice files (.odt), in the same way as Word files. Comments, replies and tracked changes come along with the names of their authors.
+
 ## 0.7.4
 
 **New**

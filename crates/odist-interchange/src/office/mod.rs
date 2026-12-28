@@ -14,6 +14,7 @@ mod word;
 mod xml;
 
 pub use book::{Book, BookChapter, LinkTarget, PageNumbers};
+pub use odt::reading::from_open_document;
 pub use odt::write_open_document;
 pub use word::{KeepPicture, MAX_OFFICE_BYTES, OfficeImport, from_word, write_word};
 

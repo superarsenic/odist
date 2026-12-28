@@ -2,7 +2,7 @@ mod blocks;
 mod look;
 mod numbering;
 mod parts;
-mod reading;
+pub mod reading;
 mod runs;
 mod styles;
 mod table;

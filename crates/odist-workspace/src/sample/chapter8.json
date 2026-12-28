@@ -262,10 +262,10 @@
     {
       "id": "d9cd544c-35f6-5612-a794-fef38567d12a",
       "kind": "paragraph",
-      "text": "Import chapters… reads Word files, Markdown files and JSON files. It makes a new chapter from each file.",
+      "text": "Import chapters… reads Word, LibreOffice, Markdown and JSON files. It makes a new chapter from each file.",
       "runs": [
         {"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 88}
+        {"length": 89}
       ]
     },
     {

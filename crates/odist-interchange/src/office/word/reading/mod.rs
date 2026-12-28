@@ -1,10 +1,10 @@
 mod blocks;
 mod changes;
 mod comments;
-mod format;
+pub mod format;
 mod inline;
 mod lists;
-mod parts;
+pub mod parts;
 mod pictures;
 mod styles;
 mod table;
@@ -21,8 +21,8 @@ use format::{ParagraphFormat, TextFormat};
 use inline::{Field, Line};
 use lists::Lists;
 use odist_core::{
-    CharacterStyleRef, Document, DocumentParts, Id, MarkRun, Marks, Node, NodeKind, Picture,
-    StyleRef, StyleSheet, Text, edit,
+    CharacterStyleRef, Document, DocumentParts, Id, MAX_HEADING_LEVEL, MarkRun, Marks, Node,
+    NodeKind, Picture, StyleRef, StyleSheet, Text, edit,
 };
 use parts::Parts;
 use pictures::{BoxedText, Floating};
@@ -34,7 +34,7 @@ use styles::{Role, WordStyle, WordStyles, has_switch};
 use usual::Usual;
 
 pub const MAX_OFFICE_BYTES: usize = 1_000_000_000;
-const MOST_TIME: Duration = Duration::from_secs(120);
+pub const MOST_TIME: Duration = Duration::from_secs(120);
 const LINK_TO_BOOKMARK: &str = "bookmark:";
 const LONGEST_DETAIL_NAME: usize = 200;
 const LONGEST_DETAIL: usize = 10_000;
@@ -59,6 +59,17 @@ pub fn from_word(
     let budget = Budget::of(MOST_TIME);
     let mut archive = Archive::open(bytes)?;
     let parts = Parts::read(&mut archive, &budget)?;
+    read_parts(&parts, &mut archive, &budget, sheet, keep_picture, link_to)
+}
+
+pub fn read_parts(
+    parts: &Parts,
+    archive: &mut Archive,
+    budget: &Budget,
+    sheet: &StyleSheet,
+    keep_picture: &mut KeepPicture,
+    link_to: impl Fn(Id, Id) -> String,
+) -> Result<OfficeImport, ImportError> {
     let styles = WordStyles::read(parts.styles.as_ref(), &parts.theme, sheet);
     let mut media = |path: &str| {
         let bytes = archive.read(path, MAX_ASSET_BYTES).ok()??;
@@ -67,12 +78,12 @@ pub fn from_word(
     let body = parts.document.child("w:body");
     let body = body.ok_or(ImportError::NoContent)?;
     let mut authors = Authors::default();
-    let remarks = Remarks::read(&parts, &mut authors);
+    let remarks = Remarks::read(parts, &mut authors);
     let reader = Reader {
-        parts: &parts,
+        parts,
         styles: &styles,
         sheet,
-        budget: &budget,
+        budget,
         media: &mut media,
         lists: Lists::read(parts.numbering.as_ref()),
         usual: HashMap::new(),
@@ -266,6 +277,10 @@ impl<'a> Reader<'a> {
         }
         let style = match word.style {
             StyleRef::Body if is_in_note => StyleRef::Footnote,
+            StyleRef::Body if self.parts.is_open_document => own
+                .outline
+                .filter(|level| *level < MAX_HEADING_LEVEL)
+                .map_or(StyleRef::Body, |level| StyleRef::Heading(level + 1)),
             style => style,
         };
         Shape {
@@ -285,7 +300,11 @@ impl<'a> Reader<'a> {
             && named.character.is_none()
             && named.role != Role::Hyperlink
         {
-            shown = shown.beneath_style(&named.text);
+            shown = if self.parts.is_open_document {
+                shown.beneath(&named.text)
+            } else {
+                shown.beneath_style(&named.text)
+            };
         }
         RunFormat {
             shown: shown.beneath(&own),

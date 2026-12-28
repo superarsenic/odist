@@ -83,21 +83,23 @@ impl Ends {
         }
         let mut found: Vec<(usize, AnnotationMark)> = Vec::new();
         for siblings in siblings.values() {
+            let mut incoming: Vec<AnnotationMark> = Vec::new();
             for (place, index) in siblings.iter().enumerate() {
+                let arrived = std::mem::take(&mut incoming);
                 let Some(node) = nodes.get(*index) else {
                     continue;
                 };
                 let next = siblings.get(place + 1);
                 for mark in self.0.get(&node.id).into_iter().flatten() {
-                    if is_whole(node, mark.role) {
+                    let has_own = arrived.iter().any(|known| known.role == mark.role);
+                    if is_whole(node, mark.role) && !has_own {
                         found.push((*index, *mark));
-                    } else if let Some(next) = next
-                        && nodes
-                            .get(*next)
-                            .is_some_and(|next| next.kind == NodeKind::Paragraph)
-                    {
-                        found.push((*next, *mark));
+                    } else {
+                        incoming.push(*mark);
                     }
+                }
+                if node.kind == NodeKind::Paragraph {
+                    found.extend(arrived.into_iter().map(|mark| (*index, mark)));
                 }
                 let is_last = next.is_none_or(|next| {
                     nodes

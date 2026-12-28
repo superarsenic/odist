@@ -3,8 +3,8 @@ use crate::{ImportedPicture, ProjectPath, ProjectPlace, imported_picture};
 use odist_core::{Document, Id, StyleSheet};
 use odist_interchange::{
     Asset, Assets, ImagePath, ImportError, MAX_ASSET_BYTES, MAX_JSON_BYTES, MAX_MARKDOWN_BYTES,
-    MAX_OFFICE_BYTES, Picture, assets_used_by, from_json, from_markdown, from_word, is_external,
-    portable_name, with_links,
+    MAX_OFFICE_BYTES, Picture, assets_used_by, from_json, from_markdown, from_open_document,
+    from_word, is_external, portable_name, with_links,
 };
 use odist_store::{DOCUMENT_EXTENSION, DocumentStore, StoreError};
 use std::collections::HashMap;
@@ -16,6 +16,7 @@ use thiserror::Error;
 
 const MARKDOWN_EXTENSIONS: [&str; 4] = ["md", "markdown", "mdown", "mkd"];
 const WORD_EXTENSIONS: [&str; 3] = ["docx", "docm", "doc"];
+const OPEN_DOCUMENT_EXTENSIONS: [&str; 2] = ["odt", "ott"];
 const UNNAMED: &str = "Imported";
 const LONGEST_NAME: usize = 180;
 const NUMBERS: u32 = 10_000;
@@ -81,7 +82,9 @@ fn read_chapter(file: &Path, sheet: &StyleSheet) -> Result<Content, ImportProble
     if has_extension(file, &MARKDOWN_EXTENSIONS) {
         read_markdown(file)
     } else if has_extension(file, &WORD_EXTENSIONS) {
-        read_word(file, sheet)
+        read_office(file, sheet, false)
+    } else if has_extension(file, &OPEN_DOCUMENT_EXTENSIONS) {
+        read_office(file, sheet, true)
     } else {
         read_json(file)
     }
@@ -108,7 +111,11 @@ fn has_extension(file: &Path, known: &[&str]) -> bool {
         .any(|known| extension.eq_ignore_ascii_case(known))
 }
 
-fn read_word(file: &Path, sheet: &StyleSheet) -> Result<Content, ImportProblem> {
+fn read_office(
+    file: &Path,
+    sheet: &StyleSheet,
+    is_open_document: bool,
+) -> Result<Content, ImportProblem> {
     let bytes = read_at_most(file, MAX_OFFICE_BYTES)?;
     let mut assets = Assets::new();
     let mut keep = |bytes: &[u8]| {
@@ -124,7 +131,11 @@ fn read_word(file: &Path, sheet: &StyleSheet) -> Result<Content, ImportProblem> 
         }
         .to_string()
     };
-    let read = from_word(&bytes, sheet, &mut keep, link_to)?;
+    let read = if is_open_document {
+        from_open_document(&bytes, sheet, &mut keep, link_to)?
+    } else {
+        from_word(&bytes, sheet, &mut keep, link_to)?
+    };
     let used = assets_used_by(&read.document);
     assets.retain(|asset, _| used.contains(asset.as_str()));
     Ok(Content {

@@ -16,7 +16,7 @@ pub fn kept(bytes: &[u8]) -> Option<Picture> {
     })
 }
 
-fn link_to(document: Id, paragraph: Id) -> String {
+pub fn link_to(document: Id, paragraph: Id) -> String {
     format!("place:{document}#{paragraph}")
 }
 
@@ -53,7 +53,7 @@ fn shown_marks(marks: &Marks) -> String {
     shown.join(" ")
 }
 
-fn outline(document: &Document) -> String {
+pub fn outline(document: &Document) -> String {
     let mut lines = Vec::new();
     let mut open: Vec<_> = document.roots().iter().rev().map(|id| (*id, 0)).collect();
     while let Some((id, depth)) = open.pop() {
@@ -116,7 +116,11 @@ fn differences(before: &str, after: &str) -> String {
 fn check_round_trip(document: Document, sheet: &StyleSheet, setup: PageSetup, expected: &str) {
     let file = written(vec![document.clone()], sheet, setup);
     let import = read(&file, sheet).unwrap();
-    let found = differences(&outline(&document), &outline(&import.document));
+    check_same(&document, &import.document, expected);
+}
+
+pub fn check_same(document: &Document, imported: &Document, expected: &str) {
+    let found = differences(&outline(document), &outline(imported));
     let sorted = |text: &str| {
         let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
         lines.sort();
@@ -136,7 +140,7 @@ const NAMESPACES: &str = concat!(
 );
 const RELATIONS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
-fn zipped(parts: &[(String, Vec<u8>)]) -> Vec<u8> {
+pub fn zipped(parts: &[(String, Vec<u8>)]) -> Vec<u8> {
     let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
     for (name, bytes) in parts {
         let options = SimpleFileOptions::default();
@@ -146,7 +150,7 @@ fn zipped(parts: &[(String, Vec<u8>)]) -> Vec<u8> {
     archive.finish().unwrap().into_inner()
 }
 
-fn unzipped(file: &[u8]) -> Vec<(String, Vec<u8>)> {
+pub fn unzipped(file: &[u8]) -> Vec<(String, Vec<u8>)> {
     let mut archive = zip::ZipArchive::new(Cursor::new(file)).unwrap();
     let mut parts = Vec::new();
     for index in 0..archive.len() {
@@ -228,10 +232,7 @@ fn r(text: &str) -> String {
     format!("<w:r><w:t xml:space=\"preserve\">{text}</w:t></w:r>")
 }
 
-#[test]
-fn a_book_with_everything_comes_back() {
-    let (chapters, sheet) = sample();
-    let [first, second] = chapters.try_into().unwrap();
+pub fn expected_of_sample() -> String {
     let bare = "\"border-bottom\": String(\"none\"), \"border-left\": String(\"none\"), \
          \"border-right\": String(\"none\"), \"border-top\": String(\"none\")";
     let mut expected = vec![
@@ -269,7 +270,14 @@ fn a_book_with_everything_comes_back() {
     }
     expected.push("-     Paragraph Body Attributes({}) []".to_owned());
     expected.push("+     Paragraph Footnote Attributes({}) []".to_owned());
-    check_round_trip(first, &sheet, PageSetup::default(), &expected.join("\n"));
+    expected.join("\n")
+}
+
+#[test]
+fn a_book_with_everything_comes_back() {
+    let (chapters, sheet) = sample();
+    let [first, second] = chapters.try_into().unwrap();
+    check_round_trip(first, &sheet, PageSetup::default(), &expected_of_sample());
     check_round_trip(second, &sheet, PageSetup::default(), "");
 }
 
@@ -660,7 +668,7 @@ fn other_files_are_refused() {
     assert!(of(&zipped(&parts)).is_some());
 }
 
-fn letters(document: &Document) -> String {
+pub fn letters(document: &Document) -> String {
     let is_in_notes = |id: Option<Id>| {
         let mut parents = std::iter::successors(id, |id| document.node(*id)?.parent);
         parents.any(|id| document.node(id).unwrap().kind == NodeKind::Notes)
@@ -671,6 +679,35 @@ fn letters(document: &Document) -> String {
     all.chars()
         .filter(|letter| "abé中😀".contains(*letter))
         .collect()
+}
+
+type Damage = (prop::sample::Index, prop::sample::Index, u8);
+
+pub fn damage(bytes: &mut Vec<u8>, changes: Vec<Damage>) {
+    let text = String::from_utf8_lossy(bytes).into_owned();
+    let mut pieces: Vec<String> = text.split_inclusive('>').map(str::to_owned).collect();
+    let values = ["-1", "", "4294967296", "NaN", "restart", "1"];
+    for (at, other, kind) in changes {
+        if pieces.is_empty() {
+            break;
+        }
+        let (at, other) = (at.index(pieces.len()), other.index(pieces.len()));
+        let is_closed = |at: usize| pieces[at].contains("/>") && !pieces[at].contains("?>");
+        match kind {
+            0 if is_closed(at) => {
+                pieces.remove(at);
+            }
+            1 if is_closed(at) => pieces.insert(other.max(2), pieces[at].clone()),
+            2 if is_closed(at) && is_closed(other) => pieces.swap(at, other),
+            _ => {
+                let quotes: Vec<usize> = pieces[at].match_indices('"').map(|(at, _)| at).collect();
+                if let [.., start, end] = quotes[..] {
+                    pieces[at].replace_range(start + 1..end, values[other % values.len()]);
+                }
+            }
+        }
+    }
+    *bytes = pieces.concat().into_bytes();
 }
 
 proptest! {
@@ -706,31 +743,7 @@ proptest! {
         } else {
             parts.iter().position(|(name, _)| name == "word/document.xml").unwrap()
         };
-        let text = String::from_utf8_lossy(&parts[index].1).into_owned();
-        let mut pieces: Vec<String> = text.split_inclusive('>').map(str::to_owned).collect();
-        let values = ["-1", "", "4294967296", "NaN", "restart", "1"];
-        for (at, other, kind) in changes {
-            if pieces.is_empty() {
-                break;
-            }
-            let (at, other) = (at.index(pieces.len()), other.index(pieces.len()));
-            let is_closed = |at: usize| pieces[at].contains("/>") && !pieces[at].contains("?>");
-            match kind {
-                0 if is_closed(at) => {
-                    pieces.remove(at);
-                }
-                1 if is_closed(at) => pieces.insert(other.max(2), pieces[at].clone()),
-                2 if is_closed(at) && is_closed(other) => pieces.swap(at, other),
-                _ => {
-                    let quotes: Vec<usize> =
-                        pieces[at].match_indices('"').map(|(at, _)| at).collect();
-                    if let [.., start, end] = quotes[..] {
-                        pieces[at].replace_range(start + 1..end, values[other % values.len()]);
-                    }
-                }
-            }
-        }
-        parts[index].1 = pieces.concat().into_bytes();
+        damage(&mut parts[index].1, changes);
         if let Ok(import) = read(&zipped(&parts), &sheet) {
             prop_assert_eq!(import.document.validate(), Ok(()));
         }

@@ -12,6 +12,7 @@ mod html_import;
 mod json;
 mod markdown;
 mod open_document_export;
+mod open_document_import;
 mod paste;
 mod word_export;
 mod word_import;

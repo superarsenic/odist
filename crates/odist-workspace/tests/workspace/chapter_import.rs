@@ -5,7 +5,7 @@ use odist_core::{
 };
 use odist_interchange::{
     Asset, Assets, Book, BookChapter, ImportError, MAX_JSON_BYTES, MAX_MARKDOWN_BYTES, PageNumbers,
-    Picture, to_json, to_plain_text, write_word,
+    Picture, to_json, to_plain_text, write_open_document, write_word,
 };
 use odist_store::{DocumentStore, StoreError};
 use odist_workspace::{
@@ -467,7 +467,7 @@ fn a_picture_is_found_by_its_name_as_written_and_then_decoded() {
     assert_eq!(imported.missing, [""; 0]);
 }
 
-fn word_file(document: Document, asset: &Asset) -> Vec<u8> {
+fn office_file(document: Document, asset: &Asset, is_open_document: bool) -> Vec<u8> {
     let sheet = StyleSheet::default();
     let chapters = [BookChapter {
         name: "One".into(),
@@ -486,11 +486,23 @@ fn word_file(document: Document, asset: &Asset) -> Vec<u8> {
             Some((place.document, place.paragraph))
         },
     };
-    write_word(&book, &mut |_, _| Some(asset.clone()), &|| false).unwrap()
+    let mut find = |_: usize, _: &str| Some(asset.clone());
+    let written = if is_open_document {
+        write_open_document(&book, &mut find, &|| false)
+    } else {
+        write_word(&book, &mut find, &|| false)
+    };
+    written.unwrap()
 }
 
 #[test]
-fn a_word_file_keeps_its_pictures_and_the_links_inside_it() {
+fn an_office_file_keeps_its_pictures_and_the_links_inside_it() {
+    for (name, is_open_document) in [("A book.docx", false), ("A book.odt", true)] {
+        check_office_file(name, is_open_document);
+    }
+}
+
+fn check_office_file(name: &str, is_open_document: bool) {
     let place = Place::new();
     let picture = imported_picture(&png(4, 2)).unwrap();
     let node = |text: &str| Node::paragraph(Text::plain(text));
@@ -510,7 +522,10 @@ fn a_word_file_keeps_its_pictures_and_the_links_inside_it() {
         target,
     ];
     let document = Document::from_parts(DocumentParts::in_order(id, nodes)).unwrap();
-    let file = place.file("A book.docx", word_file(document, &picture.asset));
+    let file = place.file(
+        name,
+        office_file(document, &picture.asset, is_open_document),
+    );
     let imported = place.import(&file);
     assert_eq!(imported.name, "A book.odist");
     assert!(imported.missing.is_empty());
@@ -527,7 +542,7 @@ fn a_word_file_keeps_its_pictures_and_the_links_inside_it() {
 #[test]
 fn an_old_or_damaged_word_file_is_refused() {
     let place = Place::new();
-    for name in ["old.doc", "broken.docx"] {
+    for name in ["old.doc", "broken.docx", "broken.odt"] {
         let file = place.file(name, b"\xD0\xCF\x11\xE0 not a zip");
         let (problem, _) = place.problem(&file);
         let ImportProblem::Refused(problem) = problem else {

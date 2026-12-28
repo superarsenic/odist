@@ -351,6 +351,7 @@ impl ParagraphFormat {
             rule: match spacing.attribute("w:lineRule") {
                 Some("exact") => LineSpacingRule::Exactly,
                 Some("atLeast") => LineSpacingRule::AtLeast,
+                Some("leading") => LineSpacingRule::Leading,
                 _ => LineSpacingRule::Proportional,
             },
             value,

@@ -11,18 +11,29 @@ pub const MAX_PART_BYTES: usize = 200_000_000;
 const MOST_ELEMENTS: usize = 6_000_000;
 const DEEPEST_ELEMENT: usize = 200;
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Element {
     pub name: Arc<str>,
     attributes: Vec<(Arc<str>, Box<str>)>,
     pub children: Vec<Child>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum Child {
     Element(Element),
     Text(String),
 }
+
+const OPEN_DOCUMENT: [(&str, &str); 8] = [
+    ("office", "office:"),
+    ("style", "style:"),
+    ("text", "text:"),
+    ("table", "table:"),
+    ("drawing", "draw:"),
+    ("xsl-fo-compatible", "fo:"),
+    ("svg-compatible", "svg:"),
+    ("meta", "meta:"),
+];
 
 #[derive(Default)]
 struct Names(HashSet<Arc<str>>);
@@ -42,6 +53,12 @@ fn prefix_of(namespace: &[u8]) -> &'static str {
     let Ok(namespace) = std::str::from_utf8(namespace) else {
         return "";
     };
+    if let Some(name) = namespace.strip_prefix("urn:oasis:names:tc:opendocument:xmlns:") {
+        return OPEN_DOCUMENT
+            .iter()
+            .find_map(|(known, prefix)| (name.strip_suffix(":1.0")? == *known).then_some(*prefix))
+            .unwrap_or_default();
+    }
     let end = namespace.rsplit('/').next().unwrap_or_default();
     let is_office = namespace.starts_with("http://schemas.openxmlformats.org/")
         || namespace.starts_with("http://purl.oclc.org/ooxml/");
@@ -50,6 +67,8 @@ fn prefix_of(namespace: &[u8]) -> &'static str {
         "http://schemas.microsoft.com/office/word/2012/wordml" => "w15:",
         "http://schemas.openxmlformats.org/markup-compatibility/2006" => "mc:",
         "http://purl.org/dc/elements/1.1/" => "dc:",
+        "http://www.w3.org/1999/xlink" => "xlink:",
+        "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" => "loext:",
         "urn:schemas-microsoft-com:vml" => "v:",
         "http://www.w3.org/XML/1998/namespace" => "xml:",
         _ if is_office && namespace.contains("/wordprocessingml/") => "w:",
@@ -153,6 +172,44 @@ impl Element {
             attributes,
             children: Vec::new(),
         })
+    }
+
+    pub fn named(name: &str) -> Self {
+        Self {
+            name: name.into(),
+            ..Self::default()
+        }
+    }
+
+    pub fn of_text(name: &str, text: impl Into<String>) -> Self {
+        Self {
+            children: vec![Child::Text(text.into())],
+            ..Self::named(name)
+        }
+    }
+
+    pub fn with(mut self, name: &str, value: impl Into<String>) -> Self {
+        let value = value.into().into_boxed_str();
+        self.attributes.push((name.into(), value));
+        self
+    }
+
+    pub fn holding(mut self, child: Self) -> Self {
+        self.add(child);
+        self
+    }
+
+    pub fn add(&mut self, child: Self) {
+        self.children.push(Child::Element(child));
+    }
+
+    pub fn take_attributes(&mut self, other: Self) {
+        for (name, value) in other.attributes {
+            match self.attributes.iter_mut().find(|(known, _)| *known == name) {
+                Some((_, known)) => *known = value,
+                None => self.attributes.push((name, value)),
+            }
+        }
     }
 
     pub fn attribute(&self, name: &str) -> Option<&str> {

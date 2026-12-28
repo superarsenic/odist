@@ -7,14 +7,14 @@ use std::collections::HashMap;
 
 const MAIN_PART: &str = "word/document.xml";
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Relation {
     kind: String,
     pub target: String,
     pub is_external: bool,
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Relations {
     all: HashMap<String, Relation>,
     folder: String,
@@ -48,6 +48,15 @@ impl Relations {
             }
         }
         Ok(relations)
+    }
+
+    pub fn add(&mut self, id: String, target: &str, is_external: bool) {
+        let relation = Relation {
+            kind: String::new(),
+            target: target.to_owned(),
+            is_external,
+        };
+        self.all.insert(id, relation);
     }
 
     pub fn get(&self, id: &str) -> Option<&Relation> {
@@ -98,6 +107,7 @@ pub struct Parts {
     pub own_details: Option<Element>,
     pub theme: Theme,
     pub numbering: Option<Element>,
+    pub is_open_document: bool,
 }
 
 impl Parts {
@@ -144,6 +154,7 @@ impl Parts {
             own_details,
             theme: theme.as_ref().map(Theme::read).unwrap_or_default(),
             numbering,
+            is_open_document: false,
         })
     }
 }

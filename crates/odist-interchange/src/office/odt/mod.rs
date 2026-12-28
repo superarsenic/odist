@@ -3,6 +3,7 @@ mod blocks;
 mod lists;
 mod look;
 mod pages;
+pub mod reading;
 mod runs;
 mod styles;
 mod table;

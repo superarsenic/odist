@@ -35,7 +35,7 @@ impl fmt::Display for ImagePath {
     }
 }
 
-fn without_percent_signs(address: &str) -> Option<String> {
+pub fn without_percent_signs(address: &str) -> Option<String> {
     let mut bytes = Vec::with_capacity(address.len());
     let mut rest = address.as_bytes();
     while let [first, after @ ..] = rest {
