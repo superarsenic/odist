@@ -7,7 +7,10 @@ mod size;
 
 pub use contrast::visible_on;
 pub use font::{InterfaceFont, SYSTEM_FONT};
-use gpui::{App, Global, Hsla, Pixels, WindowAppearance, rgb, transparent_black};
+use gpui::{
+    App, Background, Global, Hsla, Pixels, WindowAppearance, linear_color_stop, linear_gradient,
+    rgb, transparent_black,
+};
 use gpui_component::theme::{Theme as WidgetTheme, ThemeMode};
 pub use size::{
     fitting, in_units, on_screen, px, row_height, scale, set_compact, set_scale, space,
@@ -15,7 +18,7 @@ pub use size::{
 
 use crate::platform::backdrops;
 pub use accents::{ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT, author_color};
-use contrast::easily_readable;
+use contrast::{easily_readable, readable_in};
 use odist_workspace::{ComputerSettings, InterfaceStyle, LightOrDark, Switch, WindowBackground};
 pub use palettes::PALETTES;
 
@@ -36,6 +39,8 @@ const FAILED_ON_LIGHT: u32 = 0x00a5_1d17;
 const FAILED_ON_DARK: u32 = 0x00ff_9a92;
 const TINTED: f32 = 0.5;
 const TRANSLUCENT: f32 = 0.85;
+const SHEEN: f32 = 0.035;
+const SHEEN_ANGLE: f32 = 180.0;
 const STRONGER_MUTED: f32 = 0.6;
 const STRONGER_ACCENT: f32 = 0.4;
 const BLOCKY_BORDER: f32 = 0.35;
@@ -71,6 +76,9 @@ pub struct Palette {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Theme {
     pub is_dark: bool,
+    pub scheme: &'static str,
+    has_metallic_icon: bool,
+    has_sheen: bool,
     pub background: Hsla,
     pub surface: Hsla,
     pub control: Hsla,
@@ -181,9 +189,11 @@ impl Theme {
         };
         let shades = if is_dark { palette.dark } else { palette.light };
         let mut shades = with_accent(shades, is_dark);
-        if palette.is_high_contrast {
-            shades.accent = easily_readable(shades.accent, is_dark, &shades);
-        }
+        shades.accent = if palette.is_high_contrast {
+            easily_readable(shades.accent, is_dark, &shades)
+        } else {
+            readable_in(shades.accent, is_dark, &shades)
+        };
         let color = |shade| Hsla::from(rgb(shade));
         let accent = color(shades.accent);
         let pageless = PageColors::new(shades, is_dark);
@@ -194,6 +204,9 @@ impl Theme {
         };
         Self {
             is_dark,
+            scheme: palette.id,
+            has_metallic_icon: true,
+            has_sheen: false,
             background: color(shades.background),
             surface: color(shades.surface),
             control: color(shades.control),
@@ -250,6 +263,42 @@ impl Theme {
         self
     }
 
+    #[must_use]
+    pub const fn metallic(mut self, has_sheen: bool, has_metallic_icon: bool) -> Self {
+        self.has_sheen = has_sheen;
+        self.has_metallic_icon = has_metallic_icon;
+        self
+    }
+
+    pub fn icon(&self) -> String {
+        let finish = if self.has_metallic_icon {
+            "metallic"
+        } else {
+            "flat"
+        };
+        let mode = if self.is_dark { "dark" } else { "light" };
+        format!("brand/{finish}-{}-{mode}.svg", self.scheme)
+    }
+
+    fn sheen(&self) -> Option<[Hsla; 2]> {
+        let is_shown = self.has_sheen && !self.is_see_through();
+        let shifted = |by: f32| Hsla {
+            l: (self.surface.l + by).clamp(0.0, 1.0),
+            ..self.surface
+        };
+        is_shown.then(|| [shifted(SHEEN), shifted(-SHEEN)])
+    }
+
+    pub fn bar_fill(&self) -> Background {
+        self.sheen().map_or_else(
+            || self.bar.into(),
+            |[bright, dim]| {
+                let stop = linear_color_stop;
+                linear_gradient(SHEEN_ANGLE, stop(bright, 0.0), stop(dim, 1.0))
+            },
+        )
+    }
+
     pub fn is_see_through(&self) -> bool {
         self.window != WindowBackground::Solid
     }
@@ -278,7 +327,8 @@ impl Theme {
             LightOrDark::Light => false,
             LightOrDark::System => is_system_dark(cx),
         };
-        let has_white_pages = settings.is_some_and(|settings| settings.is_on(Switch::WhitePages));
+        let is_on = |switch| settings.is_some_and(|settings| settings.is_on(switch));
+        let has_white_pages = is_on(Switch::WhitePages);
         let style = settings.map(ComputerSettings::interface_style);
         let window = settings.map(ComputerSettings::window_background);
         let window =
@@ -291,6 +341,10 @@ impl Theme {
         )
         .in_style(style.unwrap_or_default())
         .over(window.unwrap_or_default(), is_dark == is_system_dark(cx))
+        .metallic(
+            !palette.is_high_contrast && is_on(Switch::MetallicColors),
+            settings.is_none_or(|settings| settings.is_on(Switch::MetallicIcon)),
+        )
     }
 
     pub fn of(cx: &App) -> Self {
@@ -563,6 +617,46 @@ mod tests {
                             );
                         }
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn metallic_bars_stay_readable() {
+        for palette in PALETTES.iter().filter(|palette| !palette.is_high_contrast) {
+            for accent in accents().map(Some).chain([None]) {
+                for is_dark in [true, false] {
+                    let theme = Theme::accented(palette, accent.as_ref(), is_dark, false);
+                    assert!(theme.sheen().is_none());
+                    for shade in theme.metallic(true, true).sheen().unwrap() {
+                        for ink in [theme.text, theme.muted, theme.accent] {
+                            let reached = contrast(ink, shade);
+                            let accent = accent.map(|accent| accent.id);
+                            assert!(
+                                reached >= 4.5,
+                                "{} {accent:?} {is_dark} {reached}",
+                                palette.id
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_scheme_has_its_icons() {
+        use gpui::AssetSource;
+        for palette in &PALETTES {
+            for is_dark in [true, false] {
+                for is_metallic in [true, false] {
+                    let theme = Theme::new(palette, is_dark, false).metallic(false, is_metallic);
+                    let icon = theme.icon();
+                    assert!(
+                        crate::assets::Assets.load(&icon).unwrap().is_some(),
+                        "{icon}"
+                    );
                 }
             }
         }

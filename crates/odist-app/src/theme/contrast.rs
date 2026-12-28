@@ -3,6 +3,7 @@ use gpui::{Hsla, Rgba, rgb};
 use std::sync::OnceLock;
 
 const READABLE: f32 = 4.8;
+const LEAST_READABLE: f32 = 4.55;
 const EASILY_READABLE: f32 = 7.2;
 const VISIBLE: f32 = 3.1;
 const STEP: f32 = 0.01;
@@ -67,6 +68,10 @@ pub(super) fn readable(color: u32, is_dark: bool) -> u32 {
 
 pub(super) fn easily_readable(color: u32, is_dark: bool, shades: &Shades) -> u32 {
     shifted(color, is_dark, hardest_of(shades, is_dark), EASILY_READABLE)
+}
+
+pub(super) fn readable_in(color: u32, is_dark: bool, shades: &Shades) -> u32 {
+    shifted(color, is_dark, hardest_of(shades, is_dark), LEAST_READABLE)
 }
 
 pub fn visible_on(color: u32, surface: Hsla) -> Hsla {

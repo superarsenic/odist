@@ -533,7 +533,7 @@ impl MainWindow {
             .role(Role::Toolbar)
             .aria_label("Tools")
             .flex_none()
-            .bg(theme.bar)
+            .bg(theme.bar_fill())
             .border_b_1()
             .border_color(theme.border)
             .children(rows)

@@ -5,10 +5,10 @@ use crate::files::title;
 use crate::theme::{Theme, font_size, small_font_size};
 use crate::theme::{px, row_height, space};
 use gpui::{
-    App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
+    App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role, SharedString,
     Stateful, StatefulInteractiveElement, Styled, Subscription, Toggled, Window, actions, div,
-    prelude::FluentBuilder, transparent_black,
+    prelude::FluentBuilder, svg, transparent_black,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::input::{Input, InputEvent, InputState};
@@ -26,6 +26,8 @@ const FORGET_BUTTON: f32 = 26.0;
 const FORGET_ICON: f32 = 14.0;
 const ROW_GROUP: &str = "recent-row";
 const FORGET: &str = "Remove from the list";
+const WORDMARK_WIDTH: f32 = 132.0;
+const WORDMARK_SHAPE: f32 = 780.0 / 2748.4;
 const AT_START: &str = "Show this when Odist starts";
 const USE_VIM: &str = "Use Vim mode";
 
@@ -364,9 +366,17 @@ impl Render for StartScreen {
         let sample = button("sample", "Sample project", sample, cx)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(StartEvent::OpenSample)));
         let name = div()
-            .text_size(px(30.0))
-            .font_weight(FontWeight::BOLD)
-            .child("Odist");
+            .id("wordmark")
+            .debug_selector(|| "wordmark".into())
+            .role(Role::Image)
+            .aria_label("Odist")
+            .child(
+                svg()
+                    .path("brand/wordmark.svg")
+                    .w(px(WORDMARK_WIDTH))
+                    .h(px(WORDMARK_WIDTH * WORDMARK_SHAPE))
+                    .text_color(theme.text),
+            );
         let actions = div()
             .flex()
             .flex_wrap()

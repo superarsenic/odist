@@ -61,7 +61,7 @@ pub fn status_bar(
         .gap(space(12.0))
         .border_t_1()
         .border_color(theme.border)
-        .bg(theme.bar)
+        .bg(theme.bar_fill())
         .text_size(small_font_size())
         .text_color(theme.muted)
         .child(

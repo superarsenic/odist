@@ -80,8 +80,11 @@ fn a_colour_scheme_is_chosen_from_the_previews_and_kept(cx: &mut TestAppContext)
     shelf.point_and_click("scheme");
     assert!(shelf.has("schemes"));
     shelf.strike("right");
+    assert_eq!(
+        shelf.cx.read(Theme::of),
+        Theme::new(&PALETTES[1], true, false)
+    );
     let nord = PALETTES.iter().find(|known| known.id == "nord").unwrap();
-    assert_eq!(shelf.cx.read(Theme::of), Theme::new(nord, true, false));
     assert!(shelf.has(DIALOG));
     shelf.strike("escape");
     assert!(shelf.has(DIALOG) && !shelf.has("schemes"));

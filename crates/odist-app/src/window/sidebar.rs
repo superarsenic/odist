@@ -85,7 +85,7 @@ impl Render for ChapterInHand {
             .rounded(theme.radius)
             .border_1()
             .border_color(theme.accent)
-            .bg(theme.bar)
+            .bg(theme.bar_fill())
             .text_color(theme.text)
             .child(self.0.clone())
     }
@@ -1079,7 +1079,7 @@ impl MainWindow {
             .flex_col()
             .border_r_1()
             .border_color(theme.border)
-            .bg(theme.bar)
+            .bg(theme.bar_fill())
             .children(parts);
         Some(panel.into_any_element())
     }

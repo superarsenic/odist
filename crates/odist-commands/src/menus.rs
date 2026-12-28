@@ -272,6 +272,8 @@ pub const MENUS: &[Menu] = &[
                 "Colour scheme",
                 &[
                     switch("view.palette.odist").named("Odist"),
+                    switch("view.palette.steelblue").named("Steel Blue"),
+                    switch("view.palette.sapphire").named("Sapphire"),
                     switch("view.palette.nord").named("Nord"),
                     switch("view.palette.solarized").named("Solarized"),
                     switch("view.palette.gruvbox").named("Gruvbox"),
@@ -284,6 +286,9 @@ pub const MENUS: &[Menu] = &[
                     switch("view.palette.kanagawa").named("Kanagawa"),
                     switch("view.palette.contrast").named("High contrast"),
                     switch("view.palette.warmcontrast").named("Warm contrast"),
+                    Separator,
+                    switch("view.metallicColors.toggle"),
+                    switch("view.metallicIcon.toggle"),
                 ],
             ),
             submenu(

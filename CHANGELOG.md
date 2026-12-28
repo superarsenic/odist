@@ -6,6 +6,8 @@ What is new for people who use Odist, newest version first.
 
 **New**
 - Facing pages. Two pages stand side by side, as in an open book. "First page on the right" puts the first page alone on the right, or lets the pages start in pairs. Both are under View, Pages, and a button in the bottom bar beside the zoom turns facing pages on and off. They only change the view, not the chapter or its exports.
+- Odist has a logo. Its icon stands at the left of the top bar and takes the colours of the colour scheme. "Metallic icon" in Preferences changes between metal and a flat icon. The welcome screen shows the name of Odist as a logo.
+- Two colour schemes of our own: Steel Blue, whose light version is metallic grey, and Sapphire. "Metallic colours" gives the bars of any scheme except the high contrast ones a sheen of metal.
 - Find in all chapters (Ctrl+Alt+Shift+F, in the menu Edit) searches the whole project. The matches stand under the names of their chapters with the words around them. Enter or a click goes to a match, and F3 continues in that chapter.
 - Preferences has a page for key bindings. It lists all commands with their keys and finds them by name or by keys. Click a command to change its shortcut or its keys after the leader, to remove them or to reset them. Changed keys have the accent colour. The command "Key bindings…" opens the page, and "Key bindings file" still opens the text file.
 - Brackets, quotes and formatting around text in Vim mode. ysiw) puts a word in brackets, cs)" changes them into quotes, ds" removes them, and S does it for a selection. q stands for “ ” and Q for ‘ ’. The signs *, /, _ and ~ stand for bold, italic, underline and strikethrough. d_, y_ and c_ take the whole line.

@@ -104,6 +104,8 @@ pub const COMMANDS: &[Command] = commands! {
         "view.theme.toggle", "Dark mode", Always, ["Mod+Shift+D"], "vd";
         "view.theme.system", "System theme", Always, [], "vD";
         "view.palette.odist", "Colour scheme: Odist", Always, [], "vCs";
+        "view.palette.steelblue", "Colour scheme: Steel Blue", Always, [], "vCb";
+        "view.palette.sapphire", "Colour scheme: Sapphire", Always, [], "vCp";
         "view.palette.nord", "Colour scheme: Nord", Always, [], "vCn";
         "view.palette.solarized", "Colour scheme: Solarized", Always, [], "vCo";
         "view.palette.gruvbox", "Colour scheme: Gruvbox", Always, [], "vCg";
@@ -116,6 +118,8 @@ pub const COMMANDS: &[Command] = commands! {
         "view.palette.kanagawa", "Colour scheme: Kanagawa", Always, [], "vCk";
         "view.palette.contrast", "Colour scheme: High contrast", Always, [], "vCh";
         "view.palette.warmcontrast", "Colour scheme: Warm contrast", Always, [], "vCw";
+        "view.metallicColors.toggle", "Metallic colours", Always, [], "vCm";
+        "view.metallicIcon.toggle", "Metallic icon", Always, [], "vCi";
         "view.accent.scheme", "Accent: Like the scheme", Always, [], "vAs";
         "view.accent.blue", "Accent: Blue", Always, [], "vAb";
         "view.accent.teal", "Accent: Teal", Always, [], "vAt";

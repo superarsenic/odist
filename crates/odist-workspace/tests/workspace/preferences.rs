@@ -20,6 +20,7 @@ const ON_AT_FIRST: [Switch; 13] = [
     Switch::VimKeyHints,
     Switch::VimDisplayLines,
     Switch::WelcomeScreen,
+    Switch::MetallicIcon,
 ];
 
 const NOT_PREFERENCES: [&str; 8] = [

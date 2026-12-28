@@ -1,16 +1,16 @@
 use gpui::{AssetSource, Result, SharedString};
 use std::borrow::Cow;
 
-macro_rules! icons {
-    ($($name:literal),* $(,)?) => {
+macro_rules! drawings {
+    ($folder:literal: $($name:literal),* $(,)?) => {
         [$((
-            concat!("icons/", $name, ".svg"),
-            include_bytes!(concat!("../assets/icons/", $name, ".svg")).as_slice(),
+            concat!($folder, "/", $name, ".svg"),
+            include_bytes!(concat!("../assets/", $folder, "/", $name, ".svg")).as_slice(),
         )),*]
     };
 }
 
-const FILES: [(&str, &[u8]); 49] = icons![
+const FILES: [(&str, &[u8]); 49] = drawings!["icons":
     "align-center",
     "align-end",
     "align-justify",
@@ -62,16 +62,84 @@ const FILES: [(&str, &[u8]); 49] = icons![
     "window-restore",
 ];
 
+const BRAND: [(&str, &[u8]); 61] = drawings!["brand":
+    "metallic-odist-light",
+    "flat-odist-light",
+    "metallic-odist-dark",
+    "flat-odist-dark",
+    "metallic-sapphire-light",
+    "flat-sapphire-light",
+    "metallic-sapphire-dark",
+    "flat-sapphire-dark",
+    "metallic-steelblue-light",
+    "flat-steelblue-light",
+    "metallic-steelblue-dark",
+    "flat-steelblue-dark",
+    "metallic-nord-light",
+    "flat-nord-light",
+    "metallic-nord-dark",
+    "flat-nord-dark",
+    "metallic-solarized-light",
+    "flat-solarized-light",
+    "metallic-solarized-dark",
+    "flat-solarized-dark",
+    "metallic-gruvbox-light",
+    "flat-gruvbox-light",
+    "metallic-gruvbox-dark",
+    "flat-gruvbox-dark",
+    "metallic-rosepine-light",
+    "flat-rosepine-light",
+    "metallic-rosepine-dark",
+    "flat-rosepine-dark",
+    "metallic-oxocarbon-light",
+    "flat-oxocarbon-light",
+    "metallic-oxocarbon-dark",
+    "flat-oxocarbon-dark",
+    "metallic-naysayer-light",
+    "flat-naysayer-light",
+    "metallic-naysayer-dark",
+    "flat-naysayer-dark",
+    "metallic-vague-light",
+    "flat-vague-light",
+    "metallic-vague-dark",
+    "flat-vague-dark",
+    "metallic-catppuccin-light",
+    "flat-catppuccin-light",
+    "metallic-catppuccin-dark",
+    "flat-catppuccin-dark",
+    "metallic-everforest-light",
+    "flat-everforest-light",
+    "metallic-everforest-dark",
+    "flat-everforest-dark",
+    "metallic-kanagawa-light",
+    "flat-kanagawa-light",
+    "metallic-kanagawa-dark",
+    "flat-kanagawa-dark",
+    "metallic-contrast-light",
+    "flat-contrast-light",
+    "metallic-contrast-dark",
+    "flat-contrast-dark",
+    "metallic-warmcontrast-light",
+    "flat-warmcontrast-light",
+    "metallic-warmcontrast-dark",
+    "flat-warmcontrast-dark",
+    "wordmark",
+];
+
+fn files() -> impl Iterator<Item = &'static (&'static str, &'static [u8])> {
+    FILES.iter().chain(&BRAND)
+}
+
 pub struct Assets;
 
 impl AssetSource for Assets {
     fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
-        let file = FILES.iter().find(|(name, _)| *name == path);
+        let file = files().find(|(name, _)| *name == path);
         Ok(file.map(|(_, bytes)| Cow::Borrowed(*bytes)))
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
-        let inside = FILES.iter().filter(|(name, _)| name.starts_with(path));
+        let inside = files().filter(|(name, _)| name.starts_with(path));
         Ok(inside.map(|(name, _)| (*name).into()).collect())
     }
 }

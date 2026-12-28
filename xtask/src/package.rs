@@ -15,6 +15,8 @@ const LICENCE_DATA: &str = "licences.json";
 const LICENCE_TEXTS: &str = "licences.txt";
 const LICENCE_VARIABLE: &str = "ODIST_LICENCES";
 const LAYOUT_LICENCE: &str = "xtask/licences/xkeyboard-config.txt";
+#[cfg(test)]
+const OWN_SCHEMES: [&str; 5] = ["odist", "steelblue", "sapphire", "contrast", "warmcontrast"];
 const SCHEME_LICENCES: &str = "xtask/licences/schemes";
 const SCHEMES: [(&str, &str); 10] = [
     ("nord", "Nord"),
@@ -142,7 +144,7 @@ mod tests {
         let ids = palettes
             .lines()
             .filter_map(|line| line.trim().strip_prefix("id: \"")?.strip_suffix("\","))
-            .filter(|id| !["odist", "contrast", "warmcontrast"].contains(id));
+            .filter(|id| !OWN_SCHEMES.contains(id));
         let known = SCHEMES.iter().map(|(id, _)| *id);
         assert_eq!(ids.collect::<Vec<_>>(), known.collect::<Vec<_>>());
     }
