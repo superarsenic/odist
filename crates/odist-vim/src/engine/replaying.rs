@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 const REPEAT_LAST: char = '@';
 const MOST_NESTED: usize = 200;
 const LONGEST_REPLAY: Duration = Duration::from_secs(3);
-const TOO_LONG: &str = "The macro was stopped after 3 seconds";
+const TOO_LONG: &str = "Stopped after 3 seconds";
 const TOO_DEEP: &str = "The macro starts itself too often";
 
 #[derive(Clone, Debug)]
@@ -32,7 +32,7 @@ pub struct Replay {
     waiting: Vec<Replayed>,
     has_failed: bool,
     last_played: Option<char>,
-    is_running: bool,
+    ends_at: Option<Instant>,
 }
 
 #[derive(Clone, Debug)]
@@ -100,11 +100,11 @@ impl Engine {
     }
 
     pub(super) fn is_recording_stopped_by(&self, key: char) -> bool {
-        key == 'q' && self.recording_macro.is_some() && !self.replay.is_running
+        key == 'q' && self.recording_macro.is_some() && !self.is_replaying()
     }
 
     pub(super) fn record_macro(&mut self, name: char) {
-        if !self.replay.is_running && is_macro_name(name) {
+        if !self.is_replaying() && is_macro_name(name) {
             self.recording_macro = Some(Recording {
                 name,
                 keys: Vec::new(),
@@ -163,17 +163,57 @@ impl Engine {
         self.replay.has_failed = false;
     }
 
+    pub(super) fn is_replaying(&self) -> bool {
+        self.replay.ends_at.is_some()
+    }
+
+    pub(super) fn has_failed(&self) -> bool {
+        self.replay.has_failed
+    }
+
     pub(super) fn play_waiting(&mut self, view: &mut View<'_>) {
-        if self.replay.waiting.is_empty() {
+        if !self.replay.waiting.is_empty() {
+            self.as_one_step(view, Self::play_to_the_end);
+        }
+    }
+
+    pub(super) fn play_now(&mut self, view: &mut View<'_>, keys: Vec<char>) {
+        let waiting = std::mem::take(&mut self.replay.waiting);
+        self.play_keys(view, keys, 1);
+        self.play_to_the_end(view);
+        self.return_to_normal(view);
+        self.replay.waiting = waiting;
+    }
+
+    pub(super) fn as_one_step(
+        &mut self,
+        view: &mut View<'_>,
+        act: impl FnOnce(&mut Self, &mut View<'_>),
+    ) {
+        if self.is_replaying() {
+            act(self, view);
             return;
         }
-        let started = Instant::now();
-        self.replay.is_running = true;
+        self.replay.ends_at = Some(Instant::now() + LONGEST_REPLAY);
         view.host.begin_undo_step();
+        act(self, view);
+        view.host.end_undo_step();
+        self.replay.ends_at = None;
+        self.typed_search = None;
+    }
+
+    pub(super) fn is_out_of_time(&mut self, view: &mut View<'_>) -> bool {
+        let is_late = self.replay.ends_at.is_some_and(|end| Instant::now() > end);
+        if is_late {
+            view.host.show_message(TOO_LONG);
+            self.fail();
+        }
+        is_late
+    }
+
+    fn play_to_the_end(&mut self, view: &mut View<'_>) {
         while let Some(key) = self.replay.next_key() {
-            if started.elapsed() > LONGEST_REPLAY {
-                view.host.show_message(TOO_LONG);
-                self.fail();
+            if self.is_out_of_time(view) {
                 self.return_to_normal(view);
             }
             if !self.replay.has_failed {
@@ -183,18 +223,16 @@ impl Engine {
                 self.replay.stop();
             }
         }
-        view.host.end_undo_step();
-        self.replay.is_running = false;
-        self.typed_search = None;
     }
 
     fn return_to_normal(&mut self, view: &mut View<'_>) {
         self.is_in_leader = false;
         self.named_command = None;
+        self.typed_search = None;
         self.resumed = None;
         if self.mode.is_typing() {
             self.leave_typing(view);
-        } else {
+        } else if self.mode != Mode::Normal || !self.pending.is_empty() {
             self.command_line.clear();
             self.enter(Mode::Normal);
             let cursor = view.cursor();
@@ -212,7 +250,7 @@ impl Engine {
     }
 
     pub(super) fn search_for(&mut self, view: &mut View<'_>, direction: Direction) {
-        if self.replay.is_running {
+        if self.is_replaying() {
             self.typed_search = Some(TypedSearch {
                 direction,
                 pattern: String::new(),

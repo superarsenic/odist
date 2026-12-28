@@ -48,13 +48,18 @@ impl Engine {
         self.clamp(view);
     }
 
-    fn run_ex(&mut self, view: &mut View<'_>, command: ExCommand) {
+    pub(super) fn run_ex(&mut self, view: &mut View<'_>, command: ExCommand) {
         match command {
             ExCommand::Nothing => {}
             ExCommand::GoTo(address) => self.go_to_address(view, address),
             ExCommand::Substitute(range, substitution) => {
                 self.substitute(view, range, &substitution);
             }
+            ExCommand::Operate(range, operator, register) => {
+                self.operate_on_range(view, range, operator, register);
+            }
+            ExCommand::Normal(range, keys) => self.run_normal(view, range, &keys),
+            ExCommand::ForEach(global) => self.run_for_each(view, &global),
             ExCommand::ClearHighlight => view.host.clear_search_highlight(),
             ExCommand::Save => run(view, SAVE),
             ExCommand::Close => close(view),

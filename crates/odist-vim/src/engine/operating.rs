@@ -193,7 +193,7 @@ impl Engine {
         }
     }
 
-    fn apply_to_lines(
+    pub(super) fn apply_to_lines(
         &mut self,
         view: &mut View<'_>,
         operator: Operator,

@@ -5,6 +5,7 @@ mod commands;
 mod containers;
 mod edits;
 mod formatting;
+mod global;
 mod host;
 mod macros;
 mod motions;

@@ -1,6 +1,7 @@
 mod cells;
 mod command_line;
 mod editing;
+mod global;
 mod moving;
 mod normal;
 mod operating;

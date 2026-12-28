@@ -6,6 +6,7 @@ What is new for people who use Odist, newest version first.
 
 **New**
 - Facing pages. Two pages stand side by side, as in an open book. "First page on the right" puts the first page alone on the right, or lets the pages start in pairs. Both are under View, Pages and only change the view, not the chapter or its exports.
+- Commands for many paragraphs in Vim mode. :g/word/d deletes every paragraph with a match and :v/word/d every one without, and any other command can stand in place of d. :%normal runs keys in every paragraph, for example :%normal @a. One u undoes all of it. :d, :y, :> and :< take a range too.
 - Macros in Vim mode. q and a letter records what you do, q ends it, and @ with the letter repeats it, also many times, for example 20@a. Searches and shortcuts are part of a macro. One u undoes the whole repetition. A macro is text in its register, so you can paste, change and copy it again.
 - Templates. "Save look as template…" keeps all styles, block styles and the page settings of a project in a file, without its text. "Apply template…" gives that look to another project. Styles that only that project has stay, and its earlier look is kept in a file. Both are under File, Template.
 - Odist also runs on Macs with an Intel processor and on Windows computers with an ARM processor, each with a file of its own.

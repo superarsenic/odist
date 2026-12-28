@@ -95,7 +95,7 @@ fn a_cancelled_search_is_repeated_as_one() {
 fn a_macro_that_never_ends_is_stopped() {
     let typed = "hi".repeat(200);
     let (host, engine) = after("|abc", &format!("qaqqai{typed}<Esc>@aq@a"));
-    assert!(host.messages.iter().any(|told| told.contains("stopped")));
+    assert!(host.messages.iter().any(|told| told.contains("Stopped")));
     assert!(engine.is_idle());
     let (host, engine) = after("|abc", "qaqqa~h@a~qhh@a");
     assert!(host.messages.len() <= 2);

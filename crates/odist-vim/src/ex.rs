@@ -1,3 +1,4 @@
+use crate::command::{Operator, is_register_name};
 use odist_core::LINE_BREAK;
 
 const LARGEST_PARAGRAPH_NUMBER: usize = 999_999_999;
@@ -21,6 +22,37 @@ pub enum Address {
 pub struct AddressRange {
     pub first: Address,
     pub last: Address,
+}
+
+const HERE: AddressRange = AddressRange {
+    first: Address::CurrentLine,
+    last: Address::CurrentLine,
+};
+const EVERYWHERE: AddressRange = AddressRange {
+    first: Address::Paragraph(1),
+    last: Address::LastLine,
+};
+
+impl AddressRange {
+    fn in_paragraph(self, number: usize) -> Self {
+        let whole = Address::Paragraph(number);
+        let put = |address| match address {
+            Address::CurrentLine => whole,
+            _ => address,
+        };
+        Self {
+            first: put(self.first),
+            last: put(self.last),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Global {
+    pub range: AddressRange,
+    pub pattern: String,
+    pub is_inverted: bool,
+    pub command: Box<ExCommand>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,6 +82,9 @@ pub enum ExCommand {
     Nothing,
     GoTo(Address),
     Substitute(AddressRange, Substitution),
+    Operate(AddressRange, Operator, Option<char>),
+    Normal(Option<AddressRange>, String),
+    ForEach(Global),
     ClearHighlight,
     Save,
     Close,
@@ -60,6 +95,21 @@ pub enum ExCommand {
     OpenChapter(String),
     ShowOptions,
     ChangeOptions(Vec<OptionRequest>),
+}
+
+impl ExCommand {
+    #[must_use]
+    pub fn in_paragraph(&self, number: usize) -> Self {
+        match self.clone() {
+            Self::Substitute(range, substitution) => {
+                Self::Substitute(range.in_paragraph(number), substitution)
+            }
+            Self::Operate(range, operator, register) => {
+                Self::Operate(range.in_paragraph(number), operator, register)
+            }
+            other => other,
+        }
+    }
 }
 
 pub fn option_names() -> impl Iterator<Item = &'static str> {
@@ -73,12 +123,14 @@ pub fn parse_ex(line: &str) -> Result<ExCommand, String> {
     }
     let (range, rest) = split_range(line.trim_start_matches(is_blank));
     if let Some(delimiter) = substitution_delimiter(rest) {
-        let here = AddressRange {
-            first: Address::CurrentLine,
-            last: Address::CurrentLine,
-        };
         let substitution = parse_substitution(&rest[2..], delimiter)?;
-        return Ok(ExCommand::Substitute(range.unwrap_or(here), substitution));
+        return Ok(ExCommand::Substitute(range.unwrap_or(HERE), substitution));
+    }
+    if let Some((is_inverted, arguments)) = after_global(rest) {
+        return parse_global(range.unwrap_or(EVERYWHERE), is_inverted, arguments);
+    }
+    if let Some(command) = parse_line_command(range, rest) {
+        return Ok(command);
     }
     if let Some(range) = range.filter(|_| trimmed(rest).is_empty()) {
         return Ok(ExCommand::GoTo(range.last));
@@ -160,7 +212,66 @@ fn substitution_delimiter(command: &str) -> Option<char> {
         .strip_prefix('s')?
         .chars()
         .next()
-        .filter(|sign| sign.is_ascii_punctuation() && !['\\', '"'].contains(sign))
+        .filter(|sign| is_delimiter(*sign))
+}
+
+fn is_delimiter(sign: char) -> bool {
+    sign.is_ascii_punctuation() && !['\\', '"'].contains(&sign)
+}
+
+fn after_global(command: &str) -> Option<(bool, &str)> {
+    let names = [
+        ("global!", true),
+        ("global", false),
+        ("vglobal", true),
+        ("g!", true),
+        ("g", false),
+        ("v", true),
+    ];
+    names.into_iter().find_map(|(name, is_inverted)| {
+        let rest = command.strip_prefix(name)?;
+        is_delimiter(rest.chars().next()?).then_some((is_inverted, rest))
+    })
+}
+
+fn parse_global(
+    range: AddressRange,
+    is_inverted: bool,
+    arguments: &str,
+) -> Result<ExCommand, String> {
+    let mut rest = arguments.chars();
+    let delimiter = rest.next().unwrap_or('/');
+    let (pattern, command) = split_part(rest.as_str(), delimiter);
+    let command = match parse_ex(command)? {
+        ExCommand::Nothing => return Err("What to do is missing after the pattern".to_owned()),
+        ExCommand::ForEach(_) => return Err("One :g can't run another".to_owned()),
+        command => Box::new(command),
+    };
+    Ok(ExCommand::ForEach(Global {
+        range,
+        pattern: pattern.to_owned(),
+        is_inverted,
+        command,
+    }))
+}
+
+fn parse_line_command(range: Option<AddressRange>, command: &str) -> Option<ExCommand> {
+    let command = command.trim_start_matches(is_blank);
+    let (name, argument) = command.split_once(is_blank).unwrap_or((command, ""));
+    if matches!(name, "norm" | "normal" | "norm!" | "normal!") {
+        return Some(ExCommand::Normal(range, argument.to_owned()));
+    }
+    let operator = match name {
+        "d" | "delete" => Operator::Delete,
+        "y" | "yank" => Operator::Yank,
+        ">" => Operator::Indent,
+        "<" => Operator::Outdent,
+        _ => return None,
+    };
+    let mut register = trimmed(argument).chars();
+    let named = register.next();
+    let is_right = register.next().is_none() && named.is_none_or(is_register_name);
+    is_right.then(|| ExCommand::Operate(range.unwrap_or(HERE), operator, named))
 }
 
 fn parse_substitution(arguments: &str, delimiter: char) -> Result<Substitution, String> {

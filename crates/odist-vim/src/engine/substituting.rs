@@ -8,7 +8,9 @@ use odist_core::{Position, Selection};
 use odist_search::{Options, Pattern, SearchError};
 use std::time::{Duration, Instant};
 
-const TIME_LIMIT: Duration = Duration::from_secs(2);
+pub(super) const TIME_LIMIT: Duration = Duration::from_secs(2);
+pub(super) const NO_SELECTED_LINES: &str = "No selected lines";
+pub(super) const NO_PREVIOUS_SEARCH: &str = "No previous search";
 
 struct Found {
     replacements: Vec<TextReplacement>,
@@ -23,15 +25,21 @@ impl Engine {
         substitution: &Substitution,
     ) {
         let Some((first, last)) = self.lines_in(view, range) else {
-            view.host.show_message("No selected lines");
+            view.host.show_message(NO_SELECTED_LINES);
+            self.fail();
             return;
         };
-        let Some(query) = searched(view, substitution) else {
-            view.host.show_message("No previous search");
+        let searched = searched(view, &substitution.pattern, substitution.match_case);
+        let Some(query) = searched else {
+            view.host.show_message(NO_PREVIOUS_SEARCH);
+            self.fail();
             return;
         };
         match replacements_in(view, first, last, &query, substitution) {
-            Err(error) => view.host.show_message(&error.to_string()),
+            Err(error) => {
+                view.host.show_message(&error.to_string());
+                self.fail();
+            }
             Ok(Found {
                 replacements,
                 landing: Some(landing),
@@ -53,7 +61,11 @@ impl Engine {
         }
     }
 
-    fn lines_in(&mut self, view: &mut View<'_>, range: AddressRange) -> Option<(Line, Line)> {
+    pub(super) fn lines_in(
+        &mut self,
+        view: &mut View<'_>,
+        range: AddressRange,
+    ) -> Option<(Line, Line)> {
         let first = self.line_of(view, range.first, false)?;
         let last = self.line_of(view, range.last, true)?;
         if (last.block, last.start) < (first.block, first.start) {
@@ -65,12 +77,16 @@ impl Engine {
     }
 }
 
-fn searched(view: &mut View<'_>, substitution: &Substitution) -> Option<SearchQuery> {
+pub(super) fn searched(
+    view: &mut View<'_>,
+    pattern: &str,
+    match_case: Option<bool>,
+) -> Option<SearchQuery> {
     let mut query = view.host.last_search();
-    let is_new = !substitution.pattern.is_empty();
+    let is_new = !pattern.is_empty();
     if is_new {
         query = SearchQuery {
-            pattern: substitution.pattern.clone(),
+            pattern: pattern.to_owned(),
             options: Options {
                 match_case: view.host.search_options().match_case,
                 whole_word: false,
@@ -80,13 +96,25 @@ fn searched(view: &mut View<'_>, substitution: &Substitution) -> Option<SearchQu
     } else if query.pattern.is_empty() {
         return None;
     }
-    if let Some(match_case) = substitution.match_case {
+    if let Some(match_case) = match_case {
         query.options.match_case = match_case;
     }
     if is_new {
         view.host.set_last_search(query.clone(), Direction::Forward);
     }
     Some(query)
+}
+
+pub(super) fn compiled(query: &SearchQuery) -> Result<Pattern, SearchError> {
+    let options = Options {
+        regular_expression: true,
+        ..query.options
+    };
+    if query.options.regular_expression {
+        Pattern::compile(&query.pattern, options)
+    } else {
+        Pattern::compile(&Pattern::escaped(&query.pattern), options)
+    }
 }
 
 fn replacements_in(
@@ -97,15 +125,7 @@ fn replacements_in(
     substitution: &Substitution,
 ) -> Result<Found, SearchError> {
     let started = Instant::now();
-    let options = Options {
-        regular_expression: true,
-        ..query.options
-    };
-    let pattern = if query.options.regular_expression {
-        Pattern::compile(&query.pattern, options)?
-    } else {
-        Pattern::compile(&Pattern::escaped(&query.pattern), options)?
-    };
+    let pattern = compiled(query)?;
     let mut found = Found {
         replacements: Vec::new(),
         landing: None,
