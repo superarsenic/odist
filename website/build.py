@@ -100,7 +100,7 @@ def page(name, title, text, body, here):
 
 FILES = [("windows-x86", "Windows 11", "Intel or AMD", "odist-windows-x86_64.exe"), ("windows-arm", "Windows 11", "ARM", "odist-windows-arm64.exe"), ("mac-arm", "macOS", "Apple silicon", "Odist-macos-arm64.zip"), ("mac-x86", "macOS", "Intel", "Odist-macos-x86_64.zip"), ("linux", "Linux", "x86-64, glibc 2.36 or newer", "odist-linux-x86_64")]
 rows = "".join(f'<tr data-system="{k}"><td>{s}</td><td>{p}</td><td><a href="{LATEST}{f}">{f}</a></td></tr>' for k, s, p, f in FILES)
-tagline = "A fast, keyboard-driven structured document editor built for writers, students, ttrpg designers and keyboard-centric power users."
+tagline = "A fast, keyboard-driven structured document editor built for writers, students, ttrpg designers and keyboard-centric power users. Odist stays out of your way and lets you work just the way you want."
 assert tagline in (REPO / "README.md").read_text(encoding="utf-8")
 def channel(value):
     value /= 255
