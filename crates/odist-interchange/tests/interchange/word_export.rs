@@ -25,7 +25,7 @@ fn place_of_link(address: &str) -> Option<LinkTarget> {
     Some((Id::parse(document)?, Id::parse(paragraph)))
 }
 
-fn written(chapters: Vec<Document>, sheet: &StyleSheet, setup: PageSetup) -> Vec<u8> {
+pub fn written(chapters: Vec<Document>, sheet: &StyleSheet, setup: PageSetup) -> Vec<u8> {
     let chapters: Vec<BookChapter> = chapters
         .into_iter()
         .enumerate()
@@ -110,7 +110,7 @@ fn holds(text: &str, parts: &[&str]) {
     }
 }
 
-fn change(role: AnnotationRole, former_look: Option<Marks>) -> (Annotation, AnnotationSet) {
+pub fn change(role: AnnotationRole, former_look: Option<Marks>) -> (Annotation, AnnotationSet) {
     let record = Annotation {
         kind: "change".into(),
         text: "".into(),
@@ -125,7 +125,7 @@ fn change(role: AnnotationRole, former_look: Option<Marks>) -> (Annotation, Anno
     (record, AnnotationSet::from_iter([mark]))
 }
 
-fn annotated(nodes: Vec<Node>, records: Vec<Annotation>) -> Document {
+pub fn annotated(nodes: Vec<Node>, records: Vec<Annotation>) -> Document {
     let parts = DocumentParts {
         annotations: records,
         ..DocumentParts::in_order(Id::generate(), nodes)
@@ -133,7 +133,7 @@ fn annotated(nodes: Vec<Node>, records: Vec<Annotation>) -> Document {
     Document::from_parts(parts).unwrap()
 }
 
-fn within(annotations: &AnnotationSet) -> Marks {
+pub fn within(annotations: &AnnotationSet) -> Marks {
     Marks {
         annotations: annotations.clone(),
         ..Marks::default()
@@ -390,7 +390,7 @@ fn an_export_can_be_cancelled() {
     assert!(matches!(stopped, Err(WriteError::Cancelled)));
 }
 
-fn sample() -> (Vec<Document>, StyleSheet) {
+pub fn sample() -> (Vec<Document>, StyleSheet) {
     let mut sheet = StyleSheet::default();
     let quest = BoxStyleRef::Custom(Id::generate());
     sheet.change(|styles| styles.boxes.add(quest, "Quest", Some(BoxStyleRef::Tip)));

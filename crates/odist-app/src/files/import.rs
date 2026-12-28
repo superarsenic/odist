@@ -3,6 +3,7 @@ use super::problem::Problem;
 use super::project::{Project, ProjectEvent};
 use crate::platform::dialogs;
 use gpui::{AppContext, Context, Window};
+use odist_core::StyleSheet;
 use odist_store::DocumentStore;
 use odist_workspace::import_chapter;
 use std::path::{Path, PathBuf};
@@ -10,7 +11,7 @@ use std::path::{Path, PathBuf};
 const NOT_IMPORTED: &str = "Some files were not imported";
 const WITHOUT_IMAGES: &str = "Imported without some images";
 const ABOUT_IMAGES: &str =
-    "These images were not found beside the file. Their descriptions are in the text instead.";
+    "These images are missing or can't be shown. Their descriptions are in the text instead.";
 
 #[derive(Default)]
 struct Imported {
@@ -21,12 +22,12 @@ struct Imported {
 }
 
 impl Imported {
-    fn from(files: &[PathBuf], folder: &Path, computer: &Computer) -> Self {
+    fn from(files: &[PathBuf], folder: &Path, sheet: &StyleSheet, computer: &Computer) -> Self {
         let mut imported = Self::default();
         for file in files {
             let create =
                 |path: &Path, document: &_, assets: &[_]| computer.create(path, document, assets);
-            match import_chapter(file, folder, create) {
+            match import_chapter(file, folder, sheet, create) {
                 Ok(chapter) => {
                     if !chapter.missing_pictures.is_empty() {
                         let name = file.file_name().unwrap_or(file.as_os_str());
@@ -84,8 +85,9 @@ impl Project {
             return;
         }
         let computer = self.computer().clone();
+        let sheet = StyleSheet::new(self.styles().clone());
         let importing =
-            cx.background_spawn(async move { Imported::from(&files, &folder, &computer) });
+            cx.background_spawn(async move { Imported::from(&files, &folder, &sheet, &computer) });
         cx.spawn_in(window, async move |project, cx| {
             let imported = importing.await;
             let _ = project.update_in(cx, |project, window, cx| {

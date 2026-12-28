@@ -15,6 +15,8 @@ pub enum ImportError {
     NotText,
     #[error("the file is not valid JSON")]
     NotJson,
+    #[error("the file is not a Word file, or it is damaged or has a password")]
+    NotAnOfficeFile,
     #[error("the file is not an Odist JSON export")]
     NotOdist,
     #[error("the format version is missing")]

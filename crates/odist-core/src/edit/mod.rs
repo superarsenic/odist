@@ -114,7 +114,7 @@ pub use table_sizes::{
     set_table_position, toggle_row_breaks,
 };
 pub use tracking::{
-    CHANGE, Change, ChangeKind, accepted, change_at, changes, changes_in, has_changes, is_tracked,
-    resolve_changes, track_changes,
+    CHANGE, Change, ChangeKind, TRACKED, accepted, change_at, changes, changes_in, has_changes,
+    is_tracked, resolve_changes, track_changes,
 };
 pub use typing::{insert_line_break, insert_marked_text, insert_text, typing_marks};

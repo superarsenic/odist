@@ -17,6 +17,8 @@ pub use looks::{has_own_look, without_look_of_styles, without_own_look};
 use odist_core::Document;
 use reader::Reader;
 use sheet::Sheet;
+pub(crate) use style::{choice_of, language_of};
+pub(crate) use table_grid::{Grid, SourceCell};
 use tree::Tree;
 
 pub const MAX_HTML_BYTES: usize = 20_000_000;

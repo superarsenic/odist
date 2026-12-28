@@ -92,7 +92,7 @@ impl TextStyle {
     }
 }
 
-fn choice_of(color: Rgb, palette: &PrintColors) -> Option<ColorChoice> {
+pub(crate) fn choice_of(color: Rgb, palette: &PrintColors) -> Option<ColorChoice> {
     let choice = palette.choice_of(color);
     let channels = [color.red, color.green, color.blue];
     let most = channels.into_iter().max().unwrap_or_default();
@@ -529,7 +529,7 @@ fn font_of(families: &str) -> Option<Arc<str>> {
     })
 }
 
-fn language_of(text: &str) -> Option<Arc<str>> {
+pub(crate) fn language_of(text: &str) -> Option<Arc<str>> {
     let text = text.trim();
     let is_part = |part: &str| {
         (1..=8).contains(&part.len()) && part.bytes().all(|byte| byte.is_ascii_alphanumeric())

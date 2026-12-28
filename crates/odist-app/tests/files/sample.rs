@@ -1,7 +1,7 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{TestAppContext, px, size};
-use odist_core::{Position, Selection};
+use odist_core::{Node, NodeKind, Position, Selection, StyleRef};
 
 const FIRST: &str = "1 Start here";
 const TABLES: &str = "4 Tables";
@@ -75,6 +75,23 @@ fn the_whole_sample_is_exported_and_a_part_of_it_comes_back(cx: &mut TestAppCont
         std::fs::copy(&word, std::path::Path::new(&samples).join("sample.docx")).unwrap();
     }
 
+    shelf.import(&[&word]);
+    shelf.wait_for_title(Some("book"));
+    assert!(!shelf.has_problem());
+    let (headings, tables, pictures) = shelf.view(|view, _, _| {
+        let count = |wanted: fn(&Node) -> bool| {
+            let document = view.page().document();
+            let roots = document.roots().iter().filter_map(|id| document.node(*id));
+            roots.filter(|node| wanted(node)).count()
+        };
+        (
+            count(|node| matches!(node.style, StyleRef::Title | StyleRef::Heading(_))),
+            count(|node| node.kind == NodeKind::Table),
+            count(|node| node.kind == NodeKind::Image),
+        )
+    });
+    assert_eq!((headings, tables, pictures), (47, 7, 1));
+
     shelf.command("workspace.exportProject");
     shelf.point_and_click("export-format-Markdown");
     shelf.will_choose(folder.0.clone());
@@ -88,7 +105,7 @@ fn the_whole_sample_is_exported_and_a_part_of_it_comes_back(cx: &mut TestAppCont
         chapters
             .filter(|one| is_text(one.as_ref().unwrap().path()))
             .count(),
-        10
+        11
     );
 
     shelf.import(&[&written.join("5 Pictures, links and footnotes.md")]);

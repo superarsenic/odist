@@ -1,12 +1,15 @@
 use crate::folder::Folder;
 use image::{DynamicImage, ImageFormat};
-use odist_core::{Document, DocumentParts, Id, Marks, Node, NodeKind, StyleRef, StyleSheet, Text};
+use odist_core::{
+    Document, DocumentParts, Id, Marks, Node, NodeKind, PageSetup, StyleRef, StyleSheet, Text,
+};
 use odist_interchange::{
-    Asset, Assets, ImportError, MAX_JSON_BYTES, MAX_MARKDOWN_BYTES, Picture, to_json, to_plain_text,
+    Asset, Assets, Book, BookChapter, ImportError, MAX_JSON_BYTES, MAX_MARKDOWN_BYTES, PageNumbers,
+    Picture, to_json, to_plain_text, write_word,
 };
 use odist_store::{DocumentStore, StoreError};
 use odist_workspace::{
-    ChapterContents, FileExport, Format, ImportProblem, ImportedChapter, ProjectPath,
+    ChapterContents, FileExport, Format, ImportProblem, ImportedChapter, ProjectPath, ProjectPlace,
     import_chapter, imported_picture, write_files,
 };
 use std::fs::{self, File};
@@ -38,9 +41,14 @@ impl Place {
             chapter,
             store,
             missing_pictures,
-        } = import_chapter(file, &self.project, DocumentStore::create)
-            .map_err(|error| error.to_string())
-            .unwrap_or_else(|error| panic!("{error}"));
+        } = import_chapter(
+            file,
+            &self.project,
+            &StyleSheet::default(),
+            DocumentStore::create,
+        )
+        .map_err(|error| error.to_string())
+        .unwrap_or_else(|error| panic!("{error}"));
         store.close().unwrap();
         let store = DocumentStore::open(&chapter.inside(&self.project)).unwrap();
         let document = store.document().clone();
@@ -60,7 +68,12 @@ impl Place {
 
     fn problem(&self, file: &Path) -> (ImportProblem, String) {
         let before = self.chapters();
-        let failed = import_chapter(file, &self.project, DocumentStore::create);
+        let failed = import_chapter(
+            file,
+            &self.project,
+            &StyleSheet::default(),
+            DocumentStore::create,
+        );
         let failed = failed.err().unwrap();
         assert_eq!(self.chapters(), before);
         let text = failed.to_string();
@@ -238,10 +251,15 @@ fn a_chapter_that_cannot_be_saved_gives_the_reason() {
     let place = Place::new();
     let file = place.file("a.md", "text");
     let mut tried = Vec::new();
-    let failed = import_chapter(&file, &place.project, |path, _, _| {
-        tried.push(path.to_owned());
-        Err(StoreError::DiskFull)
-    });
+    let failed = import_chapter(
+        &file,
+        &place.project,
+        &StyleSheet::default(),
+        |path, _, _| {
+            tried.push(path.to_owned());
+            Err(StoreError::DiskFull)
+        },
+    );
     assert!(matches!(
         failed.err().unwrap().problem,
         ImportProblem::NotSaved(StoreError::DiskFull)
@@ -253,12 +271,17 @@ fn a_chapter_that_cannot_be_saved_gives_the_reason() {
 fn a_name_taken_in_the_meantime_is_left_alone() {
     let place = Place::new();
     let file = place.file("a.md", "text");
-    let imported = import_chapter(&file, &place.project, |path, document, assets| {
-        if path.ends_with("a.odist") {
-            fs::write(path, "someone else's").unwrap();
-        }
-        DocumentStore::create(path, document, assets)
-    });
+    let imported = import_chapter(
+        &file,
+        &place.project,
+        &StyleSheet::default(),
+        |path, document, assets| {
+            if path.ends_with("a.odist") {
+                fs::write(path, "someone else's").unwrap();
+            }
+            DocumentStore::create(path, document, assets)
+        },
+    );
     let imported = imported.unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(imported.chapter.as_str(), "a 2.odist");
     imported.store.close().unwrap();
@@ -352,8 +375,13 @@ fn json_brings_only_the_pictures_it_shows_and_names_missing_ones() {
         store,
         missing_pictures,
         ..
-    } = import_chapter(&file, &place.project, DocumentStore::create)
-        .unwrap_or_else(|error| panic!("{error}"));
+    } = import_chapter(
+        &file,
+        &place.project,
+        &StyleSheet::default(),
+        DocumentStore::create,
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
     assert_eq!(missing_pictures, ["Old map"]);
     assert_eq!(store.asset(&used.asset.id()).unwrap(), Some(used.asset));
     assert_eq!(store.asset(&unused.id()).unwrap(), None);
@@ -437,4 +465,74 @@ fn a_picture_is_found_by_its_name_as_written_and_then_decoded() {
         .collect();
     assert_eq!(widths, [5, 7, 8]);
     assert_eq!(imported.missing, [""; 0]);
+}
+
+fn word_file(document: Document, asset: &Asset) -> Vec<u8> {
+    let sheet = StyleSheet::default();
+    let chapters = [BookChapter {
+        name: "One".into(),
+        document,
+    }];
+    let book = Book {
+        title: "Book",
+        chapters: &chapters,
+        sheet: &sheet,
+        setup: PageSetup::default(),
+        language: None,
+        created_ms: None,
+        pages: &PageNumbers::new(),
+        place_of_link: |address| {
+            let place = ProjectPlace::of_link(address)?;
+            Some((place.document, place.paragraph))
+        },
+    };
+    write_word(&book, &mut |_, _| Some(asset.clone()), &|| false).unwrap()
+}
+
+#[test]
+fn a_word_file_keeps_its_pictures_and_the_links_inside_it() {
+    let place = Place::new();
+    let picture = imported_picture(&png(4, 2)).unwrap();
+    let node = |text: &str| Node::paragraph(Text::plain(text));
+    let target = node("Later").styled(StyleRef::Heading(1));
+    let id = Id::generate();
+    let link = Marks {
+        link: Some(format!("odist:{id}#{}", target.id).into()),
+        ..Marks::default()
+    };
+    let shown = Picture {
+        description: "A map".into(),
+        ..picture.picture.clone()
+    };
+    let nodes = vec![
+        Node::paragraph(Text::marked("see below", link)),
+        shown.to_block(),
+        target,
+    ];
+    let document = Document::from_parts(DocumentParts::in_order(id, nodes)).unwrap();
+    let file = place.file("A book.docx", word_file(document, &picture.asset));
+    let imported = place.import(&file);
+    assert_eq!(imported.name, "A book.odist");
+    assert!(imported.missing.is_empty());
+    assert_eq!(imported.pictures(), [shown]);
+    assert_eq!(imported.assets.len(), 1);
+    let document = &imported.document;
+    let runs = document.block_at(0).unwrap().text().unwrap().runs();
+    let link = runs[0].marks.link.as_deref().unwrap();
+    let to = ProjectPlace::of_link(link).unwrap();
+    assert_eq!(to.document, document.id());
+    assert_eq!(to.paragraph, Some(document.block_at(2).unwrap().id));
+}
+
+#[test]
+fn an_old_or_damaged_word_file_is_refused() {
+    let place = Place::new();
+    for name in ["old.doc", "broken.docx"] {
+        let file = place.file(name, b"\xD0\xCF\x11\xE0 not a zip");
+        let (problem, _) = place.problem(&file);
+        let ImportProblem::Refused(problem) = problem else {
+            panic!("{name}");
+        };
+        assert_eq!(problem, ImportError::NotAnOfficeFile);
+    }
 }

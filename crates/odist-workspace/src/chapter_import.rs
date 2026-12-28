@@ -1,9 +1,10 @@
 use crate::contents::description_of;
 use crate::{ImportedPicture, ProjectPath, ProjectPlace, imported_picture};
-use odist_core::{Document, Id};
+use odist_core::{Document, Id, StyleSheet};
 use odist_interchange::{
     Asset, Assets, ImagePath, ImportError, MAX_ASSET_BYTES, MAX_JSON_BYTES, MAX_MARKDOWN_BYTES,
-    Picture, assets_used_by, from_json, from_markdown, is_external, portable_name, with_links,
+    MAX_OFFICE_BYTES, Picture, assets_used_by, from_json, from_markdown, from_word, is_external,
+    portable_name, with_links,
 };
 use odist_store::{DOCUMENT_EXTENSION, DocumentStore, StoreError};
 use std::collections::HashMap;
@@ -14,6 +15,7 @@ use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 const MARKDOWN_EXTENSIONS: [&str; 4] = ["md", "markdown", "mdown", "mkd"];
+const WORD_EXTENSIONS: [&str; 3] = ["docx", "docm", "doc"];
 const UNNAMED: &str = "Imported";
 const LONGEST_NAME: usize = 180;
 const NUMBERS: u32 = 10_000;
@@ -52,12 +54,13 @@ struct Content {
 pub fn import_chapter<C>(
     file: &Path,
     project: &Path,
+    sheet: &StyleSheet,
     create: C,
 ) -> Result<ImportedChapter, ChapterNotImported>
 where
     C: FnMut(&Path, &Document, &[Asset]) -> Result<DocumentStore, StoreError>,
 {
-    let imported = read_chapter(file).and_then(|content| {
+    let imported = read_chapter(file, sheet).and_then(|content| {
         let document = with_new_id(&content.document);
         let assets: Vec<Asset> = content.assets.into_values().collect();
         let name = chapter_name(file);
@@ -74,9 +77,11 @@ where
     })
 }
 
-fn read_chapter(file: &Path) -> Result<Content, ImportProblem> {
-    if is_markdown(file) {
+fn read_chapter(file: &Path, sheet: &StyleSheet) -> Result<Content, ImportProblem> {
+    if has_extension(file, &MARKDOWN_EXTENSIONS) {
         read_markdown(file)
+    } else if has_extension(file, &WORD_EXTENSIONS) {
+        read_word(file, sheet)
     } else {
         read_json(file)
     }
@@ -96,10 +101,37 @@ fn with_new_id(document: &Document) -> Document {
     moved.with_id(new)
 }
 
-fn is_markdown(file: &Path) -> bool {
+fn has_extension(file: &Path, known: &[&str]) -> bool {
     let extension = file.extension().unwrap_or_default();
-    let mut known = MARKDOWN_EXTENSIONS.iter();
-    known.any(|known| extension.eq_ignore_ascii_case(known))
+    known
+        .iter()
+        .any(|known| extension.eq_ignore_ascii_case(known))
+}
+
+fn read_word(file: &Path, sheet: &StyleSheet) -> Result<Content, ImportProblem> {
+    let bytes = read_at_most(file, MAX_OFFICE_BYTES)?;
+    let mut assets = Assets::new();
+    let mut keep = |bytes: &[u8]| {
+        let imported = imported_picture(bytes)?;
+        assets.insert(imported.picture.asset.clone(), imported.asset);
+        Some(imported.picture)
+    };
+    let link_to = |document, paragraph| {
+        let paragraph = Some(paragraph);
+        ProjectPlace {
+            document,
+            paragraph,
+        }
+        .to_string()
+    };
+    let read = from_word(&bytes, sheet, &mut keep, link_to)?;
+    let used = assets_used_by(&read.document);
+    assets.retain(|asset, _| used.contains(asset.as_str()));
+    Ok(Content {
+        document: read.document,
+        assets,
+        missing_pictures: read.missing_pictures,
+    })
 }
 
 fn read_json(file: &Path) -> Result<Content, ImportProblem> {

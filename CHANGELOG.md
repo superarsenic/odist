@@ -2,6 +2,12 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.3
+
+**New**
+- "Import chapters…" reads Word files (.docx). Each file becomes one chapter with its headings, lists, tables, pictures, columns, links and notes. Comments and tracked changes come along with the names of their authors. Text in the usual font, size and spacing of the file takes the look of your project. Text that differs from it, for example a larger word, keeps the difference.
+- Headers, footers and page numbers of a Word file are not imported.
+
 ## 0.7.2
 
 **New**

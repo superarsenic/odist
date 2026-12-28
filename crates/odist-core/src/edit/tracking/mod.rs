@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 pub const CHANGE: &str = "change";
 
-const TRACKED: &str = "trackChanges";
+pub const TRACKED: &str = "trackChanges";
 const AUTHOR_NAME: &str = "authorName";
 
 pub(super) fn is_change(record: &Annotation) -> bool {

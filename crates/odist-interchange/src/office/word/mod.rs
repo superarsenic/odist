@@ -2,9 +2,12 @@ mod blocks;
 mod look;
 mod numbering;
 mod parts;
+mod reading;
 mod runs;
 mod styles;
 mod table;
+
+pub use reading::{KeepPicture, MAX_OFFICE_BYTES, OfficeImport, from_word};
 
 use super::WriteError;
 use super::book::{Book, CommentPlace, Targets, comment_places};
