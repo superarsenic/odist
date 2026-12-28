@@ -75,6 +75,20 @@ fn the_whole_sample_is_exported_and_a_part_of_it_comes_back(cx: &mut TestAppCont
         std::fs::copy(&word, std::path::Path::new(&samples).join("sample.docx")).unwrap();
     }
 
+    let open_document = folder.0.join("book.odt");
+    shelf.command("workspace.exportProject");
+    shelf.point_and_click("export-format-LibreOffice");
+    shelf.will_choose(open_document.clone());
+    shelf.point_and_click("Export…");
+    shelf.wait_until_closed();
+    shelf.wait_for("the file is written", |shelf| !shelf.is_exporting());
+    let bytes = std::fs::read(&open_document).unwrap();
+    assert!(bytes[30..].starts_with(b"mimetypeapplication/vnd.oasis.opendocument.text"));
+    assert!(!shelf.has_problem());
+    if let Some(samples) = std::env::var_os("ODIST_SAMPLES") {
+        std::fs::write(std::path::Path::new(&samples).join("sample.odt"), &bytes).unwrap();
+    }
+
     shelf.import(&[&word]);
     shelf.wait_for_title(Some("book"));
     assert!(!shelf.has_problem());

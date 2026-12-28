@@ -8,8 +8,9 @@ use odist_interchange::{Assets, assets_used_by};
 use odist_store::{StoreError, files_beside, read_with_pictures};
 use odist_text::Typesetter;
 use odist_workspace::{
-    Cancel, ChapterContents, Date, FileExport, MissingPicture, PdfExport, PdfLook, PdfPlan,
-    Progress, ProjectPath, WordExportError, WordLook, export_pdf, export_word, write_files,
+    Cancel, ChapterContents, Date, FileExport, MissingPicture, OfficeExportError, OfficeKind,
+    OfficeLook, PdfExport, PdfLook, PdfPlan, Progress, ProjectPath, export_office, export_pdf,
+    write_files,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -257,9 +258,10 @@ impl Project {
         }
     }
 
-    pub fn export_word(
+    pub fn export_office(
         &mut self,
         file: PathBuf,
+        kind: OfficeKind,
         plan: PdfPlan,
         cx: &mut Context<Self>,
     ) -> ExportEnd {
@@ -270,7 +272,7 @@ impl Project {
             return Ok(());
         };
         let since = SystemTime::now().duration_since(UNIX_EPOCH).ok();
-        let look = WordLook {
+        let look = OfficeLook {
             pages: self.printed_look(cx),
             sheet: StyleSheet::new(self.styles().clone()),
             created_ms: since.and_then(|since| i64::try_from(since.as_millis()).ok()),
@@ -283,14 +285,14 @@ impl Project {
             let mut reader = reader.await;
             let writing = cx.background_spawn(async move {
                 let read = |chapter: &ProjectPath| reader.read(chapter);
-                export_word(&file, plan, look, read, &is_cancelled)
+                export_office((&file, kind), plan, look, read, &is_cancelled)
             });
             let written = writing.await;
             let _ = project.update(cx, |project, cx| {
                 project.exporting = None;
                 match written {
                     Ok(missing) => project.tell_exported(&name, &missing, cx),
-                    Err(WordExportError::Cancelled) => {}
+                    Err(OfficeExportError::Cancelled) => {}
                     Err(error) => {
                         let problem = Problem::plain(FAILED, error.to_string());
                         cx.emit(ProjectEvent::Problem(problem));
@@ -300,7 +302,10 @@ impl Project {
             });
         });
         self.exporting = Some(Exporting {
-            status: "Exporting Word…".into(),
+            status: match kind {
+                OfficeKind::Word => "Exporting Word…".into(),
+                OfficeKind::OpenDocument => "Exporting LibreOffice…".into(),
+            },
             cancel,
             _work: work,
         });

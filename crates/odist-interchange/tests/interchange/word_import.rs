@@ -332,6 +332,16 @@ fn the_usual_look_of_a_file_becomes_the_look_of_the_project() {
 }
 
 #[test]
+fn a_quote_is_known_by_the_name_libreoffice_gives_it() {
+    let styles = "<w:style w:type=\"paragraph\" w:styleId=\"Quotations\">\
+                  <w:name w:val=\"Quotations\"/></w:style>";
+    let body = "<w:p><w:pPr><w:pStyle w:val=\"Quotations\"/></w:pPr>\
+                <w:r><w:t>said</w:t></w:r></w:p>";
+    let expected = ["Paragraph Quote Attributes({}) []", "    \"said\""];
+    check(body, &[("styles", styles)], &expected);
+}
+
+#[test]
 fn pieces_of_a_paragraph_are_read() {
     let body = [
         "<w:p><w:r><w:t>a</w:t><w:tab/><w:t>b</w:t><w:br/><w:noBreakHyphen/><w:softHyphen/>",

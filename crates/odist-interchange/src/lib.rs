@@ -33,7 +33,7 @@ pub use markdown::{MAX_MARKDOWN_BYTES, MarkdownImport, from_markdown};
 pub use odist_core::{IMAGE_OBJECT, Picture};
 pub use office::{
     Book, BookChapter, KeepPicture, LinkTarget, MAX_OFFICE_BYTES, OfficeImport, PageNumbers,
-    WriteError, from_word, write_word,
+    WriteError, from_word, write_open_document, write_word,
 };
 pub use paste::{
     ClipboardContents, MAX_PASTED_TEXT_BYTES, Paste, PasteContent, PasteLook, PasteTarget,

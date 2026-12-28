@@ -1,21 +1,19 @@
 use super::blocks::{field_character, field_start};
-use super::look::TextFormat;
 use super::{Chapter, HYPERLINK, NOTE_MARK, Place, Remark, Word};
 use crate::link::is_external;
 use crate::office::book::CommentEvent;
+use crate::office::frames::text_picture_size;
+use crate::office::look::TextFormat;
 use crate::office::pieces::{Piece, change_of, pieces_of};
 use crate::office::xml::Xml;
 use odist_core::{
-    AnnotationRole, AnnotationSet, Id, InlineObject, LINE_BREAK, Look, Marks, Node, Picture,
-    TextPicture,
+    AnnotationRole, AnnotationSet, Id, InlineObject, LINE_BREAK, Marks, Node, Picture, TextPicture,
 };
 use std::fmt::Display;
 
 const EMU_PER_POINT: f64 = 12_700.0;
 const DRAWING: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const PICTURE: &str = "http://schemas.openxmlformats.org/drawingml/2006/picture";
-const MIDDLE_OF_TEXT: f64 = 0.35;
-const FULL_HEIGHT: f64 = 100.0;
 
 enum LinkTo {
     Address(String),
@@ -198,43 +196,13 @@ impl Word<'_, '_> {
         place: &Place,
         is_linked: bool,
     ) -> TextFormat {
-        let styles = chapter.content.sheet.resolved();
-        let styled = marks.style.and_then(|style| styles.character(style));
-        let boxed = &place.boxed;
-        let styled_font = styled.and_then(|look| look.font.as_ref());
-        let styled_size = styled.and_then(|look| look.size_tenths);
-        let styled_color = styled.and_then(|look| look.color);
-        let boxed_font = boxed.font.clone().filter(|_| styled_font.is_none());
-        let shown = Marks {
-            look: boxed.look.with(marks.look),
-            font: marks.font.clone().or(boxed_font),
-            size_tenths: marks
-                .size_tenths
-                .or(boxed.size_tenths.filter(|_| styled_size.is_none())),
-            color: marks
-                .color
-                .or(boxed.color.filter(|_| styled_color.is_none() && !is_linked)),
-            ..marks.clone()
-        };
-        let mut format = TextFormat::of_marks(&shown);
-        let own_style = marks.style.and_then(|style| self.names.character(style));
-        format.style = own_style
-            .or(is_linked.then_some(HYPERLINK))
-            .map(str::to_owned);
-        if let Some(styled) = styled {
-            let look = styles.paragraph_of(node);
-            for (wanted, is_in_paragraph, own) in [
-                (Look::BOLD, look.bold, &mut format.bold),
-                (Look::ITALIC, look.italic, &mut format.italic),
-                (Look::ALL_CAPS, look.all_caps, &mut format.all_caps),
-                (Look::SMALL_CAPS, look.small_caps, &mut format.small_caps),
-            ] {
-                if is_in_paragraph && styled.look.contains(wanted) {
-                    *own = Some(true);
-                }
-            }
-        }
-        format
+        TextFormat::shown_as(
+            chapter.content.sheet.resolved(),
+            node,
+            (marks, &place.boxed),
+            marks.style.and_then(|style| self.names.character(style)),
+            is_linked.then_some(HYPERLINK),
+        )
     }
 
     fn object(
@@ -253,16 +221,9 @@ impl Word<'_, '_> {
             return;
         };
         let look = chapter.content.sheet.resolved().paragraph_of(node);
-        let own_size = marks.size_tenths.or(place.boxed.size_tenths);
-        let size = own_size.map_or(look.font_size, |tenths| f64::from(tenths) / 10.0);
-        let shape = f64::from(shown.picture.pixel_width) / f64::from(shown.picture.pixel_height);
-        let height = (size * f64::from(shown.height_percent) / FULL_HEIGHT)
-            .min(place.width / shape)
-            .max(1.0);
-        let lowered = shown
-            .is_centered
-            .then_some(height / 2.0 - size * MIDDLE_OF_TEXT);
-        let extent = [(height * shape).max(1.0), height];
+        let size = marks.size_tenths.or(place.boxed.size_tenths);
+        let size = size.map_or(look.font_size, |tenths| f64::from(tenths) / 10.0);
+        let (extent, lowered) = text_picture_size(&shown, size, place.width);
         self.picture(xml, chapter, &shown.picture, extent, place, lowered);
     }
 

@@ -118,6 +118,33 @@
       "text": "All text and formats, with comments and tracked changes. The file opens in Word and LibreOffice."
     },
     {
+      "id": "ea8b0b3d-8ef7-4f63-a4fa-fae2c5f4c821",
+      "kind": "row",
+      "parent": "c6d84d8c-f89e-5afb-978f-02da21a4d50b"
+    },
+    {
+      "id": "210ef371-72ed-4e61-8e01-1a0726b4dee8",
+      "kind": "cell",
+      "parent": "ea8b0b3d-8ef7-4f63-a4fa-fae2c5f4c821"
+    },
+    {
+      "id": "c06acde9-879c-4d08-9ef4-0c0175773bfc",
+      "kind": "paragraph",
+      "parent": "210ef371-72ed-4e61-8e01-1a0726b4dee8",
+      "text": "LibreOffice"
+    },
+    {
+      "id": "c3ef3c2b-3613-4ba6-9d83-3ca4b3d5a5b6",
+      "kind": "cell",
+      "parent": "ea8b0b3d-8ef7-4f63-a4fa-fae2c5f4c821"
+    },
+    {
+      "id": "6dea9b29-8382-44a1-9c59-2728cfd9b9b9",
+      "kind": "paragraph",
+      "parent": "c3ef3c2b-3613-4ba6-9d83-3ca4b3d5a5b6",
+      "text": "All text and formats, with comments and tracked changes. The file has the ending .odt."
+    },
+    {
       "id": "863fb700-4dd9-5244-976f-f7ddcec87319",
       "kind": "row",
       "parent": "c6d84d8c-f89e-5afb-978f-02da21a4d50b"
@@ -201,7 +228,7 @@
     {
       "id": "1d7f7089-2ba7-5132-94d7-19d898f25e59",
       "kind": "paragraph",
-      "text": "A PDF or a Word file contains all selected chapters. The other formats make one file for each chapter in a new folder."
+      "text": "A PDF, Word or LibreOffice file contains all selected chapters. The other formats make one file for each chapter in a new folder."
     },
     {
       "id": "c5feab99-70e9-4c8e-b9e9-6e5d672076a9",

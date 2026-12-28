@@ -9,8 +9,8 @@ use odist_interchange::Assets;
 use odist_pdf::Cancel;
 use odist_text::Typesetter;
 use odist_workspace::{
-    ChapterContents, PdfLook, PdfPlan, ProjectPath, WordExportError, WordLook, export_word,
-    imported_picture,
+    ChapterContents, OfficeExportError, OfficeKind, OfficeLook, PdfLook, PdfPlan, ProjectPath,
+    export_office, imported_picture,
 };
 use std::fs::File;
 use std::io::{Cursor, Read};
@@ -30,9 +30,9 @@ fn document(nodes: Vec<Node>) -> Document {
     Document::from_parts(DocumentParts::in_order(Id::generate(), nodes)).unwrap()
 }
 
-fn look() -> WordLook {
+fn look() -> OfficeLook {
     let sheet = StyleSheet::default();
-    WordLook {
+    OfficeLook {
         pages: PdfLook {
             setup: PageSetup::default(),
             styles: sheet.resolved().clone(),
@@ -90,7 +90,14 @@ fn a_book_becomes_one_file_with_its_page_numbers_and_pictures() {
     };
     let file = folder.path().join("book.docx");
     let plan = plan(&["one.odist", "two.odist"]);
-    let missing = export_word(&file, plan, look(), read, &Cancel::default()).unwrap();
+    let missing = export_office(
+        (&file, OfficeKind::Word),
+        plan.clone(),
+        look(),
+        read,
+        &Cancel::default(),
+    )
+    .unwrap();
     assert_eq!(missing.len(), 1);
     assert_eq!(missing[0].description, "a lost map");
     assert_eq!(missing[0].chapter, path("one.odist"));
@@ -105,8 +112,25 @@ fn a_book_becomes_one_file_with_its_page_numbers_and_pictures() {
         .collect();
     assert_eq!(pages, ["1", "2", "3", "3"]);
     assert!(written.contains("a lost map"));
-    let picture = entry(&file, "word/media/image1.png");
-    assert_eq!(image::guess_format(&picture).unwrap(), ImageFormat::Png);
+    let image = entry(&file, "word/media/image1.png");
+    assert_eq!(image::guess_format(&image).unwrap(), ImageFormat::Png);
+
+    let file = folder.path().join("book.odt");
+    let to = (file.as_path(), OfficeKind::OpenDocument);
+    let missing = export_office(to, plan, look(), read, &Cancel::default()).unwrap();
+    assert_eq!(missing.len(), 1);
+    let written = String::from_utf8(entry(&file, "content.xml")).unwrap();
+    let numbers = written.split("<text:bookmark-ref ").skip(1);
+    let pages: Vec<&str> = numbers
+        .map(|part| {
+            let (_, after) = part.split_once('>').unwrap();
+            after.split_once('<').unwrap().0
+        })
+        .collect();
+    assert_eq!(pages, ["1", "2", "3", "3"]);
+    assert!(written.contains("a lost map"));
+    let image = entry(&file, "Pictures/image1.png");
+    assert_eq!(image::guess_format(&image).unwrap(), ImageFormat::Png);
 }
 
 #[test]
@@ -115,11 +139,23 @@ fn a_stopped_export_leaves_no_file() {
     let file = folder.path().join("book.docx");
     let cancel = Cancel::default();
     let gone = |_: &ProjectPath| Err("gone".to_owned());
-    let stopped = export_word(&file, plan(&["one.odist"]), look(), gone, &cancel);
+    let stopped = export_office(
+        (&file, OfficeKind::Word),
+        plan(&["one.odist"]),
+        look(),
+        gone,
+        &cancel,
+    );
     let problem = stopped.unwrap_err().to_string();
     assert_eq!(problem, "“one” cannot be read: gone");
     cancel.cancel();
-    let stopped = export_word(&file, plan(&["one.odist"]), look(), gone, &cancel);
-    assert!(matches!(stopped, Err(WordExportError::Cancelled)));
+    let stopped = export_office(
+        (&file, OfficeKind::Word),
+        plan(&["one.odist"]),
+        look(),
+        gone,
+        &cancel,
+    );
+    assert!(matches!(stopped, Err(OfficeExportError::Cancelled)));
     assert!(!file.exists());
 }

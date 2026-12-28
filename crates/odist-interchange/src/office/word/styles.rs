@@ -1,43 +1,27 @@
-use super::look::{ParagraphFormat, TextFormat};
 use super::{BOX_LABEL, HYPERLINK, NOTE_MARK, W};
+use crate::office::look::{ParagraphFormat, TextFormat};
+use crate::office::names::{KnownNames, StyleNames};
 use crate::office::xml::Xml;
 use crate::print_colors::TEXT_COLORS;
-use odist_core::style::{BoxStyleRef, CharacterLook, ParagraphLook, Styles};
+use odist_core::style::{CharacterLook, ParagraphLook};
 use odist_core::{CharacterStyleRef, ColorChoice, NamedColor, StyleRef, StyleSheet};
-use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
 
 const LINK_COLOR: ColorChoice = ColorChoice::Named(NamedColor::Blue);
 
-pub struct StyleNames {
-    paragraphs: HashMap<StyleRef, String>,
-    characters: HashMap<CharacterStyleRef, String>,
-    boxes: HashMap<BoxStyleRef, String>,
-    shown: HashMap<String, String>,
-}
-
-struct Taken {
-    shown: HashSet<String>,
-    ids: usize,
-}
-
-impl Taken {
-    fn free(&mut self, wanted: &str) -> String {
-        let wanted = wanted.replace([',', ';'], " ");
-        let mut name = wanted.clone();
-        let mut number = 2;
-        while !self.shown.insert(name.to_lowercase()) {
-            name = format!("{wanted} {number}");
-            number += 1;
-        }
-        name
-    }
-
-    fn id(&mut self) -> String {
-        self.ids += 1;
-        format!("Odist{}", self.ids)
-    }
-}
+const RESERVED: [&str; 6] = [
+    "default paragraph font",
+    "normal table",
+    "no list",
+    "hyperlink",
+    "footnote reference",
+    "box label",
+];
+pub const KNOWN: KnownNames = KnownNames {
+    paragraph: known_paragraph,
+    character: known_character,
+    reserved: &RESERVED,
+};
 
 fn known_paragraph(style: StyleRef) -> Option<(String, String)> {
     let same = |name: &str| (name.replace(' ', ""), name.to_owned());
@@ -64,85 +48,6 @@ fn known_character(style: CharacterStyleRef) -> Option<(String, String)> {
 }
 
 impl StyleNames {
-    pub fn of(styles: &Styles) -> Self {
-        let mut taken = Taken {
-            shown: HashSet::new(),
-            ids: 0,
-        };
-        for name in ["default paragraph font", "normal table", "no list"] {
-            taken.shown.insert(name.to_owned());
-        }
-        for name in ["hyperlink", "footnote reference", "box label"] {
-            taken.shown.insert(name.to_owned());
-        }
-        let mut names = Self {
-            paragraphs: HashMap::new(),
-            characters: HashMap::new(),
-            boxes: HashMap::new(),
-            shown: HashMap::new(),
-        };
-        let paragraphs: Vec<_> = styles.paragraphs.keys().collect();
-        let characters: Vec<_> = styles.characters.keys().collect();
-        for style in &paragraphs {
-            if let Some((id, name)) = known_paragraph(*style) {
-                taken.shown.insert(name.to_lowercase());
-                names.shown.insert(id.clone(), name);
-                names.paragraphs.insert(*style, id);
-            }
-        }
-        for style in &characters {
-            if let Some((id, name)) = known_character(*style) {
-                taken.shown.insert(name.to_lowercase());
-                names.shown.insert(id.clone(), name);
-                names.characters.insert(*style, id);
-            }
-        }
-        for style in paragraphs {
-            if let Some(name) = styles.paragraphs.name(style)
-                && !names.paragraphs.contains_key(&style)
-            {
-                let id = taken.id();
-                names.shown.insert(id.clone(), taken.free(&name));
-                names.paragraphs.insert(style, id);
-            }
-        }
-        for style in characters {
-            if let Some(name) = styles.characters.name(style)
-                && !names.characters.contains_key(&style)
-            {
-                let id = taken.id();
-                names.shown.insert(id.clone(), taken.free(&name));
-                names.characters.insert(style, id);
-            }
-        }
-        for style in styles.boxes.keys() {
-            if let Some(name) = styles.boxes.name(style) {
-                let id = taken.id();
-                let name = taken.free(&format!("Box {name}"));
-                names.shown.insert(id.clone(), name);
-                names.boxes.insert(style, id);
-            }
-        }
-        names
-    }
-
-    pub fn paragraph(&self, style: StyleRef) -> Option<&str> {
-        let shown = self.paragraphs.get(&style).map(String::as_str);
-        shown.filter(|_| style != StyleRef::Body)
-    }
-
-    pub fn character(&self, style: CharacterStyleRef) -> Option<&str> {
-        self.characters.get(&style).map(String::as_str)
-    }
-
-    pub fn boxed(&self, style: BoxStyleRef) -> Option<&str> {
-        self.boxes.get(&style).map(String::as_str)
-    }
-
-    pub fn shown_name(&self, id: &str) -> &str {
-        self.shown.get(id).map_or("", String::as_str)
-    }
-
     pub fn xml(&self, sheet: &StyleSheet, language: Option<&str>) -> Xml {
         let styles = sheet.styles();
         let resolved = sheet.resolved();
@@ -150,7 +55,7 @@ impl StyleNames {
         Xml::document("w:styles", &[("xmlns:w", &W)], |xml| {
             write_defaults(xml, body, language);
             for style in styles.paragraphs.keys() {
-                let Some(id) = self.paragraphs.get(&style) else {
+                let Some(id) = self.paragraph(style) else {
                     continue;
                 };
                 let base = match style {
@@ -161,21 +66,18 @@ impl StyleNames {
             }
             self.write_fixed(xml);
             for style in styles.characters.keys() {
-                if let Some((id, look)) = self.characters.get(&style).zip(resolved.character(style))
-                {
+                if let Some((id, look)) = self.character(style).zip(resolved.character(style)) {
                     let base = styles.characters.based_on(style);
                     let beneath = base.and_then(|base| resolved.character(base)).cloned();
                     let beneath = beneath.unwrap_or_default();
                     self.write_character_style(xml, (style, id), look, base, &beneath);
                 }
             }
-            let mut boxes: Vec<_> = self.boxes.values().collect();
-            boxes.sort_by_key(|id| (id.len(), *id));
-            for id in boxes {
+            for id in self.all_boxes() {
                 let attributes: [(&str, &dyn Display); 3] = [
                     ("w:type", &"table"),
                     ("w:customStyle", &1),
-                    ("w:styleId", id),
+                    ("w:styleId", &id),
                 ];
                 xml.within("w:style", &attributes, |xml| {
                     xml.leaf("w:name", &[("w:val", &self.shown_name(id))]);
@@ -204,13 +106,13 @@ impl StyleNames {
         attributes.push(("w:styleId", &id));
         xml.within("w:style", &attributes, |xml| {
             xml.leaf("w:name", &[("w:val", &self.shown_name(id))]);
-            if let Some(base) = base.and_then(|base| self.paragraphs.get(&base)) {
-                xml.leaf("w:basedOn", &[("w:val", base)]);
+            if let Some(base) = base.and_then(|base| self.paragraph(base)) {
+                xml.leaf("w:basedOn", &[("w:val", &base)]);
             }
             if resolved.is_followed_by_body(style)
-                && let Some(next) = self.paragraphs.get(&StyleRef::Body)
+                && let Some(next) = self.paragraph(StyleRef::Body)
             {
-                xml.leaf("w:next", &[("w:val", next)]);
+                xml.leaf("w:next", &[("w:val", &next)]);
             }
             xml.leaf("w:qFormat", &[]);
             let format = ParagraphFormat {
@@ -287,8 +189,8 @@ impl StyleNames {
             xml.within("w:rPr", &[], |xml| text.write(xml));
         });
         fixed("paragraph", BOX_LABEL, "Box Label", &|xml| {
-            if let Some(body) = self.paragraphs.get(&StyleRef::Body) {
-                xml.leaf("w:basedOn", &[("w:val", body)]);
+            if let Some(body) = self.paragraph(StyleRef::Body) {
+                xml.leaf("w:basedOn", &[("w:val", &body)]);
             }
             let format = ParagraphFormat {
                 keep_with_next: Some(true),

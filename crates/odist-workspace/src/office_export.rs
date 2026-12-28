@@ -2,16 +2,19 @@ use crate::contents::{MissingPicture, description_of};
 use crate::file_export::problem_with;
 use crate::pictures::drawn_everywhere;
 use crate::{
-    ChapterContents, FileProblem, PdfExport, PdfExportError, PdfLook, PdfPlan, ProjectPath,
-    ProjectPlace,
+    ChapterContents, FileProblem, OfficeKind, PdfExport, PdfExportError, PdfLook, PdfPlan,
+    ProjectPath, ProjectPlace,
 };
 use odist_core::{NodeKind, StyleSheet};
-use odist_interchange::{Asset, Assets, Book, BookChapter, LinkTarget, PageNumbers, WriteError};
+use odist_interchange::{
+    Asset, Assets, Book, BookChapter, LinkTarget, PageNumbers, WriteError, write_open_document,
+    write_word,
+};
 use std::path::Path;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
-pub enum WordExportError {
+pub enum OfficeExportError {
     #[error("the export was cancelled")]
     Cancelled,
     #[error(transparent)]
@@ -25,7 +28,7 @@ pub enum WordExportError {
     File(#[from] FileProblem),
 }
 
-pub struct WordLook {
+pub struct OfficeLook {
     pub pages: PdfLook,
     pub sheet: StyleSheet,
     pub created_ms: Option<i64>,
@@ -36,20 +39,20 @@ fn place_of_link(address: &str) -> Option<LinkTarget> {
     Some((place.document, place.paragraph))
 }
 
-pub fn export_word<R>(
-    file: &Path,
+pub fn export_office<R>(
+    (file, kind): (&Path, OfficeKind),
     plan: PdfPlan,
-    look: WordLook,
+    look: OfficeLook,
     mut read: R,
     cancel: &odist_pdf::Cancel,
-) -> Result<Vec<MissingPicture>, WordExportError>
+) -> Result<Vec<MissingPicture>, OfficeExportError>
 where
     R: FnMut(&ProjectPath) -> Result<ChapterContents, String>,
 {
     let mut chapters = Vec::new();
     for path in &plan.chapters {
         stop_if_asked(cancel)?;
-        let contents = read(path).map_err(|problem| WordExportError::Chapter {
+        let contents = read(path).map_err(|problem| OfficeExportError::Chapter {
             chapter: path.clone(),
             problem,
         })?;
@@ -73,7 +76,7 @@ where
         };
         PdfExport::new(plan.clone(), look.pages, accepted)
             .pages_of_listed_headings(cancel)?
-            .ok_or(WordExportError::Cancelled)?
+            .ok_or(OfficeExportError::Cancelled)?
     } else {
         PageNumbers::new()
     };
@@ -109,22 +112,25 @@ where
         found
     };
     let is_cancelled = || cancel.is_cancelled();
-    let written = odist_interchange::write_word(&book, &mut find, &is_cancelled);
+    let written = match kind {
+        OfficeKind::Word => write_word(&book, &mut find, &is_cancelled),
+        OfficeKind::OpenDocument => write_open_document(&book, &mut find, &is_cancelled),
+    };
     let bytes = written.map_err(|error| match error {
-        WriteError::Cancelled => WordExportError::Cancelled,
+        WriteError::Cancelled => OfficeExportError::Cancelled,
         WriteError::File(error) => problem_with(file, error).into(),
     })?;
     let replaced = odist_pdf::replace(file, &bytes, is_cancelled);
     if replaced.map_err(|error| problem_with(file, error))? {
         Ok(missing)
     } else {
-        Err(WordExportError::Cancelled)
+        Err(OfficeExportError::Cancelled)
     }
 }
 
-fn stop_if_asked(cancel: &odist_pdf::Cancel) -> Result<(), WordExportError> {
+fn stop_if_asked(cancel: &odist_pdf::Cancel) -> Result<(), OfficeExportError> {
     if cancel.is_cancelled() {
-        Err(WordExportError::Cancelled)
+        Err(OfficeExportError::Cancelled)
     } else {
         Ok(())
     }

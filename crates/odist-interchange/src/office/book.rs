@@ -1,9 +1,11 @@
+use crate::asset::Asset;
 use crate::link::is_external;
 use odist_core::edit::{self, Comment};
 use odist_core::{ChapterHeadings, Document, Headings, Id, NodeKind, PageSetup, StyleSheet, Text};
 use std::collections::HashMap;
 use std::sync::Arc;
 
+pub type FindAsset<'a> = dyn FnMut(usize, &str) -> Option<Asset> + 'a;
 pub type LinkTarget = (Id, Option<Id>);
 pub type PageNumbers = HashMap<(Id, Id), String>;
 

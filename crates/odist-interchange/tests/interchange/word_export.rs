@@ -25,7 +25,14 @@ fn place_of_link(address: &str) -> Option<LinkTarget> {
     Some((Id::parse(document)?, Id::parse(paragraph)))
 }
 
-pub fn written(chapters: Vec<Document>, sheet: &StyleSheet, setup: PageSetup) -> Vec<u8> {
+type Find<'a> = &'a mut dyn FnMut(usize, &str) -> Option<Asset>;
+
+pub fn with_book<T>(
+    chapters: Vec<Document>,
+    sheet: &StyleSheet,
+    setup: PageSetup,
+    write: impl FnOnce(&Book, Find) -> T,
+) -> T {
     let chapters: Vec<BookChapter> = chapters
         .into_iter()
         .enumerate()
@@ -54,16 +61,28 @@ pub fn written(chapters: Vec<Document>, sheet: &StyleSheet, setup: PageSetup) ->
         let is_known = id == PICTURE;
         is_known.then(|| Asset::image("image/png", SMALL).unwrap())
     };
-    write_word(&book, &mut find, &|| false).unwrap()
+    write(&book, &mut find)
 }
 
-fn parts_of(file: Vec<u8>) -> Parts {
+pub fn written(chapters: Vec<Document>, sheet: &StyleSheet, setup: PageSetup) -> Vec<u8> {
+    with_book(chapters, sheet, setup, |book, find| {
+        write_word(book, &mut |chapter, id| find(chapter, id), &|| false).unwrap()
+    })
+}
+
+pub fn keep_sample(name: &str, file: &[u8]) {
+    if let Some(folder) = std::env::var_os("ODIST_SAMPLES") {
+        std::fs::write(std::path::Path::new(&folder).join(name), file).unwrap();
+    }
+}
+
+pub fn parts_of(file: Vec<u8>) -> Parts {
     let mut archive = zip::ZipArchive::new(Cursor::new(file)).unwrap();
     let mut parts = Parts::new();
     for index in 0..archive.len() {
         let mut entry = archive.by_index(index).unwrap();
         let name = entry.name().unwrap().into_owned();
-        if name.starts_with("word/media/") {
+        if name.starts_with("word/media/") || name.starts_with("Pictures/") {
             continue;
         }
         let mut text = String::new();
@@ -104,7 +123,7 @@ fn body(nodes: Vec<Node>) -> String {
     word(nodes).remove("word/document.xml").unwrap()
 }
 
-fn holds(text: &str, parts: &[&str]) {
+pub fn holds(text: &str, parts: &[&str]) {
     for part in parts {
         assert!(text.contains(part), "{part} is missing in {text}");
     }
@@ -509,10 +528,7 @@ pub fn sample() -> (Vec<Document>, StyleSheet) {
 fn a_book_with_everything_is_written() {
     let (chapters, sheet) = sample();
     let file = written(chapters, &sheet, PageSetup::default());
-    if let Some(folder) = std::env::var_os("ODIST_SAMPLES") {
-        let path = std::path::Path::new(&folder).join("book.docx");
-        std::fs::write(path, &file).unwrap();
-    }
+    keep_sample("book.docx", &file);
     let parts = parts_of(file);
     let document = &parts["word/document.xml"];
     holds(

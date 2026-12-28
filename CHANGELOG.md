@@ -2,6 +2,14 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.4
+
+**New**
+- Odist exports LibreOffice files (.odt). They contain the same parts as Word files: all selected chapters in one file, with styles, lists, tables, boxes, pictures, columns, links, footnotes, tables of contents, comments and tracked changes.
+
+**Changed**
+- Quotes in Word files that LibreOffice wrote are imported as quotes.
+
 ## 0.7.3
 
 **New**

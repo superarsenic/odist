@@ -1,40 +1,24 @@
 use super::look::{hex, twentieths};
 use super::{Chapter, Place, Word};
 use crate::export::{HAIRLINE_COLOR, HAIRLINE_WIDTH};
+use crate::office::frames::{BLACK, BOX_PADDING, box_borders, box_shading};
 use crate::office::xml::Xml;
-use crate::print_colors::{SHADING_COLORS, TEXT_COLORS, printed_background};
-use odist_core::style::{BorderLine, BoxEdge, BoxLook, BoxStyleRef, LineStyle};
+use crate::print_colors::SHADING_COLORS;
+use odist_core::style::{BorderLine, BoxLook, BoxStyleRef, LineStyle};
 use odist_core::{
-    CellPadding, CellPlace, CellSide, ColorChoice, Node, Rgb, Table, TableAlignment, TableCell,
-    TableLook, TextDirection, VerticalAlignment, attribute,
+    CellPadding, CellPlace, CellSide, Node, Rgb, Table, TableAlignment, TableCell, TableLook,
+    TextDirection, VerticalAlignment, attribute,
 };
 
 const EIGHTHS: f64 = 8.0;
 const THINNEST: i64 = 2;
 const THICKEST: i64 = 96;
-const THICK_EDGE: f64 = 3.0;
-const THIN_EDGE: f64 = 1.0;
-const BOX_PADDING: CellPadding = CellPadding {
-    top: 8.0,
-    right: 12.0,
-    bottom: 8.0,
-    left: 12.0,
-};
-const BLACK: Rgb = Rgb {
-    red: 0,
-    green: 0,
-    blue: 0,
-};
 const SIDES: [(CellSide, &str); 4] = [
     (CellSide::Top, "w:top"),
     (CellSide::Left, "w:left"),
     (CellSide::Bottom, "w:bottom"),
     (CellSide::Right, "w:right"),
 ];
-
-pub fn inside_box(width: f64) -> f64 {
-    (width - BOX_PADDING.left - BOX_PADDING.right).max(1.0)
-}
 
 struct CellFormat {
     width: f64,
@@ -297,32 +281,13 @@ impl Word<'_, '_> {
         let kind = named(attribute::CALLOUT_KIND).and_then(BoxStyleRef::from_name);
         let style = kind.or((!node.is_unknown()).then_some(BoxStyleRef::Note));
         let style = style.and_then(|style| self.names.boxed(style));
-        let is_own_color = named(attribute::CALLOUT_COLOR)
-            .and_then(ColorChoice::from_text)
-            .is_some();
-        let line = |width| BorderLine {
-            style: LineStyle::Solid,
-            width,
-            color: Some(
-                look.edge_color
-                    .map_or(BLACK, |color| TEXT_COLORS.printed(color)),
-            ),
-        };
-        let (thick, none) = (line(THICK_EDGE), BorderLine::NONE);
-        let borders = match look.edge {
-            BoxEdge::None => [none; 4],
-            BoxEdge::Start => [none, thick, none, none],
-            BoxEdge::Sides => [none, thick, none, thick],
-            BoxEdge::Box => [line(THIN_EDGE); 4],
-        };
+        let borders = box_borders(look);
         let format = CellFormat {
             width,
             span: 1,
             is_merged: None,
             borders,
-            shading: look
-                .background
-                .map(|color| printed_background(color, is_own_color)),
+            shading: box_shading(node, look),
             padding: BOX_PADDING,
             direction: TextDirection::Across,
             alignment: VerticalAlignment::Top,

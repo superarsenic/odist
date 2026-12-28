@@ -81,7 +81,7 @@ impl Known {
             "title" => StyleRef::Title,
             "subtitle" => StyleRef::Subtitle,
             "caption" => StyleRef::Caption,
-            "quote" | "intense quote" => StyleRef::Quote,
+            "quote" | "quotations" | "intense quote" => StyleRef::Quote,
             "footnote text" | "endnote text" => StyleRef::Footnote,
             name => return self.paragraphs.get(name).copied(),
         })

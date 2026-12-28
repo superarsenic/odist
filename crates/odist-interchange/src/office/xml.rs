@@ -18,6 +18,19 @@ impl Xml {
         self.0.into_bytes()
     }
 
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn open(&mut self, tag: &str, attributes: &[Attribute]) {
+        self.start(tag, attributes);
+        self.0 += ">";
+    }
+
+    pub fn close(&mut self, tag: &str) {
+        let _ = write!(self.0, "</{tag}>");
+    }
+
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -32,10 +45,9 @@ impl Xml {
     }
 
     pub fn within(&mut self, tag: &str, attributes: &[Attribute], content: impl FnOnce(&mut Self)) {
-        self.start(tag, attributes);
-        self.0 += ">";
+        self.open(tag, attributes);
         content(self);
-        let _ = write!(self.0, "</{tag}>");
+        self.close(tag);
     }
 
     pub fn within_if_any(&mut self, tag: &str, content: impl FnOnce(&mut Self)) {

@@ -1,6 +1,7 @@
 use super::look::twentieths;
 use super::{W, Word};
 use crate::office::flow::Section;
+use crate::office::frames::picture_extension;
 use crate::office::xml::{Attribute, Xml};
 use crate::office::{WriteError, moment};
 use odist_core::edit::{ChapterDetails, is_tracked};
@@ -104,12 +105,9 @@ impl Word<'_, '_> {
             return known.clone();
         }
         let found = (self.find_asset)(chapter, asset);
-        let extension = found.as_ref().and_then(|found| match &*found.media_type {
-            "image/png" => Some("png"),
-            "image/jpeg" => Some("jpeg"),
-            "image/gif" => Some("gif"),
-            _ => None,
-        });
+        let extension = found
+            .as_ref()
+            .and_then(|found| picture_extension(&found.media_type));
         let file = found.zip(extension).and_then(|(found, extension)| {
             let number = self.media.values().flatten().count() + 1;
             let file = format!("media/image{number}.{extension}");

@@ -32,8 +32,10 @@ impl Shelf {
             ExportTarget::Pdf { file, plan } => self.cx.update(|_, cx| {
                 project.update(cx, |project, cx| project.export_pdf(file, plan, cx))
             }),
-            ExportTarget::Word { file, plan } => self.cx.update(|_, cx| {
-                project.update(cx, |project, cx| project.export_word(file, plan, cx))
+            ExportTarget::Office { file, kind, plan } => self.cx.update(|_, cx| {
+                project.update(cx, |project, cx| {
+                    project.export_office(file, kind, plan, cx)
+                })
             }),
             ExportTarget::Files(files) => {
                 let writing = self.cx.update(|_, cx| {
@@ -301,7 +303,7 @@ fn the_window_works_from_the_keyboard_and_stays_open_when_an_export_fails(cx: &m
     shelf.strike("enter");
     shelf.wait_for_sight_of("error");
     assert!(shelf.has(DIALOG) && !folder.0.join("One.txt").exists());
-    shelf.strike("shift-tab shift-tab shift-tab down down");
+    shelf.strike("shift-tab shift-tab shift-tab down down down");
     assert!(!shelf.has("error"));
     shelf.wait_for_sight_of("export-text-text\n");
     shelf.will_choose(folder.0.join("missing").join("One"));

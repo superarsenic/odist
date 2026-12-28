@@ -83,6 +83,7 @@ const fn label(format: Format) -> &'static str {
     match format {
         Format::Pdf => "PDF",
         Format::Word => "Word",
+        Format::OpenDocument => "LibreOffice",
         Format::Markdown => "Markdown",
         Format::Text => "Plain text",
         Format::Json => "JSON",
@@ -486,8 +487,10 @@ impl ExportDialog {
                 let begun = project.update(cx, |project, cx| project.export_pdf(file, plan, cx));
                 self.end(begun, cx);
             }
-            ExportTarget::Word { file, plan } => {
-                let begun = project.update(cx, |project, cx| project.export_word(file, plan, cx));
+            ExportTarget::Office { file, kind, plan } => {
+                let begun = project.update(cx, |project, cx| {
+                    project.export_office(file, kind, plan, cx)
+                });
                 self.end(begun, cx);
             }
             ExportTarget::Files(files) => {
@@ -826,7 +829,7 @@ impl ExportDialog {
                 ),
                 paper_note(cx),
             ],
-            Format::Word => vec![paper_note(cx)],
+            Format::Word | Format::OpenDocument => vec![paper_note(cx)],
             Format::Markdown => vec![self.tick("Include the images", self.plan.with_images, cx)],
             Format::Text | Format::Json => Vec::new(),
         }

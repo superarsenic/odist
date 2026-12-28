@@ -9,6 +9,7 @@ mod extensions;
 mod file_export;
 mod folder;
 mod known_projects;
+mod office_export;
 mod panes;
 mod pdf_export;
 mod pictures;
@@ -21,7 +22,6 @@ mod project_template;
 #[allow(dead_code)]
 mod reader;
 mod sample_project;
-mod word_export;
 
 use odist_workspace::ProjectPath;
 

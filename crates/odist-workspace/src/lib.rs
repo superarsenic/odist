@@ -16,6 +16,7 @@ mod known_projects;
 mod languages;
 mod listed_chapters;
 mod measured_chapter;
+mod office_export;
 mod panes;
 mod panes_json;
 mod pdf_export;
@@ -26,7 +27,6 @@ mod project_path;
 mod project_place;
 mod project_template;
 mod sample_project;
-mod word_export;
 
 pub use chapter_import::{ChapterNotImported, ImportProblem, ImportedChapter, import_chapter};
 pub use chapter_order::{ChapterOrder, Place, neighbour_around};
@@ -36,7 +36,7 @@ pub use chapters::chapters_in;
 pub use computer_settings::{ChangedElsewhere, ComputerSettings, PreferencesNotice};
 pub use contents::{ChapterContents, MissingPicture};
 pub use export_plan::{
-    CannotExport, ExportPlan, ExportScope, ExportTarget, FileExport, Format, PdfPlan,
+    CannotExport, ExportPlan, ExportScope, ExportTarget, FileExport, Format, OfficeKind, PdfPlan,
     image_folder_for,
 };
 pub use export_text::{preview_of, text_of};
@@ -48,6 +48,7 @@ pub use file_export::{ExportStopped, FileProblem, WrittenFiles, write_files};
 pub use languages::{KnownLanguage, known_languages, language_name};
 pub use measured_chapter::{PagesOfChapter, UnmeasuredChapter};
 pub use odist_pdf::{Cancel, Date, Progress};
+pub use office_export::{OfficeExportError, OfficeLook, export_office};
 pub use panes::{
     Area, Direction, Divider, LARGEST_PANE_COUNT, Pane, PaneId, Panes, Resize, SMALLEST_SHARE,
     SplitDirection,
@@ -64,4 +65,3 @@ pub use project_path::ProjectPath;
 pub use project_place::ProjectPlace;
 pub use project_template::{ProjectTemplate, TEMPLATE_ENDING, TemplateError};
 pub use sample_project::{SampleError, SampleProject, Spelling, write_sample_project};
-pub use word_export::{WordExportError, WordLook, export_word};

@@ -11,9 +11,16 @@ pub enum Format {
     #[default]
     Pdf,
     Word,
+    OpenDocument,
     Markdown,
     Text,
     Json,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OfficeKind {
+    Word,
+    OpenDocument,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,8 +47,15 @@ pub struct FileExport {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ExportTarget {
-    Pdf { file: PathBuf, plan: PdfPlan },
-    Word { file: PathBuf, plan: PdfPlan },
+    Pdf {
+        file: PathBuf,
+        plan: PdfPlan,
+    },
+    Office {
+        file: PathBuf,
+        kind: OfficeKind,
+        plan: PdfPlan,
+    },
     Files(Vec<FileExport>),
 }
 
@@ -67,9 +81,10 @@ pub struct ExportPlan {
 }
 
 impl Format {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Pdf,
         Self::Word,
+        Self::OpenDocument,
         Self::Markdown,
         Self::Text,
         Self::Json,
@@ -79,6 +94,7 @@ impl Format {
         match self {
             Self::Pdf => "pdf",
             Self::Word => "docx",
+            Self::OpenDocument => "odt",
             Self::Markdown => "md",
             Self::Text => "txt",
             Self::Json => "json",
@@ -93,17 +109,18 @@ impl Format {
     }
 
     pub const fn holds_a_whole_book(self) -> bool {
-        matches!(self, Self::Pdf | Self::Word)
+        matches!(self, Self::Pdf | Self::Word | Self::OpenDocument)
     }
 
     pub const fn keeps_changes(self) -> bool {
-        matches!(self, Self::Word)
+        matches!(self, Self::Word | Self::OpenDocument)
     }
 
     fn folder_name(self, name: &str) -> String {
         let kind = match self {
             Self::Pdf => "PDF",
             Self::Word => "Word",
+            Self::OpenDocument => "LibreOffice",
             Self::Markdown => "Markdown",
             Self::Text => "text",
             Self::Json => "JSON",
@@ -282,10 +299,8 @@ impl ExportPlan {
                 let plan = self.pdf_plan();
                 return Ok(ExportTarget::Pdf { file, plan });
             }
-            Format::Word => {
-                let plan = self.pdf_plan();
-                return Ok(ExportTarget::Word { file, plan });
-            }
+            Format::Word => return Ok(self.office(file, OfficeKind::Word)),
+            Format::OpenDocument => return Ok(self.office(file, OfficeKind::OpenDocument)),
             Format::Markdown | Format::Text | Format::Json => {}
         }
         let only = self.included().next().cloned().into_iter();
@@ -294,6 +309,11 @@ impl ExportPlan {
             ..self.file_export(chapter, file.clone())
         });
         Ok(ExportTarget::Files(files.collect()))
+    }
+
+    fn office(&self, file: PathBuf, kind: OfficeKind) -> ExportTarget {
+        let plan = self.pdf_plan();
+        ExportTarget::Office { file, kind, plan }
     }
 
     pub fn pdf_plan(&self) -> PdfPlan {

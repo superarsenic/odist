@@ -1,8 +1,9 @@
-use super::look::{Indents, ParagraphFormat, TextFormat};
-use super::numbering::{ListRun, label_indent, list_indent};
+use super::numbering::ListRun;
 use super::{BOX_LABEL, Chapter, Place, Word};
 use crate::office::WriteError;
 use crate::office::flow::{FlowItem, Section};
+use crate::office::frames::{inside_box, label_indent, list_indent, picture_size};
+use crate::office::look::{Indents, ParagraphFormat, TextFormat};
 use crate::office::moment;
 use crate::office::pieces::{author_of, change_of};
 use crate::office::xml::Xml;
@@ -10,14 +11,11 @@ use crate::print_colors::TEXT_COLORS;
 use odist_core::style::ResolvedBox;
 use odist_core::{
     Annotation, AnnotationRole, AnnotationSet, BlockPicture, ContentsEntry, Id, ListKind, Node,
-    NodeKind, Picture, StyleRef,
+    NodeKind, StyleRef,
 };
 use std::fmt::Display;
 use std::sync::Arc;
 
-const POINTS_PER_PIXEL: f64 = 0.75;
-const LINES_BESIDE_PICTURE: f64 = 3.0;
-const FULL_WIDTH: f64 = 100.0;
 const SPACER_HALF_POINTS: u32 = 2;
 const SPACE_BELOW_TABLE: f64 = 6.0;
 const SPACER_TWENTIETHS: u32 = 120;
@@ -198,7 +196,11 @@ impl Word<'_, '_> {
         }
         let mut format = ParagraphFormat::between(&look, Some(styles.paragraph(style)));
         format.joins_same_style = around.joins_next;
-        format.style = self.names.paragraph(style).map(str::to_owned);
+        let named = self
+            .names
+            .paragraph(style)
+            .filter(|_| style != StyleRef::Body);
+        format.style = named.map(str::to_owned);
         if std::mem::take(&mut self.needs_page_break) {
             format.starts_page = Some(true);
         }
@@ -308,30 +310,13 @@ impl Word<'_, '_> {
         self.paragraph(xml, chapter, node, around, |word, xml| {
             word.comment_events(xml, chapter, node.id, Some(0));
             if let Some(shown) = shown {
-                let size = word.size_of(&shown, place);
+                let size = picture_size(&shown, [place.width, place.height], word.body_size);
                 let mut run = Xml::default();
                 word.picture(&mut run, chapter, &shown.picture, size, place, None);
                 word.revised(xml, chapter, &node.annotations, run);
             }
             word.comment_events(xml, chapter, node.id, None);
         });
-    }
-
-    fn size_of(&self, shown: &BlockPicture, place: &Place) -> [f64; 2] {
-        let Picture {
-            pixel_width,
-            pixel_height,
-            ..
-        } = shown.picture;
-        let [width, height] =
-            [pixel_width, pixel_height].map(|pixels| f64::from(pixels) * POINTS_PER_PIXEL);
-        let wanted = match shown.width_percent {
-            Some(percent) => place.width * f64::from(percent) / FULL_WIDTH,
-            None => width.min(place.width),
-        };
-        let tallest = (place.height - self.body_size * LINES_BESIDE_PICTURE).max(self.body_size);
-        let width_shown = wanted.min(tallest * width / height).max(1.0);
-        [width_shown, (width_shown * height / width).max(1.0)]
     }
 
     fn label(&mut self, xml: &mut Xml, shown: &ResolvedBox, place: &Place) {
@@ -368,7 +353,7 @@ impl Word<'_, '_> {
         let shown = chapter.content.sheet.resolved().callout(node);
         let inside = Place {
             boxed: shown.look.text_within(place.boxed.clone()),
-            width: super::table::inside_box(place.width),
+            width: inside_box(place.width),
             is_framed: true,
             ..place.clone()
         };

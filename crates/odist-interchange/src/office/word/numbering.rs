@@ -1,9 +1,9 @@
-use super::look::{Indents, write_indents};
+use super::look::write_indents;
+use crate::office::frames::{label_indent, list_indent};
+use crate::office::look::Indents;
 use crate::office::xml::Xml;
 use odist_core::{LIST_LEVEL_COUNT, ListItem, ListKind};
 
-const INDENT_PER_LEVEL: f64 = 2.0;
-const ROOM_FOR_LABEL: f64 = 1.75;
 const NUMBER_FORMATS: [&str; 3] = ["decimal", "lowerLetter", "lowerRoman"];
 const BULLETS: u32 = 1;
 const TASKS: u32 = 2;
@@ -27,14 +27,6 @@ struct Open {
 
 #[derive(Default)]
 pub struct ListRun(Vec<Open>);
-
-pub fn list_indent(level: u8, body_size: f64) -> f64 {
-    f64::from(level + 1) * INDENT_PER_LEVEL * body_size
-}
-
-pub fn label_indent(body_size: f64) -> f64 {
-    -ROOM_FOR_LABEL * body_size
-}
 
 impl ListRun {
     pub fn list_for(

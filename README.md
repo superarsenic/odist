@@ -50,7 +50,7 @@ These are test versions. Keep a backup of your work.
 ## Your files
 
 - A project is a folder on your computer. Each chapter is one `.odist` file in this folder.
-- Odist can export PDF, Word, Markdown, plain text and JSON. It can import Word, Markdown and JSON.
+- Odist can export PDF, Word, LibreOffice, Markdown, plain text and JSON. It can import Word, Markdown and JSON.
 - Odist connects to GitHub only to look for a new version. It does this when you use the command **Update Odist**. It also does this at each start if you set **Look for a new version** to on in Preferences.
 
 ## Build Odist

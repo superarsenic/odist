@@ -10,26 +10,22 @@ mod table;
 pub use reading::{KeepPicture, MAX_OFFICE_BYTES, OfficeImport, from_word};
 
 use super::WriteError;
-use super::book::{Book, CommentPlace, Targets, comment_places};
+use super::book::{Book, FindAsset, Targets};
+use super::chapter::{Chapter, Place};
 use super::flow::{Section, flow_of};
+use super::names::StyleNames;
 use super::package::Package;
-use super::pieces::changed_ends;
 use super::xml::Xml;
-use crate::asset::Asset;
 use crate::export::ContentOf;
 use numbering::Numbering;
-use odist_core::edit::{self, Comment};
-use odist_core::{AnnotationSet, Document, Headings, Id, Marks, NotePlace, PageGeometry, StyleRef};
+use odist_core::{Document, Id, Marks, NotePlace, PageGeometry, StyleRef};
 use parts::Relations;
-use std::collections::{HashMap, HashSet};
-use styles::StyleNames;
+use std::collections::HashMap;
 
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const HYPERLINK: &str = "Hyperlink";
 const NOTE_MARK: &str = "FootnoteReference";
 const BOX_LABEL: &str = "BoxLabel";
-
-pub type FindAsset<'a> = dyn FnMut(usize, &str) -> Option<Asset> + 'a;
 
 pub fn write_word(
     book: &Book,
@@ -42,7 +38,7 @@ pub fn write_word(
         book,
         find_asset,
         is_cancelled,
-        names: StyleNames::of(book.sheet.styles()),
+        names: StyleNames::of(book.sheet.styles(), &styles::KNOWN),
         targets: book.targets(&headings),
         body_size: book.sheet.resolved().paragraph(StyleRef::Body).font_size,
         restarts_notes: restarts_notes(book, geometry.columns),
@@ -64,18 +60,7 @@ pub fn write_word(
     };
     let mut body = Xml::default();
     for (index, chapter) in book.chapters.iter().enumerate() {
-        let document = &chapter.document;
-        let comments = edit::comments(document);
-        let chapter = Chapter {
-            index,
-            document,
-            content: ContentOf::new(document, book.sheet),
-            headings: headings.get(index),
-            places: comment_places(document, &comments),
-            comments,
-            ends: changed_ends(document),
-            repeated_notes: repeated_notes(document),
-        };
+        let chapter = Chapter::of(book, index, chapter, headings.get(index));
         word.chapter(&mut body, &chapter)?;
     }
     word.finish(&body)
@@ -89,35 +74,6 @@ fn restarts_notes(book: &Book, columns: u8) -> bool {
     };
     let mut chapters = book.chapters.iter();
     book.chapters.len() > 1 && chapters.all(|chapter| has_one_section(&chapter.document))
-}
-
-fn repeated_notes(document: &Document) -> HashSet<Id> {
-    let mut seen = HashSet::new();
-    let marks = document.footnote_marks().into_iter();
-    marks
-        .map(|(note, _)| note)
-        .filter(|note| !seen.insert(*note))
-        .collect()
-}
-
-struct Chapter<'a> {
-    index: usize,
-    document: &'a Document,
-    content: ContentOf<'a>,
-    headings: Option<&'a Headings>,
-    comments: Vec<Comment>,
-    places: HashMap<Id, Vec<CommentPlace>>,
-    ends: HashMap<Id, AnnotationSet>,
-    repeated_notes: HashSet<Id>,
-}
-
-#[derive(Clone)]
-struct Place {
-    width: f64,
-    height: f64,
-    boxed: Marks,
-    is_in_note: bool,
-    is_framed: bool,
 }
 
 struct Remark {
