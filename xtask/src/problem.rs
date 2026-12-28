@@ -31,6 +31,8 @@ pub enum Problem {
     EmptyRelease,
     #[error("CHANGELOG.md says nothing about this version")]
     NoNotes,
+    #[error("GitHub reads {0} in CHANGELOG.md as the name of a person; put it between backticks")]
+    NamesPerson(String),
 }
 
 pub fn at(path: &Path) -> impl FnOnce(io::Error) -> Problem {

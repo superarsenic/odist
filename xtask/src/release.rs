@@ -22,6 +22,9 @@ pub fn describe_release(key: &Path, folder: &Path) -> Result<(), Problem> {
     let version = env!("CARGO_PKG_VERSION").parse();
     let version: Version = version.map_err(|_| Problem::Output("the version"))?;
     let notes = notes_of(CHANGELOG, &version.to_string()).ok_or(Problem::NoNotes)?;
+    if let Some(name) = person_in(&notes) {
+        return Err(Problem::NamesPerson(name));
+    }
     let mut release = Release {
         version,
         files: [].into(),
@@ -69,6 +72,19 @@ fn notes_of(changelog: &str, version: &str) -> Option<String> {
     (!notes.is_empty()).then(|| notes + "\n")
 }
 
+fn person_in(notes: &str) -> Option<String> {
+    notes.lines().find_map(|line| {
+        let outside_code = line.split('`').step_by(2);
+        outside_code
+            .flat_map(|text| text.split('@').skip(1))
+            .find_map(|after| {
+                let is_part = |letter: &char| letter.is_ascii_alphanumeric() || *letter == '-';
+                let name: String = after.chars().take_while(is_part).collect();
+                (!name.is_empty()).then(|| format!("@{name}"))
+            })
+    })
+}
+
 pub fn show_public_key(key: &Path) -> Result<(), Problem> {
     println!("{:?}", read_key(key)?.verifying_key().to_bytes());
     Ok(())
@@ -88,6 +104,21 @@ mod tests {
     #[test]
     fn the_changelog_describes_the_version_of_today() {
         assert!(notes_of(CHANGELOG, env!("CARGO_PKG_VERSION")).is_some());
+    }
+
+    #[test]
+    fn nobody_is_mentioned_by_accident() {
+        assert_eq!(person_in("Say 20@a. Then\n"), Some("@a".to_owned()));
+        assert_eq!(
+            person_in("`one` and @two-three"),
+            Some("@two-three".to_owned())
+        );
+        assert_eq!(person_in("`20@a` and @ with a letter, `@b`\n"), None);
+        let version = env!("CARGO_PKG_VERSION");
+        assert_eq!(
+            notes_of(CHANGELOG, version).and_then(|notes| person_in(&notes)),
+            None
+        );
     }
 
     #[test]
