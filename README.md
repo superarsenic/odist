@@ -7,6 +7,7 @@
 
 A fast, keyboard-driven structured document editor built for writers, students, ttrpg designers and keyboard-centric power users.
 
+<img width="2558" height="1394" alt="image" src="https://github.com/user-attachments/assets/8e62b748-c7ca-4fda-8c33-899bc0ef6791" />
 ![A chapter with a table and the list of chapters, in light colours](.github/screenshot-light.png)
 <img width="2559" height="1393" alt="image" src="https://github.com/user-attachments/assets/09bbf1bd-4db2-418d-a843-d9f33ceaad0c" />
 
