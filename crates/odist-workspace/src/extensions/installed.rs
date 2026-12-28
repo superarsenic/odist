@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 const FOLDER: &str = "extensions";
 const SWITCHED: &str = "extension/";
+pub(crate) const COMMUNITY: &str = "communityExtensions";
 
 #[derive(Debug)]
 pub struct InstalledExtension {
@@ -96,11 +97,23 @@ fn read_small(file: &Path) -> Result<Vec<u8>, ExtensionProblem> {
 
 impl ComputerSettings {
     pub fn offered_blocks(&self, extensions: &InstalledExtensions) -> Vec<BlockType> {
+        if !self.uses_community_extensions() {
+            return Vec::new();
+        }
         let list = extensions.list().into_iter();
         let on = list.filter(|extension| self.is_extension_on(&extension.id));
         on.filter_map(|extension| extension.package.ok())
             .flat_map(|package| package.blocks)
             .collect()
+    }
+
+    pub fn uses_community_extensions(&self) -> bool {
+        let kept = self.get(COMMUNITY);
+        kept.and_then(|kept| kept.as_bool()).unwrap_or(false)
+    }
+
+    pub fn use_community_extensions(&self, on: bool) {
+        self.set(COMMUNITY, on.into());
     }
 
     pub fn is_extension_on(&self, id: &str) -> bool {

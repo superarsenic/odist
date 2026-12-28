@@ -5,6 +5,7 @@ use super::carried_pictures::CarriedPictures;
 use super::character_choices::name_of_character_style;
 use super::color_chooser::OwnColors;
 use super::commands::{TablePlace, WindowCommand};
+use super::community_warning::{CommunityAnswer, CommunityWarning};
 use super::details_dialog::{DetailsDialog, DetailsEvent};
 use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
 use super::export_dialog::ExportDialog;
@@ -90,6 +91,7 @@ pub(super) enum Question {
     BlockStyles(Entity<BlockStylesDialog>),
     Revisions(Entity<RevisionsDialog>),
     Preferences(Entity<PreferencesDialog>),
+    Community(Entity<CommunityWarning>),
     About(Entity<AboutDialog>),
     Export(Entity<ExportDialog>),
     Update(Entity<RestartCover>),
@@ -113,6 +115,7 @@ impl Dialog {
             Question::BlockStyles(dialog) => dialog.focus_handle(cx),
             Question::Revisions(dialog) => dialog.focus_handle(cx),
             Question::Preferences(dialog) => dialog.focus_handle(cx),
+            Question::Community(warning) => warning.focus_handle(cx),
             Question::About(dialog) => dialog.focus_handle(cx),
             Question::Export(dialog) => dialog.focus_handle(cx),
             Question::Update(cover) => cover.focus_handle(cx),
@@ -652,10 +655,35 @@ impl MainWindow {
                 main.close_dialog(window, cx);
                 main.switch_quiet(window, cx);
             }
+            PreferencesEvent::EnableCommunity => {
+                main.close_dialog(window, cx);
+                main.warn_about_community(window, cx);
+            }
             PreferencesEvent::Closed => main.close_dialog(window, cx),
         });
         self.dialog = Some(Dialog {
             question: Question::Preferences(dialog),
+            _answer: answer,
+        });
+        self.settle_focus(window, cx);
+    }
+
+    fn warn_about_community(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let warning = cx.new(CommunityWarning::new);
+        let answer = cx.subscribe_in(&warning, window, |main, _, answer, window, cx| {
+            main.close_dialog(window, cx);
+            if *answer == CommunityAnswer::Enable {
+                main.project.update(cx, |project, cx| {
+                    if let Some(settings) = project.settings() {
+                        settings.use_community_extensions(true);
+                    }
+                    project.read_extensions(cx);
+                });
+            }
+            main.show_preferences(Topic::Extensions, window, cx);
+        });
+        self.dialog = Some(Dialog {
+            question: Question::Community(warning),
             _answer: answer,
         });
         self.settle_focus(window, cx);
@@ -1879,6 +1907,7 @@ impl Render for MainWindow {
             Question::BlockStyles(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Revisions(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Preferences(dialog) => shaded(dialog.clone()).into_any_element(),
+            Question::Community(warning) => shaded(warning.clone()).into_any_element(),
             Question::About(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Export(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Update(cover) => cover.clone().into_any_element(),

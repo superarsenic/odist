@@ -48,11 +48,16 @@
       ]
     },
     {
+      "id": "b9fa3919-426a-5e6f-9a95-35571ccdc6f8",
+      "kind": "paragraph",
+      "text": "Other people make community extensions. These can contain malicious code. At first, Odist does not use them. On the same page, click Enable community extensions… and read the warning. Then click I understand and Enable."
+    },
+    {
       "id": "482cbc57-3a9b-5e8c-b20f-ffb5be96a645",
       "kind": "paragraph",
-      "text": "On the same page, you can install more extensions from files. The names of these files end with .odist-extension. They add blocks with fields, for example stat blocks for role-playing games. Block… adds a block to the text. These files cannot run programs.",
+      "text": "Then you can install these extensions from files. The names of these files end with .odist-extension. They add blocks with fields, for example stat blocks for role-playing games. Block… adds a block to the text. These files cannot run programs.",
       "runs": [
-        {"length": 96},
+        {"length": 84},
         {"length": 16, "style": "Code"},
         {"length": 79},
         {"length": 6, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},

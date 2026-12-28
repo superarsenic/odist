@@ -6,7 +6,7 @@ use super::color_mixer::{number_of, text_of};
 use super::commands::WindowCommand;
 use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::{DISABLED_OPACITY, section};
-use super::installed_extensions::InstalledList;
+use super::installed_extensions::{EnablingAsked, InstalledList};
 use super::menu_bar::below;
 use super::quiet::SWITCH_QUIET;
 use super::toolbar::icon;
@@ -247,6 +247,7 @@ pub enum PreferencesEvent {
     OwnCursor(u32),
     Font,
     SwitchQuiet,
+    EnableCommunity,
     Closed,
 }
 
@@ -275,6 +276,7 @@ pub struct PreferencesDialog {
     done: FocusHandle,
     scroll: ScrollHandle,
     _change: Subscription,
+    _enabling: Subscription,
 }
 
 impl EventEmitter<PreferencesEvent> for PreferencesDialog {}
@@ -299,6 +301,9 @@ impl PreferencesDialog {
             }
         });
         let installed = cx.new(|cx| InstalledList::new(project.clone(), cx));
+        let enabling = cx.subscribe(&installed, |_, _, _: &EnablingAsked, cx| {
+            cx.emit(PreferencesEvent::EnableCommunity);
+        });
         Self {
             project,
             is_quiet,
@@ -319,6 +324,7 @@ impl PreferencesDialog {
             done: cx.focus_handle(),
             scroll: ScrollHandle::new(),
             _change: change,
+            _enabling: enabling,
         }
     }
 

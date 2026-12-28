@@ -6,13 +6,18 @@ use crate::platform::dialogs;
 use crate::theme::{Theme, small_font_size};
 use crate::theme::{px, space};
 use gpui::{
-    AnyElement, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window, div,
-    prelude::FluentBuilder,
+    AnyElement, Context, Entity, EventEmitter, FocusHandle, InteractiveElement, IntoElement,
+    ParentElement, Render, Role, SharedString, StatefulInteractiveElement, Styled, Toggled, Window,
+    div, prelude::FluentBuilder,
 };
 use gpui_base::A11yDisabledExt;
-use odist_workspace::{InstalledExtension, InstalledExtensions};
+use odist_workspace::{ComputerSettings, InstalledExtension, InstalledExtensions};
 use std::path::PathBuf;
+
+const ENABLE: &str = "Enable community extensions…";
+const DISABLE: &str = "Disable community extensions";
+
+pub struct EnablingAsked;
 
 struct Row {
     extension: InstalledExtension,
@@ -26,7 +31,10 @@ pub struct InstalledList {
     rows: Vec<Row>,
     refused: Vec<SharedString>,
     install: FocusHandle,
+    community: FocusHandle,
 }
+
+impl EventEmitter<EnablingAsked> for InstalledList {}
 
 impl InstalledList {
     pub fn new(project: Entity<Project>, cx: &mut Context<Self>) -> Self {
@@ -37,6 +45,7 @@ impl InstalledList {
             rows: Vec::new(),
             refused: Vec::new(),
             install: cx.focus_handle(),
+            community: cx.focus_handle(),
         };
         list.read_again(cx);
         list
@@ -52,6 +61,19 @@ impl InstalledList {
         self.project
             .update(cx, |project, cx| project.read_extensions(cx));
         cx.notify();
+    }
+
+    fn are_enabled(&self, cx: &Context<Self>) -> bool {
+        let settings = self.project.read(cx).settings();
+        settings.is_some_and(ComputerSettings::uses_community_extensions)
+    }
+
+    fn disable(&mut self, cx: &mut Context<Self>) {
+        self.refused.clear();
+        if let Some(settings) = self.project.read(cx).settings() {
+            settings.use_community_extensions(false);
+        }
+        self.read_again(cx);
     }
 
     fn choose(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -101,7 +123,12 @@ impl InstalledList {
             }
         }
         self.read_again(cx);
-        window.focus(&self.install, cx);
+        let next = if self.are_enabled(cx) {
+            &self.install
+        } else {
+            &self.community
+        };
+        window.focus(next, cx);
     }
 
     fn switch(&self, id: &str, cx: &mut Context<Self>) {
@@ -118,7 +145,7 @@ impl InstalledList {
         let id = row.extension.id.clone();
         let name = SharedString::from(row.extension.name().to_owned());
         let settings = self.project.read(cx).settings();
-        let is_usable = row.extension.package.is_ok();
+        let is_usable = row.extension.package.is_ok() && self.are_enabled(cx);
         let is_on = is_usable && settings.is_some_and(|settings| settings.is_extension_on(&id));
         let detail = match &row.extension.package {
             Ok(package) => format!("{} · {}", package.version, package.author),
@@ -186,17 +213,36 @@ impl Render for InstalledList {
         for row in &self.rows {
             rows.push(self.row(row, cx));
         }
-        let install = button("install", "Install from a file…", &self.install, cx)
-            .on_click(cx.listener(|list, _, window, cx| list.choose(window, cx)));
+        let are_enabled = self.are_enabled(cx);
+        let install = are_enabled.then(|| {
+            button("install", "Install from a file…", &self.install, cx)
+                .on_click(cx.listener(|list, _, window, cx| list.choose(window, cx)))
+        });
+        let label = if are_enabled { DISABLE } else { ENABLE };
+        let community = button("community", label, &self.community, cx).on_click(cx.listener(
+            move |list, _, _, cx| {
+                if are_enabled {
+                    list.disable(cx);
+                } else {
+                    cx.emit(EnablingAsked);
+                }
+            },
+        ));
         div()
             .flex()
             .flex_col()
             .gap(px(2.0))
-            .when(!rows.is_empty(), |page| {
-                page.child(section("INSTALLED", cx))
-            })
+            .child(section("COMMUNITY", cx))
             .children(rows)
-            .child(div().p(space(8.0)).flex().child(install))
+            .child(
+                div()
+                    .p(space(8.0))
+                    .flex()
+                    .flex_wrap()
+                    .gap(space(8.0))
+                    .children(install)
+                    .child(community),
+            )
             .children(self.refused.iter().cloned().map(|text| {
                 div()
                     .debug_selector(|| "extension-refused".into())

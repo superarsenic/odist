@@ -10,6 +10,7 @@ What is new for people who use Odist, newest version first.
 - The sample project has a chapter with a table of contents of the whole project.
 
 **Changed**
+- Community extensions, which are all extensions installed from a file, are off until you enable them in Preferences under Extensions. Odist first warns that they may contain vulnerabilities or malicious code. If you already use one, for example the stat block, enable them once. What you wrote with it stays as it is.
 - The menus are shorter, above all View: entries that belong together are in submenus, such as Pages, Zoom, Split view and Interface under View, or Export and Chapter under File. Everything keeps its shortcut and its name in the command palette.
 - An update is a small button in the title bar instead of a box over the text. It shows when Odist looks for a new version, offers it, shows how much is downloaded and then says "Restart to update". You go on writing meanwhile and restart when it suits you. The × puts it off or stops the download, and "Check for updates…" brings a finished download back.
 

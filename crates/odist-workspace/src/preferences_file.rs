@@ -1,4 +1,5 @@
 use crate::ComputerSettings;
+use crate::extensions::COMMUNITY;
 use crate::known_projects::{RECENT, VIEW};
 use odist_store::Settings;
 use serde_json::{Map, Value, json};
@@ -13,7 +14,7 @@ const PREFERENCES: &str = "preferences";
 const KEYS: &str = "keys";
 const MOST_BYTES: u64 = 4 << 20;
 const AUTHOR: &str = "author/";
-const NOT_SHARED: [&str; 3] = [RECENT, VIEW, AUTHOR];
+const NOT_SHARED: [&str; 4] = [RECENT, VIEW, AUTHOR, COMMUNITY];
 
 #[derive(Debug, Error)]
 pub enum PreferencesFileError {

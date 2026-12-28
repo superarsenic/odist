@@ -48,6 +48,31 @@ fn an_import_makes_preferences_like_those_that_were_exported() {
 }
 
 #[test]
+fn a_preferences_file_neither_enables_nor_disables_community_extensions() {
+    let file = TestFile::new();
+    let computer = Computer::new();
+    let window = computer.window();
+    let foreign = |on: bool| {
+        let content = json!({
+            "format": "odist-preferences",
+            "version": 1,
+            "preferences": { "communityExtensions": on },
+        });
+        fs::write(&file.0, content.to_string()).unwrap();
+        PreferencesFile::read(&file.0).unwrap()
+    };
+    window.import(&foreign(true));
+    assert!(!window.uses_community_extensions());
+    window.use_community_extensions(true);
+    window.exported().write(&file.0).unwrap();
+    let text = fs::read_to_string(&file.0).unwrap();
+    assert!(!text.contains("community"));
+    window.import(&PreferencesFile::read(&file.0).unwrap());
+    window.import(&foreign(false));
+    assert!(window.uses_community_extensions());
+}
+
+#[test]
 fn projects_and_the_author_neither_leave_nor_enter_the_computer() {
     let file = TestFile::new();
     let project = std::env::temp_dir();

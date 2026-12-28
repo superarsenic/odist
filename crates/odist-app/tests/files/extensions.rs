@@ -11,7 +11,25 @@ const INSERT: &str = "editor.extensionBlock.insert";
 const REMOVE_BLOCK: &str = "editor.extensionBlock.remove";
 const INSTALL: &str = "Install from a file…";
 
+const ENABLE: &str = "Enable community extensions…";
+const DISABLE: &str = "Disable community extensions";
+const WARNING: &str = "community-warning";
+
 impl Shelf {
+    fn uses_community(&mut self) -> bool {
+        self.cx.read(|cx| {
+            let settings = self.project.read(cx).settings().unwrap();
+            settings.uses_community_extensions()
+        })
+    }
+
+    fn enable_community(&mut self) {
+        self.point_and_click(ENABLE);
+        self.point_and_click("I understand");
+        self.point_and_click("Enable");
+        assert!(self.uses_community());
+    }
+
     fn is_extension_on(&mut self) -> bool {
         self.cx.read(|cx| {
             let settings = self.project.read(cx).settings().unwrap();
@@ -26,6 +44,7 @@ fn an_extension_is_installed_switched_and_removed_on_its_page(cx: &mut TestAppCo
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.cx.simulate_resize(size(px(1300.0), px(850.0)));
     shelf.command("app.extensions");
+    shelf.enable_community();
     shelf.will_choose(folder.beside("stat blocks.odist-extension", STAT_BLOCKS));
     shelf.point_and_click(INSTALL);
     assert!(shelf.has(ROW) && shelf.is_extension_on());
@@ -48,10 +67,61 @@ fn an_extension_is_installed_switched_and_removed_on_its_page(cx: &mut TestAppCo
 }
 
 #[gpui::test]
+fn community_extensions_are_enabled_only_after_the_warning_is_understood(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1300.0), px(850.0)));
+    shelf.command("app.extensions");
+    assert!(shelf.has(ENABLE) && !shelf.has(INSTALL));
+    shelf.point_and_click(ENABLE);
+    assert!(shelf.has(WARNING) && !shelf.has("preferences-dialog"));
+    shelf.point_and_click("Enable");
+    assert!(shelf.has(WARNING) && !shelf.uses_community());
+    shelf.point_and_click("I understand");
+    shelf.point_and_click("I understand");
+    shelf.point_and_click("Enable");
+    assert!(shelf.has(WARNING) && !shelf.uses_community());
+    shelf.point_and_click("I understand");
+    shelf.strike("escape");
+    assert!(shelf.has(ENABLE) && !shelf.uses_community());
+
+    shelf.point_and_click(ENABLE);
+    for keys in ["space", "tab tab space"] {
+        assert!(!shelf.uses_community());
+        shelf.strike(keys);
+        shelf.release("space");
+    }
+    assert!(shelf.uses_community() && !shelf.has(WARNING));
+    assert!(shelf.has(INSTALL) && shelf.has(DISABLE));
+    shelf.strike("escape");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn disabling_community_extensions_stops_all_and_keeps_their_files(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1300.0), px(850.0)));
+    shelf.install_stat_blocks(&folder);
+    assert!(shelf.offers_blocks());
+    shelf.command("app.extensions");
+    shelf.point_and_click(DISABLE);
+    assert!(!shelf.uses_community() && !shelf.offers_blocks());
+    assert!(shelf.has(ROW) && !shelf.has(INSTALL));
+    shelf.point_and_click(ROW);
+    assert!(shelf.is_extension_on() && !shelf.offers_blocks());
+    shelf.enable_community();
+    assert!(shelf.offers_blocks());
+    shelf.strike("escape");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
 fn a_file_that_is_no_extension_is_refused_on_the_page(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.command("app.extensions");
+    shelf.enable_community();
     shelf.will_choose(folder.beside("notes.txt", "text"));
     shelf.point_and_click(INSTALL);
     assert!(shelf.has("extension-refused") && !shelf.has(ROW));
@@ -65,6 +135,7 @@ fn a_file_that_is_no_extension_is_refused_on_the_page(cx: &mut TestAppContext) {
 impl Shelf {
     fn install_stat_blocks(&mut self, folder: &TestFolder) {
         self.command("app.extensions");
+        self.enable_community();
         self.will_choose(folder.beside("stat blocks.odist-extension", STAT_BLOCKS));
         self.point_and_click(INSTALL);
         self.strike("escape");
