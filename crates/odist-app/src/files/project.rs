@@ -9,6 +9,7 @@ use super::problem::{
     quoted, title,
 };
 use super::project_settings::{self, ProjectLook, SettingsPlace};
+use super::project_words::ProjectWords;
 use super::settings;
 use crate::platform::{Trash, dialogs, system_language, trash};
 use gpui::{
@@ -16,6 +17,7 @@ use gpui::{
     Subscription, Task, WeakEntity, Window,
 };
 use odist_commands::{System, advice_for, key_for};
+use odist_core::edit::WordGoal;
 use odist_core::style::BlockType;
 use odist_core::style::Styles;
 use odist_core::{EventRef, Id, Node, PageSetup, ResolvedStyles, StyleRef, Text};
@@ -77,6 +79,7 @@ struct Contents {
     look: ProjectLook,
     kept: Option<ProjectStore>,
     order: ChapterOrder,
+    word_goal: Option<WordGoal>,
     listed: Vec<ProjectPath>,
     problem: Option<StoreError>,
 }
@@ -102,6 +105,7 @@ pub struct Project {
     _listening_to_project: Task<()>,
     found: Vec<ProjectPath>,
     order: ChapterOrder,
+    word_goal: Option<WordGoal>,
     listed: Vec<ProjectPath>,
     pub(super) open: Vec<OpenChapter>,
     opening_beside: Vec<PathBuf>,
@@ -110,6 +114,7 @@ pub struct Project {
     plan: Option<Plan>,
     pub(super) exporting: Option<Exporting>,
     pub(super) closed_headings: ClosedHeadings,
+    pub(super) words: ProjectWords,
 }
 
 impl EventEmitter<ProjectEvent> for Project {}
@@ -146,10 +151,12 @@ fn contents_of(
     };
     let mut look = ProjectLook::default();
     let mut order = ChapterOrder::default();
+    let mut word_goal = None;
     if let Some(kept) = &kept {
         let settings = kept.settings();
         look.follow(&settings);
         order = project_settings::chapter_order(&settings);
+        word_goal = project_settings::word_goal(&settings);
     }
     Ok(Contents {
         folder: folder.clone(),
@@ -159,6 +166,7 @@ fn contents_of(
         look,
         kept,
         order,
+        word_goal,
         listed,
         problem,
     })
@@ -222,6 +230,7 @@ impl Project {
         cx: &mut Context<Self>,
     ) -> Self {
         cx.observe_self(Self::follow_headings).detach();
+        cx.observe_self(Self::follow_words).detach();
         cx.on_app_quit(|project, cx| {
             project.end_at_once(cx);
             async {}
@@ -275,6 +284,7 @@ impl Project {
             _listening_to_project: listening_to_project,
             found: Vec::new(),
             order: ChapterOrder::default(),
+            word_goal: None,
             listed: Vec::new(),
             open: Vec::new(),
             opening_beside: Vec::new(),
@@ -282,6 +292,7 @@ impl Project {
             awaited: None,
             plan: None,
             closed_headings: ClosedHeadings::default(),
+            words: ProjectWords::default(),
             exporting: None,
         };
         project.open_settings(window, cx);
@@ -510,6 +521,7 @@ impl Project {
             return;
         };
         self.closed_headings.forget();
+        self.words.forget();
         let listing = cx.background_spawn(async move { (listed_in(&folder), folder) });
         cx.spawn(async move |project, cx| {
             let (listed, folder) = listing.await;
@@ -520,6 +532,7 @@ impl Project {
                         project.arrange(cx);
                     }
                     project.follow_headings(cx);
+                    project.follow_words(cx);
                 }
             });
         })
@@ -688,6 +701,8 @@ impl Project {
         self.is_save_problem_told = false;
         self.is_settings_file_unreadable = contents.problem.is_some();
         self.order = contents.order;
+        self.word_goal = contents.word_goal;
+        self.words.start_over();
         self.found = contents.listed;
         self.listed = self.order.arranged(self.found.clone());
         if let Some(error) = contents.problem {
@@ -1530,6 +1545,11 @@ impl Project {
             self.order = order;
             self.arrange(cx);
         }
+        let word_goal = project_settings::word_goal(&settings);
+        if self.word_goal != word_goal {
+            self.word_goal = word_goal;
+            cx.notify();
+        }
         if let Some(error) = problem.as_ref().filter(|_| !self.is_save_problem_told) {
             let text = format!(
                 "The settings of the project can't be saved yet. {}",
@@ -1638,6 +1658,22 @@ impl Project {
         cx.notify();
     }
 
+    pub const fn word_goal(&self) -> Option<WordGoal> {
+        self.word_goal
+    }
+
+    pub fn set_word_goal(&mut self, goal: Option<WordGoal>, cx: &mut Context<Self>) {
+        if self.word_goal == goal || !self.can_change_look() {
+            return;
+        }
+        self.word_goal = goal;
+        match &self.kept {
+            Some(kept) => project_settings::keep_word_goal(kept, goal),
+            None => self.create_settings(cx),
+        }
+        cx.notify();
+    }
+
     fn create_settings(&mut self, cx: &mut Context<Self>) {
         let folder = self.folder.clone().filter(|_| self.creating.is_none());
         let Some(folder) = folder else {
@@ -1658,6 +1694,7 @@ impl Project {
                             project_settings::keep_language(&kept, tag);
                         }
                         project_settings::keep_chapter_order(&kept, &project.order);
+                        project_settings::keep_word_goal(&kept, project.word_goal);
                         project.kept = Some(kept);
                     }
                     Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(

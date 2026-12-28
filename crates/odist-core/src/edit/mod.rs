@@ -13,6 +13,7 @@ mod extension_block;
 mod footnotes;
 mod formatting;
 mod fragment;
+mod goals;
 mod lines;
 mod links;
 mod lists;
@@ -62,6 +63,7 @@ pub use formatting::{
     text_columns_of, toggle_look,
 };
 pub use fragment::{copy_fragment, copy_table_part, paste_fragment, paste_nested};
+pub use goals::{WordGoal, set_word_goal};
 pub use lines::{
     ContentsSetting, contents_at, horizontal_line_at, insert_contents, insert_horizontal_line,
     set_contents,

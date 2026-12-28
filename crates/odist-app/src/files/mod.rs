@@ -9,6 +9,7 @@ mod preferences_file;
 mod problem;
 mod project;
 mod project_settings;
+mod project_words;
 mod rescue;
 mod saver;
 mod settings;

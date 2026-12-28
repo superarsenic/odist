@@ -17,6 +17,7 @@ mod export;
 mod extensions;
 mod find;
 mod footnotes;
+mod goals;
 mod gutter;
 mod images;
 mod import;

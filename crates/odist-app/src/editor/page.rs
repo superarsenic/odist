@@ -9,7 +9,7 @@ use super::notice::Refusal;
 use super::selecting::paragraph_edge;
 use super::stepping::Stepping;
 use odist_commands::Condition;
-use odist_core::edit::{self, ChapterDetails, Comment, DetailsError, Outline, Side};
+use odist_core::edit::{self, ChapterDetails, Comment, DetailsError, Outline, Side, WordGoal};
 use odist_core::style::BlockType;
 use odist_core::{
     CharOffset, ColorChoice, Document, EventRef, History, Id, LogEntry, Look, Marks, NamedColor,
@@ -747,6 +747,14 @@ impl Page {
             Ok(edit) if !edit.is_empty() => self.commit(edit),
             Ok(_) | Err(_) => Ok(()),
         }
+    }
+
+    pub fn set_word_goal(&mut self, goal: Option<WordGoal>) -> Result<(), Refusal> {
+        let edit = edit::set_word_goal(self.document(), self.selection, goal);
+        if edit.is_empty() {
+            return Ok(());
+        }
+        self.commit(edit)
     }
 
     pub fn commit_as_given(&mut self, edit: Transaction) -> Result<(), Refusal> {

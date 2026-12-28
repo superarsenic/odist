@@ -21,6 +21,7 @@ mod exporting;
 mod extension_blocks;
 mod fields;
 mod find_bar;
+mod goals_tab;
 mod image_tab;
 mod installed_extensions;
 mod key_file;

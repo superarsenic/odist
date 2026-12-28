@@ -1,6 +1,7 @@
 use super::box_tab::BoxTab;
 use super::commands::{TablePlace, WindowCommand};
 use super::contents_tab::ContentsTab;
+use super::goals_tab::GoalsTab;
 use super::image_tab::ImageTab;
 use super::main_window::MainWindow;
 use super::menu_bar::MenuPlace;
@@ -45,6 +46,7 @@ const fn label_of(tab: SettingsTab) -> &'static str {
         SettingsTab::Contents => "Contents",
         SettingsTab::Comments => "Comments",
         SettingsTab::Revisions => "Revisions",
+        SettingsTab::Goals => "Goals",
     }
 }
 
@@ -58,6 +60,7 @@ const fn icon_of(tab: SettingsTab) -> &'static str {
         SettingsTab::Contents => "contents",
         SettingsTab::Comments => "comment",
         SettingsTab::Revisions => "revisions",
+        SettingsTab::Goals => "goals",
     }
 }
 
@@ -132,6 +135,7 @@ pub struct SettingsPanel {
     boxes: Entity<BoxTab>,
     comments: Entity<Overview>,
     revisions: Entity<Overview>,
+    goals: Entity<GoalsTab>,
     offered: Vec<SettingsTab>,
     rail: [FocusHandle; SettingsTab::ALL.len()],
     form: FocusHandle,
@@ -164,6 +168,7 @@ impl SettingsPanel {
             SettingsTab::Revisions => self
                 .revisions
                 .update(cx, |revisions, cx| revisions.focus(window, cx)),
+            SettingsTab::Goals => self.goals.update(cx, |goals, cx| goals.focus(window, cx)),
         }
     }
 }
@@ -201,7 +206,9 @@ impl MainWindow {
         let table = cx.new(|cx| TableForm::new(project.clone(), scroll.clone(), window, cx));
         let image = cx.new(|cx| ImageTab::new(window, cx));
         let contents = cx.new(|cx| ContentsTab::new(window, cx));
-        let boxes = cx.new(|cx| BoxTab::new(project, window, cx));
+        let boxes = cx.new(|cx| BoxTab::new(project.clone(), window, cx));
+        let words = self.words.clone();
+        let goals = cx.new(|cx| GoalsTab::new(project, words, window, cx));
         let [comments, revisions] = [Listed::Comments, Listed::Revisions]
             .map(|listed| cx.new(|cx| Overview::new(listed, scroll.clone(), cx)));
         let wishes = [
@@ -227,6 +234,7 @@ impl MainWindow {
             boxes,
             comments,
             revisions,
+            goals,
             offered: ALWAYS_OFFERED.into(),
             rail: SettingsTab::ALL.map(|_| cx.focus_handle().tab_stop(true)),
             form: cx.focus_handle(),
@@ -259,6 +267,7 @@ impl MainWindow {
             SettingsTab::Contents => is_at(Condition::OnContents),
             SettingsTab::Comments => self.offers_review(cx),
             SettingsTab::Revisions => self.offers_revisions(cx),
+            SettingsTab::Goals => true,
         }
     }
 
@@ -285,6 +294,18 @@ impl MainWindow {
         }
     }
 
+    pub(super) fn show_project_goal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.settings.is_none() {
+            self.open_settings(window, cx);
+        }
+        self.show_tab(SettingsTab::Goals, window, cx);
+        if let Some(panel) = &self.settings {
+            panel
+                .goals
+                .update(cx, |goals, cx| goals.focus_project(window, cx));
+        }
+    }
+
     pub(super) fn save_version(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.settings.is_none() {
             self.open_settings(window, cx);
@@ -301,6 +322,7 @@ impl MainWindow {
         self.accept_typed_settings(window, cx);
         self.settings_in_table.opened_itself = false;
         self.settings = None;
+        self.count_project_while_shown(cx);
         self.move_comments_into_tab(cx);
         self.settle_focus(window, cx);
         self.cover_view(window, cx);
@@ -370,6 +392,9 @@ impl MainWindow {
             panel
                 .boxes
                 .update(cx, |boxes, cx| boxes.accept_typed(window, cx));
+            panel
+                .goals
+                .update(cx, |goals, cx| goals.accept_typed(window, cx));
         }
     }
 
@@ -417,7 +442,10 @@ impl MainWindow {
         });
         panel
             .boxes
-            .update(cx, |boxes, cx| boxes.follow(view, window, cx));
+            .update(cx, |boxes, cx| boxes.follow(view.clone(), window, cx));
+        panel
+            .goals
+            .update(cx, |goals, cx| goals.follow(view, window, cx));
         self.shown_list_follows(cx);
         if is_other {
             cx.notify();
@@ -442,7 +470,14 @@ impl MainWindow {
         }
     }
 
+    fn count_project_while_shown(&self, cx: &mut Context<Self>) {
+        let is_wanted = self.shows_settings_of(SettingsTab::Goals);
+        self.project()
+            .update(cx, |project, cx| project.want_words(is_wanted, cx));
+    }
+
     fn shown_list_follows(&mut self, cx: &mut Context<Self>) {
+        self.count_project_while_shown(cx);
         self.move_comments_into_tab(cx);
         let list = self
             .settings
@@ -563,6 +598,7 @@ impl MainWindow {
                 SettingsTab::Contents => "settingsContents",
                 SettingsTab::Comments => "settingsComments",
                 SettingsTab::Revisions => "settingsRevisions",
+                SettingsTab::Goals => "settingsGoals",
             };
             let color = if is_shown { theme.accent } else { theme.text };
             let button = frame(id, label.into(), Some(hint), true, is_shown, cx)
@@ -638,6 +674,7 @@ impl MainWindow {
             SettingsTab::Contents => panel.contents.clone().into_any_element(),
             SettingsTab::Comments => panel.comments.clone().into_any_element(),
             SettingsTab::Revisions => panel.revisions.clone().into_any_element(),
+            SettingsTab::Goals => panel.goals.clone().into_any_element(),
         };
         let form = div()
             .id("settings-form")

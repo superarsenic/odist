@@ -131,7 +131,7 @@ struct Watched {
 pub struct MainWindow {
     project: Entity<Project>,
     pub(super) messages: Entity<MessageBar>,
-    words: Entity<WordCount>,
+    pub(super) words: Entity<WordCount>,
     start: Entity<StartScreen>,
     is_start_wanted: bool,
     dialog: Option<Dialog>,
@@ -1260,6 +1260,7 @@ impl MainWindow {
             WindowCommand::EditStyles => self.show_styles_at_caret(window, cx),
             WindowCommand::EditBoxStyles => self.show_box_styles(window, cx),
             WindowCommand::ShowTab(tab) => self.show_settings_of(tab, window, cx),
+            WindowCommand::ShowProjectGoal => self.show_project_goal(window, cx),
             WindowCommand::ShowTable(place) => self.show_table_settings(place, window, cx),
             WindowCommand::AskForSize(purpose) => self.ask_for_size(purpose, window, cx),
             WindowCommand::SwitchChapters => self.switch_chapters(window, cx),
@@ -1391,6 +1392,9 @@ impl MainWindow {
             (WindowCommand::OfferVersions, _) => self.has_versions(cx),
             (WindowCommand::ShowTab(tab), _) => {
                 !self.is_start_shown(cx) && self.offers_tab(tab, cx)
+            }
+            (WindowCommand::ShowProjectGoal, _) => {
+                project.can_change_look() && chapters > 0 && !self.is_start_shown(cx)
             }
             (_, Condition::HasReview) => self.offers_review(cx),
             (_, Condition::HasRevisions) => self.offers_revisions(cx),

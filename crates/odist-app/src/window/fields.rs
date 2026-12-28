@@ -1,4 +1,5 @@
 use super::dialogs::field;
+use super::word_count::grouped;
 use crate::theme::{Theme, field_height, font_size, small_font_size};
 use crate::theme::{px, space};
 use gpui::{
@@ -18,6 +19,7 @@ const CONTEXT: &str = "OdistNumber";
 const MIXED: &str = "Mixed";
 const UNITS: [&str; 3] = ["mm", "pt", "%"];
 const LABEL_WIDTH: f32 = 112.0;
+const NOTHING: f64 = 0.0;
 pub const DISABLED_OPACITY: f32 = 0.45;
 
 pub fn bind_keys(cx: &mut App) {
@@ -52,6 +54,22 @@ impl NumberKind {
         let number: f64 = digits.replace(',', ".").parse().ok()?;
         number.is_finite().then(|| self.rounded(number))
     }
+}
+
+fn written_count(number: f64) -> String {
+    if number == NOTHING {
+        return String::new();
+    }
+    grouped(number as usize)
+}
+
+fn read_count(text: &str) -> Option<f64> {
+    let is_digit = |letter: &char| letter.is_ascii_digit();
+    let digits: String = text.chars().filter(is_digit).collect();
+    if digits.is_empty() {
+        return text.trim().is_empty().then_some(NOTHING);
+    }
+    digits.parse().ok()
 }
 
 fn may_hold_number(text: &str) -> bool {
@@ -92,6 +110,7 @@ pub struct NumberField {
     place: &'static str,
     shown: Shown,
     is_enabled: bool,
+    is_count: bool,
     typed: Entity<InputState>,
     _typing: Subscription,
 }
@@ -129,9 +148,24 @@ impl NumberField {
             place: "",
             shown: Shown::number(number),
             is_enabled: true,
+            is_count: false,
             typed,
             _typing: typing,
         }
+    }
+
+    pub fn count(
+        kind: NumberKind,
+        without: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let field = Self {
+            is_count: true,
+            ..Self::or_without(kind, NOTHING, without, window, cx)
+        };
+        field.write(window, cx);
+        field
     }
 
     pub fn show(
@@ -166,6 +200,8 @@ impl NumberField {
     fn write(&self, window: &mut Window, cx: &mut Context<Self>) {
         let text = if self.shown.is_mixed {
             String::new()
+        } else if self.is_count {
+            written_count(self.shown.number)
         } else {
             self.kind.written(self.shown.number)
         };
@@ -182,7 +218,11 @@ impl NumberField {
     }
 
     fn typed(&self, cx: &App) -> Option<f64> {
-        self.kind.read(&self.typed.read(cx).value())
+        let text = self.typed.read(cx).value();
+        if self.is_count {
+            return read_count(&text).map(|number| self.kind.rounded(number));
+        }
+        self.kind.read(&text)
     }
 
     pub fn unaccepted(&self, cx: &App) -> Option<f64> {
@@ -439,6 +479,17 @@ mod tests {
         }
         assert_eq!(margin.written(25.4), "25.4");
         assert_eq!(margin.written(8.0), "8");
+        for (text, number) in [
+            ("2,000", Some(2_000.0)),
+            ("2.000", Some(2_000.0)),
+            ("80 000", Some(80_000.0)),
+            ("", Some(0.0)),
+            (",", None),
+        ] {
+            assert_eq!(read_count(text), number, "{text}");
+        }
+        assert_eq!(written_count(80_000.0), "80,000");
+        assert_eq!(written_count(0.0), "");
         assert!(may_hold_number("25,4 mm"));
         assert!(!may_hold_number("25 inches"));
     }
