@@ -22,6 +22,7 @@ mod gutter;
 mod images;
 mod import;
 mod key_file;
+mod key_list;
 mod languages;
 mod links;
 mod menus;

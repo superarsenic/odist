@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 53] = [
+pub const EXPLANATIONS: [(&str, &str); 54] = [
     (
         "app.extensions.review",
         "Comments beside the page, and tracked changes.",
@@ -11,7 +11,11 @@ pub const EXPLANATIONS: [(&str, &str); 53] = [
     ),
     (
         "app.keyBindings",
-        "Opens the file in which keys are changed.",
+        "Lists all commands with their keys, which can be changed.",
+    ),
+    (
+        "app.keyBindings.file",
+        "Opens the file which holds your changes to the keys.",
     ),
     (
         "app.preferences.export",

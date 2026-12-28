@@ -20,6 +20,7 @@ const REMOVE: &str = "Remove the shortcut";
 
 pub struct ShortcutField {
     project: Entity<Project>,
+    explanation: &'static str,
     command: String,
     problem: Option<String>,
     recording: Option<Subscription>,
@@ -30,7 +31,12 @@ pub struct ShortcutField {
 }
 
 impl ShortcutField {
-    pub fn new(project: Entity<Project>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        project: Entity<Project>,
+        explanation: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let recorder = cx.focus_handle();
         let changes = [
             cx.on_blur(&recorder, window, |field, _, cx| field.stop(cx)),
@@ -38,6 +44,7 @@ impl ShortcutField {
         ];
         Self {
             project,
+            explanation,
             command: String::new(),
             problem: None,
             recording: None,
@@ -154,6 +161,7 @@ impl Render for ShortcutField {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(cx);
         let is_recording = self.recording.is_some();
+        let explanation = self.explanation;
         let keys = cx.global::<Keys>().keymap.keys_of(&self.command, false);
         let has_keys = !keys.is_empty();
         let shown = match (is_recording, has_keys) {
@@ -169,9 +177,7 @@ impl Render for ShortcutField {
             .min_w(px(LEAST_WIDTH))
             .when(is_recording, |button| button.border_color(theme.accent))
             .when(self.is_saving, |button| button.opacity(DISABLED_OPACITY))
-            .tooltip(|window, cx| {
-                Tooltip::new("Click, then press the keys that apply this style").build(window, cx)
-            })
+            .tooltip(move |window, cx| Tooltip::new(explanation).build(window, cx))
             .on_click(cx.listener(|field, _, window, cx| field.switch_recording(window, cx)))
             .a11y_disabled(self.is_saving);
         let remover = (has_keys && !is_recording && !self.is_saving).then(|| {

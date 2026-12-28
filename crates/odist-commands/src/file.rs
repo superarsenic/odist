@@ -184,6 +184,46 @@ impl KeymapFile {
         Ok(())
     }
 
+    pub fn set_leader_keys(&mut self, command: &str, sequence: &str) -> Result<(), Problem> {
+        if !sequence.is_empty() && !is_sequence(sequence) {
+            return Err(Problem::BadSequence);
+        }
+        self.release_leader_keys(command)?;
+        if sequence.is_empty() {
+            Ok(())
+        } else {
+            self.bind_leader(sequence, command)
+        }
+    }
+
+    pub fn reset_leader_keys_of(&mut self, command: &str) -> Result<(), Problem> {
+        let standard = Leader::standard();
+        self.release_leader_keys(command)?;
+        for sequence in standard.sequences_of(command) {
+            self.bind_leader(sequence, command)?;
+        }
+        Ok(())
+    }
+
+    fn release_leader_keys(&mut self, command: &str) -> Result<(), Problem> {
+        let entries = self.group(LEADER_KEYS)?.iter();
+        let own: Vec<String> = entries
+            .filter(|(_, bound)| bound.as_str() == Some(command))
+            .map(|(sequence, _)| sequence.clone())
+            .collect();
+        let standard = Leader::standard();
+        for sequence in &own {
+            self.group(LEADER_KEYS)?.shift_remove(sequence);
+        }
+        for sequence in standard.sequences_of(command) {
+            let entries = self.group(LEADER_KEYS)?;
+            if !entries.contains_key(sequence) {
+                self.bind_leader(sequence, "")?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn reset_leader_keys(&mut self) {
         self.content.insert(LEADER_KEYS.to_owned(), json!({}));
     }

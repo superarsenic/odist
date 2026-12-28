@@ -1189,6 +1189,7 @@ impl MainWindow {
                     .update(cx, |project, cx| project.apply_template(window, cx));
             }
             WindowCommand::ShowPreferences => self.show_preferences(Topic::Appearance, window, cx),
+            WindowCommand::ShowKeys => self.show_preferences(Topic::Keys, window, cx),
             WindowCommand::ShowExtensions => self.show_preferences(Topic::Extensions, window, cx),
             WindowCommand::ShowAbout => self.show_about(window, cx),
             WindowCommand::CheckForUpdates => self.check_for_updates(window, cx),

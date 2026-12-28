@@ -7,6 +7,7 @@ use super::commands::WindowCommand;
 use super::dialogs::{Dismiss, field, heading, styled_frame};
 use super::fields::{DISABLED_OPACITY, section};
 use super::installed_extensions::{EnablingAsked, InstalledList};
+use super::key_list::{FileAsked, KeyList};
 use super::menu_bar::below;
 use super::quiet::SWITCH_QUIET;
 use super::toolbar::icon;
@@ -126,16 +127,18 @@ pub enum Topic {
     Appearance,
     Editing,
     DistractionFree,
+    Keys,
     Extensions,
     Start,
     Author,
 }
 
 impl Topic {
-    const ALL: [Self; 6] = [
+    const ALL: [Self; 7] = [
         Self::Appearance,
         Self::Editing,
         Self::DistractionFree,
+        Self::Keys,
         Self::Extensions,
         Self::Start,
         Self::Author,
@@ -146,6 +149,7 @@ impl Topic {
             Self::Appearance => "Appearance",
             Self::Editing => "Editing",
             Self::DistractionFree => "Distraction-free",
+            Self::Keys => "Key bindings",
             Self::Extensions => "Extensions",
             Self::Start => "Start",
             Self::Author => "Author",
@@ -181,7 +185,7 @@ impl Topic {
                 "WHILE WRITING",
                 &[Switch::TypewriterScrolling, Switch::DimOtherParagraphs],
             )],
-            Self::Extensions => &[],
+            Self::Keys | Self::Extensions => &[],
             Self::Start => &[(
                 "WHEN ODIST STARTS",
                 &[Switch::WelcomeScreen, Switch::UpdateCheck],
@@ -272,6 +276,7 @@ pub struct PreferencesDialog {
     files: [FocusHandle; 2],
     shows_schemes: bool,
     installed: Entity<InstalledList>,
+    keys: Entity<KeyList>,
     container: FocusHandle,
     list: FocusHandle,
     choices: [FocusHandle; Field::COUNT],
@@ -281,6 +286,7 @@ pub struct PreferencesDialog {
     scroll: ScrollHandle,
     _change: Subscription,
     _enabling: Subscription,
+    _files: Subscription,
 }
 
 impl EventEmitter<PreferencesEvent> for PreferencesDialog {}
@@ -308,6 +314,12 @@ impl PreferencesDialog {
         let enabling = cx.subscribe(&installed, |_, _, _: &EnablingAsked, cx| {
             cx.emit(PreferencesEvent::EnableCommunity);
         });
+        let settings = project.read(cx).settings();
+        let uses_vim = settings.is_some_and(|settings| settings.is_in_use(Switch::VimExtension));
+        let keys = cx.new(|cx| KeyList::new(project.clone(), uses_vim, window, cx));
+        let opening = cx.subscribe(&keys, |_, _, asked: &FileAsked, cx| {
+            cx.emit(PreferencesEvent::Run(asked.0));
+        });
         Self {
             project,
             is_quiet,
@@ -320,6 +332,7 @@ impl PreferencesDialog {
             files: [(); 2].map(|()| cx.focus_handle()),
             shows_schemes: false,
             installed,
+            keys,
             container: cx.focus_handle(),
             list: cx.focus_handle().tab_stop(true),
             choices: array::from_fn(|_| cx.focus_handle().tab_stop(true)),
@@ -329,6 +342,7 @@ impl PreferencesDialog {
             scroll: ScrollHandle::new(),
             _change: change,
             _enabling: enabling,
+            _files: opening,
         }
     }
 
@@ -969,6 +983,7 @@ impl PreferencesDialog {
     }
 
     fn right_side(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let shows_keys = self.topic == Topic::Keys;
         let form = div()
             .id("preferences-form")
             .size_full()
@@ -1006,14 +1021,13 @@ impl PreferencesDialog {
                     .debug_selector(move || format!("preferences-title-{title}"))
                     .child(heading(title)),
             )
-            .child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(form)
-                    .vertical_scrollbar(&self.scroll),
-            )
+            .child(div().relative().flex_1().min_h_0().map(|page| {
+                if shows_keys {
+                    page.child(self.keys.clone())
+                } else {
+                    page.child(form).vertical_scrollbar(&self.scroll)
+                }
+            }))
             .child(
                 div()
                     .flex_none()

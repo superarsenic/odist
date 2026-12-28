@@ -465,13 +465,15 @@
     {
       "id": "6d35f20a-9d12-596b-9c11-2bc05a7eed8c",
       "kind": "paragraph",
-      "text": "Push Ctrl+Alt+, to open Preferences. Key bindings file opens a text file in which you can change the keys. A list of all commands opens adjacent to it.",
+      "text": "Push Ctrl+Alt+, to open Preferences. Key bindings… lists all commands with their keys. Click a command to change its keys. Key bindings file opens the text file that holds your changes.",
       "runs": [
         {"length": 5},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 22},
+        {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 73},
         {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 97}
+        {"length": 45}
       ]
     },
     {

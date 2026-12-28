@@ -28,6 +28,7 @@ mod image_tab;
 mod installed_extensions;
 mod key_file;
 mod key_hints;
+mod key_list;
 mod label_field;
 mod languages;
 mod links;
@@ -114,6 +115,7 @@ pub fn bind_keys(cx: &mut App) -> Result<()> {
     dialogs::bind_keys(cx);
     fields::bind_keys(cx);
     find_bar::bind_keys(cx)?;
+    key_list::bind_keys(cx);
     palette::bind_keys(cx);
     settings_panel::bind_keys(cx);
     versions::bind_keys(cx);

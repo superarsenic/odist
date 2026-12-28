@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 
 const SETTINGS_TABS: [SettingsTab; 8] = SettingsTab::ALL;
 
-const IN_NO_MENU: [&str; 70] = [
+const IN_NO_MENU: [&str; 71] = [
+    "app.keyBindings.file",
     "app.extensions.review",
     "app.extensions.revisions",
     "app.extensions.vim",

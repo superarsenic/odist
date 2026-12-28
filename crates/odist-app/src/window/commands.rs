@@ -50,6 +50,7 @@ pub enum WindowCommand {
     ImportPreferences,
     ShowAbout,
     ShowExtensions,
+    ShowKeys,
     CheckForUpdates,
     Export(ExportScope),
     MoveSection(Side),
@@ -110,7 +111,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 193] = [
+const COMMANDS: [(&str, WindowCommand); 194] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -136,7 +137,8 @@ const COMMANDS: [(&str, WindowCommand); 193] = [
     ("app.about", WindowCommand::ShowAbout),
     ("app.extensions", WindowCommand::ShowExtensions),
     ("app.checkForUpdates", WindowCommand::CheckForUpdates),
-    ("app.keyBindings", WindowCommand::EditKeys),
+    ("app.keyBindings", WindowCommand::ShowKeys),
+    ("app.keyBindings.file", WindowCommand::EditKeys),
     ("app.vimMappings", WindowCommand::EditMappings),
     ("workspace.switchProject", WindowCommand::ShowProjects),
     ("workspace.createProject", WindowCommand::CreateProject),

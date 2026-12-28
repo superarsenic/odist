@@ -47,6 +47,24 @@ impl Leader {
         }
     }
 
+    pub fn sequences_of(&self, command: &str) -> Vec<&str> {
+        let bound = self.bindings.iter();
+        let mut sequences: Vec<&str> = bound
+            .filter(|(_, bound)| *bound == command)
+            .map(|(sequence, _)| sequence.as_str())
+            .collect();
+        sequences.sort_by_key(|sequence| sequence.chars().count());
+        sequences
+    }
+
+    pub fn may_bind(&self, sequence: &str, command: &str) -> Result<(), String> {
+        let mut others = self.bindings.iter().filter(|(_, bound)| *bound != command);
+        let user = others.find(|(other, _)| {
+            !sequence.is_empty() && (other.starts_with(sequence) || sequence.starts_with(*other))
+        });
+        user.map_or(Ok(()), |(_, user)| Err(user.clone()))
+    }
+
     pub fn name_group(&mut self, sequence: &str, label: &str) {
         self.groups.insert(sequence.to_owned(), label.to_owned());
     }

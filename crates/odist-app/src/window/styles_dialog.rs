@@ -37,6 +37,7 @@ const LIST_WIDTH: f32 = 236.0;
 const ROW: f32 = 34.0;
 const MARK: f32 = 6.0;
 const BASE_WIDTH: f32 = 150.0;
+const SHORTCUT_OF_STYLE: &str = "Click, then press the keys that apply this style";
 pub const LONGEST_NAME: usize = 60;
 const PREVIEW_HEIGHTS: [f32; 2] = [64.0, 170.0];
 const PREVIEW_SHARE: f32 = 0.24;
@@ -112,7 +113,8 @@ impl StylesDialog {
         let form = cx.new(|cx| StyleForm::new(project.clone(), StylePlace::Dialog, window, cx));
         let character_form = cx.new(|cx| CharacterForm::new(project.clone(), window, cx));
         let box_form = cx.new(|cx| BoxForm::new(project.clone(), window, cx));
-        let shortcut = cx.new(|cx| ShortcutField::new(project.clone(), window, cx));
+        let shortcut =
+            cx.new(|cx| ShortcutField::new(project.clone(), SHORTCUT_OF_STYLE, window, cx));
         let fonts = project.read(cx).fonts().clone();
         let name = cx.new(|cx| {
             InputState::new(window, cx).validate(|text, _| text.chars().count() <= LONGEST_NAME)

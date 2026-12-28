@@ -1,6 +1,6 @@
 use super::Keys;
 use gpui::App;
-use odist_commands::{DEFAULT_LEADER, KeymapFile, Shortcut, defaults_as_file};
+use odist_commands::{DEFAULT_LEADER, KeymapFile, Problem, Shortcut, defaults_as_file};
 use odist_vim::Mappings;
 use serde_json::{Map, Value};
 use std::fs::{self, File};
@@ -113,6 +113,13 @@ impl KeyFile {
     }
 
     pub fn assign(&self, command: &str, shortcuts: &[Shortcut]) -> Result<KeymapFile, String> {
+        self.change(|file| file.set_shortcuts(command, shortcuts))
+    }
+
+    pub fn change(
+        &self,
+        change: impl FnOnce(&mut KeymapFile) -> Result<(), Problem>,
+    ) -> Result<KeymapFile, String> {
         let _alone = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);
         let path = fs::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
         let unchanged = |reason: String| format!("{NAME} can't be changed: {reason}");
@@ -122,8 +129,7 @@ impl KeyFile {
             let text = self.text().map_err(unchanged)?;
             KeymapFile::read(&text).map_err(|error| unchanged(error.to_string()))?
         };
-        file.set_shortcuts(command, shortcuts)
-            .map_err(|problem| unchanged(problem.to_string()))?;
+        change(&mut file).map_err(|problem| unchanged(problem.to_string()))?;
         replace(&path, &file.write()).map_err(|error| unchanged(error.to_string()))?;
         Ok(file)
     }

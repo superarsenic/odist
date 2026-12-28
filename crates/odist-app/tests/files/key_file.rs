@@ -35,7 +35,7 @@ fn the_file_of_keys_is_made_and_read_again_when_it_changes(cx: &mut TestAppConte
     let file = KeysOf(&folder);
     shelf.strike("ctrl-alt-shift-v");
     shelf.strike("space");
-    shelf.strike("shift-k");
+    shelf.feed("vY");
     shelf.wait_for("the file is made", |_| file.path().exists());
     file.write(
         &mut shelf,

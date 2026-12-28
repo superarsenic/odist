@@ -389,3 +389,24 @@ fn the_longest_shortcut_can_be_written() {
     file.set_shortcuts(BOLD, &[shortcut(&keys)]).unwrap();
     assert_eq!(shortcuts(&file.keymap(&[]).0, BOLD), [keys]);
 }
+
+#[test]
+fn leader_keys_of_one_command_are_changed_and_reset() {
+    let mut file = KeymapFile::default();
+    file.set_leader_keys(BOLD, "Zb").unwrap();
+    file.set_leader_keys(BOLD, "Zc").unwrap();
+    let bold = |file: &KeymapFile| {
+        let (keymap, mistakes) = file.keymap(&[]);
+        assert_eq!(mistakes, []);
+        let sequences = keymap.leader.sequences_of(BOLD).into_iter();
+        sequences.map(ToOwned::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(bold(&file), ["Zc"]);
+    file.set_leader_keys(BOLD, "").unwrap();
+    assert!(bold(&file).is_empty());
+    file.set_leader_keys(ITALIC, "fb").unwrap();
+    assert_eq!(file.keymap(&[]).0.leader.sequences_of(ITALIC), ["fb"]);
+    file.reset_leader_keys_of(ITALIC).unwrap();
+    file.reset_leader_keys_of(BOLD).unwrap();
+    assert_eq!(file, KeymapFile::default());
+}
