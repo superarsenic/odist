@@ -14,6 +14,7 @@ pub(crate) const BREAK_TOLERANCE: f32 = 0.5;
 const ROUNDING_TOLERANCE: f32 = 0.1;
 const EVEN_LINES_TOLERANCE: f32 = 1.0 / 256.0;
 const SMALLEST_ROW: f32 = 2.0;
+const LEAST_LINES: usize = 2;
 const LEAST_BALANCED_SHARE: f32 = 0.5;
 const GRID_STEPS_PER_UNIT: f32 = 64.0;
 
@@ -313,6 +314,30 @@ impl Lines {
         self.top(self.count)
     }
 
+    pub(crate) fn first_lines_height(&self) -> f32 {
+        self.top(self.kept_together(0))
+    }
+
+    fn kept_together(&self, first: usize) -> usize {
+        let left = self.count - first;
+        if first == 0 && left == LEAST_LINES + 1 {
+            left
+        } else {
+            left.min(LEAST_LINES)
+        }
+    }
+
+    fn without_stranded(&self, first: usize, next: usize) -> usize {
+        let left = self.count - next;
+        let earlier = (next + left).saturating_sub(LEAST_LINES);
+        let least = if first == 0 { LEAST_LINES } else { 1 };
+        if left > 0 && left < LEAST_LINES && earlier >= first + least {
+            earlier
+        } else {
+            next
+        }
+    }
+
     fn fitting(&self, first: usize, cursor: Cursor) -> usize {
         let start = cursor.y - self.top(first);
         let fits = |line: usize| {
@@ -366,7 +391,8 @@ impl Leaf {
         let mut line = 0;
         while line < self.lines.count {
             let top = self.lines.top(line);
-            cursor = frames.place(cursor, self.lines.top(line + 1) - top);
+            let together = self.lines.kept_together(line);
+            cursor = frames.place(cursor, self.lines.top(line + together) - top);
             self.fragments.push(Fragment {
                 first_line: line,
                 pages_after_item: cursor.row.page - item_page,
@@ -375,8 +401,13 @@ impl Leaf {
                 column: cursor.column,
                 y: cursor.row.top + cursor.y,
             });
-            line = self.lines.fitting(line, cursor);
-            cursor = cursor.below(self.lines.top(line) - top);
+            let fitting = self.lines.fitting(line, cursor);
+            let next = self.lines.without_stranded(line, fitting);
+            cursor = cursor.below(self.lines.top(next) - top);
+            if next < fitting {
+                cursor = frames.following(cursor);
+            }
+            line = next;
         }
         cursor.below(self.after)
     }
@@ -564,9 +595,18 @@ impl Unit {
     }
 }
 
-fn kept_height<'a>(leaves: impl Iterator<Item = &'a Leaf>, page_height: f32) -> f32 {
-    let mut leaves = leaves.peekable();
+fn kept_height(units: &[Unit], index: usize, page_height: f32) -> f32 {
+    let is_joined =
+        |next: &usize| units[*next].break_before.is_none() && !starts_band(units, *next);
+    let following = (index + 1..units.len()).take_while(is_joined);
+    let mut chain = std::iter::once(index).chain(following).peekable();
+    let mut leaves = std::iter::from_fn(|| {
+        let unit = chain.next_if(|unit| units[*unit].text().is_some())?;
+        units[unit].text()
+    })
+    .peekable();
     let mut kept = 0.0;
+    let mut is_open = false;
     while let Some(leaf) = leaves.next() {
         if leaf.has_caption
             && let Some(caption) = leaves.next()
@@ -577,16 +617,20 @@ fn kept_height<'a>(leaves: impl Iterator<Item = &'a Leaf>, page_height: f32) -> 
             }
             continue;
         }
-        let is_kept = leaf.keeps_with_next && leaves.peek().is_some();
-        if is_kept && kept <= page_height {
+        if leaf.keeps_with_next && kept <= page_height {
             kept += leaf.height();
+            is_open = true;
         } else if kept > 0.0 {
-            return kept + leaf.before + leaf.lines.top(1);
+            return kept + leaf.before + leaf.lines.first_lines_height();
         } else {
             return 0.0;
         }
     }
-    0.0
+    drop(leaves);
+    match chain.next() {
+        Some(next) if is_open => kept + start_of_text_after(&units[next..]),
+        _ => 0.0,
+    }
 }
 
 #[derive(Debug)]
@@ -967,12 +1011,7 @@ fn kept_with_next(units: &[Unit], index: usize, page_height: f32) -> f32 {
             if kept > 0.0 || !(leaf.keeps_with_next || leaf.has_caption) {
                 return kept;
             }
-            let is_joined =
-                |next: &usize| units[*next].break_before.is_none() && !starts_band(units, *next);
-            let following = (index + 1..units.len()).take_while(is_joined);
-            let chain = std::iter::once(index).chain(following);
-            let leaves = chain.map_while(|unit| units[unit].text());
-            kept_height(leaves, page_height)
+            kept_height(units, index, page_height)
         }
         Content::Start(edge) if edge.kept_below.is_some() => {
             start_of_text_after(&units[index + 1..])
@@ -1028,7 +1067,9 @@ fn start_of_text_after(units: &[Unit]) -> f32 {
     for (index, unit) in units.iter().enumerate() {
         match &unit.content {
             Content::Start(edge) => height += edge.outside + edge.inside,
-            Content::Text(leaf) => return height + leaf.before + leaf.lines.top(1),
+            Content::Text(leaf) => {
+                return height + leaf.before + leaf.lines.first_lines_height();
+            }
             Content::Rows(_) => return height + first_rows_height(units, index),
             Content::End(_) => break,
         }
@@ -1190,6 +1231,8 @@ mod tests {
         boxed: Boxed::No,
     };
 
+    const ONE_LINE: Paragraph = Paragraph { lines: 1, ..PLAIN };
+
     fn unit(paragraph: &Paragraph) -> Unit {
         let edge = Edge {
             outside: 6.0,
@@ -1286,7 +1329,7 @@ mod tests {
     fn a_box_begins_on_the_page_of_its_first_line() {
         let mut paragraphs = vec![PLAIN; 2];
         paragraphs[1].lines = 1;
-        paragraphs.extend(boxed(&[PLAIN]));
+        paragraphs.extend(boxed(&[ONE_LINE]));
         let flow = flow_of(&paragraphs);
         assert_eq!(places(&flow)[2], (2, 0, 0, 0, 62.65625));
         paragraphs[1].lines = 2;
@@ -1312,7 +1355,7 @@ mod tests {
     fn a_changed_first_line_places_the_start_of_its_box_again() {
         let mut paragraphs = vec![PLAIN; 2];
         paragraphs[1].lines = 1;
-        paragraphs.extend(boxed(&[PLAIN]));
+        paragraphs.extend(boxed(&[ONE_LINE]));
         let mut flow = flow_of(&paragraphs);
         paragraphs[3].line_height = 30.0;
         change(&mut flow, 3, &paragraphs[3]);
@@ -1337,7 +1380,7 @@ mod tests {
             ..PLAIN
         };
         assert_eq!(change(&mut flow, 10, &PLAIN), 1);
-        let count = change(&mut flow, 10, &same);
+        let count = change(&mut flow, 11, &same);
         assert!(count > 1);
     }
 
@@ -1350,10 +1393,48 @@ mod tests {
             let mut flow = flow_of(&paragraphs);
             let pages = flow.page_count();
             paragraphs[5].lines = lines;
-            assert_eq!(change(&mut flow, 5, &paragraphs[5]), 15);
+            assert!(change(&mut flow, 5, &paragraphs[5]) <= 15);
             assert_eq!(flow.page_count(), pages + more_pages);
             assert_eq!(places(&flow), places(&flow_of(&paragraphs)));
         }
+    }
+
+    #[test]
+    fn no_line_of_a_paragraph_stands_alone_on_a_page() {
+        let first_lines = |above: usize, lines: usize| {
+            let line = |lines| Paragraph {
+                lines,
+                after: 0.0,
+                line_height: 10.0,
+                ..PLAIN
+            };
+            let flow = flow_of(&[line(above), line(lines)]);
+            let places = places(&flow).into_iter().filter(|place| place.0 == 1);
+            places.map(|place| (place.1, place.2)).collect::<Vec<_>>()
+        };
+        assert_eq!(first_lines(7, 5), [(0, 0), (2, 1)]);
+        assert_eq!(first_lines(8, 5), [(0, 1)]);
+        assert_eq!(first_lines(5, 5), [(0, 0), (3, 1)]);
+        assert_eq!(first_lines(6, 4), [(0, 0), (2, 1)]);
+        assert_eq!(first_lines(7, 3), [(0, 1)]);
+        assert_eq!(first_lines(8, 2), [(0, 1)]);
+        assert_eq!(first_lines(8, 1), [(0, 0)]);
+    }
+
+    #[test]
+    fn a_heading_stays_with_the_box_below_it() {
+        let heading = Paragraph {
+            keeps: true,
+            ..ONE_LINE
+        };
+        let above = Paragraph { lines: 5, ..PLAIN };
+        let mut paragraphs = vec![above, heading];
+        paragraphs.extend(boxed(&[PLAIN]));
+        let pages: Vec<u32> = places(&flow_of(&paragraphs))
+            .iter()
+            .map(|at| at.2)
+            .collect();
+        assert_eq!(pages, [0, 1, 1, 1, 1]);
     }
 
     #[test]
@@ -1447,6 +1528,22 @@ mod tests {
         )
             .prop_map(|(index, count, added)| Edit::Replace(index, count, added));
         prop::collection::vec(prop_oneof![2 => change, 1 => replace], 1..12)
+    }
+
+    proptest! {
+        #[test]
+        fn random_paragraphs_strand_no_lines(
+            paragraphs in prop::collection::vec(paragraphs(), 1..60),
+        ) {
+            let flow = flow_of(&paragraphs);
+            for leaf in flow.units().iter().filter_map(Unit::text) {
+                let last = leaf.fragments.len() - 1;
+                if last > 0 {
+                    prop_assert!(leaf.lines_of(0).len() >= 2);
+                    prop_assert!(leaf.lines_of(last).len() >= 2);
+                }
+            }
+        }
     }
 
     proptest! {

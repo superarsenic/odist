@@ -187,7 +187,7 @@ impl Blocks {
             .cell_frame(cell)
             .map_or(0.0, |frame| frame.padding.top + frame.padding.bottom);
         let first = self.first_leaf(cell);
-        let line = first.map_or(0.0, |leaf| self.height_to_second_line(leaf));
+        let line = first.map_or(0.0, |leaf| self.height_of_first_lines(leaf));
         padding + line
     }
 

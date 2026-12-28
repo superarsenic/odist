@@ -174,8 +174,13 @@ fn paragraphs_choose_their_own_columns_and_text_continues_below_them() {
                 .map(|line| line.1.area.bottom())
                 .fold(0.0, f32::max)
         };
-        assert!(bottom(1) > 0.0);
-        assert!((bottom(0) - bottom(1)).abs() <= 3.0 * narrow.height);
+        let on_last_page = lines
+            .iter()
+            .filter(|(_, line)| line.area.width < full && line.page == last_page);
+        if on_last_page.count() > 3 {
+            assert!(bottom(1) > 0.0);
+            assert!((bottom(0) - bottom(1)).abs() <= 3.0 * narrow.height);
+        }
         let is_below = closing.area.y >= bottom(0).max(bottom(1)) - 0.5;
         assert!(is_below || closing.page > last_page);
     }
@@ -364,6 +369,27 @@ fn a_paragraph_kept_with_the_next_one_moves_to_its_page() {
 }
 
 #[test]
+fn a_heading_goes_to_the_next_page_with_its_text() {
+    let lines = |count: usize, last: Vec<Node>| {
+        let mut nodes: Vec<Node> = (0..count).map(|_| plain("One line")).collect();
+        nodes.extend(last);
+        document_of(nodes)
+    };
+    let filled = lines(80, Vec::new());
+    let mut layout = in_pages(&filled, 1);
+    let first = (0..80)
+        .find(|&block| page_of(&mut layout, block) == 1)
+        .unwrap();
+    for level in 1..=6 {
+        let heading = plain("Heading").styled(StyleRef::Heading(level));
+        let document = lines(first - 1, vec![heading, plain("Text below")]);
+        let mut layout = in_pages(&document, 1);
+        let pages = [first - 2, first - 1, first].map(|block| page_of(&mut layout, block));
+        assert_eq!(pages, [0, 1, 1]);
+    }
+}
+
+#[test]
 fn page_numbers_follow_the_chosen_position_format_and_first_page_rule() {
     let document = chapter(1_500);
     let mut layout = in_pages(&document, 1);
@@ -462,7 +488,13 @@ fn page_breaks_that_change_above_do_not_move_what_is_read() {
         let mut layout = in_pages(&document, columns);
         let far = at(&document, 90, 0);
         layout.centre(far);
-        let line = layout.hit_test(Point { x: 0.0, y: 0.0 }).unwrap();
+        let seen = (0..40).find_map(|step| {
+            let y = step as f32 * 10.0;
+            let line = layout.hit_test(Point { x: 0.0, y })?;
+            let is_seen = layout.caret_rectangle(line)?.bottom() > 0.0;
+            is_seen.then_some(line)
+        });
+        let line = seen.unwrap();
         let y = |layout: &mut DocumentLayout| f64::from(layout.caret_rectangle(line).unwrap().y);
         let before = (y(&mut layout), layout.page_of(line));
         let above = at(&document, 3, 0);

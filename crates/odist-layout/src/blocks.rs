@@ -1516,8 +1516,9 @@ impl Blocks {
         self.blocks.get(&id).map_or(0.0, above)
     }
 
-    pub(crate) fn height_to_second_line(&self, id: Id) -> f32 {
-        let height = |block: &Block| block.shape.space_before + lines_of(block).top(1);
+    pub(crate) fn height_of_first_lines(&self, id: Id) -> f32 {
+        let height =
+            |block: &Block| block.shape.space_before + lines_of(block).first_lines_height();
         self.blocks.get(&id).map_or(0.0, height)
     }
 

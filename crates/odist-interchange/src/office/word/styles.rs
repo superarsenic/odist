@@ -217,6 +217,8 @@ fn write_defaults(xml: &mut Xml, body: &ParagraphLook, language: Option<&str>) {
         xml.within("w:rPrDefault", &[], |xml| {
             xml.within("w:rPr", &[], |xml| text.write(xml));
         });
-        xml.leaf("w:pPrDefault", &[]);
+        xml.within("w:pPrDefault", &[], |xml| {
+            xml.within("w:pPr", &[], |xml| xml.leaf("w:widowControl", &[]));
+        });
     });
 }

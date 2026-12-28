@@ -2,6 +2,12 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.6
+
+**New**
+- A paragraph no longer leaves one line alone at the end or the start of a page or column. Page numbers can change a little because of this.
+- Headings, titles and subtitles stay on the page of the text, table or box below them. To turn this off, choose "On any page" in the style of the heading.
+
 ## 0.7.5
 
 **New**

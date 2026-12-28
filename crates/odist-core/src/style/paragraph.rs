@@ -190,6 +190,10 @@ impl StyleKind for ParagraphStyleKind {
             look = followed(look, body);
         }
         look = shape_of(base).map_or(look.clone(), |shape| shape.beside(&look));
+        look.keep_with_next = matches!(
+            base,
+            StyleRef::Title | StyleRef::Subtitle | StyleRef::Heading(_)
+        );
         chain
             .iter()
             .fold(look, |look, changes| followed(look, changes))

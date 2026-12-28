@@ -56,6 +56,8 @@ impl Writer<'_, '_> {
             "style:default-style",
             &[("style:family", &"paragraph")],
             |xml| {
+                let lines: [Attribute; 2] = [("fo:orphans", &"2"), ("fo:widows", &"2")];
+                xml.leaf("style:paragraph-properties", &lines);
                 let text = TextFormat {
                     font: Some(body.font_family.to_string()),
                     size: Some(body.font_size),
