@@ -6,7 +6,7 @@ What is new for people who use Odist, newest version first.
 
 **New**
 - Facing pages. Two pages stand side by side, as in an open book. "First page on the right" puts the first page alone on the right, or lets the pages start in pairs. Both are under View, Pages, and a button in the bottom bar beside the zoom turns facing pages on and off. They only change the view, not the chapter or its exports.
-- Odist has a logo. Its icon stands at the left of the top bar and takes the colours of the colour scheme. "Metallic icon" in Preferences changes between metal and a flat icon. The welcome screen shows the name of Odist as a logo.
+- Odist has a logo. Its note stands at the left of the top bar in the colour of the text, and the welcome screen shows the name of Odist as a logo.
 - The program itself has the icon in blue metal, on Windows, on a Mac and in the window lists of Linux with X11.
 - Two colour schemes of our own: Steel Blue, whose light version is metallic grey, and Sapphire. "Metallic colours" gives the bars of any scheme except the high contrast ones a sheen of metal.
 - Find in all chapters (Ctrl+Alt+Shift+F, in the menu Edit) searches the whole project. The matches stand under the names of their chapters with the words around them. Enter or a click goes to a match, and F3 continues in that chapter.

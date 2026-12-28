@@ -112,7 +112,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 199] = [
+const COMMANDS: [(&str, WindowCommand); 198] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
@@ -415,10 +415,6 @@ const COMMANDS: [(&str, WindowCommand); 199] = [
     (
         "view.metallicColors.toggle",
         WindowCommand::Turn(Switch::MetallicColors),
-    ),
-    (
-        "view.metallicIcon.toggle",
-        WindowCommand::Turn(Switch::MetallicIcon),
     ),
     ("view.palette.nord", WindowCommand::ChoosePalette("nord")),
     (

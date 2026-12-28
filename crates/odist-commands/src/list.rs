@@ -119,7 +119,6 @@ pub const COMMANDS: &[Command] = commands! {
         "view.palette.contrast", "Colour scheme: High contrast", Always, [], "vCh";
         "view.palette.warmcontrast", "Colour scheme: Warm contrast", Always, [], "vCw";
         "view.metallicColors.toggle", "Metallic colours", Always, [], "vCm";
-        "view.metallicIcon.toggle", "Metallic icon", Always, [], "vCi";
         "view.accent.scheme", "Accent: Like the scheme", Always, [], "vAs";
         "view.accent.blue", "Accent: Blue", Always, [], "vAb";
         "view.accent.teal", "Accent: Teal", Always, [], "vAt";

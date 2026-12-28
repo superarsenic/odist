@@ -160,14 +160,7 @@ impl Topic {
         match self {
             Self::Appearance => &[
                 ("TEXT AND SIZE", &[Switch::Compact]),
-                (
-                    "COLOURS",
-                    &[
-                        Switch::WhitePages,
-                        Switch::MetallicColors,
-                        Switch::MetallicIcon,
-                    ],
-                ),
+                ("COLOURS", &[Switch::WhitePages, Switch::MetallicColors]),
                 (
                     "WINDOW",
                     &[Switch::MenuBar, Switch::Toolbar, Switch::StatusBar],
@@ -213,7 +206,6 @@ const fn label(switch: Switch) -> &'static str {
         Switch::StatusBar => "Status bar",
         Switch::WhitePages => "Dark pages",
         Switch::MetallicColors => "Metallic colours",
-        Switch::MetallicIcon => "Metallic icon",
         Switch::FacingPages => "Facing pages",
         Switch::FirstPageAlone => "First page on the right",
         Switch::LineNumbers => "Line numbers",

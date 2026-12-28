@@ -76,8 +76,6 @@ pub struct Palette {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Theme {
     pub is_dark: bool,
-    pub scheme: &'static str,
-    has_metallic_icon: bool,
     has_sheen: bool,
     pub background: Hsla,
     pub surface: Hsla,
@@ -204,8 +202,6 @@ impl Theme {
         };
         Self {
             is_dark,
-            scheme: palette.id,
-            has_metallic_icon: true,
             has_sheen: false,
             background: color(shades.background),
             surface: color(shades.surface),
@@ -264,20 +260,9 @@ impl Theme {
     }
 
     #[must_use]
-    pub const fn metallic(mut self, has_sheen: bool, has_metallic_icon: bool) -> Self {
+    pub const fn metallic(mut self, has_sheen: bool) -> Self {
         self.has_sheen = has_sheen;
-        self.has_metallic_icon = has_metallic_icon;
         self
-    }
-
-    pub fn icon(&self) -> String {
-        let finish = if self.has_metallic_icon {
-            "metallic"
-        } else {
-            "flat"
-        };
-        let mode = if self.is_dark { "dark" } else { "light" };
-        format!("brand/{finish}-{}-{mode}.svg", self.scheme)
     }
 
     fn sheen(&self) -> Option<[Hsla; 2]> {
@@ -341,10 +326,7 @@ impl Theme {
         )
         .in_style(style.unwrap_or_default())
         .over(window.unwrap_or_default(), is_dark == is_system_dark(cx))
-        .metallic(
-            !palette.is_high_contrast && is_on(Switch::MetallicColors),
-            settings.is_none_or(|settings| settings.is_on(Switch::MetallicIcon)),
-        )
+        .metallic(!palette.is_high_contrast && is_on(Switch::MetallicColors))
     }
 
     pub fn of(cx: &App) -> Self {
@@ -629,7 +611,7 @@ mod tests {
                 for is_dark in [true, false] {
                     let theme = Theme::accented(palette, accent.as_ref(), is_dark, false);
                     assert!(theme.sheen().is_none());
-                    for shade in theme.metallic(true, true).sheen().unwrap() {
+                    for shade in theme.metallic(true).sheen().unwrap() {
                         for ink in [theme.text, theme.muted, theme.accent] {
                             let reached = contrast(ink, shade);
                             let accent = accent.map(|accent| accent.id);
@@ -640,23 +622,6 @@ mod tests {
                             );
                         }
                     }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn every_scheme_has_its_icons() {
-        use gpui::AssetSource;
-        for palette in &PALETTES {
-            for is_dark in [true, false] {
-                for is_metallic in [true, false] {
-                    let theme = Theme::new(palette, is_dark, false).metallic(false, is_metallic);
-                    let icon = theme.icon();
-                    assert!(
-                        crate::assets::Assets.load(&icon).unwrap().is_some(),
-                        "{icon}"
-                    );
                 }
             }
         }

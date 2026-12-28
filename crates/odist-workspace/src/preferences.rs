@@ -99,7 +99,6 @@ pub enum Switch {
     StatusBar,
     WhitePages,
     MetallicColors,
-    MetallicIcon,
     FacingPages,
     FirstPageAlone,
     LineNumbers,
@@ -142,7 +141,7 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 28] = [
         Self::Compact,
         Self::CursorBlinks,
         Self::MenuBar,
@@ -150,7 +149,6 @@ impl Switch {
         Self::StatusBar,
         Self::WhitePages,
         Self::MetallicColors,
-        Self::MetallicIcon,
         Self::FacingPages,
         Self::FirstPageAlone,
         Self::LineNumbers,
@@ -185,11 +183,6 @@ impl Switch {
                 "interface/metallicColors",
                 false,
                 Some("view.metallicColors.toggle"),
-            ),
-            Self::MetallicIcon => described(
-                "interface/metallicIcon",
-                true,
-                Some("view.metallicIcon.toggle"),
             ),
             Self::Compact => described("interface/compact", false, Some("view.compact.toggle")),
             Self::CursorBlinks => described(

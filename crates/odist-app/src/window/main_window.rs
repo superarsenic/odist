@@ -56,8 +56,8 @@ use crate::theme::{fitting, in_units, set_compact, set_scale};
 use crate::theme::{px, row_height, space};
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role, SharedString,
-    StatefulInteractiveElement, Styled, Subscription, Task, Window, div, img,
+    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
+    StatefulInteractiveElement, Styled, Subscription, Task, Window, div, svg,
 };
 use gpui_component::TitleBar;
 use odist_commands::{
@@ -79,7 +79,8 @@ pub const NAME: &str = "Odist";
 pub const KEYS: &str = "MainWindow";
 const ROOM_FOR_KEYS_IN_THE_BAR: f32 = 800.0;
 const TEXT_FIELD: &str = "Input";
-const APP_ICON: f32 = 16.0;
+const APP_ICON: f32 = 18.0;
+const NOTE_SHAPE: f32 = 636.0 / 1000.0;
 const SHOW_COMMANDS: &str = "palette.commands";
 const ROOM_FOR_LANGUAGE: f32 = 900.0;
 const TITLE_BAR_HEIGHT: f32 = 34.0;
@@ -2007,11 +2008,15 @@ impl Render for MainWindow {
 }
 
 fn app_icon(cx: &App) -> impl IntoElement + use<> {
-    let icon = Theme::of(cx).icon();
-    let selector = icon.clone();
     div()
-        .debug_selector(move || selector)
+        .debug_selector(|| "app-icon".into())
         .flex_none()
         .ml(px(6.0))
-        .child(img(SharedString::from(icon)).size(px(APP_ICON)))
+        .child(
+            svg()
+                .path("brand/note.svg")
+                .w(px(APP_ICON))
+                .h(px(APP_ICON * NOTE_SHAPE))
+                .text_color(Theme::of(cx).text),
+        )
 }

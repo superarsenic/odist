@@ -83,21 +83,12 @@ fn a_colour_scheme_is_chosen_from_the_palette_of_commands_and_kept(cx: &mut Test
 }
 
 #[gpui::test]
-fn the_icon_follows_the_scheme_the_mode_and_its_finish(cx: &mut TestAppContext) {
+fn the_icon_stands_before_the_menus(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    shelf.command("view.palette.sapphire");
-    let is_dark = shelf.cx.read(|cx| Theme::of(cx).is_dark);
-    if is_dark {
-        shelf.command("view.theme.toggle");
-    }
-    assert!(shelf.has("brand/metallic-sapphire-light.svg"));
-    shelf.command("view.theme.toggle");
-    assert!(shelf.has("brand/metallic-sapphire-dark.svg"));
-    shelf.command("view.metallicIcon.toggle");
-    assert!(shelf.has("brand/flat-sapphire-dark.svg"));
-    shelf.command("view.palette.steelblue");
+    let icon = shelf.area("app-icon").unwrap();
+    assert!(icon.right() <= shelf.area("menu-File").unwrap().left());
     shelf.command("view.metallicColors.toggle");
-    assert!(shelf.has("brand/flat-steelblue-dark.svg"));
+    assert_eq!(shelf.area("app-icon"), Some(icon));
     finish(&mut shelf);
 }

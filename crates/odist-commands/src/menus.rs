@@ -288,7 +288,6 @@ pub const MENUS: &[Menu] = &[
                     switch("view.palette.warmcontrast").named("Warm contrast"),
                     Separator,
                     switch("view.metallicColors.toggle"),
-                    switch("view.metallicIcon.toggle"),
                 ],
             ),
             submenu(

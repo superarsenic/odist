@@ -6,7 +6,7 @@ use odist_workspace::{
 };
 use std::collections::BTreeSet;
 
-const ON_AT_FIRST: [Switch; 14] = [
+const ON_AT_FIRST: [Switch; 13] = [
     Switch::CursorBlinks,
     Switch::MenuBar,
     Switch::Toolbar,
@@ -20,7 +20,6 @@ const ON_AT_FIRST: [Switch; 14] = [
     Switch::VimKeyHints,
     Switch::VimDisplayLines,
     Switch::WelcomeScreen,
-    Switch::MetallicIcon,
 ];
 
 const NOT_PREFERENCES: [&str; 8] = [
