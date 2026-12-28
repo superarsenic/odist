@@ -81,14 +81,3 @@ fn a_colour_scheme_is_chosen_from_the_palette_of_commands_and_kept(cx: &mut Test
     assert_eq!(theme(&mut again), nord);
     finish(&mut again);
 }
-
-#[gpui::test]
-fn the_icon_stands_before_the_menus(cx: &mut TestAppContext) {
-    let folder = TestFolder::new();
-    let mut shelf = in_a_chapter(&folder, cx);
-    let icon = shelf.area("app-icon").unwrap();
-    assert!(icon.right() <= shelf.area("menu-File").unwrap().left());
-    shelf.command("view.metallicColors.toggle");
-    assert_eq!(shelf.area("app-icon"), Some(icon));
-    finish(&mut shelf);
-}

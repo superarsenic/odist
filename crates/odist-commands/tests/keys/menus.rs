@@ -186,7 +186,7 @@ fn the_menu_bar_has_its_menus_in_the_usual_order() {
     let titles: Vec<_> = MENUS.iter().map(|menu| menu.title).collect();
     assert_eq!(
         titles,
-        ["File", "Edit", "View", "Insert", "Format", "Tools"]
+        ["Odist", "File", "Edit", "View", "Insert", "Format", "Tools"]
     );
 }
 
@@ -285,8 +285,8 @@ fn what_belongs_to_vim_is_offered_only_while_it_is_on() {
     }
     let without = rows(tools.rows(|_| false));
     assert_eq!(
-        commands_in(&without)[..2],
-        ["app.extensions", "editor.vim.toggle"]
+        commands_in(&without),
+        ["editor.vim.toggle", "workspace.language"]
     );
 }
 

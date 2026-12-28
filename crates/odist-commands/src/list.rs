@@ -30,7 +30,7 @@ pub const COMMANDS: &[Command] = commands! {
         "app.vimMappings", "Vim mappings file", HasVim, [], "vM";
         "app.welcome", "Welcome screen", Always, [], "W";
         "app.about", "About Odist", Always, [], "?";
-        "app.checkForUpdates", "Check for updates…", Always, [], "U";
+        "app.checkForUpdates", "Update Odist", Always, [], "U";
     }
     Document {
         "document.checkpoint", "Save checkpoint", HasChapter, ["Mod+S", "Save"], "w";

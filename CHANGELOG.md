@@ -6,7 +6,7 @@ What is new for people who use Odist, newest version first.
 
 **New**
 - Facing pages. Two pages stand side by side, as in an open book. "First page on the right" puts the first page alone on the right, or lets the pages start in pairs. Both are under View, Pages, and a button in the bottom bar beside the zoom turns facing pages on and off. They only change the view, not the chapter or its exports.
-- Odist has a logo. Its note stands at the left of the top bar in the colour of the text and opens About Odist, and the welcome screen shows the name of Odist as a logo.
+- Odist has a logo. It stands at the left of the top bar in the colour of the text and on the welcome screen.
 - The program itself has the icon in plain blue, on Windows, on a Mac and in the window lists of Linux with X11.
 - Two colour schemes of our own: Steel Blue, whose light version is metallic grey, and Sapphire. "Metallic colours" gives the bars of any scheme except the high contrast ones a sheen of metal.
 - Find in all chapters (Ctrl+Alt+Shift+F, in the menu Edit) searches the whole project. The matches stand under the names of their chapters with the words around them. Enter or a click goes to a match, and F3 continues in that chapter.
@@ -23,8 +23,9 @@ What is new for people who use Odist, newest version first.
 
 **Changed**
 - Community extensions, which are all extensions installed from a file, are off until you enable them in Preferences under Extensions. Odist first warns that they may contain vulnerabilities or malicious code. If you already use one, for example the stat block, enable them once. What you wrote with it stays as it is.
+- A click on the logo in the top bar opens a menu with About Odist, Update, Preferences, Key bindings, Extensions and Quit, which were under File and Tools before. "Check for updates…" is now called "Update Odist". The menu is there even when the other menus are hidden.
 - The menus are shorter, above all View: entries that belong together are in submenus, such as Pages, Zoom, Split view and Interface under View, or Export and Chapter under File. Everything keeps its shortcut and its name in the command palette.
-- An update is a small button in the title bar instead of a box over the text. It shows when Odist looks for a new version, offers it, shows how much is downloaded and then says "Restart to update". You go on writing meanwhile and restart when it suits you. The × puts it off or stops the download, and "Check for updates…" brings a finished download back.
+- An update is a small button in the title bar instead of a box over the text. It shows when Odist looks for a new version, offers it, shows how much is downloaded and then says "Restart to update". You go on writing meanwhile and restart when it suits you. The × puts it off or stops the download, and "Update Odist" brings a finished download back.
 
 ## 0.6.0
 

@@ -1,6 +1,5 @@
 use super::about_dialog::{AboutDialog, Closed};
 use super::block_styles_dialog::{BlockStylesClosed, BlockStylesDialog};
-use super::brand_note::brand_note;
 use super::button::button;
 use super::carried_pictures::CarriedPictures;
 use super::character_choices::name_of_character_style;
@@ -83,7 +82,6 @@ const TEXT_FIELD: &str = "Input";
 const SHOW_COMMANDS: &str = "palette.commands";
 const ROOM_FOR_LANGUAGE: f32 = 900.0;
 const TITLE_BAR_HEIGHT: f32 = 34.0;
-const APP_ICON_HEIGHT: f32 = 24.0;
 const BETWEEN_TITLES: &str = " — ";
 
 pub(super) enum Question {
@@ -1910,11 +1908,9 @@ impl Render for MainWindow {
             .child(commands_text)
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(cx.listener(|main, _, window, cx| main.show_palette(COMMANDS, window, cx)));
-        let menus = self
-            .is_shown(Switch::MenuBar, cx)
-            .then(|| self.menu_titles(cx));
+        let menus = self.menu_titles(window, cx);
         let has_own_bar = has_own_title_bar(window, cx);
-        let is_bar_shown = !self.is_quiet() && (has_own_bar || menus.is_some());
+        let is_bar_shown = !self.is_quiet() && (has_own_bar || self.is_shown(Switch::MenuBar, cx));
         let title = if has_own_bar {
             centred_title(self.title(cx), cx)
         } else {
@@ -1928,8 +1924,7 @@ impl Render for MainWindow {
             .on_close_window(cx.listener(|main, _, window, cx| {
                 main.may_close(window, cx);
             }))
-            .child(app_icon(cx))
-            .children(menus)
+            .child(menus)
             .child(title)
             .children(update.clone())
             .child(commands);
@@ -2005,27 +2000,4 @@ impl Render for MainWindow {
             .children(self.text_tip(cx))
             .children(dialog)
     }
-}
-
-fn app_icon(cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
-    let theme = Theme::of(cx);
-    let title = format!("About {NAME}");
-    div()
-        .id("app-icon")
-        .debug_selector(|| "app-icon".into())
-        .role(Role::Button)
-        .aria_label(title)
-        .occlude()
-        .flex()
-        .flex_none()
-        .items_center()
-        .h(px(APP_ICON_HEIGHT))
-        .ml(px(3.0))
-        .px(px(3.0))
-        .rounded(theme.radius)
-        .hover(|style| style.bg(theme.hover))
-        .active(|style| style.bg(theme.pressed))
-        .child(brand_note(font_size(), theme.text))
-        .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
-        .on_click(cx.listener(|main, _, window, cx| main.show_about(window, cx)))
 }

@@ -4,7 +4,8 @@ use odist_app::files::Project;
 use odist_core::ParagraphBreak;
 use odist_workspace::Switch;
 
-const TITLES: [&str; 6] = [
+const TITLES: [&str; 7] = [
+    "menu-Odist",
     "menu-File",
     "menu-Edit",
     "menu-View",
@@ -84,6 +85,7 @@ fn every_menu_opens_below_the_bar_and_closes_with_escape(cx: &mut TestAppContext
     let mut shelf = in_a_chapter(&folder, cx);
     let options = [
         "option-app.quit",
+        "option-workspace.newChapter",
         "option-editor.undo",
         "option-view.distractionFree.toggle",
         "option-editor.footnote.insert",
@@ -137,7 +139,7 @@ fn the_arrows_and_the_mouse_move_between_menus(cx: &mut TestAppContext) {
     assert!(shelf.has("option-app.quit"));
     shelf.strike("right");
     assert!(!shelf.has("option-app.quit"));
-    assert!(shelf.has("option-editor.undo"));
+    assert!(shelf.has("option-workspace.newChapter"));
     shelf.strike("left left");
     assert!(shelf.has("option-editor.vim.toggle"));
     let view = shelf.area("menu-View").unwrap().center();
@@ -151,6 +153,7 @@ fn the_arrows_and_the_mouse_move_between_menus(cx: &mut TestAppContext) {
 fn a_submenu_opens_and_its_options_run(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1200.0), px(700.0)));
     shelf.strike("ctrl-a");
     shelf.point_and_click("menu-Format");
     for _ in 0..40 {
@@ -200,10 +203,10 @@ fn a_menu_taller_than_the_window_scrolls_to_the_row_chosen_with_the_keyboard(
 ) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    shelf.cx.simulate_resize(size(px(1024.0), px(320.0)));
+    shelf.cx.simulate_resize(size(px(1024.0), px(240.0)));
     shelf.point_and_click("menu-File");
-    let last = "option-app.quit";
-    let bottom = px(320.0);
+    let last = "option-document.checkpoint";
+    let bottom = px(240.0);
     assert!(shelf.area(last).is_none_or(|row| row.bottom() > bottom));
     shelf.strike("up");
     assert!(shelf.area(last).unwrap().bottom() <= bottom);
@@ -222,8 +225,28 @@ fn the_menu_bar_is_hidden_and_shown_by_shortcut(cx: &mut TestAppContext) {
     assert!(shelf.has("window-title"));
     shelf.strike("f10");
     assert!(!shelf.has("option-app.quit"));
-    shelf.strike("ctrl-shift-m");
+    shelf.point_and_click("menu-Odist");
+    assert!(shelf.has("option-app.quit"));
+    shelf.strike("right");
+    assert!(shelf.has("option-app.quit"));
+    shelf.strike("escape ctrl-shift-m");
     assert!(shelf.has("menu-File"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_menu_of_odist_fits_beside_the_others_in_every_window(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    let mut widths = Vec::new();
+    for width in [640.0, 719.0, 720.0, 1400.0] {
+        shelf.cx.simulate_resize(size(px(width), px(900.0)));
+        let own = shelf.area("menu-Odist").unwrap();
+        assert!(own.right() <= shelf.area("menu-File").unwrap().left());
+        widths.push(own.size.width);
+    }
+    assert!(widths[0] == widths[1] && widths[2] == widths[3]);
+    assert!(widths[0] < px(24.0) && widths[2] > px(40.0));
     finish(&mut shelf);
 }
 

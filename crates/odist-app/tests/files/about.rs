@@ -23,23 +23,10 @@ fn some_licences() -> Licences {
 fn with_about(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
     let mut shelf = in_a_chapter(folder, cx);
     shelf.cx.simulate_resize(size(px(1100.0), px(750.0)));
-    shelf.point_and_click("menu-Tools");
+    shelf.point_and_click("menu-Odist");
     shelf.point_and_click("option-app.about");
     assert!(shelf.has(DIALOG));
     shelf
-}
-
-#[gpui::test]
-fn a_click_on_the_icon_shows_it_and_escape_leads_back_to_the_text(cx: &mut TestAppContext) {
-    let folder = TestFolder::new();
-    let mut shelf = in_a_chapter(&folder, cx);
-    shelf.point_and_click("app-icon");
-    assert!(shelf.has(DIALOG));
-    shelf.strike("escape");
-    assert!(!shelf.has(DIALOG));
-    shelf.strike("x");
-    assert_eq!(shelf.written(), "xtext");
-    finish(&mut shelf);
 }
 
 #[gpui::test]
@@ -104,7 +91,7 @@ fn the_window_fits_into_a_small_one_and_closes_without_any_texts(cx: &mut TestAp
         .cx
         .update(|_, cx| use_licences(Licences::default(), cx));
     shelf.cx.simulate_resize(size(px(1100.0), px(750.0)));
-    shelf.point_and_click("menu-Tools");
+    shelf.point_and_click("menu-Odist");
     shelf.point_and_click("option-app.about");
     assert!(!shelf.has("about-text"));
     shelf.strike("enter");

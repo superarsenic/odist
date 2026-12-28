@@ -1,7 +1,8 @@
+use super::brand_note::{brand_name, brand_note};
 use super::main_window::MainWindow;
 use crate::keys::{CommandHost, Keys};
 use crate::theme::Theme;
-use crate::theme::{px, space};
+use crate::theme::{font_size, px, space};
 use gpui::{
     AnyElement, App, Context, DismissEvent, Entity, Focusable, InteractiveElement, IntoElement,
     KeyDownEvent, MouseButton, ParentElement, Pixels, Point, Role, StatefulInteractiveElement,
@@ -14,8 +15,10 @@ use odist_commands::{
     CHAPTER_MENU, Command, Condition, EDITOR_OPTIONS, MENUS, Menu, MenuEntry, MenuRow,
     OUTLINE_MENU, SettingsTab, TEXT_MENU,
 };
+use odist_workspace::Switch;
 
 const TITLE_HEIGHT: f32 = 24.0;
+const ROOM_FOR_THE_NAME: f32 = 720.0;
 const WIDTH: f32 = 300.0;
 const FROM_THE_EDGES: f32 = 8.0;
 const ROOM_FOR_THE_BAR: f32 = 48.0;
@@ -174,7 +177,7 @@ impl MainWindow {
         let Some(MenuPlace::Bar(index)) = self.menu.as_ref().map(|menu| menu.place) else {
             return;
         };
-        if event.keystroke.modifiers.modified() {
+        if event.keystroke.modifiers.modified() || !self.is_shown(Switch::MenuBar, cx) {
             return;
         }
         let step = match event.keystroke.key.as_str() {
@@ -250,9 +253,15 @@ impl MainWindow {
         }
     }
 
-    pub(super) fn menu_titles(&self, cx: &mut Context<Self>) -> AnyElement {
-        let titles = (0..MENUS.len()).map(|index| self.menu_title(index, cx));
-        let titles: Vec<_> = titles.collect();
+    pub(super) fn menu_titles(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        let has_room = window.viewport_size().width >= px(ROOM_FOR_THE_NAME);
+        let mut titles = vec![self.own_title(has_room, cx)];
+        if self.is_shown(Switch::MenuBar, cx) {
+            titles.extend(MENUS.iter().enumerate().skip(1).map(|(index, menu)| {
+                let title = div().px(px(8.0)).child(menu.title);
+                self.menu_title(index, title.into_any_element(), cx)
+            }));
+        }
         div()
             .id("menu-bar")
             .role(Role::MenuBar)
@@ -263,7 +272,21 @@ impl MainWindow {
             .into_any_element()
     }
 
-    fn menu_title(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn own_title(&self, has_room: bool, cx: &mut Context<Self>) -> AnyElement {
+        let color = Theme::of(cx).text;
+        let logo = if has_room {
+            div().px(px(6.0)).child(brand_name(font_size(), color))
+        } else {
+            div().px(px(3.0)).child(brand_note(font_size(), color))
+        };
+        div()
+            .flex_none()
+            .ml(px(3.0))
+            .child(self.menu_title(0, logo.into_any_element(), cx))
+            .into_any_element()
+    }
+
+    fn menu_title(&self, index: usize, shown: AnyElement, cx: &mut Context<Self>) -> AnyElement {
         let theme = Theme::of(cx);
         let title = MENUS[index].title;
         let place = MenuPlace::Bar(index);
@@ -278,12 +301,11 @@ impl MainWindow {
             .relative()
             .occlude()
             .h(px(TITLE_HEIGHT))
-            .px(px(8.0))
             .flex()
             .items_center()
             .rounded(theme.radius)
             .hover(|style| style.bg(theme.hover))
-            .child(title)
+            .child(shown)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |main, _, window, cx| {

@@ -61,7 +61,7 @@ const FILES: [(&str, &[u8]); 48] = drawings!["icons":
     "window-restore",
 ];
 
-const BRAND: [(&str, &[u8]); 2] = drawings!["brand": "note", "wordmark"];
+const BRAND: [(&str, &[u8]); 3] = drawings!["brand": "name", "note", "wordmark"];
 
 fn files() -> impl Iterator<Item = &'static (&'static str, &'static [u8])> {
     FILES.iter().chain(&BRAND)

@@ -35,7 +35,7 @@ These are test versions. Keep a backup of your work.
 
 - A project is a folder on your computer. Each chapter is one `.odist` file in this folder.
 - Odist can export PDF, Markdown, plain text and JSON.
-- Odist connects to GitHub only to look for a new version. It does this when you use the command **Check for updates…**. It also does this at each start if you set **Look for a new version** to on in Preferences.
+- Odist connects to GitHub only to look for a new version. It does this when you use the command **Update Odist**. It also does this at each start if you set **Look for a new version** to on in Preferences.
 
 ## Build Odist
 

@@ -115,7 +115,7 @@ fn an_update_saves_the_text_before_it_restarts(cx: &mut TestAppContext) {
             .to_owned()
     });
     shelf.strike("x");
-    shelf.point_and_click("menu-Tools");
+    shelf.point_and_click("menu-Odist");
     shelf.point_and_click("option-app.checkForUpdates");
     assert!(shelf.has(NOTICE));
     shelf.strike("y");

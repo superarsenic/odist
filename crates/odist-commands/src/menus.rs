@@ -92,6 +92,26 @@ const CONTENTS: &[MenuItem] = &[
 ];
 pub const MENUS: &[Menu] = &[
     menu(
+        "Odist",
+        &[
+            entry("app.about"),
+            entry("app.checkForUpdates").named("Update"),
+            Separator,
+            entry("app.preferences"),
+            entry("app.keyBindings"),
+            entry("app.extensions"),
+            submenu(
+                "Preferences file",
+                &[
+                    entry("app.preferences.export").named("Export…"),
+                    entry("app.preferences.import").named("Import…"),
+                ],
+            ),
+            Separator,
+            entry("app.quit"),
+        ],
+    ),
+    menu(
         "File",
         &[
             entry("workspace.newChapter"),
@@ -130,17 +150,6 @@ pub const MENUS: &[Menu] = &[
             entry("workspace.switchProject"),
             entry("app.welcome"),
             entry("document.checkpoint"),
-            Separator,
-            entry("app.preferences"),
-            submenu(
-                "Preferences file",
-                &[
-                    entry("app.preferences.export").named("Export…"),
-                    entry("app.preferences.import").named("Import…"),
-                ],
-            ),
-            Separator,
-            entry("app.quit"),
         ],
     ),
     menu(
@@ -625,7 +634,6 @@ pub const MENUS: &[Menu] = &[
     menu(
         "Tools",
         &[
-            entry("app.extensions"),
             switch("editor.vim.toggle"),
             Part(
                 When(HasVim),
@@ -638,9 +646,6 @@ pub const MENUS: &[Menu] = &[
             ),
             Separator,
             entry("workspace.language"),
-            entry("app.keyBindings"),
-            entry("app.checkForUpdates"),
-            entry("app.about"),
         ],
     ),
 ];
