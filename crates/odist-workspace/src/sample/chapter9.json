@@ -55,13 +55,13 @@
     {
       "id": "482cbc57-3a9b-5e8c-b20f-ffb5be96a645",
       "kind": "paragraph",
-      "text": "Then you can install these extensions from files. The names of these files end with .odist-extension. They add blocks with fields, for example stat blocks for role-playing games. Block… adds a block to the text. These files cannot run programs.",
+      "text": "Then you can install these extensions from files. The names of these files end with .odist-extension. They add blocks with fields, for example stat blocks for role-playing games. Block… adds a block to the text. They can also contain code, but this code cannot open files or use the network.",
       "runs": [
         {"length": 84},
         {"length": 16, "style": "Code"},
         {"length": 79},
         {"length": 6, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 59}
+        {"length": 106}
       ]
     },
     {
