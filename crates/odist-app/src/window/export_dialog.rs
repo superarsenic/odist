@@ -66,6 +66,7 @@ pub struct ExportDialog {
     chapters: FocusHandle,
     preview: FocusHandle,
     option: FocusHandle,
+    tags: FocusHandle,
     only_this: FocusHandle,
     all: FocusHandle,
     keep: FocusHandle,
@@ -96,6 +97,8 @@ fn sentence(text: &str) -> String {
     let end = if text.ends_with('.') { "" } else { "." };
     format!("{}{}{end}", first.unwrap_or_default(), letters.as_str())
 }
+
+const INCLUDE_TAGS: &str = "Include the tags";
 
 fn name_of(path: &Path) -> String {
     let name = path.file_name().unwrap_or(path.as_os_str());
@@ -137,6 +140,7 @@ impl ExportDialog {
             chapters: cx.focus_handle().tab_stop(true),
             preview: cx.focus_handle().tab_stop(true),
             option: cx.focus_handle().tab_stop(true),
+            tags: cx.focus_handle().tab_stop(true),
             only_this: cx.focus_handle(),
             all: cx.focus_handle(),
             keep: cx.focus_handle(),
@@ -178,7 +182,10 @@ impl ExportDialog {
 
     fn read_one(&self, chapter: ProjectPath, cx: &App) -> Option<Reading> {
         let chapters = [chapter];
-        let reader = self.project.read(cx).reader_of(&chapters, cx)?;
+        let reader = self
+            .project
+            .read(cx)
+            .reader_of(&chapters, self.plan.with_tags, cx)?;
         let [chapter] = chapters;
         Some(cx.spawn(async move |cx| {
             let mut reader = reader.await;
@@ -485,20 +492,24 @@ impl ExportDialog {
             }
         };
         let project = self.project.clone();
+        let with_tags = self.plan.with_tags;
         match target {
             ExportTarget::Pdf { file, plan } => {
-                let begun = project.update(cx, |project, cx| project.export_pdf(file, plan, cx));
+                let begun = project.update(cx, |project, cx| {
+                    project.export_pdf(file, plan, with_tags, cx)
+                });
                 self.end(begun, cx);
             }
             ExportTarget::Office { file, kind, plan } => {
                 let begun = project.update(cx, |project, cx| {
-                    project.export_office(file, kind, plan, cx)
+                    project.export_office(file, kind, plan, with_tags, cx)
                 });
                 self.end(begun, cx);
             }
             ExportTarget::Files(files) => {
-                let writing =
-                    project.update(cx, |project, cx| project.export_files(files, name, cx));
+                let writing = project.update(cx, |project, cx| {
+                    project.export_files(files, name, with_tags, cx)
+                });
                 self.is_busy = true;
                 cx.spawn(async move |dialog, cx| {
                     let ended = writing.await;
@@ -787,7 +798,34 @@ impl ExportDialog {
             .into_any_element()
     }
 
-    fn tick(&self, name: &'static str, is_on: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn turn_option(&mut self, cx: &mut Context<Self>) {
+        let plan = &mut self.plan;
+        if plan.format == Format::Pdf {
+            plan.with_outline = !plan.with_outline;
+        } else {
+            plan.with_images = !plan.with_images;
+        }
+        self.plan_changed(cx);
+        self.show_contents(cx);
+    }
+
+    fn turn_tags(&mut self, cx: &mut Context<Self>) {
+        self.plan.with_tags = !self.plan.with_tags;
+        self.contents = None;
+        self.on_pages = None;
+        self.plan_changed(cx);
+        self.show_chosen(cx);
+        cx.notify();
+    }
+
+    fn tick(
+        &self,
+        name: &'static str,
+        is_on: bool,
+        focus: &FocusHandle,
+        turn: fn(&mut Self, &mut Context<Self>),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = Theme::of(cx);
         div()
             .id(name)
@@ -795,7 +833,7 @@ impl ExportDialog {
             .role(Role::CheckBox)
             .aria_label(name)
             .aria_toggled(Toggled::from(is_on))
-            .track_focus(&self.option)
+            .track_focus(focus)
             .flex_none()
             .p(px(4.0))
             .flex()
@@ -808,34 +846,38 @@ impl ExportDialog {
             .hover(|style| style.bg(theme.hover))
             .child(tick_mark(is_on, cx))
             .child(name)
-            .on_click(cx.listener(|dialog, _, _, cx| {
-                let plan = &mut dialog.plan;
-                if plan.format == Format::Pdf {
-                    plan.with_outline = !plan.with_outline;
-                } else {
-                    plan.with_images = !plan.with_images;
-                }
-                dialog.plan_changed(cx);
-                dialog.show_contents(cx);
-            }))
+            .on_click(cx.listener(move |dialog, _, _, cx| turn(dialog, cx)))
             .a11y_disabled(false)
             .into_any_element()
     }
 
     fn options(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        match self.plan.format {
+        let mut options = match self.plan.format {
             Format::Pdf => vec![
                 self.tick(
                     "Outline for jumping to chapters and headings",
                     self.plan.with_outline,
+                    &self.option,
+                    Self::turn_option,
                     cx,
                 ),
                 paper_note(cx),
             ],
             Format::Word | Format::OpenDocument => vec![paper_note(cx)],
-            Format::Markdown => vec![self.tick("Include the images", self.plan.with_images, cx)],
+            Format::Markdown => vec![self.tick(
+                "Include the images",
+                self.plan.with_images,
+                &self.option,
+                Self::turn_option,
+                cx,
+            )],
             Format::Text | Format::Json => Vec::new(),
+        };
+        if self.project.read(cx).has_tags() {
+            let is_on = self.plan.with_tags;
+            options.push(self.tick(INCLUDE_TAGS, is_on, &self.tags, Self::turn_tags, cx));
         }
+        options
     }
 
     fn question(&self, replacing: &Replacing) -> String {

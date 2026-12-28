@@ -112,7 +112,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 200] = [
+const COMMANDS: [(&str, WindowCommand); 202] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
@@ -516,6 +516,11 @@ const COMMANDS: [(&str, WindowCommand); 200] = [
         "app.extensions.ttrpg",
         WindowCommand::Turn(Switch::TtrpgExtension),
     ),
+    (
+        "app.extensions.tags",
+        WindowCommand::Turn(Switch::TagsExtension),
+    ),
+    ("editor.tag.list", WindowCommand::ShowTab(SettingsTab::Tags)),
     (
         "editor.extensionBlock.list",
         WindowCommand::ShowTab(SettingsTab::Ttrpg),

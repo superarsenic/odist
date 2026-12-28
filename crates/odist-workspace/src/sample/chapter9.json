@@ -19,7 +19,7 @@
     {
       "id": "0948f557-0222-5019-b949-45197fba5280",
       "kind": "paragraph",
-      "text": "An extension adds functions that only some writers use. Odist includes four extensions: Review, Revisions, TTRPG and Vim Mode. At first, they are off."
+      "text": "An extension adds functions that only some writers use. Odist includes five extensions: Review, Revisions, Tags, TTRPG and Vim Mode. At first, they are off."
     },
     {
       "id": "c6c3f044-ad50-567d-988b-216bb4295c9b",
@@ -35,13 +35,15 @@
     {
       "id": "2f4a32df-a9f7-53d5-a903-7af79f1471a4",
       "kind": "paragraph",
-      "text": "Extensions… opens the list in Preferences. Click an extension to set it to on or off. This applies to all projects on this computer. You can also use the commands Review extension, Revisions extension, TTRPG extension and Vim Mode extension.",
+      "text": "Extensions… opens the list in Preferences. Click an extension to set it to on or off. This applies to all projects on this computer. You can also use the commands Review extension, Revisions extension, Tags extension, TTRPG extension and Vim Mode extension.",
       "runs": [
         {"length": 11, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 152},
         {"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 2},
         {"length": 19, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 2},
+        {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 2},
         {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 5},
@@ -165,6 +167,33 @@
         {"length": 28},
         {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 82}
+      ]
+    },
+    {
+      "id": "0dbab106-8be8-512b-a72f-1b7c8963e8c5",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Tags: find parts of the text again"
+    },
+    {
+      "id": "5bb95a59-a541-54ca-9fcd-0441ee1cb82c",
+      "kind": "paragraph",
+      "text": "A tag is a word with the sign # before it, for example #plot. Write it in the text. While you type, Odist shows the tags that the project has. Push Tab to use the first one. Exports do not contain the tags, unless you select them in the export window.",
+      "runs": [
+        {"length": 55},
+        {"length": 5, "style": "Code"},
+        {"length": 191}
+      ]
+    },
+    {
+      "id": "bd9bb8bc-f2db-5033-9297-b6b6e0394c95",
+      "kind": "paragraph",
+      "text": "Tag list opens a tab in the settings panel. There you can give tags to the chapter and to the paragraph, heading or block at the cursor. The tab also shows all tags of the project. Click a tag to find its places in all chapters. To find the places that have two tags, write both in Find in all chapters….",
+      "runs": [
+        {"length": 8, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 274},
+        {"length": 21, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 1}
       ]
     },
     {

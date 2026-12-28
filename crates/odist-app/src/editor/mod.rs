@@ -37,6 +37,7 @@ mod sight;
 mod stepping;
 mod table_values;
 mod tables;
+mod tag_list;
 mod text_input;
 mod view;
 
@@ -66,5 +67,6 @@ pub use revisions::RevisionsWanted;
 pub use sight::{Covered, Zoom};
 pub use table_values::{TableValue, TableValues, can_be_formula};
 pub use tables::{TableCommand, TableSize};
+pub use tag_list::KnownTags;
 pub(crate) use view::palette;
 pub use view::{CaretPage, EditorView, TypedOver, ZoomStep};

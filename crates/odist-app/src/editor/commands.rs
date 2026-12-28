@@ -18,6 +18,7 @@ pub enum EditorCommand {
     Move(Step),
     Select(Step),
     SelectAll,
+    TakeTag,
     BreakParagraph,
     BreakLine,
     DeleteBackward,
@@ -83,7 +84,7 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 70] = [
+const EDITS: [(&str, EditorCommand); 71] = [
     (
         "editor.character.apply.emphasis",
         EditorCommand::CharacterStyle(Some(CharacterStyleRef::Emphasis)),
@@ -99,6 +100,7 @@ const EDITS: [(&str, EditorCommand); 70] = [
     ("editor.character.none", EditorCommand::CharacterStyle(None)),
     ("editor.selectAll", EditorCommand::SelectAll),
     ("editor.break.paragraph", EditorCommand::BreakParagraph),
+    ("editor.tag.take", EditorCommand::TakeTag),
     ("editor.lineBreak", EditorCommand::BreakLine),
     (
         "editor.break.page",

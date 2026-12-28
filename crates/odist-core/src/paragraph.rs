@@ -21,6 +21,7 @@ pub mod attribute {
     pub const LINE_SPACING: &str = "lineSpacing";
     pub const LINE_SPACING_MODE: &str = "lineSpacingMode";
     pub const KEEP_WITH_NEXT: &str = "keepWithNext";
+    pub const TAGS: &str = "tags";
 
     pub const CALLOUT_KIND: &str = "kind";
     pub const CALLOUT_TITLE: &str = "title";

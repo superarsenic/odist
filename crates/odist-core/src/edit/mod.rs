@@ -33,6 +33,7 @@ mod table_moving;
 mod table_rows;
 mod table_shape;
 mod table_sizes;
+mod tagging;
 mod tracking;
 mod typing;
 
@@ -113,6 +114,7 @@ pub use table_sizes::{
     set_column_shares, set_column_width, set_row_heights, set_selected_row_heights,
     set_table_position, toggle_row_breaks,
 };
+pub use tagging::{complete_tag, give_tags, rename_tag, taggable_at, without_tags};
 pub use tracking::{
     CHANGE, Change, ChangeKind, TRACKED, accepted, change_at, changes, changes_in, has_changes,
     is_tracked, resolve_changes, track_changes,

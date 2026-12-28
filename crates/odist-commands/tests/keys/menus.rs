@@ -4,12 +4,13 @@ use odist_commands::{
 };
 use std::collections::BTreeSet;
 
-const SETTINGS_TABS: [SettingsTab; 9] = SettingsTab::ALL;
+const SETTINGS_TABS: [SettingsTab; 10] = SettingsTab::ALL;
 
-const IN_NO_MENU: [&str; 72] = [
+const IN_NO_MENU: [&str; 73] = [
     "app.keyBindings.file",
     "app.extensions.review",
     "app.extensions.revisions",
+    "app.extensions.tags",
     "app.extensions.ttrpg",
     "app.extensions.vim",
     "editor.findNext",

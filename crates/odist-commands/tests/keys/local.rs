@@ -30,7 +30,7 @@ fn local_commands_have_ids_and_titles_that_no_other_command_has() {
 }
 
 #[test]
-fn local_keys_are_single_keys_and_shared_only_by_cells_and_lists() {
+fn local_keys_are_single_keys_and_shared_only_where_one_applies() {
     let mut used: Vec<((Place, Shortcut), Vec<&str>)> = Vec::new();
     for local in LOCAL_COMMANDS {
         for text in local.command.shortcuts {
@@ -51,8 +51,12 @@ fn local_keys_are_single_keys_and_shared_only_by_cells_and_lists() {
     assert_eq!(
         shared,
         [
-            ["editor.table.nextCell", "editor.list.tab"],
-            ["editor.table.previousCell", "editor.list.backTab"],
+            vec![
+                "editor.tag.take",
+                "editor.table.nextCell",
+                "editor.list.tab"
+            ],
+            vec!["editor.table.previousCell", "editor.list.backTab"],
         ]
     );
 }

@@ -7,7 +7,7 @@ use odist_store::DocumentStore;
 const PANEL: &str = "project-search";
 const FIND: &str = "ctrl-alt-shift-f";
 
-fn write_chapter(folder: &TestFolder, name: &str, paragraphs: &[&str]) {
+pub fn write_chapter(folder: &TestFolder, name: &str, paragraphs: &[&str]) {
     let nodes = paragraphs
         .iter()
         .map(|text| Node::paragraph(Text::plain(text)));

@@ -26,6 +26,7 @@ pub const COMMANDS: &[Command] = commands! {
         "app.extensions.review", "Review extension", Always, [], "mR";
         "app.extensions.revisions", "Revisions extension", Always, [], "vK";
         "app.extensions.ttrpg", "TTRPG extension", Always, [], "vG";
+        "app.extensions.tags", "Tags extension", Always, [], "vH";
         "app.keyBindings", "Key bindings…", Always, [], "K";
         "app.keyBindings.file", "Key bindings file", Always, [], "vY";
         "app.vimMappings", "Vim mappings file", HasVim, [], "vM";
@@ -51,6 +52,7 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.comment.previous", "Previous comment", HasComments, ["Mod+Alt+PgUp"], "mp";
         "editor.revision.list", "Revision list", HasRevisions, [], "ev";
         "editor.extensionBlock.list", "TTRPG blocks", HasTtrpg, [], "eg";
+        "editor.tag.list", "Tag list", HasTags, [], "eh";
         "editor.version.save", "Save version…", HasRevisions, [], "eV";
         "editor.version.switch", "Switch version…", HasRevisions, [], "es";
         "editor.change.track", "Track changes", HasChapter, ["Mod+Alt+Shift+E"], "mt";

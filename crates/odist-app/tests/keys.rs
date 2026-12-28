@@ -115,6 +115,8 @@ fn shortcuts_and_the_keys_of_the_text_run_commands(cx: &mut TestAppContext) {
             "editor.delete.backward"
         ]
     );
+    assert_eq!(desk.press("a tab"), ["editor.tag.take"]);
+    desk.forbid(Condition::OnOfferedTag);
     assert_eq!(desk.press("a tab"), ["editor.table.nextCell"]);
     desk.forbid(Condition::InTable);
     assert_eq!(desk.press("a tab"), ["editor.list.tab"]);

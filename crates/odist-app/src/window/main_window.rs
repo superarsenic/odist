@@ -30,6 +30,7 @@ use super::start_screen::{StartEvent, StartScreen};
 use super::status::{Told, status_bar};
 use super::style_key::StyleKey;
 use super::styles_dialog::{StylesClosed, StylesDialog};
+use super::tag_index::TagIndex;
 use super::text_tip::TextTip;
 use super::toolbar::{Toolbar, name_of_style};
 use super::update_notice::{Restart, RestartCover, Updating};
@@ -139,6 +140,7 @@ pub struct MainWindow {
     project: Entity<Project>,
     pub(super) messages: Entity<MessageBar>,
     pub(super) words: Entity<WordCount>,
+    pub(super) tags: Entity<TagIndex>,
     pub(super) extensions: Entity<RunningExtensions>,
     start: Entity<StartScreen>,
     is_start_wanted: bool,
@@ -196,6 +198,7 @@ impl MainWindow {
         let start = cx.new(|cx| StartScreen::new(window, cx));
         let watching_keys = Self::watch_keys(&project, window, cx);
         let words = cx.new(|_| WordCount::default());
+        let tags = cx.new(|_| TagIndex::default());
         let extensions = cx.new(|_| RunningExtensions::default());
         let side = Sidebar::new(cx);
         let changes = [
@@ -257,6 +260,7 @@ impl MainWindow {
             project,
             messages: cx.new(|_| MessageBar::default()),
             words,
+            tags,
             extensions,
             start,
             is_start_wanted: false,
@@ -353,6 +357,7 @@ impl MainWindow {
         let is_other_chapter = watched.map(|watched| &watched.chapter) != current.as_ref();
         let is_other = is_other_chapter || watched.map(|watched| &watched.view) != view.as_ref();
         self.watch_splits(window, cx);
+        self.tags_follow(cx);
         self.cover_view(window, cx);
         if is_other {
             if let Some(former) = self.watched.take() {
@@ -409,6 +414,7 @@ impl MainWindow {
             _changes: [
                 cx.observe_in(&view, window, |main, view, window, cx| {
                     main.words.update(cx, |words, cx| words.follow(&view, cx));
+                    main.tags_follow(cx);
                     main.settings_follow_text(window, cx);
                     main.search_follows_text(window, cx);
                     main.vim_follows_text(window, cx);
@@ -1235,6 +1241,7 @@ impl MainWindow {
                         self.show_recent(cx);
                     }
                     Switch::WelcomeScreen => self.show_recent(cx),
+                    Switch::TagsExtension => self.tags_follow(cx),
                     Switch::TtrpgExtension => self
                         .project
                         .update(cx, |project, cx| project.read_extensions(cx)),
@@ -1457,6 +1464,7 @@ impl MainWindow {
             (_, Condition::HasReview) => self.offers_review(cx),
             (_, Condition::HasRevisions) => self.offers_revisions(cx),
             (_, Condition::HasTtrpg) => self.offers_ttrpg(cx),
+            (_, Condition::HasTags) => self.offers_tags(cx),
             (WindowCommand::ShowExtensionBlocks, _) => {
                 let view = self.view(cx).filter(|_| self.has_extension_blocks(cx));
                 view.is_some_and(|view| {

@@ -79,6 +79,7 @@ pub struct ExportPlan {
     pub format: Format,
     pub with_outline: bool,
     pub with_images: bool,
+    pub with_tags: bool,
 }
 
 impl Format {
@@ -146,6 +147,7 @@ impl Default for ExportPlan {
             format: Format::default(),
             with_outline: true,
             with_images: true,
+            with_tags: false,
         }
     }
 }

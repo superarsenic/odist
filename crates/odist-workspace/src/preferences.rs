@@ -114,6 +114,7 @@ pub enum Switch {
     ResolvedComments,
     ReviewExtension,
     RevisionsExtension,
+    TagsExtension,
     TtrpgExtension,
     VimExtension,
     Vim,
@@ -142,7 +143,7 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 30] = [
         Self::Compact,
         Self::CursorBlinks,
         Self::MenuBar,
@@ -165,6 +166,7 @@ impl Switch {
         Self::ResolvedComments,
         Self::ReviewExtension,
         Self::RevisionsExtension,
+        Self::TagsExtension,
         Self::TtrpgExtension,
         Self::VimExtension,
         Self::Vim,
@@ -269,6 +271,9 @@ impl Switch {
                 false,
                 Some("app.extensions.revisions"),
             ),
+            Self::TagsExtension => {
+                described("extension/odist.tags", false, Some("app.extensions.tags"))
+            }
             Self::TtrpgExtension => {
                 described("extension/odist.ttrpg", false, Some("app.extensions.ttrpg"))
             }

@@ -408,6 +408,7 @@ impl Page {
                 self.select_all();
                 Ok(())
             }
+            EditorCommand::TakeTag => Ok(()),
             EditorCommand::BreakParagraph => {
                 let edit = edit::break_paragraph(document, selection, &|style| {
                     self.styles.is_followed_by_body(style)

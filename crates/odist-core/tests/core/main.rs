@@ -36,6 +36,7 @@ mod table_design;
 mod table_edit;
 mod table_look;
 mod table_sizes;
+mod tags;
 mod tracking;
 mod versions;
 mod walk;

@@ -63,6 +63,7 @@ impl EntityInputHandler for EditorView {
             }
             Ok(())
         });
+        self.offer_tags(cx);
     }
 
     fn replace_and_mark_text_in_range(

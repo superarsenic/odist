@@ -562,6 +562,25 @@ impl MainWindow {
         if let Some(seed) = self.selected_seed(cx) {
             query.pattern = seed;
         }
+        self.show_project_search(query, window, cx);
+    }
+
+    pub(super) fn find_tag(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.has_dialog() {
+            let query = SearchQuery {
+                pattern: format!("#{name}"),
+                options: Options::default(),
+            };
+            self.show_project_search(query, window, cx);
+        }
+    }
+
+    fn show_project_search(
+        &mut self,
+        query: SearchQuery,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let project = self.project().clone();
         let panel = cx.new(|cx| ProjectSearch::new(&project, query, window, cx));
         let answer = cx.subscribe_in(&panel, window, |main, _, event, window, cx| {

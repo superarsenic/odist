@@ -1,6 +1,6 @@
 use crate::command::Condition::{
-    HasExtensionBlocks, HasReview, HasRevisions, HasTtrpg, HasVim, InExtensionBlock, InTable,
-    OnChange, OnComment, OnContents, OnImage, OnLink,
+    HasExtensionBlocks, HasReview, HasRevisions, HasTags, HasTtrpg, HasVim, InExtensionBlock,
+    InTable, OnChange, OnComment, OnContents, OnImage, OnLink,
 };
 use crate::menu::MenuItem::{Part, Separator};
 use crate::menu::Shown::{Unless, When};
@@ -196,6 +196,7 @@ pub const MENUS: &[Menu] = &[
             Part(When(HasReview), CHANGES),
             Part(When(HasRevisions), &[submenu("Revisions", REVISIONS)]),
             Part(When(HasTtrpg), &[entry("editor.extensionBlock.list")]),
+            Part(When(HasTags), &[entry("editor.tag.list")]),
         ],
     ),
     menu(
@@ -836,6 +837,7 @@ pub enum SettingsTab {
     Comments,
     Revisions,
     Ttrpg,
+    Tags,
     Extension(u32),
 }
 
@@ -870,7 +872,7 @@ const REVISIONS_TAB: Menu = menu("", REVISIONS_IN_TAB);
 const PLAIN_TAB: Menu = menu("", &[FOLLOW_THE_CURSOR]);
 
 impl SettingsTab {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Page,
         Self::Text,
         Self::Table,
@@ -880,12 +882,13 @@ impl SettingsTab {
         Self::Comments,
         Self::Revisions,
         Self::Ttrpg,
+        Self::Tags,
     ];
 
     pub const fn is_list(self) -> bool {
         matches!(
             self,
-            Self::Comments | Self::Revisions | Self::Ttrpg | Self::Extension(_)
+            Self::Comments | Self::Revisions | Self::Ttrpg | Self::Tags | Self::Extension(_)
         )
     }
 
@@ -893,9 +896,12 @@ impl SettingsTab {
         match self {
             Self::Page => PAGE_TAB,
             Self::Text => TEXT_TAB,
-            Self::Table | Self::Image | Self::Contents | Self::Ttrpg | Self::Extension(_) => {
-                PLAIN_TAB
-            }
+            Self::Table
+            | Self::Image
+            | Self::Contents
+            | Self::Ttrpg
+            | Self::Tags
+            | Self::Extension(_) => PLAIN_TAB,
             Self::Box => BOX_TAB,
             Self::Comments => COMMENTS_TAB,
             Self::Revisions => REVISIONS_TAB,

@@ -36,6 +36,12 @@ pub const INCLUDED_EXTENSIONS: &[IncludedExtension] = &[
         switch: Switch::TtrpgExtension,
         package: Some(include_str!("ttrpg.odist-extension")),
     },
+    IncludedExtension {
+        id: "odist.tags",
+        name: "Tags",
+        switch: Switch::TagsExtension,
+        package: None,
+    },
 ];
 
 static TTRPG_BLOCKS: LazyLock<Vec<BlockType>> = LazyLock::new(|| {

@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 56] = [
+pub const EXPLANATIONS: [(&str, &str); 58] = [
     (
         "app.extensions.review",
         "Comments beside the page, and tracked changes.",
@@ -12,6 +12,14 @@ pub const EXPLANATIONS: [(&str, &str); 56] = [
     (
         "app.extensions.ttrpg",
         "Blocks for role-playing games, such as spells and traps.",
+    ),
+    (
+        "app.extensions.tags",
+        "Words such as #plot, to find parts of the text again.",
+    ),
+    (
+        "editor.tag.list",
+        "Every tag of the project, and the tags of the chapter.",
     ),
     (
         "editor.extensionBlock.list",

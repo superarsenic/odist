@@ -2,6 +2,15 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.10
+
+**New**
+- Extension "Tags". It comes with Odist and is off at first. A tag is a word such as #plot in the text. Tags can also be given to a chapter, a heading, a block or a paragraph.
+- While a tag is typed, Odist shows the tags that the project has. Tab takes the first one.
+- The tab "Tags" in the settings panel lists all tags of the project. A click finds the places in all chapters. A tag can be renamed in all chapters at once.
+- "Find in all chapters" finds the parts that have all the tags in the search field.
+- Exports leave the tags out, unless they are wanted in the export window.
+
 ## 0.7.9
 
 **New**

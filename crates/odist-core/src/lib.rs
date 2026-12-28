@@ -26,6 +26,7 @@ pub mod style;
 mod table;
 mod table_look;
 mod table_style_reading;
+mod tags;
 mod text;
 mod transaction;
 mod walk;
@@ -61,6 +62,10 @@ pub use table::{CellArea, CellPlace, MAX_TABLE_SPAN, Table, TableCell, TableExte
 pub use table_look::{
     BorderPreset, CellPadding, CellSide, MAX_CELL_PADDING, MAX_ROW_HEIGHT, NARROWEST_SHARE,
     ShownParts, TableAlignment, TableLook, TextDirection, VerticalAlignment,
+};
+pub use tags::{
+    LONGEST_TAG, TAG_SIGN, TagCount, WrittenTag, count_tags, find_tagged, given_tags,
+    tag_begun_before, tag_key, tag_name, wanted_tags, written_tags,
 };
 pub use text::{LINE_BREAK, MarkRun, OBJECT_CHARACTER, Text};
 pub use transaction::{EventRef, Origin, Selection, Transaction, UndoGrouping};

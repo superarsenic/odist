@@ -30,17 +30,17 @@ impl Shelf {
         let project = self.project.clone();
         match target {
             ExportTarget::Pdf { file, plan } => self.cx.update(|_, cx| {
-                project.update(cx, |project, cx| project.export_pdf(file, plan, cx))
+                project.update(cx, |project, cx| project.export_pdf(file, plan, false, cx))
             }),
             ExportTarget::Office { file, kind, plan } => self.cx.update(|_, cx| {
                 project.update(cx, |project, cx| {
-                    project.export_office(file, kind, plan, cx)
+                    project.export_office(file, kind, plan, false, cx)
                 })
             }),
             ExportTarget::Files(files) => {
                 let writing = self.cx.update(|_, cx| {
                     project.update(cx, |project, cx| {
-                        project.export_files(files, "the book".into(), cx)
+                        project.export_files(files, "the book".into(), false, cx)
                     })
                 });
                 self.finish_task(writing)

@@ -14,7 +14,7 @@ use gpui::{
 use gpui_component::FocusTrapElement;
 use gpui_component::input::{Input, InputEvent, InputState};
 use odist_commands::{LocalCommand, Place, System};
-use odist_core::{Document, Selection};
+use odist_core::{Document, ResolvedStyles, Selection, wanted_tags};
 use odist_search::{Excerpt, Excerpts, Options, Pattern, SearchError};
 use odist_vim::SearchQuery;
 use odist_workspace::{Cancel, ProjectPath};
@@ -81,6 +81,7 @@ type Documents = Arc<[(ProjectPath, Document)]>;
 pub struct ProjectSearch {
     query: Entity<InputState>,
     options: Options,
+    tags_in: Option<Arc<ResolvedStyles>>,
     documents: Option<Documents>,
     unread: usize,
     found: Vec<FoundInChapter>,
@@ -116,7 +117,9 @@ impl ProjectSearch {
             InputEvent::Change => panel.search(cx),
             _ => {}
         });
-        let reading = project.read(cx).documents_to_search(cx);
+        let shown = project.read(cx);
+        let tags_in = shown.has_tags().then(|| Arc::clone(shown.shared_styles()));
+        let reading = shown.documents_to_search(cx);
         let reading = cx.spawn(async move |panel, cx| {
             let SearchedChapters { documents, unread } = reading.await;
             let _ = panel.update(cx, |panel, cx| {
@@ -128,6 +131,7 @@ impl ProjectSearch {
         Self {
             query,
             options,
+            tags_in,
             documents: None,
             unread: 0,
             found: Vec::new(),
@@ -162,10 +166,20 @@ impl ProjectSearch {
         let Some(documents) = self.documents.clone() else {
             return;
         };
+        let is_written_out = self.options != Options::default();
+        let tags_in = self.tags_in.clone().filter(|_| !is_written_out);
+        let tags = tags_in.zip(wanted_tags(&source));
         let cancel = Cancel::default();
         let seeking = cx.background_spawn({
             let cancel = cancel.clone();
-            async move { find_in(&documents, &pattern, &cancel) }
+            async move {
+                let tagged = tags
+                    .map(|(styles, wanted)| find_tagged_in(&documents, &styles, &wanted, &cancel));
+                match tagged {
+                    Some(tagged) if !tagged.is_empty() => Ok(tagged),
+                    _ => find_in(&documents, &pattern, &cancel),
+                }
+            }
         });
         let work = cx.spawn(async move |panel, cx| {
             let found = seeking.await;
@@ -405,6 +419,28 @@ impl ProjectSearch {
                     .size_full(),
             )
     }
+}
+
+fn find_tagged_in(
+    documents: &[(ProjectPath, Document)],
+    styles: &ResolvedStyles,
+    wanted: &[String],
+    cancel: &Cancel,
+) -> Vec<FoundInChapter> {
+    let mut found = Vec::new();
+    let mut room = MOST_SHOWN;
+    for (chapter, document) in documents {
+        if cancel.is_cancelled() {
+            break;
+        }
+        let excerpts = Excerpts::tagged(document, styles, wanted, room);
+        room -= excerpts.shown.len();
+        if excerpts.count > 0 {
+            let chapter = chapter.clone();
+            found.push(FoundInChapter { chapter, excerpts });
+        }
+    }
+    found
 }
 
 fn find_in(

@@ -114,10 +114,10 @@
       "id": "8ec4cb62-8fc9-526d-8e19-0e9df214a1d0",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Included extensions: Review, Revisions, TTRPG and Vim Mode",
+      "text": "Included extensions: Review, Revisions, Tags, TTRPG and Vim Mode",
       "runs": [
         {"length": 19, "link": "odist:48e5c128-cac7-5476-914a-f37bacb039a0"},
-        {"length": 39}
+        {"length": 45}
       ]
     },
     {

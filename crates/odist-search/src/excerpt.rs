@@ -1,5 +1,7 @@
 use crate::{CharRange, DocumentSearcher, Pattern, SearchError};
-use odist_core::{Document, Id, Position, Selection};
+use odist_core::{
+    Document, Id, Position, ResolvedStyles, Selection, Text, find_tagged, tag_key, written_tags,
+};
 use std::ops::Range;
 
 const BEFORE: usize = 36;
@@ -44,6 +46,30 @@ impl Excerpts {
             shown: shown.collect(),
             count,
         })
+    }
+
+    pub fn tagged(
+        document: &Document,
+        styles: &ResolvedStyles,
+        wanted: &[String],
+        most: usize,
+    ) -> Self {
+        let places = find_tagged(document, styles, wanted);
+        let shown = places.iter().take(most).map(|place| {
+            let text = document.node(place.node).and_then(|node| node.text());
+            let tags = text.map(written_tags).unwrap_or_default();
+            let mut tags = tags.iter();
+            let tag = tags.find(|tag| wanted.contains(&tag_key(&tag.name)));
+            let range = tag.map_or(CharRange::new(0, 0), |tag| {
+                CharRange::new(tag.from.0, tag.to.0)
+            });
+            let text = text.map(Text::as_str).unwrap_or_default();
+            excerpt(place.node, range, text)
+        });
+        Self {
+            shown: shown.collect(),
+            count: places.len(),
+        }
     }
 }
 

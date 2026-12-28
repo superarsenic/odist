@@ -25,6 +25,7 @@ use super::revisions::{Revised, RevisionsWanted};
 use super::scroll_bars::{ScrollPull, scroll_bars};
 use super::sight::{Covered, Sight, Zoom};
 use super::tables::TableCommand;
+use super::tag_list::OfferedTags;
 use crate::commands::Run;
 use crate::keys::CommandHost;
 use crate::platform::language;
@@ -37,7 +38,7 @@ use gpui::{
     Render, Rgba, Role, StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas,
     div, point, px, size,
 };
-use odist_commands::{Command, Focus};
+use odist_commands::{Command, Condition, Focus};
 use odist_core::style::BlockType;
 use odist_core::{
     CharOffset, Id, LogEntry, PageSetup, Position, ResolvedStyles, Reviewer, RunningNames,
@@ -107,6 +108,7 @@ pub struct EditorView {
     blinking: Option<Task<()>>,
     pub(super) pasting: Pasting,
     pub(super) paste_bar: FocusHandle,
+    pub(super) offered_tags: Option<OfferedTags>,
     pub(super) revised: Revised,
     pub(super) remarks: Remarks,
     pub(super) room_for_comments: Option<f32>,
@@ -164,6 +166,7 @@ impl EditorView {
             blinking: None,
             pasting: Pasting::default(),
             paste_bar: cx.focus_handle(),
+            offered_tags: None,
             revised: Revised::default(),
             remarks: Remarks::default(),
             room_for_comments: None,
@@ -416,6 +419,9 @@ impl EditorView {
         }
         self.follow_caret();
         self.close_outdated_paste_looks(window, cx);
+        if self.offered_tags.is_some() {
+            self.offer_tags(cx);
+        }
         window.invalidate_character_coordinates();
         self.restart_blinking(cx);
     }
@@ -579,7 +585,7 @@ impl EditorView {
         cx.notify();
     }
 
-    pub(super) fn accept_composition(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn accept_composition(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let mut accepted = None;
         self.change(window, cx, |page| {
             accepted = page.accept_composition()?;
@@ -837,6 +843,9 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.run_in_offered_tags(command, window, cx) {
+            return;
+        }
         let is_composing = self.page.composed_text().is_some();
         match command {
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) if is_composing => {}
@@ -895,9 +904,11 @@ impl EditorView {
     }
 
     fn press_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        let is_escape = event.keystroke.key == "escape" && !event.keystroke.modifiers.modified();
+        let is_plain = !event.keystroke.modifiers.modified();
+        let is_escape = event.keystroke.key == "escape" && is_plain;
         if is_escape
             && (self.leave_accepted_view(cx)
+                || self.close_offered_tags(cx)
                 || self.close_paste_looks(window, cx)
                 || self.close_floating_comment(cx)
                 || self.return_from_footnote(window, cx))
@@ -964,6 +975,9 @@ impl CommandHost for EditorView {
     }
 
     fn can_run(&self, command: &Command, cx: &App) -> bool {
+        if command.needs == Condition::OnOfferedTag {
+            return self.has_offered_tags();
+        }
         let is_offered = |command: &EditorCommand| {
             let aids = Aids::of(cx);
             match command {
@@ -1004,6 +1018,7 @@ impl Render for EditorView {
         let paste_bar = paste_bar.map(|bar| bar.element(&self.paste_bar.clone(), cx));
         let revisions = self.revision_marks(paste_bar.is_some(), cx);
         let comments = self.comment_cards(window, cx);
+        let offered_tags = self.tag_list(cx);
         let view = cx.entity();
         let painted = view.clone();
         let painter = self.painter.clone();
@@ -1077,7 +1092,8 @@ impl Render for EditorView {
             )
             .child(scroll_bars(cx.entity()).top_0().left_0())
             .children(revisions)
-            .children(paste_bar);
+            .children(paste_bar)
+            .children(offered_tags);
         div()
             .relative()
             .size_full()

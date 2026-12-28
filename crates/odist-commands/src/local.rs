@@ -93,6 +93,9 @@ pub const LOCAL_COMMANDS: &[LocalCommand] = local_commands! {
         "editor.delete.word.backward", "Delete a word backward", ["Ctrl+Backspace"];
         "editor.delete.word.forward", "Delete a word forward", ["Ctrl+Del"];
     }
+    Text, Edit, OnOfferedTag {
+        "editor.tag.take", "Insert the offered tag", ["Tab"];
+    }
     Text, Table, InTable {
         "editor.table.nextCell", "Go to the next cell", ["Tab"];
         "editor.table.previousCell", "Go to the previous cell", ["Shift+Tab"];

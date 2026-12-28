@@ -3,14 +3,15 @@ use super::mailbox::mailbox;
 use super::problem::{Problem, in_plain_words};
 use super::project::{Project, ProjectEvent};
 use gpui::{App, AppContext, Context, SharedString, Task};
+use odist_core::edit::without_tags;
 use odist_core::{Document, PageSetup, StyleSheet};
 use odist_interchange::{Assets, assets_used_by};
 use odist_store::{StoreError, files_beside, read_with_pictures};
 use odist_text::Typesetter;
 use odist_workspace::{
     Cancel, ChapterContents, Date, FileExport, MissingPicture, OfficeExportError, OfficeKind,
-    OfficeLook, PdfExport, PdfLook, PdfPlan, Progress, ProjectPath, export_office, export_pdf,
-    write_files,
+    OfficeLook, PdfExport, PdfLook, PdfPlan, Progress, ProjectPath, Switch, export_office,
+    export_pdf, write_files,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -41,6 +42,7 @@ pub struct ChapterReader {
     folder: PathBuf,
     computer: Arc<Computer>,
     keeps_changes: bool,
+    keeps_tags: bool,
     known: HashMap<ProjectPath, ChapterContents>,
     kept: usize,
 }
@@ -86,6 +88,11 @@ impl ChapterReader {
     }
 
     fn contents(&self, document: Document, assets: Assets) -> ChapterContents {
+        let document = if self.keeps_tags {
+            document
+        } else {
+            without_tags(&document)
+        };
         if self.keeps_changes {
             ChapterContents::new(document, assets)
         } else {
@@ -109,20 +116,32 @@ fn missing_text(missing: &[MissingPicture]) -> String {
 }
 
 impl Project {
-    pub fn reader_of(&self, chapters: &[ProjectPath], cx: &App) -> Option<Task<ChapterReader>> {
-        self.reader(chapters, false, cx)
+    pub fn reader_of(
+        &self,
+        chapters: &[ProjectPath],
+        with_tags: bool,
+        cx: &App,
+    ) -> Option<Task<ChapterReader>> {
+        self.reader(chapters, false, with_tags, cx)
+    }
+
+    pub fn has_tags(&self) -> bool {
+        self.settings()
+            .is_some_and(|settings| settings.is_on(Switch::TagsExtension))
     }
 
     fn reader(
         &self,
         chapters: &[ProjectPath],
         keeps_changes: bool,
+        with_tags: bool,
         cx: &App,
     ) -> Option<Task<ChapterReader>> {
         let mut reader = ChapterReader {
             folder: self.folder()?.to_owned(),
             computer: self.computer().clone(),
             keeps_changes,
+            keeps_tags: with_tags || !self.has_tags(),
             known: HashMap::new(),
             kept: 0,
         };
@@ -173,10 +192,11 @@ impl Project {
         &self,
         files: Vec<FileExport>,
         name: String,
+        with_tags: bool,
         cx: &mut Context<Self>,
     ) -> Task<ExportEnd> {
         let chapters: Vec<_> = files.iter().map(|file| file.chapter.clone()).collect();
-        let Some(reader) = self.reader_of(&chapters, cx) else {
+        let Some(reader) = self.reader_of(&chapters, with_tags, cx) else {
             return Task::ready(Ok(()));
         };
         let sheet = StyleSheet::new(self.styles().clone());
@@ -197,12 +217,13 @@ impl Project {
         &mut self,
         file: PathBuf,
         plan: PdfPlan,
+        with_tags: bool,
         cx: &mut Context<Self>,
     ) -> ExportEnd {
         if self.exporting.is_some() {
             return Err(ANOTHER_EXPORT.to_owned());
         }
-        let Some(reader) = self.reader_of(&plan.chapters, cx) else {
+        let Some(reader) = self.reader_of(&plan.chapters, with_tags, cx) else {
             return Ok(());
         };
         let look = self.printed_look(cx);
@@ -263,12 +284,13 @@ impl Project {
         file: PathBuf,
         kind: OfficeKind,
         plan: PdfPlan,
+        with_tags: bool,
         cx: &mut Context<Self>,
     ) -> ExportEnd {
         if self.exporting.is_some() {
             return Err(ANOTHER_EXPORT.to_owned());
         }
-        let Some(reader) = self.reader(&plan.chapters, true, cx) else {
+        let Some(reader) = self.reader(&plan.chapters, true, with_tags, cx) else {
             return Ok(());
         };
         let since = SystemTime::now().duration_since(UNIX_EPOCH).ok();

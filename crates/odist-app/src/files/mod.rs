@@ -16,6 +16,7 @@ mod rescue;
 mod saver;
 mod settings;
 mod splits;
+mod tags;
 
 pub use chapter::{Chapter, ChapterEvent, SaveState};
 pub use computer::Computer;

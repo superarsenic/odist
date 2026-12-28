@@ -125,6 +125,8 @@ pub enum Condition {
     HasVim,
     HasRevisions,
     HasTtrpg,
+    HasTags,
+    OnOfferedTag,
     HasReview,
     HasComments,
     OnComment,

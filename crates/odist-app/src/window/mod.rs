@@ -67,6 +67,9 @@ mod table_fields;
 mod table_form;
 mod table_gallery;
 mod table_sample;
+mod tag_index;
+mod tags;
+mod tags_tab;
 mod text_form;
 mod text_tip;
 mod toolbar;
@@ -122,6 +125,7 @@ pub fn bind_keys(cx: &mut App) -> Result<()> {
     project_search::bind_keys(cx)?;
     settings_panel::bind_keys(cx);
     versions::bind_keys(cx);
+    tags_tab::bind_keys(cx);
     label_field::bind_keys(cx);
     size_picker::bind_keys(cx);
     start_screen::bind_keys(cx);
