@@ -8,9 +8,12 @@ use rusqlite::hooks::Action;
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{PoisonError, RwLock, RwLockReadGuard};
 use std::time::Duration;
+
+static STARTS: RwLock<()> = RwLock::new(());
 
 const CHILD_FILE: &str = "ODIST_FAULT_FILE";
 pub(crate) const CHILD_STEP: &str = "ODIST_FAULT_STEP";
@@ -233,7 +236,11 @@ pub(crate) fn child_file() -> Option<PathBuf> {
     std::env::var_os(CHILD_FILE).map(PathBuf::from)
 }
 
-pub(crate) fn child(test: &str, path: &Path, step: usize) -> Command {
+pub(crate) fn no_process_starts() -> RwLockReadGuard<'static, ()> {
+    STARTS.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+pub(crate) fn child(test: &str, path: &Path, step: usize) -> Child {
     let mut command = Command::new(std::env::current_exe().unwrap());
     command
         .args(["--exact", test, "--nocapture", "--test-threads=1"])
@@ -241,7 +248,8 @@ pub(crate) fn child(test: &str, path: &Path, step: usize) -> Command {
         .env(CHILD_STEP, step.to_string())
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
-    command
+    let _alone = STARTS.write().unwrap_or_else(PoisonError::into_inner);
+    command.spawn().unwrap()
 }
 
 fn save_and_end_at(path: &Path, step: usize) {
@@ -284,7 +292,7 @@ fn a_program_that_ends_in_the_middle_of_a_save_leaves_a_whole_state() {
         fs::remove_file(&path).ok();
         let (store, history) = start(&path);
         store.close().unwrap();
-        let ended = child(test, &path, step).status().unwrap();
+        let ended = child(test, &path, step).wait().unwrap();
         let store = DocumentStore::open(&path).unwrap();
         let log = store.log().unwrap();
         assert_eq!(&replayed(history.document(), &log), store.document());
@@ -325,7 +333,7 @@ fn a_program_killed_at_any_time_loses_nothing_it_had_saved() {
         let path = folder.file(&format!("{round}.odist"));
         let (store, history) = start(&path);
         store.close().unwrap();
-        let mut running = child(test, &path, 0).spawn().unwrap();
+        let mut running = child(test, &path, 0);
         let mut lines = BufReader::new(running.stdout.take().unwrap()).lines();
         let number = |line: String| line.strip_prefix("saved ")?.parse::<usize>().ok();
         let mut saves = lines.by_ref().map_while(Result::ok).filter_map(number);
@@ -359,7 +367,7 @@ fn a_program_that_ends_while_it_creates_a_file_leaves_no_half_document() {
     let test = "faults::a_program_that_ends_while_it_creates_a_file_leaves_no_half_document";
     let folder = Folder::new();
     let path = folder.file("a.odist");
-    let ended = child(test, &path, 0).status().unwrap();
+    let ended = child(test, &path, 0).wait().unwrap();
     assert_eq!(ended.code(), Some(ENDED_ON_PURPOSE));
     assert_eq!(path.metadata().unwrap().len(), 0);
     let opened = DocumentStore::open(&path).err();
@@ -548,7 +556,7 @@ fn a_program_that_ends_while_creating_beside_an_old_journal_does_no_harm() {
         let folder = Folder::new();
         let path = folder.file("a.odist");
         let journal = left_behind(&folder, &path);
-        let ended = child(test, &path, step).status().unwrap();
+        let ended = child(test, &path, step).wait().unwrap();
         let is_there = assert_never_paired(&folder, &path, &journal, &new);
         if ended.success() {
             assert!(is_there && step >= 4);

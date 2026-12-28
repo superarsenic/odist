@@ -1,5 +1,6 @@
 use crate::faults::{
-    CHILD_STEP, ENDED_ON_PURPOSE, Folder, child, child_file, replayed, start, type_text,
+    CHILD_STEP, ENDED_ON_PURPOSE, Folder, child, child_file, no_process_starts, replayed, start,
+    type_text,
 };
 use crate::files::interruption::{Effect, plan, was_reached};
 use crate::{
@@ -113,6 +114,7 @@ fn an_update_of_a_cloud_folder_that_fails_at_any_step_loses_nothing() {
     for has_rival in [false, true] {
         let mut failures = 0;
         for step in 0.. {
+            let _calm = no_process_starts();
             let places = places();
             start(&places.path).0.close().unwrap();
             plan(step, Effect::Failure);
@@ -149,7 +151,8 @@ fn a_program_that_ends_while_it_updates_a_cloud_folder_loses_nothing() {
             let places = places();
             start(&places.path).0.close().unwrap();
             let folder = &places.folder.0;
-            let ended = child(test, folder, step * 2 + rival).status().unwrap();
+            let ended = child(test, folder, step * 2 + rival).wait().unwrap();
+            let _calm = no_process_starts();
             check_after_interruption(&places, rival == 1);
             if ended.success() {
                 break;
@@ -165,6 +168,7 @@ fn a_program_that_ends_while_it_updates_a_cloud_folder_loses_nothing() {
 #[test]
 fn a_recovery_that_fails_at_any_step_can_be_repeated() {
     for step in 0.. {
+        let _calm = no_process_starts();
         let places = places();
         start(&places.path).0.close().unwrap();
         let away = places.folder.file("away");
