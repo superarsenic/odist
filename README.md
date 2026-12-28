@@ -8,8 +8,8 @@
 A fast, keyboard-driven structured document editor built for writers, students, ttrpg designers and keyboard-centric power users.
 
 ![A chapter with a table and the list of chapters, in light colours](.github/screenshot-light.png)
-
 ![Two facing pages in the colour scheme Sapphire, in dark colours](.github/screenshot-dark.png)
+<img width="2559" height="1393" alt="image" src="https://github.com/user-attachments/assets/09bbf1bd-4db2-418d-a843-d9f33ceaad0c" />
 
 ## Contents
 
