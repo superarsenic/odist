@@ -11,7 +11,8 @@ copy_source() {
 
 check_licences() {
     local target
-    for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc x86_64-unknown-linux-gnu; do
+    for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc x86_64-unknown-linux-gnu \
+        aarch64-apple-darwin x86_64-apple-darwin; do
         cargo deny --log-level error --target "$target" check licenses bans sources || return 1
     done
 }
