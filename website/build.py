@@ -1,4 +1,4 @@
-import html, pathlib, re, shutil
+import html, json, pathlib, re, shutil
 HERE = pathlib.Path(__file__).resolve().parent
 REPO = HERE.parent
 OUT = REPO / "target/website"
@@ -53,13 +53,14 @@ def page(name, title, text, body, here):
     links = [("index.html#download", "Download", ""), ("index.html#gallery", "Gallery", ""), ("extensions.html", "Extension guide", "extensions"), ("changes.html", "What's new", "changes"), (GITHUB, "GitHub", "")]
     nav = "".join(f'<a href="{a}"' + (' aria-current="page"' if k and k == here else "") + f">{t}</a>" for a, t, k in links)
     (OUT / name).write_text(f'''<!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-scheme="odist" data-mode="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <meta name="description" content="{html.escape(text)}">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="schemes.css">
 <link rel="stylesheet" href="style.css">
 <script src="scheme.js"></script>
 </head>
@@ -76,16 +77,60 @@ FILES = [("windows-x86", "Windows 11", "Intel or AMD", "odist-windows-x86_64.exe
 rows = "".join(f'<tr data-system="{k}"><td>{s}</td><td>{p}</td><td><a href="{LATEST}{f}">{f}</a></td></tr>' for k, s, p, f in FILES)
 tagline = "A fast, keyboard-driven structured document editor built for writers, students, ttrpg designers and keyboard-centric power users."
 assert tagline in (REPO / "README.md").read_text(encoding="utf-8")
-shots = [("light", "Odist light", "shot2.png", "A chapter about import and export in the light colours of Odist"), ("dark", "Odist dark", "shot1.png", "A chapter with a table and the table settings in the dark colours of Odist"), ("naysayer", "Naysayer", "shot3.png", "A chapter with two columns in the colour scheme Naysayer")]
-pictures = "".join(f'<img data-shot="{k}" src="img/{f}" width="2559" height="1393" alt="{a}">' for k, t, f, a in shots)
-buttons = "".join(f'<button type="button" id="scheme-{k}" data-scheme="{k}"><i></i>{t}</button>' for k, t, f, a in shots)
-GALLERY = [("facing", "Facing pages", "Sapphire with metallic colours"), ("palette", "Command palette", "Rosé Pine"), ("search", "Search in all chapters", "Steel Blue"), ("changes", "Comments and tracked changes", "Everforest"), ("revisions", "Revisions", "Kanagawa"), ("split", "Two chapters side by side", "Nord"), ("hints", "Vim mode with key hints", "Gruvbox"), ("contents", "Table of contents of a project", "Solarized"), ("keys", "Key bindings", "Catppuccin"), ("export", "Export", "Odist"), ("preferences", "Preferences", "Oxocarbon"), ("free", "Distraction-free mode", "Vague")]
+def channel(value):
+    value /= 255
+    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+def parts(color):
+    return [color >> 16, color >> 8 & 255, color & 255]
+
+def light(color):
+    r, g, b = map(channel, parts(color))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+def contrast(a, b):
+    a, b = sorted((light(a), light(b)))
+    return (b + 0.05) / (a + 0.05)
+
+def readable(color, ink, grounds):
+    for step in range(21):
+        mixed = [round(c + (i - c) * step / 20) for c, i in zip(parts(color), parts(ink))]
+        mixed = mixed[0] << 16 | mixed[1] << 8 | mixed[2]
+        if all(contrast(mixed, ground) >= 4.6 for ground in grounds):
+            return mixed
+    return ink
+
+SCHEMES, css = [], []
+source = (REPO / "crates/odist-app/src/theme/palettes.rs").read_text(encoding="utf-8")
+for block in source.split("    Palette {")[1:]:
+    key, label = re.search(r'id: "([^"]+)"', block)[1], re.search(r'label: "([^"]+)"', block)[1]
+    dots = {}
+    for mode in ("light", "dark"):
+        shades = {k: int(v, 16) for k, v in re.findall(r"(\w+): 0x([0-9a-f]{6})", block.split(mode + ": Shades {")[1].split("}")[0])}
+        ink = shades["text"]
+        desk = shades["desk"] if contrast(ink, shades["desk"]) >= 7 else shades["background"]
+        grounds = [desk, shades["paper"], shades["surface"]]
+        names = {"bar": shades["surface"], "desk": desk, "paper": shades["paper"], "ink": ink, "soft": readable(shades["muted"], ink, grounds), "line": shades["border"], "accent": shades["accent"], "link": readable(shades["accent"], ink, grounds), "on": shades["accent_text"], "pick": shades["pressed"]}
+        css.append(f'[data-scheme={key}][data-mode={mode}]{{color-scheme:{mode};' + ";".join(f"--{k}:#{v:06x}" for k, v in names.items()) + "}")
+        dots[mode] = (f'#{shades["surface"]:06x}', f'#{shades["accent"]:06x}')
+    SCHEMES.append((key, label, dots))
+script = (HERE / "scheme.js").read_text(encoding="utf-8")
+assert "SCHEMES" in script
+(OUT / "scheme.js").write_text(script.replace("SCHEMES", json.dumps([key for key, _, _ in SCHEMES])), encoding="utf-8", newline="\n")
+for key, _, _ in SCHEMES:
+    for mode in ("light", "dark"):
+        assert (HERE / f"img/schemes/{key}-{mode}.webp").is_file(), key
+(OUT / "schemes.css").write_text("\n".join(css) + "\n", encoding="utf-8", newline="\n")
+buttons = "".join(f'<button type="button" id="scheme-{k}" data-pick="{k}" style="--ll:{d["light"][0]};--la:{d["light"][1]};--dl:{d["dark"][0]};--da:{d["dark"][1]}"><i></i>{t}</button>' for k, t, d in SCHEMES)
+modes = "".join(f'<button type="button" id="mode-{k}" data-turn="{k}">{t}</button>' for k, t in (("light", "Light"), ("dark", "Dark")))
+GALLERY = [("columns", "Pages and columns", "Naysayer"), ("tables", "Table styles", "Odist"), ("pages", "Page settings", "Odist"), ("facing", "Facing pages", "Sapphire with metallic colours"), ("palette", "Command palette", "Rosé Pine"), ("search", "Search in all chapters", "Steel Blue"), ("changes", "Comments and tracked changes", "Everforest"), ("revisions", "Revisions", "Kanagawa"), ("split", "Two chapters side by side", "Nord"), ("hints", "Vim mode with key hints", "Gruvbox"), ("contents", "Table of contents of a project", "Solarized"), ("keys", "Key bindings", "Catppuccin"), ("export", "Export", "Odist"), ("preferences", "Preferences", "Oxocarbon"), ("free", "Distraction-free mode", "Vague")]
 gallery = "".join(f'<a href="img/gallery/{k}.webp"><img src="img/gallery/{k}-small.webp" width="800" height="500" loading="lazy" alt=""><b>{t}</b><span>{c}</span></a>' for k, t, c in GALLERY)
 page("index.html", "Odist", tagline, f'''<main class="front">
 <section class="top"><div><h1>Structured document editor</h1><p class="lead">{tagline}</p></div>
 <div class="get"><a class="button" id="get" href="#download">Download</a><p id="version">Windows, macOS and Linux</p></div></section>
+<div class="modes" role="group" aria-label="Light or dark">{modes}</div>
 <div class="schemes" role="group" aria-label="Colour scheme">{buttons}</div>
-<div class="shots">{pictures}</div>
+<div class="shots"><img id="shot" width="2400" height="1306" alt="A chapter with a table, the list of chapters and the table settings"><noscript><img src="img/schemes/odist-light.webp" width="2400" height="1306" alt="A chapter with a table, the list of chapters and the table settings"></noscript></div>
 <section id="download"><h2>Download</h2>
 <div class="wide"><table class="files"><thead><tr><th>System</th><th>Processor</th><th>File</th></tr></thead><tbody>{rows}</tbody></table></div>
 <div class="notes"><div><h3>Starting it</h3><p>Odist is one file and needs no installation. On Linux, make it executable first: <code>chmod +x odist-linux-x86_64</code></p></div>

@@ -1,6 +1,9 @@
 {
-  let kept = null;
-  try { kept = localStorage.getItem("scheme"); } catch {}
+  const root = document.documentElement;
+  const known = SCHEMES;
+  let kept = {};
+  try { kept = JSON.parse(localStorage.getItem("look")) || {}; } catch {}
+  root.dataset.scheme = known.includes(kept.scheme) ? kept.scheme : "odist";
   const wanted = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  document.documentElement.dataset.scheme = ["light", "dark", "naysayer"].includes(kept) ? kept : wanted;
+  root.dataset.mode = ["light", "dark"].includes(kept.mode) ? kept.mode : wanted;
 }

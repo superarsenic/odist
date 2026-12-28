@@ -1,12 +1,22 @@
 {
   const root = document.documentElement;
-  const buttons = [...document.querySelectorAll("button[data-scheme]")];
-  const show = () => buttons.forEach(b => b.setAttribute("aria-pressed", b.dataset.scheme === root.dataset.scheme));
-  for (const button of buttons) button.addEventListener("click", () => {
-    root.dataset.scheme = button.dataset.scheme;
-    try { localStorage.setItem("scheme", button.dataset.scheme); } catch {}
+  const shot = document.getElementById("shot");
+  const schemes = [...document.querySelectorAll("[data-pick]")];
+  const modes = [...document.querySelectorAll("[data-turn]")];
+  const show = () => {
+    const { scheme, mode } = root.dataset;
+    schemes.forEach(b => b.setAttribute("aria-pressed", b.dataset.pick === scheme));
+    modes.forEach(b => b.setAttribute("aria-pressed", b.dataset.turn === mode));
+    if (shot) shot.src = `img/schemes/${scheme}-${mode}.webp`;
+  };
+  const change = (name, value) => {
+    root.dataset[name] = value;
+    const { scheme, mode } = root.dataset;
+    try { localStorage.setItem("look", JSON.stringify({ scheme, mode })); } catch {}
     show();
-  });
+  };
+  schemes.forEach(b => b.addEventListener("click", () => change("scheme", b.dataset.pick)));
+  modes.forEach(b => b.addEventListener("click", () => change("mode", b.dataset.turn)));
   show();
 
   for (const pre of document.querySelectorAll("pre")) {
