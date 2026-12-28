@@ -20,6 +20,7 @@ const NAMES: [&str; 7] = [
 ];
 const BLANKS: [&str; 3] = ["<year>", "<owner>", "<copyright holders>"];
 
+const SOURCE_WANTED: &str = "MPL-2.0";
 const FOUND: &str = "tools/found-licences.json";
 
 type Name = (String, String);
@@ -153,6 +154,12 @@ fn part_of(((name, version), found): (Name, Found)) -> Part {
     }
     let others = found.files.into_iter().filter(|file| !file.is_main);
     texts.extend(others.map(|file| file.text));
+    if found.licences.contains(SOURCE_WANTED) {
+        texts.push(format!(
+            "The source code of {name} {version} is at \
+             https://crates.io/crates/{name}/{version}"
+        ));
+    }
     let licences: Vec<String> = found.licences.into_iter().collect();
     Part {
         name,
@@ -253,6 +260,16 @@ mod tests {
         let by = |holders: &str| format!("MIT License\n\nCopyright (c) {holders}\n\nPermission");
         assert_eq!(texts["bare"], [by("Ann <a@b.c>, Ben")]);
         assert_eq!(texts["nameless"], [by("the authors of nameless")]);
+    }
+
+    #[test]
+    fn a_crate_under_the_mozilla_licence_says_where_its_source_is() {
+        let about = json!({ "licenses": [
+            { "id": "MPL-2.0", "text": "mozilla", "used_by": [user("speller", &[])] },
+        ]});
+        let source = "The source code of speller 1.0.0 is at \
+                      https://crates.io/crates/speller/1.0.0";
+        assert_eq!(texts_of(&about)["speller"], ["mozilla", source]);
     }
 
     #[test]

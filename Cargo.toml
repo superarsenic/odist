@@ -31,6 +31,7 @@ odist-scene = { path = "crates/odist-scene" }
 odist-workspace = { path = "crates/odist-workspace" }
 odist-update = { path = "crates/odist-update" }
 odist-script = { path = "crates/odist-script" }
+odist-spell = { path = "crates/odist-spell" }
 odist-render = { path = "crates/odist-render" }
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["wayland", "x11"] }
@@ -70,6 +71,7 @@ insta = "1.49.0"
 krilla = { version = "=0.8.2", default-features = false, features = ["raster-images"] }
 mlua = { version = "=0.12.3", default-features = false, features = ["luau", "send"] }
 quick-xml = "0.41.0"
+spellbook = "=0.4.2"
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 object = { version = "0.40.0", default-features = false, features = ["elf", "macho", "pe", "read_core", "std"] }
 

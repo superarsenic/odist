@@ -23,6 +23,10 @@ confidence-threshold = 0.9
 crate = "cbindgen"
 allow = ["MPL-2.0"]
 
+[[licenses.exceptions]]
+crate = "spellbook"
+allow = ["MPL-2.0"]
+
 [licenses.private]
 ignore = true
 

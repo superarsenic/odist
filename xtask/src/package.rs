@@ -34,6 +34,8 @@ const SCHEMES: [(&str, &str); 10] = [
     ("kanagawa", "Kanagawa"),
 ];
 const LAYOUT_VERSION: &str = "2.49";
+const ENGLISH_LICENCE: &str = "crates/odist-spell/dictionaries/en/LICENCE.txt";
+const ENGLISH_VERSION: &str = "2020.12.07";
 const UNWINDING: &str = "profile.release.panic=\"unwind\"";
 const BYTES_PER_MEGABYTE: f64 = 1_000_000.0;
 
@@ -88,6 +90,7 @@ fn licences_of(workspace: &Workspace) -> Result<Licences, Problem> {
     parts.extend(fonts_below(&workspace.root.join("crates"))?);
     parts.push(rust_library(workspace)?);
     parts.push(keyboard_layouts(&workspace.root)?);
+    parts.push(english_dictionaries(&workspace.root)?);
     parts.extend(colour_schemes(&workspace.root)?);
     Licences::of(parts)
 }
@@ -110,6 +113,17 @@ fn keyboard_layouts(root: &Path) -> Result<Part, Problem> {
         version: LAYOUT_VERSION.to_owned(),
         kind: Kind::Data,
         licence: "MIT and similar".to_owned(),
+        texts: vec![fs::read_to_string(&file).map_err(at(&file))?],
+    })
+}
+
+fn english_dictionaries(root: &Path) -> Result<Part, Problem> {
+    let file = root.join(ENGLISH_LICENCE);
+    Ok(Part {
+        name: "English spelling dictionaries from SCOWL".to_owned(),
+        version: ENGLISH_VERSION.to_owned(),
+        kind: Kind::Data,
+        licence: "MIT and BSD".to_owned(),
         texts: vec![fs::read_to_string(&file).map_err(at(&file))?],
     })
 }
@@ -159,6 +173,13 @@ mod tests {
     fn the_keyboard_layouts_have_a_text() {
         let part = keyboard_layouts(&root()).unwrap();
         assert!(part.texts[0].contains("Permission"));
+    }
+
+    #[test]
+    fn the_english_dictionaries_have_a_text_of_their_version() {
+        let part = english_dictionaries(&root()).unwrap();
+        assert!(part.texts[0].contains(&format!("Version {ENGLISH_VERSION}")));
+        assert!(part.texts[0].contains("Permission to use, copy, modify"));
     }
 
     #[test]

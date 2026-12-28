@@ -16,3 +16,6 @@ accepted = [
 ignore-build-dependencies = true
 ignore-dev-dependencies = true
 private = { ignore = true }
+
+[spellbook]
+accepted = ["MPL-2.0"]
