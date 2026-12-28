@@ -116,8 +116,7 @@ fn the_toolbar_can_be_hidden_and_its_lists_still_open(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_wide_window(&folder, cx);
     assert!(shelf.has(TOOLBAR));
-    shelf.point_and_click("menu-View");
-    shelf.point_and_click("option-view.toolbar.toggle");
+    shelf.choose_in_submenu("menu-View", "option-view.toolbar.toggle");
     assert!(!shelf.has(TOOLBAR) && !shelf.is_turned_on(Switch::Toolbar));
     run(&mut shelf, "Font…");
     assert!(shelf.has("chooser"));

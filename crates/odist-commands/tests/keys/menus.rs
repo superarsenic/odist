@@ -91,6 +91,10 @@ enum Row {
 }
 
 fn rows(shown: Vec<MenuRow>) -> Vec<Row> {
+    rows_when(shown, &|_| true)
+}
+
+fn rows_when(shown: Vec<MenuRow>, holds: &dyn Fn(Condition) -> bool) -> Vec<Row> {
     shown
         .into_iter()
         .map(|row| match row {
@@ -101,7 +105,8 @@ fn rows(shown: Vec<MenuRow>) -> Vec<Row> {
                 is_switch: entry.is_switch,
             },
             MenuRow::Submenu(submenu) => {
-                Row::Submenu(submenu.label.to_owned(), rows(submenu.rows(|_| true)))
+                let inside = rows_when(submenu.rows(holds), holds);
+                Row::Submenu(submenu.label.to_owned(), inside)
             }
         })
         .collect()
@@ -182,6 +187,25 @@ fn the_menu_bar_has_its_menus_in_the_usual_order() {
         titles,
         ["File", "Edit", "View", "Insert", "Format", "Tools"]
     );
+}
+
+#[test]
+fn no_menu_of_the_bar_is_long_and_no_submenu_has_another() {
+    fn check(name: &str, rows: &[Row], depth: usize) {
+        let is_row = |row: &&Row| **row != Row::Separator;
+        let length = rows.iter().filter(is_row).count();
+        assert!(length <= 18, "{name} has {length} rows");
+        assert!(depth <= 2, "{name} is too deep");
+        for row in rows {
+            if let Row::Submenu(label, rows) = row {
+                assert!(rows.len() > 1, "{label} has one row only");
+                check(label, rows, depth + 1);
+            }
+        }
+    }
+    for menu in MENUS {
+        check(menu.title, &rows(menu.rows(|_| true)), 1);
+    }
 }
 
 #[test]
@@ -382,10 +406,11 @@ fn comments_are_offered_only_while_the_extension_review_is_on() {
     ];
     for (menu, command) in commented {
         let offers = |is_on: bool| {
-            let shown = rows(menu.rows(|condition| match condition {
+            let holds = |condition| match condition {
                 Condition::HasReview => is_on,
                 _ => condition == Condition::OnComment,
-            }));
+            };
+            let shown = rows_when(menu.rows(holds), &holds);
             commands_in(&shown).contains(&command)
         };
         assert!(offers(true) && !offers(false), "{command}");

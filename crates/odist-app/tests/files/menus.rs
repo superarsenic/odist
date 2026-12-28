@@ -30,6 +30,22 @@ impl Shelf {
         self.cx.run_until_parked();
     }
 
+    pub fn choose_in_submenu(&mut self, menu: &'static str, option: &'static str) {
+        self.open_submenu(menu, option);
+        self.strike("right");
+        self.point_and_click(option);
+    }
+
+    fn open_submenu(&mut self, menu: &'static str, option: &'static str) {
+        self.point_and_click(menu);
+        for _ in 0..40 {
+            self.strike("down");
+            if self.has(option) {
+                break;
+            }
+        }
+    }
+
     pub fn strike(&mut self, keys: &str) {
         self.cx.simulate_keystrokes(keys);
         self.cx.run_until_parked();
@@ -69,7 +85,7 @@ fn every_menu_opens_below_the_bar_and_closes_with_escape(cx: &mut TestAppContext
     let options = [
         "option-app.quit",
         "option-editor.undo",
-        "option-view.zoomIn",
+        "option-view.distractionFree.toggle",
         "option-editor.footnote.insert",
         "option-editor.format.bold",
         "option-editor.vim.toggle",
@@ -91,8 +107,7 @@ fn every_menu_opens_below_the_bar_and_closes_with_escape(cx: &mut TestAppContext
 fn a_chosen_option_runs_and_the_text_has_the_keyboard_again(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    shelf.point_and_click("menu-View");
-    shelf.point_and_click("option-view.statusBar.toggle");
+    shelf.choose_in_submenu("menu-View", "option-view.statusBar.toggle");
     assert!(!shelf.is_turned_on(Switch::StatusBar));
     assert!(!shelf.has("option-view.statusBar.toggle"));
     shelf.strike("x");
@@ -127,7 +142,7 @@ fn the_arrows_and_the_mouse_move_between_menus(cx: &mut TestAppContext) {
     assert!(shelf.has("option-editor.vim.toggle"));
     let view = shelf.area("menu-View").unwrap().center();
     shelf.cx.simulate_mouse_move(view, None, Modifiers::none());
-    assert!(shelf.has("option-view.zoomIn"));
+    assert!(shelf.has("option-view.distractionFree.toggle"));
     shelf.strike("escape");
     finish(&mut shelf);
 }
@@ -185,10 +200,10 @@ fn a_menu_taller_than_the_window_scrolls_to_the_row_chosen_with_the_keyboard(
 ) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    shelf.cx.simulate_resize(size(px(1024.0), px(420.0)));
-    shelf.point_and_click("menu-View");
-    let last = "option-view.theme.system";
-    let bottom = px(420.0);
+    shelf.cx.simulate_resize(size(px(1024.0), px(320.0)));
+    shelf.point_and_click("menu-File");
+    let last = "option-app.quit";
+    let bottom = px(320.0);
     assert!(shelf.area(last).is_none_or(|row| row.bottom() > bottom));
     shelf.strike("up");
     assert!(shelf.area(last).unwrap().bottom() <= bottom);
@@ -228,8 +243,7 @@ fn breaks_are_inserted_and_removed_from_the_toolbar_and_the_menu(cx: &mut TestAp
         })
     };
     assert_eq!(second_break(&mut shelf), Some(ParagraphBreak::Page));
-    shelf.point_and_click("menu-Insert");
-    shelf.point_and_click("option-editor.break.remove");
+    shelf.choose_in_submenu("menu-Insert", "option-editor.break.remove");
     assert_eq!(second_break(&mut shelf), None);
     finish(&mut shelf);
 }
