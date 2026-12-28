@@ -1,6 +1,6 @@
 use crate::sample::{at, build, paragraph};
 use odist_core::edit::{
-    ChapterDetails, DetailsError, OwnField, WordGoal, set_details, set_word_goal,
+    ChapterDetails, DetailsError, OwnField, extension_values, set_details, set_extension_values,
 };
 use odist_core::{Document, History, Id, Operation, Selection, Transaction};
 use serde_json::json;
@@ -116,44 +116,31 @@ fn details_that_cannot_be_kept_are_refused_with_a_reason() {
 }
 
 #[test]
-fn a_word_goal_is_kept_beside_the_other_details_and_can_be_undone() {
+fn values_of_extensions_are_kept_beside_the_other_details_and_can_be_undone() {
     let document = build(vec![paragraph("text")]).unwrap();
     let selection = Selection::at(at(&document, 0, 2));
     let mut history = History::new(document.clone(), Id::generate(), Id::generate());
-    let goal = WordGoal::new(2_000);
-    assert_eq!(WordGoal::of(&document), None);
-    assert!(set_word_goal(&document, selection, None).is_empty());
-    history
-        .commit(set_word_goal(&document, selection, goal))
-        .unwrap();
-    assert_eq!(WordGoal::of(history.document()), goal);
+    let goal = [("goal".to_owned(), Some(json!(2_000)))];
+    let set = |document: &Document, extension: &str, value: &[_]| {
+        set_extension_values(document, selection, extension, value)
+    };
+    assert!(set(&document, "a.b", &[("goal".to_owned(), None)]).is_empty());
+    history.commit(set(&document, "a.b", &goal)).unwrap();
+    assert!(set(history.document(), "a.b", &goal).is_empty());
+    assert_eq!(
+        extension_values(history.document(), "a.b")["goal"],
+        json!(2_000)
+    );
+    for other in ["a", "a.bc", "b"] {
+        assert!(extension_values(history.document(), other).is_empty());
+    }
     let named = changed(history.document(), &details("Start", "", &[]));
     history.commit(named).unwrap();
-    assert_eq!(WordGoal::of(history.document()), goal);
+    assert_eq!(extension_values(history.document(), "a.b").len(), 1);
     let read = ChapterDetails::of(history.document());
     assert_eq!(read, details("Start", "", &[]));
-    history
-        .commit(set_word_goal(history.document(), selection, None))
-        .unwrap();
-    assert_eq!(all_of(history.document()), [("title", "Start")]);
-    for _ in 0..3 {
+    for _ in 0..2 {
         history.undo(0).unwrap();
     }
     assert!(*history.document() == document);
-}
-
-#[test]
-fn only_a_whole_number_above_nothing_is_a_word_goal() {
-    assert_eq!(WordGoal::new(0), None);
-    assert_eq!(WordGoal::new(u32::MAX), WordGoal::new(WordGoal::MOST));
-    for (value, words) in [
-        (json!(500), Some(500)),
-        (json!(0), None),
-        (json!(-5), None),
-        (json!("500"), None),
-        (json!(1.5), None),
-        (json!(u64::MAX), Some(WordGoal::MOST)),
-    ] {
-        assert_eq!(WordGoal::from_json(&value).map(WordGoal::words), words);
-    }
 }

@@ -17,13 +17,13 @@ use gpui::{
     Subscription, Task, WeakEntity, Window,
 };
 use odist_commands::{System, advice_for, key_for};
-use odist_core::edit::WordGoal;
+use odist_core::edit::extension_value_name;
 use odist_core::style::BlockType;
 use odist_core::style::Styles;
 use odist_core::{EventRef, Id, Node, PageSetup, ResolvedStyles, StyleRef, Text};
 use odist_store::{
     CopyAs, DOCUMENT_EXTENSION, DocumentStore, PROJECT_FILE_NAME, ProjectStore, RecoveredFile,
-    StoreError, discard_working_copy, files_beside, is_document_name, move_document,
+    Settings, StoreError, discard_working_copy, files_beside, is_document_name, move_document,
     recover_working_copies, resolved_path, set_journals_aside, without_document_ending,
 };
 use odist_text::{Fonts, Typesetter};
@@ -31,6 +31,7 @@ use odist_workspace::{
     ChapterOrder, ComputerSettings, InstalledExtensions, Panes, Place, ProjectPath, Spelling,
     Switch, chapters_in, write_sample_project,
 };
+use serde_json::Value;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -73,13 +74,21 @@ pub(super) struct OpenChapter {
     _events: [Subscription; 2],
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExtensionCode {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub code: String,
+}
+
 struct Contents {
     folder: PathBuf,
     panes: Panes,
     look: ProjectLook,
     kept: Option<ProjectStore>,
     order: ChapterOrder,
-    word_goal: Option<WordGoal>,
+    extension_values: Settings,
     listed: Vec<ProjectPath>,
     problem: Option<StoreError>,
 }
@@ -88,6 +97,7 @@ pub struct Project {
     computer: Arc<Computer>,
     settings: Option<Arc<ComputerSettings>>,
     extension_blocks: Vec<BlockType>,
+    extension_code: Arc<[ExtensionCode]>,
     reading_extensions: Option<Task<()>>,
     recent: Vec<PathBuf>,
     pub(super) panes: Panes,
@@ -105,7 +115,7 @@ pub struct Project {
     _listening_to_project: Task<()>,
     found: Vec<ProjectPath>,
     order: ChapterOrder,
-    word_goal: Option<WordGoal>,
+    extension_values: Settings,
     listed: Vec<ProjectPath>,
     pub(super) open: Vec<OpenChapter>,
     opening_beside: Vec<PathBuf>,
@@ -151,12 +161,12 @@ fn contents_of(
     };
     let mut look = ProjectLook::default();
     let mut order = ChapterOrder::default();
-    let mut word_goal = None;
+    let mut extension_values = Settings::new();
     if let Some(kept) = &kept {
         let settings = kept.settings();
         look.follow(&settings);
         order = project_settings::chapter_order(&settings);
-        word_goal = project_settings::word_goal(&settings);
+        extension_values = project_settings::extension_values(&settings);
     }
     Ok(Contents {
         folder: folder.clone(),
@@ -166,7 +176,7 @@ fn contents_of(
         look,
         kept,
         order,
-        word_goal,
+        extension_values,
         listed,
         problem,
     })
@@ -267,6 +277,7 @@ impl Project {
             computer,
             settings: None,
             extension_blocks: Vec::new(),
+            extension_code: Arc::default(),
             reading_extensions: None,
             recent: Vec::new(),
             panes: Panes::plain(None),
@@ -284,7 +295,7 @@ impl Project {
             _listening_to_project: listening_to_project,
             found: Vec::new(),
             order: ChapterOrder::default(),
-            word_goal: None,
+            extension_values: Settings::new(),
             listed: Vec::new(),
             open: Vec::new(),
             opening_beside: Vec::new(),
@@ -358,6 +369,10 @@ impl Project {
         &self.extension_blocks
     }
 
+    pub const fn extension_code(&self) -> &Arc<[ExtensionCode]> {
+        &self.extension_code
+    }
+
     pub fn block_types(&self) -> Vec<BlockType> {
         let own = self.styles().blocks.iter().cloned();
         own.chain(self.extension_blocks.iter().cloned()).collect()
@@ -368,12 +383,23 @@ impl Project {
             return;
         };
         let installed = InstalledExtensions::in_folder(&self.data_folder());
-        let reading = cx.background_spawn(async move { settings.offered_blocks(&installed) });
+        let reading = cx.background_spawn(async move { settings.used_extensions(&installed) });
         self.reading_extensions = Some(cx.spawn(async move |project, cx| {
-            let blocks = reading.await;
+            let mut blocks = Vec::new();
+            let mut code = Vec::new();
+            for package in reading.await {
+                blocks.extend(package.blocks);
+                code.extend(package.code.map(|code| ExtensionCode {
+                    id: package.id,
+                    name: package.name,
+                    version: package.version,
+                    code,
+                }));
+            }
             let _ = project.update(cx, |project, cx| {
-                if project.extension_blocks != blocks {
+                if project.extension_blocks != blocks || *project.extension_code != *code {
                     project.extension_blocks = blocks;
+                    project.extension_code = code.into();
                     cx.notify();
                 }
             });
@@ -701,7 +727,7 @@ impl Project {
         self.is_save_problem_told = false;
         self.is_settings_file_unreadable = contents.problem.is_some();
         self.order = contents.order;
-        self.word_goal = contents.word_goal;
+        self.extension_values = contents.extension_values;
         self.words.start_over();
         self.found = contents.listed;
         self.listed = self.order.arranged(self.found.clone());
@@ -1545,9 +1571,9 @@ impl Project {
             self.order = order;
             self.arrange(cx);
         }
-        let word_goal = project_settings::word_goal(&settings);
-        if self.word_goal != word_goal {
-            self.word_goal = word_goal;
+        let extension_values = project_settings::extension_values(&settings);
+        if self.extension_values != extension_values {
+            self.extension_values = extension_values;
             cx.notify();
         }
         if let Some(error) = problem.as_ref().filter(|_| !self.is_save_problem_told) {
@@ -1658,18 +1684,33 @@ impl Project {
         cx.notify();
     }
 
-    pub const fn word_goal(&self) -> Option<WordGoal> {
-        self.word_goal
+    pub fn extension_values(&self, extension: &str) -> Settings {
+        let start = extension_value_name(extension, "");
+        let values = self.extension_values.iter();
+        let own = values.filter_map(|(name, value)| Some((name.strip_prefix(&start)?, value)));
+        own.map(|(key, value)| (key.to_owned(), value.clone()))
+            .collect()
     }
 
-    pub fn set_word_goal(&mut self, goal: Option<WordGoal>, cx: &mut Context<Self>) {
-        if self.word_goal == goal || !self.can_change_look() {
+    pub fn set_extension_value(
+        &mut self,
+        extension: &str,
+        key: &str,
+        value: Option<Value>,
+        cx: &mut Context<Self>,
+    ) {
+        let name = extension_value_name(extension, key);
+        if self.extension_values.get(&name) == value.as_ref() || !self.can_change_look() {
             return;
         }
-        self.word_goal = goal;
-        match &self.kept {
-            Some(kept) => project_settings::keep_word_goal(kept, goal),
-            None => self.create_settings(cx),
+        match &value {
+            Some(value) => self.extension_values.insert(name.clone(), value.clone()),
+            None => self.extension_values.remove(&name),
+        };
+        match (&self.kept, value) {
+            (Some(kept), Some(value)) => kept.set(&name, value),
+            (Some(kept), None) => kept.remove(&name),
+            (None, _) => self.create_settings(cx),
         }
         cx.notify();
     }
@@ -1694,7 +1735,9 @@ impl Project {
                             project_settings::keep_language(&kept, tag);
                         }
                         project_settings::keep_chapter_order(&kept, &project.order);
-                        project_settings::keep_word_goal(&kept, project.word_goal);
+                        for (name, value) in &project.extension_values {
+                            kept.set(name, value.clone());
+                        }
                         project.kept = Some(kept);
                     }
                     Err(error) => cx.emit(ProjectEvent::Problem(Problem::plain(

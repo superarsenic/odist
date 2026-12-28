@@ -27,6 +27,7 @@ const CHECKPOINT: &str = "Checkpoint saved";
 pub struct Told {
     pub vim: Option<VimStatus>,
     pub styles: String,
+    pub extensions: Vec<String>,
     pub words: Option<CountText>,
     pub language: Option<String>,
     pub exporting: Option<SharedString>,
@@ -84,6 +85,12 @@ pub fn status_bar(
                 .justify_end()
                 .gap(space(10.0))
                 .children(told.language.map(|tag| language_button(&tag, cx)))
+                .children(
+                    told.extensions
+                        .into_iter()
+                        .enumerate()
+                        .map(|(place, text)| extension_status(place, text).min_w_0().truncate()),
+                )
                 .children(told.words.map(counts))
                 .child(
                     div()
@@ -274,6 +281,16 @@ fn control(
             main.run_in_window(command, window, cx);
         }))
         .into_any_element()
+}
+
+fn extension_status(place: usize, text: String) -> Stateful<Div> {
+    let selector = format!("status-{text}");
+    div()
+        .id(("extension-status", place))
+        .debug_selector(move || selector)
+        .role(Role::Label)
+        .aria_label(text.clone())
+        .child(text)
 }
 
 fn label(id: &'static str, text: String) -> Stateful<Div> {

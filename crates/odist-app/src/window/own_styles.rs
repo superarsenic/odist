@@ -86,13 +86,17 @@ impl StyleKey {
 
 impl MainWindow {
     pub(super) fn follow_own_styles(&self, cx: &mut Context<Self>) {
-        let own = own_commands(self.project().read(cx));
+        let mut own = own_commands(self.project().read(cx));
+        own.extend(self.extension_commands(cx));
         if cx.global::<Keys>().own_commands() != own {
             cx.global_mut::<Keys>().use_own_commands(own);
         }
     }
 
     pub(super) fn can_run_own(&self, id: &str, cx: &App) -> bool {
+        if self.extension_command(id, cx).is_some() {
+            return true;
+        }
         let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
         if block_called(id, self.project().read(cx)).is_some() {
             return Command::find(INSERT_BLOCK).is_some_and(|command| self.can_run(command, cx));
@@ -113,6 +117,10 @@ impl MainWindow {
     ) -> bool {
         if !self.can_run_own(id, cx) {
             return false;
+        }
+        if let Some(command) = self.extension_command(id, cx) {
+            self.run_extension(&command, window, cx);
+            return true;
         }
         if let Some(block) = block_called(id, self.project().read(cx)) {
             self.put_extension_block(&block, window, cx);

@@ -1,7 +1,7 @@
 use super::box_tab::BoxTab;
 use super::commands::{TablePlace, WindowCommand};
 use super::contents_tab::ContentsTab;
-use super::goals_tab::GoalsTab;
+use super::extension_tab::ExtensionTab;
 use super::image_tab::ImageTab;
 use super::main_window::MainWindow;
 use super::menu_bar::MenuPlace;
@@ -18,7 +18,7 @@ use crate::theme::{on_screen, px, space};
 use gpui::{
     AnyElement, App, AppContext, Context, Entity, FocusHandle, FontWeight, InteractiveElement,
     IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement, Role, ScrollHandle,
-    StatefulInteractiveElement, Styled, Subscription, Window, actions, div,
+    SharedString, StatefulInteractiveElement, Styled, Subscription, Window, actions, div,
 };
 use gpui_component::scroll::ScrollableElement;
 use odist_commands::{Condition, SettingsTab};
@@ -30,7 +30,6 @@ const CONTEXT: &str = "OdistSettings";
 const RAIL: f32 = 40.0;
 const BUTTON: f32 = 30.0;
 const ICON: f32 = 18.0;
-const ALWAYS_OFFERED: [SettingsTab; 3] = [SettingsTab::Page, SettingsTab::Text, SettingsTab::Table];
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("escape", Leave, Some(CONTEXT))]);
@@ -38,6 +37,7 @@ pub fn bind_keys(cx: &mut App) {
 
 const fn label_of(tab: SettingsTab) -> &'static str {
     match tab {
+        SettingsTab::Extension(_) => "Extension",
         SettingsTab::Page => "Page",
         SettingsTab::Text => "Text",
         SettingsTab::Table => "Table",
@@ -46,12 +46,11 @@ const fn label_of(tab: SettingsTab) -> &'static str {
         SettingsTab::Contents => "Contents",
         SettingsTab::Comments => "Comments",
         SettingsTab::Revisions => "Revisions",
-        SettingsTab::Goals => "Goals",
     }
 }
 
-const fn icon_of(tab: SettingsTab) -> &'static str {
-    match tab {
+const fn icon_of(tab: SettingsTab) -> Option<&'static str> {
+    Some(match tab {
         SettingsTab::Page => "page",
         SettingsTab::Text => "text",
         SettingsTab::Table => "table",
@@ -60,8 +59,8 @@ const fn icon_of(tab: SettingsTab) -> &'static str {
         SettingsTab::Contents => "contents",
         SettingsTab::Comments => "comment",
         SettingsTab::Revisions => "revisions",
-        SettingsTab::Goals => "goals",
-    }
+        SettingsTab::Extension(_) => return None,
+    })
 }
 
 fn tab_for(page: &Page) -> Option<SettingsTab> {
@@ -135,12 +134,12 @@ pub struct SettingsPanel {
     boxes: Entity<BoxTab>,
     comments: Entity<Overview>,
     revisions: Entity<Overview>,
-    goals: Entity<GoalsTab>,
+    pub(super) extension: Entity<ExtensionTab>,
     offered: Vec<SettingsTab>,
-    rail: [FocusHandle; SettingsTab::ALL.len()],
+    rail: Vec<FocusHandle>,
     form: FocusHandle,
     scroll: ScrollHandle,
-    _wishes: [Subscription; 7],
+    _wishes: [Subscription; 8],
 }
 
 #[derive(Default)]
@@ -168,7 +167,9 @@ impl SettingsPanel {
             SettingsTab::Revisions => self
                 .revisions
                 .update(cx, |revisions, cx| revisions.focus(window, cx)),
-            SettingsTab::Goals => self.goals.update(cx, |goals, cx| goals.focus(window, cx)),
+            SettingsTab::Extension(_) => self
+                .extension
+                .update(cx, |extension, cx| extension.focus(window, cx)),
         }
     }
 }
@@ -206,9 +207,9 @@ impl MainWindow {
         let table = cx.new(|cx| TableForm::new(project.clone(), scroll.clone(), window, cx));
         let image = cx.new(|cx| ImageTab::new(window, cx));
         let contents = cx.new(|cx| ContentsTab::new(window, cx));
-        let boxes = cx.new(|cx| BoxTab::new(project.clone(), window, cx));
-        let words = self.words.clone();
-        let goals = cx.new(|cx| GoalsTab::new(project, words, window, cx));
+        let boxes = cx.new(|cx| BoxTab::new(project, window, cx));
+        let extensions = self.extensions.clone();
+        let extension = cx.new(|_| ExtensionTab::new(extensions));
         let [comments, revisions] = [Listed::Comments, Listed::Revisions]
             .map(|listed| cx.new(|cx| Overview::new(listed, scroll.clone(), cx)));
         let wishes = [
@@ -221,6 +222,9 @@ impl MainWindow {
             cx.subscribe_in(&boxes, window, Self::run_from_tab),
             cx.subscribe_in(&comments, window, Self::run_from_tab),
             cx.subscribe_in(&revisions, window, Self::run_from_tab),
+            cx.subscribe_in(&extension, window, |main, _, used, window, cx| {
+                main.use_widget(used, window, cx);
+            }),
         ];
         self.settings_in_table.opened_itself = false;
         self.settings = Some(SettingsPanel {
@@ -234,9 +238,9 @@ impl MainWindow {
             boxes,
             comments,
             revisions,
-            goals,
-            offered: ALWAYS_OFFERED.into(),
-            rail: SettingsTab::ALL.map(|_| cx.focus_handle().tab_stop(true)),
+            extension,
+            offered: Vec::new(),
+            rail: Vec::new(),
             form: cx.focus_handle(),
             scroll,
         });
@@ -267,7 +271,10 @@ impl MainWindow {
             SettingsTab::Contents => is_at(Condition::OnContents),
             SettingsTab::Comments => self.offers_review(cx),
             SettingsTab::Revisions => self.offers_revisions(cx),
-            SettingsTab::Goals => true,
+            SettingsTab::Extension(serial) => {
+                let tabs = self.extensions.read(cx).tabs();
+                tabs.iter().any(|(known, _)| *known == serial)
+            }
         }
     }
 
@@ -294,16 +301,30 @@ impl MainWindow {
         }
     }
 
-    pub(super) fn show_project_goal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_extension(
+        &mut self,
+        serial: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.settings.is_none() {
             self.open_settings(window, cx);
         }
-        self.show_tab(SettingsTab::Goals, window, cx);
+        self.show_tab(SettingsTab::Extension(serial), window, cx);
         if let Some(panel) = &self.settings {
-            panel
-                .goals
-                .update(cx, |goals, cx| goals.focus_project(window, cx));
+            panel.focus_first_field(window, cx);
         }
+    }
+
+    fn tab_label(&self, tab: SettingsTab, cx: &App) -> SharedString {
+        if let SettingsTab::Extension(serial) = tab {
+            let mut tabs = self.extensions.read(cx).tabs().into_iter();
+            let known = tabs.find(|(known, _)| *known == serial);
+            if let Some((_, title)) = known {
+                return title.into();
+            }
+        }
+        label_of(tab).into()
     }
 
     pub(super) fn save_version(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -322,7 +343,7 @@ impl MainWindow {
         self.accept_typed_settings(window, cx);
         self.settings_in_table.opened_itself = false;
         self.settings = None;
-        self.count_project_while_shown(cx);
+        self.extensions_follow(window, cx);
         self.move_comments_into_tab(cx);
         self.settle_focus(window, cx);
         self.cover_view(window, cx);
@@ -392,13 +413,14 @@ impl MainWindow {
             panel
                 .boxes
                 .update(cx, |boxes, cx| boxes.accept_typed(window, cx));
-            panel
-                .goals
-                .update(cx, |goals, cx| goals.accept_typed(window, cx));
+            for typed in panel.extension.read(cx).unaccepted(cx) {
+                self.use_widget(&typed, window, cx);
+            }
         }
     }
 
     pub(super) fn settings_follow_text(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.extensions_follow(window, cx);
         let view = self.view(cx);
         let still = view.as_ref().map(|view| view.read(cx));
         let still = still.filter(|view| !view.is_selecting());
@@ -410,7 +432,10 @@ impl MainWindow {
         }
         let follows = self.is_shown(Switch::PanelFollowsCursor, cx);
         let offered = SettingsTab::ALL.into_iter();
-        let offered: Vec<_> = offered.filter(|tab| self.offers_tab(*tab, cx)).collect();
+        let offered = offered.filter(|tab| self.offers_tab(*tab, cx));
+        let tabs = self.extensions.read(cx).tabs().into_iter();
+        let extensions = tabs.map(|(serial, _)| SettingsTab::Extension(serial));
+        let offered: Vec<_> = offered.chain(extensions).collect();
         let Some(panel) = &mut self.settings else {
             return;
         };
@@ -424,6 +449,16 @@ impl MainWindow {
         if is_settled && panel.offered != offered {
             has_lost_focus = !offered.contains(&shown) && panel.form.contains_focused(window, cx);
             panel.tabs.keep_to(&offered);
+            let known = panel.offered.drain(..).zip(panel.rail.drain(..));
+            let known: Vec<_> = known.collect();
+            let handle = |tab: &SettingsTab| {
+                let known = known.iter().find(|(known, _)| known == tab);
+                known.map_or_else(
+                    || cx.focus_handle().tab_stop(true),
+                    |(_, handle)| handle.clone(),
+                )
+            };
+            panel.rail = offered.iter().map(handle).collect();
             panel.offered = offered;
             cx.notify();
         }
@@ -442,11 +477,8 @@ impl MainWindow {
         });
         panel
             .boxes
-            .update(cx, |boxes, cx| boxes.follow(view.clone(), window, cx));
-        panel
-            .goals
-            .update(cx, |goals, cx| goals.follow(view, window, cx));
-        self.shown_list_follows(cx);
+            .update(cx, |boxes, cx| boxes.follow(view, window, cx));
+        self.shown_list_follows(window, cx);
         if is_other {
             cx.notify();
         }
@@ -470,14 +502,8 @@ impl MainWindow {
         }
     }
 
-    fn count_project_while_shown(&self, cx: &mut Context<Self>) {
-        let is_wanted = self.shows_settings_of(SettingsTab::Goals);
-        self.project()
-            .update(cx, |project, cx| project.want_words(is_wanted, cx));
-    }
-
-    fn shown_list_follows(&mut self, cx: &mut Context<Self>) {
-        self.count_project_while_shown(cx);
+    fn shown_list_follows(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.extensions_follow(window, cx);
         self.move_comments_into_tab(cx);
         let list = self
             .settings
@@ -515,7 +541,7 @@ impl MainWindow {
             panel.tabs.shown = tab;
             panel.scroll.set_offset(gpui::Point::default());
         }
-        self.shown_list_follows(cx);
+        self.shown_list_follows(window, cx);
         cx.notify();
     }
 
@@ -577,17 +603,14 @@ impl MainWindow {
         let theme = Theme::of(cx);
         let mut buttons = Vec::new();
         let mut handles = Vec::new();
-        for (tab, handle) in SettingsTab::ALL.into_iter().zip(&panel.rail) {
-            if !panel.offered.contains(&tab) {
-                continue;
-            }
+        for (tab, handle) in panel.offered.iter().copied().zip(&panel.rail) {
             handles.push(handle.clone());
             let is_shown = tab == panel.tabs.shown;
-            let label = label_of(tab);
+            let label = self.tab_label(tab, cx);
             let hint = match (is_shown, tab) {
                 (true, SettingsTab::Page) => format!("{label}: hide this panel  (Esc)"),
                 (true, _) => format!("{label}: hide this panel"),
-                (false, _) => label.to_owned(),
+                (false, _) => label.to_string(),
             };
             let id = match tab {
                 SettingsTab::Page => "settingsPage",
@@ -598,10 +621,15 @@ impl MainWindow {
                 SettingsTab::Contents => "settingsContents",
                 SettingsTab::Comments => "settingsComments",
                 SettingsTab::Revisions => "settingsRevisions",
-                SettingsTab::Goals => "settingsGoals",
+                SettingsTab::Extension(_) => "settingsExtension",
             };
+            let id = match tab {
+                SettingsTab::Extension(_) => format!("{id}-{label}"),
+                _ => id.to_owned(),
+            };
+            let first = label.chars().next().unwrap_or_default();
             let color = if is_shown { theme.accent } else { theme.text };
-            let button = frame(id, label.into(), Some(hint), true, is_shown, cx)
+            let button = frame(id, label.to_string(), Some(hint), true, is_shown, cx)
                 .role(Role::Tab)
                 .aria_selected(is_shown)
                 .track_focus(handle)
@@ -609,7 +637,15 @@ impl MainWindow {
                 .border_color(theme.border.opacity(0.0))
                 .focus(|style| style.border_color(theme.accent))
                 .w(px(BUTTON))
-                .child(icon(icon_of(tab), ICON, color))
+                .child(match icon_of(tab) {
+                    Some(name) => icon(name, ICON, color).into_any_element(),
+                    None => div()
+                        .text_size(px(15.0))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(color)
+                        .child(first.to_uppercase().to_string())
+                        .into_any_element(),
+                })
                 .on_click(cx.listener(move |main, _, window, cx| main.press_tab(tab, window, cx)));
             buttons.push(button);
         }
@@ -652,9 +688,10 @@ impl MainWindow {
             return None;
         }
         let theme = Theme::of(cx);
-        let label = label_of(panel.tabs.shown);
+        let label = self.tab_label(panel.tabs.shown, cx);
+        let selector = format!("settings-heading-{label}");
         let title = div()
-            .debug_selector(move || format!("settings-heading-{label}"))
+            .debug_selector(move || selector)
             .text_size(px(15.0))
             .font_weight(FontWeight::SEMIBOLD)
             .child(label);
@@ -674,7 +711,7 @@ impl MainWindow {
             SettingsTab::Contents => panel.contents.clone().into_any_element(),
             SettingsTab::Comments => panel.comments.clone().into_any_element(),
             SettingsTab::Revisions => panel.revisions.clone().into_any_element(),
-            SettingsTab::Goals => panel.goals.clone().into_any_element(),
+            SettingsTab::Extension(_) => panel.extension.clone().into_any_element(),
         };
         let form = div()
             .id("settings-form")
@@ -735,6 +772,9 @@ impl MainWindow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const ALWAYS_OFFERED: [SettingsTab; 3] =
+        [SettingsTab::Page, SettingsTab::Text, SettingsTab::Table];
 
     #[test]
     fn a_followed_tab_gives_way_to_the_one_shown_before() {

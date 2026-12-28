@@ -1,5 +1,5 @@
 use super::mailbox::Sender;
-use odist_core::edit::WordGoal;
+use odist_core::edit::is_extension_value;
 use odist_core::style::Styles;
 use odist_core::{PageSetup, ResolvedStyles, StyleSheet};
 use odist_store::{
@@ -13,7 +13,6 @@ const STYLES: &str = "styles";
 const PAGE_SETUP: &str = "pageSetup";
 const LANGUAGE: &str = "language";
 const CHAPTER_ORDER: &str = "chapterOrder";
-const WORD_GOAL: &str = "wordGoal";
 
 #[derive(Clone)]
 pub struct ProjectLook {
@@ -151,15 +150,10 @@ pub fn keep_chapter_order(store: &ProjectStore, order: &ChapterOrder) {
     }
 }
 
-pub fn word_goal(settings: &Settings) -> Option<WordGoal> {
-    settings.get(WORD_GOAL).and_then(WordGoal::from_json)
-}
-
-pub fn keep_word_goal(store: &ProjectStore, goal: Option<WordGoal>) {
-    match goal {
-        Some(goal) => store.set(WORD_GOAL, goal.to_json()),
-        None => store.remove(WORD_GOAL),
-    }
+pub fn extension_values(settings: &Settings) -> Settings {
+    let mut values = settings.clone();
+    values.retain(|name, _| is_extension_value(name));
+    values
 }
 
 pub fn keep_styles(store: &ProjectStore, former: &Styles, styles: &Styles) {

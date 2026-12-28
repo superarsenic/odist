@@ -77,7 +77,7 @@ fn goals_can_be_written_as_an_extension() {
     let data = &mut known.chapter.as_mut().unwrap().data;
     data.insert("goal".to_owned(), json!(8));
     script.learn(known.clone());
-    assert_eq!(script.status(), Ok(Some("4 of 8 words".to_owned())));
+    assert_eq!(script.status(), Ok(Some("50% of goal".to_owned())));
     let widgets = script.draw_tab().unwrap();
     assert!(widgets.contains(&Widget::Progress {
         part: 0.5,

@@ -426,7 +426,6 @@ pub const COMMANDS: &[Command] = commands! {
         "workspace.moveChapterUp", "Move chapter up", CanMoveChapterUp, [], "cK";
         "workspace.moveChapterDown", "Move chapter down", CanMoveChapterDown, [], "cJ";
         "workspace.chapterDetails", "Chapter details…", HasChapter, ["Mod+Alt+I"], "ca";
-        "workspace.goals", "Writing goals", HasChapter, [], "cg";
         "workspace.closeChapter", "Close chapter", HasChapter, ["Mod+W"], "cc";
         "workspace.deleteChapter", "Delete chapter…", HasChapter, ["Mod+Shift+Del"], "cd";
         "workspace.exportChapter", "Export chapter…", HasChapter, [], "ce";
@@ -449,7 +448,6 @@ pub const COMMANDS: &[Command] = commands! {
         "workspace.openProjectFile", "Open project file…", Always, [], "co";
         "workspace.openFolder", "Open folder as project…", Always, [], "cf";
         "workspace.exportProject", "Export project…", HasChapters, [], "cE";
-        "workspace.projectGoal", "Goal of the project…", HasChapters, [], "cG";
         "workspace.language", "Project language…", Always, [], "cl";
         "workspace.openSample", "Sample project", Always, [], "cS";
     }

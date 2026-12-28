@@ -622,9 +622,6 @@ pub const MENUS: &[Menu] = &[
                 ],
             ),
             Separator,
-            entry("workspace.goals"),
-            entry("workspace.projectGoal"),
-            Separator,
             entry("workspace.language"),
             entry("app.keyBindings"),
             entry("app.checkForUpdates"),
@@ -817,7 +814,7 @@ pub enum SettingsTab {
     Contents,
     Comments,
     Revisions,
-    Goals,
+    Extension(u32),
 }
 
 const PAGE_TAB: Menu = menu(
@@ -851,7 +848,7 @@ const REVISIONS_TAB: Menu = menu("", REVISIONS_IN_TAB);
 const PLAIN_TAB: Menu = menu("", &[FOLLOW_THE_CURSOR]);
 
 impl SettingsTab {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 8] = [
         Self::Page,
         Self::Text,
         Self::Table,
@@ -860,18 +857,17 @@ impl SettingsTab {
         Self::Contents,
         Self::Comments,
         Self::Revisions,
-        Self::Goals,
     ];
 
     pub const fn is_list(self) -> bool {
-        matches!(self, Self::Comments | Self::Revisions | Self::Goals)
+        matches!(self, Self::Comments | Self::Revisions | Self::Extension(_))
     }
 
     pub const fn menu(self) -> Menu {
         match self {
             Self::Page => PAGE_TAB,
             Self::Text => TEXT_TAB,
-            Self::Table | Self::Image | Self::Contents | Self::Goals => PLAIN_TAB,
+            Self::Table | Self::Image | Self::Contents | Self::Extension(_) => PLAIN_TAB,
             Self::Box => BOX_TAB,
             Self::Comments => COMMENTS_TAB,
             Self::Revisions => REVISIONS_TAB,

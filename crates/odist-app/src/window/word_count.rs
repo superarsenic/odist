@@ -1,6 +1,5 @@
 use crate::editor::EditorView;
 use gpui::{AppContext, Context, Entity, EntityId, Task};
-use odist_core::edit::WordGoal;
 use odist_core::{Document, Selection};
 use odist_search::{TextCounter, TextCounts};
 use std::time::Duration;
@@ -15,7 +14,7 @@ struct Counted {
     selection: Selection,
 }
 
-type Counts = (TextCounts, Option<TextCounts>, Option<WordGoal>);
+type Counts = (TextCounts, Option<TextCounts>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CountText {
@@ -78,14 +77,14 @@ impl WordCount {
     }
 
     pub fn text(&self) -> Option<CountText> {
-        self.shown.map(|(all, selected, goal)| CountText {
-            summary: summary(all, selected, goal),
+        self.shown.map(|(all, selected)| CountText {
+            summary: summary(all, selected),
             details: details(all, selected),
         })
     }
 
     pub fn words(&self) -> Option<usize> {
-        self.shown.map(|(all, _, _)| all.words)
+        self.shown.map(|(all, _)| all.words)
     }
 }
 
@@ -100,9 +99,10 @@ fn details(all: TextCounts, selected: Option<TextCounts>) -> Vec<String> {
     heading.into_iter().chain(lines).collect()
 }
 
-fn summary(all: TextCounts, selected: Option<TextCounts>, goal: Option<WordGoal>) -> String {
+fn summary(all: TextCounts, selected: Option<TextCounts>) -> String {
     match selected {
-        None => words_towards(all.words, goal),
+        None if all.words == 1 => "1 word".into(),
+        None => format!("{} words", grouped(all.words)),
         Some(selected) => format!(
             "{} of {} words",
             grouped(selected.words),
@@ -111,22 +111,10 @@ fn summary(all: TextCounts, selected: Option<TextCounts>, goal: Option<WordGoal>
     }
 }
 
-pub fn words_towards(words: usize, goal: Option<WordGoal>) -> String {
-    match goal {
-        Some(goal) => format!("{} of {} words", grouped(words), written(goal)),
-        None if words == 1 => "1 word".into(),
-        None => format!("{} words", grouped(words)),
-    }
-}
-
-fn written(goal: WordGoal) -> String {
-    grouped(goal.words() as usize)
-}
-
 fn counts_of(counter: &mut TextCounter, document: &Document, selection: Selection) -> Counts {
     let all = counter.count(document);
     let selected = (!selection.is_empty()).then(|| counter.count_selection(document, selection));
-    (all, selected, WordGoal::of(document))
+    (all, selected)
 }
 
 pub fn grouped(number: usize) -> String {

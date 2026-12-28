@@ -23,7 +23,7 @@ impl Shelf {
         })
     }
 
-    fn enable_community(&mut self) {
+    pub fn enable_community(&mut self) {
         self.point_and_click(ENABLE);
         self.point_and_click("I understand");
         self.point_and_click("Enable");

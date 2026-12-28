@@ -90,7 +90,9 @@ impl Script {
     }
 
     pub fn learn(&self, facts: Facts) {
-        self.shared.lock().facts = facts;
+        let mut state = self.shared.lock();
+        state.facts = facts;
+        state.asks_for_project_words = false;
     }
 
     pub fn draw_tab(&mut self) -> std::result::Result<Vec<Widget>, ScriptProblem> {

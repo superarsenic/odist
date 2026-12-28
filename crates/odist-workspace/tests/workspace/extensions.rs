@@ -192,14 +192,14 @@ fn only_extensions_that_are_on_offer_their_blocks() {
     let computer = Computer::new();
     let extensions = InstalledExtensions::in_folder(&computer.data());
     let window = computer.window();
-    assert!(window.offered_blocks(&extensions).is_empty());
+    assert!(window.used_extensions(&extensions).is_empty());
     extensions.install(&chosen(&computer, STAT_BLOCKS)).unwrap();
     assert!(!window.uses_community_extensions());
-    assert!(window.offered_blocks(&extensions).is_empty());
+    assert!(window.used_extensions(&extensions).is_empty());
     window.use_community_extensions(true);
-    assert_eq!(window.offered_blocks(&extensions).len(), 1);
+    assert_eq!(window.used_extensions(&extensions).len(), 1);
     window.turn_extension("odist.stat-blocks", false);
-    assert!(window.offered_blocks(&extensions).is_empty());
+    assert!(window.used_extensions(&extensions).is_empty());
     window.close().unwrap();
 }
 

@@ -1,6 +1,7 @@
 use crate::list::COMMANDS;
 
-const PROJECT_PREFIXES: [&str; 4] = [
+const PROJECT_PREFIXES: [&str; 5] = [
+    "extension.",
     "editor.style.apply.",
     "editor.character.apply.",
     "editor.callout.apply.",
@@ -26,6 +27,7 @@ pub enum Category {
     List,
     Table,
     CharacterStyle,
+    Extensions,
     Chapters,
     Projects,
 }
@@ -50,6 +52,7 @@ impl Category {
             Self::List => "List",
             Self::Table => "Table",
             Self::CharacterStyle => "Character style",
+            Self::Extensions => "Extensions",
             Self::Chapters => "Chapters",
             Self::Projects => "Projects",
         }

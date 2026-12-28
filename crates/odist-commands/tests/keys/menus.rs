@@ -4,7 +4,7 @@ use odist_commands::{
 };
 use std::collections::BTreeSet;
 
-const SETTINGS_TABS: [SettingsTab; 9] = SettingsTab::ALL;
+const SETTINGS_TABS: [SettingsTab; 8] = SettingsTab::ALL;
 
 const IN_NO_MENU: [&str; 70] = [
     "app.extensions.review",

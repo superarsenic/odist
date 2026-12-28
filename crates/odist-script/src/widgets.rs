@@ -1,6 +1,8 @@
 use mlua::{Error, Function, Result, Table, Value};
 
 pub const MOST_WIDGETS: usize = 200;
+pub const MOST_NUMBER: f64 = 1_000_000_000.0;
+const LARGEST_STEP: f64 = 1_000_000.0;
 pub const LONGEST_TEXT: usize = 1_000;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -18,6 +20,7 @@ pub enum Widget {
         id: WidgetId,
         label: String,
         value: Option<f64>,
+        step: f64,
     },
     Button {
         id: WidgetId,
@@ -74,7 +77,8 @@ impl Drawn {
                     Widget::Number {
                         id: drawn.handled(&section, &label, row.raw_get("run")?),
                         label,
-                        value: value.filter(|value| value.is_finite()),
+                        value: value.and_then(whole),
+                        step: whole(row.raw_get("step")?).unwrap_or(1.0).min(LARGEST_STEP),
                     }
                 }
                 "button" => {
@@ -110,6 +114,11 @@ impl Drawn {
             .find(|(id, _)| id == wanted)
             .map(|(_, run)| run.clone())
     }
+}
+
+fn whole(number: f64) -> Option<f64> {
+    let number = number.floor().min(MOST_NUMBER);
+    (number > 0.0).then_some(number)
 }
 
 fn part_of_one(part: f64) -> f64 {

@@ -4714,6 +4714,7 @@ dependencies = [
  "odist-layout",
  "odist-render",
  "odist-scene",
+ "odist-script",
  "odist-search",
  "odist-store",
  "odist-text",

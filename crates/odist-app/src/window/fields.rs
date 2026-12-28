@@ -107,7 +107,8 @@ pub struct NumberEdited(pub f64);
 
 pub struct NumberField {
     kind: NumberKind,
-    place: &'static str,
+    place: SharedString,
+    own_name: Option<SharedString>,
     shown: Shown,
     is_enabled: bool,
     is_count: bool,
@@ -145,7 +146,8 @@ impl NumberField {
         });
         Self {
             kind,
-            place: "",
+            place: SharedString::default(),
+            own_name: None,
             shown: Shown::number(number),
             is_enabled: true,
             is_count: false,
@@ -240,8 +242,20 @@ impl NumberField {
     }
 
     #[must_use]
-    pub fn in_place(self, place: &'static str) -> Self {
-        Self { place, ..self }
+    pub fn in_place(mut self, place: impl Into<SharedString>) -> Self {
+        self.place = place.into();
+        self
+    }
+
+    #[must_use]
+    pub fn named(mut self, name: impl Into<SharedString>) -> Self {
+        self.own_name = Some(name.into());
+        self
+    }
+
+    fn name(&self) -> SharedString {
+        let own = self.own_name.clone();
+        own.unwrap_or_else(|| self.kind.label.into())
     }
 
     fn edit(&mut self, number: f64, window: &mut Window, cx: &mut Context<Self>) {
@@ -265,7 +279,7 @@ impl NumberField {
         } else {
             ("icons/minus.svg", "Decrease")
         };
-        let label = format!("{verb}: {}", self.kind.label);
+        let label = format!("{verb}: {}", self.name());
         let selector = format!("{}{label}", self.place);
         div()
             .id(verb)
@@ -294,12 +308,12 @@ impl Focusable for NumberField {
 impl Render for NumberField {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(cx);
-        let (label, place) = (self.kind.label, self.place);
+        let (label, place) = (self.name(), self.place.clone());
         let unit = div().text_color(theme.muted).child(self.kind.unit);
         let input = Input::new(&self.typed)
             .role(Role::SpinButton)
             .aria_label(if self.kind.unit.is_empty() {
-                label.to_owned()
+                label.to_string()
             } else {
                 format!("{label} ({})", self.kind.unit)
             })
@@ -307,7 +321,7 @@ impl Render for NumberField {
             .disabled(!self.is_enabled)
             .suffix(unit);
         div()
-            .id(label)
+            .id(label.clone())
             .debug_selector(move || format!("{place}field-{label}"))
             .key_context(CONTEXT)
             .on_action(cx.listener(|field, _: &Larger, window, cx| field.step(1.0, window, cx)))
@@ -408,17 +422,19 @@ pub fn choice_field(
         .into_any_element()
 }
 
-pub fn labelled(label: &'static str, content: impl IntoElement, cx: &App) -> AnyElement {
+pub fn labelled(label: impl Into<SharedString>, content: impl IntoElement, cx: &App) -> AnyElement {
     labelled_in("", label, false, content, cx)
 }
 
 pub fn labelled_in(
     place: &'static str,
-    label: &'static str,
+    label: impl Into<SharedString>,
     is_changed: bool,
     content: impl IntoElement,
     cx: &App,
 ) -> AnyElement {
+    let label = label.into();
+    let selector = label.clone();
     let theme = Theme::of(cx);
     let color = if is_changed {
         theme.accent
@@ -436,7 +452,7 @@ pub fn labelled_in(
                 .flex_none()
                 .w(px(LABEL_WIDTH))
                 .text_color(color)
-                .debug_selector(move || format!("{place}{state}-{label}"))
+                .debug_selector(move || format!("{place}{state}-{selector}"))
                 .child(label),
         )
         .child(div().flex_1().min_w_0().child(content))

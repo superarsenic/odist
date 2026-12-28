@@ -93,7 +93,6 @@ pub enum WindowCommand {
     AskForSize(SizeFor),
     ShowTable(TablePlace),
     ShowTab(SettingsTab),
-    ShowProjectGoal,
     UpdateStyle,
     ResetStyle,
     SwitchPageless,
@@ -108,7 +107,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 190] = [
+const COMMANDS: [(&str, WindowCommand); 188] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("palette.headings", WindowCommand::ShowHeadings),
     ("palette.navigate", WindowCommand::ShowChapters),
@@ -499,11 +498,6 @@ const COMMANDS: [(&str, WindowCommand); 190] = [
         "view.resolvedComments.toggle",
         WindowCommand::Turn(Switch::ResolvedComments),
     ),
-    (
-        "workspace.goals",
-        WindowCommand::ShowTab(SettingsTab::Goals),
-    ),
-    ("workspace.projectGoal", WindowCommand::ShowProjectGoal),
     (
         "editor.revision.list",
         WindowCommand::ShowTab(SettingsTab::Revisions),

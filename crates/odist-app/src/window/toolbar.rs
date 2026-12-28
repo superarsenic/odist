@@ -372,7 +372,7 @@ fn swatches(tool: &ColorTool, has_pages: bool, cx: &App) -> Vec<Swatch> {
 }
 
 pub fn frame(
-    id: &'static str,
+    id: impl Into<SharedString>,
     label: String,
     hint: Option<String>,
     is_enabled: bool,
@@ -380,8 +380,9 @@ pub fn frame(
     cx: &App,
 ) -> Stateful<Div> {
     let theme = Theme::of(cx);
+    let id = id.into();
     let frame = div()
-        .id(id)
+        .id(id.clone())
         .debug_selector(move || format!("tool-{id}"))
         .role(Role::Button)
         .aria_label(label)

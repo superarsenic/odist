@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 const MOST_COMMANDS: usize = 50;
 const MOST_KEYS: usize = 200;
-const LONGEST_KEY: usize = 100;
+const LONGEST_KEY: usize = 60;
+const LONGEST_TITLE: usize = 28;
 const LONGEST_KEPT: usize = 10_000;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -69,6 +70,11 @@ fn named(text: &str) -> Result<String> {
     let text = short(text)?.trim().to_owned();
     if text.is_empty() {
         return Err(Error::runtime("a title is empty"));
+    }
+    if text.chars().count() > LONGEST_TITLE {
+        return Err(Error::runtime(format!(
+            "the title {text:?} has more than {LONGEST_TITLE} letters"
+        )));
     }
     Ok(text)
 }
@@ -213,11 +219,12 @@ fn widgets(lua: &Lua, odist: &Table) -> Result<()> {
     })?;
     odist.set("progress", progress)?;
     let number = lua.create_function(
-        |lua, (label, value, run): (String, Option<f64>, Function)| {
+        |lua, (label, value, run, step): (String, Option<f64>, Function, Option<f64>)| {
             let row = lua.create_table()?;
             row.set("kind", "number")?;
             row.set("label", label)?;
             row.set("value", value)?;
+            row.set("step", step.unwrap_or(1.0))?;
             row.set("run", run)?;
             Ok(row)
         },

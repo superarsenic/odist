@@ -19,6 +19,7 @@ use super::preferences_dialog::{PreferencesDialog, PreferencesEvent, Topic};
 use super::quiet::Quiet;
 use super::review_offer::ReviewOffer;
 use super::revisions_dialog::RevisionsDialog;
+use super::running_extensions::RunningExtensions;
 use super::search::Search;
 use super::settings_panel::{SettingsInTable, SettingsPanel};
 use super::sidebar::Sidebar;
@@ -135,6 +136,7 @@ pub struct MainWindow {
     project: Entity<Project>,
     pub(super) messages: Entity<MessageBar>,
     pub(super) words: Entity<WordCount>,
+    pub(super) extensions: Entity<RunningExtensions>,
     start: Entity<StartScreen>,
     is_start_wanted: bool,
     dialog: Option<Dialog>,
@@ -165,7 +167,7 @@ pub struct MainWindow {
     worn_background: WindowBackground,
     _watching_keys: Task<()>,
     keyboard: Option<Entity<Keyboard<Self>>>,
-    _changes: [Subscription; 10],
+    _changes: [Subscription; 12],
 }
 
 const FURTHER_SWITCHES: [&str; 9] = [
@@ -191,6 +193,7 @@ impl MainWindow {
         let start = cx.new(|cx| StartScreen::new(window, cx));
         let watching_keys = Self::watch_keys(&project, window, cx);
         let words = cx.new(|_| WordCount::default());
+        let extensions = cx.new(|_| RunningExtensions::default());
         let side = Sidebar::new(cx);
         let changes = [
             cx.observe_in(&project, window, |main, _, window, cx| {
@@ -200,7 +203,16 @@ impl MainWindow {
                 main.hear_project(event, window, cx);
             }),
             cx.subscribe_in(&start, window, Self::hear_start),
-            cx.observe(&words, |_, _, cx| cx.notify()),
+            cx.observe_in(&words, window, |main, _, window, cx| {
+                main.extensions_follow(window, cx);
+                cx.notify();
+            }),
+            cx.observe_in(&extensions, window, |main, _, window, cx| {
+                main.extensions_changed(window, cx);
+            }),
+            cx.subscribe(&extensions, |main, _, stopped, cx| {
+                main.tell_stopped(stopped, cx);
+            }),
             cx.on_focus(side.outline(), window, |main, _, _| {
                 main.side.use_outline(true)
             }),
@@ -242,6 +254,7 @@ impl MainWindow {
             project,
             messages: cx.new(|_| MessageBar::default()),
             words,
+            extensions,
             start,
             is_start_wanted: false,
             dialog: None,
@@ -1288,7 +1301,6 @@ impl MainWindow {
             WindowCommand::EditStyles => self.show_styles_at_caret(window, cx),
             WindowCommand::EditBoxStyles => self.show_box_styles(window, cx),
             WindowCommand::ShowTab(tab) => self.show_settings_of(tab, window, cx),
-            WindowCommand::ShowProjectGoal => self.show_project_goal(window, cx),
             WindowCommand::ShowTable(place) => self.show_table_settings(place, window, cx),
             WindowCommand::AskForSize(purpose) => self.ask_for_size(purpose, window, cx),
             WindowCommand::SwitchChapters => self.switch_chapters(window, cx),
@@ -1420,9 +1432,6 @@ impl MainWindow {
             (WindowCommand::OfferVersions, _) => self.has_versions(cx),
             (WindowCommand::ShowTab(tab), _) => {
                 !self.is_start_shown(cx) && self.offers_tab(tab, cx)
-            }
-            (WindowCommand::ShowProjectGoal, _) => {
-                project.can_change_look() && chapters > 0 && !self.is_start_shown(cx)
             }
             (_, Condition::HasReview) => self.offers_review(cx),
             (_, Condition::HasRevisions) => self.offers_revisions(cx),
@@ -1717,6 +1726,7 @@ impl MainWindow {
             let told = Told {
                 vim: self.vim_status(cx),
                 styles: self.styles_at_caret(cx),
+                extensions: self.extensions.read(cx).statuses(),
                 words,
                 language: language.filter(|_| has_room),
                 exporting,

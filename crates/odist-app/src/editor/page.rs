@@ -9,7 +9,7 @@ use super::notice::Refusal;
 use super::selecting::paragraph_edge;
 use super::stepping::Stepping;
 use odist_commands::Condition;
-use odist_core::edit::{self, ChapterDetails, Comment, DetailsError, Outline, Side, WordGoal};
+use odist_core::edit::{self, ChapterDetails, Comment, DetailsError, Outline, Side};
 use odist_core::style::BlockType;
 use odist_core::{
     CharOffset, ColorChoice, Document, EventRef, History, Id, LogEntry, Look, Marks, NamedColor,
@@ -21,6 +21,7 @@ use odist_layout::{Changes, Composition, DocumentLayout, Movement, Paper, Sheet}
 use odist_scene::{Point, Rectangle};
 use odist_text::Typesetter;
 use odist_vim::Place;
+use serde_json::Value;
 use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
@@ -749,8 +750,12 @@ impl Page {
         }
     }
 
-    pub fn set_word_goal(&mut self, goal: Option<WordGoal>) -> Result<(), Refusal> {
-        let edit = edit::set_word_goal(self.document(), self.selection, goal);
+    pub fn set_extension_values(
+        &mut self,
+        extension: &str,
+        values: &[(String, Option<Value>)],
+    ) -> Result<(), Refusal> {
+        let edit = edit::set_extension_values(self.document(), self.selection, extension, values);
         if edit.is_empty() {
             return Ok(());
         }

@@ -10,10 +10,10 @@ mod copying;
 mod deleting;
 mod details;
 mod extension_block;
+mod extension_values;
 mod footnotes;
 mod formatting;
 mod fragment;
-mod goals;
 mod lines;
 mod links;
 mod lists;
@@ -55,6 +55,9 @@ pub use extension_block::{
     extension_block_around, insert_extension_block, place_after_field, remove_extension_block,
     restyle_extension_block, sample_of_block,
 };
+pub use extension_values::{
+    extension_value_name, extension_values, is_extension_value, set_extension_values,
+};
 pub(crate) use footnotes::changes_footnotes;
 pub use footnotes::insert_footnote;
 pub use formatting::{
@@ -63,7 +66,6 @@ pub use formatting::{
     text_columns_of, toggle_look,
 };
 pub use fragment::{copy_fragment, copy_table_part, paste_fragment, paste_nested};
-pub use goals::{WordGoal, set_word_goal};
 pub use lines::{
     ContentsSetting, contents_at, horizontal_line_at, insert_contents, insert_horizontal_line,
     set_contents,

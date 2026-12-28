@@ -1,0 +1,10 @@
+{
+  "format": "odist-extension",
+  "formatVersion": 2,
+  "id": "odist.goals",
+  "name": "Goals",
+  "version": "1.0",
+  "author": "Odist",
+  "licence": "CC0-1.0",
+  "code": "local function grouped(number)\n\tlocal text = tostring(math.floor(number))\n\tlocal rest\n\trepeat\n\t\ttext, rest = string.gsub(text, \"^(%d+)(%d%d%d)\", \"%1,%2\")\n\tuntil rest == 0\n\treturn text\nend\n\nlocal function written(place)\n\tlocal words, goal = place.words, place.data.goal\n\tif not words then\n\t\treturn \"Counting…\"\n\telseif goal then\n\t\treturn `{grouped(words)} of {grouped(goal)} words`\n\telseif words == 1 then\n\t\treturn \"1 word\"\n\tend\n\treturn `{grouped(words)} words`\nend\n\nlocal function show(rows, title, place, step)\n\tlocal words, goal = place.words, place.data.goal\n\ttable.insert(rows, odist.section(title))\n\ttable.insert(rows, odist.text(written(place)))\n\tif words and goal then\n\t\ttable.insert(rows, odist.progress(words / goal, written(place)))\n\tend\n\ttable.insert(rows, odist.number(\"Word goal\", goal, function(typed)\n\t\tplace.data.goal = typed\n\tend, step))\nend\n\nodist.tab(\"Goals\", function()\n\tlocal rows = {}\n\tif odist.chapter then\n\t\tshow(rows, \"Chapter\", odist.chapter, 100)\n\tend\n\tshow(rows, \"Project\", odist.project, 1000)\n\treturn rows\nend)\n\nodist.status(function()\n\tlocal chapter = odist.chapter\n\tif not chapter or not chapter.words or not chapter.data.goal then\n\t\treturn nil\n\tend\n\treturn `{math.floor(100 * chapter.words / chapter.data.goal)}% of goal`\nend)\n\nodist.command(\"show\", \"Writing goals\", function()\n\todist.showTab()\nend)\n"
+}

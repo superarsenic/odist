@@ -148,6 +148,7 @@ fn commands_of_own_styles_belong_to_the_project() {
     assert!(belongs_to_project(
         "editor.extensionBlock.apply.odist.stat-blocks/stat-block"
     ));
+    assert!(belongs_to_project("extension.odist.goals.show"));
     assert!(!belongs_to_project("editor.style.apply."));
     assert!(!belongs_to_project("editor.table.insert"));
 }
