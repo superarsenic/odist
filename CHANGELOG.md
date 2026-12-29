@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.16
+
+**New**
+- On Windows, the properties of the program file and the Task Manager show the name Odist. The properties also show the version.
+
 ## 0.8.15
 
 **New**

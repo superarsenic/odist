@@ -1,1 +1,27 @@
-1 ICON "brand/odist.ico"
+1 ICON "{icon}"
+
+1 VERSIONINFO
+FILEVERSION {numbers}
+PRODUCTVERSION {numbers}
+FILEOS 0x40004
+FILETYPE 0x1
+{
+    BLOCK "StringFileInfo"
+    {
+        BLOCK "040904B0"
+        {
+            VALUE "CompanyName", "Odist"
+            VALUE "FileDescription", "Odist"
+            VALUE "FileVersion", "{version}"
+            VALUE "InternalName", "odist"
+            VALUE "LegalCopyright", "GPL-3.0-or-later"
+            VALUE "OriginalFilename", "odist.exe"
+            VALUE "ProductName", "Odist"
+            VALUE "ProductVersion", "{version}"
+        }
+    }
+    BLOCK "VarFileInfo"
+    {
+        VALUE "Translation", 0x409, 1200
+    }
+}

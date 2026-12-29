@@ -1,21 +1,29 @@
-name: Windows on ARM
+name: Windows
 
 on:
   workflow_dispatch:
   push:
-    branches: [windows-arm]
+    branches: [windows]
 
 permissions:
   contents: read
 
 concurrency:
-  group: windows-arm-${{ github.ref }}
+  group: windows-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   package:
-    name: Windows 11, ARM
-    runs-on: windows-11-arm
+    name: Windows, ${{ matrix.processor }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - processor: x86_64
+            machine: windows-2025
+          - processor: arm64
+            machine: windows-11-arm
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 120
     env:
       CARGO_TERM_COLOR: never
@@ -33,10 +41,19 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: windows-arm-${{ github.run_id }}
-          restore-keys: windows-arm-
+          key: windows-${{ matrix.processor }}-${{ github.run_id }}
+          restore-keys: windows-${{ matrix.processor }}-
       - name: Package
         run: cargo xtask package
+      - name: Check the name and the version of the file
+        run: |
+          $wanted = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages |
+            Where-Object name -eq odist-app
+          $file = (Get-Item dist/windows/odist.exe).VersionInfo
+          "$($file.ProductName) $($file.ProductVersion)"
+          if ($file.ProductName -ne "Odist" -or $file.ProductVersion -ne $wanted.version) {
+            throw "The file has a wrong name or version"
+          }
       - name: Start the program
         run: |
           Get-Process WWAHost, UserOOBEBroker, WebExperienceHostApp, msedgewebview2 -ErrorAction Ignore |
@@ -58,12 +75,12 @@ jobs:
           if ($odist.MainWindowHandle -eq 0) { throw "Odist shows no window" }
           Stop-Process $odist
       - name: Pack
-        run: Copy-Item dist/windows/odist.exe odist-windows-arm64.exe
+        run: Copy-Item dist/windows/odist.exe odist-windows-${{ matrix.processor }}.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: odist-windows-arm64
+          name: odist-windows-${{ matrix.processor }}
           path: |
-            odist-windows-arm64.exe
+            odist-windows-${{ matrix.processor }}.exe
             started.png
       - name: Keep built dependencies
         uses: actions/cache/save@v4
@@ -71,7 +88,7 @@ jobs:
           path: |
             ~/.cargo/registry
             target
-          key: windows-arm-${{ github.run_id }}
+          key: windows-${{ matrix.processor }}-${{ github.run_id }}
       - name: Test what draws no windows
         run: >
           cargo test --locked --no-fail-fast --workspace
