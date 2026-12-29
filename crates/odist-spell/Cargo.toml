@@ -10,6 +10,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+flate2.workspace = true
 icu_segmenter.workspace = true
 odist-core.workspace = true
 spellbook.workspace = true

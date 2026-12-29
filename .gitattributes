@@ -6,3 +6,4 @@
 *.ttf binary
 *.otf binary
 *.odist binary
+*.gz binary

@@ -1,3 +1,4 @@
+use crate::dictionaries::Script;
 use icu_segmenter::options::WordBreakInvariantOptions;
 use icu_segmenter::{WordSegmenter, WordSegmenterBorrowed};
 use std::iter;
@@ -5,6 +6,7 @@ use std::ops::Range;
 
 const LAST_LATIN: char = '\u{24F}';
 const LATIN_ADDITIONS: std::ops::RangeInclusive<char> = '\u{1E00}'..='\u{1EFF}';
+const CYRILLIC: std::ops::RangeInclusive<char> = '\u{400}'..='\u{52F}';
 const HYPHENS: [&str; 2] = ["-", "\u{2010}"];
 
 pub struct Words(WordSegmenterBorrowed<'static>);
@@ -85,14 +87,17 @@ fn is_no_prose(chunk: &str) -> bool {
     is_address || is_mail || is_tag(inside) || inside.contains('\\')
 }
 
-pub fn is_checked(word: &str) -> bool {
-    let is_latin = |letter: char| letter <= LAST_LATIN || LATIN_ADDITIONS.contains(&letter);
+pub fn is_checked(word: &str, script: Script) -> bool {
+    let is_expected = |letter: char| match script {
+        Script::Cyrillic => CYRILLIC.contains(&letter),
+        Script::Latin => letter <= LAST_LATIN || LATIN_ADDITIONS.contains(&letter),
+    };
     let mut letters = word.chars().filter(|letter| letter.is_alphabetic());
     let is_acronym = word.chars().filter(|letter| letter.is_alphabetic()).count() > 1
         && !word.chars().any(char::is_lowercase);
     word.chars().nth(1).is_some()
         && !is_acronym
-        && letters.all(is_latin)
+        && letters.all(is_expected)
         && !word.chars().any(char::is_numeric)
         && !word.contains('_')
 }

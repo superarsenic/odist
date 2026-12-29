@@ -1,0 +1,38 @@
+Polish spelling dictionary
+Version 2026-05-11
+Licence used by Odist: Apache-2.0
+Source: https://github.com/LibreOffice/dictionaries/tree/79195b017e6d70151337856c59e7d13d311d6630/pl_PL
+
+Changes made for Odist: the files are written in UTF-8 and compressed.
+Dictionaries of further regions are kept as lists of the words that differ.
+
+The text of the Apache License 2.0 is at https://www.apache.org/licenses/LICENSE-2.0.
+
+------------------------------------------------------------------------
+
+English:
+========
+
+This dictionary for spell-checking Polish texts is licensed under
+GPL 2, LGPL 2.1, MPL (Mozilla Public License) 1.1, Apache 2.0 and
+Creative Commons Attribution 4.0 International
+
+This version of the dictionary was generated on 2026-05-11
+
+https://sjp.pl/sl/en/
+
+Contact: sjpslownik@gmail.com
+
+
+Polski:
+=======
+
+Slownik do sprawdzania pisowni jest udostepniany na licencjach
+GPL 2, LGPL 2.1, MPL (Mozilla Public License) 1.1, Apache 2.0 i
+Creative Commons Attribution 4.0 International
+
+Data utworzenia tej wersji: 2026-05-11
+
+https://sjp.pl
+
+Contact: sjpslownik@gmail.com

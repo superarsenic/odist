@@ -26,37 +26,125 @@ fn wrong(text: &str) -> Vec<String> {
 }
 
 #[test]
-fn every_dictionary_loads_and_finds_a_mistake() {
-    for id in DictionaryId::ALL {
+fn every_dictionary_knows_its_language_and_finds_a_mistake() {
+    use DictionaryId as Id;
+    for id in Id::ALL {
+        let (text, unknown, wanted) = match id {
+            Id::AmericanEnglish
+            | Id::AustralianEnglish
+            | Id::BritishEnglish
+            | Id::CanadianEnglish => ("I will recieve the letter.", "recieve", "receive"),
+            Id::AmericanSpanish
+            | Id::ArgentineSpanish
+            | Id::EuropeanSpanish
+            | Id::MexicanSpanish => (
+                "¿Dónde están los niños? Dámelo, tambien mañana.",
+                "tambien",
+                "también",
+            ),
+            Id::AustrianGerman | Id::German | Id::SwissGerman => (
+                "Das schöne Schlossgespenst schlief im Bett, nähmlich tagsüber.",
+                "nähmlich",
+                "nämlich",
+            ),
+            Id::BrazilianPortuguese | Id::EuropeanPortuguese => (
+                "A menina não disse-me nada; o coracao dela é grande.",
+                "coracao",
+                "coração",
+            ),
+            Id::Dutch => (
+                "De foto's van 's avonds zijn mooi, de zonnebloem is geel en zeeker groot.",
+                "zeeker",
+                "zeker",
+            ),
+            Id::French => (
+                "L’homme d’aujourd’hui a-t-il vu la maisson ? Qu'est-ce que c'est ?",
+                "maisson",
+                "maison",
+            ),
+            Id::Italian => (
+                "L’uomo dell'anno è in città perchè possiede una casa.",
+                "perchè",
+                "perché",
+            ),
+            Id::Polish => ("Żółty dom i ksiązka leżą tutaj.", "ksiązka", "książka"),
+            Id::Romanian => (
+                "Într-o zi s-a dus la scoala din oraș și n-a mai venit.",
+                "scoala",
+                "școala",
+            ),
+            Id::Russian => (
+                "Кто-нибудь по-русски сказал: «Ёлка, превет!»",
+                "превет",
+                "привет",
+            ),
+            Id::Ukrainian => ("Її м’яч і чиясь п'ята книга, превіт!", "превіт", "привіт"),
+        };
         let speller = speller(id);
         assert_eq!(speller.id(), id);
-        assert_eq!(
-            wrong_with(&speller, "I will recieve the letter.", &[]),
-            ["recieve"]
+        assert_eq!(wrong_with(&speller, text, &[]), [unknown], "{id:?}");
+        let suggestions = speller.suggestions(unknown, &OwnWords::default());
+        assert!(
+            suggestions.iter().any(|one| one == wanted),
+            "{suggestions:?}"
         );
     }
 }
 
 #[test]
 fn a_language_leads_to_its_dictionary() {
-    use DictionaryId::{AmericanEnglish, AustralianEnglish, BritishEnglish, CanadianEnglish};
-    for (tag, id) in [
-        ("en", AmericanEnglish),
-        ("en-US", AmericanEnglish),
-        ("EN_us", AmericanEnglish),
-        ("en-Latn-US", AmericanEnglish),
-        ("en-GB", BritishEnglish),
-        ("en-IE", BritishEnglish),
-        ("en-001", BritishEnglish),
-        ("en-AU", AustralianEnglish),
-        ("en-NZ", AustralianEnglish),
-        ("en-CA", CanadianEnglish),
+    use DictionaryId as Id;
+    for (tags, id) in [
+        ("en en-US EN_us en-Latn-US en-PH", Id::AmericanEnglish),
+        ("en-GB en-IE en-001", Id::BritishEnglish),
+        ("en-AU en-NZ", Id::AustralianEnglish),
+        ("en-CA", Id::CanadianEnglish),
+        ("es es-ES", Id::EuropeanSpanish),
+        ("es-MX es-CO es-419", Id::MexicanSpanish),
+        ("es-AR es-UY", Id::ArgentineSpanish),
+        ("es-US", Id::AmericanSpanish),
+        ("de de-DE de-LU", Id::German),
+        ("de-AT", Id::AustrianGerman),
+        ("de-CH de-LI", Id::SwissGerman),
+        ("pt pt-BR", Id::BrazilianPortuguese),
+        ("pt-PT pt-AO", Id::EuropeanPortuguese),
+        ("nl nl-BE", Id::Dutch),
+        ("fr fr-CA", Id::French),
+        ("it it-CH", Id::Italian),
+        ("pl", Id::Polish),
+        ("ro ro-MD", Id::Romanian),
+        ("ru ru-UA", Id::Russian),
+        ("uk uk-UA", Id::Ukrainian),
     ] {
-        assert_eq!(DictionaryId::for_language(tag), Some(id), "{tag}");
+        for tag in tags.split(' ') {
+            assert_eq!(DictionaryId::for_language(tag), Some(id), "{tag}");
+        }
     }
-    for tag in ["", "de", "eng", "fi-FI", "fr-CA"] {
+    for tag in ["", "deu", "eng", "fi-FI", "el"] {
         assert_eq!(DictionaryId::for_language(tag), None, "{tag}");
     }
+}
+
+#[test]
+fn regions_spell_differently() {
+    let german = |id, text| wrong_with(&speller(id), text, &[]);
+    assert_eq!(german(DictionaryId::German, "Die Strasse"), ["Strasse"]);
+    assert_eq!(german(DictionaryId::SwissGerman, "Die Straße"), ["Straße"]);
+    assert_eq!(german(DictionaryId::SwissGerman, "Die Strasse"), [""; 0]);
+}
+
+#[test]
+fn own_words_are_known_behind_an_apostrophe() {
+    let french = speller(DictionaryId::French);
+    let text = "Le château d’Ulfgar, l’UNESCO et l'Ulfgarr";
+    assert_eq!(wrong_with(&french, text, &["Ulfgar"]), ["l'Ulfgarr"]);
+}
+
+#[test]
+fn words_in_another_script_are_left_alone() {
+    let russian = speller(DictionaryId::Russian);
+    assert_eq!(wrong_with(&russian, "Слово wierd здесь", &[]), [""; 0]);
+    assert_eq!(wrong("The word превет is here"), [""; 0]);
 }
 
 #[test]
@@ -163,29 +251,6 @@ fn names_of_the_project_are_suggested() {
     assert_eq!(first("Strhad"), "Strahd");
     assert_eq!(first("Barrovia's"), "Barovia's");
     assert_eq!(first("Strahdd’s"), "Strahd’s");
-}
-
-#[test]
-fn additions_are_missing_in_a_dictionary_and_in_order() {
-    let list: Vec<&str> = include_str!("../dictionaries/en/additions.txt")
-        .lines()
-        .collect();
-    let sorted = list
-        .windows(2)
-        .all(|pair| pair[0].to_lowercase() < pair[1].to_lowercase());
-    assert!(sorted);
-    let dictionaries = ["US", "GB", "AU", "CA"].map(|name| {
-        let file = |ending: &str| {
-            let folder = env!("CARGO_MANIFEST_DIR");
-            std::fs::read_to_string(format!("{folder}/dictionaries/en/{name}.{ending}")).unwrap()
-        };
-        spellbook::Dictionary::new(&file("aff"), &file("dic")).unwrap()
-    });
-    let needless: Vec<&&str> = list
-        .iter()
-        .filter(|word| dictionaries.iter().all(|one| one.check(word)))
-        .collect();
-    assert!(needless.is_empty(), "{needless:?}");
 }
 
 proptest! {

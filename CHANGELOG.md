@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.13
+
+**New**
+- Odist checks the spelling in ten more languages: Dutch, French, German, Italian, Polish, Portuguese, Romanian, Russian, Spanish and Ukrainian.
+- German has dictionaries for Germany, Austria and Switzerland. Portuguese has dictionaries for Portugal and Brazil. Spanish has dictionaries for Spain, Mexico, Argentina and the United States. Other countries use the nearest one.
+
 ## 0.7.12
 
 **New**

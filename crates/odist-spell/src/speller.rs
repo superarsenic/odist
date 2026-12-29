@@ -41,7 +41,16 @@ impl Speller {
     pub fn knows(&self, word: &str, own: &OwnWords) -> bool {
         let is_known = |word: &str| self.dictionary.check(word) || self.additions.has(word);
         let plain = crate::own_words::plain(word);
-        own.has(word) || is_known(&plain) || stem_of(&plain).is_some_and(|(stem, _)| is_known(stem))
+        if own.has(word) || is_known(&plain) {
+            return true;
+        }
+        if self.id.is_english() {
+            return stem_of(&plain).is_some_and(|(stem, _)| is_known(stem));
+        }
+        let joined = plain
+            .rsplit_once('\'')
+            .filter(|_| self.id.joins_with_apostrophe());
+        joined.is_some_and(|(_, name)| own.has(name) || !is_checked(name, self.id.script()))
     }
 
     pub fn mistakes(&self, text: &str, own: &OwnWords) -> Vec<Range<usize>> {
@@ -81,7 +90,10 @@ impl Speller {
     }
 
     fn is_fine(&self, word: &str, has_dot_behind: bool, own: &OwnWords) -> bool {
-        if !is_checked(word) || word.chars().count() > LONGEST_WORD || self.knows(word, own) {
+        if !is_checked(word, self.id.script())
+            || word.chars().count() > LONGEST_WORD
+            || self.knows(word, own)
+        {
             return true;
         }
         if has_dot_behind && self.dictionary.check(&format!("{word}.")) {
@@ -90,7 +102,7 @@ impl Speller {
         word.contains('.')
             && word
                 .split('.')
-                .all(|part| !is_checked(part) || self.knows(part, own))
+                .all(|part| !is_checked(part, self.id.script()) || self.knows(part, own))
     }
 
     pub fn suggestions(&self, word: &str, own: &OwnWords) -> Vec<String> {

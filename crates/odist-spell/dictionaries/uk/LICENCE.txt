@@ -1,0 +1,21 @@
+Ukrainian spelling dictionary
+Version 6.7.5
+Licence used by Odist: MPL-1.1
+Source: https://github.com/LibreOffice/dictionaries/tree/79195b017e6d70151337856c59e7d13d311d6630/uk_UA
+
+Changes made for Odist: the files are written in UTF-8 and compressed.
+Dictionaries of further regions are kept as lists of the words that differ.
+
+Authors: Andriy Rysin, Vasyl Starko and the BrUK team, project dict_uk, https://github.com/brown-uk/dict_uk.
+The text of the Mozilla Public License 1.1 is at https://www.mozilla.org/MPL/1.1/.
+
+------------------------------------------------------------------------
+
+This is Ukrainian spelling dictionary, thesaurus, and hyphenation rules for LibreOffice.org
+that use hunspell as spelling engine and it is based on
+dictionary of dict_uk project https://github.com/brown-uk/dict_uk
+
+oxt package authors:
+  Andriy Rysin <arysin@gmail.com>, 2007 — 2017
+
+This dictionary is licensed under MPL (Mozilla Public License) 1.1 license.

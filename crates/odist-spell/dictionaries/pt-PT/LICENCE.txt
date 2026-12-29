@@ -1,0 +1,96 @@
+Portuguese (Portugal) spelling dictionary
+Collection of 2026-11-24
+Licence used by Odist: MPL-1.1
+Source: https://github.com/LibreOffice/dictionaries/tree/79195b017e6d70151337856c59e7d13d311d6630/pt_PT
+
+Changes made for Odist: the files are written in UTF-8 and compressed.
+Dictionaries of further regions are kept as lists of the words that differ.
+
+The text of the Mozilla Public License 1.1 is at https://www.mozilla.org/MPL/1.1/.
+
+------------------------------------------------------------------------
+
+This is a Portuguese (Portugal) dictionary for Hunspell:
+
+Copyright (C) 2006-2012  José João de Almeida <jj@di.uminho.pt> , 
+	Rui Vilela <ruivilela@di.uminho.pt> ,
+	Alberto Simões <ambs@di.uminho.pt>
+
+Dep. Informática, Universidade do Minho
+Portugal
+
+All dictionary files and associated programs are currently covered by
+the (GPL/LGPL/MPL), by this order. See also COPYING file for more
+details, if available.
+
+Regarding license versions: 
+     1. GPL Version 2
+     2. LGPL Version 2.1
+     3. MPL Version 1.1
+
+To install : Find a suitable application that uses myspell
+    dictionaries like openoffice, or hunspell terminal aplication. Use
+    the program dictionary application (if it has) for installing the
+    dictionaries.  For openoffice, you should make sure that the
+    dictionary.lst file has the following line: DICT pt PT pt_PT
+
+Automatic instalation: You can automatically download our dictionary
+using the available plugins, either from mozilla, or OpenOffice. See
+our site for details.
+
+Latest versions, suggestions, automatic install, informations at
+       http://natura.di.uminho.pt/
+
+------------------------------------------------------------------------
+
+LICENSES:
+
+Extension distribution / Distribuição da extensão
+-------------------------------------------------
+
+Copyright (C) 2008-2012 António Manuel Dias <ammdias@gmail.com>
+  http://maracuja.homeip.net/software/dict
+
+Copyright (C) 2012 Alberto Simões <ambs@di.uminho.pt>
+
+This program is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; either version 2 of the License, or
+(at your option) any later version.
+
+
+Spellchecker / Corrector ortográfico
+------------------------------------
+
+Copyright (C) 2006  Jose Joao de Almeida <jj@di.uminho.pt> , 
+	Rui Vilela <ruivilela@di.uminho.pt> ,
+	Alberto Simões <ambs@di.uminho.pt>
+
+Dep. Informatica, Universidade do Minho
+Portugal
+
+All dictionary files and associated programs are currently covered
+by the GPL and BSD licence
+
+
+Hyphenation dictionary / Dicionário de hifenização
+--------------------------------------------------
+
+Language: Portuguese (pt PT).
+Origin:   Based on the TeX hyphenation tables by Pedro J. de Rezende <rezende@dcc.unicamp.br> (Brazilian) and tuned up by J.Joao Dias Almeida <jj@di.uminho.pt>
+License:  GNU GPL license.
+Author:   conversion author is Paulo Morgado <paulo.morgado@vizzavi.pt>
+
+
+Thesaurus / Dicionário de sinónimos
+-----------------------------------
+
+OpenThesaurus - Deutscher Thesaurus - Version für OpenOffice.org
+Copyright (C) 2003-2006 Daniel Naber (naber at danielnaber de)
+Snapshot, automatisch generiert 2006-08-17 18:17, Sprache: pt_PT
+Homepage: http://www.openthesaurus.de/
+
+This program is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; either version 2 of the License, or
+(at your option) any later version.
