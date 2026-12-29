@@ -1,0 +1,6 @@
+/public/
+/data/
+/content/changes.md
+/content/docs/*
+!/content/docs/_index.md
+/static/schemes.css

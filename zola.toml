@@ -1,0 +1,13 @@
+title = "Odist"
+base_url = "https://superarsenic.github.io/odist"
+generate_robots_txt = false
+skip_content_templating = ["**/*.md"]
+
+[markdown.highlighting]
+error_on_missing_language = true
+theme = "odist"
+extra_themes = ["highlight/odist.json"]
+
+[extra]
+source = "https://github.com/superarsenic/odist"
+downloads = "https://github.com/superarsenic/odist/releases/latest/download/"

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ page.title }} – {{ config.title }}{% endblock %}
+{% block description %}{{ page.description }}{% endblock %}
+{% block in_docs %}{% if page.path is starting_with(pat="/docs/") %} aria-current="page"{% endif %}{% endblock %}
+{% block in_changes %}{% if page.path == "/changes/" %} aria-current="page"{% endif %}{% endblock %}
+{% block content %}
+<div class="reading"><nav class="chapters" aria-label="Chapters">
+{%- if page.path is starting_with(pat="/docs/") -%}
+{%- set docs = get_section(path="docs/_index.md") -%}
+{%- if docs.pages | length > 1 -%}
+{%- for other in docs.pages -%}
+<a class="page" href="{{ other.permalink }}"{% if other.path == page.path %} aria-current="page"{% endif %}>{{ other.title }}</a>
+{%- endfor -%}
+{%- endif -%}
+{%- endif -%}
+{%- for heading in page.toc -%}
+<a href="#{{ heading.id }}">{{ heading.title }}</a>
+{%- for call in heading.children -%}
+{%- if call.title is starting_with(pat="odist.") -%}
+<a class="call" href="#{{ call.id }}">{{ call.title | split(pat="(") | first }}</a>
+{%- endif -%}
+{%- endfor -%}
+{%- endfor -%}
+</nav><main class="paper"><h1>{{ page.title }}</h1>
+{{ page.content | safe }}</main></div>
+{% endblock %}

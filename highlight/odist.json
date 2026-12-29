@@ -1,0 +1,60 @@
+{
+  "name": "odist",
+  "type": "dark",
+  "colors": {
+    "editor.background": "#000000",
+    "editor.foreground": "#ffffff"
+  },
+  "tokenColors": [
+    {
+      "scope": [
+        "string",
+        "punctuation.definition.string"
+      ],
+      "settings": {
+        "foreground": "#000001"
+      }
+    },
+    {
+      "scope": [
+        "meta.template.expression",
+        "meta.interpolation",
+        "source.lua meta.embedded"
+      ],
+      "settings": {
+        "foreground": "#ffffff"
+      }
+    },
+    {
+      "scope": [
+        "constant.numeric"
+      ],
+      "settings": {
+        "foreground": "#000002"
+      }
+    },
+    {
+      "scope": [
+        "entity.name.function",
+        "support.function",
+        "support.type.property-name",
+        "support.type.property-name punctuation"
+      ],
+      "settings": {
+        "foreground": "#000003"
+      }
+    },
+    {
+      "scope": [
+        "keyword.control",
+        "keyword.local",
+        "keyword.operator.logical",
+        "storage",
+        "constant.language"
+      ],
+      "settings": {
+        "foreground": "#000004"
+      }
+    }
+  ]
+}

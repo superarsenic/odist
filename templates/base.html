@@ -1,0 +1,26 @@
+{% set home = get_url(path="@/_index.md") -%}
+<!DOCTYPE html>
+<html lang="en" data-scheme="odist" data-mode="light" data-schemes="{% for scheme in load_data(path="data/schemes.json") %}{{ scheme.id }} {% endfor %}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ config.title }}{% endblock %}</title>
+<meta name="description" content="{% block description %}{% endblock %}">
+<link rel="icon" href="{{ get_url(path="img/icon.svg") }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ get_url(path="schemes.css", cachebust=true) }}">
+<link rel="stylesheet" href="{{ get_url(path="style.css", cachebust=true) }}">
+<script src="{{ get_url(path="scheme.js", cachebust=true) }}"></script>
+</head>
+<body>
+<header class="bar"><a class="home" href="{{ home }}">{{ load_data(path="data/logo.svg", format="plain") | safe }}</a><nav aria-label="Pages">
+<a href="{{ home }}#download">Download</a>
+<a href="{{ home }}#gallery">Gallery</a>
+<a href="{{ get_url(path="@/docs/extensions.md") }}"{% block in_docs %}{% endblock %}>Extension guide</a>
+<a href="{{ get_url(path="@/changes.md") }}"{% block in_changes %}{% endblock %}>What's new</a>
+<a href="{{ config.extra.source }}">GitHub</a>
+</nav></header>
+{% block content %}{% endblock %}
+<footer><p>Odist is free software under the <a href="{{ config.extra.source }}/blob/main/LICENSE">GNU GPL, version 3 or later</a>. <a href="{{ config.extra.source }}/issues">Report a problem</a></p></footer>
+<script src="{{ get_url(path="page.js", cachebust=true) }}"></script>
+</body>
+</html>

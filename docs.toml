@@ -1,0 +1,4 @@
+[[page]]
+file = "extensions.md"
+description = "How to write an extension for Odist in Lua, with every function of the API."
+aliases = ["extensions.html"]
