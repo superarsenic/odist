@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.4
+
+**New**
+- Each project has a window of its own. If you open a second project, it opens in a new window, and the first one stays open. A project that is open already comes to the front.
+- The language and words for spellcheck, the list of tags, the zoom and distraction-free mode belong to each window. Preferences apply to all windows at once.
+- "Quit" closes all windows. The close button of a window closes only that window.
+
 ## 0.8.3
 
 **New**

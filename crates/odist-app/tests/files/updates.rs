@@ -1,5 +1,6 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder, text_in};
+use crate::two_windows::with_a_second_project;
 use gpui::{TestAppContext, px, size};
 use odist_app::updates::{Progress, RELEASES_PAGE, Updates, use_updates};
 use odist_store::StoreError;
@@ -128,6 +129,24 @@ fn an_update_saves_the_text_before_it_restarts(cx: &mut TestAppContext) {
     shelf.wait_for("the restart", |_| updates.counts().2 == 1);
     let restarts = updates.0.lock().unwrap().restarts.clone();
     assert_eq!(restarts, [(Some(chapter), "xyztext".to_owned())]);
+    assert!(!shelf.is_window_open());
+}
+
+#[gpui::test]
+fn an_update_closes_all_windows_before_it_restarts(cx: &mut TestAppContext) {
+    let updates = TestUpdates::with(|plan| plan.is_newer = true, cx);
+    let (mut shelf, _folder, _, _) = with_a_second_project(cx);
+    shelf.command(CHECK);
+    shelf.point_and_click(FOUND);
+    shelf.wait_for("the download", |shelf| shelf.has(READY));
+    shelf.point_and_click(READY);
+    shelf.wait_for("the restart", |shelf| {
+        shelf
+            .cx
+            .executor()
+            .advance_clock(Duration::from_millis(100));
+        updates.counts().2 == 1
+    });
     assert!(!shelf.is_window_open());
 }
 

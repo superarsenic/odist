@@ -13,7 +13,8 @@ use gpui::{
 };
 use gpui_component::theme::{Theme as WidgetTheme, ThemeMode};
 pub use size::{
-    fitting, in_units, on_screen, px, row_height, scale, set_compact, set_scale, space,
+    WindowScales, fitting, in_units, on_screen, px, row_height, scale, set_compact, set_scale,
+    space,
 };
 
 use crate::platform::backdrops;

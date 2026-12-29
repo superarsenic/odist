@@ -4,6 +4,7 @@ use super::computer::{Computer, Opened, OpeningNotes, blank_document, document_o
 use super::export::Exporting;
 use super::headings::ClosedHeadings;
 use super::mailbox::{Sender, mailbox};
+use super::open_projects::{OpenProjects, is_same_folder};
 use super::outlines::AwaitedPlace;
 use super::problem::{
     Problem, Remedy, in_plain_words, name_of, opening_problem, opening_text, publication_text,
@@ -11,7 +12,7 @@ use super::problem::{
 };
 use super::project_settings::{self, ProjectLook, SettingsPlace};
 use super::project_words::ProjectWords;
-use super::settings;
+use super::settings::{Changed, SettingsUser};
 use crate::platform::{Trash, dialogs, system_language, trash};
 use gpui::{
     App, AppContext, AsyncWindowContext, Context, Entity, EventEmitter, Focusable, SharedString,
@@ -61,6 +62,8 @@ pub enum ProjectEvent {
     Entered,
     SettingsReady,
     SettingsChanged,
+    PreferencesChanged,
+    NewWindow(PathBuf, Option<ProjectPath>),
     Finished,
 }
 
@@ -98,14 +101,15 @@ struct Contents {
 
 pub struct Project {
     computer: Arc<Computer>,
-    settings: Option<Arc<ComputerSettings>>,
+    settings: Option<SettingsUser>,
     extension_blocks: Vec<BlockType>,
     extension_code: Arc<[ExtensionCode]>,
     reading_extensions: Option<Task<()>>,
     recent: Vec<PathBuf>,
     pub(super) panes: Panes,
     is_reading: bool,
-    bell: Sender<()>,
+    entering: Option<PathBuf>,
+    bell: Sender<Changed>,
     _listening: Task<()>,
     pub(super) fonts: Fonts,
     folder: Option<PathBuf>,
@@ -255,11 +259,14 @@ impl Project {
         .detach();
         let (bell, mut rings) = mailbox();
         let listening = cx.spawn(async move |project: WeakEntity<Self>, cx| {
-            while rings.next().await.is_some() {
+            while let Some(changed) = rings.next().await {
                 let heard = project.update(cx, |project, cx| {
                     project.read_recent_projects(cx);
                     project.read_extensions(cx);
-                    cx.emit(ProjectEvent::SettingsChanged);
+                    cx.emit(match changed {
+                        Changed::Elsewhere => ProjectEvent::SettingsChanged,
+                        Changed::InAnotherWindow => ProjectEvent::PreferencesChanged,
+                    });
                 });
                 if heard.is_err() {
                     return;
@@ -280,6 +287,7 @@ impl Project {
             }
         })
         .detach();
+        OpenProjects::add(window.window_handle(), cx.weak_entity(), cx);
         let project = Self {
             computer,
             settings: None,
@@ -289,6 +297,7 @@ impl Project {
             recent: Vec::new(),
             panes: Panes::plain(None),
             is_reading: false,
+            entering: None,
             bell,
             _listening: listening,
             fonts,
@@ -320,16 +329,17 @@ impl Project {
 
     fn open_settings(&self, window: &mut Window, cx: &mut Context<Self>) {
         let (computer, bell) = (self.computer.clone(), self.bell.clone());
+        let closing = self.computer.clone();
         let opening = cx.background_spawn(async move {
-            let (settings, notice) = settings::open(&computer, move || bell.send(()));
-            let recent = settings.recent_projects();
+            let (settings, notice) = computer.settings.open(&computer, bell);
+            let recent = settings.settings.recent_projects();
             (settings, notice, recent)
         });
         cx.spawn_in(window, async move |project, cx| {
             let (settings, notice, recent) = opening.await;
-            let kept = settings.clone();
+            let mut opened = Some(settings);
             let used = project.update_in(cx, |project, window, cx| {
-                project.settings = Some(settings);
+                project.settings = opened.take();
                 project.read_extensions(cx);
                 project.recent = recent;
                 if let Some(notice) = notice {
@@ -340,8 +350,8 @@ impl Project {
                 project.go_on(window, cx);
                 cx.notify();
             });
-            if used.is_err() {
-                cx.background_spawn(async move { settings::close(kept) })
+            if let Some(settings) = opened.filter(|_| used.is_err()) {
+                cx.background_spawn(async move { closing.settings.close(settings) })
                     .await;
             }
         })
@@ -349,7 +359,7 @@ impl Project {
     }
 
     fn read_recent_projects(&self, cx: &mut Context<Self>) {
-        let Some(settings) = self.settings.clone() else {
+        let Some(settings) = self.shared_settings() else {
             return;
         };
         let reading = cx.background_spawn(async move { settings.recent_projects() });
@@ -387,7 +397,7 @@ impl Project {
     }
 
     pub fn read_extensions(&mut self, cx: &mut Context<Self>) {
-        let Some(settings) = self.settings.clone() else {
+        let Some(settings) = self.shared_settings() else {
             return;
         };
         let installed = InstalledExtensions::in_folder(&self.data_folder());
@@ -415,7 +425,25 @@ impl Project {
     }
 
     pub fn settings(&self) -> Option<&ComputerSettings> {
-        self.settings.as_deref()
+        self.settings.as_ref().map(|user| &*user.settings)
+    }
+
+    fn shared_settings(&self) -> Option<Arc<ComputerSettings>> {
+        self.settings.as_ref().map(|user| user.settings.clone())
+    }
+
+    pub fn tell_other_windows(&self) {
+        if let Some(user) = &self.settings {
+            self.computer.settings.tell_others(user);
+        }
+    }
+
+    pub(super) fn folder_shown_or_awaited(&self) -> Option<&Path> {
+        match &self.plan {
+            Some(Plan::Open(folder, _)) => Some(folder),
+            Some(Plan::Finish) => None,
+            _ => self.entering.as_deref().or(self.folder.as_deref()),
+        }
     }
 
     pub fn is_busy(&self) -> bool {
@@ -441,7 +469,7 @@ impl Project {
     }
 
     pub fn forget_recent(&mut self, project: &Path, cx: &mut Context<Self>) {
-        if let Some(settings) = &self.settings {
+        if let Some(settings) = self.settings() {
             settings.forget_project(project);
         }
         self.recent.retain(|recent| recent != project);
@@ -575,11 +603,50 @@ impl Project {
             return;
         };
         let chapter = ProjectPath::of(&folder, &file).filter(|_| is_document_name(&file));
-        self.follow(Plan::Open(folder, chapter), window, cx);
+        self.open_in_a_window(folder, chapter, window, cx);
     }
 
     pub fn open_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        self.follow(Plan::Open(folder, None), window, cx);
+        self.open_in_a_window(folder, None, window, cx);
+    }
+
+    fn open_in_a_window(
+        &mut self,
+        folder: PathBuf,
+        chapter: Option<ProjectPath>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some((other, project)) = OpenProjects::showing(&folder, cx.entity_id(), cx) {
+            let _ = cx.update_window(other, |_, window, cx| {
+                window.activate_window();
+                project.update(cx, |project, cx| project.come_forward(chapter, window, cx));
+            });
+            return;
+        }
+        let shown = self.folder_shown_or_awaited();
+        let is_free = shown.is_none_or(|shown| is_same_folder(shown, &folder));
+        if is_free || !OpenProjects::has_begun(cx) {
+            self.follow(Plan::Open(folder, chapter), window, cx);
+        } else {
+            cx.emit(ProjectEvent::NewWindow(folder, chapter));
+        }
+    }
+
+    fn come_forward(
+        &mut self,
+        chapter: Option<ProjectPath>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(Plan::Open(_, wanted)) = &mut self.plan {
+            *wanted = chapter.or(wanted.take());
+            return;
+        }
+        cx.emit(ProjectEvent::Entered);
+        if let Some(chapter) = chapter {
+            self.open_chapter(&chapter, window, cx);
+        }
     }
 
     pub fn open_last(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -644,6 +711,7 @@ impl Project {
 
     fn close_settings(&mut self, cx: &mut Context<Self>) {
         let settings = self.settings.take();
+        let computer = self.computer.clone();
         let creating = self.creating.take();
         cx.spawn(async move |project, cx| {
             if let Some(creating) = creating {
@@ -655,7 +723,7 @@ impl Project {
                     project_settings::close(kept, &folder);
                 }
                 if let Some(settings) = settings {
-                    settings::close(settings);
+                    computer.settings.close(settings);
                 }
             })
             .await;
@@ -672,10 +740,11 @@ impl Project {
         cx: &mut Context<Self>,
     ) {
         let place = self.settings_place(folder.clone());
-        let Some(settings) = self.settings.clone() else {
+        let Some(settings) = self.shared_settings() else {
             return;
         };
         self.is_reading = true;
+        self.entering = Some(folder.clone());
         let creating = self.creating.take();
         cx.spawn_in(window, async move |project, cx| {
             if let Some(creating) = creating {
@@ -698,6 +767,7 @@ impl Project {
             let (contents, kept_again) = reading.await;
             let _ = project.update_in(cx, |project, window, cx| {
                 project.is_reading = false;
+                project.entering = None;
                 project.kept = kept_again;
                 cx.notify();
                 match contents {
@@ -721,7 +791,7 @@ impl Project {
         cx: &mut Context<Self>,
     ) {
         let folder = contents.folder;
-        if let Some(settings) = &self.settings {
+        if let Some(settings) = self.settings() {
             settings.remember_project(&folder);
         }
         self.read_recent_projects(cx);
@@ -910,7 +980,7 @@ impl Project {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<Entity<Chapter>, StoreError> {
-        let settings = self.settings.as_ref();
+        let settings = self.settings();
         let author = settings.map_or_else(Id::generate, |settings| settings.author_id());
         let look = ChapterLook {
             styles: self.look.styles.clone(),
@@ -967,7 +1037,7 @@ impl Project {
     }
 
     pub(super) fn keep_view(&self) {
-        if let Some((folder, settings)) = self.folder.as_deref().zip(self.settings.as_ref()) {
+        if let Some((folder, settings)) = self.folder.as_deref().zip(self.settings()) {
             settings.keep_view(folder, &self.panes);
         }
     }
@@ -1554,7 +1624,7 @@ impl Project {
             project_settings::close(kept, &folder);
         }
         if let Some(settings) = self.settings.take() {
-            settings::close(settings);
+            self.computer.settings.close(settings);
         }
     }
 
@@ -1599,7 +1669,7 @@ impl Project {
         self.is_save_problem_told = problem.is_some();
     }
 
-    pub(super) const fn computer(&self) -> &Arc<Computer> {
+    pub const fn computer(&self) -> &Arc<Computer> {
         &self.computer
     }
 

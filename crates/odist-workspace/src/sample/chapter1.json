@@ -231,13 +231,13 @@
     {
       "id": "2b822b4b-5cbe-5f2b-91da-e1ffda2c53c0",
       "kind": "paragraph",
-      "text": "Push Ctrl+Shift+Del to move a chapter to the trash. Odist asks you before it moves the chapter. Push Ctrl+Alt+P to open a different project or to make a new project.",
+      "text": "Push Ctrl+Shift+Del to move a chapter to the trash. Odist asks you before it moves the chapter. Push Ctrl+Alt+P to open a different project or to make a new project. Each project has its own window.",
       "runs": [
         {"length": 5},
         {"length": 14, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 82},
         {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 54}
+        {"length": 87}
       ]
     },
     {

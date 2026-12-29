@@ -85,14 +85,14 @@ mod window_title;
 mod word_count;
 
 use crate::commands::bindings_in;
-use crate::files::{Computer, Project};
+use crate::files::{Computer, OpenProjects, Project};
 use crate::start::after_first_frame;
 use crate::updates::updates;
 pub(crate) use button::button;
 pub(crate) use color_chooser::{ColorChooser, ColorEvent};
 use gpui::{
-    App, AppContext, Bounds, Result, Task, TitlebarOptions, WindowBounds, WindowDecorations,
-    WindowHandle, WindowOptions, px, size,
+    App, AppContext, Bounds, Result, Task, TitlebarOptions, Window, WindowBounds,
+    WindowDecorations, WindowHandle, WindowOptions, point, px, size,
 };
 use gpui_component::{Root, TitleBar};
 use main_window::NAME;
@@ -111,6 +111,7 @@ const WIDTH: f32 = 1120.0;
 const HEIGHT: f32 = 800.0;
 const SMALLEST_WIDTH: f32 = 640.0;
 const SMALLEST_HEIGHT: f32 = 320.0;
+const STEP_ASIDE: f32 = 32.0;
 const TIMES_TO_TIDY: usize = 10;
 const BETWEEN_TIDYING: Duration = Duration::from_secs(1);
 const UPDATE_FAILED: &str = "The new version could not be started. This is the former one.";
@@ -142,10 +143,24 @@ fn window_icon() -> Option<Arc<image::RgbaImage>> {
     Some(Arc::new(icon.into_rgba8()))
 }
 
-fn options(cx: &App) -> WindowOptions {
+fn in_the_middle(cx: &App) -> WindowBounds {
     let extent = size(px(WIDTH), px(HEIGHT));
+    WindowBounds::Windowed(Bounds::centered(None, extent, cx))
+}
+
+fn beside(window: &Window, cx: &App) -> WindowBounds {
+    match window.window_bounds() {
+        WindowBounds::Windowed(bounds) => WindowBounds::Windowed(Bounds {
+            origin: bounds.origin + point(px(STEP_ASIDE), px(STEP_ASIDE)),
+            size: bounds.size,
+        }),
+        _ => in_the_middle(cx),
+    }
+}
+
+fn options(bounds: WindowBounds) -> WindowOptions {
     WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, extent, cx))),
+        window_bounds: Some(bounds),
         window_min_size: Some(size(px(SMALLEST_WIDTH), px(SMALLEST_HEIGHT))),
         window_decorations: Some(WindowDecorations::Client),
         titlebar: Some(TitlebarOptions {
@@ -164,28 +179,48 @@ pub fn open(
     wanted: Option<PathBuf>,
     cx: &mut App,
 ) -> Task<Result<WindowHandle<Root>>> {
-    let options = options(cx);
-    cx.open_window(options, move |window, cx| {
+    OpenProjects::begin(cx);
+    let families = fonts.clone();
+    let opening = open_window(computer, fonts, wanted, in_the_middle(cx), cx);
+    cx.spawn(async move |cx| {
+        let opened = opening.await?;
+        opened.update(cx, |root, window, cx| {
+            after_first_frame(window, move |cx| {
+                let reading = cx.background_spawn(async { families.read_every_family() });
+                reading.detach();
+                finish_update(cx);
+            });
+            let main = root.view().clone().downcast::<MainWindow>();
+            let Ok(main) = main else {
+                return;
+            };
+            main.update(cx, |main, cx| {
+                main.project().update(cx, |project, cx| project.recover(cx));
+                if has_update_failed() {
+                    main.tell(UPDATE_FAILED, cx);
+                }
+            });
+        })?;
+        Ok(opened)
+    })
+}
+
+fn open_window(
+    computer: Arc<Computer>,
+    fonts: Fonts,
+    wanted: Option<PathBuf>,
+    bounds: WindowBounds,
+    cx: &mut App,
+) -> Task<Result<WindowHandle<Root>>> {
+    cx.open_window(options(bounds), move |window, cx| {
         window.set_window_title(NAME);
-        let families = fonts.clone();
-        after_first_frame(window, move |cx| {
-            let reading = cx.background_spawn(async { families.read_every_family() });
-            reading.detach();
-            finish_update(cx);
-        });
         let project = cx.new(|cx| Project::new(computer, fonts, window, cx));
-        project.update(cx, |project, cx| {
-            project.recover(cx);
-            match wanted {
-                Some(file) if file.is_file() => project.open_file(file, window, cx),
-                Some(folder) => project.open_folder(folder, window, cx),
-                None => project.open_last_if_wanted(window, cx),
-            }
+        project.update(cx, |project, cx| match wanted {
+            Some(file) if file.is_file() => project.open_file(file, window, cx),
+            Some(folder) => project.open_folder(folder, window, cx),
+            None => project.open_last_if_wanted(window, cx),
         });
         let main = cx.new(|cx| MainWindow::new(project, window, cx));
-        if has_update_failed() {
-            main.update(cx, |main, cx| main.tell(UPDATE_FAILED, cx));
-        }
         cx.new(|cx| Root::new(main, window, cx))
     })
 }

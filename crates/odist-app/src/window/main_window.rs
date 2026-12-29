@@ -48,7 +48,7 @@ use crate::editor::{
     LabelWanted, LinkCommand, LinkEvent, MenuWanted, NamedPart, OfWindow, RevisionsWanted, Shared,
     Spelling, TableCommand, TypedOver, Writer, Zoom, ZoomStep,
 };
-use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
+use crate::files::{Chapter, OpenProjects, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
 use crate::message_bar::MessageBar;
 use crate::platform::{backdrop_of, backdrops, has_own_title_bar, room_in};
@@ -56,7 +56,7 @@ use crate::theme::InterfaceFont;
 use crate::theme::{
     ACCENT_OF_SCHEME, Accent, OWN_ACCENT, Palette as ColorScheme, Theme, font_size, small_font_size,
 };
-use crate::theme::{fitting, in_units, set_compact, set_scale};
+use crate::theme::{WindowScales, fitting, in_units, set_compact, set_scale};
 use crate::theme::{px, row_height, space};
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
@@ -73,8 +73,8 @@ use odist_core::style::ParagraphChanges;
 use odist_core::{NotePlace, PageSetup, Position, StyleRef};
 use odist_workspace::CursorColor;
 use odist_workspace::{
-    ComputerSettings, ExportPlan, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch,
-    WindowBackground, larger_zoom, smaller_zoom,
+    ComputerSettings, ExportPlan, LARGEST_ZOOM, LightOrDark, ProjectPath, SMALLEST_ZOOM, SidePanel,
+    Switch, WindowBackground, larger_zoom, smaller_zoom,
 };
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -178,7 +178,7 @@ pub struct MainWindow {
     worn_background: WindowBackground,
     _watching_keys: Task<()>,
     keyboard: Option<Entity<Keyboard<Self>>>,
-    _changes: [Subscription; 15],
+    _changes: [Subscription; 16],
 }
 
 const FURTHER_SWITCHES: [&str; 9] = [
@@ -222,6 +222,9 @@ impl MainWindow {
                 known.wear(main.shown_in, cx);
             }),
             cx.on_release(|main, cx| main.take_off(cx)),
+            cx.observe_global_in::<WindowScales>(window, |main, window, cx| {
+                main.wear_size(window, cx);
+            }),
             cx.observe_in(&words, window, |main, _, window, cx| {
                 main.extensions_follow(window, cx);
                 cx.notify();
@@ -252,7 +255,7 @@ impl MainWindow {
                     settings.set_own_colors(own);
                 }
             }),
-            cx.observe_window_appearance(window, |main, _, cx| main.wear_settings(cx)),
+            cx.observe_window_appearance(window, |main, _, cx| main.wear_own_settings(cx)),
             cx.observe_window_activation(window, |main, window, cx| {
                 let settings = main.project.read(cx).settings();
                 if let Some(settings) = settings.filter(|_| window.is_window_active()) {
@@ -320,6 +323,7 @@ impl MainWindow {
         KnownTags::take_off(self.shown_in, cx);
         Spelling::take_off(self.shown_in, cx);
         Zoom::take_off(self.shown_in, cx);
+        WindowScales::forget(self.shown_in, cx);
     }
 
     pub fn project(&self) -> &Entity<Project> {
@@ -505,8 +509,16 @@ impl MainWindow {
             }
             ProjectEvent::Entered => self.leave_start(window, cx),
             ProjectEvent::Named(path) => self.ask_for_name(path.clone(), window, cx),
+            ProjectEvent::NewWindow(folder, chapter) => {
+                self.open_beside(folder, chapter.as_ref(), window, cx);
+            }
+            ProjectEvent::PreferencesChanged => {
+                self.wear_own_settings(cx);
+                self.wear_size(window, cx);
+                self.cover_view(window, cx);
+            }
             ProjectEvent::SettingsReady | ProjectEvent::SettingsChanged => {
-                self.wear_settings(cx);
+                self.wear_own_settings(cx);
                 self.wear_size(window, cx);
                 self.wear_zoom(window, cx);
                 self.cover_view(window, cx);
@@ -534,6 +546,35 @@ impl MainWindow {
     }
 
     pub(super) fn wear_settings(&self, cx: &mut Context<Self>) {
+        self.wear_own_settings(cx);
+        self.project.read(cx).tell_other_windows();
+    }
+
+    fn open_beside(
+        &mut self,
+        folder: &Path,
+        chapter: Option<&ProjectPath>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.leave_start(window, cx);
+        let wanted = chapter.map_or_else(|| folder.to_owned(), |chapter| chapter.inside(folder));
+        let project = self.project.read(cx);
+        let (computer, fonts) = (project.computer().clone(), project.fonts().clone());
+        let bounds = super::beside(window, cx);
+        let opening = super::open_window(computer, fonts, Some(wanted), bounds, cx);
+        cx.spawn_in(window, async move |main, cx| {
+            if let Err(error) = opening.await {
+                let problem = Problem::plain("The window could not be opened", error.to_string());
+                let _ = main.update_in(cx, |main, window, cx| {
+                    main.tell_problem(problem, window, cx);
+                });
+            }
+        })
+        .detach();
+    }
+
+    pub(super) fn wear_own_settings(&self, cx: &mut Context<Self>) {
         let settings = self.project.read(cx).settings();
         let theme = Theme::chosen(settings, cx);
         let font = InterfaceFont::chosen(settings);
@@ -575,8 +616,10 @@ impl MainWindow {
         let room = [room.width, room.height].map(f32::from);
         let least = [SMALLEST_WIDTH, SMALLEST_HEIGHT];
         let is_compact = settings.is_some_and(|settings| settings.is_on(Switch::Compact));
-        let is_resized = set_scale(fitting(size.unwrap_or_default().scale(), room, least));
+        let fits = fitting(size.unwrap_or_default().scale(), room, least);
+        let is_resized = set_scale(WindowScales::keep(self.shown_in, fits, cx));
         if set_compact(is_compact) || is_resized {
+            let settings = self.project.read(cx).settings();
             Theme::chosen(settings, cx).apply(cx);
             self.cover_view(window, cx);
             self.show_matches(cx);
@@ -1845,7 +1888,10 @@ fn run_in_project(
     cx: &mut Context<Project>,
 ) {
     match command {
-        WindowCommand::Quit => project.finish(window, cx),
+        WindowCommand::Quit => {
+            project.finish(window, cx);
+            OpenProjects::finish_others(cx.entity_id(), cx);
+        }
         WindowCommand::OpenFolder => project.choose_folder(window, cx),
         WindowCommand::OpenProjectFile => project.choose_project_file(window, cx),
         WindowCommand::OpenSample => project.open_sample(window, cx),

@@ -1,5 +1,6 @@
-use gpui::Pixels;
+use gpui::{App, Global, Pixels, WindowId};
 use std::cell::Cell;
+use std::collections::HashMap;
 
 const COMPACT_ROW: f32 = 0.82;
 const COMPACT_SPACE: f32 = 0.7;
@@ -8,6 +9,28 @@ const LOWEST_ROW: f32 = 24.0;
 thread_local! {
     static SCALE: Cell<f32> = const { Cell::new(1.0) };
     static IS_COMPACT: Cell<bool> = const { Cell::new(false) };
+}
+
+#[derive(Default)]
+pub struct WindowScales(HashMap<WindowId, f32>);
+
+impl Global for WindowScales {}
+
+impl WindowScales {
+    pub fn keep(window: WindowId, fits: f32, cx: &mut App) -> f32 {
+        let known = cx.try_global::<Self>();
+        if known.and_then(|scales| scales.0.get(&window)) != Some(&fits) {
+            cx.default_global::<Self>().0.insert(window, fits);
+        }
+        let scales = cx.global::<Self>().0.values().copied();
+        scales.fold(fits, f32::min)
+    }
+
+    pub fn forget(window: WindowId, cx: &mut App) {
+        if cx.has_global::<Self>() {
+            cx.global_mut::<Self>().0.remove(&window);
+        }
+    }
 }
 
 pub fn scale() -> f32 {

@@ -3,6 +3,7 @@ use super::button::button;
 use super::dialogs::{Dismiss, KEYS, frame};
 use super::main_window::{MainWindow, NAME, Question};
 use super::toolbar::icon;
+use crate::files::OpenProjects;
 use crate::platform::room_in;
 use crate::theme::{Theme, in_units, px, row_height, small_font_size, space};
 use crate::updates::{RELEASES_PAGE, Updates, VERSION, in_plain_words, updates};
@@ -538,9 +539,24 @@ impl MainWindow {
         let chapter = chapter.map(|chapter| chapter.read(cx).path().to_owned());
         let open = chapter.or_else(|| project.folder().map(ToOwned::to_owned));
         self.restart = Some(Restart { version, open });
-        self.project()
-            .clone()
-            .update(cx, |project, cx| project.finish(window, cx));
+        let itself = self.project().entity_id();
+        OpenProjects::finish_others(itself, cx);
+        cx.spawn_in(window, async move |main, cx| {
+            loop {
+                let is_alone = cx.update(|_, cx| OpenProjects::others(itself, cx).is_empty())?;
+                if is_alone {
+                    break;
+                }
+                cx.background_executor().timer(BETWEEN_LOOKS).await;
+            }
+            main.update_in(cx, |main, window, cx| {
+                if main.restart.is_some() {
+                    let project = main.project().clone();
+                    project.update(cx, |project, cx| project.finish(window, cx));
+                }
+            })
+        })
+        .detach();
     }
 
     pub(super) fn restart_updated(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {

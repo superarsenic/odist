@@ -74,7 +74,7 @@ impl MainWindow {
     }
 
     fn show_quiet(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.wear_settings(cx);
+        self.wear_own_settings(cx);
         self.settle_focus(window, cx);
     }
 

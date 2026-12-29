@@ -1,4 +1,5 @@
 use super::saver::{Changed, Saver, StartSaving, save_with_a_writer};
+use super::settings::SharedSettings;
 use crate::platform::Folders;
 use odist_core::edit::{ChapterDetails, set_details};
 use odist_core::{Document, DocumentParts, EventRef, Id, Node, Position, Selection, Text};
@@ -12,6 +13,7 @@ const CHANGED_ELSEWHERE: &str = "it was changed somewhere else meanwhile";
 pub struct Computer {
     pub folders: Box<dyn Folders>,
     start_saving: StartSaving,
+    pub(super) settings: SharedSettings,
 }
 
 pub struct Opened {
@@ -36,6 +38,7 @@ impl Computer {
         Self {
             folders: Box::new(folders),
             start_saving,
+            settings: SharedSettings::default(),
         }
     }
 
