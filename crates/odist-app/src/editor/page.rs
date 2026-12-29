@@ -226,6 +226,13 @@ impl Page {
         }
     }
 
+    fn is_on_movable_heading(&self) -> bool {
+        let Selection { anchor, caret } = self.selection;
+        let mut sections = self.outline.sections().iter();
+        anchor.node == caret.node
+            && sections.any(|section| section.is_movable && section.heading == caret.node)
+    }
+
     pub fn outline(&self) -> &Outline {
         &self.outline
     }
@@ -359,6 +366,10 @@ impl Page {
             Condition::HasCharacterStyle => self.character_style() != Shared::None,
             Condition::InExtensionBlock => {
                 edit::extension_block_around(self.document(), self.selection).is_some()
+            }
+            Condition::CanMoveParagraph => {
+                !self.is_on_movable_heading()
+                    && edit::can_move_paragraphs(self.document(), self.selection)
             }
             Condition::CanHoldBreak => edit::can_insert_break(self.document(), self.selection),
             Condition::HasBreak => !edit::remove_breaks(self.document(), self.selection).is_empty(),
@@ -494,6 +505,9 @@ impl Page {
                     self.styles.is_followed_by_body(style)
                 });
                 self.commit(edit)
+            }
+            EditorCommand::MoveParagraphs(side) => {
+                self.commit(edit::move_paragraphs(document, selection, side))
             }
             EditorCommand::Contents(command) => self.run_on_contents(command),
             EditorCommand::RemoveExtensionBlock => {

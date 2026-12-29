@@ -8,6 +8,7 @@ use super::links::LinkCommand;
 use super::lists::ListCommand;
 use super::pasting::PasteWish;
 use super::tables::TableCommand;
+use odist_core::edit::Side;
 use odist_core::{Alignment, CharacterStyleRef, Look, NamedColor, ParagraphBreak, StyleRef};
 use odist_interchange::PasteLook;
 use odist_layout::Movement;
@@ -21,6 +22,7 @@ pub enum EditorCommand {
     TakeTag,
     BreakParagraph,
     BreakLine,
+    MoveParagraphs(Side),
     DeleteBackward,
     DeleteForward,
     DeleteWordBackward,
@@ -84,7 +86,15 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 71] = [
+const EDITS: [(&str, EditorCommand); 73] = [
+    (
+        "editor.paragraph.moveUp",
+        EditorCommand::MoveParagraphs(Side::Before),
+    ),
+    (
+        "editor.paragraph.moveDown",
+        EditorCommand::MoveParagraphs(Side::After),
+    ),
     (
         "editor.character.apply.emphasis",
         EditorCommand::CharacterStyle(Some(CharacterStyleRef::Emphasis)),

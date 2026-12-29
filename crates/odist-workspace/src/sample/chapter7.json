@@ -111,13 +111,13 @@
     {
       "id": "dd445aef-47b7-5aa6-9e90-a7d1403b796b",
       "kind": "paragraph",
-      "text": "A section is a heading and the text below it. Push Alt+Shift+Up or Alt+Shift+Down to move the section that contains the cursor. In a table, these keys move a row.",
+      "text": "A section is a heading and the text below it. Push Alt+Shift+Up or Alt+Shift+Down to move it when the cursor is in the heading. In other text, these keys move the paragraph. In a table, they move a row.",
       "runs": [
         {"length": 51},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 4},
         {"length": 14, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 81}
+        {"length": 121}
       ]
     },
     {

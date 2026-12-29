@@ -2022,8 +2022,10 @@ impl CommandHost for MainWindow {
         match WindowCommand::called(command.id) {
             Some(known) => self.can_run_in_window(known, command.needs, cx),
             None => {
+                let is_for_the_outline =
+                    command.needs == Condition::CanMoveParagraph && self.side.means_a_heading();
                 let view = self.view(cx).filter(|_| !self.is_start_shown(cx));
-                view.is_some_and(|view| view.read(cx).can_run(command, cx))
+                !is_for_the_outline && view.is_some_and(|view| view.read(cx).can_run(command, cx))
             }
         }
     }

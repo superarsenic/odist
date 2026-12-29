@@ -444,6 +444,8 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.character.none", "No character style", HasCharacterStyle, [], "ftn";
     }
     Edit {
+        "editor.paragraph.moveUp", "Move paragraph up", CanMoveParagraph, ["Alt+Shift+Up"], "eK";
+        "editor.paragraph.moveDown", "Move paragraph down", CanMoveParagraph, ["Alt+Shift+Down"], "eJ";
         "editor.section.moveUp", "Move section up", CanMoveSectionUp, ["Alt+Shift+Up"], "ou";
         "editor.section.moveDown", "Move section down", CanMoveSectionDown, ["Alt+Shift+Down"], "od";
     }

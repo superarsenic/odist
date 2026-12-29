@@ -248,6 +248,27 @@ fn the_section_at_the_cursor_moves_with_a_shortcut(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn in_a_text_the_paragraph_moves_and_not_its_section(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_project(&folder, &["Doc"], cx);
+    write_sections(&mut shelf);
+    let lines = |shelf: &mut Shelf| shelf.written().lines().collect::<Vec<_>>().join(" ");
+    assert_eq!(lines(&mut shelf), "One first Sub second Two third");
+    shelf.strike("alt-shift-up");
+    assert_eq!(lines(&mut shelf), "One first Sub second third Two");
+    assert_eq!(caret_text(&mut shelf), ("third".into(), 5));
+    shelf.strike("alt-shift-up shift-up alt-shift-up");
+    assert_eq!(lines(&mut shelf), "One Sub third first second Two");
+    shelf.strike("ctrl-z ctrl-z ctrl-z");
+    assert_eq!(lines(&mut shelf), "One first Sub second Two third");
+    shelf.strike("alt-shift-down");
+    assert_eq!(lines(&mut shelf), "One first Sub second Two third");
+    shelf.command("editor.section.moveUp");
+    assert_eq!(shelf.titles_in_outline(), ["Two", "One", "Sub"]);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
 fn vim_goes_back_from_a_heading_opened_in_the_outline(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_project(&folder, &["Doc"], cx);

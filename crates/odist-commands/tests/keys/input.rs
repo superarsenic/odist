@@ -54,7 +54,11 @@ fn a_shared_shortcut_names_the_more_specific_command_first() {
     let keymap = Keymap::of_system(System::Other);
     assert_eq!(
         pressed(&keymap, &press("Alt+Shift+Up")),
-        run(&["editor.table.moveRowUp", "editor.section.moveUp"])
+        run(&[
+            "editor.table.moveRowUp",
+            "editor.paragraph.moveUp",
+            "editor.section.moveUp"
+        ])
     );
 }
 

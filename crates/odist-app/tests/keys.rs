@@ -140,10 +140,18 @@ fn shift_is_found_again_for_the_number_row(cx: &mut TestAppContext) {
 fn the_first_possible_command_of_a_shared_shortcut_runs(cx: &mut TestAppContext) {
     let mut desk = Desk::new(cx);
     assert_eq!(desk.press("alt-shift-up"), ["editor.table.moveRowUp"]);
-    desk.notebook.update(&mut desk.cx, |notebook, _| {
-        notebook.impossible = vec![Condition::InTable];
-    });
-    assert_eq!(desk.press("alt-shift-up"), ["editor.section.moveUp"]);
+    for (impossible, expected) in [
+        (vec![Condition::InTable], "editor.paragraph.moveUp"),
+        (
+            vec![Condition::InTable, Condition::CanMoveParagraph],
+            "editor.section.moveUp",
+        ),
+    ] {
+        desk.notebook.update(&mut desk.cx, |notebook, _| {
+            notebook.impossible = impossible;
+        });
+        assert_eq!(desk.press("alt-shift-up"), [expected]);
+    }
 }
 
 #[gpui::test]

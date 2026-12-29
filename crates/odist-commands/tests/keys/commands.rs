@@ -14,11 +14,19 @@ const SHARED_SHORTCUTS: [(&str, &[&str]); 3] = [
     ),
     (
         "Alt+Shift+Up",
-        &["editor.table.moveRowUp", "editor.section.moveUp"],
+        &[
+            "editor.table.moveRowUp",
+            "editor.paragraph.moveUp",
+            "editor.section.moveUp",
+        ],
     ),
     (
         "Alt+Shift+Down",
-        &["editor.table.moveRowDown", "editor.section.moveDown"],
+        &[
+            "editor.table.moveRowDown",
+            "editor.paragraph.moveDown",
+            "editor.section.moveDown",
+        ],
     ),
 ];
 

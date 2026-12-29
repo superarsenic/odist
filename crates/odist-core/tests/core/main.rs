@@ -17,6 +17,7 @@ mod language;
 mod links;
 mod list;
 mod matching;
+mod moving;
 mod numbers;
 mod operation;
 mod page;

@@ -342,6 +342,10 @@ impl Sidebar {
         &self.outline
     }
 
+    pub(super) fn means_a_heading(&self) -> bool {
+        self.is_outline_used || self.heading_menu.is_some()
+    }
+
     pub fn use_outline(&mut self, is_used: bool) {
         self.is_outline_used = is_used;
     }
@@ -1033,7 +1037,7 @@ impl MainWindow {
     }
 
     fn section_meant(&self, cx: &App) -> Option<Id> {
-        if self.side.is_outline_used || self.side.heading_menu.is_some() {
+        if self.side.means_a_heading() {
             return self.side.chosen_heading;
         }
         self.section_around_caret(cx)

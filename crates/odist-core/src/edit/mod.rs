@@ -19,6 +19,7 @@ mod lines;
 mod links;
 mod lists;
 mod matching;
+mod moving;
 mod paragraphs;
 mod pictures;
 mod removal;
@@ -82,6 +83,7 @@ pub use lists::{
     start_typed_format, toggle_checked, toggle_list,
 };
 pub use matching::{ParagraphValue, adopt_style, selected_look, set_paragraph_value};
+pub use moving::{can_move_paragraphs, move_paragraphs};
 pub use paragraphs::{break_paragraph, end_paragraph, is_followed_by_body, split_paragraph};
 pub use pictures::{
     add_picture_caption, insert_pictures, insert_pictures_in_text, move_picture_into_text,

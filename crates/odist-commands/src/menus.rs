@@ -207,10 +207,13 @@ pub const MENUS: &[Menu] = &[
             entry("palette.commands"),
             Separator,
             submenu(
-                "Move section",
+                "Move",
                 &[
-                    entry("editor.section.moveUp").named("Up"),
-                    entry("editor.section.moveDown").named("Down"),
+                    entry("editor.paragraph.moveUp").named("Paragraph up"),
+                    entry("editor.paragraph.moveDown").named("Paragraph down"),
+                    Separator,
+                    entry("editor.section.moveUp").named("Section up"),
+                    entry("editor.section.moveDown").named("Section down"),
                 ],
             ),
             Part(When(HasReview), COMMENTS),

@@ -50,6 +50,8 @@ const ON_MAC: &[(&str, &[&str])] = &[
     ("editor.table.moveRowDown", &["Ctrl+Mod+Shift+Down"]),
     ("editor.table.moveColumnLeft", &["Ctrl+Mod+Shift+Left"]),
     ("editor.table.moveColumnRight", &["Ctrl+Mod+Shift+Right"]),
+    ("editor.paragraph.moveUp", &["Ctrl+Mod+Shift+Up"]),
+    ("editor.paragraph.moveDown", &["Ctrl+Mod+Shift+Down"]),
     ("editor.section.moveUp", &["Ctrl+Mod+Shift+Up"]),
     ("editor.section.moveDown", &["Ctrl+Mod+Shift+Down"]),
     ("workspace.deleteChapter", &["Mod+Shift+Backspace"]),
@@ -156,7 +158,12 @@ mod tests {
         "Mod+Alt+Esc",
         "Mod+Shift+Q",
     ];
-    const SHARED_BY_PLACE: [&str; 2] = ["editor.section.moveUp", "editor.section.moveDown"];
+    const SHARED_BY_PLACE: [&str; 4] = [
+        "editor.paragraph.moveUp",
+        "editor.paragraph.moveDown",
+        "editor.section.moveUp",
+        "editor.section.moveDown",
+    ];
 
     fn everywhere() -> impl Iterator<Item = Command> {
         let local = LOCAL_COMMANDS.iter().map(|local| local.command);

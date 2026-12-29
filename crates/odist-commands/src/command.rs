@@ -116,6 +116,7 @@ pub enum Condition {
     CanSplitTable,
     CanJoinTables,
     HasCharacterStyle,
+    CanMoveParagraph,
     CanMoveSectionUp,
     CanMoveSectionDown,
     CanMoveChapterUp,

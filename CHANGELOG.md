@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.19
+
+**New**
+- "Move paragraph up" (Alt+Shift+Up) and "Move paragraph down" (Alt+Shift+Down) move the paragraph with the cursor, or all paragraphs that you selected. The commands are in the menu Edit under "Move".
+
+**Changed**
+- Alt+Shift+Up and Alt+Shift+Down move a section only when the cursor is in its heading. In other text they move the paragraph. "Move section up" and "Move section down" in the menu still work from everywhere in a section.
+
 ## 0.8.18
 
 **Changed**
