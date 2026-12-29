@@ -1,5 +1,33 @@
 {% extends "base.html" %}
-{% block description %}{{ section.description }}{% endblock %}
+{% block title %}{{ section.extra.search_title }}{% endblock %}
+{% block description %}{{ section.extra.search_text }}{% endblock %}
+{% block sharing %}<link rel="canonical" href="{{ section.permalink }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{ config.title }}">
+<meta property="og:title" content="{{ section.extra.search_title }}">
+<meta property="og:description" content="{{ section.extra.search_text }}">
+<meta property="og:url" content="{{ section.permalink }}">
+<meta property="og:image" content="{{ get_url(path="img/preview.png") }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A chapter with a table in Odist, between the list of chapters and the table settings">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "{{ config.title }}",
+  "description": "{{ section.extra.search_text }}",
+  "url": "{{ section.permalink }}",
+  "image": "{{ get_url(path="img/preview.png") }}",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Windows 11, macOS, Linux",
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "downloadUrl": "{{ section.permalink }}#download",
+  "sameAs": "{{ config.extra.source }}",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+}
+</script>{% endblock %}
 {% block content %}
 {%- set extra = section.extra -%}
 {%- set schemes = load_data(path="data/schemes.json") -%}
@@ -22,7 +50,7 @@
 <div class="notes">{% for note in section.content | split(pat="<hr />") %}<div>{{ note | safe }}</div>{% endfor %}</div></section>
 <section id="gallery"><h2>Gallery</h2><div class="gallery">
 {%- for picture in extra.gallery %}
-<a href="img/gallery/{{ picture.image }}.webp"><img src="img/gallery/{{ picture.image }}-small.webp" width="800" height="500" loading="lazy" alt=""><b>{{ picture.title }}</b><span>{{ picture.scheme }}</span></a>
+<a href="img/gallery/{{ picture.image }}.webp"><img src="img/gallery/{{ picture.image }}-small.webp" width="800" height="500" loading="lazy" alt="{{ picture.shows }}"><b>{{ picture.title }}</b><span>{{ picture.scheme }}</span></a>
 {%- endfor %}
 </div></section>
 <dialog id="large" aria-label="Large picture"><figure><img id="picture" alt=""><figcaption><span id="caption"></span><button type="button" id="before">Previous</button><button type="button" id="after">Next</button><button type="button" id="close">Close</button></figcaption></figure></dialog>

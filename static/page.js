@@ -64,9 +64,10 @@
   const enlarge = index => {
     at = (index + pictures.length) % pictures.length;
     const title = pictures[at].querySelector("b").textContent;
+    const shows = pictures[at].querySelector("img").alt;
     const picture = document.getElementById("picture");
     picture.src = pictures[at].href;
-    picture.alt = title;
+    picture.alt = shows;
     document.getElementById("caption").textContent = title;
     if (!large.open) large.showModal();
   };

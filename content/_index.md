@@ -3,6 +3,8 @@ title = "Odist"
 description = "A fast, keyboard-driven structured document editor built for writers, students, ttrpg designers and keyboard-centric power users."
 
 [extra]
+search_title = "Odist: a quiet document editor for writers"
+search_text = "A free, open-source document editor for novels, papers and TTRPG books. Works from the keyboard, with real pages, Vim mode and PDF export. For Windows, macOS and Linux."
 heading = "A quiet document editor"
 lead = "Odist is a fast, keyboard-driven structured document editor built for writers, students, ttrpg designers and keyboard-centric power users. It stays out of your way and lets you work just the way you want."
 first_schemes = ["odist", "steelblue", "sapphire", "naysayer"]
@@ -14,21 +16,21 @@ files = [
   { id = "linux", system = "Linux", processor = "x86-64, glibc 2.36 or newer", name = "odist-linux-x86_64" },
 ]
 gallery = [
-  { image = "columns", title = "Pages and columns", scheme = "Naysayer" },
-  { image = "tables", title = "Table styles", scheme = "Odist" },
-  { image = "pages", title = "Page settings", scheme = "Odist" },
-  { image = "facing", title = "Facing pages", scheme = "Sapphire with metallic colours" },
-  { image = "palette", title = "Command palette", scheme = "Rosé Pine" },
-  { image = "search", title = "Search in all chapters", scheme = "Steel Blue" },
-  { image = "changes", title = "Comments and tracked changes", scheme = "Everforest" },
-  { image = "revisions", title = "Revisions", scheme = "Kanagawa" },
-  { image = "split", title = "Two chapters side by side", scheme = "Nord" },
-  { image = "hints", title = "Vim mode with key hints", scheme = "Gruvbox" },
-  { image = "contents", title = "Table of contents of a project", scheme = "Solarized" },
-  { image = "keys", title = "Key bindings", scheme = "Catppuccin" },
-  { image = "export", title = "Export", scheme = "Odist" },
-  { image = "preferences", title = "Preferences", scheme = "Oxocarbon" },
-  { image = "free", title = "Distraction-free mode", scheme = "Vague" },
+  { image = "columns", title = "Pages and columns", scheme = "Naysayer", shows = "A chapter with text in two columns, with the page settings on the right" },
+  { image = "tables", title = "Table styles", scheme = "Odist", shows = "A table with a header row and a sum, with a choice of table styles on the right" },
+  { image = "pages", title = "Page settings", scheme = "Odist", shows = "A white page with the settings for paper, margins and page numbers on the right" },
+  { image = "facing", title = "Facing pages", scheme = "Sapphire with metallic colours", shows = "Two pages of a chapter side by side like an open book, in dark blue" },
+  { image = "palette", title = "Command palette", scheme = "Rosé Pine", shows = "A list of commands about tables, found by typing the word table" },
+  { image = "search", title = "Search in all chapters", scheme = "Steel Blue", shows = "Every place in a project where the word chapter is found" },
+  { image = "changes", title = "Comments and tracked changes", scheme = "Everforest", shows = "A page with inserted and deleted words marked, and comments on the right" },
+  { image = "revisions", title = "Revisions", scheme = "Kanagawa", shows = "A chapter with its versions for players and for the game master on the right" },
+  { image = "split", title = "Two chapters side by side", scheme = "Nord", shows = "One chapter with a picture beside another chapter with columns" },
+  { image = "hints", title = "Vim mode with key hints", scheme = "Gruvbox", shows = "A panel that shows which key comes next in Vim mode" },
+  { image = "contents", title = "Table of contents of a project", scheme = "Solarized", shows = "A table of contents with page numbers for the chapters of a project" },
+  { image = "keys", title = "Key bindings", scheme = "Catppuccin", shows = "The list of commands and their keys in the preferences" },
+  { image = "export", title = "Export", scheme = "Odist", shows = "The export window with a choice of formats and chapters and a preview" },
+  { image = "preferences", title = "Preferences", scheme = "Oxocarbon", shows = "The preferences for fonts, colour schemes and the window" },
+  { image = "free", title = "Distraction-free mode", scheme = "Vague", shows = "Only the text of a chapter on a dark screen, without menus and toolbars" },
 ]
 +++
 
