@@ -1,12 +1,12 @@
 use super::builder::Builder;
 use crate::{
-    CharOffset, Document, ListItem, ListKind, Node, NodeKind, Position, Selection, StyleRef,
-    Transaction, UndoGrouping, attribute,
+    CharOffset, Document, ListItem, ListKind, MAX_HEADING_LEVEL, Node, NodeKind, Position,
+    Selection, StyleRef, Transaction, UndoGrouping, attribute,
 };
 use std::sync::Arc;
 
 const MOST_DIGITS: usize = 4;
-const LONGEST_TYPED_FORMAT: u32 = MOST_DIGITS as u32 + 2;
+const LONGEST_TYPED_FORMAT: u32 = MAX_HEADING_LEVEL as u32 + 1;
 
 fn selected_paragraphs(document: &Document, selection: Selection) -> Vec<&Arc<Node>> {
     let spans = document.selected_spans(selection).into_iter();
@@ -120,6 +120,15 @@ fn typed_list(marker: &str) -> Option<ListItem> {
     })
 }
 
+fn typed_style(marker: &str) -> Option<StyleRef> {
+    if marker == ">" {
+        return Some(StyleRef::Quote);
+    }
+    let is_heading = !marker.is_empty() && marker.bytes().all(|byte| byte == b'#');
+    let level = u8::try_from(marker.len()).ok().filter(|_| is_heading)?;
+    (level <= MAX_HEADING_LEVEL).then_some(StyleRef::Heading(level))
+}
+
 fn typed_marker(node: &Node, caret: Position) -> Option<String> {
     if node.kind != NodeKind::Paragraph || caret.offset.0 > LONGEST_TYPED_FORMAT {
         return None;
@@ -133,20 +142,20 @@ pub fn start_typed_format(
     selection: Selection,
     is_followed_by_body: &dyn Fn(StyleRef) -> bool,
 ) -> Transaction {
-    let mut builder = Builder::new(document, selection);
+    let mut builder = Builder::tracking(document, selection);
     let caret = selection.caret;
     let node = document.node(caret.node).filter(|_| selection.is_empty());
     let typed = node.and_then(|node| Some((node, typed_marker(node, caret)?)));
     let Some((node, marker)) = typed else {
         return builder.finish_keeping_selection();
     };
-    let start = Position::new(node.id, 0);
-    if marker == ">" && node.style == StyleRef::Body {
-        builder.cut(node.id, CharOffset(0), caret.offset);
-        builder.set_style(node.id, StyleRef::Quote);
-        return builder.finish(UndoGrouping::Separate, start);
-    }
     let current = node.list();
+    let style = typed_style(&marker).filter(|_| node.style == StyleRef::Body);
+    if let Some(style) = style.filter(|style| current.is_none() || *style == StyleRef::Quote) {
+        let kept = builder.erase(node.id, CharOffset(0), caret.offset);
+        builder.set_style(node.id, style);
+        return builder.finish(UndoGrouping::Separate, Position::new(node.id, kept));
+    }
     let may_start = |started: &ListItem| match current.map(|item| item.kind) {
         None => true,
         Some(kind) => kind == ListKind::Bullet && started.kind == ListKind::Task,
@@ -159,7 +168,7 @@ pub fn start_typed_format(
         level: current.map_or(0, |item| item.level),
         ..started
     };
-    builder.cut(node.id, CharOffset(0), caret.offset);
+    let kept = builder.erase(node.id, CharOffset(0), caret.offset);
     builder.set_attribute(node.id, attribute::LIST, Some(item.to_attribute()));
-    builder.finish(UndoGrouping::Separate, start)
+    builder.finish(UndoGrouping::Separate, Position::new(node.id, kept))
 }

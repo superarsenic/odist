@@ -43,6 +43,7 @@ pub struct Page {
     selection: Selection,
     wished_x: Option<f32>,
     pending_marks: Option<Marks>,
+    pub(super) leaves_signs: bool,
     outline: Outline,
     is_caret_wanted: bool,
     unfollowed: Vec<Arc<Transaction>>,
@@ -158,6 +159,7 @@ impl Page {
             copied: None,
             wished_x: None,
             pending_marks: None,
+            leaves_signs: false,
         }
     }
 
@@ -410,7 +412,12 @@ impl Page {
             }
             EditorCommand::TakeTag => Ok(()),
             EditorCommand::BreakParagraph => {
-                let edit = edit::break_paragraph(document, selection, &|style| {
+                let breaking = if self.leaves_signs {
+                    edit::end_paragraph
+                } else {
+                    edit::break_paragraph
+                };
+                let edit = breaking(document, selection, &|style| {
                     self.styles.is_followed_by_body(style)
                 });
                 self.commit(edit)
@@ -531,6 +538,10 @@ impl Page {
         } else {
             edit::common_marks(self.document(), self.selection)
         }
+    }
+
+    pub(super) fn go_on_with(&mut self, marks: Marks) {
+        self.pending_marks = Some(marks);
     }
 
     pub fn typing_marks(&self) -> Marks {

@@ -379,6 +379,34 @@
       ]
     },
     {
+      "id": "eed053b4-3870-5a7d-bb1b-5a91551112be",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Markdown signs"
+    },
+    {
+      "id": "baa876cf-3d3d-564e-94a7-7813049018d5",
+      "kind": "paragraph",
+      "text": "You can also use Markdown signs while you type. Type **bold**, *italic*, ~~struck~~, ==highlighted== or [text](address). The signs change into the format when you type the last sign. Type # and a space at the start of a paragraph to make a heading. Undo brings the signs back. The command Markdown shortcuts sets this to on or off.",
+      "runs": [
+        {"length": 53},
+        {"length": 8, "style": "Code"},
+        {"length": 2},
+        {"length": 8, "style": "Code"},
+        {"length": 2},
+        {"length": 10, "style": "Code"},
+        {"length": 2},
+        {"length": 15, "style": "Code"},
+        {"length": 4},
+        {"length": 15, "style": "Code"},
+        {"length": 69},
+        {"length": 1, "style": "Code"},
+        {"length": 100},
+        {"length": 18, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 24}
+      ]
+    },
+    {
       "id": "1a0637b4-5f63-5434-8691-a5e3437128cf",
       "kind": "paragraph",
       "style": "Heading 1",

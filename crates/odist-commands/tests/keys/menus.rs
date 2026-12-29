@@ -296,6 +296,7 @@ fn what_belongs_to_vim_is_offered_only_while_it_is_on() {
             "workspace.language",
             "editor.language.chapter",
             "editor.language.text",
+            "editor.markdownShortcuts.toggle",
             "editor.spelling.suggest",
             "editor.spelling.addToProject",
             "editor.spelling.addToPersonal",

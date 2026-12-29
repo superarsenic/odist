@@ -62,6 +62,7 @@ mod toolbar;
 mod trouble;
 mod ttrpg;
 mod two_windows;
+mod typed_signs;
 mod undo_after_opening;
 mod updates;
 mod vim;

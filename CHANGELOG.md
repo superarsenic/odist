@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.6
+
+**New**
+- Markdown signs become formatting while you type. "#" to "######" and a space make a heading. `**bold**`, `*italic*`, `~~struck through~~`, `==highlighted==`, `` `code` `` and `[text](address)` change when you type the last sign. One undo brings the signs back.
+- "Tools" > "Markdown shortcuts" sets this to on or off. It also applies to lists, quotes and lines that you start with signs. It is on at first.
+
+**Fixed**
+- In Vim mode, `.` and macros start a list or a quote from typed signs, as the first time.
+
 ## 0.8.5
 
 **New**

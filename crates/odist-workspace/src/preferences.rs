@@ -110,6 +110,7 @@ pub enum Switch {
     TableSettingsInTables,
     PanelFollowsCursor,
     PasteKeepsLook,
+    MarkdownShortcuts,
     TypewriterScrolling,
     DimOtherParagraphs,
     Spelling,
@@ -146,7 +147,7 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 32] = [
         Self::Compact,
         Self::CursorBlinks,
         Self::MenuBar,
@@ -163,6 +164,7 @@ impl Switch {
         Self::TableSettingsInTables,
         Self::PanelFollowsCursor,
         Self::PasteKeepsLook,
+        Self::MarkdownShortcuts,
         Self::TypewriterScrolling,
         Self::DimOtherParagraphs,
         Self::Spelling,
@@ -249,6 +251,11 @@ impl Switch {
                 "interface/panelFollowsCursor",
                 true,
                 Some("view.panelFollowsCursor.toggle"),
+            ),
+            Self::MarkdownShortcuts => described(
+                "editor/markdownShortcuts",
+                true,
+                Some("editor.markdownShortcuts.toggle"),
             ),
             Self::PasteKeepsLook => described(
                 "editor/pasteKeepsLook",

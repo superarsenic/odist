@@ -443,6 +443,7 @@ impl EditorView {
         self.point_at(None, cx);
         self.revised.forget_pointed();
         self.remarks.pointed = None;
+        self.page.leave_signs(self.worn::<Aids>(cx).leaves_signs);
         if let Err(refusal) = change(&mut self.page) {
             if let Refusal::Damaged(error) = &refusal {
                 eprintln!("The text could not be changed: {error}");

@@ -180,6 +180,7 @@ impl Topic {
                 ("SPELLING", &[Switch::Spelling]),
                 ("COMMENTS", &[Switch::Comments, Switch::ResolvedComments]),
                 ("SETTINGS PANEL", &[Switch::PanelFollowsCursor]),
+                ("TYPING", &[Switch::MarkdownShortcuts]),
                 ("PASTING", &[Switch::PasteKeepsLook]),
             ],
             Self::DistractionFree => &[(
@@ -215,6 +216,7 @@ const fn label(switch: Switch) -> &'static str {
         Switch::TableGuides => "Table guides",
         Switch::TableSettingsInTables => "Automatic table settings",
         Switch::PanelFollowsCursor => "Settings follow cursor",
+        Switch::MarkdownShortcuts => "Markdown shortcuts",
         Switch::PasteKeepsLook => "Always keep original look",
         Switch::TypewriterScrolling => "Typewriter scrolling",
         Switch::DimOtherParagraphs => "Dim other paragraphs",

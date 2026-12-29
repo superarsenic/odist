@@ -222,9 +222,22 @@ impl Engine {
                 return;
             }
             _ if key < ' ' => return,
-            _ => edit::insert_text(document, at, key.encode_utf8(&mut [0; 4])),
+            _ => {
+                self.write_again(view, key.encode_utf8(&mut [0; 4]));
+                return;
+            }
         };
         self.commit(view, typing);
+    }
+
+    fn write_again(&mut self, view: &mut View<'_>, text: &str) {
+        self.replaced.clear();
+        let written = view.host.write(text);
+        let formatted = view.host.follow_typed(text);
+        for applied in [written, formatted].into_iter().flatten() {
+            self.places().follow(&applied);
+        }
+        view.reload();
     }
 
     fn delete_word_before(&mut self, view: &mut View<'_>) {
@@ -315,7 +328,12 @@ impl Engine {
 }
 
 fn breaking_paragraph(view: &View<'_>) -> Transaction {
-    edit::break_paragraph(view.page.document(), view.host.selection(), &|style| {
+    let breaking = if view.host.leaves_signs() {
+        edit::end_paragraph
+    } else {
+        edit::break_paragraph
+    };
+    breaking(view.page.document(), view.host.selection(), &|style| {
         view.host.is_followed_by_body(style)
     })
 }

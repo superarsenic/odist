@@ -10,6 +10,7 @@ pub struct Aids {
     pub shows_bars: bool,
     pub shows_table_guides: bool,
     pub keeps_pasted_look: bool,
+    pub leaves_signs: bool,
     pub keeps_line_in_middle: bool,
     pub dims_others: bool,
     pub shows_revisions: bool,
@@ -34,6 +35,8 @@ impl Aids {
             shows_bars: is_on(Switch::ParagraphBars),
             shows_table_guides: is_on(Switch::TableGuides),
             keeps_pasted_look: is_on(Switch::PasteKeepsLook),
+            leaves_signs: settings
+                .is_some_and(|settings| !settings.is_on(Switch::MarkdownShortcuts)),
             keeps_line_in_middle: is_quiet && is_on(Switch::TypewriterScrolling),
             offers_review: is_on(Switch::ReviewExtension),
             offers_tags: is_on(Switch::TagsExtension),

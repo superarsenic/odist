@@ -438,3 +438,17 @@ proptest! {
         prop_assert_eq!(accepted.document.plain_text(), expected.document.plain_text());
     }
 }
+
+#[test]
+fn signs_typed_around_the_text_of_another_are_tracked() {
+    let mut page = page_of(&["say *old"]);
+    let caret = page.caret(0, 8);
+    let caret = page.change(|document| edit::insert_text(document, caret, "*"));
+    page.change(|document| edit::format_typed_marks(document, caret, &|_| None));
+    assert_eq!(shown(&page), ["say (*)*old*"]);
+    let mut page = page_of(&["# old"]);
+    let caret = page.caret(0, 2);
+    page.change(|document| edit::start_typed_format(document, caret, &is_followed_by_body));
+    assert_eq!(shown(&page), ["(# )old"]);
+    assert_eq!(page.block(0).style, StyleRef::Heading(1));
+}

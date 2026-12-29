@@ -36,6 +36,7 @@ mod table_shape;
 mod table_sizes;
 mod tagging;
 mod tracking;
+mod typed_marks;
 mod typing;
 
 pub use annotating::annotate;
@@ -81,7 +82,7 @@ pub use lists::{
     start_typed_format, toggle_checked, toggle_list,
 };
 pub use matching::{ParagraphValue, adopt_style, selected_look, set_paragraph_value};
-pub use paragraphs::{break_paragraph, is_followed_by_body, split_paragraph};
+pub use paragraphs::{break_paragraph, end_paragraph, is_followed_by_body, split_paragraph};
 pub use pictures::{
     add_picture_caption, insert_pictures, insert_pictures_in_text, move_picture_into_text,
     move_picture_onto_own_line, picture_at, picture_in_text_at, set_picture, set_picture_in_text,
@@ -125,4 +126,5 @@ pub use tracking::{
     CHANGE, Change, ChangeKind, TRACKED, accepted, change_at, changes, changes_in, has_changes,
     is_tracked, resolve_changes, track_changes,
 };
+pub use typed_marks::{format_typed_marks, may_end_typed_marks};
 pub use typing::{insert_line_break, insert_marked_text, insert_text, typing_marks};

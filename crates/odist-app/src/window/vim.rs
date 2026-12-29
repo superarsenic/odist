@@ -364,6 +364,18 @@ impl Host for Lent<'_, '_> {
         Some(edit)
     }
 
+    fn write(&mut self, text: &str) -> Option<Arc<Transaction>> {
+        self.apply(|page| page.write(None, text))
+    }
+
+    fn follow_typed(&mut self, text: &str) -> Option<Arc<Transaction>> {
+        self.apply(|page| page.follow_typed(text))
+    }
+
+    fn leaves_signs(&self) -> bool {
+        self.page().leaves_signs()
+    }
+
     fn undo(&mut self) -> Option<Arc<Transaction>> {
         self.apply(|page| page.run(EditorCommand::Undo))
     }

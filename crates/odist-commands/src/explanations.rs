@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 68] = [
+pub const EXPLANATIONS: [(&str, &str); 69] = [
     (
         "app.extensions.review",
         "Comments beside the page, and tracked changes.",
@@ -68,6 +68,10 @@ pub const EXPLANATIONS: [(&str, &str); 68] = [
     (
         "editor.comment.revise",
         "Starts another wording of the words the comment is about.",
+    ),
+    (
+        "editor.markdownShortcuts.toggle",
+        "Signs such as # and ** become formatting while you type.",
     ),
     (
         "editor.pasteKeepsLook.toggle",

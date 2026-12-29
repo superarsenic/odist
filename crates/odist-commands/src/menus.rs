@@ -660,6 +660,7 @@ pub const MENUS: &[Menu] = &[
                     entry("editor.language.text"),
                 ],
             ),
+            switch("editor.markdownShortcuts.toggle"),
             submenu(
                 "Spelling",
                 &[

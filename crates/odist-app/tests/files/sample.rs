@@ -105,7 +105,7 @@ fn the_whole_sample_is_exported_and_a_part_of_it_comes_back(cx: &mut TestAppCont
                 count(|node| node.kind == NodeKind::Image),
             )
         });
-        assert_eq!((headings, tables, pictures), (51, 7, 1));
+        assert_eq!((headings, tables, pictures), (52, 7, 1));
     }
 
     shelf.command("workspace.exportProject");

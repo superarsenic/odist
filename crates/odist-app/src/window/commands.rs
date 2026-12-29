@@ -123,7 +123,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 215] = [
+const COMMANDS: [(&str, WindowCommand); 216] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
@@ -634,6 +634,10 @@ const COMMANDS: [(&str, WindowCommand); 215] = [
     (
         "editor.pasteKeepsLook.toggle",
         WindowCommand::Turn(Switch::PasteKeepsLook),
+    ),
+    (
+        "editor.markdownShortcuts.toggle",
+        WindowCommand::Turn(Switch::MarkdownShortcuts),
     ),
     ("view.menuBar.toggle", WindowCommand::Turn(Switch::MenuBar)),
     ("view.menuBar.focus", WindowCommand::OpenMenus),

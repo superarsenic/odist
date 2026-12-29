@@ -2,8 +2,10 @@ use super::notice::Refusal;
 use super::page::Page;
 use odist_commands::Condition;
 use odist_core::{Id, ListKind, Position, Selection, Transaction, edit};
+use odist_interchange::typed_address;
 
 const FIRST_NUMBER: u16 = 1;
+const TYPED_AFTER_MARKER: &str = " ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListCommand {
@@ -82,7 +84,38 @@ impl Page {
         })
     }
 
-    pub(super) fn start_typed_format(&mut self) -> Result<(), Refusal> {
+    pub fn leave_signs(&mut self, leaves_signs: bool) {
+        self.leaves_signs = leaves_signs;
+    }
+
+    pub const fn leaves_signs(&self) -> bool {
+        self.leaves_signs
+    }
+
+    pub fn follow_typed(&mut self, text: &str) -> Result<(), Refusal> {
+        if self.leaves_signs {
+            Ok(())
+        } else if text == TYPED_AFTER_MARKER {
+            self.start_typed_format()
+        } else if edit::may_end_typed_marks(text) {
+            self.format_typed_marks()
+        } else {
+            Ok(())
+        }
+    }
+
+    fn format_typed_marks(&mut self) -> Result<(), Refusal> {
+        let marks = self.typing_marks();
+        let edit = edit::format_typed_marks(self.document(), self.selection(), &typed_address);
+        if edit.is_empty() {
+            return Ok(());
+        }
+        self.commit(edit)?;
+        self.go_on_with(marks);
+        Ok(())
+    }
+
+    fn start_typed_format(&mut self) -> Result<(), Refusal> {
         let styles = self.shared_styles();
         let edit = edit::start_typed_format(self.document(), self.selection(), &|style| {
             styles.is_followed_by_body(style)

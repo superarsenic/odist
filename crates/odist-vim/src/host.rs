@@ -33,6 +33,19 @@ pub trait Host {
     fn screen_line(&mut self, place: ScreenPlace, lines: u32) -> Position;
 
     fn commit(&mut self, transaction: Transaction) -> Option<Arc<Transaction>>;
+    fn write(&mut self, text: &str) -> Option<Arc<Transaction>> {
+        let typing = edit::insert_text(&self.document(), self.selection(), text);
+        self.commit(typing)
+    }
+
+    fn follow_typed(&mut self, _text: &str) -> Option<Arc<Transaction>> {
+        None
+    }
+
+    fn leaves_signs(&self) -> bool {
+        false
+    }
+
     fn undo(&mut self) -> Option<Arc<Transaction>>;
     fn redo(&mut self) -> Option<Arc<Transaction>>;
 
