@@ -20,6 +20,7 @@ pub const CHAPTERS: &str = "";
 const PARAGRAPH: &str = ":";
 const SHOWN_OF_PARAGRAPH: usize = 60;
 const OPEN: &str = "open";
+const RECENTLY_USED: &str = "Recently used";
 const CURRENT: &str = "current";
 const CREATE_PROJECT: &str = "workspace.createProject";
 
@@ -211,6 +212,7 @@ pub struct Offered {
     pub pick: Option<Pick>,
     pub commands: Vec<(&'static Command, String)>,
     pub states: HashMap<&'static str, bool>,
+    pub recent: Vec<String>,
     pub own: Vec<(OwnCommand, String)>,
     pub chapters: Vec<(ProjectPath, bool)>,
     pub document: Option<Document>,
@@ -286,7 +288,12 @@ impl Offered {
             };
         }
         if let Some(filter) = query.strip_prefix(COMMANDS) {
-            filtered(filter, self.commands())
+            let commands = self.commands();
+            if filter.trim().is_empty() {
+                self.recent_first(commands)
+            } else {
+                filtered(filter, commands)
+            }
         } else if let Some(filter) = query.strip_prefix(HEADINGS) {
             filtered(filter, self.headings())
         } else if let Some(number) = query.strip_prefix(PARAGRAPH) {
@@ -318,6 +325,25 @@ impl Offered {
         commands
             .sort_by(|one, other| (&one.detail, &one.title).cmp(&(&other.detail, &other.title)));
         commands
+    }
+
+    fn recent_first(&self, mut commands: Vec<Entry>) -> Vec<Entry> {
+        let is = |entry: &Entry, id: &str| match &entry.choice {
+            Some(Choice::Command(command)) => command.id == id,
+            Some(Choice::OwnCommand(own)) => own == id,
+            _ => false,
+        };
+        let mut sorted = Vec::with_capacity(commands.len());
+        for id in &self.recent {
+            if let Some(place) = commands.iter().position(|entry| is(entry, id)) {
+                sorted.push(Entry {
+                    detail: RECENTLY_USED.to_owned(),
+                    ..commands.remove(place)
+                });
+            }
+        }
+        sorted.append(&mut commands);
+        sorted
     }
 
     fn headings(&self) -> Vec<Entry> {
@@ -513,6 +539,7 @@ mod tests {
         let chapter = |path: &str, is_open| (ProjectPath::new(path).unwrap(), is_open);
         Offered {
             states: HashMap::new(),
+            recent: Vec::new(),
             projects: None,
             links: None,
             pick: None,
@@ -534,6 +561,21 @@ mod tests {
         assert_eq!(entries[2].detail, "Edit");
         assert_eq!(titles(&offered().entries("> newch")), ["New chapter"]);
         assert!(offered().entries(">zzz").is_empty());
+    }
+
+    #[test]
+    fn commands_used_last_come_first_until_something_is_typed() {
+        let offered = Offered {
+            recent: ["editor.undo", "gone", "app.quit"]
+                .map(str::to_owned)
+                .into(),
+            ..offered()
+        };
+        let entries = offered.entries(">");
+        assert_eq!(titles(&entries), ["Undo", "Quit", "New chapter"]);
+        assert_eq!(entries[0].detail, "Recently used");
+        assert_eq!(entries[2].detail, "Chapters");
+        assert_eq!(offered.entries(">undo")[0].detail, "Edit");
     }
 
     #[test]

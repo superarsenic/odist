@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.15
+
+**New**
+- The command list (Ctrl+Shift+P) begins with the five commands that you used last from it.
+
 ## 0.8.14
 
 **New**

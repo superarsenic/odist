@@ -21,6 +21,7 @@ mod project_template;
 #[path = "../../../odist-pdf/tests/pdf/reader.rs"]
 #[allow(dead_code)]
 mod reader;
+mod recent_commands;
 mod sample_project;
 mod vault_import;
 

@@ -184,7 +184,9 @@ impl ComputerSettings {
             for key in store.take_changed_elsewhere() {
                 if key.starts_with(crate::known_projects::RECENT) {
                     changed.recent_projects = true;
-                } else if !key.starts_with(crate::known_projects::VIEW) {
+                } else if !key.starts_with(crate::known_projects::VIEW)
+                    && key != crate::recent_commands::RECENT_COMMANDS
+                {
                     changed.preferences = true;
                 }
             }

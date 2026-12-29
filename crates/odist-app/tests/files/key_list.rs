@@ -169,3 +169,20 @@ fn the_palette_offers_the_page_before_the_file(cx: &mut TestAppContext) {
     assert!(shelf.has("preferences-title-Key bindings"));
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn the_commands_used_last_are_offered_first(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.insert("word");
+    shelf.strike("ctrl-a ctrl-shift-p");
+    shelf.cx.simulate_input("Italic");
+    shelf.strike("enter");
+    shelf.cx.run_until_parked();
+    let looks = |shelf: &mut Shelf| shelf.on_page(|page| page.look());
+    let first = looks(&mut shelf);
+    shelf.strike("ctrl-shift-p enter");
+    shelf.cx.run_until_parked();
+    assert_ne!(looks(&mut shelf), first);
+    finish(&mut shelf);
+}

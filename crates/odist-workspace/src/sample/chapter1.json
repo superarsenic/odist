@@ -162,11 +162,11 @@
       "id": "71485ac3-ee51-52d9-80bc-57c818a12d36",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Push Ctrl+Shift+P to open the command list. Then type a part of the command name. The list also shows the keys. Push F1 to see and change all keys.",
+      "text": "Push Ctrl+Shift+P to open the command list. The commands that you used last come first. Type a part of the command name to find a different one. The list also shows the keys. Push F1 to see and change all keys.",
       "runs": [
         {"length": 5},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 100},
+        {"length": 163},
         {"length": 2, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 28}
       ]

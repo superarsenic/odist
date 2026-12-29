@@ -26,6 +26,7 @@ mod preferences_file;
 mod project_path;
 mod project_place;
 mod project_template;
+mod recent_commands;
 mod sample_project;
 mod staging;
 mod vault_files;

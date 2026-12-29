@@ -927,6 +927,9 @@ impl MainWindow {
             pick: None,
             commands,
             states: states.collect(),
+            recent: project
+                .settings()
+                .map_or_else(Vec::new, ComputerSettings::recent_commands),
             own,
             chapters,
             document: page.map(|page| page.document().clone()),
@@ -1079,6 +1082,13 @@ impl MainWindow {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(settings) = self.project.read(cx).settings() {
+            match &choice {
+                Choice::Command(command) => settings.remember_command(command.id),
+                Choice::OwnCommand(id) => settings.remember_command(id),
+                _ => {}
+            }
+        }
         match choice {
             Choice::Command(command) => self.run_command(command, window, cx),
             Choice::OwnCommand(id) => {
