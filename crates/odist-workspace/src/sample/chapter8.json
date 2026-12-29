@@ -273,10 +273,10 @@
     {
       "id": "65aebd9a-34d9-5d9a-a28f-6e11415b0ac2",
       "kind": "paragraph",
-      "text": "New project from files… makes a new project from the files that you select. Import files… on the welcome screen does the same. If you do not type a name there first, the project gets the name of the first file.",
+      "text": "New project from files… makes a new project from the files that you select. Import… on the welcome screen does the same. If you do not type a name there first, the project gets the name of the first file.",
       "runs": [
         {"length": 23, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 187}
+        {"length": 181}
       ]
     },
     {

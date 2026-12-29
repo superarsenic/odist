@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.18
+
+**Changed**
+- The welcome screen has one button "Import…" instead of two. It opens a menu with the kinds of files, and with the Obsidian vault.
+
 ## 0.8.17
 
 **Fixed**

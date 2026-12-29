@@ -154,3 +154,33 @@ fn recent_projects_are_removed_from_the_list_and_keep_their_files(cx: &mut TestA
     });
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn the_import_menu_opens_and_closes_with_the_mouse_and_the_keys(cx: &mut TestAppContext) {
+    const FILES: &str = "Word, LibreOffice, Markdown, JSON…";
+    const VAULT: &str = "Obsidian vault…";
+    let folder = TestFolder::new();
+    let file = folder.beside("Road.md", "text\n");
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.command(SHOW);
+    assert!(!shelf.has(FILES));
+    shelf.point_and_click("Import…");
+    assert!(shelf.has(FILES) && shelf.has(VAULT));
+    shelf.point_and_click("Import…");
+    assert!(!shelf.has(FILES) && shelf.has(SCREEN));
+    shelf.point_and_click("Import…");
+    shelf.strike("escape");
+    assert!(!shelf.has(FILES) && shelf.has(SCREEN));
+    shelf.press("enter");
+    assert!(shelf.has(FILES));
+    shelf.point_and_click("project-name");
+    assert!(!shelf.has(FILES));
+    shelf.cx.simulate_input("Typed");
+    shelf.press("tab tab tab enter");
+    assert!(shelf.has(VAULT));
+    shelf.will_choose(file);
+    shelf.press("down enter");
+    shelf.enter_project("Typed");
+    shelf.wait_for_title(Some("Road"));
+    finish(&mut shelf);
+}

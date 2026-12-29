@@ -166,3 +166,5 @@ Odist is free software. The source has the licence [GNU GPL, version 3 or later]
 The licence does not include the name Odist, the logo and the icons. If you share a changed version, give it a different name and a different icon.
 
 Odist uses libraries and fonts of other persons. Their licence texts are in the window **About Odist**.
+
+Odist is an independent project. Word, Obsidian, LibreOffice and other names are trademarks of their owners, who are not connected with Odist.

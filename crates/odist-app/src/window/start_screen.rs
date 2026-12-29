@@ -1,17 +1,19 @@
 use super::button::{button, tick_mark};
 use super::dialogs::{error_text, field};
+use super::menu_bar::below;
 use super::toolbar::icon;
 use crate::files::title;
 use crate::theme::{Theme, font_size, small_font_size};
 use crate::theme::{px, row_height, space};
 use gpui::{
-    App, AppContext, Context, Div, Entity, EventEmitter, FocusHandle, Focusable,
-    InteractiveElement, IntoElement, KeyBinding, ParentElement, Render, Role, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, Subscription, Toggled, Window, actions, div,
-    prelude::FluentBuilder, svg, transparent_black,
+    App, AppContext, ClickEvent, Context, DismissEvent, Div, Entity, EventEmitter, FocusHandle,
+    Focusable, InteractiveElement, IntoElement, KeyBinding, MouseButton, ParentElement, Render,
+    Role, SharedString, Stateful, StatefulInteractiveElement, Styled, Subscription, Toggled,
+    Window, actions, div, prelude::FluentBuilder, svg, transparent_black,
 };
 use gpui_base::A11yDisabledExt;
 use gpui_component::input::{Input, InputEvent, InputState};
+use gpui_component::menu::{PopupMenu, PopupMenuItem};
 use gpui_component::tooltip::Tooltip;
 use std::path::{Path, PathBuf};
 
@@ -30,6 +32,33 @@ const WORDMARK_WIDTH: f32 = 140.0;
 const WORDMARK_SHAPE: f32 = 0.3;
 const AT_START: &str = "Show this when Odist starts";
 const USE_VIM: &str = "Use Vim mode";
+const IMPORT: &str = "Import…";
+const IMPORT_MENU_WIDTH: f32 = 280.0;
+const ARROW: f32 = 14.0;
+const BELOW_THE_BUTTON: f32 = 4.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Source {
+    Files,
+    Vault,
+}
+
+impl Source {
+    const ALL: [Self; 2] = [Self::Files, Self::Vault];
+
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Files => "Word, LibreOffice, Markdown, JSON…",
+            Self::Vault => "Obsidian vault…",
+        }
+    }
+}
+
+struct ImportMenu {
+    popup: Entity<PopupMenu>,
+    chosen: Option<Source>,
+    _dismissal: Subscription,
+}
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -60,7 +89,8 @@ pub struct StartScreen {
     uses_vim: bool,
     name: Entity<InputState>,
     error: Option<SharedString>,
-    buttons: [FocusHandle; 5],
+    buttons: [FocusHandle; 4],
+    import_menu: Option<ImportMenu>,
     at_start: FocusHandle,
     vim: FocusHandle,
     _keys: Subscription,
@@ -82,7 +112,8 @@ impl StartScreen {
             uses_vim: false,
             name,
             error: None,
-            buttons: [(); 5].map(|()| cx.focus_handle()),
+            buttons: [(); 4].map(|()| cx.focus_handle()),
+            import_menu: None,
             at_start: cx.focus_handle(),
             vim: cx.focus_handle(),
             _keys: keys,
@@ -91,6 +122,7 @@ impl StartScreen {
 
     pub fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.error = None;
+        self.import_menu = None;
         self.name
             .update(cx, |name, cx| name.set_value("", window, cx));
     }
@@ -139,14 +171,108 @@ impl StartScreen {
         cx.emit(StartEvent::Create(name));
     }
 
-    fn import(&mut self, cx: &mut Context<Self>) {
+    fn import(&mut self, source: Source, cx: &mut Context<Self>) {
         let name = self.name.read(cx).value().to_string();
-        cx.emit(StartEvent::Import(name));
+        cx.emit(match source {
+            Source::Files => StartEvent::Import(name),
+            Source::Vault => StartEvent::ImportVault(name),
+        });
     }
 
-    fn import_vault(&mut self, cx: &mut Context<Self>) {
-        let name = self.name.read(cx).value().to_string();
-        cx.emit(StartEvent::ImportVault(name));
+    fn switch_import_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.import_menu.is_some() {
+            self.close_import_menu(window, cx);
+            return;
+        }
+        let screen = cx.weak_entity();
+        let popup = PopupMenu::build(window, cx, |popup, _, _| {
+            let popup = popup
+                .accessibility_label(IMPORT)
+                .min_w(px(IMPORT_MENU_WIDTH));
+            Source::ALL.into_iter().fold(popup, |popup, source| {
+                let screen = screen.clone();
+                let label = source.label();
+                let shown = move |_: &mut Window, _: &mut App| {
+                    div()
+                        .id(label)
+                        .debug_selector(move || label.into())
+                        .flex_1()
+                        .child(label)
+                };
+                let row = PopupMenuItem::element(shown)
+                    .accessibility_label(label)
+                    .on_click(move |_, _, cx| {
+                        let _ = screen.update(cx, |screen, _| {
+                            if let Some(menu) = &mut screen.import_menu {
+                                menu.chosen = Some(source);
+                            }
+                        });
+                    });
+                popup.item(row)
+            })
+        });
+        let dismissal =
+            cx.subscribe_in(&popup, window, |screen, _, _: &DismissEvent, window, cx| {
+                screen.close_import_menu(window, cx);
+            });
+        let focus = popup.focus_handle(cx);
+        window.focus(&focus, cx);
+        self.import_menu = Some(ImportMenu {
+            popup,
+            chosen: None,
+            _dismissal: dismissal,
+        });
+        cx.notify();
+    }
+
+    fn close_import_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(menu) = self.import_menu.take() else {
+            return;
+        };
+        if menu.popup.focus_handle(cx).is_focused(window) {
+            let [_, _, import, _] = &self.buttons;
+            window.focus(import, cx);
+        }
+        if let Some(source) = menu.chosen {
+            self.import(source, cx);
+        }
+        cx.notify();
+    }
+
+    fn import_button(
+        &self,
+        focus: &FocusHandle,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        let theme = Theme::of(cx);
+        let menu = self.import_menu.as_ref();
+        let popup = menu.map(|menu| {
+            let shown = div().occlude().child(menu.popup.clone());
+            div()
+                .absolute()
+                .left_0()
+                .bottom_0()
+                .child(below(BELOW_THE_BUTTON, shown))
+        });
+        let button = button("import", IMPORT, focus, cx)
+            .gap(space(6.0))
+            .child(icon("chevron-down", ARROW, theme.muted))
+            .aria_expanded(popup.is_some())
+            .when(popup.is_some(), |button| button.bg(theme.pressed))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|screen, _, window, cx| {
+                    window.prevent_default();
+                    cx.stop_propagation();
+                    screen.switch_import_menu(window, cx);
+                }),
+            )
+            .on_click(cx.listener(|screen, event: &ClickEvent, window, cx| {
+                if !matches!(event, ClickEvent::Mouse(_)) {
+                    screen.switch_import_menu(window, cx);
+                }
+            }));
+        div().relative().flex_none().child(button).children(popup)
     }
 
     fn step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -369,16 +495,13 @@ impl Render for StartScreen {
         let theme = Theme::of(cx);
         let recent = self.recent_projects(window, cx);
         let choices = self.choices(cx);
-        let [create, open, import, vault, sample] = &self.buttons;
+        let [create, open, import, sample] = &self.buttons;
         let input = Input::new(&self.name).aria_label("Name of a new project");
         let create = button("create", "Create project", create, cx)
             .on_click(cx.listener(|screen, _, _, cx| screen.create(cx)));
         let open = button("open", "Open project…", open, cx)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(StartEvent::ChooseProject)));
-        let import = button("import", "Import files…", import, cx)
-            .on_click(cx.listener(|screen, _, _, cx| screen.import(cx)));
-        let vault = button("import-vault", "Import Obsidian vault…", vault, cx)
-            .on_click(cx.listener(|screen, _, _, cx| screen.import_vault(cx)));
+        let import = self.import_button(import, cx);
         let sample = button("sample", "Sample project", sample, cx)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(StartEvent::OpenSample)));
         let name = div()
@@ -397,7 +520,7 @@ impl Render for StartScreen {
         let new = row()
             .child(field(&self.name, input, window, cx).debug_selector(|| "project-name".into()))
             .child(create);
-        let others = row().child(open).child(import).child(vault).child(sample);
+        let others = row().child(open).child(import).child(sample);
         div()
             .id("start")
             .key_context(CONTEXT)

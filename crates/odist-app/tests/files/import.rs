@@ -115,7 +115,8 @@ fn the_welcome_screen_makes_a_project_from_files(cx: &mut TestAppContext) {
         for file in files {
             shelf.will_choose((*file).clone());
         }
-        shelf.point_and_click("Import files…");
+        shelf.point_and_click("Import…");
+        shelf.point_and_click("Word, LibreOffice, Markdown, JSON…");
     };
     import(&mut shelf, "", &[&first, &second]);
     shelf.enter_project("The long road");
@@ -164,7 +165,8 @@ fn a_vault_becomes_a_project_with_a_report(cx: &mut TestAppContext) {
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.command("app.welcome");
     shelf.will_choose(vault.clone());
-    shelf.point_and_click("Import Obsidian vault…");
+    shelf.point_and_click("Import…");
+    shelf.point_and_click("Obsidian vault…");
     shelf.enter_project("My.World");
     shelf.wait_for_title(Some("Import report"));
     assert_eq!(shelf.chapter_count(), 3);
