@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.14
+
+**New**
+- More keys in Vim mode: `zt`, `zz` and `zb` move the line of the cursor to the top, the middle and the bottom. `gx` opens the link at the cursor. `gv` selects the last selection again.
+
 ## 0.8.13
 
 **New**

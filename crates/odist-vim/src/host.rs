@@ -40,6 +40,8 @@ pub trait Host {
     ) -> Position;
     fn screen_line(&mut self, place: ScreenPlace, lines: u32) -> Position;
 
+    fn scroll_line_to(&mut self, _place: ScreenPlace) {}
+
     fn commit(&mut self, transaction: Transaction) -> Option<Arc<Transaction>>;
     fn write(&mut self, text: &str) -> Option<Arc<Transaction>> {
         let typing = edit::insert_text(&self.document(), self.selection(), text);
@@ -103,6 +105,10 @@ pub trait Host {
 
     fn step_through_places(&mut self, _direction: Direction, _count: u32) -> Passage {
         Passage::NotKept
+    }
+
+    fn open_link(&mut self) -> bool {
+        false
     }
 
     fn open_chapter(&mut self, _name: &str) -> bool {

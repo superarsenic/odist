@@ -84,6 +84,9 @@ pub fn changes_the_text(verb: Verb) -> bool {
                 | Action::PlayMacro(_)
                 | Action::CorrectWord
                 | Action::LearnWord
+                | Action::ScrollLineTo(_)
+                | Action::OpenLink
+                | Action::SelectAgain
         ),
     }
 }

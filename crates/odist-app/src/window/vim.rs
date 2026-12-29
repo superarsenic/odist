@@ -14,6 +14,7 @@ use odist_vim::{Direction, Engine, Host, Mode, OPERATOR, Passage, ScreenPlace, S
 use odist_workspace::Switch;
 use std::sync::Arc;
 
+const OPEN_LINK: [&str; 2] = ["editor.link.open", "editor.contents.open"];
 const FIRST_PRINTED: char = ' ';
 const CONTROL_NAMES_FROM: u32 = '@' as u32;
 
@@ -347,6 +348,10 @@ impl Host for Lent<'_, '_> {
         self.with_page(|page| page.half_a_view_away(from, down, lines))
     }
 
+    fn scroll_line_to(&mut self, place: ScreenPlace) {
+        self.with_page(|page| page.scroll_line_to(place));
+    }
+
     fn screen_line(&mut self, place: ScreenPlace, lines: u32) -> Position {
         let shown = self.page().lines_in_reach();
         let Some(last) = shown.len().checked_sub(1) else {
@@ -505,6 +510,15 @@ impl Host for Lent<'_, '_> {
                 Passage::Elsewhere
             }
         }
+    }
+
+    fn open_link(&mut self) -> bool {
+        let known = OPEN_LINK.iter().filter_map(|id| Command::find(id));
+        let mut possible = known.filter(|command| self.main.can_run(command, self.cx));
+        let Some(command) = possible.next() else {
+            return false;
+        };
+        self.run_command(command.id)
     }
 
     fn open_chapter(&mut self, name: &str) -> bool {

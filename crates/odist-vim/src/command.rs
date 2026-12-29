@@ -196,6 +196,9 @@ pub enum Action {
     PlayMacro(char),
     CorrectWord,
     LearnWord,
+    ScrollLineTo(ScreenPlace),
+    OpenLink,
+    SelectAgain,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -477,8 +480,13 @@ impl<'k> Parser<'k> {
             'z' => match self.key()? {
                 '=' => Action::CorrectWord,
                 'g' => Action::LearnWord,
+                't' => Action::ScrollLineTo(ScreenPlace::Top),
+                'z' => Action::ScrollLineTo(ScreenPlace::Middle),
+                'b' => Action::ScrollLineTo(ScreenPlace::Bottom),
                 _ => return Err(Unfinished::Unknown),
             },
+            'g' if self.keys.next_if(|key| **key == 'x').is_some() => Action::OpenLink,
+            'g' if self.keys.next_if(|key| **key == 'v').is_some() => Action::SelectAgain,
             _ => return Ok(None),
         }))
     }
@@ -656,7 +664,7 @@ mod tests {
     #[test]
     fn unknown_commands_are_refused() {
         for keys in [
-            "zz", "dz", "Q", "gz", "diz", "\"!", "]x", "dx", "dv", "dm", "d<C-r>", "q!", "@!", "q@",
+            "zq", "dz", "Q", "gz", "diz", "\"!", "]x", "dx", "dv", "dm", "d<C-r>", "q!", "@!", "q@",
         ] {
             assert_eq!(normal(keys), Err(Unfinished::Unknown), "{keys}");
         }

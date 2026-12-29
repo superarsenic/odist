@@ -1,6 +1,9 @@
-use super::page::Page;
+use super::page::{Page, ROOM_AROUND_CARET};
 use odist_core::Position;
 use odist_layout::Movement;
+use odist_vim::ScreenPlace;
+
+const WITHIN_REACH: f64 = 1.0;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Stepping {
@@ -51,6 +54,24 @@ impl Page {
             self.layout_mut().scroll_by(distance);
         }
         reached
+    }
+
+    pub fn scroll_line_to(&mut self, place: ScreenPlace) {
+        let caret = self.selection().caret;
+        let Some(line) = self.layout_mut().caret_rectangle(caret) else {
+            return;
+        };
+        let height = self.layout().view_height();
+        let above = f64::from(self.room_above_caret());
+        let line_height = f64::from(line.height);
+        let wanted = match place {
+            ScreenPlace::Top => above + WITHIN_REACH,
+            ScreenPlace::Middle => f64::midpoint(above, height) - line_height / 2.0,
+            ScreenPlace::Bottom => {
+                height - f64::from(ROOM_AROUND_CARET) - line_height - WITHIN_REACH
+            }
+        };
+        self.layout_mut().scroll_by(f64::from(line.y) - wanted);
     }
 
     pub fn columns_away(&mut self, from: Position, columns: i32) -> Position {

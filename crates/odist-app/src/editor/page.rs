@@ -30,7 +30,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const FIRST_WIDTH: f32 = 700.0;
 const FIRST_HEIGHT: f32 = 600.0;
-const ROOM_AROUND_CARET: f32 = 24.0;
+pub const ROOM_AROUND_CARET: f32 = 24.0;
 const LONGEST_LAYOUT_STEP: Duration = Duration::from_millis(1);
 
 pub struct Page {
@@ -949,7 +949,7 @@ impl Page {
     pub fn show_caret(&mut self) {
         self.is_caret_wanted = true;
         let caret = self.selection.caret;
-        let above = self.covered_above + ROOM_AROUND_CARET;
+        let above = self.room_above_caret();
         self.layout.reveal(caret, above, ROOM_AROUND_CARET);
     }
 
@@ -961,8 +961,12 @@ impl Page {
         self.covered_above = height;
     }
 
+    pub fn room_above_caret(&self) -> f32 {
+        self.covered_above + ROOM_AROUND_CARET
+    }
+
     pub fn lines_in_reach(&self) -> Vec<Position> {
-        let above = self.covered_above + ROOM_AROUND_CARET;
+        let above = self.room_above_caret();
         self.layout.whole_lines_in_view(above, ROOM_AROUND_CARET)
     }
 

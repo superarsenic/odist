@@ -33,6 +33,8 @@ impl Engine {
 
     pub(super) fn show_visual(&mut self, view: &mut View<'_>, visual: Selection) {
         self.visual = Some(visual);
+        let mode = self.mode;
+        self.places().show(mode, visual);
         let Selection { anchor, caret } = visual;
         let document = view.page.document();
         let is_backward = view.page.is_before(caret, anchor);

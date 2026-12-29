@@ -260,6 +260,11 @@
       ]
     },
     {
+      "id": "6b0a7c52-0f7e-4a53-9a0b-2d1f4c8e7b31",
+      "kind": "paragraph",
+      "text": "zz moves the page until the line of the cursor is in the middle, zt until it is at the top, and zb until it is at the bottom. gx opens the link at the cursor, and gv selects the last selection again."
+    },
+    {
       "id": "11729c21-20e7-5008-b136-a2adae9bd3d0",
       "kind": "paragraph",
       "text": "To make a new project, push Ctrl+Alt+P.",

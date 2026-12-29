@@ -149,6 +149,13 @@ impl Engine {
                 view.place_cursor(view.host.selection().anchor);
                 self.clamp(view);
             }
+            Action::ScrollLineTo(place) => view.host.scroll_line_to(place),
+            Action::OpenLink => {
+                if !view.host.open_link() {
+                    view.host.show_message("No link here");
+                }
+            }
+            Action::SelectAgain => self.select_again(view),
             Action::OpenBelow => self.open_below(view),
             Action::OpenAbove => self.open_above(view),
             Action::DeleteCharacters(direction) => {
@@ -200,6 +207,21 @@ impl Engine {
     ) -> Position {
         self.operator_target(view, from, Motion::Character(direction), Some(count))
             .map_or(from, |target| target.position)
+    }
+
+    fn select_again(&mut self, view: &mut View<'_>) {
+        let Some((mode, selection)) = self.places().last_shown() else {
+            self.fail();
+            return;
+        };
+        let [anchor, caret] = [selection.anchor, selection.caret];
+        if !view.page.holds(anchor.node) || !view.page.holds(caret.node) {
+            self.fail();
+            return;
+        }
+        let [anchor, caret] = [anchor, caret].map(|place| self.clamped(view, place));
+        self.enter(mode);
+        self.show_visual(view, Selection { anchor, caret });
     }
 
     fn start_visual(&mut self, view: &mut View<'_>, mode: Mode) {

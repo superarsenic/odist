@@ -164,6 +164,8 @@ const AFTER_G_WITHIN: Section = Section(
         ("e", "end of the previous word"),
         ("0", "start of the paragraph"),
         ("$", "end of the paragraph"),
+        ("x", "open the link"),
+        ("v", "select the same again"),
     ],
 );
 
@@ -234,10 +236,20 @@ const PREVIOUS_PLACES: &[Section] = &[Section(
     ],
 )];
 
-const SPELLING: &[Section] = &[Section(
-    "Spelling",
-    &[("=", "suggestions"), ("g", "add to your dictionary")],
-)];
+const AFTER_Z: &[Section] = &[
+    Section(
+        "Line of the cursor",
+        &[
+            ("t", "to the top"),
+            ("z", "to the middle"),
+            ("b", "to the bottom"),
+        ],
+    ),
+    Section(
+        "Spelling",
+        &[("=", "suggestions"), ("g", "add to your dictionary")],
+    ),
+];
 
 const RECORDED: &[Section] = &[Section(
     "Record",
@@ -326,7 +338,7 @@ pub fn hints_after(pending: &[char], mode: Mode, uses_display_lines: bool) -> Ve
         }
         ']' => listed(NEXT_PLACES, ""),
         '[' => listed(PREVIOUS_PLACES, ""),
-        'z' if !is_visual => listed(SPELLING, ""),
+        'z' if !is_visual => listed(AFTER_Z, ""),
         'q' => listed(RECORDED, ""),
         '@' => listed(PLAYED, ""),
         'm' => listed(NEW_MARK, ""),

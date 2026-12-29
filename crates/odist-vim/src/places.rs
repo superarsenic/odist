@@ -1,3 +1,4 @@
+use crate::mode::Mode;
 use crate::place::Place;
 use odist_core::{Position, Selection, Transaction};
 use std::collections::HashMap;
@@ -13,6 +14,7 @@ pub struct Places {
     current: usize,
     left: Option<Place>,
     selected: Option<[Place; 2]>,
+    shown: Option<(Mode, [Place; 2])>,
 }
 
 impl Places {
@@ -40,12 +42,24 @@ impl Places {
         })
     }
 
+    pub fn show(&mut self, mode: Mode, selection: Selection) {
+        let places = [selection.anchor, selection.caret].map(Place::at);
+        self.shown = Some((mode, places));
+    }
+
+    pub fn last_shown(&self) -> Option<(Mode, Selection)> {
+        let (mode, [anchor, caret]) = self.shown.as_ref()?;
+        let (anchor, caret) = (anchor.position(), caret.position());
+        Some((*mode, Selection { anchor, caret }))
+    }
+
     pub fn follow(&mut self, transaction: &Transaction) {
         let marks = self.marks.values_mut();
         let places = marks
             .chain(&mut self.jumps)
             .chain(&mut self.left)
-            .chain(self.selected.iter_mut().flatten());
+            .chain(self.selected.iter_mut().flatten())
+            .chain(self.shown.iter_mut().flat_map(|(_, places)| places));
         for place in places {
             place.follow(transaction);
         }

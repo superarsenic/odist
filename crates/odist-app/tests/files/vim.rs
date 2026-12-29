@@ -1017,3 +1017,48 @@ fn unknown_words_are_found_corrected_and_learned(cx: &mut TestAppContext) {
     assert_eq!(kept, "the letter\nis ierd and blorple");
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn the_line_of_the_cursor_goes_to_the_top_the_middle_and_the_bottom(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("i");
+    shelf.insert(&["line"; 200].join("\n"));
+    shelf.feed("\u{1b}gg100j");
+
+    for keys in ["zt", "zz", "zb"] {
+        shelf.feed(keys);
+        assert_eq!(shelf.caret().0, 100);
+        let caret = shelf.selection().caret;
+
+        let shown = shelf.on_page(|page| page.lines_in_reach());
+        assert!(shown.iter().any(|line| line.node == caret.node), "{keys}");
+    }
+    let tops = ["zt", "zz", "zb"].map(|keys| {
+        shelf.feed(keys);
+        shelf.on_page(|page| page.layout().top())
+    });
+    assert!(
+        tops[0] > tops[1] + 100.0 && tops[1] > tops[2] + 100.0,
+        "{tops:?}"
+    );
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn gx_opens_the_link_at_the_cursor(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("Two", "other");
+    let mut shelf = in_vim(&folder, cx);
+    shelf.feed("gx");
+    assert!(shelf.has("No link here"));
+    shelf.feed("ihere\u{1b}0ve");
+    shelf.strike("ctrl-k");
+    shelf.cx.simulate_input("two");
+    shelf.strike("enter");
+    shelf.feed("\u{1b}0lgx");
+    shelf.wait_for_title(Some("Two"));
+    shelf.strike("ctrl-o");
+    shelf.wait_for_title(Some("One"));
+    finish(&mut shelf);
+}

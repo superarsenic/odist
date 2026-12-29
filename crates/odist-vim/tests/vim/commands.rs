@@ -257,7 +257,9 @@ fn hints_list_what_can_follow_the_pending_keys() {
     assert!(has("(", "parentheses", "Brackets"));
     assert_eq!(
         keys_of(&hints("<Esc><Esc>2g")),
-        ["g", "j", "k", "h", "l", "e", "0", "$", "u", "U", "~"]
+        [
+            "g", "j", "k", "h", "l", "e", "0", "$", "x", "v", "u", "U", "~"
+        ]
     );
     for (keys, expected) in [
         ("<Esc>gU", "w"),

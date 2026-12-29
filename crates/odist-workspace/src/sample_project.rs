@@ -17,17 +17,22 @@ const NAME: &str = "Sample project";
 const LANGUAGE: &str = "language";
 const SAMPLE_LANGUAGE: &str = "en-GB";
 const DICTIONARY: &str = "dictionary";
-const SAMPLE_WORDS: [&str; 10] = [
+const SAMPLE_WORDS: [&str; 15] = [
     "doc",
     "docx",
     "Esc",
     "Gruvbox",
+    "gv",
+    "gx",
     "Minimap",
     "Moby",
     "Nord",
     "odt",
     "OneDrive",
     "Solarized",
+    "zb",
+    "zt",
+    "zz",
 ];
 const WORK_FOLDER: &str = ".work";
 const GRADIENTS: [(&str, u32, u32); 2] = [("wide-gradient", 1200, 600), ("small-gradient", 96, 96)];

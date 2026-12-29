@@ -79,3 +79,16 @@ fn newer_jump_stays_with_the_application_outside_normal_mode() {
     run(&mut host, &mut engine, "<Esc>i");
     assert!(!engine.feed(&mut host, control('i')));
 }
+
+#[test]
+fn the_last_selection_is_selected_again_with_its_mode() {
+    let mut host = TestHost::new("|one two\nthree\nfour");
+    let mut engine = Engine::default();
+    run(&mut host, &mut engine, "gv");
+    assert_eq!(engine.mode(), Mode::Normal);
+    run(&mut host, &mut engine, "wve<Esc>Ggv");
+    assert_eq!(host.selected(), ((0, 4), (0, 7)));
+    run(&mut host, &mut engine, "<Esc>jVj<Esc>ggOnew<Esc>gv");
+    assert_eq!(engine.mode(), Mode::VisualLine);
+    assert_eq!(host.selected(), ((2, 0), (3, 4)));
+}
