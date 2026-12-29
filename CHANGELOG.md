@@ -10,6 +10,7 @@
 
 **Fixed**
 - A picture that was pasted into a different chapter could sometimes be shown as missing until the chapter was opened again.
+- The list of key bindings could remove the keys you were typing while Odist saved other settings.
 
 ## 0.7.14
 

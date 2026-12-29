@@ -88,8 +88,17 @@ impl KeyList {
                 }
             }),
             cx.observe_global_in::<Keys>(window, |list, window, cx| {
+                let keys_of = |list: &Self| {
+                    let row = list.chosen()?;
+                    Some((row.id.clone(), row.keys.clone(), row.sequences.clone()))
+                };
+                let before = keys_of(list);
                 list.read_again(cx);
-                list.show_selected(window, cx);
+                if keys_of(list) == before {
+                    cx.notify();
+                } else {
+                    list.show_selected(window, cx);
+                }
             }),
         ];
         let mut list = Self {

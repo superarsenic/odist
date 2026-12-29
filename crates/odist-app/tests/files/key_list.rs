@@ -110,6 +110,40 @@ fn the_keys_after_the_leader_are_changed_and_never_clash(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn typed_keys_stay_when_other_settings_are_saved_meanwhile(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_key_list(&folder, cx);
+    shelf.strike("escape");
+    shelf.strike("ctrl-alt-shift-v");
+    shelf.command("app.keyBindings");
+    search(&mut shelf, "bold");
+    shelf.point_and_click(BOLD_ROW);
+    let save_others = |shelf: &mut Shelf| {
+        shelf.cx.update(|_, cx| {
+            cx.global_mut::<Keys>();
+        });
+        shelf.cx.run_until_parked();
+    };
+    let type_keys = |shelf: &mut Shelf, keys: &str| {
+        shelf.point_and_click(SEQUENCE);
+        shelf.strike("ctrl-a");
+        shelf.cx.simulate_input(keys);
+        save_others(shelf);
+        shelf.strike("enter");
+    };
+    type_keys(&mut shelf, "fi");
+    assert!(shelf.has("error"));
+    save_others(&mut shelf);
+    assert!(shelf.has("error"));
+    type_keys(&mut shelf, "Zb");
+    shelf.wait_for("the keys are kept", |shelf| {
+        sequences(shelf, BOLD) == ["Zb"]
+    });
+    assert!(!shelf.has("error"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
 fn the_arrow_keys_go_through_the_list(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = with_key_list(&folder, cx);
