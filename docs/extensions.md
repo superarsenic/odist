@@ -1,27 +1,27 @@
 # Writing extensions
 
-An extension adds something of your own to Odist. You write its code in Lua. It talks to Odist through one table, `odist`, and this page explains everything in that table.
+Extensions add features to Odist. They are written in Lua and use the global table `odist` to communicate with the program. This page is a tutorial and a complete reference.
 
 An extension can:
 
 - add commands
-- add a tab to the settings panel, with texts, buttons, number fields and progress bars
-- show a text in the status bar
-- read the title and the number of words of the open chapter and of the project
-- save its own values with a chapter or with the project
-- add [blocks with fields](#blocks), such as a stat block, for which no code is needed
+- add a tab to the settings panel, with text, buttons, number fields and progress bars
+- show text in the status bar
+- read the title and word count of the open chapter and of the project
+- store its own data in a chapter or in the project
+- add [blocks](#blocks) with fields, such as stat blocks, without code
 
 An extension cannot:
 
 - read or change the text of a chapter
-- show a field for typing text, or open a window
-- use files, the network, other programs or the clock
+- show text fields or open windows
+- access files, the network, other programs or the clock
 
-Is something missing that you need? Write an [issue](https://github.com/superarsenic/odist/issues).
+To request a feature, open an [issue](https://github.com/superarsenic/odist/issues).
 
 ## Your first extension
 
-This extension keeps a note about the chapter that is open: how many words it had when you last pressed a button.
+This extension stores the word count of the open chapter when you press a button. It then shows how many words you have written since.
 
 ```json
 {
@@ -63,7 +63,7 @@ odist.tab("Word mark", function()
 end)
 ```
 
-Put both into one file. The file is JSON, and its field `code` holds the code as text. This Python script does it:
+Odist installs an extension from a single JSON file, in which the field `code` contains the code. This Python script creates that file:
 
 ```python
 import json, pathlib, sys
@@ -80,22 +80,24 @@ Save it as `pack.py` beside the folder and run `python pack.py word-mark`.
 To install the file:
 
 1. Click the logo in the top bar of Odist and choose **Extensions…**
-2. Community extensions are off at first. Click **Enable community extensions…** and read the warning.
+2. Community extensions are off by default. Click **Enable community extensions…** and read the warning.
 3. Click **Install from a file…** and choose the file.
 
-After a change, pack and install it again. The new file replaces the old one because the `id` is the same. The kept values stay.
+To update the extension, pack it and install it again. A file with the same `id` replaces the installed version and keeps its stored data.
 
-## How the code runs
+## Execution model
 
-Your code runs at three different times. What you may call depends on the time.
+Odist runs the code of an extension in three phases. The phase determines which functions are available.
 
-**1. At the start.** Odist runs `main.luau` once from top to bottom, when the extension is turned on or Odist starts. Here you tell Odist what the extension adds: its commands, its tab and its status text. No chapter can be read yet.
+| Phase | When it runs | What is available |
+|---|---|---|
+| Start | Once, when Odist starts or the extension is turned on. Odist runs `main.luau` from top to bottom. | Registering commands, the tab and the status text. No chapter data is available yet. |
+| Draw | Each time Odist updates the tab or the status text, for example after the user types a word. Odist calls the `view` callbacks. | Reading data |
+| Action | When the user runs a command, clicks a button or changes a number field. Odist calls the `run`, `pressed` or `changed` callback. | Reading and storing data, opening the tab |
 
-**2. When Odist draws.** Odist calls the function of your tab, and that of your status text, to ask what to show. It calls them again when something changes, for example when the person types a word. These functions can read, but they cannot save anything.
+After each action, Odist draws the tab again. You do not need to update it yourself.
 
-**3. When the person does something.** Odist calls your function when the person uses your command, clicks your button or changes your number field. Only these functions can save values. Afterwards Odist draws the tab again, so you never update the tab yourself.
-
-This extension has all three:
+This example uses all three phases:
 
 ```lua
 odist.tab("Counter", function()
@@ -109,57 +111,54 @@ odist.tab("Counter", function()
 end)
 ```
 
-`odist.tab` runs at the start. The function inside it runs when Odist draws the tab. The function inside `odist.button` runs on a click. It saves a new count, and Odist draws the tab with that count.
+The call to `odist.tab` runs in the start phase. Its callback runs in the draw phase. The callback of `odist.button` runs in the action phase: it stores the new count, and Odist then draws the tab again.
 
 ## API
 
-**Add something to Odist.** Call these at the start, not inside another function.
+**Registration.** Available in the start phase.
 
-| Call | What it does |
+| Function | Description |
 |---|---|
 | [`odist.command(id, title, run)`](#odist-command-id-title-run) | Adds a command |
 | [`odist.tab(title, view)`](#odist-tab-title-view) | Adds a tab to the settings panel |
-| [`odist.status(view)`](#odist-status-view) | Adds a text to the status bar |
+| [`odist.status(view)`](#odist-status-view) | Adds text to the status bar |
 
-**Fill the tab.** Return these from the function of your tab.
+**Tab elements.** Returned by the `view` callback of the tab.
 
-| Call | What it shows |
+| Function | Description |
 |---|---|
-| [`odist.section(title)`](#odist-section-title) | A heading |
-| [`odist.text(text)`](#odist-text-text) | A line of text |
-| [`odist.button(label, pressed)`](#odist-button-label-pressed) | A button |
-| [`odist.number(label, value, changed, step)`](#odist-number-label-value-changed-step) | A field for a number |
-| [`odist.progress(part, label)`](#odist-progress-part-label) | A progress bar |
+| [`odist.section(title)`](#odist-section-title) | Heading |
+| [`odist.text(text)`](#odist-text-text) | Line of text |
+| [`odist.button(label, pressed)`](#odist-button-label-pressed) | Button |
+| [`odist.number(label, value, changed, step)`](#odist-number-label-value-changed-step) | Number field |
+| [`odist.progress(part, label)`](#odist-progress-part-label) | Progress bar |
 
-**Read.** Use these when Odist draws or when the person does something.
+**Data.** Can be read in the draw and action phases.
 
-| Value | What it is |
+| Value | Description |
 |---|---|
-| [`odist.chapter`](#odist-chapter) | The open chapter, or `nil` if no chapter is open |
+| [`odist.chapter`](#odist-chapter) | The open chapter, or `nil` |
 | [`odist.project`](#odist-project) | The project |
-| `odist.chapter.title`, `odist.project.title` | The name, a text |
-| `odist.chapter.words`, `odist.project.words` | The number of words, or `nil` while Odist counts |
-| `odist.chapter.data`, `odist.project.data` | The values that your extension has saved |
 
-**Change.** Use these only when the person does something.
+**Actions.** Available in the action phase.
 
-| Call | What it does |
+| Function | Description |
 |---|---|
-| [`odist.chapter.data.name = value`](#saving-values) | Saves a value with the chapter |
-| [`odist.project.data.name = value`](#saving-values) | Saves a value with the project |
-| [`odist.showTab()`](#odist-showtab) | Opens your tab |
+| [`odist.showTab()`](#odist-showtab) | Opens the tab of the extension |
+| [`odist.chapter.data.name = value`](#storing-data) | Stores a value in the chapter |
+| [`odist.project.data.name = value`](#storing-data) | Stores a value in the project |
 
-## Adding to Odist
+## Registration
 
 ### odist.command(id, title, run)
 
-Adds a command. People find it in the command palette by its title.
+Adds a command to the command palette. Users can assign a shortcut to it in Preferences, under Key bindings.
 
-| Argument | Type | Meaning |
+| Parameter | Type | Description |
 |---|---|---|
-| `id` | text | A short name for the command, different for each of your commands. It has letters, digits and hyphens. |
-| `title` | text | What people see, 28 letters at most |
-| `run` | function | Called when the person uses the command. It gets no arguments. |
+| `id` | string | Identifier of the command, unique within the extension. Letters, digits and hyphens. |
+| `title` | string | Title in the command palette. At most 28 characters. |
+| `run` | function | Called without arguments when the user runs the command. |
 
 ```lua
 odist.command("done", "Mark chapter as done", function()
@@ -169,16 +168,14 @@ odist.command("done", "Mark chapter as done", function()
 end)
 ```
 
-An extension can have 50 commands. People can give a command a key in Preferences, under Key bindings.
-
 ### odist.tab(title, view)
 
 Adds a tab to the settings panel. An extension can have one tab.
 
-| Argument | Type | Meaning |
+| Parameter | Type | Description |
 |---|---|---|
-| `title` | text | The title of the tab, 28 letters at most |
-| `view` | function | Returns a list of the parts to show, from top to bottom |
+| `title` | string | Title of the tab. At most 28 characters. |
+| `view` | function | Returns a list of [tab elements](#tab-elements), from top to bottom. |
 
 ```lua
 odist.tab("Chapter", function()
@@ -194,11 +191,11 @@ end)
 
 ### odist.status(view)
 
-Adds a text to the status bar. An extension can have one.
+Adds text to the status bar. An extension can have one status text.
 
-| Argument | Type | Meaning |
+| Parameter | Type | Description |
 |---|---|---|
-| `view` | function | Returns the text to show, or `nil` to show nothing |
+| `view` | function | Returns a string, or `nil` to show nothing. |
 
 ```lua
 odist.status(function()
@@ -209,31 +206,27 @@ odist.status(function()
 end)
 ```
 
-### odist.showTab()
+## Tab elements
 
-Opens your tab, also when the settings panel is closed. Call it only when the person does something. It is most useful in a command:
-
-```lua
-odist.tab("Notes", function()
-	return { odist.text("This is the tab.") }
-end)
-
-odist.command("show", "Show my tab", function()
-	odist.showTab()
-end)
-```
-
-## Parts of a tab
-
-The function of your tab returns a list of parts. Odist draws them in the colours and the size that the person has chosen. A tab can have 200 parts.
+The `view` callback of a tab returns a list of the elements below. Their colours and size follow the preferences of the user.
 
 ### odist.section(title)
 
-A heading above the parts that follow it.
+A heading for the elements that follow it.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `title` | string | Text of the heading |
 
 ### odist.text(text)
 
-A line of text, 1,000 letters at most. To show a number, put it into a text with backticks and braces:
+A line of text.
+
+| Parameter | Type | Description |
+|---|---|---|
+| `text` | string | Text to show |
+
+Use backticks and braces to insert a value into a string:
 
 ```lua
 odist.tab("Project", function()
@@ -248,10 +241,10 @@ end)
 
 A button.
 
-| Argument | Type | Meaning |
+| Parameter | Type | Description |
 |---|---|---|
-| `label` | text | The text on the button |
-| `pressed` | function | Called on a click. It gets no arguments. |
+| `label` | string | Text on the button |
+| `pressed` | function | Called without arguments when the user clicks the button. |
 
 ```lua
 odist.tab("Chapter state", function()
@@ -273,16 +266,16 @@ end)
 
 ### odist.number(label, value, changed, step)
 
-A field for a whole number above 0, with a minus and a plus button.
+A field for a positive whole number, with buttons to decrease and increase it.
 
-| Argument | Type | Meaning |
+| Parameter | Type | Description |
 |---|---|---|
-| `label` | text | The text beside the field |
-| `value` | number or `nil` | The number to show. `nil` shows an empty field. |
-| `changed` | function | Called with the new number, or with `nil` if the person emptied the field |
-| `step` | number | How much the buttons add or take away. You can leave it out; then it is 1. |
+| `label` | string | Text beside the field |
+| `value` | number or `nil` | Number to show. `nil` leaves the field empty. |
+| `changed` | function | Called with the new number, or with `nil` if the user clears the field. |
+| `step` | number | Optional. Amount by which the buttons change the number. The default is 1. |
 
-The field does not save the number. Do that in `changed`:
+The field does not store the number. Store it in the `changed` callback:
 
 ```lua
 odist.tab("Goal", function()
@@ -299,10 +292,10 @@ end)
 
 A progress bar.
 
-| Argument | Type | Meaning |
+| Parameter | Type | Description |
 |---|---|---|
-| `part` | number | How full the bar is: `0` is empty, `0.5` is half, `1` is full |
-| `label` | text | Read aloud by screen readers. It is not shown, so add an `odist.text` if people should see it. |
+| `part` | number | Progress from `0` (empty) to `1` (full) |
+| `label` | string | Description for screen readers. It is not visible. To show it as well, add an `odist.text`. |
 
 ```lua
 odist.tab("Progress", function()
@@ -313,9 +306,9 @@ odist.tab("Progress", function()
 end)
 ```
 
-### Showing a part only sometimes
+### Conditional elements
 
-Start with a list and add to it with `table.insert`:
+To add elements under a condition, build the list with `table.insert`:
 
 ```lua
 odist.tab("Words", function()
@@ -327,27 +320,27 @@ odist.tab("Words", function()
 end)
 ```
 
-## Reading
+## Data
 
 ### odist.chapter
 
-The chapter that is open. It is `nil` if no chapter is open, so check it first: `if odist.chapter then`.
+The open chapter, or `nil` if no chapter is open. Check for `nil` before you use a field.
 
-| Field | Type | Meaning |
+| Field | Type | Description |
 |---|---|---|
-| `title` | text | The name of the chapter |
-| `words` | number or `nil` | The number of words. It is `nil` for a moment while Odist counts. |
-| `data` | table | The values that your extension has saved with this chapter |
+| `title` | string | Title of the chapter. Read-only. |
+| `words` | number or `nil` | Word count. `nil` until Odist has counted. Read-only. |
+| `data` | table | [Stored data](#storing-data) of the extension in this chapter |
 
 ### odist.project
 
-The project. It is always there and has the same three fields.
+The project. It is never `nil`.
 
-| Field | Type | Meaning |
+| Field | Type | Description |
 |---|---|---|
-| `title` | text | The name of the project |
-| `words` | number or `nil` | The number of words in all chapters. It is `nil` for a moment while Odist counts. |
-| `data` | table | The values that your extension has saved with this project |
+| `title` | string | Title of the project. Read-only. |
+| `words` | number or `nil` | Word count of all chapters. `nil` until Odist has counted. Read-only. |
+| `data` | table | [Stored data](#storing-data) of the extension in this project |
 
 ```lua
 odist.tab("Count", function()
@@ -359,11 +352,30 @@ odist.tab("Count", function()
 end)
 ```
 
-You cannot set `title` and `words`. You can only change `data`.
+## Actions
 
-## Saving values
+### odist.showTab()
 
-Put a value into `data` to save it. It is still there when the person opens the project again.
+Opens the tab of the extension, and the settings panel if it is closed.
+
+```lua
+odist.tab("Notes", function()
+	return { odist.text("This is the tab.") }
+end)
+
+odist.command("show", "Show my tab", function()
+	odist.showTab()
+end)
+```
+
+### Storing data
+
+Assign a value to a field of `data` to store it. Assign `nil` to delete it. Stored data remains available after Odist is closed.
+
+| Table | Scope | Undo |
+|---|---|---|
+| `odist.chapter.data` | One chapter | Yes |
+| `odist.project.data` | The project | No |
 
 ```lua
 odist.command("save", "Save example values", function()
@@ -379,21 +391,18 @@ odist.command("forget", "Forget example values", function()
 end)
 ```
 
-- `odist.chapter.data` belongs to one chapter. The person can undo changes to it.
-- `odist.project.data` belongs to the whole project.
-- You choose the names, such as `goal`. A name has letters, digits and hyphens, 60 at most.
-- A value is a number, a text, `true` or `false`. Set it to `nil` to delete it.
-- You cannot save a table. Use several names instead, such as `goal-1` and `goal-2`, written as `data["goal-1"]`.
-- A text can have 10,000 bytes. There is room for 200 values in each chapter and 200 in the project.
-- You can only save when the person does something: in a command, in `pressed` or in `changed`.
-- If your function stops with an error, Odist saves nothing of what it changed.
-- Other extensions cannot see your values.
+These rules apply:
 
-A variable at the top of your code is not saved. It is lost when Odist closes.
+- Values are numbers, strings or booleans. Tables and functions cannot be stored.
+- Names contain letters, digits and hyphens. A name with a hyphen needs brackets: `data["goal-1"]`.
+- If a callback fails, Odist discards all changes that it made.
+- Each extension can access only its own data.
 
-## A larger example
+Variables in your code are not stored. They are lost when Odist closes.
 
-This extension keeps a word goal for each chapter. It has a tab with a field and a progress bar, a text in the status bar and a command.
+## Complete example
+
+This extension sets a word goal for each chapter. It adds a tab with a number field and a progress bar, a status text and a command.
 
 ```lua
 local function percent(chapter)
@@ -432,40 +441,56 @@ odist.command("show", "Show chapter goal", function()
 end)
 ```
 
-## Lua in Odist
+## Lua environment
 
-Odist uses [Luau](https://luau.org), a variant of Lua. It has two additions that the examples use or that save typing: a text in backticks can contain values in braces, and `count += 1` adds to a variable.
+Odist uses [Luau](https://luau.org), a dialect of Lua. Luau supports string interpolation (`` `{count} words` ``) and compound assignment (`count += 1`).
 
-| There | Not there |
+| Available | Not available |
 |---|---|
 | `string`, `table`, `math`, `utf8`, `coroutine` | `io`, `os`, `debug`, `package` |
 | `pairs`, `ipairs`, `type`, `tostring`, `tonumber`, `select`, `unpack`, `next` | `require`, `loadstring`, `print` |
 | `pcall`, `error`, `assert` | `getfenv`, `setfenv`, `newproxy`, `collectgarbage`, `gcinfo` |
 
-All code of an extension is in one file, because there is no `require`.
+Because `require` is not available, all code must be in one file.
 
-## Finding mistakes
+## Limits
 
-There is no `print`. To look at a value, show it in your tab with `odist.text(tostring(value))`.
-
-When your code has an error, Odist stops only your extension. It shows the name of the extension, the reason and the line. Correct the code, pack it and install it again.
-
-| Message | What to do |
+| Item | Limit |
 |---|---|
-| `commands, the tab and the status are named only at the start` | Move `odist.command`, `odist.tab` or `odist.status` out of the function it is in. |
-| `this is possible only when a command, a button or a field is used` | You saved a value or called `odist.showTab()` while Odist was drawing. Move it into a command, `pressed` or `changed`. |
-| `attempt to index nil with 'title'` | No chapter was open. Check `if odist.chapter then` first. |
-| `only numbers, texts, true and false can be kept` | You tried to save a table or a function. |
-| `no chapter is open` | You saved into the data of a chapter that is no longer open. |
-| `a tab holds only what odist makes` | The list of your tab contains something that is not a part. Put texts into `odist.text(…)`. |
-| `It took too long.` | One call took more than 200 milliseconds. |
-| `It used too much memory.` | The extension used more than 32 MB. |
+| Run time of one call | 200 milliseconds |
+| Memory | 32 MB |
+| Commands | 50 |
+| Title of a command or tab | 28 characters |
+| Elements in a tab | 200 |
+| Text in a tab or in the status bar | 1,000 characters |
+| Number in a number field | 1,000,000,000 |
+| Stored values | 200 in each chapter, 200 in the project |
+| Name of a stored value | 60 characters |
+| Stored string | 10,000 bytes |
+| Blocks | 100 |
+
+## Troubleshooting
+
+If the code fails, Odist stops the extension and shows its name, the error and the line number. Odist and other extensions continue to run. Correct the code, pack it and install it again.
+
+To inspect a value, show it in the tab with `odist.text(tostring(value))`.
+
+| Error | Cause and solution |
+|---|---|
+| `commands, the tab and the status are named only at the start` | `odist.command`, `odist.tab` or `odist.status` was called in a callback. Call it at the top level of the code. |
+| `this is possible only when a command, a button or a field is used` | The code stored data or called `odist.showTab()` outside the action phase. Move the call into a `run`, `pressed` or `changed` callback. |
+| `attempt to index nil with 'title'` | No chapter is open. Check that `odist.chapter` is not `nil`. |
+| `only numbers, texts, true and false can be kept` | The code tried to store a table or a function. |
+| `no chapter is open` | The code stored data in a chapter that is no longer open. |
+| `a tab holds only what odist makes` | The list contains a value that is not a tab element. Use `odist.text` for strings. |
+| `It took too long.` | A call exceeded the time limit. |
+| `It used too much memory.` | The extension exceeded the memory limit. |
 
 ## Blocks
 
-A block is a box with fields that people fill in, such as a stat block or a character sheet. You describe it in `extension.json`, without code. People then add it with **Insert → Block…**
+A block is a box with fields that the user fills in, such as a stat block or a character sheet. Blocks are defined in `extension.json` and need no code. Users add a block with **Insert → Block…**
 
-This is a complete `extension.json` with one block:
+This `extension.json` defines one block:
 
 ```json
 {
@@ -491,47 +516,47 @@ This is a complete `extension.json` with one block:
 }
 ```
 
-An extension without code needs no packing. Save the file as `tavern.odist-extension` and install it.
+An extension without code does not need to be packed. Save the file as `tavern.odist-extension` and install it.
 
-**A block has:**
+Properties of a block:
 
-| Field | Meaning |
+| Property | Description |
 |---|---|
-| `type` | The name of the block for Odist, in lowercase letters, digits and hyphens. Do not change it later. |
-| `name` | The name that people see |
-| `boxStyle` | The look: `note`, `tip`, `warning`, `sidebar` or `read-aloud` |
-| `fields` | The list of its fields, from top to bottom |
+| `type` | Identifier of the block. Lowercase letters, digits and hyphens. Do not change it after release. |
+| `name` | Name shown to the user |
+| `boxStyle` | Style of the box: `note`, `tip`, `warning`, `sidebar` or `read-aloud` |
+| `fields` | List of fields, from top to bottom |
 
-**A field has:**
+Properties of a field:
 
-| Field | Meaning |
+| Property | Description |
 |---|---|
-| `name` | The name of the field for Odist |
+| `name` | Identifier of the field |
 | `kind` | `text` for paragraphs, or `values` for a small table |
-| `title` | A label above the field. You can leave it out. |
-| `style` | For `text`: the paragraph style, such as `Heading 3`. You can leave it out. |
-| `values` | For `values`: the titles of the columns |
+| `title` | Optional. Label above the field. |
+| `style` | Optional, for `text` only. Paragraph style, such as `Heading 3`. |
+| `values` | For `values` only. List of column titles. |
 
-An extension can have blocks and code. The code cannot read or change what is in a block.
+An extension can contain both blocks and code, but the code cannot access the content of blocks.
 
-## The extension file
+## Extension file
 
-These fields stand in every `extension.json`:
+An extension file is a JSON file with the ending `.odist-extension`. It has these properties:
 
-| Field | Meaning |
+| Property | Description |
 |---|---|
 | `format` | Always `odist-extension` |
-| `formatVersion` | `2` with code, `1` without code |
-| `id` | Your name and the name of the extension, such as `anna.word-mark`, in lowercase letters, digits and hyphens. Do not change it later: saved values and blocks belong to it. |
-| `name`, `version`, `author`, `licence` | Texts that people see. All four are needed. |
-| `blocks` | The blocks, if there are any |
-| `code` | The code. The script `pack.py` puts it there. |
+| `formatVersion` | `2` for extensions with code, `1` for extensions without code |
+| `id` | Identifier of the extension: your name and the name of the extension, such as `anna.word-mark`. Lowercase letters, digits and hyphens. Do not change it after release, because stored data and blocks are linked to it. |
+| `name`, `version`, `author`, `licence` | Information shown to the user. All four are required. |
+| `blocks` | Optional. List of [blocks](#blocks). |
+| `code` | Optional. The code, added by `pack.py`. |
 
-To share an extension, give people the `.odist-extension` file. Everyone can read the code in it. `licence` says what they may do with it.
+To share an extension, distribute this file. Anyone can read the code in it. Use `licence` to state the terms of use.
 
-## Versions
+## Version history
 
-| Odist | New |
+| Odist | Changes |
 |---|---|
-| 0.7.0 | Code in Lua, with everything on this page (`formatVersion` 2) |
+| 0.7.0 | Code in Lua (`formatVersion` 2) |
 | 0.3.0 | Blocks (`formatVersion` 1) |
