@@ -3,9 +3,13 @@ use crate::own_words::{OwnWords, stem_of};
 use crate::words::{Compound, Words, is_checked, without_checks};
 use spellbook::Dictionary;
 use std::ops::Range;
+use std::sync::OnceLock;
 
 pub const MOST_SUGGESTIONS: usize = 6;
 const LONGEST_WORD: usize = 60;
+
+static LOADED: [OnceLock<Option<Speller>>; DictionaryId::ALL.len()] =
+    [const { OnceLock::new() }; DictionaryId::ALL.len()];
 
 pub struct Speller {
     id: DictionaryId,
@@ -22,6 +26,12 @@ impl Speller {
             additions: id.additions().collect(),
             words: Words::default(),
         })
+    }
+
+    pub fn for_language(tag: &str) -> Option<&'static Self> {
+        let id = DictionaryId::for_language(tag)?;
+        let place = DictionaryId::ALL.iter().position(|known| *known == id)?;
+        LOADED[place].get_or_init(|| Self::load(id).ok()).as_ref()
     }
 
     pub const fn id(&self) -> DictionaryId {

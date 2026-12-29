@@ -19,6 +19,7 @@ pub struct Palette {
     pub caret: Color,
     pub selection: Color,
     pub matches: Color,
+    pub unknown_words: Color,
     pub line_numbers: Color,
 }
 
@@ -267,6 +268,7 @@ mod tests {
             caret: text,
             selection: text,
             matches: text,
+            unknown_words: text,
             line_numbers: text,
         }
     }

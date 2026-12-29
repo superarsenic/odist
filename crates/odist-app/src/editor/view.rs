@@ -24,6 +24,7 @@ use super::reading::{OnScreen, Places, Reader, Reading};
 use super::revisions::{Revised, RevisionsWanted};
 use super::scroll_bars::{ScrollPull, scroll_bars};
 use super::sight::{Covered, Sight, Zoom};
+use super::spelling::Spelled;
 use super::tables::TableCommand;
 use super::tag_list::OfferedTags;
 use crate::commands::Run;
@@ -109,6 +110,7 @@ pub struct EditorView {
     pub(super) pasting: Pasting,
     pub(super) paste_bar: FocusHandle,
     pub(super) offered_tags: Option<OfferedTags>,
+    pub(super) spelled: Spelled,
     pub(super) revised: Revised,
     pub(super) remarks: Remarks,
     pub(super) room_for_comments: Option<f32>,
@@ -167,6 +169,7 @@ impl EditorView {
             pasting: Pasting::default(),
             paste_bar: cx.focus_handle(),
             offered_tags: None,
+            spelled: Spelled::default(),
             revised: Revised::default(),
             remarks: Remarks::default(),
             room_for_comments: None,
@@ -411,11 +414,15 @@ impl EditorView {
         self.point_at(None, cx);
         self.revised.forget_pointed();
         self.remarks.pointed = None;
+        let before = self.page.revision();
         if let Err(refusal) = change(&mut self.page) {
             if let Refusal::Damaged(error) = &refusal {
                 eprintln!("The text could not be changed: {error}");
             }
             cx.emit(Notice::from(&refusal));
+        }
+        if self.page.revision() != before {
+            self.typed_at_caret();
         }
         self.follow_caret();
         self.close_outdated_paste_looks(window, cx);
@@ -697,6 +704,7 @@ impl EditorView {
             view: cx.weak_entity(),
             take_finished: Self::take_finished_layout,
         };
+        self.follow_spelling(window, cx);
         self.read_aloud(window, cx);
         let layout = self.page.layout_mut();
         layout.number_headings();
@@ -715,6 +723,7 @@ impl EditorView {
             cx.emit(PictureWanted(asset));
         }
         let theme = Theme::of(cx);
+        let unknown_in = |node| self.unknown_words_in(node);
         let shown_matches = self.matches.as_ref().filter(|_| !is_accepted_shown);
         let matches_in = |node| self.matches_in(node);
         let has_pages = self.page.paper().is_some();
@@ -731,6 +740,7 @@ impl EditorView {
                 whole_cells: self.input_mode.selects_whole_cells(),
                 caret,
                 matches: shown_matches.map(|_| &matches_in as MatchesIn<'_>),
+                unknown_words: (!is_accepted_shown).then_some(&unknown_in as MatchesIn<'_>),
                 table_guides: aids.shows_table_guides,
                 in_full_color: (aids.dims_others && !is_accepted_shown)
                     .then(|| self.page.selection()),
@@ -961,6 +971,7 @@ pub(crate) fn palette(theme: &Theme, has_pages: bool) -> Palette {
         caret: color(page.accent),
         selection: color(page.selection),
         matches: color(theme.accent_soft),
+        unknown_words: color(page.failed),
         line_numbers: color(theme.muted),
     }
 }

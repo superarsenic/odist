@@ -107,16 +107,24 @@ pub struct PageColors {
     pub text: Hsla,
     pub accent: Hsla,
     pub selection: Hsla,
+    pub failed: Hsla,
 }
 
 impl PageColors {
     fn new(shades: Shades, is_dark: bool) -> Self {
         let accent = Hsla::from(rgb(shades.accent));
+        let paper = Hsla::from(rgb(shades.paper));
+        let failed = if is_dark {
+            FAILED_ON_DARK
+        } else {
+            FAILED_ON_LIGHT
+        };
         Self {
-            paper: rgb(shades.paper).into(),
+            paper,
             text: rgb(shades.editor_text).into(),
             accent,
             selection: selection(accent, is_dark),
+            failed: visible_on(failed, paper),
         }
     }
 }
@@ -551,7 +559,7 @@ mod tests {
                         let shown = visible_on(color, page.paper);
                         assert!(contrast(shown, page.paper) >= FOR_CURSORS, "{color:x}");
                     }
-                    for shown in [page.accent, page.text] {
+                    for shown in [page.accent, page.text, page.failed] {
                         assert!(contrast(shown, page.paper) >= FOR_CURSORS);
                     }
                 }

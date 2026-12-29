@@ -247,6 +247,7 @@ pub const MENUS: &[Menu] = &[
                     switch("view.lineNumbers.toggle"),
                     switch("view.paragraphBars.toggle"),
                     switch("view.tableGuides.toggle"),
+                    switch("view.spelling.toggle"),
                     Part(When(HasReview), SHOWN_COMMENTS),
                 ],
             ),

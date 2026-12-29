@@ -2,6 +2,13 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.11
+
+**New**
+- Odist checks the spelling. Words that the dictionary does not know get a wavy line. Dictionaries for American, British, Canadian and Australian English come with Odist. More languages will follow.
+- The language of the project decides which dictionary is used. A word is not marked while you type it. Code, web addresses, file paths, tags and text that is marked as deleted are not checked.
+- "Check spelling" in "Preferences" > "Editing", and in "View" > "Marks and guides", turns the check off and on.
+
 ## 0.7.10
 
 **New**

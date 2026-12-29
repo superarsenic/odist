@@ -42,7 +42,7 @@ use crate::commands::Run;
 use crate::editor::Cursor;
 use crate::editor::{
     Aids, BoxCommand, ChangeCommand, ContentsCommand, EditorCommand, EditorView, LabelWanted,
-    LinkCommand, LinkEvent, MenuWanted, NamedPart, RevisionsWanted, Shared, TableCommand,
+    LinkCommand, LinkEvent, MenuWanted, NamedPart, RevisionsWanted, Shared, Spelling, TableCommand,
     TypedOver, Writer, Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
@@ -68,6 +68,7 @@ use odist_commands::{
 use odist_core::edit::ChapterDetails;
 use odist_core::style::ParagraphChanges;
 use odist_core::{NotePlace, PageSetup, Position, StyleRef};
+use odist_spell::Wanted;
 use odist_workspace::CursorColor;
 use odist_workspace::{
     ComputerSettings, ExportPlan, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch,
@@ -75,6 +76,7 @@ use odist_workspace::{
 };
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub const NAME: &str = "Odist";
 pub const KEYS: &str = "MainWindow";
@@ -358,6 +360,7 @@ impl MainWindow {
         let is_other = is_other_chapter || watched.map(|watched| &watched.view) != view.as_ref();
         self.watch_splits(window, cx);
         self.tags_follow(cx);
+        self.wear_spelling(cx);
         self.cover_view(window, cx);
         if is_other {
             if let Some(former) = self.watched.take() {
@@ -517,6 +520,7 @@ impl MainWindow {
         }
         let aids = Aids::chosen(self.project.read(cx).settings(), self.is_quiet());
         cx.set_global(aids);
+        self.wear_spelling(cx);
         let settings = self.project.read(cx).settings();
         let own = settings.map(|settings| OwnColors(settings.own_colors()));
         if let Some(own) = own.filter(|own| cx.try_global() != Some(own)) {
@@ -536,6 +540,17 @@ impl MainWindow {
             view.update(cx, |_, cx| cx.notify());
         }
         cx.notify();
+    }
+
+    fn wear_spelling(&self, cx: &mut Context<Self>) {
+        let project = self.project.read(cx);
+        let settings = project.settings();
+        let is_on = settings.is_some_and(|settings| settings.is_on(Switch::Spelling));
+        let wanted = is_on.then(|| Wanted {
+            language: project.language(cx).into(),
+            own_words: Arc::default(),
+        });
+        Spelling(wanted).apply(cx);
     }
 
     fn wear_size(&self, window: &mut Window, cx: &mut Context<Self>) {

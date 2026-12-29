@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 58] = [
+pub const EXPLANATIONS: [(&str, &str); 59] = [
     (
         "app.extensions.review",
         "Comments beside the page, and tracked changes.",
@@ -126,6 +126,10 @@ pub const EXPLANATIONS: [(&str, &str); 58] = [
     (
         "view.vimDisplayLines.toggle",
         "In Vim mode, j and k go by lines on the screen.",
+    ),
+    (
+        "view.spelling.toggle",
+        "Marks words that the dictionary does not know.",
     ),
     (
         "view.tableGuides.toggle",

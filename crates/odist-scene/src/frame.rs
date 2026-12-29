@@ -12,6 +12,7 @@ pub enum LinePattern {
     Dashed,
     Dotted,
     Double,
+    Wavy,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

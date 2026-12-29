@@ -171,6 +171,7 @@ pub const COMMANDS: &[Command] = commands! {
         "view.paragraphBars.toggle", "Paragraph bars", Always, [], "v|";
         "view.whichKey.toggle", "Key hints", HasVim, ["Mod+Alt+Shift+K"], "vh";
         "view.vimDisplayLines.toggle", "Move by screen lines", HasVim, [], "vj";
+        "view.spelling.toggle", "Check spelling", Always, [], "dc";
         "view.comments.toggle", "Comments", HasReview, [], "ms";
         "view.resolvedComments.toggle", "Resolved comments", HasReview, [], "mS";
         "view.tableGuides.toggle", "Table guides", Always, [], "vg";

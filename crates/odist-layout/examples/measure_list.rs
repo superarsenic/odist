@@ -23,6 +23,7 @@ const PALETTE: Palette = Palette {
     caret: Color::BLACK,
     selection: Color::BLACK,
     matches: Color::BLACK,
+    unknown_words: Color::BLACK,
     line_numbers: Color::BLACK,
 };
 

@@ -12,6 +12,7 @@ pub(crate) fn pieces_of(line: &PatternedLine) -> Vec<Rectangle> {
         LinePattern::Double => double(line.area),
         LinePattern::Dashed => interrupted(line.area, DASH_LENGTH, DASH_GAP),
         LinePattern::Dotted => interrupted(line.area, DOT_LENGTH, DOT_GAP),
+        LinePattern::Wavy => vec![line.area],
     }
 }
 

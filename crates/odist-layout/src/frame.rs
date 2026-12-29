@@ -21,6 +21,8 @@ const BLOCK_CARET_OPACITY: f32 = 0.45;
 const EMPTY_BLOCK_CARET: f32 = 0.5;
 const COMPOSITION_LINE_OFFSET: f32 = 2.0;
 const COMPOSITION_LINE_THICKNESS: f32 = 1.5;
+const WAVE_OFFSET: f32 = 2.0;
+const WAVE_HEIGHT: f32 = 3.0;
 const SHADOW_OFFSET: f32 = 3.0;
 const SHADOW_SPREAD: f32 = 1.0;
 const SHADOW_OPACITY: f32 = 70.0 / 255.0;
@@ -68,6 +70,7 @@ pub struct Overlays<'a> {
     pub whole_cells: bool,
     pub caret: Option<Caret>,
     pub matches: Option<MatchesIn<'a>>,
+    pub unknown_words: Option<MatchesIn<'a>>,
     pub table_guides: bool,
     pub in_full_color: Option<Selection>,
 }
@@ -283,6 +286,7 @@ impl DocumentLayout {
             self.mark_matches(&mut frame, &grid, request, &visible);
             self.mark_selection(&mut frame, &grid, request, (&things.own, &visible));
         }
+        self.mark_unknown_words(&mut frame, &grid, request, &visible);
         self.mark_pictures(&mut frame, &grid, request, (&things.own, &visible));
         self.mark_lines(&mut frame, &grid, request, &visible);
         self.mark_composition(&mut frame, &grid, request.palette, &visible);
@@ -520,6 +524,40 @@ impl DocumentLayout {
             for range in matches_in(shown.node) {
                 if range.start < range.end && !is_selected(&range) {
                     fill_ranges(frame, grid, shown, range, false, request.palette.matches);
+                }
+            }
+        }
+    }
+
+    fn mark_unknown_words(
+        &self,
+        frame: &mut Frame,
+        grid: &PixelGrid,
+        request: &FrameRequest<'_>,
+        visible: &[Shown],
+    ) {
+        let Some(unknown_in) = request.overlays.unknown_words else {
+            return;
+        };
+        for shown in visible {
+            if shown.written.insertion().is_some()
+                || self.is_dimmed(shown.node, request.overlays.in_full_color)
+            {
+                continue;
+            }
+            let layout = shown.written.layout();
+            for range in unknown_in(shown.node) {
+                for index in shown.lines.clone() {
+                    let baseline = layout.lines()[index].baseline;
+                    for area in layout.selection_on_line(index, range.clone(), false) {
+                        let wave =
+                            Rectangle::new(area.x, baseline + WAVE_OFFSET, area.width, WAVE_HEIGHT);
+                        frame.layer_mut(Layer::Input).lines.push(PatternedLine {
+                            area: grid.stroke(shown, wave),
+                            color: request.palette.unknown_words,
+                            pattern: LinePattern::Wavy,
+                        });
+                    }
                 }
             }
         }

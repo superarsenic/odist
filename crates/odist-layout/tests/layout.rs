@@ -13,7 +13,7 @@ use odist_layout::{
     Caret, CaretShape, Changes, Composition, DocumentLayout, Movement, Overlays, Sheet,
     layout_units,
 };
-use odist_scene::{Layer, Point};
+use odist_scene::{Layer, LinePattern, Point};
 use odist_text::BUNDLED_FIXED_WIDTH;
 use std::time::Duration;
 use support::*;
@@ -576,6 +576,28 @@ fn matches_are_marked_except_the_selected_one() {
         colors(Some(selection)),
         [PALETTE.matches, PALETTE.selection]
     );
+}
+
+#[test]
+fn unknown_words_get_a_wavy_line_below_them() {
+    let document = document_of(vec![plain("teh sea and teh land")]);
+    let layout = lay_out(&document);
+    let unknown = |_: Id| vec![CharOffset(0)..CharOffset(3), CharOffset(12)..CharOffset(15)];
+    let overlays = Overlays {
+        unknown_words: Some(&unknown),
+        ..Overlays::default()
+    };
+    let frame = frame_with(&layout, overlays, 1.0);
+    let lines = &frame.layer(Layer::Input).lines;
+    assert_eq!(lines.len(), 2);
+    assert!(lines[0].area.right() < lines[1].area.x);
+    for line in lines {
+        assert_eq!(line.pattern, LinePattern::Wavy);
+        assert_eq!(line.color, PALETTE.unknown_words);
+        assert!(line.area.width > line.area.height);
+    }
+    let without = frame_with(&layout, Overlays::default(), 1.0);
+    assert!(without.layer(Layer::Input).lines.is_empty());
 }
 
 #[test]

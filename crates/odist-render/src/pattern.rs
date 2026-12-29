@@ -6,6 +6,7 @@ const DASH_GAP: i32 = 2;
 const DOT_LENGTH: i32 = 1;
 const DOT_GAP: i32 = 1;
 const DOUBLE_LINE_PARTS: i32 = 3;
+const WAVE_PARTS: i32 = 3;
 
 #[derive(Clone, Copy)]
 struct Rule {
@@ -53,6 +54,7 @@ pub fn pieces_of(area: DeviceRectangle, pattern: LinePattern) -> Vec<DeviceRecta
         LinePattern::Double => double(rule),
         LinePattern::Dashed => interrupted(rule, DASH_LENGTH, DASH_GAP),
         LinePattern::Dotted => interrupted(rule, DOT_LENGTH, DOT_GAP),
+        LinePattern::Wavy => wavy(rule),
     }
 }
 
@@ -64,6 +66,24 @@ fn double(rule: Rule) -> Vec<DeviceRectangle> {
         rule.piece(0, start, rule.length(), line),
         rule.piece(0, start + thickness - line, rule.length(), line),
     ]
+}
+
+fn wavy(rule: Rule) -> Vec<DeviceRectangle> {
+    let line = (rule.thickness() / WAVE_PARTS).max(1);
+    let depth = (rule.thickness() - line).max(1);
+    let mut pieces = Vec::new();
+    let mut start = 0;
+    let across = |along: i32| {
+        let phase = along % (2 * depth);
+        phase.min(2 * depth - phase)
+    };
+    for along in 1..=rule.length() {
+        if along == rule.length() || across(along) != across(start) {
+            pieces.push(rule.piece(start, across(start), along - start, line));
+            start = along;
+        }
+    }
+    pieces
 }
 
 fn interrupted(rule: Rule, piece: i32, gap: i32) -> Vec<DeviceRectangle> {
@@ -120,6 +140,23 @@ mod tests {
                 DeviceRectangle::new(0, 14, 50, 2)
             ]
         );
+    }
+
+    #[test]
+    fn a_wave_goes_up_and_down_without_gaps_and_stays_in_its_area() {
+        for (height, line) in [(1, 1), (3, 1), (6, 2), (9, 3)] {
+            let area = DeviceRectangle::new(10, 20, 40, height);
+            let pieces = pieces_of(area, LinePattern::Wavy);
+            let covered: i32 = pieces.iter().map(|piece| piece.width).sum();
+            assert_eq!(covered, 40);
+            for pair in pieces.windows(2) {
+                assert_eq!(pair[0].right(), pair[1].x);
+                assert_eq!((pair[0].y - pair[1].y).abs(), 1);
+            }
+            let lowest = pieces.iter().map(|piece| piece.y).max();
+            assert_eq!(lowest, Some(20 + (height - line).max(1)));
+            assert!(pieces.iter().all(|piece| piece.height == line));
+        }
     }
 
     #[test]

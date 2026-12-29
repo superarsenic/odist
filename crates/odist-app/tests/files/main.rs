@@ -41,6 +41,7 @@ mod settings_panel;
 mod shared_folders;
 mod shelf;
 mod sidebar;
+mod spelling;
 mod splits;
 mod start_screen;
 mod status_bar;

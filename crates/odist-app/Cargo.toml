@@ -25,6 +25,7 @@ odist-render.workspace = true
 odist-scene.workspace = true
 odist-script.workspace = true
 odist-search.workspace = true
+odist-spell.workspace = true
 odist-store.workspace = true
 odist-text.workspace = true
 odist-update.workspace = true

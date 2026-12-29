@@ -225,6 +225,7 @@ impl StylePreview {
                 whole_cells: false,
                 caret: None,
                 matches: None,
+                unknown_words: None,
                 table_guides: false,
                 in_full_color: None,
             },

@@ -12,6 +12,7 @@ pub const LEADER_GROUPS: &[Group] = &[
     group("a", "align and columns"),
     group("b", "box"),
     group("c", "chapter"),
+    group("d", "dictionary and spelling"),
     group("e", "edit"),
     group("f", "format"),
     group("g", "go to"),

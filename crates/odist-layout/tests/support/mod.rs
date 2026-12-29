@@ -27,6 +27,7 @@ pub const PALETTE: Palette = Palette {
     caret: Color::rgb(200, 0, 0),
     selection: Color::rgb(180, 200, 255),
     matches: Color::rgb(255, 230, 120),
+    unknown_words: Color::rgb(210, 40, 40),
     line_numbers: Color::rgb(120, 120, 120),
 };
 

@@ -12,6 +12,7 @@ fn input_lines(desk: &mut Desk) -> Vec<Fill> {
         caret: Color::BLACK,
         selection: Color::BLACK,
         matches: Color::BLACK,
+        unknown_words: Color::BLACK,
         line_numbers: Color::BLACK,
     };
     let request = FrameRequest {

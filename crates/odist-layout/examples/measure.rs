@@ -160,6 +160,7 @@ fn frame(layout: &DocumentLayout, position: Option<Position>) -> Frame {
         caret: Color::BLACK,
         selection: Color::rgb(180, 200, 255),
         matches: Color::rgb(255, 230, 120),
+        unknown_words: Color::BLACK,
         line_numbers: Color::rgb(120, 120, 120),
     };
     layout.frame(&FrameRequest {

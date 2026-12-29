@@ -128,6 +128,7 @@ fn caret_selection_matches_and_guides_are_not_printed() {
             thickness: 2.0,
         }),
         matches: Some(&matches),
+        unknown_words: Some(&matches),
         table_guides: true,
         in_full_color: None,
     };

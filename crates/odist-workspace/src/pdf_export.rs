@@ -31,6 +31,7 @@ pub const PRINTED_PALETTE: Palette = Palette {
     caret: PRINTED_TEXT,
     selection: PRINTED_LINES,
     matches: PRINTED_LINES,
+    unknown_words: PRINTED_LINES,
     line_numbers: PRINTED_LINES,
 };
 
