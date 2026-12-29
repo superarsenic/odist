@@ -43,6 +43,8 @@ pub fn status_bar(
     let view = chapter.read(cx).view().clone();
     let page = view.update(cx, |view, _| view.page_of_caret());
     let theme = Theme::of(cx);
+    let zoom = view.read(cx).worn::<Zoom>(cx);
+    let is_facing = view.read(cx).worn::<Aids>(cx).shows_facing_pages;
     let has_pages = chapter.read(cx).view().read(cx).page().paper().is_some();
     let state = chapter.read(cx).state();
     let state_name = if chapter.read(cx).has_reached_checkpoint() {
@@ -85,8 +87,8 @@ pub fn status_bar(
                 .flex_none()
                 .items_center()
                 .gap(px(SPACE_BESIDE_ZOOM))
-                .children(has_pages.then(|| facing_pages_button(cx)))
-                .child(zoom_controls(cx))
+                .children(has_pages.then(|| facing_pages_button(is_facing, cx)))
+                .child(zoom_controls(zoom, cx))
                 .children(has_pages.then(|| fit_width_button(cx))),
         )
         .child(
@@ -182,8 +184,7 @@ fn side() -> Div {
     div().flex_1().min_w_0().truncate()
 }
 
-fn zoom_controls(cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
-    let zoom = Zoom::of(cx).0;
+fn zoom_controls(Zoom(zoom): Zoom, cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
     let percentage = format!("{:.0}%", zoom * 100.0);
     let shown = percentage.clone();
     let steps = [
@@ -227,8 +228,7 @@ fn fit_width_button(cx: &mut Context<MainWindow>) -> AnyElement {
     )
 }
 
-fn facing_pages_button(cx: &mut Context<MainWindow>) -> AnyElement {
-    let is_on = Aids::of(cx).shows_facing_pages;
+fn facing_pages_button(is_on: bool, cx: &mut Context<MainWindow>) -> AnyElement {
     let theme = Theme::of(cx);
     let color = if is_on { theme.accent } else { theme.muted };
     let icon = svg()

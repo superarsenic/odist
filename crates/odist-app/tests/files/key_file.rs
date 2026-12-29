@@ -44,11 +44,7 @@ fn the_file_of_keys_is_made_and_read_again_when_it_changes(cx: &mut TestAppConte
     );
     assert_eq!(keys_of(&mut shelf, ITALIC), "Ctrl+B");
     assert_eq!(keys_of(&mut shelf, BOLD), "");
-    let numbers = |shelf: &mut Shelf| {
-        shelf
-            .cx
-            .read(|cx| odist_app::editor::Aids::of(cx).shows_numbers)
-    };
+    let numbers = |shelf: &mut Shelf| shelf.worn::<odist_app::editor::Aids>().shows_numbers;
     assert!(numbers(&mut shelf));
     shelf.strike(", x");
     assert!(!numbers(&mut shelf));

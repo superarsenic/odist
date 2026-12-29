@@ -10,7 +10,7 @@ use std::time::Duration;
 const PAUSE: Duration = Duration::from_millis(500);
 
 impl Shelf {
-    fn unknown_words(&mut self) -> Vec<String> {
+    pub fn unknown_words(&mut self) -> Vec<String> {
         for _ in 0..2 {
             self.cx.run_until_parked();
             self.cx.executor().advance_clock(PAUSE);
@@ -28,7 +28,7 @@ impl Shelf {
         })
     }
 
-    fn choose_language_named(&mut self, name: &str) {
+    pub fn choose_language_named(&mut self, name: &str) {
         self.command("workspace.language");
         self.cx.simulate_input(name);
         self.strike("enter");

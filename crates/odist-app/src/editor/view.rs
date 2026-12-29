@@ -16,6 +16,7 @@ use super::links::LinkEvent;
 use super::mouse::{Drag, Grip, MenuWanted};
 use super::naming::LabelWanted;
 use super::notice::{Notice, Refusal};
+use super::of_window::OfWindow;
 use super::page::Page;
 use super::pasting::{PasteWish, Pasting};
 use super::pictures::{PictureWanted, Pictures};
@@ -36,8 +37,8 @@ use gpui::{
     AccessibleAction, App, AppContext, Bounds, Context, CursorStyle, DispatchPhase,
     ElementInputHandler, Entity, EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement,
     IntoElement, KeyDownEvent, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
-    Render, Rgba, Role, StatefulInteractiveElement, Styled, Subscription, Task, Window, canvas,
-    div, point, px, size,
+    Render, Rgba, Role, StatefulInteractiveElement, Styled, Subscription, Task, Window, WindowId,
+    canvas, div, point, px, size,
 };
 use odist_commands::{Command, Condition, Focus};
 use odist_core::style::BlockType;
@@ -83,6 +84,7 @@ struct Accepted {
 }
 
 pub struct EditorView {
+    shown_in: WindowId,
     pub(super) page: Page,
     painter: Rc<RefCell<FramePainter>>,
     pictures: Pictures,
@@ -119,7 +121,7 @@ pub struct EditorView {
     reading: Rc<RefCell<Option<(Reading, OnScreen)>>>,
     pub(super) reviewer: Option<Arc<Reviewer>>,
     _focus_changes: [Subscription; 2],
-    _writer_changes: [Subscription; 2],
+    _writer_changes: [Subscription; 3],
 }
 
 impl EditorView {
@@ -137,17 +139,22 @@ impl EditorView {
                 cx.notify();
             }),
         ];
+        let shown_in = window.window_handle().window_id();
+        let [usual_aids, own_aids] =
+            Aids::observe(cx, |view: &mut Self, cx| view.follow_writer(cx));
         let writer_changes = [
             cx.observe_global::<Writer>(|view, cx| view.follow_writer(cx)),
-            cx.observe_global::<Aids>(|view, cx| view.follow_writer(cx)),
+            usual_aids,
+            own_aids,
         ];
         let mut view = Self {
+            shown_in,
             page,
             painter: Rc::default(),
             pictures: Pictures::default(),
             focus,
             bounds: Bounds::default(),
-            sight: Sight::with_zoom(Zoom::of(cx)),
+            sight: Sight::with_zoom(Zoom::in_window(shown_in, cx)),
             drag: None,
             grip: None,
             scroll_pull: None,
@@ -163,7 +170,7 @@ impl EditorView {
             input_mode: InputMode::default(),
             matches: None,
             covered_above: 0.0,
-            shows_numbers: Aids::of(cx).shows_numbers,
+            shows_numbers: Aids::in_window(shown_in, cx).shows_numbers,
             keeps_line_in_middle: false,
             blinking: None,
             pasting: Pasting::default(),
@@ -182,6 +189,10 @@ impl EditorView {
         };
         view.follow_writer(cx);
         view
+    }
+
+    pub fn worn<T: OfWindow>(&self, cx: &App) -> T {
+        T::in_window(self.shown_in, cx)
     }
 
     pub fn beside(
@@ -685,7 +696,7 @@ impl EditorView {
     ) -> Frame {
         self.count_frame_without_input(window, cx);
         let is_lower = bounds.size.height < self.bounds.size.height;
-        let aids = Aids::of(cx);
+        let aids = self.worn::<Aids>(cx);
         let was_in_middle = self.keeps_line_in_middle;
         self.keeps_line_in_middle = aids.keeps_line_in_middle;
         if was_in_middle && !self.keeps_line_in_middle {
@@ -699,7 +710,7 @@ impl EditorView {
             .resize(bounds.size.width.into(), bounds.size.height.into());
         self.shows_numbers = aids.shows_numbers;
         self.page.arrange(aids.arrangement());
-        let zoom = Zoom::of(cx);
+        let zoom = self.worn::<Zoom>(cx);
         if zoom.is_same(self.sight.zoom()) {
             self.fit_page();
         } else {
@@ -1014,7 +1025,7 @@ impl CommandHost for EditorView {
             return self.has_offered_tags();
         }
         let is_offered = |command: &EditorCommand| {
-            let aids = Aids::of(cx);
+            let aids = self.worn::<Aids>(cx);
             match command {
                 EditorCommand::Comment(CommentCommand::Revise) => {
                     aids.offers_review && aids.shows_revisions

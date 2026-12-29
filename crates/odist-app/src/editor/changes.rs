@@ -147,7 +147,7 @@ impl Page {
 
 impl EditorView {
     pub(super) fn follow_writer(&mut self, cx: &App) {
-        let reviewer = Aids::of(cx).offers_review.then(|| {
+        let reviewer = self.worn::<Aids>(cx).offers_review.then(|| {
             let writer = Writer::of(cx);
             Arc::new(Reviewer {
                 id: writer.id,

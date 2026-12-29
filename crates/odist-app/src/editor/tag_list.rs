@@ -1,5 +1,6 @@
 use super::aids::Aids;
 use super::commands::{EditorCommand, Step};
+use super::of_window::OfWindow;
 use super::paste_bar::corner_beside;
 use super::view::EditorView;
 use crate::theme::{Theme, px, row_height, small_font_size};
@@ -18,10 +19,12 @@ const WIDTH: f32 = 220.0;
 const ROW: f32 = 26.0;
 const EDGE: f32 = 4.0;
 
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq)]
 pub struct KnownTags(pub Arc<[TagCount]>);
 
 impl Global for KnownTags {}
+
+impl OfWindow for KnownTags {}
 
 pub(super) struct OfferedTags {
     begun: WrittenTag,
@@ -54,7 +57,7 @@ impl EditorView {
 
     fn tags_to_offer(&self, cx: &App) -> Option<OfferedTags> {
         let selection = self.page.selection();
-        let is_typing = Aids::of(cx).offers_tags
+        let is_typing = self.worn::<Aids>(cx).offers_tags
             && self.input_mode().takes_text()
             && selection.is_empty()
             && self.page.composed_text().is_none();
@@ -63,7 +66,7 @@ impl EditorView {
         }
         let text = self.page.document().node(selection.caret.node)?.text()?;
         let begun = tag_begun_before(text, selection.caret.offset)?;
-        let names = names_for(&begun.name, &cx.try_global::<KnownTags>()?.0);
+        let names = names_for(&begun.name, &self.worn::<KnownTags>(cx).0);
         (!names.is_empty()).then(|| OfferedTags {
             begun,
             names,

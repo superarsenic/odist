@@ -1,4 +1,5 @@
-use gpui::{App, Global};
+use super::of_window::OfWindow;
+use gpui::Global;
 use odist_layout::Arrangement;
 use odist_workspace::{ComputerSettings, Switch};
 
@@ -21,6 +22,8 @@ pub struct Aids {
 }
 
 impl Global for Aids {}
+
+impl OfWindow for Aids {}
 
 impl Aids {
     pub fn chosen(settings: Option<&ComputerSettings>, is_quiet: bool) -> Self {
@@ -51,10 +54,6 @@ impl Aids {
         } else {
             Arrangement::OnePerRow
         }
-    }
-
-    pub fn of(cx: &App) -> Self {
-        cx.try_global::<Self>().copied().unwrap_or_default()
     }
 }
 

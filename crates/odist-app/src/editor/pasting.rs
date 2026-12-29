@@ -268,7 +268,7 @@ impl EditorView {
         };
         let look = match wish {
             PasteWish::Look(look) => look,
-            PasteWish::Usual if Aids::of(cx).keeps_pasted_look => PasteLook::Original,
+            PasteWish::Usual if self.worn::<Aids>(cx).keeps_pasted_look => PasteLook::Original,
             PasteWish::Usual | PasteWish::Nested => PasteLook::Mine,
         };
         let earlier = self.page.revision();

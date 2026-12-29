@@ -47,7 +47,7 @@ fn settings_change_at_once_by_keyboard_and_mouse(cx: &mut TestAppContext) {
     shelf.cx.simulate_keystrokes("space");
     shelf.release("space");
     assert!(!shelf.is_turned_on(Switch::LineNumbers));
-    assert!(!shelf.cx.read(Aids::of).shows_numbers);
+    assert!(!shelf.worn::<Aids>().shows_numbers);
     let had_bars = shelf.is_turned_on(Switch::ParagraphBars);
     shelf.point_and_click("preference-Paragraph bars");
     assert_eq!(shelf.is_turned_on(Switch::ParagraphBars), had_bars);
@@ -168,10 +168,10 @@ fn distraction_free_mode_starts_and_ends_from_its_page(cx: &mut TestAppContext) 
     shelf.point_and_click("preferences-Distraction-free");
     shelf.point_and_click("preference-Typewriter scrolling");
     shelf.point_and_click("preference-Dim other paragraphs");
-    assert!(!shelf.cx.read(Aids::of).dims_others);
+    assert!(!shelf.worn::<Aids>().dims_others);
     shelf.point_and_click("Start distraction-free mode");
     assert!(!shelf.has(DIALOG) && !shelf.has("commands"));
-    let aids = shelf.cx.read(Aids::of);
+    let aids = shelf.worn::<Aids>();
     assert!(aids.dims_others && aids.keeps_line_in_middle);
     assert!(shelf.is_text_focused());
     shelf.strike(OPEN);

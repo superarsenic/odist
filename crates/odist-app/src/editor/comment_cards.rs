@@ -104,7 +104,7 @@ fn date(days_since_1970: i64) -> String {
 
 impl EditorView {
     pub(super) fn shown_comments(&self, cx: &App) -> Vec<Comment> {
-        let aids = Aids::of(cx);
+        let aids = self.worn::<Aids>(cx);
         let written = self.remarks.written.as_ref();
         let written = written.and_then(|written| written.wanted.thread());
         let comments = self.page.comments();
@@ -121,7 +121,7 @@ impl EditorView {
     }
 
     fn room_for_cards(&self, cx: &App) -> f32 {
-        let marks = self.page.paper().is_none() && Aids::of(cx).shows_revisions;
+        let marks = self.page.paper().is_none() && self.worn::<Aids>(cx).shows_revisions;
         let marks = if marks { ROOM_FOR_MARKS } else { 0.0 };
         on_screen(marks + FROM_PAGE + WIDTH + FROM_EDGE)
     }
@@ -492,7 +492,7 @@ impl EditorView {
             let resolve = resolve.on_click(cx.listener(move |view, _, window, cx| {
                 view.resolve_comment(id, is_resolved, window, cx);
             }));
-            let revise = Aids::of(cx).shows_revisions.then(|| {
+            let revise = self.worn::<Aids>(cx).shows_revisions.then(|| {
                 let revise = self.small_button(id, "New revision", cx);
                 revise.on_click(cx.listener(move |view, _, window, cx| {
                     view.revise_comment(id, window, cx);

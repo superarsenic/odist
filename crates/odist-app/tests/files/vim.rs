@@ -502,7 +502,7 @@ fn chapters_and_options_are_reached_by_name(cx: &mut TestAppContext) {
     assert!(!shelf.is_set(Switch::LineNumbers));
     shelf.feed(":set rnu\n");
     assert!(shelf.is_set(Switch::RelativeLineNumbers) && shelf.is_set(Switch::LineNumbers));
-    let counts = |shelf: &mut Shelf| shelf.cx.read(|cx| Aids::of(cx).counts_from_caret);
+    let counts = |shelf: &mut Shelf| shelf.worn::<Aids>().counts_from_caret;
     assert!(counts(&mut shelf));
     shelf.feed(":set noic nodl\n");
     assert!(!shelf.is_set(Switch::VimDisplayLines));

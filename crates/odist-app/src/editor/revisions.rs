@@ -162,7 +162,7 @@ impl EditorView {
     }
 
     pub(super) fn mark_revisions(&mut self, frame: &mut Frame, cx: &App) {
-        if !Aids::of(cx).shows_revisions {
+        if !self.worn::<Aids>(cx).shows_revisions {
             return;
         }
         let tint = Theme::of(cx).accent.opacity(TINT_OPACITY);
@@ -185,7 +185,7 @@ impl EditorView {
         has_paste_bar: bool,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        if !Aids::of(cx).shows_revisions {
+        if !self.worn::<Aids>(cx).shows_revisions {
             return Vec::new();
         }
         let parts = self.revised.parts_of(&self.page);

@@ -1,5 +1,5 @@
 use crate::files::Project;
-use gpui::{App, AppContext, Context, Entity, Task};
+use gpui::{AppContext, Context, Entity, Task};
 use odist_core::{Document, Id};
 use odist_store::read_document;
 use std::collections::HashMap;
@@ -16,8 +16,6 @@ pub trait Gathered: Default + 'static {
     fn read(document: &Document) -> Self::Part;
 
     fn gather<'a>(&mut self, parts: impl Iterator<Item = (&'a Path, &'a Self::Part)>) -> bool;
-
-    fn publish(&self, _: &mut App) {}
 }
 
 struct Read<P> {
@@ -136,7 +134,6 @@ impl<K: Gathered> ChapterIndex<K> {
         let parts = self.chapters.iter();
         let parts = parts.filter_map(|(file, read)| Some((file.as_path(), read.part.as_ref()?)));
         if self.kept.gather(parts) {
-            self.kept.publish(cx);
             cx.notify();
         }
     }

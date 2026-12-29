@@ -1,4 +1,5 @@
-use gpui::{App, Global};
+use super::of_window::OfWindow;
+use gpui::Global;
 use odist_layout::{DocumentLayout, Paper, RoomBeside};
 use odist_scene::Point;
 use odist_workspace::{LARGEST_ZOOM, SMALLEST_ZOOM};
@@ -14,6 +15,8 @@ pub struct Zoom(pub f64);
 
 impl Global for Zoom {}
 
+impl OfWindow for Zoom {}
+
 impl Default for Zoom {
     fn default() -> Self {
         Self(1.0)
@@ -21,10 +24,6 @@ impl Default for Zoom {
 }
 
 impl Zoom {
-    pub fn of(cx: &App) -> Self {
-        cx.try_global::<Self>().copied().unwrap_or_default()
-    }
-
     pub fn is_same(self, other: Self) -> bool {
         (self.0 - other.0).abs() < SAME_ZOOM
     }

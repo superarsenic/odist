@@ -1,6 +1,6 @@
 use super::main_window::MainWindow;
 use super::palette_entries::{Choice, Entry, Offered, Pick, PickSearch};
-use crate::editor::{EditorView, Spelling, UnknownWord};
+use crate::editor::{EditorView, OfWindow, Spelling, UnknownWord};
 use crate::keys::CommandHost;
 use gpui::{App, AppContext, Context, Entity, Window};
 use odist_commands::Command;
@@ -34,11 +34,13 @@ impl MainWindow {
                 own_words: Arc::new(own_words),
             }
         });
-        Spelling(wanted).apply(cx);
+        if Spelling(wanted).wear(self.shown_in, cx) {
+            cx.refresh_windows();
+        }
     }
 
     fn view_of_words(&self, cx: &App) -> Option<Entity<EditorView>> {
-        let is_on = Spelling::of(cx).0.is_some() && !self.is_start_shown(cx);
+        let is_on = self.worn::<Spelling>(cx).0.is_some() && !self.is_start_shown(cx);
         self.view(cx).filter(|_| is_on)
     }
 
@@ -110,7 +112,7 @@ impl MainWindow {
     }
 
     pub(super) fn offer_unknown_words(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Spelling(Some(wanted)) = Spelling::of(cx) else {
+        let Spelling(Some(wanted)) = self.worn::<Spelling>(cx) else {
             self.tell("\"Check spelling\" is off.", cx);
             return;
         };

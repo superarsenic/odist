@@ -10,11 +10,12 @@ impl Shelf {
     }
 
     fn zoom(&mut self) -> f64 {
+        let Zoom(zoom) = self.worn();
         self.cx.read(|cx| {
             let settings = self.project.read(cx).settings();
-            assert!((settings.unwrap().zoom() - Zoom::of(cx).0).abs() < 0.001);
-            Zoom::of(cx).0
-        })
+            assert!((settings.unwrap().zoom() - zoom).abs() < 0.001);
+        });
+        zoom
     }
 
     fn press_button(&mut self, name: &'static str) {
@@ -66,7 +67,6 @@ fn shortcuts_and_the_status_bar_zoom_and_the_zoom_is_remembered(cx: &mut TestApp
     assert_eq!(shelf.zoom(), 1.0);
     shelf.press_button("view.zoomOut");
     finish(&mut shelf);
-    cx.update(|cx| cx.set_global(Zoom::default()));
     let mut again = in_a_chapter(&folder, cx);
     assert_eq!(again.zoom(), 0.9);
     assert!(again.shows("90%"));
@@ -96,8 +96,7 @@ fn facing_pages_are_turned_on_and_off_in_the_bottom_bar(cx: &mut TestAppContext)
     let mut shelf = in_a_chapter(&folder, cx);
     for is_on in [true, false] {
         shelf.press_button("view.facingPages.toggle");
-        let shown = shelf.cx.read(|cx| Aids::of(cx).shows_facing_pages);
-        assert_eq!(shown, is_on);
+        assert_eq!(shelf.worn::<Aids>().shows_facing_pages, is_on);
     }
     finish(&mut shelf);
 }

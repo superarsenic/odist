@@ -24,7 +24,7 @@ impl Shelf {
     }
 
     fn aids(&mut self) -> Aids {
-        self.cx.read(Aids::of)
+        self.worn::<Aids>()
     }
 
     fn off_centre(&mut self) -> f32 {

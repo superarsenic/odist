@@ -1,6 +1,4 @@
 use super::chapter_index::{ChapterIndex, Gathered};
-use crate::editor::KnownTags;
-use gpui::App;
 use odist_core::{Document, TagCount, count_tags, tag_key};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -25,10 +23,6 @@ impl Gathered for AllTags {
             self.0 = all;
         }
         is_other
-    }
-
-    fn publish(&self, cx: &mut App) {
-        cx.set_global(KnownTags(Arc::clone(&self.0)));
     }
 }
 

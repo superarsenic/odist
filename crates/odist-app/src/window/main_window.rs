@@ -44,9 +44,9 @@ use super::{SMALLEST_HEIGHT, SMALLEST_WIDTH};
 use crate::commands::Run;
 use crate::editor::Cursor;
 use crate::editor::{
-    Aids, BoxCommand, ChangeCommand, ContentsCommand, EditorCommand, EditorView, LabelWanted,
-    LinkCommand, LinkEvent, MenuWanted, NamedPart, RevisionsWanted, Shared, TableCommand,
-    TypedOver, Writer, Zoom, ZoomStep,
+    Aids, BoxCommand, ChangeCommand, ContentsCommand, EditorCommand, EditorView, KnownTags,
+    LabelWanted, LinkCommand, LinkEvent, MenuWanted, NamedPart, OfWindow, RevisionsWanted, Shared,
+    Spelling, TableCommand, TypedOver, Writer, Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
 use crate::keys::{CommandHost, Keyboard, Keys};
@@ -61,7 +61,7 @@ use crate::theme::{px, row_height, space};
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
-    StatefulInteractiveElement, Styled, Subscription, Task, Window, div,
+    StatefulInteractiveElement, Styled, Subscription, Task, Window, WindowId, div,
 };
 use gpui_component::TitleBar;
 use odist_commands::{
@@ -78,6 +78,7 @@ use odist_workspace::{
 };
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub const NAME: &str = "Odist";
 pub const KEYS: &str = "MainWindow";
@@ -140,6 +141,7 @@ struct Watched {
 }
 
 pub struct MainWindow {
+    pub(super) shown_in: WindowId,
     project: Entity<Project>,
     pub(super) messages: Entity<MessageBar>,
     pub(super) words: Entity<WordCount>,
@@ -176,7 +178,7 @@ pub struct MainWindow {
     worn_background: WindowBackground,
     _watching_keys: Task<()>,
     keyboard: Option<Entity<Keyboard<Self>>>,
-    _changes: [Subscription; 13],
+    _changes: [Subscription; 15],
 }
 
 const FURTHER_SWITCHES: [&str; 9] = [
@@ -215,6 +217,11 @@ impl MainWindow {
             }),
             cx.subscribe_in(&start, window, Self::hear_start),
             cx.observe(&links, |_, _, cx| cx.notify()),
+            cx.observe(&tags, |main, tags, cx| {
+                let known = KnownTags(Arc::clone(tags.read(cx).all()));
+                known.wear(main.shown_in, cx);
+            }),
+            cx.on_release(|main, cx| main.take_off(cx)),
             cx.observe_in(&words, window, |main, _, window, cx| {
                 main.extensions_follow(window, cx);
                 cx.notify();
@@ -263,6 +270,7 @@ impl MainWindow {
             main.keyboard = Some(Keyboard::listen(&itself, window, cx));
         });
         Self {
+            shown_in: window.window_handle().window_id(),
             project,
             messages: cx.new(|_| MessageBar::default()),
             words,
@@ -301,6 +309,17 @@ impl MainWindow {
             keyboard: None,
             _changes: changes,
         }
+    }
+
+    pub(super) fn worn<T: OfWindow>(&self, cx: &App) -> T {
+        T::in_window(self.shown_in, cx)
+    }
+
+    fn take_off(&self, cx: &mut App) {
+        Aids::take_off(self.shown_in, cx);
+        KnownTags::take_off(self.shown_in, cx);
+        Spelling::take_off(self.shown_in, cx);
+        Zoom::take_off(self.shown_in, cx);
     }
 
     pub fn project(&self) -> &Entity<Project> {
@@ -526,7 +545,7 @@ impl MainWindow {
             theme.apply(cx);
         }
         let aids = Aids::chosen(self.project.read(cx).settings(), self.is_quiet());
-        cx.set_global(aids);
+        aids.wear(self.shown_in, cx);
         self.wear_spelling(cx);
         let settings = self.project.read(cx).settings();
         let own = settings.map(|settings| OwnColors(settings.own_colors()));
@@ -571,7 +590,7 @@ impl MainWindow {
     }
 
     fn show_zoom(&self, zoom: Zoom, window: &mut Window, cx: &mut Context<Self>) {
-        cx.set_global(zoom);
+        zoom.wear(self.shown_in, cx);
         if let Some(view) = self.view(cx) {
             view.update(cx, |view, cx| view.set_zoom(zoom, window, cx));
         }
@@ -586,7 +605,7 @@ impl MainWindow {
     }
 
     pub(super) fn step_zoom(&self, step: ZoomStep, window: &mut Window, cx: &mut Context<Self>) {
-        let zoom = Zoom::of(cx).0;
+        let zoom = self.worn::<Zoom>(cx).0;
         let next = match step {
             ZoomStep::In => larger_zoom(zoom),
             ZoomStep::Out => smaller_zoom(zoom),
@@ -1497,8 +1516,8 @@ impl MainWindow {
                 let has_place = list == WordList::Personal || project.can_change_look();
                 has_place && self.unknown_word(cx).is_some()
             }
-            (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
-            (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
+            (WindowCommand::ZoomIn, _) => self.worn::<Zoom>(cx).0 < LARGEST_ZOOM,
+            (WindowCommand::ZoomOut, _) => self.worn::<Zoom>(cx).0 > SMALLEST_ZOOM,
             (_, Condition::HasVim) => self.offers_vim(cx),
             (WindowCommand::ShowRevisions | WindowCommand::SaveVersion, _) => {
                 self.has_revisions(cx)

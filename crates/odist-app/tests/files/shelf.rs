@@ -3,6 +3,7 @@ use gpui::{
     Task, TestAppContext, VisualTestContext, Window, div, px, size,
 };
 use gpui_component::Root;
+use odist_app::editor::OfWindow;
 use odist_app::files::{
     Changed, Computer, Problem, Project, ProjectEvent, SaveState, Saver, name_of,
     save_with_a_writer,
@@ -335,6 +336,11 @@ impl Shelf {
             _events: subscription,
             cx,
         }
+    }
+
+    pub fn worn<T: OfWindow>(&mut self) -> T {
+        self.cx
+            .update(|window, cx| T::in_window(window.window_handle().window_id(), cx))
     }
 
     pub fn act(&mut self, act: impl FnOnce(&mut Project, &mut Window, &mut Context<Project>)) {

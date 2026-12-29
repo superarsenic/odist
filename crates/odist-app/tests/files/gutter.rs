@@ -13,7 +13,7 @@ const BARS: &str = "option-view.paragraphBars.toggle";
 
 fn gutter(shelf: &mut Shelf) -> Aids {
     shelf.cx.run_until_parked();
-    shelf.cx.read(Aids::of)
+    shelf.worn::<Aids>()
 }
 
 #[gpui::test]

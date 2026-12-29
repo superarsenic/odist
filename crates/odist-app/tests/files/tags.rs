@@ -2,6 +2,7 @@ use crate::menus::finish;
 use crate::project_search::write_chapter;
 use crate::shelf::{Shelf, TestFolder, text_in};
 use gpui::{TestAppContext, px, size};
+use odist_app::editor::KnownTags;
 use odist_core::given_tags;
 use odist_workspace::{FileExport, Format, ProjectPath, Switch};
 use std::time::Duration;
@@ -35,14 +36,11 @@ fn wait_for_tags(shelf: &mut Shelf, wanted: &[&str]) {
 
 fn listed(shelf: &mut Shelf) -> Vec<String> {
     shelf.cx.run_until_parked();
-    shelf.cx.read(|cx| {
-        let known = cx.try_global::<odist_app::editor::KnownTags>();
-        let known = known.map(|known| known.0.clone()).unwrap_or_default();
-        let known = known.iter();
-        known
-            .map(|tag| format!("{} {}", tag.name, tag.count))
-            .collect()
-    })
+    let KnownTags(known) = shelf.worn();
+    let known = known.iter();
+    known
+        .map(|tag| format!("{} {}", tag.name, tag.count))
+        .collect()
 }
 
 fn chapter_and_place(shelf: &mut Shelf) -> (Vec<String>, Vec<String>) {

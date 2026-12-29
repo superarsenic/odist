@@ -78,7 +78,7 @@ fn fitting_the_page_uses_the_room_beside_the_panel(cx: &mut TestAppContext) {
     let mut shelf = open(&folder, cx);
     let fitted = |shelf: &mut Shelf| {
         shelf.point_and_click("view.zoomFitWidth");
-        let zoom = shelf.cx.read(|cx| Zoom::of(cx).0);
+        let zoom = shelf.worn::<Zoom>().0;
         shelf.point_and_click("view.zoomFitWidth");
         zoom
     };
@@ -204,7 +204,7 @@ fn another_chapter_is_covered_too_and_the_panel_starts_closed(cx: &mut TestAppCo
     shelf.strike(SWITCH);
     let fit = |shelf: &mut Shelf| {
         shelf.point_and_click("view.zoomFitWidth");
-        let zoom = shelf.cx.read(|cx| Zoom::of(cx).0);
+        let zoom = shelf.worn::<Zoom>().0;
         shelf.point_and_click("view.zoomReset");
         zoom
     };

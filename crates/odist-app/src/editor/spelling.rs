@@ -1,3 +1,4 @@
+use super::of_window::OfWindow;
 use super::view::EditorView;
 use gpui::{App, AppContext, Context, Global, Task, Window};
 use odist_core::edit::{self, TextReplacement};
@@ -13,18 +14,7 @@ pub struct Spelling(pub Option<Wanted>);
 
 impl Global for Spelling {}
 
-impl Spelling {
-    pub fn of(cx: &App) -> Self {
-        cx.try_global::<Self>().cloned().unwrap_or_default()
-    }
-
-    pub fn apply(self, cx: &mut App) {
-        if Self::of(cx) != self {
-            cx.set_global(self);
-            cx.refresh_windows();
-        }
-    }
-}
+impl OfWindow for Spelling {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnknownWord {
@@ -69,7 +59,7 @@ impl EditorView {
     }
 
     fn check_spelling(&mut self, cx: &mut Context<Self>) {
-        let Spelling(Some(wanted)) = Spelling::of(cx) else {
+        let Spelling(Some(wanted)) = self.worn::<Spelling>(cx) else {
             if self.spelled.checked.is_some() {
                 self.spelled = Spelled::default();
             }
@@ -152,7 +142,7 @@ impl EditorView {
     }
 
     pub fn corrections(&self, word: &UnknownWord, cx: &App) -> Vec<String> {
-        let Spelling(Some(wanted)) = Spelling::of(cx) else {
+        let Spelling(Some(wanted)) = self.worn::<Spelling>(cx) else {
             return Vec::new();
         };
         let wanted = wanted.for_chapter(self.page.document());
