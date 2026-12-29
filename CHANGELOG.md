@@ -1,7 +1,5 @@
 # Changelog
 
-What is new for people who use Odist, newest version first.
-
 ## 0.7.10
 
 **New**
