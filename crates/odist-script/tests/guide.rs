@@ -1,6 +1,6 @@
 use odist_script::{Data, Facts, Place, Script, Used, Widget};
 
-const GUIDE: &str = include_str!("../../../website/extensions.md");
+const GUIDE: &str = include_str!("../../../docs/extensions.md");
 
 fn examples() -> Vec<String> {
     let guide = GUIDE.replace("\r\n", "\n");
