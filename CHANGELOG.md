@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.20
+
+**New**
+- "Print…" in the menu File makes a PDF of the chapter and opens it in your program for PDF files. You print the pages there.
+
 ## 0.8.19
 
 **New**

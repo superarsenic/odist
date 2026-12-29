@@ -527,6 +527,7 @@ impl MainWindow {
                 self.messages
                     .update(cx, |bar, cx| bar.show(text.clone(), cx));
             }
+            ProjectEvent::ReadyToPrint(file) => cx.open_with_system(file),
             ProjectEvent::VaultChosen { vault, folder } => {
                 self.import_vault(vault.clone(), folder.clone(), window, cx);
             }
@@ -1347,6 +1348,7 @@ impl MainWindow {
             WindowCommand::CheckForUpdates => self.check_for_updates(window, cx),
             WindowCommand::OpenWebsite => cx.open_url(WEBSITE),
             WindowCommand::Export(scope) => self.show_export(scope, window, cx),
+            WindowCommand::Print => self.print(window, cx),
             WindowCommand::DuplicateChapter => {
                 if let Some(path) = self.chapter_meant(window, cx) {
                     self.project.update(cx, |project, cx| {

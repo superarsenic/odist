@@ -33,6 +33,15 @@
       ]
     },
     {
+      "id": "8372802f-2f65-4f0d-bc2c-dc1be6a8d9ea",
+      "kind": "paragraph",
+      "text": "Print… makes a PDF of the chapter and opens it in your program for PDF files. Print the pages there.",
+      "runs": [
+        {"length": 6, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 94}
+      ]
+    },
+    {
       "id": "c6d84d8c-f89e-5afb-978f-02da21a4d50b",
       "kind": "table",
       "attributes": {"parts":"first","style":"grey-lines","widths":"2500,7500"}

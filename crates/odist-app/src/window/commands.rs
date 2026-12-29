@@ -64,6 +64,7 @@ pub enum WindowCommand {
     CheckForUpdates,
     OpenWebsite,
     Export(ExportScope),
+    Print,
     MoveSection(Side),
     MoveChapter(Place),
     Splits(SplitCommand),
@@ -127,7 +128,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 221] = [
+const COMMANDS: [(&str, WindowCommand); 222] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
@@ -176,6 +177,7 @@ const COMMANDS: [(&str, WindowCommand); 221] = [
         "workspace.exportProject",
         WindowCommand::Export(ExportScope::Project),
     ),
+    ("workspace.print", WindowCommand::Print),
     ("workspace.renameChapter", WindowCommand::RenameChapter),
     (
         "workspace.moveChapterUp",

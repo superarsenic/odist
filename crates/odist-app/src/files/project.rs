@@ -58,6 +58,7 @@ const NOT_IN_NAMES: [char; 9] = ['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
 pub enum ProjectEvent {
     Problem(Problem),
     Message(SharedString),
+    ReadyToPrint(PathBuf),
     Named(PathBuf),
     VaultChosen { vault: PathBuf, folder: PathBuf },
     Entered,

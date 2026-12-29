@@ -4,7 +4,7 @@ use super::problem::{Problem, in_plain_words};
 use super::project::{Project, ProjectEvent};
 use gpui::{App, AppContext, Context, SharedString, Task};
 use odist_core::edit::{with_language_in_text, without_tags};
-use odist_core::{Document, PageSetup, StyleSheet};
+use odist_core::{Document, Id, PageSetup, StyleSheet};
 use odist_interchange::{Assets, assets_used_by};
 use odist_store::{StoreError, files_beside, read_with_pictures};
 use odist_text::Typesetter;
@@ -14,6 +14,7 @@ use odist_workspace::{
     export_pdf, write_files,
 };
 use std::collections::HashMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -21,10 +22,29 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const MOST_MEMORY_KEPT: usize = 256 << 20;
 const FAILED: &str = "The export failed";
 const WITHOUT_IMAGES: &str = "Exported without some images";
+const NO_PRINT: &str = "The pages were not prepared";
+const PRINT_FOLDER: &str = "Print";
 const ANOTHER_EXPORT: &str =
     "Another export is still being written. Try again when it is finished.";
 
 pub type ExportEnd = Result<(), String>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Purpose {
+    Export,
+    Print,
+}
+
+fn make_room_for_print(file: &Path) {
+    let Some(folder) = file.parent() else {
+        return;
+    };
+    let former = folder.parent().and_then(|place| fs::read_dir(place).ok());
+    for former in former.into_iter().flatten().flatten() {
+        let _ = fs::remove_dir_all(former.path());
+    }
+    let _ = fs::create_dir_all(folder);
+}
 
 pub(super) struct Exporting {
     status: SharedString,
@@ -180,8 +200,12 @@ impl Project {
             .map(|exporting| exporting.status.clone())
     }
 
-    fn tell_exported(&self, name: &str, missing: &[MissingPicture], cx: &mut Context<Self>) {
+    fn tell_exported(name: &str, missing: &[MissingPicture], cx: &mut Context<Self>) {
         cx.emit(ProjectEvent::Message(format!("Exported {name}").into()));
+        Self::tell_missing(missing, cx);
+    }
+
+    fn tell_missing(missing: &[MissingPicture], cx: &mut Context<Self>) {
         if !missing.is_empty() {
             let problem = Problem::plain(WITHOUT_IMAGES, missing_text(missing));
             cx.emit(ProjectEvent::Problem(problem));
@@ -210,8 +234,8 @@ impl Project {
                 write_files(&files, &sheet, |chapter| reader.read(chapter))
             });
             let written = writing.await.map_err(|stopped| stopped.to_string())?;
-            let _ = project.update(cx, |project, cx| {
-                project.tell_exported(&name, &written.missing_pictures, cx);
+            let _ = project.update(cx, |_, cx| {
+                Self::tell_exported(&name, &written.missing_pictures, cx);
             });
             Ok(())
         })
@@ -222,6 +246,24 @@ impl Project {
         file: PathBuf,
         plan: PdfPlan,
         with_tags: bool,
+        cx: &mut Context<Self>,
+    ) -> ExportEnd {
+        self.write_pdf(file, plan, with_tags, Purpose::Export, cx)
+    }
+
+    pub fn print(&mut self, plan: PdfPlan, cx: &mut Context<Self>) -> ExportEnd {
+        let place = self.computer().folders.data().join(PRINT_FOLDER);
+        let name = format!("{}.pdf", plan.title);
+        let file = place.join(Id::generate().to_string()).join(name);
+        self.write_pdf(file, plan, false, Purpose::Print, cx)
+    }
+
+    fn write_pdf(
+        &mut self,
+        file: PathBuf,
+        plan: PdfPlan,
+        with_tags: bool,
+        purpose: Purpose,
         cx: &mut Context<Self>,
     ) -> ExportEnd {
         if self.exporting.is_some() {
@@ -238,7 +280,11 @@ impl Project {
         let (sender, mut steps) = mailbox();
         let work = cx.spawn(async move |project, cx| {
             let mut reader = reader.await;
+            let made = file.clone();
             let writing = cx.background_spawn(async move {
+                if purpose == Purpose::Print {
+                    make_room_for_print(&file);
+                }
                 let export =
                     PdfExport::new(plan, look, |chapter: &ProjectPath| reader.read(chapter));
                 export_pdf(&file, export, &is_cancelled, |step| sender.send(step))
@@ -252,9 +298,21 @@ impl Project {
             let _ = project.update(cx, |project, cx| {
                 project.exporting = None;
                 match written {
-                    Ok(written) => project.tell_exported(&name, &written.missing_pictures, cx),
+                    Ok(written) => match purpose {
+                        Purpose::Export => {
+                            Self::tell_exported(&name, &written.missing_pictures, cx);
+                        }
+                        Purpose::Print => {
+                            Self::tell_missing(&written.missing_pictures, cx);
+                            cx.emit(ProjectEvent::ReadyToPrint(made));
+                        }
+                    },
                     Err(error) => {
-                        let problem = Problem::plain(FAILED, error.to_string());
+                        let title = match purpose {
+                            Purpose::Export => FAILED,
+                            Purpose::Print => NO_PRINT,
+                        };
+                        let problem = Problem::plain(title, error.to_string());
                         cx.emit(ProjectEvent::Problem(problem));
                     }
                 }
@@ -317,7 +375,7 @@ impl Project {
             let _ = project.update(cx, |project, cx| {
                 project.exporting = None;
                 match written {
-                    Ok(missing) => project.tell_exported(&name, &missing, cx),
+                    Ok(missing) => Self::tell_exported(&name, &missing, cx),
                     Err(OfficeExportError::Cancelled) => {}
                     Err(error) => {
                         let problem = Problem::plain(FAILED, error.to_string());

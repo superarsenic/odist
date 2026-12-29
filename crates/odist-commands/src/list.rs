@@ -461,6 +461,7 @@ pub const COMMANDS: &[Command] = commands! {
         "workspace.deleteChapter", "Delete chapter…", HasChapter, ["Mod+Shift+Del"], "cd";
         "workspace.exportChapter", "Export chapter…", HasChapter, ["Mod+Shift+S"], "ce";
         "workspace.importChapter", "Import chapters…", Always, [], "ci";
+        "workspace.print", "Print…", HasChapter, [], "cP";
         "workspace.nextChapter", "Next chapter", HasChapters, ["Mod+Tab", "Mod+PgDown"], "cj";
         "workspace.previousChapter", "Previous chapter", HasChapters, ["Mod+Shift+Tab", "Mod+PgUp"], "ck";
         "workspace.chapter1", "Go to chapter 1", HasNumberedChapter, ["Mod+1"], "1";

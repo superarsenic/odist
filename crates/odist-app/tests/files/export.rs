@@ -2,7 +2,7 @@ use crate::import::DOT;
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{App, TestAppContext, px, size};
-use odist_app::files::{ExportEnd, Project};
+use odist_app::files::{ExportEnd, Project, ProjectEvent};
 use odist_app::window::ExportDialog;
 use odist_core::edit::ChapterDetails;
 use odist_core::{Document, Id, PageSetup};
@@ -10,7 +10,7 @@ use odist_interchange::{Assets, assets_used_by};
 use odist_workspace::{
     ChapterContents, ExportPlan, ExportScope, ExportTarget, Format, ProjectPath,
 };
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const DIALOG: &str = "export-dialog";
 
@@ -503,5 +503,44 @@ fn markdown_is_written_for_obsidian_when_it_is_chosen(cx: &mut TestAppContext) {
     shelf.point_and_click("Export…");
     shelf.wait_until_closed();
     assert_eq!(read(&file), "a \\=\\= b\n");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn printing_makes_a_pdf_of_the_chapter_and_keeps_only_the_last_one(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_two_chapters(&folder, cx);
+    let place = shelf
+        .cx
+        .read(|cx| shelf.project.read(cx).computer().folders.data())
+        .join("Print");
+    let made = || -> Vec<PathBuf> {
+        let folders = std::fs::read_dir(&place).into_iter().flatten().flatten();
+        let files = folders.flat_map(|folder| std::fs::read_dir(folder.path()).unwrap());
+        files.map(|file| file.unwrap().path()).collect()
+    };
+    let current = shelf
+        .cx
+        .read(|cx| shelf.project.read(cx).current_place(cx).unwrap());
+    let mut former = None;
+    for _ in 0..2 {
+        shelf.command("workspace.print");
+        shelf.wait_for("the pages are handed over", |shelf| {
+            let files = made();
+            files != former.iter().cloned().collect::<Vec<_>>()
+                && files
+                    .iter()
+                    .any(|file| shelf.has_heard(&ProjectEvent::ReadyToPrint(file.clone())))
+        });
+        let files = made();
+        assert_eq!(files.len(), 1);
+        assert_eq!(
+            files[0].file_stem().unwrap().to_str(),
+            Some(current.title())
+        );
+        assert!(std::fs::read(&files[0]).unwrap().starts_with(b"%PDF"));
+        former = files.into_iter().next();
+    }
+    assert!(!shelf.has(DIALOG) && !shelf.has_problem());
     finish(&mut shelf);
 }
