@@ -326,7 +326,7 @@ fn every_kind_of_tag_survives_export_and_import() {
     let tagged = |node, names: &[&str]| with(node, attribute::TAGS, names);
     let mut nodes = vec![
         tagged(paragraph("Storm").styled(StyleRef::Heading(1)), &["act-1"]),
-        paragraph("#plot at the start, #plot_twist inside"),
+        paragraph("#plot at the start, #plot/a_twist inside"),
         tagged(paragraph("Given #sea"), &["Sea", "calm"]),
         tagged(paragraph(""), &["alone"]),
         runs(&[
@@ -347,7 +347,7 @@ fn every_kind_of_tag_survives_export_and_import() {
     assert_eq!(
         written,
         "---\ntags: [plot, \"Yes\"]\n---\n\n# Storm #act-1\n\n\
-         #plot at the start, #plot_twist inside\n\nGiven #sea #calm\n\n#alone\n\n\
+         #plot at the start, #plot/a_twist inside\n\nGiven #sea #calm\n\n#alone\n\n\
          so *#slanted_too*\n\n`#code`\n\n---\n\n#ruled\n\n> [!NOTE]\n> inside\n>\n> #boss\n"
     );
     let again = read(&written);
@@ -385,7 +385,7 @@ fn tags_are_read_from_the_properties_in_every_form() {
     assert_eq!(names("tags: a, b"), ["a", "b"]);
     assert_eq!(names("Tags: a b"), ["a", "b"]);
     assert_eq!(names("tags: [a,\n  b,\n  A]\r\nx: y"), ["a", "b"]);
-    assert_eq!(names("tags: [story/act, 2024, é]"), ["story", "é"]);
+    assert_eq!(names("tags: [story/act, 2024, é]"), ["story/act", "é"]);
     assert_eq!(names("tags:\n  - two words\n  - one"), ["one"]);
     assert_eq!(names("tags: []"), [""; 0]);
     assert_eq!(names("title: tags"), [""; 0]);
@@ -554,7 +554,7 @@ fn a_plain_list_item_is_read_back() {
 }
 
 fn tagged_text() -> BoxedStrategy<String> {
-    "x( |[*_`~.#-]| #[abé][_ab-]{0,4}| #a_b|ab){0,6} y".boxed()
+    "x( |[*_`~.#/-]| #[abé][_ab/-]{0,4}| #a_b|ab){0,6} y".boxed()
 }
 
 fn chapter_text() -> BoxedStrategy<String> {

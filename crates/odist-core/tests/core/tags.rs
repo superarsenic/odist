@@ -230,3 +230,49 @@ fn given_tags_are_written_once_at_the_end_of_the_text() {
     );
     assert_eq!(texts(&with_given_tags_in_text(&written)), texts(&written));
 }
+
+#[test]
+fn nested_tags_are_one_tag_and_found_by_their_parents() {
+    assert_eq!(
+        names("#world/city, #a/b/c. #b/ #c//d #y/1984 #e-/f #g/-h"),
+        ["world/city", "a/b/c", "b", "c", "y/1984", "e-/f", "g"]
+    );
+    assert_eq!(tag_name("world/city"), Some("world/city"));
+    for wrong in ["world/", "/city", "a//b"] {
+        assert_eq!(tag_name(wrong), None, "{wrong}");
+    }
+    let begun = tag_begun_before(&Text::plain("#World/"), CharOffset(7));
+    assert_eq!(&*begun.unwrap().name, "World/");
+    let document = document_of(&["#World/City", "#world", "#worlds", "#city"]);
+    assert_eq!(found(&document, "#world"), [0, 1]);
+    assert_eq!(found(&document, "#world/city"), [0]);
+    assert_eq!(count_tags(&document).len(), 4);
+    let id = block(&document, 3).id;
+    let document = given(&document, Some(id), &["world/sea/deep"]);
+    assert_eq!(found(&document, "#world/sea"), [3]);
+}
+
+#[test]
+fn renaming_a_tag_renames_the_tags_in_it() {
+    let document = document_of(&["#World/City #world #worlds/x #my/world"]);
+    let document = given(&document, None, &["world/sea", "x"]);
+    let caret = Selection::at(at(&document, 0, 0));
+    let renamed = |former: &str, name: &str| {
+        let edit = rename_tag(&document, caret, former, name);
+        document.apply(&edit).unwrap()
+    };
+    let realm = renamed("world", "realm/one");
+    assert_eq!(
+        texts(&realm),
+        ["#realm/one/City #realm/one #worlds/x #my/world"]
+    );
+    assert_eq!(given_tags(realm.details()), ["realm/one/sea", "x"]);
+    let inner = renamed("world/city", "town");
+    assert_eq!(texts(&inner), ["#town #world #worlds/x #my/world"]);
+    let long = "a".repeat(58);
+    let kept = renamed("world", &long);
+    assert_eq!(
+        texts(&kept),
+        [format!("#World/City #{long} #worlds/x #my/world")]
+    );
+}

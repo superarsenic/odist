@@ -209,10 +209,14 @@
     {
       "id": "bd9bb8bc-f2db-5033-9297-b6b6e0394c95",
       "kind": "paragraph",
-      "text": "Tag list opens a tab in the settings panel. There you can give tags to the chapter and to the paragraph, heading or block at the cursor. The tab also shows all tags of the project. Click a tag to find its places in all chapters. To find the places that have two tags, write both in Find in all chapters….",
+      "text": "Tag list opens a tab in the settings panel. There you can give tags to the chapter and to the paragraph, heading or block at the cursor. The tab also shows all tags of the project. Click a tag to find its places in all chapters. A tag can be in a different tag, for example #world/city. If you search for #world, you find it too. To find the places that have two tags, write both in Find in all chapters….",
       "runs": [
         {"length": 8, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 274},
+        {"length": 266},
+        {"length": 11, "style": "Code"},
+        {"length": 20},
+        {"length": 6, "style": "Code"},
+        {"length": 72},
         {"length": 21, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 1}
       ]

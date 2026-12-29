@@ -42,10 +42,9 @@ fn names_in(value: &str) -> Vec<&str> {
     let value = value.split_once(" #").map_or(value, |(value, _)| value);
     let is_separator =
         |letter: char| matches!(letter, ',' | '[' | ']') || (!is_item && letter.is_whitespace());
-    let names = value.split(is_separator).map(|name| {
-        let name = name.trim().trim_matches(['"', '\'']);
-        name.split_once('/').map_or(name, |(first, _)| first)
-    });
+    let names = value
+        .split(is_separator)
+        .map(|name| name.trim().trim_matches(['"', '\'']));
     names.filter_map(tag_name).collect()
 }
 

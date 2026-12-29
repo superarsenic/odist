@@ -1,6 +1,7 @@
 use crate::{CharRange, DocumentSearcher, Pattern, SearchError};
 use odist_core::{
-    Document, Id, Position, ResolvedStyles, Selection, Text, find_tagged, tag_key, written_tags,
+    Document, Id, Position, ResolvedStyles, Selection, Text, find_tagged, tag_keys_with_parents,
+    written_tags,
 };
 use std::ops::Range;
 
@@ -63,7 +64,10 @@ impl Excerpts {
             let text = document.node(place.node).and_then(|node| node.text());
             let tags = text.map(written_tags).unwrap_or_default();
             let mut tags = tags.iter();
-            let tag = tags.find(|tag| wanted.contains(&tag_key(&tag.name)));
+            let tag = tags.find(|tag| {
+                let mut keys = tag_keys_with_parents(&tag.name);
+                keys.any(|key| wanted.contains(&key))
+            });
             let range = tag.map_or(CharRange::new(0, 0), |tag| {
                 CharRange::new(tag.from.0, tag.to.0)
             });

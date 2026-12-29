@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.7
+
+**New**
+- A tag can be nested, for example #world/city. A search for #world also finds #world/city and all other tags in #world. If you rename the tag "world", the tags in it change too.
+
+**Changed**
+- A word such as #and/or is now one tag. Before, only #and was the tag.
+
 ## 0.8.6
 
 **New**

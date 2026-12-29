@@ -1,6 +1,6 @@
 use super::builder::Builder;
 use super::settling::settled;
-use crate::tags::{TAG_SIGN, given_tags, tag_key, written_tags};
+use crate::tags::{TAG_SIGN, given_tags, renamed_tag, tag_key, written_tags};
 use crate::{
     CharOffset, Document, Id, Node, NodeKind, Position, Selection, Text, Transaction, UndoGrouping,
     attribute,
@@ -76,15 +76,15 @@ pub fn rename_tag(
     let former = tag_key(former);
     let mut builder = Builder::new(document, selection);
     let renamed = |given: Vec<&str>| {
-        let is_given = given.iter().any(|given| tag_key(given) == former);
-        let names = given.into_iter().map(|given| {
-            if tag_key(given) == former {
-                name
-            } else {
-                given
-            }
-        });
-        let names: Vec<&str> = names.collect();
+        let new: Vec<_> = given
+            .iter()
+            .map(|given| renamed_tag(given, &former, name))
+            .collect();
+        let is_given = new.iter().any(Option::is_some);
+        let names = given.iter().zip(&new);
+        let names: Vec<&str> = names
+            .map(|(given, new)| new.as_deref().unwrap_or(given))
+            .collect();
         is_given.then(|| as_value(&names))
     };
     if let Some(value) = renamed(given_tags(document.details())) {
@@ -104,9 +104,10 @@ pub fn rename_tag(
             continue;
         };
         for tag in written_tags(text).into_iter().rev() {
-            if tag_key(&tag.name) != former || *tag.name == *name {
+            let renamed = renamed_tag(&tag.name, &former, name);
+            let Some(renamed) = renamed.filter(|renamed| *renamed != *tag.name) else {
                 continue;
-            }
+            };
             let start = CharOffset(tag.from.0 + 1);
             let marks = text.marks_at(tag.from).cloned().unwrap_or_default();
             builder.cut(block.id, start, tag.to);
@@ -114,7 +115,7 @@ pub fn rename_tag(
                 node: block.id,
                 offset: start,
             };
-            builder.insert_text(at, Text::marked(name, marks));
+            builder.insert_text(at, Text::marked(&renamed, marks));
         }
     }
     builder.finish_keeping_selection()

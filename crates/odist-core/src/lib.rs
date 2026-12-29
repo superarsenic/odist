@@ -64,8 +64,8 @@ pub use table_look::{
     ShownParts, TableAlignment, TableLook, TextDirection, VerticalAlignment,
 };
 pub use tags::{
-    LONGEST_TAG, TAG_SIGN, TagCount, WrittenTag, count_tags, find_tagged, given_tags,
-    tag_begun_before, tag_key, tag_name, wanted_tags, written_tags,
+    LONGEST_TAG, TAG_SIGN, TagCount, WrittenTag, count_tags, find_tagged, given_tags, renamed_tag,
+    tag_begun_before, tag_key, tag_keys_with_parents, tag_name, wanted_tags, written_tags,
 };
 pub use text::{LINE_BREAK, MarkRun, OBJECT_CHARACTER, Text};
 pub use transaction::{EventRef, Origin, Selection, Transaction, UndoGrouping};

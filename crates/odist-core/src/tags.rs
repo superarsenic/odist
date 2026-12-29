@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 pub const TAG_SIGN: char = '#';
+const NESTING: char = '/';
 pub const LONGEST_TAG: usize = 60;
 const NOT_BEFORE_A_TAG: [char; 5] = [TAG_SIGN, '&', '/', '=', '-'];
 
@@ -32,7 +33,13 @@ fn length_of_name(letters: &[char]) -> usize {
     if !letters.first().is_some_and(|first| first.is_alphabetic()) {
         return 0;
     }
-    let all = letters.iter().take_while(|letter| is_in_name(**letter));
+    let all = letters.iter().zip(1..).take_while(|(letter, next)| {
+        let is_nesting = || {
+            let next = letters.get(*next);
+            **letter == NESTING && next.is_some_and(|next| next.is_alphanumeric())
+        };
+        is_in_name(**letter) || is_nesting()
+    });
     let all = all.count();
     let hyphens = letters[..all].iter().rev();
     all - hyphens.take_while(|letter| **letter == '-').count()
@@ -40,6 +47,22 @@ fn length_of_name(letters: &[char]) -> usize {
 
 pub fn tag_key(name: &str) -> String {
     name.to_lowercase()
+}
+
+pub fn tag_keys_with_parents(name: &str) -> impl Iterator<Item = String> {
+    let parents = name.match_indices(NESTING);
+    let parents = parents.filter_map(|(end, _)| name.get(..end));
+    std::iter::once(name).chain(parents).map(tag_key)
+}
+
+pub fn renamed_tag(name: &str, former: &str, new: &str) -> Option<String> {
+    if tag_key(name) == former {
+        return Some(new.to_owned());
+    }
+    let mut ends = name.match_indices(NESTING).map(|(end, _)| end);
+    let end = ends.find(|end| name.get(..*end).is_some_and(|part| tag_key(part) == former))?;
+    let renamed = format!("{new}{}", name.get(end..)?);
+    tag_name(&renamed).is_some().then_some(renamed)
 }
 
 pub fn tag_name(typed: &str) -> Option<&str> {
@@ -62,7 +85,7 @@ pub fn tag_begun_before(text: &Text, caret: CharOffset) -> Option<WrittenTag> {
     let begun = letters
         .iter()
         .rev()
-        .take_while(|letter| is_in_name(**letter));
+        .take_while(|letter| is_in_name(**letter) || **letter == NESTING);
     let start = letters.len() - begun.count();
     let sign = start.checked_sub(1)?;
     let is_tag = letters[sign] == TAG_SIGN && may_follow(sign.checked_sub(1).map(|at| letters[at]));
@@ -123,10 +146,17 @@ pub fn given_tags(attributes: &Attributes) -> Vec<&str> {
     names.filter_map(tag_name).collect()
 }
 
+fn given_keys(attributes: &Attributes) -> impl Iterator<Item = String> {
+    given_tags(attributes)
+        .into_iter()
+        .flat_map(tag_keys_with_parents)
+}
+
 fn keys_of(node: &Node) -> HashSet<String> {
     let written = node.text().map(written_tags).unwrap_or_default();
-    let mut keys: HashSet<String> = written.iter().map(|tag| tag_key(&tag.name)).collect();
-    keys.extend(given_tags(&node.attributes).into_iter().map(tag_key));
+    let written = written.iter().map(|tag| &*tag.name);
+    let mut keys: HashSet<String> = written.flat_map(tag_keys_with_parents).collect();
+    keys.extend(given_keys(&node.attributes));
     keys
 }
 
@@ -174,10 +204,7 @@ pub fn find_tagged(
         let mut wanted = wanted.iter();
         wanted.all(|key| sets.iter().any(|set| set.contains(key)))
     };
-    let chapter: HashSet<String> = given_tags(document.details())
-        .into_iter()
-        .map(tag_key)
-        .collect();
+    let chapter: HashSet<String> = given_keys(document.details()).collect();
     if has_all(&[&chapter]) {
         let first = document.first_block();
         return first
@@ -249,7 +276,7 @@ fn keys_of_boxes(document: &Document) -> HashMap<Id, HashSet<String>> {
             .ancestors(block.id)
             .filter(|node| node.id != block.id)
         {
-            inside.extend(given_tags(&node.attributes).into_iter().map(tag_key));
+            inside.extend(given_keys(&node.attributes));
             if node.is_framed() && !node.is_field() {
                 boxes.entry(node.id).or_default().extend(inside.clone());
             }
