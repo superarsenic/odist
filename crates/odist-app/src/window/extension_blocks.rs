@@ -61,7 +61,7 @@ impl MainWindow {
         };
         let pick = Pick {
             search: PickSearch::Letters,
-            title,
+            title: title.into(),
             nothing_found: "No blocks match",
             entries: entries.chain(further).collect(),
         };

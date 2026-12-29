@@ -56,6 +56,7 @@ mod settings_panel;
 mod shortcut_field;
 mod sidebar;
 mod size_picker;
+mod spelling;
 mod splits;
 mod start_screen;
 mod status;

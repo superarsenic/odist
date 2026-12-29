@@ -67,7 +67,7 @@ impl MainWindow {
         });
         let pick = Pick {
             search: PickSearch::Letters,
-            title: "Go to listed heading",
+            title: "Go to listed heading".into(),
             nothing_found: "No headings match",
             entries: entries.collect(),
         };

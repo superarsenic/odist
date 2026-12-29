@@ -2,16 +2,19 @@ use super::mailbox::Sender;
 use odist_core::edit::is_extension_value;
 use odist_core::style::Styles;
 use odist_core::{PageSetup, ResolvedStyles, StyleSheet};
+use odist_spell::OwnWords;
 use odist_store::{
     PROJECT_FILE_NAME, ProjectFile, ProjectPace, ProjectStore, Settings, SettingsKind, StoreError,
 };
 use odist_workspace::ChapterOrder;
+use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 const STYLES: &str = "styles";
 const PAGE_SETUP: &str = "pageSetup";
 const LANGUAGE: &str = "language";
+const DICTIONARY: &str = "dictionary";
 const CHAPTER_ORDER: &str = "chapterOrder";
 
 #[derive(Clone)]
@@ -20,6 +23,7 @@ pub struct ProjectLook {
     pub styles: Arc<ResolvedStyles>,
     pub setup: PageSetup,
     pub language: Option<String>,
+    pub own_words: OwnWords,
 }
 
 impl Default for ProjectLook {
@@ -35,6 +39,7 @@ impl ProjectLook {
             written: Arc::new(written),
             setup,
             language: None,
+            own_words: OwnWords::default(),
         }
     }
 
@@ -45,6 +50,7 @@ impl ProjectLook {
             let former = std::mem::take(self);
             *self = Self {
                 language: former.language,
+                own_words: former.own_words,
                 ..Self::of(changed, former.setup)
             };
             Styles::clone(&former.written)
@@ -66,13 +72,18 @@ impl ProjectLook {
             .map(PageSetup::from_json)
             .unwrap_or_default();
         let language = language_in(settings);
+        let own_words = own_words_in(settings);
         let has_other_styles = written != *self.written;
-        let is_changed = has_other_styles || setup != self.setup || language != self.language;
+        let is_changed = has_other_styles
+            || setup != self.setup
+            || language != self.language
+            || own_words != self.own_words;
         if has_other_styles {
             *self = Self::of(written, setup.clone());
         }
         self.setup = setup;
         self.language = language;
+        self.own_words = own_words;
         is_changed
     }
 }
@@ -87,6 +98,12 @@ fn styles_in(settings: &Settings) -> Styles {
 fn language_in(settings: &Settings) -> Option<String> {
     let tag = settings.get(LANGUAGE)?.as_str()?;
     (!tag.is_empty()).then(|| tag.to_owned())
+}
+
+fn own_words_in(settings: &Settings) -> OwnWords {
+    let words = settings.get(DICTIONARY).and_then(Value::as_array);
+    let words = words.into_iter().flatten();
+    words.filter_map(Value::as_str).collect()
 }
 
 #[derive(Clone)]
@@ -135,6 +152,14 @@ pub fn keep_setup(store: &ProjectStore, setup: &PageSetup) {
 
 pub fn keep_language(store: &ProjectStore, tag: &str) {
     store.set(LANGUAGE, tag.into());
+}
+
+pub fn keep_words(store: &ProjectStore, words: &OwnWords) {
+    if words.is_empty() {
+        store.remove(DICTIONARY);
+    } else {
+        store.set(DICTIONARY, words.iter().collect::<Vec<_>>().into());
+    }
 }
 
 pub fn chapter_order(settings: &Settings) -> ChapterOrder {

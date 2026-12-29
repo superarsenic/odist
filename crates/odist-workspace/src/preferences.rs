@@ -1,5 +1,6 @@
 use crate::ComputerSettings;
 use odist_core::Id;
+use odist_spell::OwnWords;
 use serde_json::{Value, json};
 
 pub const SMALLEST_ZOOM: f64 = 0.25;
@@ -34,6 +35,7 @@ const PALETTE: &str = "interface/palette";
 const ACCENT: &str = "interface/accent";
 const OWN_ACCENT: &str = "interface/ownAccent";
 const OWN_COLORS: &str = "colors/own";
+pub(crate) const OWN_WORDS: &str = "dictionary/own";
 const STYLE: &str = "interface/style";
 const SIZE: &str = "interface/size";
 const FONT: &str = "interface/font";
@@ -591,6 +593,17 @@ impl ComputerSettings {
     pub fn set_own_colors(&self, colors: &[u32]) {
         let codes: Vec<_> = colors.iter().map(|color| code_of(*color)).collect();
         self.set(OWN_COLORS, codes.into());
+    }
+
+    pub fn own_words(&self) -> OwnWords {
+        let kept = self.get(OWN_WORDS);
+        let kept = kept.as_ref().and_then(Value::as_array);
+        let words = kept.into_iter().flatten().filter_map(Value::as_str);
+        words.collect()
+    }
+
+    pub fn set_own_words(&self, words: &OwnWords) {
+        self.set(OWN_WORDS, words.iter().collect::<Vec<_>>().into());
     }
 
     pub fn set_accent(&self, id: &str) {

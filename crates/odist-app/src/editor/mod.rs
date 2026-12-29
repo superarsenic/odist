@@ -66,7 +66,7 @@ pub use pointed::{Pointed, Target};
 pub use preview::{Sample, StylePreview, StyledWords};
 pub use revisions::RevisionsWanted;
 pub use sight::{Covered, Zoom};
-pub use spelling::Spelling;
+pub use spelling::{Spelling, UnknownWord};
 pub use table_values::{TableValue, TableValues, can_be_formula};
 pub use tables::{TableCommand, TableSize};
 pub use tag_list::KnownTags;

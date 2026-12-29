@@ -25,6 +25,7 @@ use super::search::Search;
 use super::settings_panel::{SettingsInTable, SettingsPanel};
 use super::sidebar::Sidebar;
 use super::size_picker::{SizeEvent, SizeFor, SizePicker};
+use super::spelling::WordList;
 use super::splits::Splits;
 use super::start_screen::{StartEvent, StartScreen};
 use super::status::{Told, status_bar};
@@ -42,7 +43,7 @@ use crate::commands::Run;
 use crate::editor::Cursor;
 use crate::editor::{
     Aids, BoxCommand, ChangeCommand, ContentsCommand, EditorCommand, EditorView, LabelWanted,
-    LinkCommand, LinkEvent, MenuWanted, NamedPart, RevisionsWanted, Shared, Spelling, TableCommand,
+    LinkCommand, LinkEvent, MenuWanted, NamedPart, RevisionsWanted, Shared, TableCommand,
     TypedOver, Writer, Zoom, ZoomStep,
 };
 use crate::files::{Chapter, Problem, Project, ProjectEvent, Remedy, name_of, title};
@@ -68,7 +69,6 @@ use odist_commands::{
 use odist_core::edit::ChapterDetails;
 use odist_core::style::ParagraphChanges;
 use odist_core::{NotePlace, PageSetup, Position, StyleRef};
-use odist_spell::Wanted;
 use odist_workspace::CursorColor;
 use odist_workspace::{
     ComputerSettings, ExportPlan, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch,
@@ -76,7 +76,6 @@ use odist_workspace::{
 };
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 pub const NAME: &str = "Odist";
 pub const KEYS: &str = "MainWindow";
@@ -542,17 +541,6 @@ impl MainWindow {
         cx.notify();
     }
 
-    fn wear_spelling(&self, cx: &mut Context<Self>) {
-        let project = self.project.read(cx);
-        let settings = project.settings();
-        let is_on = settings.is_some_and(|settings| settings.is_on(Switch::Spelling));
-        let wanted = is_on.then(|| Wanted {
-            language: project.language(cx).into(),
-            own_words: Arc::default(),
-        });
-        Spelling(wanted).apply(cx);
-    }
-
     fn wear_size(&self, window: &mut Window, cx: &mut Context<Self>) {
         let settings = self.project.read(cx).settings();
         let size = settings.map(ComputerSettings::interface_size);
@@ -1005,6 +993,10 @@ impl MainWindow {
                     view.update(cx, |view, cx| view.show_version(version, window, cx));
                 }
             }
+            Choice::Correction(text) => self.correct_word(&text, window, cx),
+            Choice::RemoveWord(list, word) => {
+                self.change_words(list, |words| words.remove(&word), cx);
+            }
             Choice::Language(tag) => {
                 self.project
                     .update(cx, |project, cx| project.choose_language(&tag, cx));
@@ -1204,6 +1196,9 @@ impl MainWindow {
             }
             WindowCommand::ShowDetails => self.show_details(window, cx),
             WindowCommand::ShowLanguages => self.offer_languages(window, cx),
+            WindowCommand::OfferCorrections => self.offer_corrections(window, cx),
+            WindowCommand::AddWord(list) => self.add_word(list, cx),
+            WindowCommand::ShowAddedWords => self.offer_added_words(window, cx),
             WindowCommand::SaveTemplate => {
                 self.project
                     .update(cx, |project, cx| project.save_template(window, cx));
@@ -1466,6 +1461,11 @@ impl MainWindow {
                 | WindowCommand::DeleteChapter,
                 _,
             ) => project.current().is_some() || self.side.has_target(),
+            (WindowCommand::OfferCorrections, _) => self.checks_spelling(cx),
+            (WindowCommand::AddWord(list), _) => {
+                let has_place = list == WordList::Personal || project.can_change_look();
+                has_place && self.unknown_word(cx).is_some()
+            }
             (WindowCommand::ZoomIn, _) => Zoom::of(cx).0 < LARGEST_ZOOM,
             (WindowCommand::ZoomOut, _) => Zoom::of(cx).0 > SMALLEST_ZOOM,
             (_, Condition::HasVim) => self.offers_vim(cx),

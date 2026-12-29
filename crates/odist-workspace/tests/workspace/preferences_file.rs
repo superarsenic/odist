@@ -79,11 +79,12 @@ fn projects_and_the_author_neither_leave_nor_enter_the_computer() {
     let computer = Computer::new();
     let window = computer.window();
     window.set_author_name("Ada Lovelace");
+    window.set_own_words(&["Strahd"].into_iter().collect());
     window.remember_project(&project);
     let id = window.author_id();
     window.exported().write(&file.0).unwrap();
     let text = fs::read_to_string(&file.0).unwrap();
-    for private in ["Ada", "author", "recentProject", "projectView"] {
+    for private in ["Ada", "author", "recentProject", "projectView", "Strahd"] {
         assert!(!text.contains(private), "{private}");
     }
     let foreign = json!({
@@ -100,6 +101,7 @@ fn projects_and_the_author_neither_leave_nor_enter_the_computer() {
     window.import(&PreferencesFile::read(&file.0).unwrap());
     assert_eq!(window.palette().as_deref(), Some("nord"));
     assert_eq!(window.author_name(), "Ada Lovelace");
+    assert!(window.own_words().has("Strahd"));
     assert_eq!(window.author_id(), id);
     assert_eq!(window.recent_projects().len(), 1);
 }

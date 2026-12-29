@@ -417,7 +417,7 @@ impl MainWindow {
         });
         let pick = Pick {
             search: PickSearch::Letters,
-            title: "Versions",
+            title: "Versions".into(),
             nothing_found: "No versions match",
             entries: entries.collect(),
         };

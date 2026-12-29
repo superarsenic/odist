@@ -1,6 +1,7 @@
 use super::panel_widths::PanelStep;
 use super::search::SearchCommand;
 use super::size_picker::SizeFor;
+use super::spelling::WordList;
 use crate::files::SplitCommand;
 use odist_commands::{Contents, SettingsTab};
 use odist_core::edit::Side;
@@ -44,6 +45,9 @@ pub enum WindowCommand {
     DuplicateChapter,
     ShowDetails,
     ShowLanguages,
+    OfferCorrections,
+    AddWord(WordList),
+    ShowAddedWords,
     SaveTemplate,
     ApplyTemplate,
     ShowPreferences,
@@ -112,7 +116,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 203] = [
+const COMMANDS: [(&str, WindowCommand); 207] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
@@ -172,6 +176,16 @@ const COMMANDS: [(&str, WindowCommand); 203] = [
         WindowCommand::DuplicateChapter,
     ),
     ("workspace.language", WindowCommand::ShowLanguages),
+    ("editor.spelling.suggest", WindowCommand::OfferCorrections),
+    (
+        "editor.spelling.addToProject",
+        WindowCommand::AddWord(WordList::Project),
+    ),
+    (
+        "editor.spelling.addToPersonal",
+        WindowCommand::AddWord(WordList::Personal),
+    ),
+    ("editor.spelling.words", WindowCommand::ShowAddedWords),
     ("workspace.saveTemplate", WindowCommand::SaveTemplate),
     ("workspace.applyTemplate", WindowCommand::ApplyTemplate),
     ("workspace.chapterDetails", WindowCommand::ShowDetails),

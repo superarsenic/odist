@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 59] = [
+pub const EXPLANATIONS: [(&str, &str); 62] = [
     (
         "app.extensions.review",
         "Comments beside the page, and tracked changes.",
@@ -126,6 +126,18 @@ pub const EXPLANATIONS: [(&str, &str); 59] = [
     (
         "view.vimDisplayLines.toggle",
         "In Vim mode, j and k go by lines on the screen.",
+    ),
+    (
+        "editor.spelling.suggest",
+        "Goes to the next unknown word and offers corrections.",
+    ),
+    (
+        "editor.spelling.addToPersonal",
+        "The word is known in all your projects on this computer.",
+    ),
+    (
+        "editor.spelling.words",
+        "Lists the words you added and removes the one you choose.",
     ),
     (
         "view.spelling.toggle",

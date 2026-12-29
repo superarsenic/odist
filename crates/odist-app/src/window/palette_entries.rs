@@ -1,5 +1,7 @@
+use super::spelling::WordList;
 use crate::files::title;
 use crate::keys::OwnCommand;
+use gpui::SharedString;
 use odist_commands::{Category, Command, FuzzyMatch, PROJECT_MENU, ProjectEntry, best_matches};
 use odist_core::style::BlockType;
 use odist_core::style::BoxStyleRef;
@@ -34,6 +36,8 @@ pub enum Choice {
     Listed(ProjectPlace),
     ExtensionBlock(BlockType),
     Language(String),
+    Correction(String),
+    RemoveWord(WordList, String),
     Version(Id),
     Project(PathBuf),
     NewProject(String),
@@ -67,7 +71,7 @@ pub enum PickSearch {
 #[derive(Clone)]
 pub struct Pick {
     pub search: PickSearch,
-    pub title: &'static str,
+    pub title: SharedString,
     pub nothing_found: &'static str,
     pub entries: Vec<Entry>,
 }
@@ -231,15 +235,17 @@ impl Offered {
         }
     }
 
-    pub fn title(&self) -> Option<&'static str> {
+    pub fn title(&self) -> Option<SharedString> {
         if self.projects.is_some() {
-            return Some("Find or create a project");
+            return Some("Find or create a project".into());
         }
         let linking = self
             .links
             .as_ref()
             .map(|_| "Link to an address, a heading or a chapter");
-        linking.or_else(|| Some(self.pick.as_ref()?.title))
+        linking
+            .map(SharedString::from)
+            .or_else(|| Some(self.pick.as_ref()?.title.clone()))
     }
 
     pub fn nothing_found(&self, query: &str) -> &'static str {
@@ -525,7 +531,7 @@ mod tests {
         };
         let offered = Offered::picking(Pick {
             search: PickSearch::WordsInAnyOrder,
-            title: "Language",
+            title: "Language".into(),
             nothing_found: "",
             entries: vec![
                 entry("English (United Kingdom)", false),

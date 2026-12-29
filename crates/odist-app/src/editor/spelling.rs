@@ -1,7 +1,8 @@
 use super::view::EditorView;
 use gpui::{App, AppContext, Context, Global, Task, Window};
-use odist_core::{CharOffset, Id, Position};
-use odist_spell::{Checker, UnknownWords, Wanted};
+use odist_core::edit::{self, TextReplacement};
+use odist_core::{CharOffset, Id, Position, Selection};
+use odist_spell::{Checker, Speller, UnknownWords, Wanted};
 use std::ops::Range;
 use std::time::Duration;
 
@@ -21,6 +22,26 @@ impl Spelling {
         if Self::of(cx) != self {
             cx.set_global(self);
             cx.refresh_windows();
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnknownWord {
+    pub node: Id,
+    pub range: Range<CharOffset>,
+    pub text: String,
+}
+
+impl UnknownWord {
+    fn selection(&self) -> Selection {
+        let at = |offset| Position {
+            node: self.node,
+            offset,
+        };
+        Selection {
+            anchor: at(self.range.start),
+            caret: at(self.range.end),
         }
     }
 }
@@ -80,10 +101,85 @@ impl EditorView {
         }));
     }
 
-    pub fn unknown_words_in(&self, node: Id) -> Vec<Range<CharOffset>> {
-        let Some(shown) = self.page.document().node(node) else {
+    fn found_in(&self, node: Id) -> Vec<Range<CharOffset>> {
+        let shown = self.page.document().node(node);
+        shown.map_or_else(Vec::new, |node| self.spelled.unknown.in_node(node))
+    }
+
+    fn unknown_word(&self, node: Id, range: Range<CharOffset>) -> Option<UnknownWord> {
+        let text = self.page.document().node(node)?.text()?;
+        let text = text.slice(range.start, range.end)?.as_str().to_owned();
+        Some(UnknownWord { node, range, text })
+    }
+
+    pub fn unknown_word_at_caret(&self) -> Option<UnknownWord> {
+        let (start, end) = self.page.document().ordered(self.page.selection());
+        let holds = |range: &Range<CharOffset>| {
+            start.node == end.node && range.start <= start.offset && end.offset <= range.end
+        };
+        let range = self.found_in(start.node).into_iter().find(holds)?;
+        self.unknown_word(start.node, range)
+    }
+
+    fn next_unknown_word(&self) -> Option<UnknownWord> {
+        let caret = self.page.selection().caret;
+        let document = self.page.document();
+        let blocks: Vec<Id> = document.blocks().map(|block| block.id).collect();
+        let here = blocks.iter().position(|id| *id == caret.node).unwrap_or(0);
+        let (before, from_here) = blocks.split_at(here);
+        let round = from_here.iter().chain(before).chain(blocks.get(here));
+        round.enumerate().find_map(|(step, node)| {
+            let ranges = self.found_in(*node).into_iter();
+            let is_wanted = |range: &Range<CharOffset>| step > 0 || range.start >= caret.offset;
+            self.unknown_word(*node, ranges.into_iter().find(is_wanted)?)
+        })
+    }
+
+    pub fn go_to_unknown_word(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<UnknownWord> {
+        let word = self
+            .unknown_word_at_caret()
+            .filter(|word| word.selection() != self.page.selection())
+            .or_else(|| self.next_unknown_word())?;
+        self.change(window, cx, |page| {
+            page.select(word.selection());
+            Ok(())
+        });
+        Some(word)
+    }
+
+    pub fn corrections(&self, word: &UnknownWord, cx: &App) -> Vec<String> {
+        let Spelling(Some(wanted)) = Spelling::of(cx) else {
             return Vec::new();
         };
+        let text = self.page.document().node(word.node);
+        let marks = text.and_then(|node| node.text()?.marks_at(word.range.start));
+        let language = marks.and_then(|marks| marks.language.clone());
+        let speller = Speller::for_language(&language.unwrap_or(wanted.language));
+        speller.map_or_else(Vec::new, |speller| {
+            speller.suggestions(&word.text, &wanted.own_words)
+        })
+    }
+
+    pub fn correct_word(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(word) = self.unknown_word_at_caret() else {
+            return;
+        };
+        let replacement = TextReplacement {
+            node: word.node,
+            from: word.range.start,
+            to: word.range.end,
+            text: text.to_owned(),
+        };
+        let selection = word.selection();
+        let edit = edit::replace_text(self.page.document(), selection, &[replacement]);
+        self.commit(edit, window, cx);
+    }
+
+    pub fn unknown_words_in(&self, node: Id) -> Vec<Range<CharOffset>> {
         let is_being_typed = |range: &Range<CharOffset>| {
             let end = Position {
                 node,
@@ -91,7 +187,7 @@ impl EditorView {
             };
             self.spelled.typed_to == Some(end)
         };
-        let mut ranges = self.spelled.unknown.in_node(shown);
+        let mut ranges = self.found_in(node);
         ranges.retain(|range| !is_being_typed(range));
         ranges
     }

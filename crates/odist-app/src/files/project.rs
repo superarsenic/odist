@@ -22,6 +22,7 @@ use odist_core::edit::extension_value_name;
 use odist_core::style::BlockType;
 use odist_core::style::Styles;
 use odist_core::{EventRef, Id, Node, PageSetup, ResolvedStyles, RunningNames, StyleRef, Text};
+use odist_spell::OwnWords;
 use odist_store::{
     CopyAs, DOCUMENT_EXTENSION, DocumentStore, PROJECT_FILE_NAME, ProjectStore, RecoveredFile,
     Settings, StoreError, discard_working_copy, files_beside, is_document_name, move_document,
@@ -1689,6 +1690,25 @@ impl Project {
         chosen.unwrap_or_else(|| system_language(cx))
     }
 
+    pub fn own_words(&self) -> &OwnWords {
+        &self.look.own_words
+    }
+
+    pub fn change_words(
+        &mut self,
+        change: impl FnOnce(&mut OwnWords) -> bool,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.can_change_look() || !change(&mut self.look.own_words) {
+            return;
+        }
+        match &self.kept {
+            Some(kept) => project_settings::keep_words(kept, &self.look.own_words),
+            None => self.create_settings(cx),
+        }
+        cx.notify();
+    }
+
     pub fn choose_language(&mut self, tag: &str, cx: &mut Context<Self>) {
         if !self.can_change_look() || self.look.language.as_deref() == Some(tag) {
             return;
@@ -1751,6 +1771,7 @@ impl Project {
                         if let Some(tag) = &look.language {
                             project_settings::keep_language(&kept, tag);
                         }
+                        project_settings::keep_words(&kept, &look.own_words);
                         project_settings::keep_chapter_order(&kept, &project.order);
                         for (name, value) in &project.extension_values {
                             kept.set(name, value.clone());

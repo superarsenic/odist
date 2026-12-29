@@ -63,6 +63,7 @@ impl EntityInputHandler for EditorView {
             }
             Ok(())
         });
+        self.typed_at_caret();
         self.offer_tags(cx);
     }
 

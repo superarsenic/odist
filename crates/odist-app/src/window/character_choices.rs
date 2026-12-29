@@ -78,7 +78,7 @@ impl MainWindow {
         });
         let pick = Pick {
             search: PickSearch::Letters,
-            title: "Character styles",
+            title: "Character styles".into(),
             nothing_found: "No character styles match",
             entries: styles.chain(none).collect(),
         };

@@ -5,9 +5,10 @@ use crate::platform::room_in;
 use crate::theme::Theme;
 use crate::theme::{font_size, px, space};
 use gpui::{
-    AnyElement, App, Context, DismissEvent, Entity, Focusable, InteractiveElement, IntoElement,
-    KeyDownEvent, MouseButton, ParentElement, Pixels, Point, Role, StatefulInteractiveElement,
-    Styled, Subscription, WeakEntity, Window, anchored, deferred, div, prelude::FluentBuilder,
+    AnyElement, App, Context, DismissEvent, Entity, Focusable, FontWeight, InteractiveElement,
+    IntoElement, KeyDownEvent, MouseButton, ParentElement, Pixels, Point, Role,
+    StatefulInteractiveElement, Styled, Subscription, WeakEntity, Window, anchored, deferred, div,
+    prelude::FluentBuilder,
 };
 use gpui_base::actions::SelectDown;
 use gpui_component::menu::{PopupMenu, PopupMenuItem};
@@ -51,6 +52,7 @@ pub struct OpenMenu {
     place: MenuPlace,
     popup: Entity<PopupMenu>,
     chosen: Option<&'static Command>,
+    correction: Option<String>,
     _dismissal: Subscription,
 }
 
@@ -67,6 +69,7 @@ struct Offer {
 enum Line {
     Separator,
     Offer(Offer),
+    Correction(String),
     Submenu(&'static str, Vec<Self>),
 }
 
@@ -85,7 +88,10 @@ impl MainWindow {
         }
         self.tools.close();
         let rows = menu.rows(|condition| self.offers_when(condition, cx));
-        let lines = self.lines_of(rows, cx);
+        let mut lines = self.lines_of(rows, cx);
+        if matches!(place, MenuPlace::Text(_)) {
+            lines.splice(0..0, self.corrections(cx));
+        }
         let main = cx.weak_entity();
         let popup = PopupMenu::build(window, cx, |popup, window, cx| {
             filled(
@@ -105,6 +111,7 @@ impl MainWindow {
             place,
             popup,
             chosen: None,
+            correction: None,
             _dismissal: dismissal,
         });
         cx.notify();
@@ -112,6 +119,7 @@ impl MainWindow {
 
     fn offers_when(&self, condition: Condition, cx: &App) -> bool {
         match condition {
+            Condition::OnUnknownWord => return self.unknown_word(cx).is_some(),
             Condition::HasVim => return self.offers_vim(cx),
             Condition::HasReview => return self.offers_review(cx),
             Condition::HasRevisions => return self.offers_revisions(cx),
@@ -122,6 +130,18 @@ impl MainWindow {
         }
         self.view(cx)
             .is_some_and(|view| view.read(cx).page().meets(condition))
+    }
+
+    fn corrections(&self, cx: &App) -> Vec<Line> {
+        let (Some(view), Some(word)) = (self.view(cx), self.unknown_word(cx)) else {
+            return Vec::new();
+        };
+        let corrections = view.read(cx).corrections(&word, cx).into_iter();
+        let mut lines: Vec<Line> = corrections.map(Line::Correction).collect();
+        if !lines.is_empty() {
+            lines.push(Line::Separator);
+        }
+        lines
     }
 
     fn dismiss_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -169,6 +189,9 @@ impl MainWindow {
         self.settle_focus(window, cx);
         if menu.place == MenuPlace::Heading {
             window.focus(self.side.outline(), cx);
+        }
+        if let Some(text) = menu.correction {
+            self.correct_word(&text, window, cx);
         }
         if let Some(command) = menu.chosen.filter(|command| self.can_run(command, cx)) {
             self.run_command(command, window, cx);
@@ -348,6 +371,7 @@ pub fn below(top: f32, content: impl IntoElement) -> AnyElement {
 fn steps_down_to(chosen: &Command, lines: &[Line]) -> usize {
     let is_possible = |line: &&Line| match line {
         Line::Separator => false,
+        Line::Correction(_) => true,
         Line::Offer(offer) => offer.is_possible,
         Line::Submenu(..) => true,
     };
@@ -369,6 +393,7 @@ fn filled(
     lines.iter().fold(menu, |menu, line| match line {
         Line::Separator => menu.separator(),
         Line::Offer(offer) => menu.item(item(offer.clone(), main.clone())),
+        Line::Correction(text) => menu.item(correction(text.clone(), main.clone())),
         Line::Submenu(label, lines) => {
             let (lines, main) = (lines.clone(), main.clone());
             menu.submenu(*label, window, cx, move |menu, window, cx| {
@@ -376,6 +401,31 @@ fn filled(
             })
         }
     })
+}
+
+fn correction(text: String, main: WeakEntity<MainWindow>) -> PopupMenuItem {
+    let name = text.clone();
+    let shown = move |_: &mut Window, _: &mut App| {
+        let name = name.clone();
+        div()
+            .id("correction")
+            .debug_selector({
+                let name = name.clone();
+                move || format!("correction-{name}")
+            })
+            .flex_1()
+            .font_weight(FontWeight::BOLD)
+            .child(name)
+    };
+    PopupMenuItem::element(shown)
+        .accessibility_label(text.clone())
+        .on_click(move |_, _, cx| {
+            let _ = main.update(cx, |main, _| {
+                if let Some(menu) = &mut main.menu {
+                    menu.correction = Some(text.clone());
+                }
+            });
+        })
 }
 
 fn item(offer: Offer, main: WeakEntity<MainWindow>) -> PopupMenuItem {

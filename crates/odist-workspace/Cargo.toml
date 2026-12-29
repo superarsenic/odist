@@ -16,6 +16,7 @@ odist-interchange.workspace = true
 odist-layout.workspace = true
 odist-pdf.workspace = true
 odist-scene.workspace = true
+odist-spell.workspace = true
 odist-store.workspace = true
 odist-text.workspace = true
 serde_json.workspace = true

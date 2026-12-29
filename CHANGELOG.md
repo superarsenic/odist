@@ -2,6 +2,14 @@
 
 What is new for people who use Odist, newest version first.
 
+## 0.7.12
+
+**New**
+- A right click on a word with a wavy line shows corrections. A click on a correction replaces the word. Undo brings the old word back.
+- "Spelling suggestions" (F7) goes to the next unknown word of the chapter and shows corrections for it.
+- Words such as names can be added to the dictionary of the project or to your own dictionary. Your own dictionary is used in all projects on this computer.
+- "Added words" in "Tools" > "Spelling" lists the words that you added. Choose a word there to remove it.
+
 ## 0.7.11
 
 **New**

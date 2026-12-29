@@ -130,6 +130,7 @@ pub enum Condition {
     HasReview,
     HasComments,
     OnComment,
+    OnUnknownWord,
     HasChanges,
     OnChange,
     OnContents,

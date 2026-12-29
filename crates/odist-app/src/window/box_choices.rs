@@ -142,7 +142,7 @@ impl MainWindow {
             });
         let pick = Pick {
             search: PickSearch::Letters,
-            title: "Box styles",
+            title: "Box styles".into(),
             nothing_found: "No box styles match",
             entries: styles.chain(further).collect(),
         };
@@ -166,7 +166,7 @@ impl MainWindow {
         let of_the_style = option("As in the style".to_owned(), None);
         let pick = Pick {
             search: PickSearch::Letters,
-            title: "Colour of the box",
+            title: "Colour of the box".into(),
             nothing_found: "No colours match",
             entries: std::iter::once(of_the_style)
                 .chain(named)

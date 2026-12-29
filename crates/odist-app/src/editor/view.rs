@@ -414,15 +414,11 @@ impl EditorView {
         self.point_at(None, cx);
         self.revised.forget_pointed();
         self.remarks.pointed = None;
-        let before = self.page.revision();
         if let Err(refusal) = change(&mut self.page) {
             if let Refusal::Damaged(error) = &refusal {
                 eprintln!("The text could not be changed: {error}");
             }
             cx.emit(Notice::from(&refusal));
-        }
-        if self.page.revision() != before {
-            self.typed_at_caret();
         }
         self.follow_caret();
         self.close_outdated_paste_looks(window, cx);
@@ -857,6 +853,13 @@ impl EditorView {
             return;
         }
         let is_composing = self.page.composed_text().is_some();
+        let is_deletion = matches!(
+            command,
+            EditorCommand::DeleteBackward
+                | EditorCommand::DeleteForward
+                | EditorCommand::DeleteWordBackward
+                | EditorCommand::DeleteWordForward
+        );
         match command {
             EditorCommand::Copy | EditorCommand::Cut | EditorCommand::Paste(_) if is_composing => {}
             EditorCommand::Comment(command) => self.run_on_comment(command, window, cx),
@@ -900,6 +903,9 @@ impl EditorView {
                 self.change(window, cx, |page| page.sort_rows(order, &words));
             }
             _ => self.change(window, cx, |page| page.run(command)),
+        }
+        if is_deletion {
+            self.typed_at_caret();
         }
     }
 }

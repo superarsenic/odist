@@ -169,7 +169,10 @@ fn text_menu(on_link: bool, on_image: bool, in_table: bool) -> Vec<Row> {
         Condition::OnLink => on_link,
         Condition::OnImage => on_image,
         Condition::InTable => in_table,
-        Condition::HasReview | Condition::HasRevisions | Condition::OnContents => false,
+        Condition::HasReview
+        | Condition::HasRevisions
+        | Condition::OnContents
+        | Condition::OnUnknownWord => false,
         other => panic!("{other:?}"),
     }))
 }
@@ -288,7 +291,14 @@ fn what_belongs_to_vim_is_offered_only_while_it_is_on() {
     let without = rows(tools.rows(|_| false));
     assert_eq!(
         commands_in(&without),
-        ["editor.vim.toggle", "workspace.language"]
+        [
+            "editor.vim.toggle",
+            "workspace.language",
+            "editor.spelling.suggest",
+            "editor.spelling.addToProject",
+            "editor.spelling.addToPersonal",
+            "editor.spelling.words"
+        ]
     );
 }
 

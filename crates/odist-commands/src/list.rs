@@ -42,6 +42,10 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.redo", "Redo", CanRedo, ["Mod+Y", "Alt+Shift+Backspace", "Mod+Shift+Z", "Redo"], "r";
         "editor.revision.create", "New revision", HasRevisions, ["Mod+Alt+R"], "er";
         "editor.revision.show", "Revisions…", HasRevisions, ["Mod+Alt+Shift+R"], "eR";
+        "editor.spelling.suggest", "Spelling suggestions…", HasChapter, ["F7"], "ds";
+        "editor.spelling.addToProject", "Add to project dictionary", OnUnknownWord, [], "dp";
+        "editor.spelling.addToPersonal", "Add to your dictionary", OnUnknownWord, [], "dy";
+        "editor.spelling.words", "Added words…", Always, [], "dw";
         "editor.comment.add", "Add comment", HasChapter, ["Mod+Alt+N"], "ma";
         "editor.comment.answer", "Answer comment", OnComment, ["Mod+Alt+Enter"], "mr";
         "editor.comment.change", "Change comment", OnComment, [], "mc";

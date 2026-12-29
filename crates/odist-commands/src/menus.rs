@@ -1,6 +1,6 @@
 use crate::command::Condition::{
     HasExtensionBlocks, HasReview, HasRevisions, HasTags, HasTtrpg, HasVim, InExtensionBlock,
-    InTable, OnChange, OnComment, OnContents, OnImage, OnLink,
+    InTable, OnChange, OnComment, OnContents, OnImage, OnLink, OnUnknownWord,
 };
 use crate::menu::MenuItem::{Part, Separator};
 use crate::menu::Shown::{Unless, When};
@@ -649,6 +649,16 @@ pub const MENUS: &[Menu] = &[
             ),
             Separator,
             entry("workspace.language"),
+            submenu(
+                "Spelling",
+                &[
+                    entry("editor.spelling.suggest"),
+                    entry("editor.spelling.addToProject"),
+                    entry("editor.spelling.addToPersonal"),
+                    Separator,
+                    entry("editor.spelling.words"),
+                ],
+            ),
         ],
     ),
 ];
@@ -782,6 +792,14 @@ const REVISIONS_IN_TAB: &[MenuItem] = &[
 pub const TEXT_MENU: Menu = menu(
     "",
     &[
+        Part(
+            When(OnUnknownWord),
+            &[
+                entry("editor.spelling.addToProject"),
+                entry("editor.spelling.addToPersonal"),
+            ],
+        ),
+        Separator,
         entry("editor.cut"),
         entry("editor.copy"),
         entry("editor.paste"),

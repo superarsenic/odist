@@ -53,7 +53,7 @@ impl EventEmitter<PaletteEvent> for Palette {}
 impl Palette {
     pub fn new(offered: Offered, query: &str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let entries = offered.entries(query);
-        let placeholder = offered.title().unwrap_or(SEARCH);
+        let placeholder = offered.title().unwrap_or(SEARCH.into());
         let prefix = u32::try_from(query.chars().count()).unwrap_or_default();
         let query = cx.new(|cx| {
             InputState::new(window, cx)
@@ -257,7 +257,7 @@ impl Render for Palette {
                 .child(self.offered.nothing_found(&self.query.read(cx).value()))
         });
         let list = self.list(cx);
-        let title = self.offered.title().unwrap_or("Command palette");
+        let title = self.offered.title().unwrap_or("Command palette".into());
         let panel = div()
             .id("palette")
             .debug_selector(|| "palette".into())

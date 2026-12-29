@@ -1,6 +1,7 @@
 use crate::ComputerSettings;
 use crate::extensions::COMMUNITY;
 use crate::known_projects::{RECENT, VIEW};
+use crate::preferences::OWN_WORDS;
 use odist_store::Settings;
 use serde_json::{Map, Value, json};
 use std::fs::File;
@@ -15,7 +16,7 @@ const KEYS: &str = "keys";
 const MAPPINGS: &str = "vimMappings";
 const MOST_BYTES: u64 = 4 << 20;
 const AUTHOR: &str = "author/";
-const NOT_SHARED: [&str; 4] = [RECENT, VIEW, AUTHOR, COMMUNITY];
+const NOT_SHARED: [&str; 5] = [RECENT, VIEW, AUTHOR, COMMUNITY, OWN_WORDS];
 
 #[derive(Debug, Error)]
 pub enum PreferencesFileError {

@@ -12,7 +12,7 @@ impl MainWindow {
         });
         let pick = Pick {
             search: PickSearch::WordsInAnyOrder,
-            title: "Language of the project",
+            title: "Language of the project".into(),
             nothing_found: "No languages match",
             entries: languages.collect(),
         };
