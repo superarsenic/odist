@@ -4,7 +4,7 @@ description = "A fast, keyboard-driven structured document editor built for writ
 
 [extra]
 search_title = "Odist: a quiet document editor for writers"
-search_text = "A free, open-source document editor for novels, papers and TTRPG books. Works from the keyboard, with real pages, Vim mode and PDF export. For Windows, macOS and Linux."
+search_text = "A fast, keyboard-driven document editor for writers, students and TTRPG designers. Import and export Word, LibreOffice and Markdown files, and export to PDF. Free and open source, for Windows, macOS and Linux."
 heading = "A quiet document editor"
 lead = "Odist is a fast, keyboard-driven structured document editor built for writers, students, ttrpg designers and keyboard-centric power users. It stays out of your way and lets you work just the way you want."
 first_schemes = ["odist", "steelblue", "sapphire", "naysayer"]
