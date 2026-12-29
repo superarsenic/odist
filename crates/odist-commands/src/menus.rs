@@ -370,6 +370,7 @@ pub const MENUS: &[Menu] = &[
                     switch("view.interfaceStyle.blocky"),
                     switch("view.interfaceStyle.round"),
                     switch("view.compact.toggle"),
+                    switch("view.strongBorders.toggle"),
                     Separator,
                     switch("view.background.solid"),
                     switch("view.background.tinted"),

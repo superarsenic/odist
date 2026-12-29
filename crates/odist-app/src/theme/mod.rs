@@ -44,7 +44,7 @@ const SHEEN: f32 = 0.035;
 const SHEEN_ANGLE: f32 = 180.0;
 const STRONGER_MUTED: f32 = 0.6;
 const STRONGER_ACCENT: f32 = 0.4;
-const BLOCKY_BORDER: f32 = 0.35;
+const STRONG_BORDER: f32 = 0.35;
 pub const SAVED: u32 = 0x003f_b950;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -248,8 +248,13 @@ impl Theme {
             InterfaceStyle::Blocky => (px(0.0), px(0.0), px(0.0)),
             InterfaceStyle::Round => (px(6.0), px(14.0), px(18.0)),
         };
-        if style == InterfaceStyle::Blocky {
-            self.border = mixed(self.border, self.muted, BLOCKY_BORDER);
+        self
+    }
+
+    #[must_use]
+    pub fn with_strong_borders(mut self, are_strong: bool) -> Self {
+        if are_strong {
+            self.border = mixed(self.border, self.muted, STRONG_BORDER);
         }
         self
     }
@@ -334,6 +339,7 @@ impl Theme {
             has_white_pages,
         )
         .in_style(style.unwrap_or_default())
+        .with_strong_borders(is_on(Switch::StrongBorders))
         .over(window.unwrap_or_default(), is_dark == is_system_dark(cx))
         .metallic(!palette.is_high_contrast && is_on(Switch::MetallicColors))
     }
@@ -646,9 +652,25 @@ mod tests {
         assert!(blocky.radius < standard.radius && standard.radius < round.radius);
         for other in [blocky, round] {
             assert_eq!(
-                (other.text, other.surface),
-                (standard.text, standard.surface)
+                (other.text, other.surface, other.border),
+                (standard.text, standard.surface, standard.border)
             );
+        }
+    }
+
+    #[test]
+    fn strong_borders_stand_out_in_every_scheme_and_style() {
+        for palette in &PALETTES {
+            for is_dark in [true, false] {
+                for style in [InterfaceStyle::Standard, InterfaceStyle::Round] {
+                    let usual = Theme::new(palette, is_dark, false).in_style(style);
+                    let strong = usual.with_strong_borders(true);
+                    let on_bar = |theme: Theme| contrast(theme.border, theme.surface);
+                    assert!(on_bar(strong) > on_bar(usual), "{}", palette.id);
+                    assert_eq!(strong.radius, usual.radius);
+                    assert_eq!(usual.with_strong_borders(false), usual);
+                }
+            }
         }
     }
 

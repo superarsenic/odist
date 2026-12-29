@@ -444,3 +444,24 @@ fn the_cursor_is_chosen_with_mouse_and_commands_and_kept(cx: &mut TestAppContext
     assert_eq!(cursor(&mut again).shape, CaretShape::Underline);
     finish(&mut again);
 }
+
+#[gpui::test]
+fn strong_borders_belong_to_every_style_and_come_with_blocky(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    let usual = theme(&mut shelf).border;
+    run(&mut shelf, "Interface style: Blocky");
+    let strong = theme(&mut shelf).border;
+    assert_ne!(strong, usual);
+    run(&mut shelf, "Interface style: Round");
+    assert_eq!(theme(&mut shelf).border, usual);
+    run(&mut shelf, "Strong borders");
+    assert_eq!(theme(&mut shelf).border, strong);
+    shelf.strike(OPEN);
+    shelf.point_and_click("preference-Strong borders");
+    assert_eq!(theme(&mut shelf).border, usual);
+    shelf.strike("escape");
+    run(&mut shelf, "Interface style: Blocky");
+    assert_eq!(theme(&mut shelf).border, usual);
+    finish(&mut shelf);
+}

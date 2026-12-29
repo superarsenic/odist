@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.12
+
+**New**
+- "Strong borders" makes the lines between the parts of the window easier to see, in every style. Before, only the style Blocky had them. The setting is in Preferences under Appearance and in the menu View under Interface.
+
 ## 0.8.11
 
 **New**

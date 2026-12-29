@@ -102,6 +102,7 @@ pub enum Switch {
     StatusBar,
     WhitePages,
     MetallicColors,
+    StrongBorders,
     FacingPages,
     FirstPageAlone,
     LineNumbers,
@@ -148,7 +149,7 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 33] = [
         Self::Compact,
         Self::CursorBlinks,
         Self::MenuBar,
@@ -156,6 +157,7 @@ impl Switch {
         Self::StatusBar,
         Self::WhitePages,
         Self::MetallicColors,
+        Self::StrongBorders,
         Self::FacingPages,
         Self::FirstPageAlone,
         Self::LineNumbers,
@@ -194,6 +196,11 @@ impl Switch {
                 "interface/metallicColors",
                 false,
                 Some("view.metallicColors.toggle"),
+            ),
+            Self::StrongBorders => described(
+                "interface/strongBorders",
+                false,
+                Some("view.strongBorders.toggle"),
             ),
             Self::Compact => described("interface/compact", false, Some("view.compact.toggle")),
             Self::CursorBlinks => described(
@@ -471,6 +478,10 @@ impl ComputerSettings {
             Switch::LineNumbers => {
                 let kept = kept.as_ref().and_then(Value::as_bool);
                 kept.unwrap_or_else(|| self.is_on(Switch::Vim))
+            }
+            Switch::StrongBorders => {
+                let kept = kept.as_ref().and_then(Value::as_bool);
+                kept.unwrap_or_else(|| self.interface_style() == InterfaceStyle::Blocky)
             }
             _ => switch.is_on_with(kept.as_ref()),
         }

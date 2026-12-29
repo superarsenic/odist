@@ -163,7 +163,12 @@ impl Topic {
                 ("COLOURS", &[Switch::WhitePages, Switch::MetallicColors]),
                 (
                     "WINDOW",
-                    &[Switch::MenuBar, Switch::Toolbar, Switch::StatusBar],
+                    &[
+                        Switch::StrongBorders,
+                        Switch::MenuBar,
+                        Switch::Toolbar,
+                        Switch::StatusBar,
+                    ],
                 ),
             ],
             Self::Editing => &[
@@ -208,6 +213,7 @@ const fn label(switch: Switch) -> &'static str {
         Switch::StatusBar => "Status bar",
         Switch::WhitePages => "Dark pages",
         Switch::MetallicColors => "Metallic colours",
+        Switch::StrongBorders => "Strong borders",
         Switch::FacingPages => "Facing pages",
         Switch::FirstPageAlone => "First page on the right",
         Switch::LineNumbers => "Line numbers",

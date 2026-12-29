@@ -166,6 +166,7 @@ pub const COMMANDS: &[Command] = commands! {
         "view.interfaceStyle.standard", "Interface style: Standard", Always, [], "vSs";
         "view.interfaceStyle.blocky", "Interface style: Blocky", Always, [], "vSb";
         "view.interfaceStyle.round", "Interface style: Round", Always, [], "vSr";
+        "view.strongBorders.toggle", "Strong borders", Always, [], "vSo";
         "view.background.solid", "Background: Solid", Always, [], "vBs";
         "view.background.tinted", "Background: Tinted", Always, [], "vBt";
         "view.background.translucent", "Background: Translucent", Always, [], "vBl";
