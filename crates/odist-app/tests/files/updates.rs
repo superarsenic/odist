@@ -312,10 +312,10 @@ fn the_button_stands_in_the_title_bar_beside_the_commands(cx: &mut TestAppContex
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.command(CHECK);
     let mut widths = Vec::new();
-    for width in [640.0, 720.0, 800.0, 1400.0] {
+    for width in [640.0, 820.0, 900.0, 1400.0] {
         shelf.cx.simulate_resize(size(px(width), px(900.0)));
         let notice = shelf.area(NOTICE).unwrap();
-        let menus = shelf.area("menu-Tools").unwrap();
+        let menus = shelf.area("menu-Help").unwrap();
         let commands = shelf.area("commands").unwrap();
         assert!(notice.left() >= menus.right(), "{width}");
         assert!(notice.right() <= commands.left(), "{width}");

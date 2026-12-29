@@ -59,6 +59,7 @@ use crate::theme::{
 };
 use crate::theme::{WindowScales, fitting, in_units, set_compact, set_scale};
 use crate::theme::{px, row_height, space};
+use crate::updates::WEBSITE;
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
     InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
@@ -83,7 +84,7 @@ use std::sync::Arc;
 
 pub const NAME: &str = "Odist";
 pub const KEYS: &str = "MainWindow";
-const ROOM_FOR_KEYS_IN_THE_BAR: f32 = 800.0;
+const ROOM_FOR_KEYS_IN_THE_BAR: f32 = 900.0;
 const TEXT_FIELD: &str = "Input";
 const SHOW_COMMANDS: &str = "palette.commands";
 const ROOM_FOR_LANGUAGE: f32 = 900.0;
@@ -524,6 +525,9 @@ impl MainWindow {
                 self.cover_view(window, cx);
             }
             ProjectEvent::SettingsReady | ProjectEvent::SettingsChanged => {
+                if matches!(event, ProjectEvent::SettingsReady) {
+                    self.show_side_at_start(window, cx);
+                }
                 self.wear_own_settings(cx);
                 self.wear_size(window, cx);
                 self.wear_zoom(window, cx);
@@ -1315,6 +1319,7 @@ impl MainWindow {
             WindowCommand::ShowExtensions => self.show_preferences(Topic::Extensions, window, cx),
             WindowCommand::ShowAbout => self.show_about(window, cx),
             WindowCommand::CheckForUpdates => self.check_for_updates(window, cx),
+            WindowCommand::OpenWebsite => cx.open_url(WEBSITE),
             WindowCommand::Export(scope) => self.show_export(scope, window, cx),
             WindowCommand::DuplicateChapter => {
                 if let Some(path) = self.chapter_meant(window, cx) {

@@ -155,16 +155,16 @@ fn shifted_symbols_match_with_and_without_shift() {
         run(&["editor.redo"])
     );
     assert_eq!(
-        pressed(&keymap, &press("Ctrl+Shift+N")),
-        run(&["view.lineNumbers.toggle"])
+        pressed(&keymap, &press("Ctrl+Shift+X")),
+        run(&["editor.format.strikethrough"])
     );
 }
 
 #[test]
 fn alt_graph_types_and_ctrl_with_alt_runs() {
     let keymap = Keymap::of_system(System::Other);
-    let micro = press("Ctrl+Alt+M").typing('µ');
-    assert_eq!(pressed(&keymap, &micro), run(&["editor.paragraph.outdent"]));
+    let micro = press("Ctrl+Alt+N").typing('µ');
+    assert_eq!(pressed(&keymap, &micro), run(&["editor.comment.add"]));
     let with_alt_graph = KeyPress {
         is_alt_graph: true,
         ..micro
@@ -176,7 +176,7 @@ fn alt_graph_types_and_ctrl_with_alt_runs() {
     };
     assert_eq!(
         pressed(&keymap, &types_nothing),
-        run(&["editor.paragraph.outdent"])
+        run(&["editor.comment.add"])
     );
 }
 
@@ -313,7 +313,7 @@ fn a_new_shortcut_needs_a_modifier_and_a_free_key() {
         assign("Ctrl+Alt+Shift+Q"),
         Ok("Ctrl+Alt+Shift+Q".parse().unwrap())
     );
-    assert_eq!(assign("Shift+F9"), Ok("Shift+F9".parse().unwrap()));
+    assert_eq!(assign("Shift+F8"), Ok("Shift+F8".parse().unwrap()));
     assert_eq!(assign("Ctrl+F"), Ok("Ctrl+F".parse().unwrap()));
     for text in ["a", "Shift+A", "Enter"] {
         assert_eq!(assign(text), Err(CannotAssign::NeedsModifier));

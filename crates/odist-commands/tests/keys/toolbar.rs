@@ -66,7 +66,8 @@ fn the_fixed_tools_stand_in_their_order() {
     assert_eq!(
         commands(RIGHT_TOOLS),
         [
-            "view.whitePages.toggle",
+            "editor.comment.add",
+            "editor.find",
             "view.pageSetup.toggle",
             "view.theme.toggle"
         ]
@@ -81,7 +82,7 @@ fn the_fixed_tools_stand_in_their_order() {
 }
 
 #[test]
-fn vim_white_pages_and_blocks_have_a_button_only_while_they_matter() {
+fn vim_comments_and_blocks_have_a_button_only_while_they_matter() {
     let conditional: Vec<_> = all_tools()
         .filter_map(|tool| match tool {
             Tool::Button(button) => button.shown.map(|shown| (button.command, shown)),
@@ -94,10 +95,7 @@ fn vim_white_pages_and_blocks_have_a_button_only_while_they_matter() {
         [
             ("editor.vim.toggle", Shown::When(Condition::HasVim)),
             ("Editor options", Shown::When(Condition::HasVim)),
-            (
-                "view.whitePages.toggle",
-                Shown::When(Condition::HasDarkPages)
-            ),
+            ("editor.comment.add", Shown::When(Condition::HasReview)),
             (
                 "editor.extensionBlock.insert",
                 Shown::When(Condition::HasExtensionBlocks)

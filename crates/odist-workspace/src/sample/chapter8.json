@@ -22,12 +22,14 @@
     {
       "id": "465f0688-7dbc-5c9e-8719-d650d8d4c4e7",
       "kind": "paragraph",
-      "text": "Export chapter… and Export project… open a window with a preview. In this window, select the chapters and the format.",
+      "text": "Export chapter… and Export project… open a window with a preview. In this window, select the chapters and the format. You can also push Ctrl+Shift+S.",
       "runs": [
         {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 5},
         {"length": 15, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 82}
+        {"length": 101},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 1}
       ]
     },
     {

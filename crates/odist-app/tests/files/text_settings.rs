@@ -6,7 +6,7 @@ use odist_core::style::{LineSpacingRule, ParagraphLook};
 use odist_core::{Alignment, Look, Position, Selection, StyleRef, attribute};
 use serde_json::json;
 
-const SWITCH: &str = "ctrl-alt-shift-l";
+const SWITCH: &str = "shift-f9";
 
 impl Shelf {
     pub fn on_page<T>(&mut self, read: impl FnOnce(&Page) -> T) -> T {

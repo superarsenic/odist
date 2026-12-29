@@ -5,7 +5,7 @@ use odist_app::editor::Zoom;
 use odist_app::files::Project;
 use odist_core::{NotePlace, PageNumberPosition, PageSetup, Paper, RunningText};
 
-const SWITCH: &str = "ctrl-alt-shift-l";
+const SWITCH: &str = "shift-f9";
 
 impl Shelf {
     fn setup(&mut self) -> PageSetup {

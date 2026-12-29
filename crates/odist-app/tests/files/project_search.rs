@@ -5,7 +5,7 @@ use odist_core::{Document, DocumentParts, Id, Node, Text};
 use odist_store::DocumentStore;
 
 const PANEL: &str = "project-search";
-const FIND: &str = "ctrl-alt-shift-f";
+const FIND: &str = "ctrl-shift-f";
 
 pub fn write_chapter(folder: &TestFolder, name: &str, paragraphs: &[&str]) {
     let nodes = paragraphs

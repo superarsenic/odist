@@ -57,13 +57,13 @@ fn a_shortcut_is_changed_removed_and_reset_in_the_list(cx: &mut TestAppContext) 
     shelf.point_and_click("styles-shortcut-Ctrl+B");
     shelf.strike("ctrl-i");
     assert!(shelf.has("shortcut-problem-Already used by “Italic”"));
-    shelf.strike("f9");
+    shelf.strike("f8");
     shelf.wait_for("the shortcut is kept", |shelf| {
-        shelf.has("styles-shortcut-F9")
+        shelf.has("styles-shortcut-F8")
     });
-    assert_eq!(keys_of(&mut shelf, BOLD), "F9");
+    assert_eq!(keys_of(&mut shelf, BOLD), "F8");
     let written = std::fs::read_to_string(KeysOf(&folder).path()).unwrap();
-    assert!(written.contains("F9"));
+    assert!(written.contains("F8"));
     shelf.point_and_click("Remove the shortcut");
     shelf.wait_for("the shortcut is gone", |shelf| {
         shelf.has("styles-shortcut-None")

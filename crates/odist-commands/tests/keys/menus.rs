@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 const SETTINGS_TABS: [SettingsTab; 10] = SettingsTab::ALL;
 
-const IN_NO_MENU: [&str; 73] = [
+const IN_NO_MENU: [&str; 72] = [
     "app.keyBindings.file",
     "app.extensions.review",
     "app.extensions.revisions",
@@ -79,7 +79,6 @@ const IN_NO_MENU: [&str; 73] = [
     "workspace.chapter7",
     "workspace.chapter8",
     "workspace.lastChapter",
-    "workspace.openSample",
 ];
 
 #[derive(Debug, PartialEq)]
@@ -191,7 +190,9 @@ fn the_menu_bar_has_its_menus_in_the_usual_order() {
     let titles: Vec<_> = MENUS.iter().map(|menu| menu.title).collect();
     assert_eq!(
         titles,
-        ["Odist", "File", "Edit", "View", "Insert", "Format", "Tools"]
+        [
+            "Odist", "File", "Edit", "View", "Insert", "Format", "Table", "Tools", "Help"
+        ]
     );
 }
 
@@ -510,5 +511,40 @@ fn the_view_menu_has_line_numbers_and_paragraph_bars_without_vim() {
     let offered = commands_in(&offered);
     for command in ["view.lineNumbers.toggle", "view.paragraphBars.toggle"] {
         assert!(offered.contains(&command), "{command}");
+    }
+}
+
+#[test]
+fn the_text_menu_stays_short_in_a_table() {
+    let is_row = |row: &&Row| **row != Row::Separator;
+    let menu = text_menu(false, false, true);
+    assert!(menu.iter().filter(is_row).count() <= 14, "{menu:?}");
+}
+
+#[test]
+fn tables_have_a_menu_of_their_own_in_the_bar() {
+    let titled = |title: &str| *MENUS.iter().find(|menu| menu.title == title).unwrap();
+    let format = rows(titled("Format").rows(|_| true));
+    assert!(
+        commands_in(&format)
+            .iter()
+            .all(|id| !id.starts_with("editor.table."))
+    );
+    let table = rows(titled("Table").rows(|_| true));
+    assert!(
+        commands_in(&table)
+            .iter()
+            .all(|id| id.starts_with("editor.table."))
+    );
+}
+
+#[test]
+fn help_leads_to_the_keys_the_sample_and_the_website() {
+    let help = MENUS.last().unwrap();
+    assert_eq!(help.title, "Help");
+    let help = rows(help.rows(|_| true));
+    let help = commands_in(&help);
+    for command in ["app.keyBindings", "workspace.openSample", "app.website"] {
+        assert!(help.contains(&command), "{command}");
     }
 }

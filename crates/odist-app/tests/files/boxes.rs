@@ -369,7 +369,7 @@ fn the_box_tab_shows_and_changes_the_box_around_the_caret(cx: &mut TestAppContex
     let folder = TestFolder::new();
     let mut shelf = in_a_large_window(&folder, cx);
     shelf.cx.simulate_resize(size(px(1300.0), px(2200.0)));
-    shelf.strike("ctrl-alt-shift-l");
+    shelf.strike("shift-f9");
     assert!(!shelf.has("tool-settingsBox"));
     shelf.view(|view, window, cx| {
         let boxed = EditorCommand::Box(BoxCommand::Toggle(BoxStyleRef::Note));

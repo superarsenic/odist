@@ -118,7 +118,7 @@ fn type_into(shelf: &mut Shelf, field: &'static str, text: &str) {
 fn the_image_tab_shows_and_changes_the_image_at_the_caret(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_large_window(&folder, cx);
-    shelf.strike("ctrl-alt-shift-l");
+    shelf.strike("shift-f9");
     assert!(!shelf.has("tool-settingsImage"));
     shelf.insert_from(&folder, "editor.image.insert");
     let block = shelf.view(|view, _, _| {

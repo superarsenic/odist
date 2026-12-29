@@ -121,14 +121,14 @@ fn a_shortcut_is_taken_away_and_belongs_to_one_style_at_a_time(cx: &mut TestAppC
     shelf.show_character_styles();
     shelf.point_and_click("style-row-Strong");
     shelf.point_and_click("styles-shortcut-None");
-    shelf.strike("f9");
+    shelf.strike("f8");
     shelf.wait_for("the shortcut is kept", |shelf| {
-        shelf.has("styles-shortcut-F9")
+        shelf.has("styles-shortcut-F8")
     });
     shelf.point_and_click("style-row-Emphasis");
     assert!(shelf.has("styles-shortcut-None"));
     shelf.point_and_click("styles-shortcut-None");
-    shelf.strike("f9");
+    shelf.strike("f8");
     assert!(shelf.has("shortcut-problem-Already used by “Strong”"));
     shelf.point_and_click("style-row-Strong");
     assert!(!shelf.has("shortcut-problem-Already used by “Strong”"));
@@ -150,7 +150,7 @@ fn a_file_of_keys_with_a_mistake_is_kept_and_the_field_says_why(cx: &mut TestApp
     shelf.show_character_styles();
     file.write(&mut shelf, "{ oops");
     shelf.point_and_click("styles-shortcut-None");
-    shelf.strike("f9");
+    shelf.strike("f8");
     let mistake = KeymapFile::read("{ oops").unwrap_err();
     let told = format!("shortcut-problem-keymap.json can't be changed: {mistake}");
     let told: &'static str = Box::leak(told.into_boxed_str());

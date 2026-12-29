@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.11
+
+**New**
+- Tables have a menu of their own in the menu bar. The menu Help has the key bindings, the sample project and the website of Odist.
+- The toolbar has buttons for "Find" and, with the extension Review, for "Add comment".
+- Projects can be created, opened from a folder and imported from the menu File.
+- New shortcuts: Ctrl+Alt+F for a footnote, Ctrl+O to open a project, Ctrl+Shift+S to export the chapter and F1 for all key bindings.
+
+**Changed**
+- Other shortcuts for frequent commands: Ctrl+Shift+F searches all chapters, F9 shows the chapters, Shift+F9 shows the settings panel, and Ctrl+Shift+M decreases the indent. Shortcuts that you chose yourself stay as they are.
+- These commands no longer have a shortcut: Dark mode, Dark pages, Menu bar, Status bar, Line numbers, Relative line numbers, Key hints, Centre pages, Fit page width and Font. They are in the menus and in the command list, and you can give them a shortcut under "Key bindings…".
+- The chapters are shown on the left when a wide window opens for the first time. Odist then remembers whether you closed them.
+- Line numbers are off, except in Vim mode, until you turn them on.
+- The menu of the right mouse button is shorter in tables. Its table commands are in submenus.
+
 ## 0.8.10
 
 **New**

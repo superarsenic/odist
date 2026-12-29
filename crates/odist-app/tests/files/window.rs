@@ -193,7 +193,7 @@ fn the_theme_and_the_status_bar_are_switched_and_remembered(cx: &mut TestAppCont
     let mut shelf = in_a_chapter(&folder, cx);
     let is_dark = |shelf: &mut Shelf| shelf.cx.read(|cx| Theme::of(cx).is_dark);
     let before = is_dark(&mut shelf);
-    shelf.press("ctrl-shift-d");
+    shelf.command("view.theme.toggle");
     assert_eq!(is_dark(&mut shelf), !before);
     shelf.finish_and_wait();
     let mut again = Shelf::in_main_window(&folder, cx);

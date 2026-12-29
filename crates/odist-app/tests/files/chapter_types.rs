@@ -23,7 +23,7 @@ fn a_chapter_of_an_unknown_type_is_named_and_never_opened(cx: &mut TestAppContex
     let mut shelf = Shelf::in_main_window(&folder, cx);
     shelf.open_book(&folder);
     shelf.wait_for_title(Some("One"));
-    shelf.strike("ctrl-shift-f");
+    shelf.strike("f9");
     assert!(shelf.has("chapter-Coast") && shelf.has("type-map"));
 
     shelf.act(|project, window, cx| project.step(true, window, cx));

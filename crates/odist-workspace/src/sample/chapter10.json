@@ -22,14 +22,14 @@
     {
       "id": "21f86a5d-8567-53ac-ad0c-6924f9e75b05",
       "kind": "paragraph",
-      "text": "In the menu Insert, Table of contents adds a table to a chapter. New contents chapter adds a chapter such as this one. Push Ctrl+Alt+Shift+L to open the settings panel. The Contents tab sets the levels of headings, the chapter titles and the page numbers.",
+      "text": "In the menu Insert, Table of contents adds a table to a chapter. New contents chapter adds a chapter such as this one. Push Shift+F9 to open the settings panel. The Contents tab sets the levels of headings, the chapter titles and the page numbers.",
       "runs": [
         {"length": 20},
         {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 28},
         {"length": 20, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 39},
-        {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 8, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 115}
       ]
     },

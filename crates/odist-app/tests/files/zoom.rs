@@ -109,12 +109,12 @@ fn zooming_to_the_page_width_is_offered_only_with_pages(cx: &mut TestAppContext)
     shelf.press_button("view.zoomFitWidth");
     let fitted = shelf.zoom();
     assert!((fitted - 1.0).abs() > 0.001);
-    shelf.keys("ctrl-alt-0");
+    shelf.command("view.zoomFitWidth");
     assert_eq!(shelf.zoom(), 1.0);
     shelf.keys("ctrl-alt-l");
     assert!(!shelf.shows("view.zoomFitWidth"));
     assert!(!shelf.shows("view.facingPages.toggle"));
-    shelf.keys("ctrl-alt-0");
+    shelf.command("view.zoomFitWidth");
     assert_eq!(shelf.zoom(), 1.0);
     finish(&mut shelf);
 }

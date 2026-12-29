@@ -238,7 +238,7 @@ fn paragraphs_are_indented_in_steps_and_cleared(cx: &mut TestAppContext) {
     };
     desk.press("ctrl-m ctrl-m");
     assert_eq!(indent(&mut desk), Some(json!(72)));
-    desk.press("ctrl-alt-m");
+    desk.press("ctrl-shift-m");
     assert_eq!(indent(&mut desk), Some(json!(36)));
     desk.run("editor.paragraph.clear");
     assert_eq!(indent(&mut desk), None);

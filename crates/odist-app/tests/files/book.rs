@@ -53,7 +53,7 @@ fn a_book_written_in_word_is_searched_exported_and_sent_back(cx: &mut TestAppCon
     let text = shelf.text();
     assert_eq!(text.matches("café Ω").count(), PARAGRAPHS);
 
-    shelf.strike("ctrl-alt-shift-f");
+    shelf.strike("ctrl-shift-f");
     shelf.cx.simulate_input("harbour");
     shelf.wait_for("every place is found", |shelf| {
         shelf.has("found-72 in 1 chapter")

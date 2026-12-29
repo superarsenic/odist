@@ -56,7 +56,7 @@ fn only_the_text_is_shown_and_everything_comes_back(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.cx.simulate_resize(size(px(1400.0), px(900.0)));
-    shelf.strike("ctrl-shift-f ctrl-alt-shift-l");
+    shelf.strike("f9 shift-f9");
     let bars = ["menu-File", "commands", "Saved", "sidebar", "settings"];
     shelf.wait_until_saved();
     for bar in bars {
@@ -74,7 +74,7 @@ fn only_the_text_is_shown_and_everything_comes_back(cx: &mut TestAppContext) {
     assert!(!shelf.has("quiet-status"));
     shelf.cx.simulate_input("typed");
     assert!(shelf.written().contains("typed"));
-    shelf.strike("ctrl-shift-f");
+    shelf.strike("f9");
     assert!(shelf.has("sidebar"));
     shelf.strike("f11");
     assert!(!shelf.is_full_screen());

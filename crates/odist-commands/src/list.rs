@@ -27,12 +27,13 @@ pub const COMMANDS: &[Command] = commands! {
         "app.extensions.revisions", "Revisions extension", Always, [], "vK";
         "app.extensions.ttrpg", "TTRPG extension", Always, [], "vG";
         "app.extensions.tags", "Tags extension", Always, [], "vH";
-        "app.keyBindings", "Key bindings…", Always, [], "K";
+        "app.keyBindings", "Key bindings…", Always, ["F1"], "K";
         "app.keyBindings.file", "Key bindings file", Always, [], "vY";
         "app.vimMappings", "Vim mappings file", HasVim, [], "vM";
         "app.welcome", "Welcome screen", Always, [], "W";
         "app.about", "About Odist", Always, [], "?";
         "app.checkForUpdates", "Update Odist", Always, [], "U";
+        "app.website", "Website of Odist", Always, [], "H";
     }
     Document {
         "document.checkpoint", "Save checkpoint", HasChapter, ["Mod+S", "Save"], "w";
@@ -82,7 +83,7 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.lineBreak", "Line break", CanType, ["Shift+Enter"], "el";
         "editor.find", "Find…", HasChapter, ["Mod+F"], "/";
         "editor.replace", "Find and replace…", HasChapter, ["Mod+H"], "R";
-        "editor.findInProject", "Find in all chapters…", HasChapters, ["Mod+Alt+Shift+F"], "c/";
+        "editor.findInProject", "Find in all chapters…", HasChapters, ["Mod+Shift+F"], "c/";
         "editor.findNext", "Next match", HasSearchPattern, ["F3"], "en";
         "editor.findPrevious", "Previous match", HasSearchPattern, ["Shift+F3"], "eN";
     }
@@ -105,19 +106,19 @@ pub const COMMANDS: &[Command] = commands! {
         "view.outline.toggle", "Outline", Always, [], "os";
         "view.minimap.toggle", "Minimap", Always, [], "oM";
         "view.links.toggle", "Links to this chapter", Always, [], "oL";
-        "view.sidebar.toggle", "Chapters sidebar", Always, ["Mod+Shift+F"], "cs";
-        "view.pageSetup.toggle", "Settings panel", Always, ["Mod+Alt+Shift+L"], "vs";
+        "view.sidebar.toggle", "Chapters sidebar", Always, ["F9"], "cs";
+        "view.pageSetup.toggle", "Settings panel", Always, ["Shift+F9"], "vs";
         "view.pageSetup.reset", "Reset page setup", HasChangedPageSetup, [], "vR";
         "view.sidebar.wider", "Wider chapters sidebar", HasSidebar, [], "v>";
         "view.sidebar.narrower", "Narrower chapters sidebar", HasSidebar, [], "v<";
         "view.pageSetup.wider", "Wider settings panel", HasSettingsPanel, [], "v}";
         "view.pageSetup.narrower", "Narrower settings panel", HasSettingsPanel, [], "v{";
         "view.panels.resetWidths", "Reset panel widths", HasOwnPanelWidths, [], "vW";
-        "view.menuBar.toggle", "Menu bar", ShowsBars, ["Mod+Shift+M"], "vm";
+        "view.menuBar.toggle", "Menu bar", ShowsBars, [], "vm";
         "view.toolbar.toggle", "Toolbar", ShowsBars, [], "vk";
-        "view.statusBar.toggle", "Status bar", ShowsBars, ["Mod+Shift+B"], "vb";
+        "view.statusBar.toggle", "Status bar", ShowsBars, [], "vb";
         "view.distractionFree.toggle", "Distraction-free mode", Always, ["F11"], "vz";
-        "view.theme.toggle", "Dark mode", Always, ["Mod+Shift+D"], "vd";
+        "view.theme.toggle", "Dark mode", Always, [], "vd";
         "view.theme.system", "System theme", Always, [], "vD";
         "view.palette.odist", "Colour scheme: Odist", Always, [], "vCs";
         "view.palette.steelblue", "Colour scheme: Steel Blue", Always, [], "vCb";
@@ -168,20 +169,20 @@ pub const COMMANDS: &[Command] = commands! {
         "view.background.solid", "Background: Solid", Always, [], "vBs";
         "view.background.tinted", "Background: Tinted", Always, [], "vBt";
         "view.background.translucent", "Background: Translucent", Always, [], "vBl";
-        "view.whitePages.toggle", "Dark pages", HasDarkPages, ["Mod+Alt+Shift+P"], "vw";
+        "view.whitePages.toggle", "Dark pages", HasDarkPages, [], "vw";
         "view.pageless.toggle", "Pageless", HasChapter, ["Mod+Alt+L"], "vp";
         "view.footnotesOnPages.toggle", "Footnotes on pages", HasPages, [], "vF";
         "view.facingPages.toggle", "Facing pages", HasPages, [], "v2";
         "view.firstPageAlone.toggle", "First page on the right", HasPages, [], "v1";
-        "view.centerPages", "Centre pages", HasChapter, ["Mod+Alt+C"], "vc";
+        "view.centerPages", "Centre pages", HasChapter, [], "vc";
         "view.zoomIn", "Zoom in", CanZoomIn, ["Mod+=", "Mod++", "Mod+Shift++"], "v+";
         "view.zoomOut", "Zoom out", CanZoomOut, ["Mod+-", "Mod+_"], "v-";
         "view.zoomReset", "Actual size", Always, ["Mod+0"], "v0";
-        "view.zoomFitWidth", "Fit page width", HasPages, ["Mod+Alt+0"], "v=";
-        "view.lineNumbers.toggle", "Line numbers", Always, ["Mod+Shift+N"], "vl";
-        "view.relativeLineNumbers.toggle", "Relative line numbers", HasVim, ["Mod+Alt+Shift+N"], "vr";
+        "view.zoomFitWidth", "Fit page width", HasPages, [], "v=";
+        "view.lineNumbers.toggle", "Line numbers", Always, [], "vl";
+        "view.relativeLineNumbers.toggle", "Relative line numbers", HasVim, [], "vr";
         "view.paragraphBars.toggle", "Paragraph bars", Always, [], "v|";
-        "view.whichKey.toggle", "Key hints", HasVim, ["Mod+Alt+Shift+K"], "vh";
+        "view.whichKey.toggle", "Key hints", HasVim, [], "vh";
         "view.vimDisplayLines.toggle", "Move by screen lines", HasVim, [], "vj";
         "view.spelling.toggle", "Check spelling", Always, [], "dc";
         "view.comments.toggle", "Comments", HasReview, [], "ms";
@@ -253,7 +254,7 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.format.highlight.blue", "Blue highlight", HasChapter, [], "fhb";
         "editor.format.highlight.purple", "Purple highlight", HasChapter, [], "fhp";
         "editor.format.highlight.none", "No highlight", HasChapter, [], "fhn";
-        "editor.format.font", "Font…", HasChapter, ["Mod+Alt+F"], "ff";
+        "editor.format.font", "Font…", HasChapter, [], "ff";
         "editor.format.size", "Text size…", HasChapter, [], "fz";
         "editor.link.remove", "Remove link", OnLink, [], "kr";
     }
@@ -263,7 +264,7 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.align.end", "Align right", HasChapter, ["Mod+Shift+R"], "ar";
         "editor.align.justify", "Justify", HasChapter, ["Mod+Shift+J"], "aj";
         "editor.paragraph.indent", "Indent more", HasChapter, ["Mod+M"], "ai";
-        "editor.paragraph.outdent", "Indent less", HasChapter, ["Mod+Alt+M"], "ao";
+        "editor.paragraph.outdent", "Indent less", HasChapter, ["Mod+Shift+M"], "ao";
         "editor.paragraph.keepWithNext", "Keep with next paragraph", HasChapter, [], "ak";
         "editor.paragraph.clear", "Reset paragraph spacing", HasChapter, [], "ax";
         "editor.columns.0", "Automatic columns", HasChapter, [], "a0";
@@ -287,7 +288,7 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.callout.styles", "Edit box styles…", Always, [], "be";
     }
     Footnote {
-        "editor.footnote.insert", "Footnote", CanHoldFootnote, [], "if";
+        "editor.footnote.insert", "Footnote", CanHoldFootnote, ["Mod+Alt+F"], "if";
         "editor.footnote.follow", "Go to footnote", CanFollowFootnote, [], "ig";
     }
     Image {
@@ -453,7 +454,7 @@ pub const COMMANDS: &[Command] = commands! {
         "workspace.chapterDetails", "Chapter details…", HasChapter, ["Mod+Alt+I"], "ca";
         "workspace.closeChapter", "Close chapter", HasChapter, ["Mod+W"], "cc";
         "workspace.deleteChapter", "Delete chapter…", HasChapter, ["Mod+Shift+Del"], "cd";
-        "workspace.exportChapter", "Export chapter…", HasChapter, [], "ce";
+        "workspace.exportChapter", "Export chapter…", HasChapter, ["Mod+Shift+S"], "ce";
         "workspace.importChapter", "Import chapters…", Always, [], "ci";
         "workspace.nextChapter", "Next chapter", HasChapters, ["Mod+Tab", "Mod+PgDown"], "cj";
         "workspace.previousChapter", "Previous chapter", HasChapters, ["Mod+Shift+Tab", "Mod+PgUp"], "ck";
@@ -468,7 +469,7 @@ pub const COMMANDS: &[Command] = commands! {
         "workspace.lastChapter", "Go to last chapter", HasChapters, ["Mod+9"], "9";
     }
     Projects {
-        "workspace.switchProject", "Open project…", Always, ["Mod+Alt+P"], "p";
+        "workspace.switchProject", "Open project…", Always, ["Mod+O", "Mod+Alt+P"], "p";
         "workspace.createProject", "Create project…", Always, [], "cp";
         "workspace.openProjectFile", "Open project file…", Always, [], "co";
         "workspace.openFolder", "Open folder as project…", Always, [], "cf";

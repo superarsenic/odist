@@ -40,7 +40,7 @@ impl Shelf {
                 "tool-sizes",
                 "textTools",
                 "tool-view.moreTools.toggle",
-                "tool-view.whitePages.toggle",
+                "tool-editor.find",
                 "tool-view.pageSetup.toggle",
                 "tool-view.theme.toggle",
             ];
@@ -192,7 +192,7 @@ fn a_font_is_searched_and_given_to_the_selected_text(cx: &mut TestAppContext) {
     assert_eq!(shelf.page(Page::fonts_in_chapter).len(), 1);
     shelf.select(0, 4);
     assert!(shelf.has("shown-fonts-Mixed fonts"));
-    shelf.strike("ctrl-alt-f");
+    shelf.command("editor.format.font");
     shelf.cx.simulate_input("noto serif");
     shelf.strike("enter");
     assert_eq!(
@@ -398,10 +398,7 @@ fn the_text_tools_get_a_row_of_their_own_in_a_narrow_window(cx: &mut TestAppCont
 fn the_tools_never_overlap_in_any_window(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    if !shelf.has("tool-view.whitePages.toggle") {
-        shelf.point_and_click("tool-view.theme.toggle");
-    }
-    assert!(shelf.has("tool-view.whitePages.toggle"));
+    shelf.command("app.extensions.review");
     let wrong = shelf.overlapping_tools();
     assert!(wrong.is_empty(), "{wrong:#?}");
     finish(&mut shelf);
@@ -411,10 +408,7 @@ fn the_tools_never_overlap_in_any_window(cx: &mut TestAppContext) {
 fn the_tools_never_overlap_inside_the_shadow_of_the_window(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    if !shelf.has("tool-view.whitePages.toggle") {
-        shelf.point_and_click("tool-view.theme.toggle");
-    }
-    assert!(shelf.has("tool-view.whitePages.toggle"));
+    shelf.command("app.extensions.review");
     let tiling = Tiling::default();
     let window = shelf.cx.update(|window, _| window.window_handle());
     shelf
@@ -431,5 +425,25 @@ fn the_hint_of_the_style_list_names_the_shortcuts_of_styles(cx: &mut TestAppCont
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.point_at("tool-styles");
     assert!(shelf.has("hint-Paragraph style  (Alt+T title, Alt+1 to Alt+6 headings, Alt+0 body)"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn find_and_comment_have_a_button_only_where_the_other_tools_keep_their_room(
+    cx: &mut TestAppContext,
+) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.resize(1400.0);
+    assert!(shelf.has("tool-editor.find") && !shelf.has("tool-editor.comment.add"));
+    shelf.command("app.extensions.review");
+    assert!(shelf.has("tool-editor.comment.add"));
+    for width in [1000.0, 1200.0] {
+        shelf.resize(width);
+        assert!(shelf.has("tool-text-colors"), "{width}");
+        assert_eq!(shelf.has("tool-editor.find"), width >= 1200.0);
+    }
+    shelf.point_and_click("tool-editor.find");
+    assert!(shelf.has("find-bar"));
     finish(&mut shelf);
 }

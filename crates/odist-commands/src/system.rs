@@ -32,7 +32,6 @@ const ON_MAC: &[(&str, &[&str])] = &[
     ("editor.column.next", &["Ctrl+Mod+Right"]),
     ("editor.column.previous", &["Ctrl+Mod+Left"]),
     ("view.distractionFree.toggle", &["Ctrl+Mod+F", "F11"]),
-    ("view.zoomFitWidth", &["Ctrl+Mod+0"]),
     ("editor.style.apply.body", &["Mod+Alt+0"]),
     ("editor.style.apply.title", &["Ctrl+Mod+T"]),
     ("editor.style.apply.subtitle", &["Ctrl+Mod+Shift+T"]),

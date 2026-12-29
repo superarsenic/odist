@@ -34,10 +34,10 @@
     {
       "id": "670b77f6-9746-57b0-80bf-b6d505b134b8",
       "kind": "paragraph",
-      "text": "Push Ctrl+Alt+Shift+F to search all chapters of the project. The results are below the names of their chapters. Click a result to go to it.",
+      "text": "Push Ctrl+Shift+F to search all chapters of the project. The results are below the names of their chapters. Click a result to go to it.",
       "runs": [
         {"length": 5},
-        {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 118}
       ]
     },
@@ -164,17 +164,35 @@
     {
       "id": "5aa5bc5e-2f8a-529b-8762-7b1397b348ca",
       "kind": "paragraph",
-      "text": "Hold the middle mouse button and drag to move the pages. Push Ctrl+Alt+C to put them in the centre again.",
+      "text": "Hold the middle mouse button and drag to move the pages. Centre pages puts them in the centre again.",
       "runs": [
-        {"length": 62},
-        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 33}
+        {"length": 57},
+        {"length": 12, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 31}
       ]
     },
     {
       "id": "2630e01d-dfb5-58c7-8dea-6dd273f14198",
       "kind": "paragraph",
       "text": "The status bar shows the number of words in the chapter. If you select text, it shows the number of words in the selection."
+    },
+    {
+      "id": "6c0b5a0e-1d0c-4f7e-9b51-2f0d3a9f6e11",
+      "kind": "paragraph",
+      "text": "The menu View contains Dark mode, Fit page width, Line numbers, Menu bar and Status bar.",
+      "runs": [
+        {"length": 23},
+        {"length": 9, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 2},
+        {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 2},
+        {"length": 12, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 2},
+        {"length": 8, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 5},
+        {"length": 10, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 1}
+      ]
     },
     {
       "id": "a73cc054-c1e7-51a6-affe-4af0ca3581d0",
@@ -285,7 +303,7 @@
       "id": "eead0e84-4941-5c3a-8f57-a1562f0310dd",
       "kind": "paragraph",
       "parent": "178a6252-9f8b-539a-8d91-cfa92ee16d6e",
-      "text": "Show the full page width"
+      "text": "Chapters on the left"
     },
     {
       "id": "1a80363e-bdf8-5a4c-beea-cec360a031af",
@@ -296,9 +314,9 @@
       "id": "02497bc7-b24d-5868-8389-31f0251cb3be",
       "kind": "paragraph",
       "parent": "1a80363e-bdf8-5a4c-beea-cec360a031af",
-      "text": "Ctrl+Alt+0",
+      "text": "F9",
       "runs": [
-        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+        {"length": 2, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
       ]
     },
     {
@@ -315,7 +333,7 @@
       "id": "765b4bab-33fd-50e6-b27b-6e65e5196cc3",
       "kind": "paragraph",
       "parent": "8d2f12cc-9385-5701-b95e-bb42fbbb7214",
-      "text": "Light or dark colours"
+      "text": "Settings panel"
     },
     {
       "id": "78b8981a-189e-5e50-bde3-f26dea1ec9ed",
@@ -326,39 +344,9 @@
       "id": "dd2ec986-f181-5131-95e3-7dc79ed7341d",
       "kind": "paragraph",
       "parent": "78b8981a-189e-5e50-bde3-f26dea1ec9ed",
-      "text": "Ctrl+Shift+D",
+      "text": "Shift+F9",
       "runs": [
-        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
-      ]
-    },
-    {
-      "id": "6d373239-a9d8-50c2-b1ec-0ed16b1ffa9a",
-      "kind": "row",
-      "parent": "a73cc054-c1e7-51a6-affe-4af0ca3581d0"
-    },
-    {
-      "id": "69e95b38-0441-57c7-bb1b-e5e703f8184e",
-      "kind": "cell",
-      "parent": "6d373239-a9d8-50c2-b1ec-0ed16b1ffa9a"
-    },
-    {
-      "id": "c5396cfd-1a46-54fc-9b28-efbee68c5887",
-      "kind": "paragraph",
-      "parent": "69e95b38-0441-57c7-bb1b-e5e703f8184e",
-      "text": "Dark pages"
-    },
-    {
-      "id": "1e41ac4c-4062-59a2-82d3-7ec945a61640",
-      "kind": "cell",
-      "parent": "6d373239-a9d8-50c2-b1ec-0ed16b1ffa9a"
-    },
-    {
-      "id": "c57b7f6f-aee4-5e18-8461-f09726beb911",
-      "kind": "paragraph",
-      "parent": "1e41ac4c-4062-59a2-82d3-7ec945a61640",
-      "text": "Ctrl+Alt+Shift+P",
-      "runs": [
-        {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+        {"length": 8, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
       ]
     },
     {
@@ -375,7 +363,7 @@
       "id": "e1956f3e-9c31-535f-bbe0-3c5d59c63d01",
       "kind": "paragraph",
       "parent": "72b76ecb-c1e4-5cb1-b192-eea3c9913751",
-      "text": "Line numbers"
+      "text": "List of all keys"
     },
     {
       "id": "461f42db-a3ad-5c53-9641-e757539c6845",
@@ -386,69 +374,9 @@
       "id": "ff66bbe1-8de5-5a47-98a9-f56d4b879704",
       "kind": "paragraph",
       "parent": "461f42db-a3ad-5c53-9641-e757539c6845",
-      "text": "Ctrl+Shift+N",
+      "text": "F1",
       "runs": [
-        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
-      ]
-    },
-    {
-      "id": "25ace939-f7c9-56b3-8038-34365d8895c2",
-      "kind": "row",
-      "parent": "a73cc054-c1e7-51a6-affe-4af0ca3581d0"
-    },
-    {
-      "id": "48a4018f-0fae-59ef-aad2-80f0c0a47d74",
-      "kind": "cell",
-      "parent": "25ace939-f7c9-56b3-8038-34365d8895c2"
-    },
-    {
-      "id": "f2063a00-3c2f-5ff6-9a43-1a2608f84adc",
-      "kind": "paragraph",
-      "parent": "48a4018f-0fae-59ef-aad2-80f0c0a47d74",
-      "text": "Menu bar"
-    },
-    {
-      "id": "cb765dcb-b43a-58d1-8a97-1f337d82e06b",
-      "kind": "cell",
-      "parent": "25ace939-f7c9-56b3-8038-34365d8895c2"
-    },
-    {
-      "id": "bc41474f-2204-50bd-88c5-3aa01bcd0358",
-      "kind": "paragraph",
-      "parent": "cb765dcb-b43a-58d1-8a97-1f337d82e06b",
-      "text": "Ctrl+Shift+M",
-      "runs": [
-        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
-      ]
-    },
-    {
-      "id": "cde471cc-56f7-5f94-af94-d731197f25db",
-      "kind": "row",
-      "parent": "a73cc054-c1e7-51a6-affe-4af0ca3581d0"
-    },
-    {
-      "id": "3e9d53bb-7f8b-5053-8e1d-91779180ac59",
-      "kind": "cell",
-      "parent": "cde471cc-56f7-5f94-af94-d731197f25db"
-    },
-    {
-      "id": "8ed223bb-a4a5-5b7a-9435-8c2ab489ce9a",
-      "kind": "paragraph",
-      "parent": "3e9d53bb-7f8b-5053-8e1d-91779180ac59",
-      "text": "Status bar"
-    },
-    {
-      "id": "3e5f729b-1556-59be-844b-9c26f13693d3",
-      "kind": "cell",
-      "parent": "cde471cc-56f7-5f94-af94-d731197f25db"
-    },
-    {
-      "id": "5eb365ac-2874-5cf0-aa2a-74e89ce98792",
-      "kind": "paragraph",
-      "parent": "3e5f729b-1556-59be-844b-9c26f13693d3",
-      "text": "Ctrl+Shift+B",
-      "runs": [
-        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
+        {"length": 2, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"}
       ]
     },
     {

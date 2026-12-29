@@ -231,7 +231,7 @@ fn the_text_tab_shows_and_changes_the_character_style(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = with_a_sentence(&folder, cx);
     shelf.cx.simulate_resize(size(px(1300.0), px(2200.0)));
-    shelf.strike("ctrl-alt-shift-l");
+    shelf.strike("shift-f9");
     shelf.point_and_click("tool-settingsText");
     shelf.select_text(4, 13);
     shelf.point_and_click("field-Character style");

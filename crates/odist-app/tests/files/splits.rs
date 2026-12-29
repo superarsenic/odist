@@ -310,7 +310,7 @@ fn dragging_a_divider_changes_the_size_of_the_splits(cx: &mut TestAppContext) {
 fn panels_and_the_find_bar_leave_the_splits_their_room(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = with_two_lines(&folder, cx);
-    shelf.strike("ctrl-shift-f ctrl-alt-right");
+    shelf.strike("f9 ctrl-alt-right");
     let side = shelf.area("sidebar").unwrap();
     assert!(side.right() <= shelf.area("split-0").unwrap().left());
     assert_eq!(shelf.in_split(0, |view| view.covered().left), 0.0);

@@ -58,7 +58,7 @@
     {
       "id": "c1a947a1-d07b-58cd-b4f8-f0dba971a1c8",
       "kind": "paragraph",
-      "text": "Text can be smaller or larger. Push Ctrl+Shift+, or Ctrl+Shift+. to change the size by one point. To set an accurate size, use the size field on the toolbar. Push Ctrl+Alt+F to change the font.",
+      "text": "Text can be smaller or larger. Push Ctrl+Shift+, or Ctrl+Shift+. to change the size by one point. To set an accurate size, use the size field on the toolbar. Font… changes the font.",
       "runs": [
         {"length": 12},
         {"length": 7, "size": 9},
@@ -68,9 +68,9 @@
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 4},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 99},
-        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 20}
+        {"length": 94},
+        {"length": 5, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 18}
       ]
     },
     {
@@ -472,12 +472,12 @@
       "id": "b59a853c-f3d1-4bda-816d-8196dd8e7372",
       "kind": "paragraph",
       "attributes": {"indentStart":36},
-      "text": "This paragraph has an indent of half an inch. Push Ctrl+M to increase the indent. Push Ctrl+Alt+M to decrease the indent. In a list, these keys change the level.",
+      "text": "This paragraph has an indent of half an inch. Push Ctrl+M to increase the indent. Push Ctrl+Shift+M to decrease the indent. In a list, these keys change the level.",
       "runs": [
         {"length": 51},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 30},
-        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 64}
       ]
     },
@@ -496,10 +496,10 @@
     {
       "id": "d72f8ce7-956c-4aaa-a480-90e9c32008ea",
       "kind": "paragraph",
-      "text": "Push Ctrl+Alt+Shift+L to open the settings panel. The Text tab sets the indents, the space above and below the paragraph, and the space between lines. It can also keep a paragraph on the same page as the next paragraph. The command Keep with next paragraph does the same.",
+      "text": "Push Shift+F9 to open the settings panel. The Text tab sets the indents, the space above and below the paragraph, and the space between lines. It can also keep a paragraph on the same page as the next paragraph. The command Keep with next paragraph does the same.",
       "runs": [
         {"length": 5},
-        {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 8, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 211},
         {"length": 24, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 15}

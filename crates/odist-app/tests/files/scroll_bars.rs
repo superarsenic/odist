@@ -75,7 +75,7 @@ fn the_side_panels_leave_the_bars_free(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_long_chapter(&folder, cx);
     assert!(!shelf.has("side-scroll-bar"));
-    shelf.strike("ctrl-shift-f ctrl-alt-shift-l");
+    shelf.strike("f9 shift-f9");
     let panel = shelf.area("settings-grip").unwrap();
     let strip = shelf.area("scroll-bar").unwrap();
     assert!(strip.right() <= panel.left());
@@ -121,7 +121,7 @@ fn beside_many_chapters(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
     shelf.open_book(folder);
     shelf.cx.simulate_resize(size(px(1300.0), px(800.0)));
     if !shelf.has("sidebar") {
-        shelf.strike("ctrl-shift-f");
+        shelf.strike("f9");
     }
     shelf
 }

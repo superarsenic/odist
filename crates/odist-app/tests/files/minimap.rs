@@ -39,7 +39,7 @@ impl Shelf {
 fn the_sidebar_changes_between_chapters_and_minimap(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
-    shelf.strike("ctrl-shift-f");
+    shelf.strike("f9");
     shelf.command("view.outline.toggle");
     assert!(shelf.has("chapters") && shelf.has("outline") && !shelf.has("minimap"));
     shelf.point_and_click("tool-sideMinimap");
@@ -48,7 +48,7 @@ fn the_sidebar_changes_between_chapters_and_minimap(cx: &mut TestAppContext) {
     assert!(shelf.has("chapters") && shelf.has("outline") && !shelf.has("minimap"));
     shelf.command("view.minimap.toggle");
     assert!(shelf.has("minimap"));
-    shelf.strike("ctrl-shift-f");
+    shelf.strike("f9");
     assert!(shelf.has("chapters") && !shelf.has("minimap"));
     shelf.command("view.minimap.toggle");
     shelf.command("view.minimap.toggle");

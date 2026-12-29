@@ -710,10 +710,10 @@
     {
       "id": "6bd5d5d7-5fdf-5dd6-9032-fa2da5878d59",
       "kind": "paragraph",
-      "text": "Push Ctrl+Alt+Shift+L to open the settings panel. The Table tab sets the borders, colours, sizes and the space around the text. A cell can have different settings from the table:",
+      "text": "Push Shift+F9 to open the settings panel. The Table tab sets the borders, colours, sizes and the space around the text. A cell can have different settings from the table:",
       "runs": [
         {"length": 5},
-        {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 8, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 157}
       ]
     },

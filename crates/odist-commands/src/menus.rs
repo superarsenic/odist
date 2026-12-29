@@ -148,6 +148,22 @@ pub const MENUS: &[Menu] = &[
             ),
             Separator,
             entry("workspace.switchProject"),
+            entry("workspace.createProject"),
+            submenu(
+                "Open project from",
+                &[
+                    entry("workspace.openProjectFile").named("Project file…"),
+                    entry("workspace.openFolder").named("Folder…"),
+                ],
+            ),
+            submenu(
+                "Import project",
+                &[
+                    entry("workspace.importProject").named("From files…"),
+                    entry("workspace.importVault").named("Obsidian vault…"),
+                ],
+            ),
+            Separator,
             entry("app.welcome"),
             entry("document.checkpoint"),
         ],
@@ -367,15 +383,6 @@ pub const MENUS: &[Menu] = &[
         &[
             entry("editor.table.insertSized").named("Table…"),
             entry("editor.table.fromText"),
-            submenu(
-                "Rows and columns",
-                &[
-                    entry("editor.table.rowAbove").named("Row above"),
-                    entry("editor.table.rowBelow").named("Row below"),
-                    entry("editor.table.columnBefore").named("Column left"),
-                    entry("editor.table.columnAfter").named("Column right"),
-                ],
-            ),
             Separator,
             submenu("Link", LINK),
             entry("editor.footnote.insert"),
@@ -541,15 +548,27 @@ pub const MENUS: &[Menu] = &[
                     switch("editor.columns.3"),
                 ],
             ),
+        ],
+    ),
+    menu(
+        "Table",
+        &[
+            entry("editor.table.insertSized"),
+            entry("editor.table.fromText"),
             Separator,
+            submenu("Insert row or column", TABLE_INSERT),
             submenu(
-                "Table",
+                "Select",
                 &[
                     entry("editor.table.selectCell"),
                     entry("editor.table.selectRow"),
                     entry("editor.table.selectColumn"),
                     entry("editor.table.selectTable"),
-                    Separator,
+                ],
+            ),
+            submenu(
+                "Move and duplicate",
+                &[
                     entry("editor.table.moveRowUp"),
                     entry("editor.table.moveRowDown"),
                     entry("editor.table.moveColumnLeft"),
@@ -557,18 +576,13 @@ pub const MENUS: &[Menu] = &[
                     Separator,
                     entry("editor.table.duplicateRow"),
                     entry("editor.table.duplicateColumn"),
-                    Separator,
-                    entry("editor.table.merge"),
-                    entry("editor.table.split"),
-                    entry("editor.table.divide"),
-                    Separator,
-                    entry("editor.table.deleteRow"),
-                    entry("editor.table.deleteColumn"),
-                    entry("editor.table.delete"),
                 ],
             ),
+            submenu("Merge and split", TABLE_CELLS),
+            submenu("Delete", TABLE_DELETE),
+            Separator,
             submenu(
-                "Table size and position",
+                "Size and position",
                 &[
                     entry("editor.table.properties").named("Exact sizes…"),
                     Separator,
@@ -586,24 +600,7 @@ pub const MENUS: &[Menu] = &[
                 ],
             ),
             submenu(
-                "Table tools",
-                &[
-                    entry("editor.table.caption"),
-                    Separator,
-                    entry("editor.table.formula"),
-                    entry("editor.table.sum"),
-                    Separator,
-                    entry("editor.table.sortAscending"),
-                    entry("editor.table.sortDescending"),
-                    Separator,
-                    entry("editor.table.splitTable"),
-                    entry("editor.table.joinTables"),
-                    Separator,
-                    entry("editor.table.toText"),
-                ],
-            ),
-            submenu(
-                "Table look and borders",
+                "Look and borders",
                 &[
                     entry("editor.table.styles"),
                     entry("editor.table.look"),
@@ -616,7 +613,7 @@ pub const MENUS: &[Menu] = &[
                 ],
             ),
             submenu(
-                "Table shading and cell text",
+                "Shading and cell text",
                 &[
                     entry("editor.table.shade.none"),
                     entry("editor.table.shade.grey"),
@@ -634,6 +631,22 @@ pub const MENUS: &[Menu] = &[
                     switch("editor.table.textAcross"),
                     switch("editor.table.textUp"),
                     switch("editor.table.textDown"),
+                ],
+            ),
+            Separator,
+            entry("editor.table.caption"),
+            entry("editor.table.formula"),
+            entry("editor.table.sum"),
+            submenu(
+                "Sort and convert",
+                &[
+                    entry("editor.table.sortAscending"),
+                    entry("editor.table.sortDescending"),
+                    Separator,
+                    entry("editor.table.splitTable"),
+                    entry("editor.table.joinTables"),
+                    Separator,
+                    entry("editor.table.toText"),
                 ],
             ),
         ],
@@ -674,6 +687,19 @@ pub const MENUS: &[Menu] = &[
             ),
         ],
     ),
+    menu(
+        "Help",
+        &[
+            entry("app.keyBindings"),
+            entry("palette.commands"),
+            Separator,
+            entry("workspace.openSample"),
+            entry("app.website"),
+            Separator,
+            entry("app.checkForUpdates").named("Update"),
+            entry("app.about"),
+        ],
+    ),
 ];
 
 pub const EDITOR_OPTIONS: Menu = Menu {
@@ -697,30 +723,46 @@ pub const EDITOR_OPTIONS: Menu = Menu {
     stays_open: true,
 };
 
-const TABLE: &[MenuItem] = &[
-    entry("editor.table.insertSized"),
-    entry("editor.table.pasteNested"),
-    Separator,
-    entry("editor.table.rowAbove"),
-    entry("editor.table.rowBelow"),
-    entry("editor.table.columnBefore"),
-    entry("editor.table.columnAfter"),
-    Separator,
+const TABLE_INSERT: &[MenuItem] = &[
+    entry("editor.table.rowAbove").named("Row above"),
+    entry("editor.table.rowBelow").named("Row below"),
+    entry("editor.table.columnBefore").named("Column left"),
+    entry("editor.table.columnAfter").named("Column right"),
+];
+const TABLE_CELLS: &[MenuItem] = &[
     entry("editor.table.merge"),
     entry("editor.table.split"),
     entry("editor.table.divide"),
-    Separator,
+];
+const TABLE_DELETE: &[MenuItem] = &[
+    entry("editor.table.deleteRow").named("Row"),
+    entry("editor.table.deleteColumn").named("Column"),
+    entry("editor.table.delete").named("Table"),
+];
+
+const TABLE: &[MenuItem] = &[
+    submenu("Insert row or column", TABLE_INSERT),
+    submenu("Delete", TABLE_DELETE),
+    submenu("Merge and split", TABLE_CELLS),
+    submenu(
+        "Size",
+        &[
+            entry("editor.table.distributeColumns"),
+            entry("editor.table.distributeRows"),
+            entry("editor.table.resetSizes"),
+            Separator,
+            entry("editor.table.properties"),
+        ],
+    ),
+    submenu(
+        "Table in this cell",
+        &[
+            entry("editor.table.insertSized"),
+            entry("editor.table.pasteNested"),
+        ],
+    ),
     entry("editor.table.caption"),
     entry("editor.table.formula"),
-    Separator,
-    entry("editor.table.distributeColumns"),
-    entry("editor.table.distributeRows"),
-    entry("editor.table.resetSizes"),
-    entry("editor.table.properties"),
-    Separator,
-    entry("editor.table.deleteRow"),
-    entry("editor.table.deleteColumn"),
-    entry("editor.table.delete"),
 ];
 
 const NEW_OBJECTS: &[MenuItem] = &[

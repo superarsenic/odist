@@ -125,11 +125,12 @@ pub const FIXED_TOOLS: &[Tool] = &[
 
 pub const RIGHT_TOOLS: &[Tool] = &[
     Tool::Button(ToolButton {
-        command: "view.whitePages.toggle",
-        face: Face::Icon("page"),
-        is_switch: true,
-        shown: Some(Shown::When(Condition::HasDarkPages)),
+        command: "editor.comment.add",
+        face: Face::Icon("comment"),
+        is_switch: false,
+        shown: Some(Shown::When(Condition::HasReview)),
     }),
+    button("editor.find", "search"),
     switch("view.pageSetup.toggle", Face::Icon("sliders")),
     Tool::Button(ToolButton {
         command: "view.theme.toggle",

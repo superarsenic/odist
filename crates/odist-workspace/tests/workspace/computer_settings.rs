@@ -307,8 +307,9 @@ fn a_folder_that_cannot_be_used_does_not_stop_the_start() {
         matches!(notice, Some(PreferencesNotice::NotKept(_))),
         "{notice:?}"
     );
-    assert!(window.is_on(Switch::LineNumbers));
+    assert!(!window.is_on(Switch::LineNumbers));
     window.turn(Switch::Vim, true);
+    assert!(window.is_on(Switch::LineNumbers));
     assert!(window.is_on(Switch::Vim));
 }
 
@@ -320,8 +321,9 @@ fn unknown_and_unreadable_settings_survive_a_change() {
         "settings": {"editor/lineNumbers": "maybe", "huge": 1e999, "acme/x": {"b": 2}}}"#,
     );
     let window = computer.window();
-    assert!(window.is_on(Switch::LineNumbers));
+    assert!(!window.is_on(Switch::LineNumbers));
     window.turn(Switch::Vim, true);
+    assert!(window.is_on(Switch::LineNumbers));
     window.close().unwrap();
     let text = computer.text();
     for kept in [

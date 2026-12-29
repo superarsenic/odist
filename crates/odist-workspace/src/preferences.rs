@@ -44,6 +44,7 @@ const CURSOR_THICKNESS: &str = "editor/cursorThickness";
 const CURSOR_COLOR: &str = "editor/cursorColor";
 const OWN_CURSOR_COLOR: &str = "editor/ownCursorColor";
 const WINDOW_BACKGROUND: &str = "interface/windowBackground";
+const SIDEBAR: &str = "interface/sidebarVisible";
 const CHAPTERS_WIDTH: &str = "interface/sidebarWidth";
 const SETTINGS_WIDTH: &str = "interface/settingsWidth";
 const AUTHOR_NAME: &str = "author/name";
@@ -227,7 +228,7 @@ impl Switch {
                 Some("view.firstPageAlone.toggle"),
             ),
             Self::LineNumbers => {
-                described("editor/lineNumbers", true, Some("view.lineNumbers.toggle"))
+                described("editor/lineNumbers", false, Some("view.lineNumbers.toggle"))
             }
             Self::RelativeLineNumbers => described(
                 "editor/relativeLineNumbers",
@@ -465,7 +466,14 @@ impl WindowBackground {
 
 impl ComputerSettings {
     pub fn is_on(&self, switch: Switch) -> bool {
-        switch.is_on_with(self.get(switch.description().key).as_ref())
+        let kept = self.get(switch.description().key);
+        match switch {
+            Switch::LineNumbers => {
+                let kept = kept.as_ref().and_then(Value::as_bool);
+                kept.unwrap_or_else(|| self.is_on(Switch::Vim))
+            }
+            _ => switch.is_on_with(kept.as_ref()),
+        }
     }
 
     pub fn is_in_use(&self, switch: Switch) -> bool {
@@ -633,6 +641,14 @@ impl ComputerSettings {
 
     pub fn set_zoom(&self, zoom: f64) {
         self.set(ZOOM, zoom.clamp(SMALLEST_ZOOM, LARGEST_ZOOM).into());
+    }
+
+    pub fn keeps_sidebar_open(&self) -> Option<bool> {
+        self.get(SIDEBAR).as_ref().and_then(Value::as_bool)
+    }
+
+    pub fn keep_sidebar_open(&self, is_open: bool) {
+        self.set(SIDEBAR, is_open.into());
     }
 
     pub fn panel_width(&self, panel: SidePanel) -> f32 {

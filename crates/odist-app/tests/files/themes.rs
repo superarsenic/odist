@@ -14,32 +14,28 @@ fn pages(shelf: &mut Shelf) -> PageColors {
 
 fn go_dark(shelf: &mut Shelf) {
     if !theme(shelf).is_dark {
-        shelf.strike("ctrl-shift-d");
+        shelf.command("view.theme.toggle");
     }
 }
 
 #[gpui::test]
 fn pages_can_be_white_while_the_rest_of_the_dark_theme_stays_dark(cx: &mut TestAppContext) {
-    const BUTTON: &str = "tool-view.whitePages.toggle";
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.cx.simulate_resize(size(px(1300.0), px(900.0)));
     go_dark(&mut shelf);
     let dark = theme(&mut shelf);
-    shelf.point_and_click(BUTTON);
+    shelf.command("view.whitePages.toggle");
     assert_eq!(pages(&mut shelf).paper, white());
     assert_eq!(theme(&mut shelf).desk, dark.desk);
-    shelf.strike("ctrl-alt-shift-p");
+    shelf.command("view.whitePages.toggle");
     assert_eq!(theme(&mut shelf), dark);
-    shelf.strike("ctrl-alt-shift-p ctrl-alt-l");
-    assert!(!shelf.has(BUTTON));
-    shelf.strike("ctrl-alt-shift-p");
+    shelf.command("view.whitePages.toggle");
+    shelf.strike("ctrl-alt-l");
     assert_eq!(pages(&mut shelf).paper, white());
     shelf.strike("ctrl-alt-l");
-    assert!(shelf.has(BUTTON));
-    shelf.strike("ctrl-shift-d");
-    assert!(!shelf.has(BUTTON));
-    shelf.strike("ctrl-shift-d");
+    shelf.command("view.theme.toggle");
+    shelf.command("view.theme.toggle");
     finish(&mut shelf);
     let mut again = Shelf::in_main_window(&folder, cx);
     again.open_book(&folder);

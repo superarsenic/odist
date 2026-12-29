@@ -38,6 +38,18 @@ fn open(folder: &TestFolder, cx: &mut TestAppContext) -> (Shelf, usize) {
     (shelf, first)
 }
 
+const ROW_BELOW: &str = "option-editor.table.rowBelow";
+
+fn go_into_the_submenu_with(shelf: &mut Shelf, option: &'static str) {
+    for _ in 0..20 {
+        shelf.strike("down");
+        if shelf.has(option) {
+            break;
+        }
+    }
+    shelf.strike("right");
+}
+
 #[gpui::test]
 fn a_right_click_keeps_the_selection_it_lands_on(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
@@ -45,10 +57,10 @@ fn a_right_click_keeps_the_selection_it_lands_on(cx: &mut TestAppContext) {
     shelf.select_blocks(first, first + 4);
     let selected = shelf.selection_now();
     shelf.right_click(first + 3);
-    assert!(shelf.has("option-editor.table.merge"));
+    assert!(shelf.has("option-editor.table.caption"));
     assert_eq!(shelf.selection_now(), selected);
     shelf.strike("escape");
-    assert!(!shelf.has("option-editor.table.merge"));
+    assert!(!shelf.has("option-editor.table.caption"));
     shelf.right_click(first + 8);
     assert!(shelf.selection_now().is_empty());
     assert_eq!(shelf.block_with_caret(), first + 8);
@@ -66,11 +78,12 @@ fn the_menu_changes_the_table_that_was_clicked(cx: &mut TestAppContext) {
         })
     };
     shelf.right_click(first + 1);
-    shelf.point_and_click("option-editor.table.rowBelow");
+    go_into_the_submenu_with(&mut shelf, ROW_BELOW);
+    shelf.point_and_click(ROW_BELOW);
     assert_eq!(rows(&mut shelf), 4);
-    assert!(!shelf.has("option-editor.table.rowBelow"));
+    assert!(!shelf.has("option-editor.table.caption"));
     shelf.strike("shift-f10");
-    assert!(shelf.has("option-editor.table.rowBelow"));
+    assert!(shelf.has("option-editor.table.caption"));
     finish(&mut shelf);
 }
 
@@ -81,6 +94,6 @@ fn outside_tables_the_menu_offers_a_new_one(cx: &mut TestAppContext) {
     shelf.select_blocks(0, 0);
     shelf.strike("menu");
     assert!(shelf.has("option-editor.table.insertSized"));
-    assert!(!shelf.has("option-editor.table.rowBelow"));
+    assert!(!shelf.has("option-editor.table.caption"));
     finish(&mut shelf);
 }

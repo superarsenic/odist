@@ -45,6 +45,8 @@ const SMALL_ICON: f32 = 14.0;
 pub const BELOW_A_TOOL: f32 = BUTTON + 4.0;
 const DISABLED_OPACITY: f32 = 0.35;
 const APPLIES_STYLE: &str = "editor.style.apply.";
+const ROOM_FOR_EXTRAS: f32 = 1200.0;
+const EXTRAS: [&str; 2] = ["editor.comment.add", "editor.find"];
 const MORE_TOOLS: &str = "view.moreTools.toggle";
 
 enum Popup {
@@ -422,6 +424,10 @@ fn shown_hint(hint: String) -> Tooltip {
     })
 }
 
+fn is_extra(tool: &Tool) -> bool {
+    matches!(tool, Tool::Button(button) if EXTRAS.contains(&button.command))
+}
+
 impl MainWindow {
     pub(super) fn toolbar(
         &mut self,
@@ -434,15 +440,16 @@ impl MainWindow {
         let theme = Theme::of(cx);
         let view = self.view(cx);
         self.tools.see(view.as_ref().map(|view| view.read(cx)));
+        let width = in_units(room_in(window).width);
         let right: Vec<&'static Tool> = RIGHT_TOOLS
             .iter()
             .filter(|tool| self.is_tool_shown(tool, cx))
+            .filter(|tool| width >= ROOM_FOR_EXTRAS || !is_extra(tool))
             .collect();
         let right_width = right
             .iter()
             .map(|tool| width_of(std::slice::from_ref(*tool)))
             .sum();
-        let width = in_units(room_in(window).width);
         let fixed = self.shown_tools(FIXED_TOOLS, cx);
         let fixed_width = fixed
             .iter()
@@ -562,7 +569,6 @@ impl MainWindow {
             _ => return true,
         };
         let holds = |condition: &Condition| match condition {
-            Condition::HasDarkPages => self.has_dark_pages(cx),
             Condition::HasVim => self.offers_vim(cx),
             Condition::HasReview => self.offers_review(cx),
             Condition::HasRevisions => self.offers_revisions(cx),

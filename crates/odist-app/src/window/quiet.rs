@@ -52,7 +52,7 @@ impl MainWindow {
             has_reached_full_screen: window.is_fullscreen(),
             hint: Some(hint),
         };
-        self.show_side(Shown::default(), window, cx);
+        self.set_side(Shown::default(), window, cx);
         self.show_settings(false, window, cx);
         if !quiet.was_full_screen {
             window.toggle_fullscreen();
@@ -68,7 +68,7 @@ impl MainWindow {
         if !quiet.was_full_screen && window.is_fullscreen() {
             window.toggle_fullscreen();
         }
-        self.show_side(quiet.side, window, cx);
+        self.set_side(quiet.side, window, cx);
         self.show_settings(quiet.shows_settings, window, cx);
         self.show_quiet(window, cx);
     }

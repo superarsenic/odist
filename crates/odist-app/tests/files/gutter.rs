@@ -17,18 +17,18 @@ fn gutter(shelf: &mut Shelf) -> Aids {
 }
 
 #[gpui::test]
-fn line_numbers_are_shown_at_first_and_a_change_is_kept(cx: &mut TestAppContext) {
+fn line_numbers_are_hidden_at_first_and_a_change_is_kept(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     let at_first = gutter(&mut shelf);
-    assert!(at_first.shows_numbers && at_first.shows_bars && !at_first.counts_from_caret);
-    shelf.strike("ctrl-shift-n");
-    assert!(!gutter(&mut shelf).shows_numbers);
+    assert!(!at_first.shows_numbers && at_first.shows_bars && !at_first.counts_from_caret);
+    shelf.command("view.lineNumbers.toggle");
+    assert!(gutter(&mut shelf).shows_numbers);
     finish(&mut shelf);
     let mut again = Shelf::in_main_window(&folder, cx);
     again.open_book(&folder);
-    assert!(!gutter(&mut again).shows_numbers);
-    again.strike("ctrl-shift-n");
+    assert!(gutter(&mut again).shows_numbers);
+    again.command("view.lineNumbers.toggle");
     assert_eq!(gutter(&mut again), at_first);
     finish(&mut again);
 }
@@ -115,4 +115,18 @@ fn facing_pages_are_chosen_and_kept_without_changing_the_project(cx: &mut TestAp
     again.open_book(&folder);
     assert_eq!(arrangement(&mut again), in_pairs);
     finish(&mut again);
+}
+
+#[gpui::test]
+fn vim_mode_brings_line_numbers_until_they_are_chosen(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.strike(VIM_MODE);
+    assert!(gutter(&mut shelf).shows_numbers);
+    shelf.command("view.lineNumbers.toggle");
+    assert!(!gutter(&mut shelf).shows_numbers);
+    shelf.strike(VIM_MODE);
+    shelf.strike(VIM_MODE);
+    assert!(!gutter(&mut shelf).shows_numbers);
+    finish(&mut shelf);
 }

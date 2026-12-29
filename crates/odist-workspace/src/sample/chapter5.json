@@ -137,10 +137,11 @@
     {
       "id": "b31866c5-ad01-55b9-be2d-2a1b7b5f7cd3",
       "kind": "paragraph",
-      "text": "Footnote adds a mark in the text￼ and a note at the end of the chapter. The marks set the sequence of the notes.￼ If you delete a mark, you also delete its note. Put the pointer on a mark to read its note. Hold Ctrl and click a mark to go to its note.",
+      "text": "Push Ctrl+Alt+F to add a mark in the text￼ and a note at the end of the chapter. The marks set the sequence of the notes.￼ If you delete a mark, you also delete its note. Put the pointer on a mark to read its note. Hold Ctrl and click a mark to go to its note.",
       "runs": [
-        {"length": 8, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 24},
+        {"length": 5},
+        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 26},
         {"length": 1, "object": {"type":"footnote-mark","data":{"note":"d6620d21-1f0f-52a6-92d6-385d9bb570a9"}}},
         {"length": 79},
         {"length": 1, "object": {"type":"footnote-mark","data":{"note":"ea9bb5e2-68a7-5d53-8924-5a32d1dcdd0f"}}},

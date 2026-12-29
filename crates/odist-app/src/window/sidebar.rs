@@ -7,6 +7,7 @@ use super::palette_entries::Choice;
 use super::tab_rail::{RailTab, rail, rail_tab};
 use super::toolbar::{described, frame, icon, title_of};
 use crate::files::{SaveState, title};
+use crate::platform::room_in;
 use crate::theme::{Theme, small_font_size};
 use crate::theme::{px, row_height, space};
 use gpui::{
@@ -21,7 +22,8 @@ use gpui_component::tooltip::Tooltip;
 use odist_core::Id;
 use odist_core::edit::{Side, heading_title};
 use odist_workspace::{
-    ChapterRow, Place, ProjectPath, chapter_rows, folders_around, neighbour_around,
+    ChapterRow, ComputerSettings, Place, ProjectPath, chapter_rows, folders_around,
+    neighbour_around,
 };
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -43,6 +45,7 @@ const ROW_GROUP: &str = "chapter-row";
 const DELETE_ICON: f32 = 14.0;
 const DELETE_BUTTON: f32 = 22.0;
 const DROP_LINE: f32 = 2.0;
+const ROOM_AT_FIRST: f32 = 1100.0;
 const EMPTY_HEADING: &str = "Empty heading";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -360,7 +363,25 @@ impl Sidebar {
 }
 
 impl MainWindow {
+    pub(super) fn show_side_at_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let settings = self.project().read(cx).settings();
+        let kept = settings.and_then(ComputerSettings::keeps_sidebar_open);
+        let has_room = room_in(window).width >= px(ROOM_AT_FIRST);
+        if kept.unwrap_or(has_room) {
+            let shown = self.side.shown.with_tab(SideTab::Chapters);
+            self.set_side(shown, window, cx);
+        }
+    }
+
     pub(super) fn show_side(&mut self, shown: Shown, window: &mut Window, cx: &mut Context<Self>) {
+        self.set_side(shown, window, cx);
+        let settings = self.project().read(cx).settings();
+        if let Some(settings) = settings.filter(|_| !self.is_quiet()) {
+            settings.keep_sidebar_open(self.side.is_shown());
+        }
+    }
+
+    pub(super) fn set_side(&mut self, shown: Shown, window: &mut Window, cx: &mut Context<Self>) {
         let listed_chapters = self.side.shows_chapters();
         self.side.shown = shown;
         if self.side.shows_chapters() && !listed_chapters {

@@ -102,7 +102,7 @@ fn the_text_stays_in_its_place_when_the_bars_become_translucent(cx: &mut TestApp
     let folder = TestFolder::new();
     let mut shelf = in_a_wide_window(&folder, cx);
     if !shelf.has("sidebar") {
-        shelf.strike("ctrl-shift-f");
+        shelf.strike("f9");
     }
     assert!(shelf.has("sidebar"));
     let before = shelf.cx.debug_bounds("scroll-bar");
@@ -305,7 +305,7 @@ fn a_large_interface_is_used_with_the_mouse_and_kept(cx: &mut TestAppContext) {
 fn a_small_window_limits_the_size_until_it_has_room(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_wide_window(&folder, cx);
-    let bar = height_of(&mut shelf, "window-title");
+    let bar = height_of(&mut shelf, "menu-File");
     run(&mut shelf, "Interface size: Largest");
     for (width, height, scale) in [
         (960.0, 900.0, 1.5),
@@ -314,7 +314,7 @@ fn a_small_window_limits_the_size_until_it_has_room(cx: &mut TestAppContext) {
         (1500.0, 900.0, 2.0),
     ] {
         shelf.cx.simulate_resize(size(px(width), px(height)));
-        let now = height_of(&mut shelf, "window-title");
+        let now = height_of(&mut shelf, "menu-File");
         assert!(is_near(now, bar * scale), "{width}: {now} of {bar}");
         shelf.strike(OPEN);
         assert!(shelf.has("preferences-dialog"));

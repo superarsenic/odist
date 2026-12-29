@@ -677,12 +677,12 @@ fn hints_list_what_can_follow_after_a_moment(cx: &mut TestAppContext) {
 fn hints_can_be_turned_off(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_vim(&folder, cx);
-    shelf.strike("ctrl-alt-shift-k");
+    shelf.command("view.whichKey.toggle");
     assert!(!shelf.is_set(Switch::VimKeyHints));
     shelf.feed(" ");
     assert!(!hints_come(&mut shelf));
     shelf.feed("\u{1b}");
-    shelf.strike("ctrl-alt-shift-k");
+    shelf.command("view.whichKey.toggle");
     shelf.feed(" ");
     assert!(hints_come(&mut shelf));
     shelf.strike(SWITCH);

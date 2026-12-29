@@ -221,6 +221,9 @@ impl Render for Room {
 
 pub struct TestFolder(pub PathBuf);
 
+const USUAL_WIDTH: f32 = 800.0;
+const WIDE: f32 = 1400.0;
+
 impl TestFolder {
     pub fn new() -> Self {
         let folder = std::env::temp_dir().join(format!("odist-files-{}", Id::generate()));
@@ -278,14 +281,22 @@ impl Shelf {
     }
 
     pub fn in_folders(folder: &TestFolder, is_shared: bool, cx: &mut TestAppContext) -> Self {
-        Self::shown_in(folder, is_shared, cx, |project, _, cx| Room {
+        Self::shown_in(folder, is_shared, USUAL_WIDTH, cx, |project, _, cx| Room {
             _changes: cx.observe(&project, |_, _, cx| cx.notify()),
             project,
         })
     }
 
     pub fn in_main_window(folder: &TestFolder, cx: &mut TestAppContext) -> Self {
-        Self::shown_in(folder, false, cx, |project, window, cx| {
+        Self::in_main_window_of(folder, USUAL_WIDTH, cx)
+    }
+
+    pub fn in_wide_main_window(folder: &TestFolder, cx: &mut TestAppContext) -> Self {
+        Self::in_main_window_of(folder, WIDE, cx)
+    }
+
+    fn in_main_window_of(folder: &TestFolder, width: f32, cx: &mut TestAppContext) -> Self {
+        Self::shown_in(folder, false, width, cx, |project, window, cx| {
             let main = cx.new(|cx| MainWindow::new(project, window, cx));
             Root::new(main, window, cx)
         })
@@ -294,6 +305,7 @@ impl Shelf {
     fn shown_in<V: Render>(
         folder: &TestFolder,
         is_shared: bool,
+        width: f32,
         cx: &mut TestAppContext,
         show: impl FnOnce(Entity<Project>, &mut Window, &mut Context<V>) -> V,
     ) -> Self {
@@ -310,7 +322,7 @@ impl Shelf {
         let computer = Arc::new(faulty_computer(folder, is_shared, fault.clone()));
         let made = Rc::new(RefCell::new(None));
         let kept = made.clone();
-        let window = cx.open_window(size(px(800.0), px(600.0)), |window, cx| {
+        let window = cx.open_window(size(px(width), px(600.0)), |window, cx| {
             let fonts = Fonts::new(FontSources::Bundled);
             let project = cx.new(|cx| Project::new(computer, fonts, window, cx));
             *kept.borrow_mut() = Some(project.clone());

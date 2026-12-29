@@ -162,13 +162,13 @@
       "id": "71485ac3-ee51-52d9-80bc-57c818a12d36",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"bullet"}},
-      "text": "Push Ctrl+Shift+P to open the command list. Then type a part of the command name. The list also shows the keys.",
+      "text": "Push Ctrl+Shift+P to open the command list. Then type a part of the command name. The list also shows the keys. Push F1 to see and change all keys.",
       "runs": [
         {"length": 5},
         {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 1},
-        {"length": 25, "style": "Strong"},
-        {"length": 68}
+        {"length": 100},
+        {"length": 2, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 28}
       ]
     },
     {
@@ -205,11 +205,11 @@
     {
       "id": "dc097145-cc9d-5537-9cea-06402f25a132",
       "kind": "paragraph",
-      "text": "A project is a folder. Each chapter is a file in this folder. Push Ctrl+Shift+F to show the chapters on the left. Push Ctrl+N to add a chapter, F2 to change its name, or Ctrl+W to close it. Drag a chapter in the list to change its position.",
+      "text": "A project is a folder. Each chapter is a file in this folder. Push F9 to show or hide the chapters on the left. Push Ctrl+N to add a chapter, F2 to change its name, or Ctrl+W to close it. Drag a chapter in the list to change its position.",
       "runs": [
         {"length": 67},
-        {"length": 12, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
-        {"length": 40},
+        {"length": 2, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 48},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 19},
         {"length": 2, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
@@ -231,12 +231,12 @@
     {
       "id": "2b822b4b-5cbe-5f2b-91da-e1ffda2c53c0",
       "kind": "paragraph",
-      "text": "Push Ctrl+Shift+Del to move a chapter to the trash. Odist asks you before it moves the chapter. Push Ctrl+Alt+P to open a different project or to make a new project. Each project has its own window.",
+      "text": "Push Ctrl+Shift+Del to move a chapter to the trash. Odist asks you before it moves the chapter. Push Ctrl+O to open a different project or to make a new project. Each project has its own window.",
       "runs": [
         {"length": 5},
         {"length": 14, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 82},
-        {"length": 10, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 87}
       ]
     },

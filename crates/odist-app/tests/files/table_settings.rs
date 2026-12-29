@@ -10,7 +10,7 @@ use odist_core::{
 };
 use odist_workspace::Switch;
 
-const PANEL: &str = "ctrl-alt-shift-l";
+const PANEL: &str = "shift-f9";
 
 impl Shelf {
     pub fn command(&mut self, id: &str) {

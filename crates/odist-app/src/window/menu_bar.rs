@@ -20,7 +20,7 @@ use odist_commands::{
 use odist_workspace::Switch;
 
 const TITLE_HEIGHT: f32 = 24.0;
-const ROOM_FOR_THE_NAME: f32 = 720.0;
+const ROOM_FOR_THE_NAME: f32 = 820.0;
 const WIDTH: f32 = 300.0;
 const FROM_THE_EDGES: f32 = 8.0;
 const ROOM_FOR_THE_BAR: f32 = 48.0;

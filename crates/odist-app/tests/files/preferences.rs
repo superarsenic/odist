@@ -36,7 +36,7 @@ fn settings_change_at_once_by_keyboard_and_mouse(cx: &mut TestAppContext) {
     let mut shelf = with_preferences(&folder, cx);
     shelf.strike("down");
     assert!(shelf.has("preferences-title-Editing"));
-    assert!(shelf.is_turned_on(Switch::LineNumbers));
+    assert!(!shelf.is_turned_on(Switch::LineNumbers));
     shelf.strike("tab right");
     assert_eq!(shelf.cx.read(Cursor::of).shape, CaretShape::Block);
     shelf.strike("tab tab tab");
@@ -46,8 +46,9 @@ fn settings_change_at_once_by_keyboard_and_mouse(cx: &mut TestAppContext) {
     shelf.strike("tab");
     shelf.cx.simulate_keystrokes("space");
     shelf.release("space");
-    assert!(!shelf.is_turned_on(Switch::LineNumbers));
-    assert!(!shelf.worn::<Aids>().shows_numbers);
+    assert!(shelf.is_turned_on(Switch::LineNumbers));
+    assert!(shelf.worn::<Aids>().shows_numbers);
+    shelf.point_and_click("preference-Line numbers");
     let had_bars = shelf.is_turned_on(Switch::ParagraphBars);
     shelf.point_and_click("preference-Paragraph bars");
     assert_eq!(shelf.is_turned_on(Switch::ParagraphBars), had_bars);

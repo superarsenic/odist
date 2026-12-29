@@ -18,10 +18,10 @@
     {
       "id": "bd2aa0b5-2222-5afd-8caa-dddb54f86ad1",
       "kind": "paragraph",
-      "text": "The pages on the screen look the same as the pages in a PDF. Push Ctrl+Alt+Shift+L to open the settings panel. The Page tab sets the paper size, margins, columns and page numbers for the full project.",
+      "text": "The pages on the screen look the same as the pages in a PDF. Push Shift+F9 to open the settings panel. The Page tab sets the paper size, margins, columns and page numbers for the full project.",
       "runs": [
         {"length": 66},
-        {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 8, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 118}
       ]
     },

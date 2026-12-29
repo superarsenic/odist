@@ -141,7 +141,7 @@ fn the_arrows_and_the_mouse_move_between_menus(cx: &mut TestAppContext) {
     assert!(!shelf.has("option-app.quit"));
     assert!(shelf.has("option-workspace.newChapter"));
     shelf.strike("left left");
-    assert!(shelf.has("option-editor.vim.toggle"));
+    assert!(shelf.has("option-app.website"));
     let view = shelf.area("menu-View").unwrap().center();
     shelf.cx.simulate_mouse_move(view, None, Modifiers::none());
     assert!(shelf.has("option-view.distractionFree.toggle"));
@@ -215,11 +215,11 @@ fn a_menu_taller_than_the_window_scrolls_to_the_row_chosen_with_the_keyboard(
 }
 
 #[gpui::test]
-fn the_menu_bar_is_hidden_and_shown_by_shortcut(cx: &mut TestAppContext) {
+fn the_menu_bar_is_hidden_and_shown_by_command(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     assert!(shelf.has("menu-File"));
-    shelf.strike("ctrl-shift-m");
+    shelf.command("view.menuBar.toggle");
     assert!(!shelf.has("menu-File"));
     assert!(!shelf.is_turned_on(Switch::MenuBar));
     assert!(shelf.has("window-title"));
@@ -229,7 +229,8 @@ fn the_menu_bar_is_hidden_and_shown_by_shortcut(cx: &mut TestAppContext) {
     assert!(shelf.has("option-app.quit"));
     shelf.strike("right");
     assert!(shelf.has("option-app.quit"));
-    shelf.strike("escape ctrl-shift-m");
+    shelf.strike("escape");
+    shelf.command("view.menuBar.toggle");
     assert!(shelf.has("menu-File"));
     finish(&mut shelf);
 }
@@ -239,7 +240,7 @@ fn the_menu_of_odist_fits_beside_the_others_in_every_window(cx: &mut TestAppCont
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     let mut widths = Vec::new();
-    for width in [640.0, 719.0, 720.0, 1400.0] {
+    for width in [640.0, 819.0, 820.0, 1400.0] {
         shelf.cx.simulate_resize(size(px(width), px(900.0)));
         let own = shelf.area("menu-Odist").unwrap();
         assert!(own.right() <= shelf.area("menu-File").unwrap().left());

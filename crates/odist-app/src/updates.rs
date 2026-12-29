@@ -11,6 +11,7 @@ use std::time::Duration;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const RELEASES_PAGE: &str = "https://github.com/superarsenic/odist/releases";
+pub const WEBSITE: &str = "https://superarsenic.github.io/odist/";
 
 const REPOSITORY: &str = "superarsenic/odist";
 const RELEASE_KEY: [u8; 32] = [
