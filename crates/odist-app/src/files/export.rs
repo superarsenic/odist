@@ -3,7 +3,7 @@ use super::mailbox::mailbox;
 use super::problem::{Problem, in_plain_words};
 use super::project::{Project, ProjectEvent};
 use gpui::{App, AppContext, Context, SharedString, Task};
-use odist_core::edit::without_tags;
+use odist_core::edit::{with_language_in_text, without_tags};
 use odist_core::{Document, PageSetup, StyleSheet};
 use odist_interchange::{Assets, assets_used_by};
 use odist_store::{StoreError, files_beside, read_with_pictures};
@@ -41,7 +41,7 @@ impl Drop for Exporting {
 pub struct ChapterReader {
     folder: PathBuf,
     computer: Arc<Computer>,
-    keeps_changes: bool,
+    for_office: bool,
     keeps_tags: bool,
     known: HashMap<ProjectPath, ChapterContents>,
     kept: usize,
@@ -93,8 +93,8 @@ impl ChapterReader {
         } else {
             without_tags(&document)
         };
-        if self.keeps_changes {
-            ChapterContents::new(document, assets)
+        if self.for_office {
+            ChapterContents::new(with_language_in_text(&document), assets)
         } else {
             ChapterContents::accepted(document, assets)
         }
@@ -133,14 +133,14 @@ impl Project {
     fn reader(
         &self,
         chapters: &[ProjectPath],
-        keeps_changes: bool,
+        for_office: bool,
         with_tags: bool,
         cx: &App,
     ) -> Option<Task<ChapterReader>> {
         let mut reader = ChapterReader {
             folder: self.folder()?.to_owned(),
             computer: self.computer().clone(),
-            keeps_changes,
+            for_office,
             keeps_tags: with_tags || !self.has_tags(),
             known: HashMap::new(),
             kept: 0,

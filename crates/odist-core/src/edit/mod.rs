@@ -14,6 +14,7 @@ mod extension_values;
 mod footnotes;
 mod formatting;
 mod fragment;
+mod language;
 mod lines;
 mod links;
 mod lists;
@@ -67,6 +68,9 @@ pub use formatting::{
     text_columns_of, toggle_look,
 };
 pub use fragment::{copy_fragment, copy_table_part, paste_fragment, paste_nested};
+pub use language::{
+    language_of_text, set_chapter_language, set_text_language, with_language_in_text,
+};
 pub use lines::{
     ContentsSetting, contents_at, horizontal_line_at, insert_contents, insert_horizontal_line,
     set_contents,

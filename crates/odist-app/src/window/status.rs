@@ -1,4 +1,5 @@
 use super::commands::WindowCommand;
+use super::languages::LanguageOf;
 use super::main_window::MainWindow;
 use super::vim::VimStatus;
 use super::word_count::CountText;
@@ -256,7 +257,7 @@ fn language_button(tag: &str, cx: &mut Context<MainWindow>) -> AnyElement {
         .into_any_element();
     control(
         "workspace.language",
-        WindowCommand::ShowLanguages,
+        WindowCommand::ShowLanguages(LanguageOf::Project),
         true,
         shown,
         cx,

@@ -46,6 +46,8 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.spelling.addToProject", "Add to project dictionary", OnUnknownWord, [], "dp";
         "editor.spelling.addToPersonal", "Add to your dictionary", OnUnknownWord, [], "dy";
         "editor.spelling.list", "Unknown words…", Always, [], "dl";
+        "editor.language.chapter", "Chapter language…", HasChapter, [], "dC";
+        "editor.language.text", "Text language…", HasChapter, [], "dt";
         "editor.spelling.words", "Added words…", Always, [], "dw";
         "editor.comment.add", "Add comment", HasChapter, ["Mod+Alt+N"], "ma";
         "editor.comment.answer", "Answer comment", OnComment, ["Mod+Alt+Enter"], "mr";

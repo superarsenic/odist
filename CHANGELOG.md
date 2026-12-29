@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+**New**
+- A chapter can have its own language. Push "Chapter language" in "Tools" > "Language". The status bar shows the language of the chapter.
+- A part of the text can have its own language. Select the text and push "Text language" in the same menu. If no text is selected, the full paragraph gets the language.
+- "No language, not checked" is for text that no dictionary knows, for example an invented language.
+- Word files and LibreOffice files contain the languages.
+
 ## 0.7.14
 
 **New**

@@ -45,7 +45,7 @@ pub use extensions::{
     InstalledExtension, InstalledExtensions, MAX_EXTENSION_BYTES, ttrpg_blocks,
 };
 pub use file_export::{ExportStopped, FileProblem, WrittenFiles, write_files};
-pub use languages::{KnownLanguage, known_languages, language_name};
+pub use languages::{KnownLanguage, NO_LANGUAGE, known_languages, language_name};
 pub use measured_chapter::{PagesOfChapter, UnmeasuredChapter};
 pub use odist_pdf::{Cancel, Date, Progress};
 pub use office_export::{OfficeExportError, OfficeLook, export_office};

@@ -89,6 +89,17 @@ pub struct Wanted {
     pub own_words: Arc<OwnWords>,
 }
 
+impl Wanted {
+    #[must_use]
+    pub fn for_chapter(&self, document: &Document) -> Self {
+        let own = document.language().map(Arc::from);
+        Self {
+            language: own.unwrap_or_else(|| Arc::clone(&self.language)),
+            own_words: Arc::clone(&self.own_words),
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Checker {
     cache: HashMap<Id, Checked>,
@@ -97,8 +108,9 @@ pub struct Checker {
 
 impl Checker {
     pub fn check(&mut self, document: &Document, wanted: &Wanted) -> UnknownWords {
-        if self.wanted != *wanted {
-            self.wanted = wanted.clone();
+        let wanted = wanted.for_chapter(document);
+        if self.wanted != wanted {
+            self.wanted = wanted;
             self.cache.clear();
         }
         if self.cache.len() > document.block_count() + STALE_ENTRIES_ALLOWED {

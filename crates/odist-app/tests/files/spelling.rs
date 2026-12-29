@@ -1,9 +1,10 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::project_search::write_chapter;
 use crate::shelf::{Shelf, TestFolder};
-use gpui::{Modifiers, MouseButton, TestAppContext};
+use gpui::{Modifiers, MouseButton, TestAppContext, px, size};
 use odist_commands::Condition;
 use odist_core::{Position, Selection};
+use odist_workspace::Format;
 use std::time::Duration;
 
 const PAUSE: Duration = Duration::from_millis(500);
@@ -230,5 +231,69 @@ fn unknown_words_of_all_chapters_are_listed_found_and_added(cx: &mut TestAppCont
     shelf.strike("enter");
     assert_eq!(shelf.unknown_words(), [""; 0]);
     assert!(!shelf.has("palette"));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_chapter_and_a_paragraph_have_languages_of_their_own(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = with_text(&folder, "Das Haus ist wierd\nMae govannen", cx);
+    shelf.cx.simulate_resize(size(px(1200.0), px(800.0)));
+    let choose = |shelf: &mut Shelf, command: &str, name: &str| {
+        shelf.command(command);
+        shelf.cx.simulate_input(name);
+        shelf.strike("enter");
+    };
+    choose(&mut shelf, "editor.language.chapter", "German (Germany)");
+    assert!(shelf.has("language-German (Germany)"));
+    assert_eq!(shelf.unknown_words(), ["wierd", "Mae", "govannen"]);
+    shelf.strike("ctrl-end");
+    choose(&mut shelf, "editor.language.text", "not checked");
+    assert_eq!(shelf.unknown_words(), ["wierd"]);
+    shelf.strike("ctrl-z");
+    assert_eq!(shelf.unknown_words(), ["wierd", "Mae", "govannen"]);
+    choose(&mut shelf, "editor.language.chapter", "Same as the project");
+    assert!(!shelf.has("language-German (Germany)"));
+    assert!(shelf.unknown_words().contains(&"Haus".to_owned()));
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_word_file_brings_the_language_of_a_chapter_back(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let texts = [
+        "Der Hafen war still.",
+        "This paragraph is longer than the one above it, and it is in English.",
+    ];
+    write_chapter(&folder, "Ankunft", &texts);
+    let mut shelf = Shelf::in_main_window(&folder, cx);
+    shelf.open_book(&folder);
+    shelf.open("Ankunft");
+    shelf.command("editor.language.chapter");
+    shelf.cx.simulate_input("german");
+    shelf.strike("enter");
+    shelf.strike("ctrl-end");
+    shelf.command("editor.language.text");
+    shelf.cx.simulate_input("english (united states)");
+    shelf.strike("enter");
+    for (format, name) in [
+        (Format::Word, "Still.docx"),
+        (Format::OpenDocument, "Leise.odt"),
+    ] {
+        let file = folder.book().join(name);
+        let target = shelf.plan_all(format).target(&file, &[]).unwrap();
+        assert_eq!(shelf.write_out(target), Ok(()));
+        shelf.wait_for("the file is written", |shelf| !shelf.is_exporting());
+        assert!(!shelf.has_problem() && file.is_file());
+    }
+    let file = folder.book().join("Still.docx");
+    shelf.import(&[&file]);
+    shelf.wait_for_title(Some("Still"));
+    let language = shelf.view(|view, _, _| {
+        let document = view.page().document();
+        let block = document.block_at(0).unwrap();
+        block.text().unwrap().runs()[0].marks.language.clone()
+    });
+    assert_eq!(language.as_deref(), Some("de"));
     finish(&mut shelf);
 }

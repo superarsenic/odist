@@ -388,6 +388,8 @@ impl KnownLanguage {
     }
 }
 
+pub const NO_LANGUAGE: &str = "zxx";
+
 pub fn known_languages() -> Vec<KnownLanguage> {
     let mut known = Vec::new();
     for (language, _, variants) in LANGUAGES {
@@ -400,6 +402,9 @@ pub fn known_languages() -> Vec<KnownLanguage> {
 }
 
 pub fn language_name(tag: &str) -> String {
+    if tag.eq_ignore_ascii_case(NO_LANGUAGE) {
+        return "No language".to_owned();
+    }
     let mut parts = tag.split(['-', '_']);
     let language = parts.next().unwrap_or_default();
     let known = |(code, _, _): &&(&str, &str, &str)| code.eq_ignore_ascii_case(language);

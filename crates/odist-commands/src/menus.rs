@@ -648,7 +648,14 @@ pub const MENUS: &[Menu] = &[
                 ],
             ),
             Separator,
-            entry("workspace.language"),
+            submenu(
+                "Language",
+                &[
+                    entry("workspace.language"),
+                    entry("editor.language.chapter"),
+                    entry("editor.language.text"),
+                ],
+            ),
             submenu(
                 "Spelling",
                 &[

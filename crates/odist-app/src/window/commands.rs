@@ -1,3 +1,4 @@
+use super::languages::LanguageOf;
 use super::panel_widths::PanelStep;
 use super::search::SearchCommand;
 use super::size_picker::SizeFor;
@@ -44,7 +45,7 @@ pub enum WindowCommand {
     RenameChapter,
     DuplicateChapter,
     ShowDetails,
-    ShowLanguages,
+    ShowLanguages(LanguageOf),
     OfferCorrections,
     AddWord(WordList),
     ShowAddedWords,
@@ -117,7 +118,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 208] = [
+const COMMANDS: [(&str, WindowCommand); 210] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
@@ -176,7 +177,18 @@ const COMMANDS: [(&str, WindowCommand); 208] = [
         "workspace.duplicateChapter",
         WindowCommand::DuplicateChapter,
     ),
-    ("workspace.language", WindowCommand::ShowLanguages),
+    (
+        "workspace.language",
+        WindowCommand::ShowLanguages(LanguageOf::Project),
+    ),
+    (
+        "editor.language.chapter",
+        WindowCommand::ShowLanguages(LanguageOf::Chapter),
+    ),
+    (
+        "editor.language.text",
+        WindowCommand::ShowLanguages(LanguageOf::Text),
+    ),
     ("editor.spelling.suggest", WindowCommand::OfferCorrections),
     (
         "editor.spelling.addToProject",

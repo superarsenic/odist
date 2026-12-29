@@ -1,3 +1,4 @@
+use super::languages::LanguageOf;
 use super::spelling::WordList;
 use crate::files::title;
 use crate::keys::OwnCommand;
@@ -35,7 +36,7 @@ pub enum Choice {
     RemoveLink,
     Listed(ProjectPlace),
     ExtensionBlock(BlockType),
-    Language(String),
+    Language(LanguageOf, Option<String>),
     Correction(String),
     RemoveWord(WordList, String),
     UnknownWord(String),
@@ -437,6 +438,14 @@ fn filtered(filter: &str, entries: Vec<Entry>) -> Vec<Entry> {
 }
 
 fn with_every_word(query: &str, entries: Vec<Entry>) -> Vec<Entry> {
+    let first = query.split_whitespace().next();
+    let first = first.unwrap_or_default().to_lowercase();
+    let mut found = having_every_word(query, entries);
+    found.sort_by_key(|entry| !entry.title.to_lowercase().starts_with(&first));
+    found
+}
+
+fn having_every_word(query: &str, entries: Vec<Entry>) -> Vec<Entry> {
     let words: Vec<Vec<char>> = query.split_whitespace().map(folded).collect();
     let entries = entries.into_iter();
     entries
@@ -530,7 +539,11 @@ mod tests {
     #[test]
     fn languages_are_found_by_words_in_any_order() {
         let entry = |title: &str, is_current| {
-            Entry::option(title.into(), Choice::Language(title.into()), is_current)
+            Entry::option(
+                title.into(),
+                Choice::Language(LanguageOf::Project, Some(title.into())),
+                is_current,
+            )
         };
         let offered = Offered::picking(Pick {
             search: PickSearch::WordsInAnyOrder,
@@ -551,6 +564,24 @@ mod tests {
         assert_eq!(matched, ["Engl", "Kingdom"]);
         assert_eq!(titles(&offered.entries("māori")), ["Māori"]);
         assert!(offered.entries("uknian").is_empty());
+    }
+
+    #[test]
+    fn a_name_that_begins_with_the_word_comes_first() {
+        let entry = |title: &str| Entry::new(title.into(), Choice::RemoveLink);
+        let names = ["English (Germany)", "German", "German (Austria)"];
+        let offered = Offered::picking(Pick {
+            search: PickSearch::WordsInAnyOrder,
+            title: "Language".into(),
+            nothing_found: "",
+            entries: names.map(entry).into(),
+        });
+        let found = offered.entries("german");
+        assert_eq!(
+            titles(&found),
+            ["German", "German (Austria)", "English (Germany)"]
+        );
+        assert_eq!(titles(&offered.entries("")), names);
     }
 
     #[test]

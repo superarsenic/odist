@@ -13,6 +13,7 @@ mod formula;
 mod fragment;
 mod history;
 mod horizontal_line;
+mod language;
 mod links;
 mod list;
 mod matching;

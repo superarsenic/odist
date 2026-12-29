@@ -1,7 +1,7 @@
 use crate::id_map::{SharedIdMap, SharedIdSet};
 use crate::order::BlockOrder;
 use crate::table::KnownTables;
-use crate::{Annotation, Attributes, Content, Id, Node, Reviewer, StructureError, Text};
+use crate::{Annotation, Attributes, Content, Id, Node, Reviewer, StructureError, Text, attribute};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
@@ -189,6 +189,11 @@ impl Document {
 
     pub fn details(&self) -> &Attributes {
         &self.details
+    }
+
+    pub fn language(&self) -> Option<&str> {
+        let language = self.details.get(attribute::LANGUAGE)?.as_str()?;
+        (!language.is_empty()).then_some(language)
     }
 
     pub fn siblings(&self, parent: Option<Id>) -> &[Id] {

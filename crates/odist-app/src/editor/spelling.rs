@@ -155,6 +155,7 @@ impl EditorView {
         let Spelling(Some(wanted)) = Spelling::of(cx) else {
             return Vec::new();
         };
+        let wanted = wanted.for_chapter(self.page.document());
         let text = self.page.document().node(word.node);
         let marks = text.and_then(|node| node.text()?.marks_at(word.range.start));
         let language = marks.and_then(|marks| marks.language.clone());

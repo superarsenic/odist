@@ -11,6 +11,7 @@ use super::dialogs::{NameDialog, NameEvent, ProblemDialog, shaded};
 use super::export_dialog::ExportDialog;
 use super::key_hints::KeyHints;
 use super::label_field::{LabelEvent, LabelField};
+use super::languages::LanguageOf;
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered, Projects};
@@ -1003,10 +1004,7 @@ impl MainWindow {
                 self.change_words(list, |words| words.add(&word), cx);
                 self.offer_unknown_words(window, cx);
             }
-            Choice::Language(tag) => {
-                self.project
-                    .update(cx, |project, cx| project.choose_language(&tag, cx));
-            }
+            Choice::Language(of, tag) => self.choose_language(of, tag.as_deref(), window, cx),
             Choice::Project(folder) => self.enter_project(folder, window, cx),
             Choice::NewProject(_) => {}
             Choice::CharacterStyle(style) => self.switch_character_style(style, window, cx),
@@ -1201,7 +1199,7 @@ impl MainWindow {
                 self.reset_panels(&SIDE_PANELS, window, cx);
             }
             WindowCommand::ShowDetails => self.show_details(window, cx),
-            WindowCommand::ShowLanguages => self.offer_languages(window, cx),
+            WindowCommand::ShowLanguages(of) => self.offer_languages(of, window, cx),
             WindowCommand::OfferCorrections => self.offer_corrections(window, cx),
             WindowCommand::AddWord(list) => self.add_word(list, cx),
             WindowCommand::ShowUnknownWords => self.offer_unknown_words(window, cx),
@@ -1411,7 +1409,7 @@ impl MainWindow {
                 _,
             ) => project.folder().is_some(),
             (
-                WindowCommand::ShowLanguages
+                WindowCommand::ShowLanguages(LanguageOf::Project)
                 | WindowCommand::SaveTemplate
                 | WindowCommand::ApplyTemplate,
                 _,
@@ -1771,7 +1769,12 @@ impl MainWindow {
         let is_wanted = self.is_shown(Switch::StatusBar, cx) && !self.is_quiet();
         let chapter = project.current().filter(|_| is_wanted)?.clone();
         let words = self.words.read(cx).text();
-        let language = project.can_change_look().then(|| project.language(cx));
+        let of_chapter = self.view(cx).and_then(|view| {
+            let language = view.read(cx).page().document().language();
+            language.map(ToOwned::to_owned)
+        });
+        let of_project = || project.can_change_look().then(|| project.language(cx));
+        let language = of_chapter.or_else(of_project);
         let exporting = project.export_status();
         let has_room = room_in(window).width > px(ROOM_FOR_LANGUAGE);
         (!self.is_start_shown(cx)).then(|| {
