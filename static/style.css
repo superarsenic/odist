@@ -47,6 +47,8 @@ h2{font-size:28px}
 .wide{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:start;vertical-align:top;padding:11px 16px 11px 0;border-bottom:1px solid var(--line)}
+#api~table:not(#registration~table){table-layout:fixed}
+#api~table:not(#registration~table) th:first-child{width:52%}
 .files{background:var(--paper)}
 .files th,.files td{padding-left:18px}
 .files tr.yours td{background:var(--pick)}
