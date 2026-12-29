@@ -148,3 +148,21 @@ fn a_duplicate_is_another_document_whose_own_links_lead_into_itself() {
     assert_eq!(*link(&document, 0), *own);
     assert_eq!(copy.plain_text(), document.plain_text());
 }
+
+#[test]
+fn every_link_of_a_document_is_found_once_however_it_is_formatted() {
+    let mut page = linked();
+    embolden(&mut page, 6, 9);
+    let node = page.document.block_at(0).unwrap().id;
+    page.change(|document| edit::set_link(document, between(document, 11, 15), Some(OTHER)));
+    let link = |from, to, address: &str| LinkedText {
+        node,
+        from: CharOffset(from),
+        to: CharOffset(to),
+        address: address.into(),
+    };
+    assert_eq!(
+        edit::all_links(&page.document),
+        [link(4, 11, MAP), link(11, 15, OTHER)]
+    );
+}

@@ -23,6 +23,10 @@ pub struct Excerpts {
 }
 
 impl Excerpt {
+    pub fn around(node: Id, range: CharRange, paragraph: &str, most_before: usize) -> Self {
+        excerpt(node, range, paragraph, most_before)
+    }
+
     pub fn selection(&self) -> Selection {
         Selection {
             anchor: Position::new(self.node, self.range.start.0),
@@ -40,7 +44,7 @@ impl Excerpts {
         let found = (0..count.min(most)).filter_map(|index| searcher.match_at(index));
         let shown = found.filter_map(|found| {
             let text = document.node(found.node)?.text()?;
-            Some(excerpt(found.node, found.range, text.as_str()))
+            Some(excerpt(found.node, found.range, text.as_str(), BEFORE))
         });
         Ok(Self {
             shown: shown.collect(),
@@ -64,7 +68,7 @@ impl Excerpts {
                 CharRange::new(tag.from.0, tag.to.0)
             });
             let text = text.map(Text::as_str).unwrap_or_default();
-            excerpt(place.node, range, text)
+            excerpt(place.node, range, text, BEFORE)
         });
         Self {
             shown: shown.collect(),
@@ -73,9 +77,9 @@ impl Excerpts {
     }
 }
 
-fn excerpt(node: Id, range: CharRange, paragraph: &str) -> Excerpt {
+fn excerpt(node: Id, range: CharRange, paragraph: &str, most_before: usize) -> Excerpt {
     let (start, end) = (range.start.0 as usize, range.end.0 as usize);
-    let first = start.saturating_sub(BEFORE);
+    let first = start.saturating_sub(most_before);
     let mut around = paragraph.chars().skip(first).map(on_one_line);
     let before: String = around.by_ref().take(start - first).collect();
     let found: String = around.by_ref().take(end - start).take(AFTER).collect();

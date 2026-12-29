@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.3
+
+**New**
+- The left sidebar has the tab "Links". It lists the places in all chapters that link to the open chapter or to one of its headings. Click a place to go to it. The command is "View" > "Links to this chapter".
+
 ## 0.8.2
 
 **New**

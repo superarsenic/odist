@@ -70,7 +70,9 @@ fn every_control_has_a_name_for_screen_readers(cx: &mut TestAppContext) {
     look(&mut shelf, "side panels");
     shelf.command("view.minimap.toggle");
     look(&mut shelf, "minimap");
-    shelf.command("view.minimap.toggle");
+    shelf.command("view.links.toggle");
+    look(&mut shelf, "links");
+    shelf.command("view.links.toggle");
     shelf.command("view.pageSetup.toggle");
     look(&mut shelf, "page settings");
     shelf.strike("ctrl-a");

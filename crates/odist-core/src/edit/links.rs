@@ -50,6 +50,14 @@ fn links_of(node: Id, text: &Text) -> Vec<LinkedText> {
     links
 }
 
+pub fn all_links(document: &Document) -> Vec<LinkedText> {
+    let texts = document.paragraphs();
+    let texts = texts.filter_map(|node| Some((node.id, node.text()?)));
+    texts
+        .flat_map(|(node, text)| links_of(node, text))
+        .collect()
+}
+
 pub fn link_at(document: &Document, position: Position) -> Option<LinkedText> {
     let links = links_of(position.node, document.node(position.node)?.text()?);
     let touching = |link: &LinkedText| (link.from..=link.to).contains(&position.offset);

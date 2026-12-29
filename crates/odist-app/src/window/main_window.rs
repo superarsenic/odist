@@ -12,6 +12,7 @@ use super::export_dialog::ExportDialog;
 use super::key_hints::KeyHints;
 use super::label_field::{LabelEvent, LabelField};
 use super::languages::LanguageOf;
+use super::links_tab::LinkIndex;
 use super::menu_bar::{MenuPlace, OpenMenu};
 use super::palette::{Palette, PaletteEvent};
 use super::palette_entries::{CHAPTERS, COMMANDS, Choice, HEADINGS, Heading, Offered, Projects};
@@ -24,7 +25,7 @@ use super::revisions_dialog::RevisionsDialog;
 use super::running_extensions::RunningExtensions;
 use super::search::Search;
 use super::settings_panel::{SettingsInTable, SettingsPanel};
-use super::sidebar::Sidebar;
+use super::sidebar::{SideTab, Sidebar};
 use super::size_picker::{SizeEvent, SizeFor, SizePicker};
 use super::spelling::WordList;
 use super::splits::Splits;
@@ -143,6 +144,7 @@ pub struct MainWindow {
     pub(super) messages: Entity<MessageBar>,
     pub(super) words: Entity<WordCount>,
     pub(super) tags: Entity<TagIndex>,
+    pub(super) links: Entity<LinkIndex>,
     pub(super) extensions: Entity<RunningExtensions>,
     start: Entity<StartScreen>,
     is_start_wanted: bool,
@@ -174,7 +176,7 @@ pub struct MainWindow {
     worn_background: WindowBackground,
     _watching_keys: Task<()>,
     keyboard: Option<Entity<Keyboard<Self>>>,
-    _changes: [Subscription; 12],
+    _changes: [Subscription; 13],
 }
 
 const FURTHER_SWITCHES: [&str; 9] = [
@@ -201,6 +203,7 @@ impl MainWindow {
         let watching_keys = Self::watch_keys(&project, window, cx);
         let words = cx.new(|_| WordCount::default());
         let tags = cx.new(|_| TagIndex::default());
+        let links = cx.new(|_| LinkIndex::default());
         let extensions = cx.new(|_| RunningExtensions::default());
         let side = Sidebar::new(cx);
         let changes = [
@@ -211,6 +214,7 @@ impl MainWindow {
                 main.hear_project(event, window, cx);
             }),
             cx.subscribe_in(&start, window, Self::hear_start),
+            cx.observe(&links, |_, _, cx| cx.notify()),
             cx.observe_in(&words, window, |main, _, window, cx| {
                 main.extensions_follow(window, cx);
                 cx.notify();
@@ -263,6 +267,7 @@ impl MainWindow {
             messages: cx.new(|_| MessageBar::default()),
             words,
             tags,
+            links,
             extensions,
             start,
             is_start_wanted: false,
@@ -360,6 +365,7 @@ impl MainWindow {
         let is_other = is_other_chapter || watched.map(|watched| &watched.view) != view.as_ref();
         self.watch_splits(window, cx);
         self.tags_follow(cx);
+        self.links_follow(cx);
         self.wear_spelling(cx);
         self.cover_view(window, cx);
         if is_other {
@@ -418,6 +424,7 @@ impl MainWindow {
                 cx.observe_in(&view, window, |main, view, window, cx| {
                     main.words.update(cx, |words, cx| words.follow(&view, cx));
                     main.tags_follow(cx);
+                    main.links_follow(cx);
                     main.settings_follow_text(window, cx);
                     main.search_follows_text(window, cx);
                     main.vim_follows_text(window, cx);
@@ -1357,7 +1364,9 @@ impl MainWindow {
             WindowCommand::SwitchChapters => self.switch_chapters(window, cx),
             WindowCommand::SwitchOutline => self.switch_outline(window, cx),
             WindowCommand::GoToOutline => self.go_to_outline(window, cx),
-            WindowCommand::SwitchMinimap => self.switch_minimap(window, cx),
+            WindowCommand::SwitchMinimap => self.switch_side_tab(SideTab::Minimap, window, cx),
+            WindowCommand::SwitchLinks => self.switch_side_tab(SideTab::Links, window, cx),
+            WindowCommand::GoToLinks => self.go_to_links(window, cx),
             WindowCommand::GoToMinimap => self.go_to_minimap(window, cx),
             WindowCommand::UpdateStyle => self.update_style(self.style_at_caret(cx), window, cx),
             WindowCommand::ResetStyle => self.reset_style(self.style_at_caret(cx), cx),
@@ -1472,7 +1481,9 @@ impl MainWindow {
                 | WindowCommand::SwitchOutline
                 | WindowCommand::GoToOutline
                 | WindowCommand::SwitchMinimap
-                | WindowCommand::GoToMinimap,
+                | WindowCommand::GoToMinimap
+                | WindowCommand::SwitchLinks
+                | WindowCommand::GoToLinks,
                 _,
             ) => !self.is_start_shown(cx),
             (
@@ -1741,7 +1752,8 @@ impl MainWindow {
             Some(WindowCommand::SwitchQuiet) => self.is_quiet(),
             Some(WindowCommand::SwitchChapters) => self.side.shows_chapters(),
             Some(WindowCommand::SwitchOutline) => self.side.shows_outline(),
-            Some(WindowCommand::SwitchMinimap) => self.side.shows_minimap(),
+            Some(WindowCommand::SwitchMinimap) => self.side.shows(SideTab::Minimap),
+            Some(WindowCommand::SwitchLinks) => self.side.shows(SideTab::Links),
             Some(_) => false,
             None => EditorCommand::called(command.id)
                 .zip(self.view(cx))

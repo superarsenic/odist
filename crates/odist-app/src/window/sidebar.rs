@@ -1,4 +1,5 @@
 use super::commands::WindowCommand;
+use super::links_tab::LinksList;
 use super::main_window::MainWindow;
 use super::menu_bar::MenuPlace;
 use super::minimap::Minimap;
@@ -48,15 +49,17 @@ const EMPTY_HEADING: &str = "Empty heading";
 pub enum SideTab {
     Chapters,
     Minimap,
+    Links,
 }
 
 impl SideTab {
-    const ALL: [Self; 2] = [Self::Chapters, Self::Minimap];
+    const ALL: [Self; 3] = [Self::Chapters, Self::Minimap, Self::Links];
 
     const fn label(self) -> &'static str {
         match self {
             Self::Chapters => "Chapters",
             Self::Minimap => "Minimap",
+            Self::Links => "Links",
         }
     }
 
@@ -64,49 +67,62 @@ impl SideTab {
         match self {
             Self::Chapters => "file",
             Self::Minimap => "minimap",
+            Self::Links => "link",
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Front {
+    #[default]
+    Chapters,
+    Other(SideTab),
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Shown {
     chapters: bool,
     outline: bool,
-    minimap: bool,
+    front: Front,
 }
 
 impl Shown {
     const fn tab(self) -> Option<SideTab> {
-        if self.minimap {
-            Some(SideTab::Minimap)
-        } else if self.chapters || self.outline {
-            Some(SideTab::Chapters)
-        } else {
-            None
+        match self.front {
+            Front::Other(tab) => Some(tab),
+            Front::Chapters if self.chapters || self.outline => Some(SideTab::Chapters),
+            Front::Chapters => None,
         }
     }
 
     const fn lists_chapters(self) -> bool {
-        self.chapters && !self.minimap
+        self.chapters && matches!(self.front, Front::Chapters)
     }
 
     const fn lists_headings(self) -> bool {
-        self.outline && !self.minimap
+        self.outline && matches!(self.front, Front::Chapters)
     }
 
     const fn with_tab(self, tab: SideTab) -> Self {
-        Self {
-            chapters: self.chapters || (matches!(tab, SideTab::Chapters) && !self.outline),
-            outline: self.outline,
-            minimap: matches!(tab, SideTab::Minimap),
+        match tab {
+            SideTab::Chapters => Self {
+                chapters: self.chapters || !self.outline,
+                front: Front::Chapters,
+                ..self
+            },
+            SideTab::Minimap | SideTab::Links => Self {
+                front: Front::Other(tab),
+                ..self
+            },
         }
     }
 }
 
 pub struct Sidebar {
     shown: Shown,
-    rail: [FocusHandle; 2],
+    rail: [FocusHandle; 3],
     pub(super) map: Minimap,
+    pub(super) links: LinksList,
     open_folders: BTreeSet<String>,
     chosen_row: Option<String>,
     chosen_heading: Option<Id>,
@@ -186,11 +202,11 @@ struct Heading {
     depth: u8,
 }
 
-struct RowLook {
-    is_current: bool,
-    is_marked: bool,
-    height: f32,
-    depth: f32,
+pub(super) struct RowLook {
+    pub(super) is_current: bool,
+    pub(super) is_marked: bool,
+    pub(super) height: f32,
+    pub(super) depth: f32,
 }
 
 pub(super) fn stepped(key: &str, chosen: Option<usize>, count: usize) -> Option<usize> {
@@ -218,7 +234,7 @@ pub(super) fn is_plain(event: &KeyDownEvent) -> bool {
     !event.keystroke.modifiers.modified()
 }
 
-fn row(
+pub(super) fn row(
     id: (&'static str, usize),
     name: SharedString,
     look: &RowLook,
@@ -256,7 +272,7 @@ fn row(
         })
 }
 
-fn caption(text: &'static str, cx: &App) -> impl IntoElement {
+pub(super) fn caption(text: &'static str, cx: &App) -> impl IntoElement {
     div()
         .flex_1()
         .text_size(small_font_size())
@@ -271,6 +287,7 @@ impl Sidebar {
             shown: Shown::default(),
             rail: SideTab::ALL.map(|_| cx.focus_handle().tab_stop(true)),
             map: Minimap::new(cx),
+            links: LinksList::new(cx),
             open_folders: BTreeSet::new(),
             chosen_row: None,
             chosen_heading: None,
@@ -297,8 +314,8 @@ impl Sidebar {
         self.shown.lists_headings()
     }
 
-    pub const fn shows_minimap(&self) -> bool {
-        self.shown.minimap
+    pub fn shows(&self, tab: SideTab) -> bool {
+        self.shown.tab() == Some(tab)
     }
 
     pub const fn is_shown(&self) -> bool {
@@ -309,7 +326,8 @@ impl Sidebar {
         let is_left = |handle: &FocusHandle, is_shown: bool| !is_shown && handle.is_focused(window);
         is_left(&self.chapters, self.shows_chapters())
             || is_left(&self.outline, self.shows_outline())
-            || is_left(self.map.focus(), self.shows_minimap())
+            || is_left(self.map.focus(), self.shows(SideTab::Minimap))
+            || is_left(self.links.focus(), self.shows(SideTab::Links))
             || self.rail.iter().any(|tab| is_left(tab, self.is_shown()))
     }
 
@@ -354,6 +372,7 @@ impl MainWindow {
         if self.side.has_hidden_focus(window) {
             self.settle_focus(window, cx);
         }
+        self.links_follow(cx);
         self.cover_view(window, cx);
         cx.notify();
     }
@@ -361,7 +380,7 @@ impl MainWindow {
     pub(super) fn switch_chapters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let shown = Shown {
             chapters: !self.side.shows_chapters(),
-            minimap: false,
+            front: Front::Chapters,
             ..self.side.shown
         };
         self.show_side(shown, window, cx);
@@ -370,22 +389,40 @@ impl MainWindow {
     pub(super) fn switch_outline(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let shown = Shown {
             outline: !self.side.shows_outline(),
-            minimap: false,
+            front: Front::Chapters,
             ..self.side.shown
         };
         self.show_side(shown, window, cx);
     }
 
-    pub(super) fn switch_minimap(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let shown = Shown {
-            minimap: !self.side.shows_minimap(),
-            ..self.side.shown
+    pub(super) fn show_side_tab(
+        &mut self,
+        tab: SideTab,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_side(self.side.shown.with_tab(tab), window, cx);
+    }
+
+    pub(super) fn switch_side_tab(
+        &mut self,
+        tab: SideTab,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let shown = if self.side.shows(tab) {
+            Shown {
+                front: Front::Chapters,
+                ..self.side.shown
+            }
+        } else {
+            self.side.shown.with_tab(tab)
         };
         self.show_side(shown, window, cx);
     }
 
     pub(super) fn go_to_minimap(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.show_side(self.side.shown.with_tab(SideTab::Minimap), window, cx);
+        self.show_side_tab(SideTab::Minimap, window, cx);
         self.choose_on_map(self.section_around_caret(cx));
         window.focus(&self.side.map.focus().clone(), cx);
         cx.notify();
@@ -403,7 +440,7 @@ impl MainWindow {
     pub(super) fn go_to_outline(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let shown = Shown {
             outline: true,
-            minimap: false,
+            front: Front::Chapters,
             ..self.side.shown
         };
         self.show_side(shown, window, cx);
@@ -1226,8 +1263,11 @@ impl MainWindow {
         }
         let theme = Theme::of(cx);
         let mut parts = Vec::new();
-        if self.side.shows_minimap() {
+        if self.side.shows(SideTab::Minimap) {
             parts.push(self.minimap(window, cx));
+        }
+        if self.side.shows(SideTab::Links) {
+            parts.extend(self.links_part(cx));
         }
         if self.side.shows_chapters() {
             parts.extend(self.chapters_part(cx));
@@ -1247,10 +1287,9 @@ impl MainWindow {
             .flex()
             .flex_col()
             .children(parts);
-        let label = if self.side.shows_minimap() {
-            "Minimap"
-        } else {
-            "Chapters and outline"
+        let label = match self.side.shown.tab() {
+            Some(SideTab::Chapters) | None => "Chapters and outline",
+            Some(tab) => tab.label(),
         };
         let panel = div()
             .id("sidebar")

@@ -1,6 +1,6 @@
 use crate::menus::in_a_chapter;
 use crate::shelf::{Shelf, TestFolder};
-use gpui::{Entity, Modifiers, TestAppContext};
+use gpui::{Entity, Modifiers, TestAppContext, px, size};
 use gpui_component::Root;
 use odist_app::window::MainWindow;
 use odist_core::{
@@ -206,4 +206,46 @@ fn a_tip_says_where_a_link_leads(cx: &mut TestAppContext) {
     assert_eq!(text.as_deref(), Some("https://example.org"));
     shelf.strike("right");
     assert!(!shelf.has("text-tip"));
+}
+
+#[gpui::test]
+fn the_places_that_link_to_the_open_chapter_are_listed(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    write_harbour(&folder, "Port");
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1300.0), px(900.0)));
+    shelf.open("One");
+    shelf.write("Sail to the harbour or to the port. ");
+    shelf.choose_link(8, 19, "harb");
+    shelf.choose_link(30, 34, "port");
+    shelf.command("view.links.toggle");
+    shelf.wait_for("no chapter links here", |shelf| shelf.has("no-links-here"));
+    shelf.wait_until_saved();
+    shelf.strike("ctrl-w");
+    shelf.open("Port");
+    shelf.wait_for("the links are listed", |shelf| shelf.has("link-here-1"));
+    assert!(!shelf.has("link-here-2") && !shelf.has("no-links-here"));
+    assert!(shelf.has("link-from-One → Harbour") && shelf.has("link-from-One"));
+    shelf.command("view.links.focus");
+    shelf.strike("down enter");
+    shelf.wait_for_title(Some("One"));
+    let selection = shelf.selection();
+    assert_eq!(selection.anchor.offset, CharOffset(30));
+    assert_eq!(selection.caret.offset, CharOffset(34));
+    shelf.wait_for("the other chapter has none", |shelf| {
+        shelf.has("no-links-here")
+    });
+
+    shelf.strike("backspace");
+    shelf.open("Port");
+    shelf.wait_for("the removed link is gone", |shelf| {
+        let pause = Duration::from_millis(200);
+        shelf.cx.executor().advance_clock(pause);
+        shelf.has("link-here-0") && !shelf.has("link-here-1")
+    });
+    shelf.point_and_click("link-here-0");
+    shelf.wait_for_title(Some("One"));
+    assert_eq!(shelf.selection().anchor.offset, CharOffset(8));
+    shelf.point_and_click("tool-sideLinks");
+    assert!(!shelf.has("sidebar"));
 }

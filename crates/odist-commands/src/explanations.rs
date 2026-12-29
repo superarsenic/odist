@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 67] = [
+pub const EXPLANATIONS: [(&str, &str); 68] = [
     (
         "app.extensions.review",
         "Comments beside the page, and tracked changes.",
@@ -88,6 +88,10 @@ pub const EXPLANATIONS: [(&str, &str); 67] = [
     (
         "view.minimap.toggle",
         "The chapter in small, with its headings.",
+    ),
+    (
+        "view.links.toggle",
+        "The places in all chapters that link to this one.",
     ),
     (
         "view.pageSetup.toggle",

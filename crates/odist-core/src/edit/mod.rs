@@ -75,7 +75,7 @@ pub use lines::{
     ContentsSetting, contents_at, horizontal_line_at, insert_contents, insert_horizontal_line,
     set_contents,
 };
-pub use links::{LinkedText, insert_linked_text, link_at, link_in, set_link};
+pub use links::{LinkedText, all_links, insert_linked_text, link_at, link_in, set_link};
 pub use lists::{
     can_change_list_level, change_list_level, is_list, remove_list, set_list_start,
     start_typed_format, toggle_checked, toggle_list,
