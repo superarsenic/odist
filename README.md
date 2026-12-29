@@ -148,6 +148,15 @@ Write an [issue](https://github.com/superarsenic/odist/issues). Tell us your sys
 
 We do not accept pull requests.
 
+## Inspirations
+
+These programs inspired Odist:
+
+- [LibreOffice](https://www.libreoffice.org)
+- [Zed](https://zed.dev)
+- [Neovim](https://neovim.io)
+- [Typst](https://typst.app)
+
 ## Licence
 
 Odist is free software. The source has the licence [GNU GPL, version 3 or later](LICENSE). You can use, change and share Odist. If you share a changed version, you must also give its source with the same licence. Odist comes without a warranty.
