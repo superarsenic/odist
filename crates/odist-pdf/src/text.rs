@@ -15,6 +15,7 @@ const BOLD_GROWTH: f32 = 1.0 / 24.0;
 const SIZES: RangeInclusive<f32> = 0.001..=10_000.0;
 const FURTHEST_GLYPH: f32 = 100_000.0;
 const STEEPEST_SLANT: f32 = 60.0;
+const MISSING_GLYPH: u32 = 0;
 const NOTHING_SEEN: &str = "\u{200B}";
 const NON_JOINERS: [char; 2] = ['\u{200C}', '\u{200D}'];
 
@@ -118,13 +119,18 @@ struct ShownGlyph {
 }
 
 fn shown_glyphs(run: &GlyphRun, typeface: &mut Typeface, readings: &Readings) -> Vec<ShownGlyph> {
+    let space = typeface.glyph_of(' ');
+    let glyph_for = |glyph: u32, reading: &str| match space {
+        Some(space) if glyph == MISSING_GLYPH && reading == " " => space,
+        _ => glyph,
+    };
     let mut shown: Vec<ShownGlyph> = run
         .glyphs
         .iter()
         .zip(&readings.of_glyphs)
         .filter(|(glyph, reading)| !reading.is_empty() && typeface.shows(glyph.glyph))
         .map(|(glyph, reading)| ShownGlyph {
-            glyph: glyph.glyph,
+            glyph: glyph_for(glyph.glyph, &readings.text[reading.clone()]),
             x: glyph.x,
             y: glyph.y,
             reading: reading.clone(),

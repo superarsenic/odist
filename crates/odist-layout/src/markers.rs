@@ -213,18 +213,23 @@ pub(crate) fn without_underline(look: Look) -> Look {
 }
 
 impl Shown {
-    pub(crate) fn markers(&self) -> impl Iterator<Item = (&Marker, Rectangle)> {
+    pub(crate) fn leading_markers(&self) -> impl Iterator<Item = (&Marker, Rectangle)> {
         let markers = [self.written.marker(), self.written.note_number()];
         let markers = markers.into_iter().flatten();
+        markers
+            .filter(|_| self.lines.start == 0)
+            .map(|marker| (marker, self.place(marker.area)))
+    }
+
+    pub(crate) fn page_numbers(&self) -> impl Iterator<Item = (&Marker, Rectangle)> {
         let entries = self.written.contents().into_iter();
         let entries = entries.flat_map(|contents| &contents.entries);
         let shown = entries.filter(|entry| {
             let last = entry.lines.end.checked_sub(1);
             last.is_some_and(|line| self.lines.contains(&line))
         });
-        markers
-            .filter(|_| self.lines.start == 0)
-            .chain(shown.flat_map(|entry| &entry.page_number))
+        shown
+            .flat_map(|entry| &entry.page_number)
             .map(|marker| (marker, self.place(marker.area)))
     }
 }

@@ -25,6 +25,13 @@ fn text_can_be_read_back_with_its_ligatures() {
 }
 
 #[test]
+fn a_tab_is_read_as_a_space() {
+    let pdf = read("2016\tHelsinki");
+    assert_eq!(pdf.text(0), "2016 Helsinki");
+    assert_eq!(named(&pdf.shown(0)), [""; 0]);
+}
+
+#[test]
 fn text_lands_on_the_page_at_its_size_and_place_in_points() {
     let shown = read("A").shown(0);
     assert_eq!(shown[0].size, 15.0);

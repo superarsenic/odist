@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.17
+
+**Fixed**
+- Programs that read the text of a PDF file, for example those for job applications, now find the sign of a list item before its text. They read a tab as a space.
+
 ## 0.8.16
 
 **New**

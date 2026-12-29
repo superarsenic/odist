@@ -9,8 +9,8 @@ mod reader;
 
 use chapter::Chapter;
 use odist_core::{
-    Content, Document, DocumentParts, Id, InlineObject, MarkRun, Marks, Node, NodeKind, PageSetup,
-    Position, Selection, StyleRef, Text,
+    Content, Document, DocumentParts, Id, InlineObject, ListItem, ListKind, MarkRun, Marks, Node,
+    NodeKind, PageSetup, Position, Selection, StyleRef, Text, attribute,
 };
 use odist_layout::{Caret, CaretShape, Overlays};
 use odist_pdf::{Compression, Details};
@@ -90,6 +90,26 @@ fn a_laid_out_chapter_becomes_pages_with_its_text_and_headings() {
     let id = reader::reference_after(&ending, "/Dest ").unwrap();
     let last = pages[pages.len() - 1];
     assert!(pdf.object(id).contains(&format!("[{last} 0 R")));
+}
+
+#[test]
+fn a_marker_is_read_before_its_paragraph() {
+    let item = |text: &str, kind: ListKind| {
+        let node = Node::paragraph(Text::plain(text));
+        let list = ListItem::new(kind, 0).to_attribute();
+        let attributes = node.attributes.with(attribute::LIST, Some(list));
+        Node { attributes, ..node }
+    };
+    let nodes = vec![
+        item("Led", ListKind::Bullet),
+        item("Built", ListKind::Number),
+    ];
+    let setup = PageSetup {
+        page_numbers: false,
+        ..PageSetup::default()
+    };
+    let pdf = read(document(nodes), &setup, Overlays::default());
+    assert_eq!(without_spaces(&pdf.text(0)), "•Led1.Built");
 }
 
 #[test]

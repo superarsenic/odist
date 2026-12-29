@@ -45,7 +45,7 @@ impl Readings {
                 .get(reached)
                 .is_some_and(|&start| start as usize <= index);
             if is_covered && !has_no_mark(character) {
-                text.push(character);
+                text.push(if character == '\t' { ' ' } else { character });
                 ranges[reached].end = text.len();
             }
         }

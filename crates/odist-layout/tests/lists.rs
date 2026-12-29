@@ -324,11 +324,11 @@ fn text_being_composed_in_a_renumbered_entry_stays() {
     }));
     let first = id_at(&layout, 0);
     set_list(&mut layout, first, None);
-    assert_eq!(shown_text(&layout), "one".to_owned() + "txyzwo1.");
+    assert_eq!(shown_text(&layout), "one".to_owned() + "1.txyzwo");
     layout.set_composition(None);
     let item = ListItem::new(ListKind::Number, 0);
     set_list(&mut layout, first, Some(item));
-    assert_eq!(shown_text(&layout), "one1.two2.");
+    assert_eq!(shown_text(&layout), "1.one2.two");
 }
 
 #[test]

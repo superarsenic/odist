@@ -2,7 +2,7 @@ use crate::borders::draw_borders;
 use crate::boxes::ShownBox;
 use crate::document_layout::DocumentLayout;
 use crate::horizontal_line::{draw_line, whole_line};
-use crate::markers::Sign;
+use crate::markers::{Marker, Sign};
 use crate::palette::{Backdrop, Palette};
 use crate::places::{Shown, Things};
 use crate::turned::TurnedText;
@@ -247,14 +247,11 @@ impl DocumentLayout {
             let backdrop = self.backdrop_of(shown.node, request.palette);
             let look = (request.palette, &backdrop);
             let written_before = Written::of(&frame);
+            let color = backdrop.plain().text;
+            let place = (Layer::RepeatedRows, shown);
+            write_markers(&mut frame, &grid, color, place, shown.leading_markers());
             write_text(&mut frame, &grid, look, Layer::RepeatedRows, shown);
-            write_marker(
-                &mut frame,
-                &grid,
-                backdrop.plain().text,
-                Layer::RepeatedRows,
-                shown,
-            );
+            write_markers(&mut frame, &grid, color, place, shown.page_numbers());
             self.draw_pictures(&mut frame, &grid, pictures, (Layer::RepeatedRows, shown));
             write_block_label(
                 &mut frame,
@@ -273,8 +270,11 @@ impl DocumentLayout {
             let backdrop = self.backdrop_of(shown.node, request.palette);
             let look = (request.palette, &backdrop);
             let written_before = Written::of(&frame);
+            let color = backdrop.plain().text;
+            let place = (Layer::Text, shown);
+            write_markers(&mut frame, &grid, color, place, shown.leading_markers());
             write_text(&mut frame, &grid, look, Layer::Text, shown);
-            write_marker(&mut frame, &grid, backdrop.plain().text, Layer::Text, shown);
+            write_markers(&mut frame, &grid, color, place, shown.page_numbers());
             self.draw_pictures(&mut frame, &grid, pictures, (Layer::Text, shown));
             write_block_label(&mut frame, &grid, request.palette, Layer::Text, shown);
             draw_line(&mut frame, &grid, Layer::Text, shown, &backdrop);
@@ -781,12 +781,18 @@ pub(crate) fn write_in_text(
     frame.layer_mut(layer).glyphs.extend(runs);
 }
 
-fn write_marker(frame: &mut Frame, grid: &PixelGrid, color: Color, layer: Layer, shown: &Shown) {
+fn write_markers<'a>(
+    frame: &mut Frame,
+    grid: &PixelGrid,
+    color: Color,
+    (layer, shown): (Layer, &Shown),
+    markers: impl Iterator<Item = (&'a Marker, Rectangle)>,
+) {
     let write = |frame: &mut Frame, layout: &ParagraphLayout, x: f32, y: f32| {
         let top = shown.text_top + f64::from(y);
         write_label(frame, grid, layer, layout, (x, top), color);
     };
-    for (marker, area) in shown.markers() {
+    for (marker, area) in markers {
         match &marker.sign {
             Sign::Label(label) => write(frame, label, area.x, area.y),
             Sign::TaskBox { line, tick } => {
