@@ -24,7 +24,7 @@ Odist is built with [Rust](https://rust-lang.org) and [GPUI](https://gpui.rs).
 - [Licence](#licence)
 
 <img width="2558" height="1394" alt="image" src="https://github.com/user-attachments/assets/8e62b748-c7ca-4fda-8c33-899bc0ef6791" />
-<img width="2559" height="1392" alt="image" src="https://github.com/user-attachments/assets/d51a707f-a3d9-4c7d-bf13-4c930ba3b7fa" />
+<img width="2559" height="1392" alt="The chapter Import and export, with a table of the formats PDF, Word, LibreOffice, Markdown, plain text and JSON" src=".github/import-and-export.png" />
 <img width="2559" height="1393" alt="image" src="https://github.com/user-attachments/assets/09bbf1bd-4db2-418d-a843-d9f33ceaad0c" />
 
 ## Download
