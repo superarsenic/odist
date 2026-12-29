@@ -10,6 +10,14 @@ pub enum ScreenPlace {
     Bottom,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Passage {
+    NotKept,
+    Nowhere,
+    Here(Position),
+    Elsewhere,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SearchQuery {
     pub pattern: String,
@@ -89,6 +97,12 @@ pub trait Host {
 
     fn is_split(&self) -> bool {
         false
+    }
+
+    fn leave_place(&mut self, _from: Position) {}
+
+    fn step_through_places(&mut self, _direction: Direction, _count: u32) -> Passage {
+        Passage::NotKept
     }
 
     fn open_chapter(&mut self, _name: &str) -> bool {

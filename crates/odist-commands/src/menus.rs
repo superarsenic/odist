@@ -194,6 +194,9 @@ pub const MENUS: &[Menu] = &[
             submenu(
                 "Go to",
                 &[
+                    entry("editor.place.back"),
+                    entry("editor.place.forward"),
+                    Separator,
                     entry("palette.navigate"),
                     entry("palette.headings"),
                     entry("view.outline.focus"),

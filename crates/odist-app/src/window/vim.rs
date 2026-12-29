@@ -1,6 +1,7 @@
 use super::carried_pictures::pictures_in;
 use super::main_window::MainWindow;
 use super::search::is_backward;
+use super::trail::Stop;
 use crate::editor::{EditorCommand, EditorView, InputMode, Page};
 use crate::keys::{CommandHost, Keys, TIME_FOR_NEXT_KEY};
 use crate::platform::clipboard;
@@ -9,7 +10,7 @@ use odist_commands::{Command, KeyPress, LocalCommand};
 use odist_core::{Document, Position, Selection, StyleRef, Transaction};
 use odist_interchange::{Cancel, read_fragment};
 use odist_search::{CharRange, Options};
-use odist_vim::{Direction, Engine, Host, Mode, OPERATOR, ScreenPlace, SearchQuery};
+use odist_vim::{Direction, Engine, Host, Mode, OPERATOR, Passage, ScreenPlace, SearchQuery};
 use odist_workspace::Switch;
 use std::sync::Arc;
 
@@ -166,6 +167,7 @@ impl MainWindow {
     }
 
     pub(super) fn remember_place(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.leave_this_place(cx);
         if self.has_vim(cx) {
             self.with_vim(window, cx, |engine, host| engine.remember_place(host));
         }
@@ -483,6 +485,26 @@ impl Host for Lent<'_, '_> {
 
     fn is_split(&self) -> bool {
         self.main.is_divided(self.cx)
+    }
+
+    fn leave_place(&mut self, from: Position) {
+        let document = self.page().document().id();
+        self.main.trail.leave(Stop {
+            document,
+            position: from,
+        });
+    }
+
+    fn step_through_places(&mut self, direction: Direction, count: u32) -> Passage {
+        let document = self.page().document().id();
+        match self.main.next_place(direction, count, self.cx) {
+            None => Passage::Nowhere,
+            Some(stop) if stop.document == document => Passage::Here(stop.position),
+            Some(stop) => {
+                self.main.go_to_stop(stop, self.window, self.cx);
+                Passage::Elsewhere
+            }
+        }
     }
 
     fn open_chapter(&mut self, name: &str) -> bool {

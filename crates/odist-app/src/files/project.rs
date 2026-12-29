@@ -521,7 +521,7 @@ impl Project {
             .cloned()
     }
 
-    pub(super) fn place_of(&self, path: &Path) -> Option<ProjectPath> {
+    pub fn place_of(&self, path: &Path) -> Option<ProjectPath> {
         ProjectPath::of(self.folder.as_deref()?, path)
     }
 

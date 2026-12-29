@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.13
+
+**New**
+- "Back" (Alt+Left) goes to the place where you were before you followed a link, chose a heading or a search result, or opened a different chapter. "Forward" (Alt+Right) goes the other way. The buttons at the side of the mouse do the same. The commands are in the menu Edit under "Go to".
+- In Vim mode, Ctrl+O and Ctrl+I now also go through the chapters.
+
+**Changed**
+- "Next column" and "Previous column" no longer have a shortcut. In Vim mode they stay on `gl` and `gh`.
+
 ## 0.8.12
 
 **New**

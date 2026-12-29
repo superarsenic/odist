@@ -59,6 +59,7 @@ mod text_settings;
 mod themes;
 mod title_bar;
 mod toolbar;
+mod trail;
 mod trouble;
 mod ttrpg;
 mod two_windows;

@@ -92,8 +92,10 @@ pub const COMMANDS: &[Command] = commands! {
         "palette.commands", "Command palette…", Always, ["Mod+Shift+P"], ":";
         "palette.headings", "Go to heading…", Always, ["Mod+Shift+O"], "h";
         "editor.link.open", "Open link", OnLink, ["Alt+Enter"], "ko";
-        "editor.column.next", "Next column", HasChapter, ["Alt+Right"], "gl";
-        "editor.column.previous", "Previous column", HasChapter, ["Alt+Left"], "gh";
+        "editor.place.back", "Back", HasChapter, ["Alt+Left"], "gb";
+        "editor.place.forward", "Forward", HasChapter, ["Alt+Right"], "gf";
+        "editor.column.next", "Next column", HasChapter, [], "gl";
+        "editor.column.previous", "Previous column", HasChapter, [], "gh";
         "view.outline.focus", "Go to outline", Always, ["Mod+Alt+O"], "oo";
         "view.minimap.focus", "Go to minimap", Always, [], "om";
         "view.links.focus", "Go to links to this chapter", Always, [], "ol";

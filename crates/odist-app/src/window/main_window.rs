@@ -36,6 +36,7 @@ use super::styles_dialog::{StylesClosed, StylesDialog};
 use super::tag_index::TagIndex;
 use super::text_tip::TextTip;
 use super::toolbar::{Toolbar, name_of_style};
+use super::trail::Trail;
 use super::update_notice::{Restart, RestartCover, Updating};
 use super::vault_dialog::VaultDialog;
 use super::vim::Vim;
@@ -62,7 +63,7 @@ use crate::theme::{px, row_height, space};
 use crate::updates::WEBSITE;
 use gpui::{
     AnyElement, App, AppContext, ClickEvent, Context, Entity, FocusHandle, Focusable, FontWeight,
-    InteractiveElement, IntoElement, MouseButton, ParentElement, Render, Role,
+    InteractiveElement, IntoElement, MouseButton, NavigationDirection, ParentElement, Render, Role,
     StatefulInteractiveElement, Styled, Subscription, Task, Window, WindowId, div,
 };
 use gpui_component::TitleBar;
@@ -87,6 +88,8 @@ pub const KEYS: &str = "MainWindow";
 const ROOM_FOR_KEYS_IN_THE_BAR: f32 = 900.0;
 const TEXT_FIELD: &str = "Input";
 const SHOW_COMMANDS: &str = "palette.commands";
+const BACK: &str = "editor.place.back";
+const FORWARD: &str = "editor.place.forward";
 const ROOM_FOR_LANGUAGE: f32 = 900.0;
 const TITLE_BAR_HEIGHT: f32 = 34.0;
 const BETWEEN_TITLES: &str = " — ";
@@ -166,6 +169,7 @@ pub struct MainWindow {
     pub(super) side: Sidebar,
     pub(super) pulled_panel: Option<Pulled>,
     pub(super) vim: Vim,
+    pub(super) trail: Trail,
     pub(super) search: Search,
     pub(super) carried: CarriedPictures,
     pub(super) key_hints: KeyHints,
@@ -298,6 +302,7 @@ impl MainWindow {
             side,
             pulled_panel: None,
             vim: Vim::default(),
+            trail: Trail::default(),
             search: Search::default(),
             carried: CarriedPictures::default(),
             key_hints: KeyHints::default(),
@@ -390,6 +395,7 @@ impl MainWindow {
         let watched = self.watched.as_ref();
         let is_other_chapter = watched.map(|watched| &watched.chapter) != current.as_ref();
         let is_other = is_other_chapter || watched.map(|watched| &watched.view) != view.as_ref();
+        self.trail.enter(self.project.read(cx).folder());
         self.watch_splits(window, cx);
         self.tags_follow(cx);
         self.links_follow(cx);
@@ -400,6 +406,16 @@ impl MainWindow {
                 former
                     .view
                     .update(cx, |view, cx| view.set_matches(None, 0.0, cx));
+                let project = self.project.read(cx);
+                let place = project.place_of(former.chapter.read(cx).path());
+                let panes = project.panes();
+                let mut shown = panes.all().into_iter();
+                let is_left = place.as_ref().is_some_and(|place| {
+                    shown.all(|pane| panes.chapter_of(pane.id) != Some(place))
+                });
+                if is_left {
+                    self.trail_leaves(&former.view, cx);
+                }
             }
             self.is_start_wanted &= current.is_none();
             self.watched = current.map(|chapter| self.watch(chapter, window, cx));
@@ -1451,6 +1467,9 @@ impl MainWindow {
             WindowCommand::SwitchMinimap => self.switch_side_tab(SideTab::Minimap, window, cx),
             WindowCommand::SwitchLinks => self.switch_side_tab(SideTab::Links, window, cx),
             WindowCommand::GoToLinks => self.go_to_links(window, cx),
+            WindowCommand::StepThroughPlaces(direction) => {
+                self.step_through_places(direction, window, cx);
+            }
             WindowCommand::GoToMinimap => self.go_to_minimap(window, cx),
             WindowCommand::UpdateStyle => self.update_style(self.style_at_caret(cx), window, cx),
             WindowCommand::ResetStyle => self.reset_style(self.style_at_caret(cx), cx),
@@ -1577,6 +1596,9 @@ impl MainWindow {
                 _,
             ) => project.current().is_some() || self.side.has_target(),
             (WindowCommand::OfferCorrections, _) => self.checks_spelling(cx),
+            (WindowCommand::StepThroughPlaces(direction), _) => {
+                self.can_step_through_places(direction, cx)
+            }
             (WindowCommand::AddWord(list), _) => {
                 let has_place = list == WordList::Personal || project.can_change_look();
                 has_place && self.unknown_word(cx).is_some()
@@ -1869,6 +1891,13 @@ impl MainWindow {
         }
     }
 
+    fn press_side_button(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let command = Command::find(id).filter(|command| self.can_run(command, cx));
+        if let Some(command) = command.filter(|_| self.dialog.is_none()) {
+            self.run_command(command, window, cx);
+        }
+    }
+
     fn run_asked(&mut self, asked: &Run, window: &mut Window, cx: &mut Context<Self>) {
         let command = LocalCommand::find(&asked.command);
         if let Some(command) = command.filter(|command| self.can_run(command, cx)) {
@@ -2142,6 +2171,14 @@ impl Render for MainWindow {
             .id("window")
             .key_context(KEYS)
             .on_action(cx.listener(Self::run_asked))
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(|main, _, window, cx| main.press_side_button(BACK, window, cx)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(|main, _, window, cx| main.press_side_button(FORWARD, window, cx)),
+            )
             .relative()
             .size_full()
             .flex()

@@ -6,6 +6,7 @@ use super::spelling::WordList;
 use crate::files::SplitCommand;
 use odist_commands::{Contents, SettingsTab};
 use odist_core::edit::Side;
+use odist_vim::Direction as Way;
 use odist_workspace::{
     CursorColor, CursorShape, CursorThickness, Direction, ExportScope, InterfaceSize,
     InterfaceStyle, Place, Resize, SidePanel, SplitDirection, Switch, WindowBackground,
@@ -100,6 +101,7 @@ pub enum WindowCommand {
     GoToOutline,
     GoToMinimap,
     GoToLinks,
+    StepThroughPlaces(Way),
     StepPanel(SidePanel, PanelStep),
     ResetPanelWidths,
     CreateRevision,
@@ -125,7 +127,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 219] = [
+const COMMANDS: [(&str, WindowCommand); 221] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
@@ -317,6 +319,14 @@ const COMMANDS: [(&str, WindowCommand); 219] = [
     ("view.minimap.focus", WindowCommand::GoToMinimap),
     ("view.links.toggle", WindowCommand::SwitchLinks),
     ("view.links.focus", WindowCommand::GoToLinks),
+    (
+        "editor.place.back",
+        WindowCommand::StepThroughPlaces(Way::Backward),
+    ),
+    (
+        "editor.place.forward",
+        WindowCommand::StepThroughPlaces(Way::Forward),
+    ),
     ("view.theme.toggle", WindowCommand::SwitchTheme),
     ("view.theme.system", WindowCommand::ThemeOfSystem),
     (

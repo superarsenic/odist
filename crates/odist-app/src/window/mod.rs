@@ -78,6 +78,7 @@ mod tags_tab;
 mod text_form;
 mod text_tip;
 mod toolbar;
+mod trail;
 mod update_notice;
 mod vault_dialog;
 mod versions;

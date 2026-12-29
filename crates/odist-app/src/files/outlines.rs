@@ -88,7 +88,18 @@ impl Project {
     }
 
     pub fn open_place(&self, place: ProjectPlace, window: &mut Window, cx: &mut Context<Self>) {
-        let finding = self.outline_of(place.document, cx);
+        let position = place.paragraph.map(|paragraph| Position::new(paragraph, 0));
+        self.open_position(place.document, position, window, cx);
+    }
+
+    pub fn open_position(
+        &self,
+        document: Id,
+        position: Option<Position>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let finding = self.outline_of(document, cx);
         cx.spawn_in(window, async move |project, cx| {
             let found = finding.await;
             let _ = project.update_in(cx, |project, window, cx| {
@@ -98,11 +109,9 @@ impl Project {
                     return;
                 };
                 let file = project.path_of(&outline.chapter);
-                project.await_place(file.zip(place.paragraph).map(|(file, paragraph)| {
-                    AwaitedPlace {
-                        file,
-                        selection: Selection::at(Position::new(paragraph, 0)),
-                    }
+                project.await_place(file.zip(position).map(|(file, position)| AwaitedPlace {
+                    file,
+                    selection: Selection::at(position),
                 }));
                 project.open_chapter(&outline.chapter, window, cx);
             });
@@ -153,7 +162,13 @@ impl Project {
         };
         let view = chapter.read(cx).view().clone();
         let is_there = view.update(cx, |view, cx| {
-            let is_there = view.page().document().node(selection.anchor.node).is_some();
+            let document = view.page().document();
+            let is_there = document.node(selection.anchor.node).is_some();
+            let selection = if document.holds_selection(selection) {
+                selection
+            } else {
+                Selection::at(Position::new(selection.anchor.node, 0))
+            };
             if is_there {
                 view.with_page(window, cx, |page| {
                     page.select(selection);

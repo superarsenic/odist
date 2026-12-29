@@ -1,6 +1,7 @@
 use super::Engine;
 use crate::Direction;
 use crate::command::{Find, Motion, is_mark_name};
+use crate::host::Passage;
 use crate::motions::{Mover, Purpose, Reach, Target};
 use crate::places::Places;
 use crate::view::View;
@@ -72,6 +73,7 @@ impl Engine {
     }
 
     pub(super) fn leave_for_jump(&mut self, view: &mut View<'_>, from: Position) {
+        view.host.leave_place(from);
         self.places()
             .leave(from, &mut |one, other| view.is_on_same_line(one, other));
     }
@@ -82,19 +84,32 @@ impl Engine {
         direction: Direction,
         count: u32,
     ) {
+        let target = match view.host.step_through_places(direction, count) {
+            Passage::NotKept => self.kept_jump(view, direction, count),
+            Passage::Here(place) => Some(place),
+            Passage::Nowhere | Passage::Elsewhere => None,
+        };
+        if let Some(target) = target {
+            let position = self.clamped(view, target);
+            view.place_cursor(position);
+        }
+    }
+
+    fn kept_jump(
+        &mut self,
+        view: &mut View<'_>,
+        direction: Direction,
+        count: u32,
+    ) -> Option<Position> {
         let page = view.page.clone();
         let exists = |place: Position| page.holds(place.node);
-        let target = match direction {
+        match direction {
             Direction::Forward => self.places().newer(count, exists),
             Direction::Backward => {
                 let from = view.cursor();
                 let mut same_line = |one, other| view.is_on_same_line(one, other);
                 self.places().older(from, count, &mut same_line, exists)
             }
-        };
-        if let Some(target) = target {
-            let position = self.clamped(view, target);
-            view.place_cursor(position);
         }
     }
 

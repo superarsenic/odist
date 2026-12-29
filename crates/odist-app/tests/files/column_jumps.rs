@@ -15,7 +15,7 @@ impl Shelf {
 }
 
 #[gpui::test]
-fn alt_with_an_arrow_goes_to_the_column_beside(cx: &mut TestAppContext) {
+fn commands_go_to_the_column_beside(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_chapter(&folder, cx);
     shelf.strike("ctrl-a");
@@ -31,16 +31,16 @@ fn alt_with_an_arrow_goes_to_the_column_beside(cx: &mut TestAppContext) {
     let start = shelf.selection();
     let (top, left) = shelf.caret_place();
 
-    shelf.strike("alt-left");
+    shelf.command("editor.column.previous");
     assert_eq!(shelf.selection(), start);
-    shelf.strike("alt-right");
+    shelf.command("editor.column.next");
     let last = shelf.selection();
     let (top_beside, left_beside) = shelf.caret_place();
     assert!(left_beside > left + 100.0);
     assert!((top_beside - top).abs() <= A_LINE);
-    shelf.strike("alt-right");
+    shelf.command("editor.column.next");
     assert_eq!(shelf.selection(), last);
-    shelf.strike("alt-left");
+    shelf.command("editor.column.previous");
     assert_eq!(shelf.selection(), start);
     finish(&mut shelf);
 }
