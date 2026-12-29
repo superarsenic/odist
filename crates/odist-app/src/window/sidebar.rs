@@ -1,7 +1,9 @@
 use super::commands::WindowCommand;
 use super::main_window::MainWindow;
 use super::menu_bar::MenuPlace;
+use super::minimap::Minimap;
 use super::palette_entries::Choice;
+use super::tab_rail::{RailTab, rail, rail_tab};
 use super::toolbar::{described, frame, icon, title_of};
 use crate::files::{SaveState, title};
 use crate::theme::{Theme, small_font_size};
@@ -42,9 +44,69 @@ const DELETE_BUTTON: f32 = 22.0;
 const DROP_LINE: f32 = 2.0;
 const EMPTY_HEADING: &str = "Empty heading";
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SideTab {
+    Chapters,
+    Minimap,
+}
+
+impl SideTab {
+    const ALL: [Self; 2] = [Self::Chapters, Self::Minimap];
+
+    const fn label(self) -> &'static str {
+        match self {
+            Self::Chapters => "Chapters",
+            Self::Minimap => "Minimap",
+        }
+    }
+
+    const fn icon(self) -> &'static str {
+        match self {
+            Self::Chapters => "file",
+            Self::Minimap => "minimap",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Shown {
+    chapters: bool,
+    outline: bool,
+    minimap: bool,
+}
+
+impl Shown {
+    const fn tab(self) -> Option<SideTab> {
+        if self.minimap {
+            Some(SideTab::Minimap)
+        } else if self.chapters || self.outline {
+            Some(SideTab::Chapters)
+        } else {
+            None
+        }
+    }
+
+    const fn lists_chapters(self) -> bool {
+        self.chapters && !self.minimap
+    }
+
+    const fn lists_headings(self) -> bool {
+        self.outline && !self.minimap
+    }
+
+    const fn with_tab(self, tab: SideTab) -> Self {
+        Self {
+            chapters: self.chapters || (matches!(tab, SideTab::Chapters) && !self.outline),
+            outline: self.outline,
+            minimap: matches!(tab, SideTab::Minimap),
+        }
+    }
+}
+
 pub struct Sidebar {
-    shows_chapters: bool,
-    shows_outline: bool,
+    shown: Shown,
+    rail: [FocusHandle; 2],
+    pub(super) map: Minimap,
     open_folders: BTreeSet<String>,
     chosen_row: Option<String>,
     chosen_heading: Option<Id>,
@@ -131,7 +193,7 @@ struct RowLook {
     depth: f32,
 }
 
-fn stepped(key: &str, chosen: Option<usize>, count: usize) -> Option<usize> {
+pub(super) fn stepped(key: &str, chosen: Option<usize>, count: usize) -> Option<usize> {
     let last = count.checked_sub(1)?;
     Some(match (key, chosen) {
         ("down", Some(row)) => (row + 1).min(last),
@@ -152,7 +214,7 @@ fn below_row(list: &UniformListScrollHandle, index: usize, height: f32) -> Point
     )
 }
 
-fn is_plain(event: &KeyDownEvent) -> bool {
+pub(super) fn is_plain(event: &KeyDownEvent) -> bool {
     !event.keystroke.modifiers.modified()
 }
 
@@ -206,8 +268,9 @@ fn caption(text: &'static str, cx: &App) -> impl IntoElement {
 impl Sidebar {
     pub fn new(cx: &App) -> Self {
         Self {
-            shows_chapters: false,
-            shows_outline: false,
+            shown: Shown::default(),
+            rail: SideTab::ALL.map(|_| cx.focus_handle().tab_stop(true)),
+            map: Minimap::new(cx),
             open_folders: BTreeSet::new(),
             chosen_row: None,
             chosen_heading: None,
@@ -222,16 +285,32 @@ impl Sidebar {
         }
     }
 
+    pub const fn shown(&self) -> Shown {
+        self.shown
+    }
+
     pub const fn shows_chapters(&self) -> bool {
-        self.shows_chapters
+        self.shown.lists_chapters()
     }
 
     pub const fn shows_outline(&self) -> bool {
-        self.shows_outline
+        self.shown.lists_headings()
+    }
+
+    pub const fn shows_minimap(&self) -> bool {
+        self.shown.minimap
     }
 
     pub const fn is_shown(&self) -> bool {
-        self.shows_chapters || self.shows_outline
+        self.shown.tab().is_some()
+    }
+
+    fn has_hidden_focus(&self, window: &Window) -> bool {
+        let is_left = |handle: &FocusHandle, is_shown: bool| !is_shown && handle.is_focused(window);
+        is_left(&self.chapters, self.shows_chapters())
+            || is_left(&self.outline, self.shows_outline())
+            || is_left(self.map.focus(), self.shows_minimap())
+            || self.rail.iter().any(|tab| is_left(tab, self.is_shown()))
     }
 
     pub const fn has_target(&self) -> bool {
@@ -263,32 +342,71 @@ impl Sidebar {
 }
 
 impl MainWindow {
-    pub(super) fn switch_chapters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.side.shows_chapters = !self.side.shows_chapters;
-        if self.side.shows_chapters {
+    pub(super) fn show_side(&mut self, shown: Shown, window: &mut Window, cx: &mut Context<Self>) {
+        let listed_chapters = self.side.shows_chapters();
+        self.side.shown = shown;
+        if self.side.shows_chapters() && !listed_chapters {
             self.project()
                 .clone()
                 .update(cx, |project, cx| project.list_again(cx));
             self.reveal_chapter(cx);
-        } else if self.side.chapters.is_focused(window) {
+        }
+        if self.side.has_hidden_focus(window) {
             self.settle_focus(window, cx);
         }
         self.cover_view(window, cx);
         cx.notify();
+    }
+
+    pub(super) fn switch_chapters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let shown = Shown {
+            chapters: !self.side.shows_chapters(),
+            minimap: false,
+            ..self.side.shown
+        };
+        self.show_side(shown, window, cx);
     }
 
     pub(super) fn switch_outline(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.side.shows_outline = !self.side.shows_outline;
-        if !self.side.shows_outline && self.side.outline.is_focused(window) {
-            self.settle_focus(window, cx);
-        }
-        self.cover_view(window, cx);
+        let shown = Shown {
+            outline: !self.side.shows_outline(),
+            minimap: false,
+            ..self.side.shown
+        };
+        self.show_side(shown, window, cx);
+    }
+
+    pub(super) fn switch_minimap(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let shown = Shown {
+            minimap: !self.side.shows_minimap(),
+            ..self.side.shown
+        };
+        self.show_side(shown, window, cx);
+    }
+
+    pub(super) fn go_to_minimap(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_side(self.side.shown.with_tab(SideTab::Minimap), window, cx);
+        self.choose_on_map(self.section_around_caret(cx));
+        window.focus(&self.side.map.focus().clone(), cx);
         cx.notify();
     }
 
+    fn press_side_tab(&mut self, tab: SideTab, window: &mut Window, cx: &mut Context<Self>) {
+        let shown = if self.side.shown.tab() == Some(tab) {
+            Shown::default()
+        } else {
+            self.side.shown.with_tab(tab)
+        };
+        self.show_side(shown, window, cx);
+    }
+
     pub(super) fn go_to_outline(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.side.shows_outline = true;
-        self.cover_view(window, cx);
+        let shown = Shown {
+            outline: true,
+            minimap: false,
+            ..self.side.shown
+        };
+        self.show_side(shown, window, cx);
         let headings = self.headings(cx);
         let row = self.current_heading(cx).unwrap_or(0);
         self.choose_heading(&headings, row);
@@ -851,7 +969,7 @@ impl MainWindow {
             .scroll_to_item(row, ScrollStrategy::Nearest);
     }
 
-    fn open_heading(&mut self, place: Id, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_heading(&mut self, place: Id, window: &mut Window, cx: &mut Context<Self>) {
         self.follow_choice(Choice::Place(place), window, cx);
         self.settle_focus(window, cx);
     }
@@ -860,6 +978,10 @@ impl MainWindow {
         if self.side.is_outline_used || self.side.heading_menu.is_some() {
             return self.side.chosen_heading;
         }
+        self.section_around_caret(cx)
+    }
+
+    pub(super) fn section_around_caret(&self, cx: &App) -> Option<Id> {
         self.view(cx)?.read(cx).page().section_around_caret()
     }
 
@@ -1063,28 +1185,78 @@ impl MainWindow {
             .into_any_element()
     }
 
-    pub(super) fn sidebar(&self, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn side_rail(&self, cx: &mut Context<Self>) -> AnyElement {
+        let shown = self.side.shown.tab();
+        let mut tabs = Vec::new();
+        for (tab, focus) in SideTab::ALL.into_iter().zip(&self.side.rail) {
+            let label = tab.label();
+            let is_shown = shown == Some(tab);
+            let button = rail_tab(
+                RailTab {
+                    id: format!("side{label}"),
+                    label: label.to_owned(),
+                    hint: if is_shown {
+                        format!("{label}: hide this panel")
+                    } else {
+                        label.to_owned()
+                    },
+                    icon: Some(tab.icon()),
+                    is_shown,
+                    focus,
+                },
+                cx,
+            );
+            tabs.push(button.on_click(cx.listener(move |main, _, window, cx| {
+                main.press_side_tab(tab, window, cx);
+            })));
+        }
+        rail("side-rail", self.side.rail.to_vec(), tabs, cx)
+            .border_r_1()
+            .into_any_element()
+    }
+
+    pub(super) fn sidebar(
+        &self,
+        width: f32,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         if !self.side.is_shown() || self.is_start_shown(cx) {
             return None;
         }
         let theme = Theme::of(cx);
         let mut parts = Vec::new();
-        if self.side.shows_chapters {
+        if self.side.shows_minimap() {
+            parts.push(self.minimap(window, cx));
+        }
+        if self.side.shows_chapters() {
             parts.extend(self.chapters_part(cx));
         }
-        if self.side.shows_chapters && self.side.shows_outline {
+        if self.side.shows_chapters() && self.side.shows_outline() {
             let line = div().flex_none().h(px(1.0)).bg(theme.border);
             parts.push(line.into_any_element());
         }
-        if self.side.shows_outline {
+        if self.side.shows_outline() {
             parts.extend(self.outline_part(cx));
         }
         parts.push(Self::preferences_button(cx));
+        let content = div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .children(parts);
+        let label = if self.side.shows_minimap() {
+            "Minimap"
+        } else {
+            "Chapters and outline"
+        };
         let panel = div()
             .id("sidebar")
             .debug_selector(|| "sidebar".into())
             .role(Role::Group)
-            .aria_label("Chapters and outline")
+            .aria_label(label)
             .occlude()
             .absolute()
             .top_0()
@@ -1092,11 +1264,11 @@ impl MainWindow {
             .h_full()
             .w(px(width))
             .flex()
-            .flex_col()
             .border_r_1()
             .border_color(theme.border)
             .bg(theme.bar_fill())
-            .children(parts);
+            .child(self.side_rail(cx))
+            .child(content);
         Some(panel.into_any_element())
     }
 }

@@ -92,6 +92,11 @@
       ]
     },
     {
+      "id": "2c1a0263-7ed7-4953-856b-a91fa82611d7",
+      "kind": "paragraph",
+      "text": "The left panel has two tabs, Chapters and Minimap. Minimap shows the chapter in small, with its headings. A band marks the part you see. Click or drag to go to a different part."
+    },
+    {
       "id": "dd445aef-47b7-5aa6-9e90-a7d1403b796b",
       "kind": "paragraph",
       "text": "A section is a heading and the text below it. Push Alt+Shift+Up or Alt+Shift+Down to move the section that contains the cursor. In a table, these keys move a row.",

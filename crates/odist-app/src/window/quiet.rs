@@ -1,4 +1,5 @@
 use super::main_window::MainWindow;
+use super::sidebar::Shown;
 use super::status::state_text;
 use crate::files::SaveState;
 use crate::keys::Keys;
@@ -14,8 +15,7 @@ pub const SWITCH_QUIET: &str = "view.distractionFree.toggle";
 const HINT_SHOWN_FOR: Duration = Duration::from_secs(4);
 
 pub struct Quiet {
-    shows_chapters: bool,
-    shows_outline: bool,
+    side: Shown,
     shows_settings: bool,
     was_full_screen: bool,
     has_reached_full_screen: bool,
@@ -46,14 +46,14 @@ impl MainWindow {
             });
         });
         let quiet = Quiet {
-            shows_chapters: self.side.shows_chapters(),
-            shows_outline: self.side.shows_outline(),
+            side: self.side.shown(),
             shows_settings: self.settings.is_some(),
             was_full_screen: window.is_fullscreen(),
             has_reached_full_screen: window.is_fullscreen(),
             hint: Some(hint),
         };
-        self.show_panels(false, false, false, window, cx);
+        self.show_side(Shown::default(), window, cx);
+        self.show_settings(false, window, cx);
         if !quiet.was_full_screen {
             window.toggle_fullscreen();
         }
@@ -68,31 +68,9 @@ impl MainWindow {
         if !quiet.was_full_screen && window.is_fullscreen() {
             window.toggle_fullscreen();
         }
-        self.show_panels(
-            quiet.shows_chapters,
-            quiet.shows_outline,
-            quiet.shows_settings,
-            window,
-            cx,
-        );
+        self.show_side(quiet.side, window, cx);
+        self.show_settings(quiet.shows_settings, window, cx);
         self.show_quiet(window, cx);
-    }
-
-    fn show_panels(
-        &mut self,
-        chapters: bool,
-        outline: bool,
-        settings: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if self.side.shows_chapters() != chapters {
-            self.switch_chapters(window, cx);
-        }
-        if self.side.shows_outline() != outline {
-            self.switch_outline(window, cx);
-        }
-        self.show_settings(settings, window, cx);
     }
 
     fn show_quiet(&mut self, window: &mut Window, cx: &mut Context<Self>) {

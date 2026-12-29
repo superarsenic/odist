@@ -8,6 +8,7 @@ use super::menu_bar::MenuPlace;
 use super::overview::{BlockWanted, Listed, Overview};
 use super::page_form::PageForm;
 use super::panel_actions::CommandAsked;
+use super::tab_rail::{RailTab, rail, rail_tab};
 use super::table_form::TableForm;
 use super::tags_tab::TagsTab;
 use super::text_form::{StylesWanted, TextForm};
@@ -28,7 +29,6 @@ use odist_workspace::{SidePanel, Switch};
 actions!(settings_panel, [Leave]);
 
 const CONTEXT: &str = "OdistSettings";
-const RAIL: f32 = 40.0;
 const BUTTON: f32 = 30.0;
 const ICON: f32 = 18.0;
 
@@ -632,7 +632,6 @@ impl MainWindow {
     }
 
     fn rail(&self, panel: &SettingsPanel, cx: &mut Context<Self>) -> AnyElement {
-        let theme = Theme::of(cx);
         let mut buttons = Vec::new();
         let mut handles = Vec::new();
         for (tab, handle) in panel.offered.iter().copied().zip(&panel.rail) {
@@ -661,54 +660,22 @@ impl MainWindow {
                 SettingsTab::Extension(_) => format!("{id}-{label}"),
                 _ => id.to_owned(),
             };
-            let first = label.chars().next().unwrap_or_default();
-            let color = if is_shown { theme.accent } else { theme.text };
-            let button = frame(id, label.to_string(), Some(hint), true, is_shown, cx)
-                .role(Role::Tab)
-                .aria_selected(is_shown)
-                .track_focus(handle)
-                .border_1()
-                .border_color(theme.border.opacity(0.0))
-                .focus(|style| style.border_color(theme.accent))
-                .w(px(BUTTON))
-                .child(match icon_of(tab) {
-                    Some(name) => icon(name, ICON, color).into_any_element(),
-                    None => div()
-                        .text_size(px(15.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(color)
-                        .child(first.to_uppercase().to_string())
-                        .into_any_element(),
-                })
-                .on_click(cx.listener(move |main, _, window, cx| main.press_tab(tab, window, cx)));
+            let button = rail_tab(
+                RailTab {
+                    id,
+                    label: label.to_string(),
+                    hint,
+                    icon: icon_of(tab),
+                    is_shown,
+                    focus: handle,
+                },
+                cx,
+            )
+            .on_click(cx.listener(move |main, _, window, cx| main.press_tab(tab, window, cx)));
             buttons.push(button);
         }
-        div()
-            .id("settings-rail")
-            .role(Role::TabList)
-            .flex_none()
-            .w(px(RAIL))
-            .h_full()
-            .pt(space(10.0))
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(px(4.0))
+        rail("settings-rail", handles, buttons, cx)
             .border_l_1()
-            .border_color(theme.border)
-            .on_key_down(move |event, window, cx| {
-                let focused = handles.iter().position(|handle| handle.is_focused(window));
-                let next = match (event.keystroke.key.as_str(), focused) {
-                    ("up", Some(index)) => index.checked_sub(1),
-                    ("down", Some(index)) => Some(index + 1),
-                    _ => return,
-                };
-                cx.stop_propagation();
-                if let Some(handle) = next.and_then(|next| handles.get(next)) {
-                    window.focus(handle, cx);
-                }
-            })
-            .children(buttons)
             .into_any_element()
     }
 

@@ -17,11 +17,12 @@ const NAME: &str = "Sample project";
 const LANGUAGE: &str = "language";
 const SAMPLE_LANGUAGE: &str = "en-GB";
 const DICTIONARY: &str = "dictionary";
-const SAMPLE_WORDS: [&str; 9] = [
+const SAMPLE_WORDS: [&str; 10] = [
     "doc",
     "docx",
     "Esc",
     "Gruvbox",
+    "Minimap",
     "Moby",
     "Nord",
     "odt",

@@ -343,6 +343,24 @@ impl EditorView {
         cx.notify();
     }
 
+    pub fn scroll_by(&mut self, distance: f64, cx: &mut Context<Self>) {
+        let top = self.page.layout().top() + distance;
+        self.scroll_to(top, cx);
+    }
+
+    pub fn centre_on(&mut self, position: Position, cx: &mut Context<Self>) {
+        self.sight.return_to_ends();
+        self.page.layout_mut().centre(position);
+        cx.notify();
+    }
+
+    pub fn seen(&self) -> Option<[Position; 2]> {
+        let layout = self.page.layout();
+        let top = layout.top() + f64::from(self.covered_above());
+        let bottom = layout.top() + layout.view_height();
+        Some([layout.position_at(top)?, layout.position_at(bottom)?])
+    }
+
     pub fn step<R>(&mut self, cx: &mut Context<Self>, step: impl FnOnce(&mut Page) -> R) -> R {
         cx.notify();
         self.page.leave_accepted_view();

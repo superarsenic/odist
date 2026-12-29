@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 66] = [
+pub const EXPLANATIONS: [(&str, &str); 67] = [
     (
         "app.extensions.review",
         "Comments beside the page, and tracked changes.",
@@ -84,6 +84,10 @@ pub const EXPLANATIONS: [(&str, &str); 66] = [
     (
         "window.toggleMaximized",
         "Restores its size if it is maximized.",
+    ),
+    (
+        "view.minimap.toggle",
+        "The chapter in small, with its headings.",
     ),
     (
         "view.pageSetup.toggle",

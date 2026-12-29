@@ -93,6 +93,7 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.column.next", "Next column", HasChapter, ["Alt+Right"], "gl";
         "editor.column.previous", "Previous column", HasChapter, ["Alt+Left"], "gh";
         "view.outline.focus", "Go to outline", Always, ["Mod+Alt+O"], "oo";
+        "view.minimap.focus", "Go to minimap", Always, [], "om";
     }
     Window {
         "window.minimize", "Minimize window", Always, [], "vn";
@@ -100,6 +101,7 @@ pub const COMMANDS: &[Command] = commands! {
     }
     View {
         "view.outline.toggle", "Outline", Always, [], "os";
+        "view.minimap.toggle", "Minimap", Always, [], "oM";
         "view.sidebar.toggle", "Chapters sidebar", Always, ["Mod+Shift+F"], "cs";
         "view.pageSetup.toggle", "Settings panel", Always, ["Mod+Alt+Shift+L"], "vs";
         "view.pageSetup.reset", "Reset page setup", HasChangedPageSetup, [], "vR";

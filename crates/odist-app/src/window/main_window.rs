@@ -1357,6 +1357,8 @@ impl MainWindow {
             WindowCommand::SwitchChapters => self.switch_chapters(window, cx),
             WindowCommand::SwitchOutline => self.switch_outline(window, cx),
             WindowCommand::GoToOutline => self.go_to_outline(window, cx),
+            WindowCommand::SwitchMinimap => self.switch_minimap(window, cx),
+            WindowCommand::GoToMinimap => self.go_to_minimap(window, cx),
             WindowCommand::UpdateStyle => self.update_style(self.style_at_caret(cx), window, cx),
             WindowCommand::ResetStyle => self.reset_style(self.style_at_caret(cx), cx),
             WindowCommand::SwitchSettings => self.switch_settings(window, cx),
@@ -1468,7 +1470,9 @@ impl MainWindow {
                 WindowCommand::SwitchSettings
                 | WindowCommand::SwitchChapters
                 | WindowCommand::SwitchOutline
-                | WindowCommand::GoToOutline,
+                | WindowCommand::GoToOutline
+                | WindowCommand::SwitchMinimap
+                | WindowCommand::GoToMinimap,
                 _,
             ) => !self.is_start_shown(cx),
             (
@@ -1737,6 +1741,7 @@ impl MainWindow {
             Some(WindowCommand::SwitchQuiet) => self.is_quiet(),
             Some(WindowCommand::SwitchChapters) => self.side.shows_chapters(),
             Some(WindowCommand::SwitchOutline) => self.side.shows_outline(),
+            Some(WindowCommand::SwitchMinimap) => self.side.shows_minimap(),
             Some(_) => false,
             None => EditorCommand::called(command.id)
                 .zip(self.view(cx))
@@ -2025,7 +2030,7 @@ impl Render for MainWindow {
                     .flatten(),
             )
             .child(messages)
-            .children(self.sidebar(side_width, cx))
+            .children(self.sidebar(side_width, window, cx))
             .children(self.settings_panel(window, cx))
             .children(self.panel_grips(window, cx))
             .children(find_bar)

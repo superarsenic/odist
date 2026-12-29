@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.2
+
+**New**
+- The left sidebar has tabs. "Chapters" shows the chapters with the outline below them, as before.
+- The tab "Minimap" shows the chapter in small, with its headings. A band marks the part you see. Click or drag to go to a different part. The command is "View" > "Minimap". "Go to minimap" lets you use it with the keyboard: Up and Down go from heading to heading, Enter puts the cursor there.
+
 ## 0.8.1
 
 **New**
