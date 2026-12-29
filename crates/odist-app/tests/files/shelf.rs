@@ -487,6 +487,22 @@ impl Shelf {
         *self.fault.late_pictures.lock().unwrap() = Some(Vec::new());
     }
 
+    pub fn wait_for_held_pictures(&mut self, count: usize) {
+        let late = self.fault.late_pictures.clone();
+        self.wait_for("the pictures are held back", |_| {
+            let late = late.lock().unwrap();
+            late.as_ref().is_some_and(|late| late.len() == count)
+        });
+    }
+
+    pub fn let_the_first_picture_arrive(&mut self) {
+        let mut late = self.fault.late_pictures.lock().unwrap();
+        let arrive = late.as_mut().unwrap().remove(0);
+        drop(late);
+        arrive();
+        self.cx.run_until_parked();
+    }
+
     pub fn let_pictures_arrive(&mut self) {
         let late = self.fault.late_pictures.lock().unwrap().take();
         for arrive in late.unwrap() {

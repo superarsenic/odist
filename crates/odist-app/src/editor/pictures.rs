@@ -9,6 +9,7 @@ pub struct PictureWanted(pub Arc<str>);
 #[derive(Clone, Default)]
 pub struct Pictures {
     known: Vec<(Arc<str>, PictureState)>,
+    asked_too_early: Vec<Arc<str>>,
 }
 
 fn size_of(picture: &PictureState) -> usize {
@@ -50,6 +51,17 @@ impl Pictures {
     }
 
     pub fn set(&mut self, asset: &str, picture: PictureState) {
+        let early = self
+            .asked_too_early
+            .iter()
+            .position(|early| **early == *asset);
+        if let Some(early) = early {
+            self.asked_too_early.swap_remove(early);
+            if matches!(picture, PictureState::Missing) {
+                self.known.retain(|(known, _)| **known != *asset);
+                return;
+            }
+        }
         if let Some(entry) = self.known.iter_mut().find(|(known, _)| **known == *asset) {
             entry.1 = picture;
         }
@@ -64,6 +76,9 @@ impl Pictures {
     pub fn forget_missing(&mut self) {
         self.known
             .retain(|(_, picture)| !matches!(picture, PictureState::Missing));
+        let loading = self.known.iter();
+        let loading = loading.filter(|(_, picture)| matches!(picture, PictureState::Loading));
+        self.asked_too_early = loading.map(|(asset, _)| Arc::clone(asset)).collect();
     }
 }
 
@@ -95,6 +110,26 @@ mod tests {
         assert!(pictures.start_loading(visible()).is_empty());
         pictures.forget_missing();
         assert_eq!(pictures.start_loading(visible()), [Arc::from("a")]);
+    }
+
+    #[test]
+    fn a_picture_that_arrives_during_the_search_for_it_is_asked_for_again() {
+        let mut pictures = Pictures::default();
+        let visible = || vec![Arc::from("a")];
+        assert_eq!(pictures.start_loading(visible()).len(), 1);
+        pictures.forget_missing();
+        assert!(pictures.start_loading(visible()).is_empty());
+        pictures.set("a", PictureState::Missing);
+        assert_eq!(pictures.start_loading(visible()), [Arc::from("a")]);
+        pictures.set("a", PictureState::Missing);
+        assert!(pictures.start_loading(visible()).is_empty());
+        pictures.forget_missing();
+        assert_eq!(pictures.start_loading(visible()).len(), 1);
+        pictures.forget_missing();
+        pictures.set("a", picture(1));
+        assert!(is_ready(&pictures, "a"));
+        pictures.set("a", PictureState::Missing);
+        assert!(pictures.start_loading(visible()).is_empty());
     }
 
     #[test]

@@ -100,6 +100,28 @@ fn a_picture_in_a_named_register_goes_along_to_another_chapter(cx: &mut TestAppC
 }
 
 #[gpui::test]
+fn a_picture_that_arrives_during_the_search_for_it_is_shown(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let (mut shelf, id) = with_picture(&folder, cx);
+    shelf.wait_for("the first chapter shows it", |shelf| {
+        shelf.view(|view, _, _| view.pictures_ready()) == 1
+    });
+    shelf.hold_pictures_back();
+    shelf.feed("yy");
+    shelf.wait_for_held_pictures(1);
+    shelf.open("Two");
+    shelf.feed("p");
+    shelf.wait_for_held_pictures(2);
+    shelf.let_the_first_picture_arrive();
+    shelf.let_pictures_arrive();
+    shelf.wait_for("the picture is shown", |shelf| {
+        shelf.view(|view, _, _| view.pictures_ready()) == 1
+    });
+    finish(&mut shelf);
+    assert!(has_picture(&folder, "Two", &id));
+}
+
+#[gpui::test]
 fn a_deleted_picture_can_be_put_into_another_chapter(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let (mut shelf, id) = with_picture(&folder, cx);

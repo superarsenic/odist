@@ -8,6 +8,9 @@
 - "No language, not checked" is for text that no dictionary knows, for example an invented language.
 - Word files and LibreOffice files contain the languages.
 
+**Fixed**
+- A picture that was pasted into a different chapter could sometimes be shown as missing until the chapter was opened again.
+
 ## 0.7.14
 
 **New**
