@@ -1,6 +1,6 @@
 use odist_script::{Data, Facts, Place, Script, Used, Widget};
 
-const GUIDE: &str = include_str!("../../../website/extensions.md");
+const GUIDE: &str = include_str!("../../../docs/extensions.md");
 
 fn examples() -> Vec<String> {
     let guide = GUIDE.replace("\r\n", "\n");
@@ -102,7 +102,7 @@ fn the_guide_explains_everything_that_can_be_called() {
 #[test]
 fn the_guide_is_right_about_what_lua_has() {
     let row = |line: &&str| line.starts_with("| `") && line.matches(" | ").count() == 1;
-    let table = GUIDE.split("| There | Not there |").nth(1).unwrap();
+    let table = GUIDE.split("| Available | Not available |").nth(1).unwrap();
     let rows: Vec<&str> = table.lines().skip(2).take_while(row).collect();
     assert_eq!(rows.len(), 3);
     for line in rows {

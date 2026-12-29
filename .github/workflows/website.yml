@@ -2,10 +2,11 @@ name: Web page
 
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [main]
     paths:
-      - website/**
+      - docs/**
       - CHANGELOG.md
       - README.md
       - crates/odist-app/src/theme/palettes.rs
@@ -15,8 +16,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: website
+  group: website-pages
   cancel-in-progress: false
+
+env:
+  ZOLA: zola-v0.23.6-x86_64-unknown-linux-gnu.tar.gz
+  ZOLA_SHA256: 8f5132b3522412d04e395e0b25f6d68613ad272a873e54a2b3ebf664873024a4
 
 jobs:
   publish:
@@ -32,11 +37,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
+          path: odist
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: website
+          path: website
+          persist-credentials: false
+      - name: Install Zola
+        run: |
+          curl -fsSLO "https://github.com/getzola/zola/releases/download/v0.23.6/$ZOLA"
+          echo "$ZOLA_SHA256  $ZOLA" | sha256sum --check
+          mkdir "$RUNNER_TEMP/zola"
+          tar -xzf "$ZOLA" -C "$RUNNER_TEMP/zola"
+          echo "$RUNNER_TEMP/zola" >> "$GITHUB_PATH"
       - name: Build
         run: python3 -X utf8 website/build.py
+        env:
+          ODIST: ${{ github.workspace }}/odist
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: target/website
+          path: website/public
       - id: publish
         uses: actions/deploy-pages@v5
