@@ -22,7 +22,7 @@ Odist does not accept pull requests at this time.
 - GitHub Actions builds the files that are signed. The build instructions are in this repository.
 - The approver approves each release by hand.
 - Files of other projects are not signed with this certificate.
-- The accounts on GitHub and SignPath use multi-factor authentication.
+- No file is signed before the accounts on GitHub and SignPath use multi-factor authentication.
 
 ## Privacy
 
