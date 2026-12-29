@@ -17,11 +17,11 @@ use gpui_base::A11yDisabledExt;
 use gpui_component::FocusTrapElement;
 use gpui_component::scroll::ScrollableElement;
 use odist_core::StyleSheet;
-use odist_interchange::{Listed, assets_used_by};
+use odist_interchange::{MarkdownChoices, assets_used_by, portable_name};
 use odist_text::BUNDLED_FIXED_WIDTH;
 use odist_workspace::{
     ChapterContents, ExportPlan, ExportTarget, Format, ProjectPath, as_exported, image_folder_for,
-    preview_of, text_of,
+    listed_alone, preview_of, text_of,
 };
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -67,6 +67,7 @@ pub struct ExportDialog {
     preview: FocusHandle,
     option: FocusHandle,
     tags: FocusHandle,
+    obsidian: FocusHandle,
     only_this: FocusHandle,
     all: FocusHandle,
     keep: FocusHandle,
@@ -99,6 +100,7 @@ fn sentence(text: &str) -> String {
 }
 
 const INCLUDE_TAGS: &str = "Include the tags";
+const WRITE_FOR_OBSIDIAN: &str = "Write for Obsidian";
 
 fn name_of(path: &Path) -> String {
     let name = path.file_name().unwrap_or(path.as_os_str());
@@ -141,6 +143,7 @@ impl ExportDialog {
             preview: cx.focus_handle().tab_stop(true),
             option: cx.focus_handle().tab_stop(true),
             tags: cx.focus_handle().tab_stop(true),
+            obsidian: cx.focus_handle().tab_stop(true),
             only_this: cx.focus_handle(),
             all: cx.focus_handle(),
             keep: cx.focus_handle(),
@@ -264,18 +267,19 @@ impl ExportDialog {
             .with_images
             .then(|| image_folder_for(chapter.title()));
         let sheet = StyleSheet::new(self.project.read(cx).styles().clone());
-        let with_tags = self.plan.with_tags && self.project.read(cx).has_tags();
+        let choices = MarkdownChoices {
+            with_tags: self.plan.with_tags && self.project.read(cx).has_tags(),
+            for_obsidian: self.plan.for_obsidian,
+        };
+        let file = PathBuf::from(portable_name(&format!("{}.md", chapter.title())));
         let writing = cx.background_spawn(async move {
             let ChapterContents {
                 document, assets, ..
             } = contents;
-            let document = as_exported(format, document, with_tags);
-            let listed = Listed::own(&document, &sheet);
+            let document = as_exported(format, document, choices.with_tags);
+            let listed = listed_alone(&document, &sheet, &file);
             let images = images.as_deref();
-            text_of(
-                format, &document, &sheet, &assets, images, &listed, with_tags,
-            )
-            .map(preview_of)
+            text_of(format, &document, &sheet, &assets, images, &listed, choices).map(preview_of)
         });
         self.writing_text = Some(cx.spawn(async move |dialog, cx| {
             let text = writing.await.unwrap_or_default();
@@ -822,6 +826,12 @@ impl ExportDialog {
         cx.notify();
     }
 
+    fn turn_obsidian(&mut self, cx: &mut Context<Self>) {
+        self.plan.for_obsidian = !self.plan.for_obsidian;
+        self.plan_changed(cx);
+        self.show_contents(cx);
+    }
+
     fn tick(
         &self,
         name: &'static str,
@@ -868,13 +878,22 @@ impl ExportDialog {
                 paper_note(cx),
             ],
             Format::Word | Format::OpenDocument => vec![paper_note(cx)],
-            Format::Markdown => vec![self.tick(
-                "Include the images",
-                self.plan.with_images,
-                &self.option,
-                Self::turn_option,
-                cx,
-            )],
+            Format::Markdown => vec![
+                self.tick(
+                    "Include the images",
+                    self.plan.with_images,
+                    &self.option,
+                    Self::turn_option,
+                    cx,
+                ),
+                self.tick(
+                    WRITE_FOR_OBSIDIAN,
+                    self.plan.for_obsidian,
+                    &self.obsidian,
+                    Self::turn_obsidian,
+                    cx,
+                ),
+            ],
             Format::Text | Format::Json => Vec::new(),
         };
         if self.project.read(cx).has_tags() {

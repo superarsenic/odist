@@ -1,11 +1,11 @@
 use crate::folder::Folder;
 use image::{DynamicImage, ImageFormat};
-use odist_core::{BlockPicture, Document, StyleRef, given_tags};
+use odist_core::{BlockPicture, Document, StyleRef, StyleSheet, given_tags};
 use odist_interchange::assets_used_by;
 use odist_store::{DocumentStore, StoreError};
 use odist_workspace::{
-    Cancel, ImportedVault, ProjectPath, ProjectPlace, VaultProblem, VaultStep, chapters_in,
-    import_vault,
+    Cancel, ChapterContents, FileExport, Format, ImportedVault, ProjectPath, ProjectPlace,
+    VaultProblem, VaultStep, chapters_in, import_vault, write_files,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -40,6 +40,42 @@ impl Place {
 
     fn project(&self) -> PathBuf {
         self.projects().join("World")
+    }
+
+    fn export(&self) -> Self {
+        let other = Self {
+            folder: Folder::new(),
+        };
+        let exports: Vec<_> = chapters_in(&self.project())
+            .unwrap()
+            .into_iter()
+            .filter(|chapter| chapter.title() != "Import report")
+            .map(|chapter| {
+                let name = chapter.as_str().strip_suffix(".odist").unwrap();
+                FileExport {
+                    format: Format::Markdown,
+                    file: other.vault().join(format!("{name}.md")),
+                    image_folder: Some(format!("{}-images", chapter.title())),
+                    with_tags: true,
+                    for_obsidian: true,
+                    root: other.vault(),
+                    may_replace: false,
+                    chapter,
+                }
+            })
+            .collect();
+        write_files(&exports, &StyleSheet::default(), |chapter| {
+            let store = DocumentStore::open(&chapter.inside(&self.project())).unwrap();
+            let document = store.document().clone();
+            let assets = assets_used_by(&document)
+                .into_iter()
+                .map(|id| (id.to_owned(), store.asset(id).unwrap().unwrap()))
+                .collect();
+            store.close().unwrap();
+            Ok(ChapterContents::new(document, assets))
+        })
+        .unwrap();
+        other
     }
 
     fn import(&self) -> Result<ImportedVault, VaultProblem> {
@@ -293,4 +329,90 @@ fn unsuitable_folders_are_refused() {
     );
     assert!(matches!(inside, Err(VaultProblem::HoldsTheProject)));
     assert_eq!(everything_in(&place.vault()).len(), 1);
+}
+
+fn shown_in(place: &Place, name: &str) -> String {
+    let document = place.chapter(name);
+    let mut shown = format!("tags {:?}\n", given_tags(document.details()));
+    let titles: BTreeMap<_, _> = place
+        .chapters()
+        .iter()
+        .map(|file| file.strip_suffix(".odist").unwrap().to_owned())
+        .map(|name| (place.chapter(&name).id(), name))
+        .collect();
+    for block in document.blocks() {
+        if let Some(picture) = BlockPicture::of(block) {
+            let picture = picture.picture;
+            shown += &format!("picture {} {}\n", picture.asset, picture.description);
+        }
+        let Some(text) = block.text() else {
+            continue;
+        };
+        let parent = block.parent.and_then(|parent| document.node(parent));
+        let parent = parent.map(|parent| (parent.kind.clone(), parent.attributes.clone()));
+        shown += &format!("{:?} {:?} {parent:?}\n", block.style, block.list());
+        let mut letters = text.as_str().chars();
+        for run in text.runs() {
+            let part: String = letters.by_ref().take(run.length as usize).collect();
+            let goal = run.marks.link.as_deref().map(|link| {
+                ProjectPlace::of_link(link).map_or(link.to_owned(), |goal| {
+                    let name = &titles[&goal.document];
+                    let heading = goal.paragraph.map(|heading| {
+                        let chapter = place.chapter(name);
+                        chapter
+                            .node(heading)
+                            .unwrap()
+                            .text()
+                            .unwrap()
+                            .as_str()
+                            .to_owned()
+                    });
+                    format!("{name} {heading:?}")
+                })
+            });
+            shown += &format!(
+                "  {part:?} {:?} {:?} {:?} {goal:?}\n",
+                run.marks.look, run.marks.style, run.marks.highlight
+            );
+        }
+    }
+    shown
+}
+
+#[test]
+fn a_vault_survives_the_way_out_and_back() {
+    let map = picture(10);
+    let place = Place::with(&[
+        (
+            "Start.md",
+            "---\ntags: [plot, world/city]\n---\n\
+             See [[Port]], [[The Hill|a *steep* hill]], **[[The Hill|bold]]** and [[Port#The Docks: a|b_c]]. #sea/deep\n\n\
+             Text ==marked **twice** here== and a \\== b \\== c, 5 $ and 6 $, \\[\\[no\\]\\] 50 \\%\\% x \\%\\%\n\n\
+             ![[map.png|a map]]\n\n\
+             | [[Port\\|cell]] | [[#End]] |\n|---|---|\n| x | [web](https://example.org) |\n\n\
+             > [!warning] Take *care*\n> of [[Port]]\n\n\
+             - [[The Hill]]\n- [ ] todo\n\n# End\n\nlast\n"
+                .as_bytes(),
+        ),
+        ("Places/Port.md", b"# The Docks: a\n\n[[Start#End]] [[Port]]\n"),
+        ("Old/Port.md", b"ruins of [[Places/Port|the port]]\n"),
+        ("Places/The Hill.md", b"high\nand steep\n"),
+        ("map.png", &map),
+    ]);
+    place.import().unwrap();
+    let back = place.export();
+    let imported = back.import().unwrap();
+    assert_eq!(imported.chapters, 4);
+    for name in ["Start", "Places/Port", "Old/Port", "Places/The Hill"] {
+        let file = back.vault().join(format!("{name}.md"));
+        let written = fs::read_to_string(file).unwrap();
+        pretty_assert(&shown_in(&place, name), &shown_in(&back, name), &written);
+    }
+    assert_eq!(imported.report, None);
+}
+
+fn pretty_assert(before: &str, after: &str, written: &str) {
+    let lines = before.lines().zip(after.lines());
+    let other: Vec<_> = lines.filter(|(before, after)| before != after).collect();
+    assert!(before == after, "{other:#?}\n{written}");
 }

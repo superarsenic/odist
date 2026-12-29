@@ -4,6 +4,7 @@ use crate::{
     ChapterContents, FileExport, Format, MissingPicture, ProjectPath, as_exported, text_of,
 };
 use odist_core::StyleSheet;
+use odist_interchange::MarkdownChoices;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
@@ -109,7 +110,10 @@ where
         &contents.assets,
         image_folder,
         &chapters.listed_in(&document, sheet, &export.file),
-        export.with_tags,
+        MarkdownChoices {
+            with_tags: export.with_tags,
+            for_obsidian: export.for_obsidian,
+        },
     );
     let not_a_text = || problem_with(&export.file, ErrorKind::InvalidInput.into());
     let text = text.ok_or_else(not_a_text)?;

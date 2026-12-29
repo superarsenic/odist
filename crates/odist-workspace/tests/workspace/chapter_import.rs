@@ -194,6 +194,8 @@ fn an_exported_chapter_with_a_picture_comes_back_from_markdown() {
         file: place.folder.path().join("my book.md"),
         image_folder: Some("my book-images".to_owned()),
         with_tags: false,
+        for_obsidian: false,
+        root: place.folder.path().to_owned(),
         may_replace: false,
     };
     let sheet = StyleSheet::default();

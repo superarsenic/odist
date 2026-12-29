@@ -1,10 +1,10 @@
 use crate::folder::Folder;
 use crate::path;
-use odist_core::{Document, DocumentParts, Id, Node, StyleRef, StyleSheet, Text};
-use odist_interchange::{Asset, Assets, Picture};
+use odist_core::{Document, DocumentParts, Id, Marks, Node, StyleRef, StyleSheet, Text};
+use odist_interchange::{Asset, Assets, MarkdownChoices, Picture};
 use odist_workspace::{
-    ChapterContents, ExportStopped, FileExport, FileProblem, Format, ProjectPath, WrittenFiles,
-    write_files,
+    ChapterContents, ExportStopped, FileExport, FileProblem, Format, ProjectPath, ProjectPlace,
+    WrittenFiles, listed_alone, text_of, write_files,
 };
 use std::fs;
 use std::path::Path;
@@ -38,6 +38,8 @@ fn export(folder: &Folder, file: &str, format: Format) -> FileExport {
         file: folder.path().join(file),
         image_folder: (format == Format::Markdown).then(|| "one-images".to_owned()),
         with_tags: false,
+        for_obsidian: false,
+        root: folder.path().to_owned(),
         may_replace: false,
     }
 }
@@ -205,4 +207,148 @@ fn a_list_of_the_project_links_to_the_files_of_the_exported_chapters() {
         title("bare.md")
     );
     assert_eq!(written, expected);
+}
+
+fn link_to(text: &str, document: Id, paragraph: Option<Id>) -> Node {
+    let place = ProjectPlace {
+        document,
+        paragraph,
+    };
+    let marks = Marks {
+        link: Some(place.to_string().into()),
+        ..Marks::default()
+    };
+    Node::paragraph(Text::marked(text, marks))
+}
+
+fn chapter(id: Id, nodes: Vec<Node>) -> Document {
+    Document::from_parts(DocumentParts::in_order(id, nodes)).unwrap()
+}
+
+fn written_with(folder: &Folder, chapters: &[(&str, Document)], for_obsidian: bool) -> Vec<String> {
+    let exports: Vec<_> = chapters
+        .iter()
+        .map(|(name, _)| FileExport {
+            image_folder: None,
+            for_obsidian,
+            may_replace: true,
+            ..export(folder, name, Format::Markdown)
+        })
+        .collect();
+    let read = |wanted: &ProjectPath| {
+        let found = chapters
+            .iter()
+            .find(|(name, _)| path(&format!("{name}.odist")) == *wanted);
+        let document = found.unwrap().1.clone();
+        Ok(ChapterContents::new(document, Assets::new()))
+    };
+    write_files(&exports, &StyleSheet::default(), read).unwrap();
+    let texts = exports
+        .iter()
+        .map(|export| fs::read_to_string(&export.file).unwrap());
+    texts.collect()
+}
+
+#[test]
+fn links_between_exported_chapters_lead_to_their_files() {
+    let folder = Folder::new();
+    let quay = Node::paragraph(Text::plain("The: Quay")).styled(StyleRef::Heading(2));
+    let words = Node::paragraph(Text::plain("words"));
+    let (to_quay, to_words) = (Some(quay.id), Some(words.id));
+    let port = chapter(Id::generate(), vec![quay, words]);
+    let own = Id::generate();
+    let below = Node::paragraph(Text::plain("Below")).styled(StyleRef::Heading(1));
+    let start = chapter(
+        own,
+        vec![
+            link_to("chapter", port.id(), None),
+            link_to("heading", port.id(), to_quay),
+            link_to("paragraph", port.id(), to_words),
+            link_to("gone", Id::generate(), None),
+            link_to("here", own, Some(below.id)),
+            below,
+        ],
+    );
+    let back = chapter(Id::generate(), vec![link_to("back", port.id(), None)]);
+    let chapters = [
+        ("start.md", start),
+        ("part/The Port.md", port),
+        ("part/back.md", back),
+    ];
+    let written = written_with(&folder, &chapters, false);
+    assert_eq!(
+        written[0],
+        "[chapter](<part/The Port.md>)\n\n[heading](<part/The Port.md#the-quay>)\n\n\
+         [paragraph](<part/The Port.md>)\n\ngone\n\n[here](<#below>)\n\n# Below\n"
+    );
+    assert_eq!(written[2], "[back](<The Port.md>)\n");
+    let written = written_with(&folder, &chapters, true);
+    assert_eq!(
+        written[0],
+        "[[The Port|chapter]]\n\n[[The Port#The Quay|heading]]\n\n\
+         [[The Port|paragraph]]\n\ngone\n\n[[#Below|here]]\n\n# Below\n"
+    );
+}
+
+#[test]
+fn chapters_with_the_same_name_are_linked_by_their_path() {
+    let folder = Folder::new();
+    let empty = || chapter(Id::generate(), vec![Node::paragraph(Text::plain("x"))]);
+    let (one, two, three) = (empty(), empty(), empty());
+    let start = chapter(
+        Id::generate(),
+        vec![
+            link_to("one", one.id(), None),
+            link_to("two", two.id(), None),
+            link_to("v1.2", three.id(), None),
+        ],
+    );
+    let chapters = [
+        ("a/start.md", start),
+        ("a/b/Port 1.5.md", one),
+        ("a/port 1.5.md", two),
+        ("a/v1.2.md", three),
+    ];
+    let written = written_with(&folder, &chapters, true);
+    assert_eq!(
+        written[0],
+        "[[a/b/Port 1.5|one]]\n\n[[a/port 1.5|two]]\n\n[[v1.2]]\n"
+    );
+}
+
+#[test]
+fn a_link_in_a_copied_chapter_stays_in_its_own_file() {
+    let folder = Folder::new();
+    let heading = Node::paragraph(Text::plain("Here")).styled(StyleRef::Heading(1));
+    let id = Id::generate();
+    let one = chapter(id, vec![link_to("x", id, Some(heading.id)), heading]);
+    let written = written_with(&folder, &[("a.md", one.clone()), ("b.md", one)], false);
+    assert_eq!(written[0], "[x](<#here>)\n\n# Here\n");
+    assert_eq!(written[1], written[0]);
+}
+
+#[test]
+fn a_chapter_alone_links_to_its_own_headings() {
+    let heading = Node::paragraph(Text::plain("Here")).styled(StyleRef::Heading(1));
+    let id = Id::generate();
+    let nodes = vec![
+        link_to("x", id, Some(heading.id)),
+        link_to("all", id, None),
+        link_to("other", Id::generate(), None),
+        heading,
+    ];
+    let document = chapter(id, nodes);
+    let sheet = StyleSheet::default();
+    let listed = listed_alone(&document, &sheet, Path::new("One.md"));
+    let text = text_of(
+        Format::Markdown,
+        &document,
+        &sheet,
+        &Assets::new(),
+        None,
+        &listed,
+        MarkdownChoices::default(),
+    );
+    let expected = "[x](<#here>)\n\n[all](<One.md>)\n\nother\n\n# Here\n";
+    assert_eq!(text.unwrap(), expected);
 }

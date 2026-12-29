@@ -1,3 +1,6 @@
+use super::contents::Listed;
+use super::goal::Goal;
+use super::markdown::MarkdownChoices;
 use crate::link::is_external;
 use odist_core::{
     CharacterStyleRef, InlineObject, LINE_BREAK, Look, Marks, Node, StyleSheet, written_tags,
@@ -6,15 +9,18 @@ use std::fmt::Write as _;
 use std::ops::Range;
 use std::sync::Arc;
 
-const NESTED_LOOKS: [Look; 6] = [
-    Look::BOLD,
-    Look::ITALIC,
-    Look::UNDERLINE,
-    Look::STRIKETHROUGH,
-    Look::SUPERSCRIPT,
-    Look::SUBSCRIPT,
+const NESTED: [Nested; 7] = [
+    Nested::Highlight,
+    Nested::Look(Look::BOLD),
+    Nested::Look(Look::ITALIC),
+    Nested::Look(Look::UNDERLINE),
+    Nested::Look(Look::STRIKETHROUGH),
+    Nested::Look(Look::SUPERSCRIPT),
+    Nested::Look(Look::SUBSCRIPT),
 ];
 const INLINE_SYNTAX: &str = "\\`*_[]<>&~|";
+const NOT_IN_WIKI_LABELS: &str = "\\`*_[]<>~|$";
+const PAIRS_NOT_IN_WIKI_LABELS: [&str; 2] = ["==", "%%"];
 const UNSAFE_IN_ADDRESSES: &str = " ()<>\\|";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -34,12 +40,50 @@ impl LineEnd {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct Writing {
+    pub line_end: LineEnd,
+    pub is_in_a_table: bool,
+    pub for_obsidian: bool,
+}
+
+#[derive(Clone, Copy)]
+enum Nested {
+    Highlight,
+    Look(Look),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Link {
+    Web(Arc<str>),
+    Chapter(Arc<Goal>),
+}
+
 #[derive(Clone, Debug, Default)]
 struct Written {
     look: Look,
     is_code: bool,
-    link: Option<Arc<str>>,
+    is_highlighted: bool,
+    link: Option<Link>,
     object: Option<Arc<InlineObject>>,
+}
+
+impl Written {
+    fn shows(&self, nested: Nested) -> bool {
+        match nested {
+            Nested::Highlight => self.is_highlighted,
+            Nested::Look(look) => self.look.contains(look),
+        }
+    }
+
+    fn look_of_text(&self) -> (Look, bool, bool) {
+        (self.look, self.is_code, self.is_highlighted)
+    }
+
+    fn is_footnote(&self) -> bool {
+        let object = self.object.as_ref();
+        object.is_some_and(|object| object.footnote().is_some())
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -71,7 +115,14 @@ impl Letters {
         }
     }
 
-    pub fn of(node: &Node, sheet: &StyleSheet, with_tags: bool) -> Self {
+    pub fn leading_to(mut self, goal: &Arc<Goal>) -> Self {
+        for run in &mut self.runs {
+            run.link = Some(Link::Chapter(Arc::clone(goal)));
+        }
+        self
+    }
+
+    pub fn of(node: &Node, sheet: &StyleSheet, listed: &Listed, choices: MarkdownChoices) -> Self {
         let Some(text) = node.text() else {
             return Self::default();
         };
@@ -86,10 +137,10 @@ impl Letters {
             runs: text
                 .runs()
                 .iter()
-                .map(|run| written(&run.marks, sheet))
+                .map(|run| written(&run.marks, sheet, listed, choices.for_obsidian))
                 .collect(),
         };
-        if with_tags {
+        if choices.with_tags {
             letters.tags = vec![false; letters.text.len()];
             for tag in written_tags(text) {
                 letters.keep_tag(tag.from.0 as usize..tag.to.0 as usize);
@@ -102,9 +153,9 @@ impl Letters {
         let runs = self.run_of.get(tag.clone()).unwrap_or_default().iter();
         let mut looks = runs
             .filter_map(|run| self.runs.get(*run))
-            .map(|run| (run.look, run.is_code, &run.link));
+            .map(|run| (run.look_of_text(), &run.link));
         let first = looks.next();
-        if first.is_some_and(|first| !first.1 && looks.all(|look| look == first))
+        if first.is_some_and(|first| !first.0.1 && looks.all(|look| look == first))
             && let Some(letters) = self.tags.get_mut(tag)
         {
             letters.fill(true);
@@ -138,7 +189,7 @@ impl Letters {
     }
 }
 
-fn written(marks: &Marks, sheet: &StyleSheet) -> Written {
+fn written(marks: &Marks, sheet: &StyleSheet, listed: &Listed, for_obsidian: bool) -> Written {
     let characters = &sheet.styles().characters;
     let known = marks.style.filter(|style| characters.contains(*style));
     let base = known.and_then(|style| characters.built_in_base(style));
@@ -147,17 +198,25 @@ fn written(marks: &Marks, sheet: &StyleSheet) -> Written {
         Some(CharacterStyleRef::Strong) => Look::BOLD,
         _ => Look::default(),
     };
+    let shown = sheet.resolved().shown(marks);
+    let link = marks.link.as_ref().and_then(|address| {
+        if is_external(address) {
+            return Some(Link::Web(Arc::clone(address)));
+        }
+        listed.links.get(address).cloned().map(Link::Chapter)
+    });
     Written {
-        look: sheet.resolved().shown(marks).look | own,
+        look: shown.look | own,
+        is_highlighted: for_obsidian && shown.highlight.is_some(),
         is_code: base == Some(CharacterStyleRef::Code),
-        link: marks.link.clone().filter(|link| is_external(link)),
+        link,
         object: marks.object.clone(),
     }
 }
 
 pub fn render(
     letters: &Letters,
-    line_end: LineEnd,
+    writing: Writing,
     object_text: &dyn Fn(&InlineObject) -> String,
 ) -> String {
     let mut writer = Writer {
@@ -170,8 +229,9 @@ pub fn render(
                 .rev()
                 .take_while(|letter| **letter == '#' || is_blank(**letter))
                 .count(),
-        line_end,
+        writing,
         object_text,
+        wiki_target: None,
         out: String::new(),
         closed_at: 0,
     };
@@ -184,8 +244,9 @@ struct Writer<'a> {
     letters: &'a Letters,
     line_starts: Vec<LineStart>,
     trailing_hashes: usize,
-    line_end: LineEnd,
+    writing: Writing,
     object_text: &'a dyn Fn(&InlineObject) -> String,
+    wiki_target: Option<String>,
     out: String,
     closed_at: usize,
 }
@@ -224,17 +285,78 @@ impl Writer<'_> {
             let link_of = |marks: Option<&Written>| marks.and_then(|marks| marks.link.clone());
             let link = link_of(self.marks(from));
             let to = self.end_of_same(from, end, link_of);
-            if let Some(link) = link {
-                self.open_bracket();
-                self.render_span(from, to, 0);
-                self.out.push_str("](");
-                self.out.push_str(&address(&link));
-                self.out.push(')');
-            } else {
-                self.render_span(from, to, 0);
+            match link {
+                Some(link) if self.writing.for_obsidian => {
+                    self.render_link_for_obsidian(from, to, &link);
+                }
+                Some(Link::Web(link)) => self.render_link(from, to, &address(&link)),
+                Some(Link::Chapter(goal)) => self.render_link(from, to, &goal.address()),
+                None => self.render_span(from, to, 0),
             }
             from = to;
         }
+    }
+
+    fn render_link(&mut self, from: usize, to: usize, address: &str) {
+        self.open_bracket();
+        self.render_span(from, to, 0);
+        self.out.push_str("](");
+        self.out.push_str(address);
+        self.out.push(')');
+    }
+
+    fn render_link_for_obsidian(&mut self, from: usize, to: usize, link: &Link) {
+        let is_footnote = |index: &usize| self.marks(*index).is_some_and(Written::is_footnote);
+        let label = from + (from..to).take_while(is_footnote).count();
+        self.render_span(from, label, 0);
+        if label == to {
+            return;
+        }
+        let goal = match link {
+            Link::Web(link) => return self.render_link(label, to, &address(link)),
+            Link::Chapter(goal) => goal,
+        };
+        let (inner, inner_end) = self.trimmed(label, to, is_gap_beside_marks);
+        let Some(target) = self.wiki_target(inner, inner_end, goal) else {
+            return self.render_link(label, to, &goal.encoded_address());
+        };
+        self.render_span(label, inner, 0);
+        self.wiki_target = Some(target);
+        self.render_span(inner, inner_end, 0);
+        self.render_span(inner_end, to, 0);
+    }
+
+    fn wiki_target(&self, from: usize, to: usize, goal: &Goal) -> Option<String> {
+        let look = self.marks(from).map(Written::look_of_text)?;
+        let is_plain = |index| {
+            self.marks(index).is_some_and(|marks| {
+                marks.object.is_none() && !marks.is_code && marks.look_of_text() == look
+            })
+        };
+        if from >= to || !(from..to).all(is_plain) {
+            return None;
+        }
+        let label: String = self.letters.text.get(from..to)?.iter().collect();
+        let target = goal.wiki_target()?;
+        (label == target || may_label_a_wiki_link(&label)).then_some(target)
+    }
+
+    fn render_wiki_link(&mut self, start: usize, end: usize, target: &str) {
+        let label = self.letters.text.get(start..end).unwrap_or_default();
+        let label: String = label.iter().collect();
+        self.open_bracket();
+        self.out.push('[');
+        self.out.push_str(target);
+        if label != target {
+            let bar = if self.writing.is_in_a_table {
+                "\\|"
+            } else {
+                "|"
+            };
+            self.out.push_str(bar);
+            self.out.push_str(&label);
+        }
+        self.out.push_str("]]");
     }
 
     fn open_bracket(&mut self) {
@@ -246,16 +368,19 @@ impl Writer<'_> {
     }
 
     fn render_span(&mut self, start: usize, end: usize, depth: usize) {
-        let Some(look) = NESTED_LOOKS.get(depth).copied() else {
-            self.render_letters(start, end);
+        let Some(nested) = NESTED.get(depth).copied() else {
+            match self.wiki_target.take_if(|_| start < end) {
+                Some(target) => self.render_wiki_link(start, end, &target),
+                None => self.render_letters(start, end),
+            }
             return;
         };
         let mut from = start;
         while from < end {
-            let has_look = |marks: Option<&Written>| marks.is_some_and(|m| m.look.contains(look));
+            let has_look = |marks: Option<&Written>| marks.is_some_and(|marks| marks.shows(nested));
             let to = self.end_of_same(from, end, has_look);
             if has_look(self.marks(from)) {
-                self.render_marked(from, to, depth, look);
+                self.render_marked(from, to, depth, nested);
             } else {
                 self.render_span(from, to, depth + 1);
             }
@@ -263,14 +388,14 @@ impl Writer<'_> {
         }
     }
 
-    fn render_marked(&mut self, from: usize, to: usize, depth: usize, look: Look) {
+    fn render_marked(&mut self, from: usize, to: usize, depth: usize, nested: Nested) {
         let (inner, inner_end) = self.trimmed(from, to, is_gap_beside_marks);
         self.render_span(from, inner, depth + 1);
         if inner < inner_end {
             let before = std::mem::take(&mut self.out);
             self.render_span(inner, inner_end, depth + 1);
             let content = std::mem::replace(&mut self.out, before);
-            let (open, close) = self.delimiters(look, inner, inner_end, &content);
+            let (open, close) = self.delimiters(nested, inner, inner_end, &content);
             for part in [open, &content, close] {
                 self.out.push_str(part);
             }
@@ -281,7 +406,7 @@ impl Writer<'_> {
 
     fn delimiters(
         &self,
-        look: Look,
+        nested: Nested,
         from: usize,
         to: usize,
         content: &str,
@@ -293,6 +418,11 @@ impl Writer<'_> {
         let ends_in_a_tag = to
             .checked_sub(1)
             .is_some_and(|last| self.letters.is_in_tag(last));
+        let look = match nested {
+            Nested::Highlight if is_readable => return ("==", "=="),
+            Nested::Highlight => return ("<mark>", "</mark>"),
+            Nested::Look(look) => look,
+        };
         match look {
             Look::BOLD if is_readable => ("**", "**"),
             Look::BOLD => ("<strong>", "</strong>"),
@@ -331,7 +461,7 @@ impl Writer<'_> {
                 continue;
             }
             let covered = self.letters.text.get(index..index + length);
-            let code = code_markdown(covered.unwrap_or_default(), self.line_end == LineEnd::Tag);
+            let code = code_markdown(covered.unwrap_or_default(), self.writing.is_in_a_table);
             self.out.push_str(&code);
             index += length;
         }
@@ -357,7 +487,7 @@ impl Writer<'_> {
             return;
         }
         match letter {
-            LINE_BREAK => self.out.push_str(self.line_end.text()),
+            LINE_BREAK => self.out.push_str(self.writing.line_end.text()),
             '\n' | '\r' => self.out.push(' '),
             _ => {
                 if self.needs_escape(index, letter) {
@@ -375,13 +505,47 @@ impl Writer<'_> {
         let start = self.line_starts.get(index).copied();
         INLINE_SYNTAX.contains(letter)
             || match letter {
-                '#' if self.line_end == LineEnd::Space && index >= self.trailing_hashes => true,
+                '#' if self.writing.line_end == LineEnd::Space && index >= self.trailing_hashes => {
+                    true
+                }
                 '#' | '-' | '+' | '=' => start == Some(LineStart::Blank),
                 '.' | ')' => start == Some(LineStart::Digits),
                 '^' => self.out.ends_with('['),
                 _ => false,
             }
+            || self.writing.for_obsidian && self.means_something_in_obsidian(index, letter)
     }
+
+    fn means_something_in_obsidian(&self, index: usize, letter: char) -> bool {
+        let before = index.checked_sub(1);
+        let mut beside = [before, Some(index + 1)].into_iter().flatten();
+        let is_highlighted = |index| self.marks(index).map(|marks| marks.is_highlighted);
+        match letter {
+            '$' => true,
+            '%' => beside.any(|index| self.letter(index) == Some('%')),
+            '=' => beside.any(|beside| {
+                self.letter(beside) == Some('=')
+                    || is_highlighted(beside).is_some_and(|one| Some(one) != is_highlighted(index))
+            }),
+            _ => false,
+        }
+    }
+}
+
+fn may_label_a_wiki_link(label: &str) -> bool {
+    let mut entities = label.split('&').skip(1);
+    let starts_an_entity = |rest: &str| {
+        rest.chars()
+            .next()
+            .is_some_and(|letter| letter == '#' || letter.is_ascii_alphanumeric())
+    };
+    let is_unfit = |letter: char| letter.is_control() || NOT_IN_WIKI_LABELS.contains(letter);
+    !label.contains(is_unfit)
+        && !label.contains(LINE_BREAK)
+        && !PAIRS_NOT_IN_WIKI_LABELS
+            .iter()
+            .any(|pair| label.contains(pair))
+        && !entities.any(starts_an_entity)
 }
 
 fn is_blank(letter: char) -> bool {

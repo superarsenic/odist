@@ -19,8 +19,8 @@ pub use budget::Cancel;
 pub use copied::{CopiedText, read_fragment};
 pub use error::ImportError;
 pub use export::{
-    DEFAULT_IMAGE_FOLDER, Listed, markdown_anchors, markdown_with, plain_text_with, to_html,
-    to_markdown, to_plain_text,
+    DEFAULT_IMAGE_FOLDER, Goal, GoalHeading, Listed, MarkdownChoices, headings_to_link,
+    markdown_with, plain_text_with, to_html, to_markdown, to_plain_text,
 };
 pub use file_name::portable_name;
 pub use html::{

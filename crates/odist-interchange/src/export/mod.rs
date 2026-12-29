@@ -1,5 +1,6 @@
 mod content;
 mod contents;
+mod goal;
 mod html;
 mod inline;
 mod lists;
@@ -7,10 +8,11 @@ mod markdown;
 mod plain;
 
 pub use content::ContentOf;
-pub use contents::{Listed, markdown_anchors};
+pub use contents::{Listed, headings_to_link};
+pub use goal::{Goal, GoalHeading};
 pub use html::table::{HAIRLINE_COLOR, HAIRLINE_WIDTH};
 pub use html::{to_html, to_html_fragment};
-pub use markdown::{DEFAULT_IMAGE_FOLDER, markdown_with, to_markdown};
+pub use markdown::{DEFAULT_IMAGE_FOLDER, MarkdownChoices, markdown_with, to_markdown};
 pub use plain::{plain_text_with, to_plain_text};
 
 use odist_core::{Document, Id, Node, Numbers};

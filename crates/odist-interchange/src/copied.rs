@@ -4,7 +4,6 @@ use crate::html::{changed, from_html_within};
 use crate::json::from_json_within;
 use crate::{Assets, ClipboardContents, base64, to_json, without_own_look};
 use odist_core::{Document, DocumentParts, Headings, Id, Node, StyleSheet, Text, attribute};
-use std::collections::HashMap;
 use std::sync::Arc;
 
 const OWN_START: &str = "<meta name=\"odist-fragment\" content=\"";
@@ -25,7 +24,7 @@ impl CopiedText {
     ) -> Self {
         let listed = Listed {
             headings: Arc::clone(headings),
-            addresses: HashMap::new(),
+            ..Listed::default()
         };
         let fragment = &without_list_of_a_single_paragraph(fragment);
         let own = base64::encode(to_json(fragment, assets).as_bytes());

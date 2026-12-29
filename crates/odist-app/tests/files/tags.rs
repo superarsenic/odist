@@ -187,6 +187,8 @@ fn tags_are_left_out_of_exports_unless_they_are_wanted(cx: &mut TestAppContext) 
             file: file.clone(),
             image_folder: None,
             with_tags,
+            for_obsidian: false,
+            root: folder.book(),
             may_replace: true,
         };
         let project = shelf.project.clone();

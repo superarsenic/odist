@@ -1,4 +1,5 @@
 use crate::chapter_import::{chapter_name, has_extension, read_at_most};
+use crate::staging::{Staging, remove_unfinished_imports};
 use crate::vault_files::VaultFiles;
 use crate::vault_report::report_of;
 use crate::{Cancel, ProjectPath, ProjectPlace, imported_picture};
@@ -103,43 +104,6 @@ fn picture_in(files: &VaultFiles, file: usize) -> Option<(Picture, Asset)> {
     Some((imported.picture, imported.asset))
 }
 
-struct Staging {
-    folder: PathBuf,
-    is_finished: bool,
-}
-
-impl Staging {
-    fn beside(project: &Path) -> Result<Self, VaultProblem> {
-        let parent = project.parent().unwrap_or(project);
-        fs::create_dir_all(parent).map_err(VaultProblem::NotWritten)?;
-        let folder = parent.join(format!(".importing-{}", Id::generate()));
-        fs::create_dir(&folder).map_err(VaultProblem::NotWritten)?;
-        Ok(Self {
-            folder,
-            is_finished: false,
-        })
-    }
-
-    fn finish(mut self, project: &Path) -> Result<(), VaultProblem> {
-        if project.symlink_metadata().is_ok() {
-            return Err(VaultProblem::Exists);
-        }
-        fs::rename(&self.folder, project).map_err(VaultProblem::NotWritten)?;
-        self.is_finished = true;
-        Ok(())
-    }
-}
-
-impl Drop for Staging {
-    fn drop(&mut self) {
-        if !self.is_finished
-            && let Err(error) = fs::remove_dir_all(&self.folder)
-        {
-            eprintln!("{} cannot be removed: {error}", self.folder.display());
-        }
-    }
-}
-
 pub fn import_vault<C>(
     vault: &Path,
     project: &Path,
@@ -194,7 +158,9 @@ where
             Err(problem) => unread.push(format!("{}: {problem}", files.path_of(*note))),
         }
     }
-    let staging = Staging::beside(project)?;
+    let projects = project.parent().unwrap_or(project);
+    remove_unfinished_imports(projects);
+    let staging = Staging::inside(projects).map_err(VaultProblem::NotWritten)?;
     let mut taken = HashSet::new();
     let mut written = Vec::new();
     for (done, note) in notes.iter().enumerate() {
@@ -212,7 +178,7 @@ where
             .map(|(_, asset)| asset)
             .collect();
         let chapter = free_path(files.path_of(*note), &mut taken)?;
-        save(&staging.folder, &chapter, &document, &assets, &mut create)?;
+        save(staging.folder(), &chapter, &document, &assets, &mut create)?;
         written.push(ReadNote {
             path: files.path_of(*note).to_owned(),
             document: document.id(),
@@ -230,11 +196,14 @@ where
     let mut report = None;
     if let Some(told) = report_of(&written, &unread, &others) {
         let chapter = free_path(REPORT, &mut taken)?;
-        save(&staging.folder, &chapter, &told, &[], &mut create)?;
+        save(staging.folder(), &chapter, &told, &[], &mut create)?;
         report = Some(chapter);
     }
     go_on(cancel)?;
-    staging.finish(project)?;
+    if project.symlink_metadata().is_ok() {
+        return Err(VaultProblem::Exists);
+    }
+    staging.finish(project).map_err(VaultProblem::NotWritten)?;
     Ok(ImportedVault {
         chapters: written.len(),
         report,

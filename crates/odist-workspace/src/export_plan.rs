@@ -42,8 +42,10 @@ pub struct FileExport {
     pub chapter: ProjectPath,
     pub format: Format,
     pub file: PathBuf,
+    pub root: PathBuf,
     pub image_folder: Option<String>,
     pub with_tags: bool,
+    pub for_obsidian: bool,
     pub may_replace: bool,
 }
 
@@ -81,6 +83,7 @@ pub struct ExportPlan {
     pub with_outline: bool,
     pub with_images: bool,
     pub with_tags: bool,
+    pub for_obsidian: bool,
 }
 
 impl Format {
@@ -149,6 +152,7 @@ impl Default for ExportPlan {
             with_outline: true,
             with_images: true,
             with_tags: false,
+            for_obsidian: false,
         }
     }
 }
@@ -310,7 +314,7 @@ impl ExportPlan {
         let only = self.included().next().cloned().into_iter();
         let files = only.map(|chapter| FileExport {
             may_replace: true,
-            ..self.file_export(chapter, file.clone())
+            ..self.file_export(chapter, file.clone(), file.parent().unwrap_or(&file))
         });
         Ok(ExportTarget::Files(files.collect()))
     }
@@ -364,13 +368,13 @@ impl ExportPlan {
             });
             let without_case = |file: &Path| file.to_string_lossy().to_lowercase();
             if let Some(file) = numbered.find(|file| taken.insert(without_case(file))) {
-                files.push(self.file_export(chapter.clone(), file));
+                files.push(self.file_export(chapter.clone(), file, &folder));
             }
         }
         files
     }
 
-    fn file_export(&self, chapter: ProjectPath, file: PathBuf) -> FileExport {
+    fn file_export(&self, chapter: ProjectPath, file: PathBuf, root: &Path) -> FileExport {
         let title = file.file_stem().map(|name| name.to_string_lossy());
         let has_images = self.format == Format::Markdown && self.with_images;
         FileExport {
@@ -379,6 +383,8 @@ impl ExportPlan {
                 .map(|title| image_folder_for(&title)),
             format: self.format,
             with_tags: self.with_tags,
+            for_obsidian: self.format == Format::Markdown && self.for_obsidian,
+            root: root.to_owned(),
             may_replace: false,
             chapter,
             file,

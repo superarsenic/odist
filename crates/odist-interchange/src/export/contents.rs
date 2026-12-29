@@ -1,4 +1,5 @@
 use super::content::ContentOf;
+use super::goal::{Goal, GoalHeading};
 use odist_core::edit::heading_title;
 use odist_core::{ContentsEntry, Document, Headings, Id, Node, NodeKind, StyleSheet};
 use std::collections::{HashMap, HashSet};
@@ -7,7 +8,8 @@ use std::sync::Arc;
 #[derive(Clone, Debug, Default)]
 pub struct Listed {
     pub headings: Arc<Headings>,
-    pub addresses: HashMap<(Id, Id), String>,
+    pub goals: HashMap<(Id, Id), Arc<Goal>>,
+    pub links: HashMap<Arc<str>, Arc<Goal>>,
 }
 
 pub struct NestedEntry {
@@ -18,12 +20,20 @@ pub struct NestedEntry {
 impl Listed {
     pub fn own(document: &Document, sheet: &StyleSheet) -> Self {
         let headings = Headings::of(document, sheet.resolved(), &[]);
-        let anchors = markdown_anchors(document, sheet).into_iter();
-        let addresses =
-            anchors.map(|(heading, anchor)| ((document.id(), heading), format!("#{anchor}")));
+        let goals = headings_to_link(document, sheet)
+            .into_iter()
+            .map(|(id, heading)| {
+                let goal = Goal {
+                    is_own: true,
+                    heading: Some(heading),
+                    ..Goal::default()
+                };
+                ((document.id(), id), Arc::new(goal))
+            });
         Self {
             headings: headings.into(),
-            addresses: addresses.collect(),
+            goals: goals.collect(),
+            links: HashMap::new(),
         }
     }
 
@@ -40,16 +50,15 @@ impl Listed {
         entries.collect()
     }
 
-    pub fn address_of(&self, entry: &ContentsEntry) -> Option<&str> {
-        let address = self.addresses.get(&(entry.document, entry.heading));
-        address.map(String::as_str)
+    pub fn goal_of(&self, entry: &ContentsEntry) -> Option<&Arc<Goal>> {
+        self.goals.get(&(entry.document, entry.heading))
     }
 }
 
-pub fn markdown_anchors(document: &Document, sheet: &StyleSheet) -> HashMap<Id, String> {
+pub fn headings_to_link(document: &Document, sheet: &StyleSheet) -> HashMap<Id, GoalHeading> {
     let content = ContentOf::new(document, sheet);
     let mut taken = HashSet::new();
-    let mut anchors = HashMap::new();
+    let mut headings = HashMap::new();
     for node in document.body_blocks() {
         let is_in_cell = document
             .ancestors(node.id)
@@ -63,10 +72,10 @@ pub fn markdown_anchors(document: &Document, sheet: &StyleSheet) -> HashMap<Id, 
         let mut free = std::iter::once(anchor.clone()).chain(numbered);
         if let Some(anchor) = free.find(|anchor| !taken.contains(anchor)) {
             taken.insert(anchor.clone());
-            anchors.insert(node.id, anchor);
+            headings.insert(node.id, GoalHeading { anchor, title });
         }
     }
-    anchors
+    headings
 }
 
 fn anchor_of(title: &str) -> String {

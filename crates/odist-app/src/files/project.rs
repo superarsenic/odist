@@ -32,7 +32,7 @@ use odist_store::{
 use odist_text::{Fonts, Typesetter};
 use odist_workspace::{
     ChapterOrder, ComputerSettings, InstalledExtensions, Panes, Place, ProjectPath, Spelling,
-    Switch, chapters_in, write_sample_project,
+    Switch, chapters_in, remove_unfinished_imports, write_sample_project,
 };
 use serde_json::Value;
 use std::ffi::OsStr;
@@ -455,7 +455,11 @@ impl Project {
 
     pub fn recover(&self, cx: &mut Context<Self>) {
         let work_folder = self.computer.work_folder();
-        let recovering = cx.background_spawn(async move { recover_working_copies(&work_folder) });
+        let projects = self.projects_folder();
+        let recovering = cx.background_spawn(async move {
+            remove_unfinished_imports(&projects);
+            recover_working_copies(&work_folder)
+        });
         cx.spawn(async move |project, cx| {
             let recovered = recovering.await.unwrap_or_default();
             let texts: Vec<String> = recovered.iter().map(recovered_text).collect();

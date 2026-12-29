@@ -478,3 +478,30 @@ fn the_number_of_pages_appears_in_a_preview_that_was_drawn_empty(cx: &mut TestAp
     shelf.strike("escape");
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn markdown_is_written_for_obsidian_when_it_is_chosen(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    folder.write("Two", "a == b");
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.cx.simulate_resize(size(px(1300.0), px(850.0)));
+    shelf.open("Two");
+    shelf.command("workspace.exportChapter");
+    assert!(!shelf.has("Write for Obsidian"));
+    shelf.point_and_click("export-format-Plain text");
+    assert!(!shelf.has("Write for Obsidian"));
+    shelf.point_and_click("export-format-Markdown");
+    shelf.wait_for_sight_of("export-text-a == b\n");
+    assert!(!shelf.export_window(|dialog, _| dialog.plan().for_obsidian));
+    shelf.point_and_click("Include the images");
+    shelf.strike("tab space");
+    shelf.release("space");
+    assert!(shelf.export_window(|dialog, _| dialog.plan().for_obsidian));
+    shelf.wait_for_sight_of("export-text-a \\=\\= b\n");
+    let file = folder.0.join("Two.md");
+    shelf.will_choose(file.clone());
+    shelf.point_and_click("Export…");
+    shelf.wait_until_closed();
+    assert_eq!(read(&file), "a \\=\\= b\n");
+    finish(&mut shelf);
+}

@@ -1,6 +1,7 @@
 use super::content::ContentOf;
 use super::contents::{Listed, NestedEntry};
-use super::inline::{Letters, LineEnd, render};
+use super::goal::escaped_path;
+use super::inline::{Letters, LineEnd, Writing, render};
 use super::joined_blocks;
 use super::lists::Lists;
 use crate::asset::Assets;
@@ -21,6 +22,12 @@ const RULE: &str = "---\n";
 const YAML_VALUES: [&str; 9] = ["true", "false", "null", "yes", "no", "on", "off", "y", "n"];
 const SPACES_PER_LEVEL: usize = 2;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MarkdownChoices {
+    pub with_tags: bool,
+    pub for_obsidian: bool,
+}
+
 pub fn to_markdown(
     document: &Document,
     sheet: &StyleSheet,
@@ -28,7 +35,8 @@ pub fn to_markdown(
     image_folder: &str,
 ) -> String {
     let listed = Listed::own(document, sheet);
-    markdown_with(document, sheet, images, image_folder, &listed, false)
+    let choices = MarkdownChoices::default();
+    markdown_with(document, sheet, images, image_folder, &listed, choices)
 }
 
 pub fn markdown_with(
@@ -37,7 +45,7 @@ pub fn markdown_with(
     images: &Assets,
     image_folder: &str,
     listed: &Listed,
-    with_tags: bool,
+    choices: MarkdownChoices,
 ) -> String {
     let path = |(id, asset): (&String, &crate::Asset)| {
         let file = asset.file_name(id);
@@ -46,11 +54,11 @@ pub fn markdown_with(
     let source = Source {
         content: ContentOf::new(document, sheet),
         listed,
-        with_tags,
+        choices,
         images: images.iter().map(path).collect(),
     };
     let mut out = String::new();
-    if with_tags {
+    if choices.with_tags {
         out += &front_matter(&given_tags(document.details()));
     }
     out += &source.markdown_of(&source.content.body(), true);
@@ -61,7 +69,7 @@ pub fn markdown_with(
 struct Source<'a> {
     content: ContentOf<'a>,
     listed: &'a Listed,
-    with_tags: bool,
+    choices: MarkdownChoices,
     images: HashMap<String, String>,
 }
 
@@ -171,13 +179,22 @@ impl<'a> Source<'a> {
 
     fn inline(&self, node: &Node, line_end: LineEnd) -> String {
         self.letters(
-            &Letters::of(node, self.content.sheet, self.with_tags),
+            &Letters::of(node, self.content.sheet, self.listed, self.choices),
             line_end,
         )
     }
 
     fn letters(&self, letters: &Letters, line_end: LineEnd) -> String {
-        render(letters, line_end, &|object| self.object(object))
+        self.written(letters, line_end, line_end == LineEnd::Tag)
+    }
+
+    fn written(&self, letters: &Letters, line_end: LineEnd, is_in_a_table: bool) -> String {
+        let writing = Writing {
+            line_end,
+            is_in_a_table,
+            for_obsidian: self.choices.for_obsidian,
+        };
+        render(letters, writing, &|object| self.object(object))
     }
 
     fn object(&self, object: &InlineObject) -> String {
@@ -199,20 +216,20 @@ impl<'a> Source<'a> {
         }
     }
 
-    fn entry(&self, entry: &ContentsEntry) -> String {
+    fn entry(&self, entry: &ContentsEntry, is_in_a_table: bool) -> String {
         let letters = Letters::plain(&entry.title, Look::default());
-        let label = self.letters(&letters, LineEnd::Space);
-        match self.listed.address_of(entry) {
-            Some(address) => format!("[{label}](<{}>)", escaped_path(address)),
-            None => label,
-        }
+        let letters = match self.listed.goal_of(entry) {
+            Some(goal) => letters.leading_to(goal),
+            None => letters,
+        };
+        self.written(&letters, LineEnd::Space, is_in_a_table)
     }
 
     fn contents(&self, contents: &Node) -> String {
         let entries = self.listed.entries_of(contents).into_iter();
         let lines = entries.map(|NestedEntry { depth, entry }| {
             let indent = " ".repeat(depth * SPACES_PER_LEVEL);
-            format!("{indent}- {}\n", self.entry(&entry))
+            format!("{indent}- {}\n", self.entry(&entry, false))
         });
         lines.collect()
     }
@@ -233,9 +250,16 @@ impl<'a> Source<'a> {
         };
         let label = self.content.sheet.resolved().callout(callout).label;
         let title = label.filter(|title| mark.is_empty() || **title != *usual_title);
-        let title = title.map_or_else(String::new, |title| self.bold_line(&title));
         let items = self.content.items(callout.children().iter().copied());
         let content = self.markdown_of(&items, true);
+        if self.choices.for_obsidian && !mark.is_empty() {
+            let title = title.map_or_else(String::new, |title| {
+                let title = Letters::plain(&title, Look::default());
+                format!(" {}", self.letters(&title, LineEnd::Space))
+            });
+            return quote(&[mark.trim_end(), &title, "\n", &content].concat());
+        }
+        let title = title.map_or_else(String::new, |title| self.bold_line(&title));
         quote(&[mark, &title, &content].concat())
     }
 
@@ -282,7 +306,7 @@ impl<'a> Source<'a> {
                 Some(picture) => self.picture(&picture),
                 None if node.kind == NodeKind::Contents => {
                     let entries = self.listed.entries_of(node).into_iter();
-                    let entries = entries.map(|nested| self.entry(&nested.entry));
+                    let entries = entries.map(|nested| self.entry(&nested.entry, true));
                     entries.collect::<Vec<_>>().join("<br>")
                 }
                 None => self.inline(node, LineEnd::Tag),
@@ -338,16 +362,4 @@ fn quote(text: &str) -> String {
             line => format!("> {line}"),
         })
         .collect()
-}
-
-fn escaped_path(path: &str) -> String {
-    let mut out = String::with_capacity(path.len());
-    for letter in path.chars() {
-        match letter {
-            '<' | '>' | '\\' => out.extend(['\\', letter]),
-            '%' => out += "%25",
-            _ => out.push(letter),
-        }
-    }
-    out
 }

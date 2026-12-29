@@ -285,7 +285,7 @@ fn the_text_of_a_chapter_can_leave_the_pictures_out() {
             &assets,
             folder,
             &Default::default(),
-            false,
+            Default::default(),
         )
     };
     let with = written(Format::Markdown, Some("One-images")).unwrap();
@@ -319,7 +319,31 @@ fn plain_text_is_written_for_txt() {
         &Assets::new(),
         None,
         &Default::default(),
-        false,
+        Default::default(),
     );
     assert_eq!(text.unwrap(), "The end.\n");
+}
+
+#[test]
+fn only_markdown_files_are_written_for_obsidian_and_know_their_folder() {
+    let mut plan = plan(ExportScope::Project);
+    assert!(!plan.for_obsidian);
+    plan.for_obsidian = true;
+    plan.format = Format::Markdown;
+    let exports = files(plan.target(Path::new("out"), &[]));
+    let root = Path::new("out").join(plan.folder_name());
+    assert!(
+        exports
+            .iter()
+            .all(|export| export.for_obsidian && export.root == root)
+    );
+    plan.format = Format::Text;
+    let exports = files(plan.target(Path::new("out"), &[]));
+    assert!(exports.iter().all(|export| !export.for_obsidian));
+    plan.format = Format::Markdown;
+    plan.include_only_shown();
+    plan.with_images = false;
+    let exports = files(plan.target(Path::new("out/One.md"), &[]));
+    assert!(exports[0].for_obsidian);
+    assert_eq!(exports[0].root, Path::new("out"));
 }

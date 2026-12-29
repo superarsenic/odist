@@ -8,8 +8,8 @@ use odist_core::{
     attribute, count_tags, given_tags,
 };
 use odist_interchange::{
-    Asset, Assets, DEFAULT_IMAGE_FOLDER, ImagePath, ImportError, Listed, MarkdownImport, Picture,
-    from_json, from_markdown, markdown_with, to_json, to_markdown,
+    Asset, Assets, DEFAULT_IMAGE_FOLDER, ImagePath, ImportError, Listed, MarkdownChoices,
+    MarkdownImport, Picture, from_json, from_markdown, markdown_with, to_json, to_markdown,
 };
 use proptest::prelude::*;
 
@@ -73,7 +73,11 @@ fn with_its_tags(document: &Document) -> String {
     let sheet = StyleSheet::default();
     let document = with_given_tags_in_text(document);
     let listed = Listed::own(&document, &sheet);
-    markdown_with(&document, &sheet, &Assets::new(), "", &listed, true)
+    let choices = MarkdownChoices {
+        with_tags: true,
+        ..MarkdownChoices::default()
+    };
+    markdown_with(&document, &sheet, &Assets::new(), "", &listed, choices)
 }
 
 fn tags_of(document: &Document) -> Vec<String> {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.9
+
+**New**
+- Links between chapters are kept in Markdown exports. They lead to the exported files and their headings.
+- Select "Write for Obsidian" in the export window to open the exported folder as an Obsidian vault. Links and tables of contents are then written as Obsidian links, and highlighted text stays highlighted, without its colour.
+
 ## 0.8.8
 
 **New**
