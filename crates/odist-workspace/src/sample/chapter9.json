@@ -72,7 +72,7 @@
       "id": "804b1090-be11-5363-a244-309b372df4e7",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Review: comments"
+      "text": "Review: comments and tracked changes"
     },
     {
       "id": "2ac6dd6c-d442-5e25-bd63-e9dcf5557097",
@@ -90,6 +90,27 @@
         {"length": 28},
         {"length": 12, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 48}
+      ]
+    },
+    {
+      "id": "c243d53b-da17-52a8-b539-22130a7a1400",
+      "kind": "paragraph",
+      "text": "Track changes records what you add and delete in the chapter. Push Ctrl+Alt+Shift+E to start or stop it. New text is underlined, and deleted text is struck through. Put the cursor in a change and use Accept change or Reject change. Accept all changes and Reject all changes do this for the full chapter. Show changes as accepted shows the completed text.",
+      "runs": [
+        {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 54},
+        {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 117},
+        {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 4},
+        {"length": 13, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 2},
+        {"length": 18, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 5},
+        {"length": 18, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 31},
+        {"length": 24, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 26}
       ]
     },
     {

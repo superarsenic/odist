@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1
+
+**New**
+- "Import files…" on the welcome screen makes a new project from Word, LibreOffice, Markdown or JSON files. Each file becomes a chapter. If you do not type a name for the project, it gets the name of the first file. The same command is in the project menu: "New project from files…".
+- The sample project explains more functions: spelling and languages, tracked changes, headers and footers, search in all chapters, folders, and the import of Word files.
+
 ## 0.8.0
 
 **New**

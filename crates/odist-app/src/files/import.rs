@@ -1,14 +1,17 @@
 use super::computer::{Computer, Opened, OpeningNotes};
-use super::problem::Problem;
+use super::problem::{Problem, in_plain_words};
 use super::project::{Project, ProjectEvent};
 use crate::platform::dialogs;
 use gpui::{AppContext, Context, Window};
 use odist_core::StyleSheet;
-use odist_store::DocumentStore;
+use odist_interchange::portable_name;
+use odist_store::{DocumentStore, StoreError};
 use odist_workspace::import_chapter;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 const NOT_IMPORTED: &str = "Some files were not imported";
+const NO_PROJECT: &str = "The project was not created";
 const WITHOUT_IMAGES: &str = "Imported without some images";
 const ABOUT_IMAGES: &str =
     "These images are missing or can't be shown. Their descriptions are in the text instead.";
@@ -53,7 +56,86 @@ impl Imported {
     }
 }
 
+fn folder_named_after(file: &Path, projects: &Path) -> PathBuf {
+    let name = file.file_stem().unwrap_or(file.as_os_str());
+    let name = portable_name(&name.to_string_lossy());
+    let first = projects.join(&name);
+    let numbered = (2..).map(|number| projects.join(format!("{name} {number}")));
+    let mut folders = std::iter::once(first.clone()).chain(numbered);
+    folders
+        .find(|folder| folder.symlink_metadata().is_err())
+        .unwrap_or(first)
+}
+
 impl Project {
+    pub fn choose_files_for_new_project(
+        &mut self,
+        name: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        let named = if name.trim().is_empty() {
+            None
+        } else {
+            Some(self.folder_for_new(name)?)
+        };
+        let choosing = dialogs(cx).choose_files("Import", cx);
+        cx.spawn_in(window, async move |project, cx| {
+            let chosen = choosing.await;
+            let _ = project.update_in(cx, |project, window, cx| match chosen {
+                Ok(files) => project.import_as_new(named, files, window, cx),
+                Err(error) => {
+                    let problem = Problem::plain("The files can't be chosen", error);
+                    cx.emit(ProjectEvent::Problem(problem));
+                }
+            });
+        })
+        .detach();
+        Ok(())
+    }
+
+    fn import_as_new(
+        &mut self,
+        named: Option<PathBuf>,
+        files: Vec<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(first) = files.first() else {
+            return;
+        };
+        let folder = named.unwrap_or_else(|| folder_named_after(first, &self.projects_folder()));
+        let computer = self.computer().clone();
+        let creating = folder.clone();
+        let importing = cx.background_spawn(async move {
+            fs::create_dir_all(&creating)?;
+            let sheet = StyleSheet::default();
+            let mut imported = Imported::from(&files, &creating, &sheet, &computer);
+            if let Some((_, store)) = imported.last.take() {
+                store.close()?;
+            } else {
+                let _ = fs::remove_dir(&creating);
+            }
+            Ok::<_, StoreError>(imported)
+        });
+        cx.spawn_in(window, async move |project, cx| {
+            let imported = importing.await;
+            let _ = project.update_in(cx, |project, window, cx| match imported {
+                Ok(imported) => {
+                    if imported.count > 0 {
+                        project.open_folder(folder, window, cx);
+                    }
+                    project.take_imported(imported, window, cx);
+                }
+                Err(error) => {
+                    let problem = Problem::plain(NO_PROJECT, in_plain_words(&error));
+                    cx.emit(ProjectEvent::Problem(problem));
+                }
+            });
+        })
+        .detach();
+    }
+
     pub fn choose_chapters_to_import(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.folder().is_none() {
             return;

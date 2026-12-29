@@ -62,6 +62,8 @@ const KEYS: &[(&str, &str)] = &[
     ("Ctrl+Alt+R", "editor.revision.create"),
     ("Ctrl+Alt+Right", "view.split.right"),
     ("Ctrl+Alt+S", "editor.styles.edit"),
+    ("Ctrl+Alt+Shift+E", "editor.change.track"),
+    ("Ctrl+Alt+Shift+F", "editor.findInProject"),
     ("Ctrl+Alt+Shift+L", "view.pageSetup.toggle"),
     ("Ctrl+Alt+Shift+P", "view.whitePages.toggle"),
     ("Ctrl+Alt+Shift+V", "editor.vim.toggle"),
@@ -111,6 +113,7 @@ const KEYS: &[(&str, &str)] = &[
     ("F2", "workspace.renameChapter"),
     ("F3", "editor.findNext"),
     ("F6", "view.split.next"),
+    ("F7", "editor.spelling.suggest"),
     ("Shift+Enter", "editor.lineBreak"),
     ("Shift+F3", "editor.findPrevious"),
 ];

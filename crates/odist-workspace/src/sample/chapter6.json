@@ -86,6 +86,22 @@
       "text": "The text after the columns has the full width again."
     },
     {
+      "id": "ef5d12ec-bee6-5c97-bae7-48415e0d6642",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Headers and footers"
+    },
+    {
+      "id": "5c8c9d17-99db-5e8e-9641-31a4fdf3ec31",
+      "kind": "paragraph",
+      "text": "A page can have a header and a footer. Each has three positions: left, centre and right. A position can show the title of the project, the title of the chapter or your text. The Page tab in the settings panel contains these fields."
+    },
+    {
+      "id": "3e6d73e6-4755-5837-8537-1df36165b1a6",
+      "kind": "paragraph",
+      "text": "Left pages can have a different header and footer. The first page of a chapter does not have a header or a footer, unless you set this to on. PDF, Word and LibreOffice files contain the headers and footers."
+    },
+    {
       "id": "74b27b4c-6230-5634-88b1-74a71f91b491",
       "kind": "paragraph",
       "style": "Heading 1",

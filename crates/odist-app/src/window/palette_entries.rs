@@ -594,16 +594,19 @@ mod tests {
         let shown = |query| titles(&offered.entries(query)).join("|");
         assert_eq!(
             shown(""),
-            "Novel|Old Diary|Create project…|Open project file…|Open folder…"
+            "Novel|Old Diary|Create project…|Open project file…|Open folder…|New project from files…"
         );
         assert_eq!(
             shown(" diary"),
-            "Old Diary|Create project “diary”|Open project file…|Open folder…"
+            "Old Diary|Create project “diary”|Open project file…|Open folder…|New project from files…"
         );
-        assert_eq!(shown("nOVEL "), "Novel|Open project file…|Open folder…");
+        assert_eq!(
+            shown("nOVEL "),
+            "Novel|Open project file…|Open folder…|New project from files…"
+        );
         assert_eq!(
             shown("Nvl"),
-            "Create project “Nvl”|Open project file…|Open folder…"
+            "Create project “Nvl”|Open project file…|Open folder…|New project from files…"
         );
         let entries = offered.entries("");
         assert_eq!(entries[0].badge, "current");

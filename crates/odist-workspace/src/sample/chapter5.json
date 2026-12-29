@@ -148,6 +148,15 @@
       ]
     },
     {
+      "id": "12fb5590-94dd-5271-870e-ff92ace34b88",
+      "kind": "paragraph",
+      "text": "Footnotes on pages shows each footnote at the bottom of its page. If you set it to off, the notes are at the end of the chapter.",
+      "runs": [
+        {"length": 18, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 110}
+      ]
+    },
+    {
       "id": "01a2b53f-e496-7681-9518-32d18e64f4b8",
       "kind": "notes"
     },

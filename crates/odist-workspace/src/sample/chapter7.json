@@ -32,6 +32,16 @@
       ]
     },
     {
+      "id": "670b77f6-9746-57b0-80bf-b6d505b134b8",
+      "kind": "paragraph",
+      "text": "Push Ctrl+Alt+Shift+F to search all chapters of the project. The results are below the names of their chapters. Click a result to go to it.",
+      "runs": [
+        {"length": 5},
+        {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 118}
+      ]
+    },
+    {
       "id": "53e806a1-ce66-5a18-994a-916291f654db",
       "kind": "callout",
       "attributes": {"kind":"custom:d4f1cf95-54c9-57a3-82e4-afb27aaf869a"}
@@ -135,6 +145,16 @@
       "id": "f8c79b5b-7f31-4720-a970-feb2e5695e2d",
       "kind": "paragraph",
       "text": "Preferences has a list of colour schemes, for example Nord, Solarized and Gruvbox. Each scheme has light and dark colours."
+    },
+    {
+      "id": "67e96f99-d4ad-5fc9-ade3-33f6ee62ee51",
+      "kind": "paragraph",
+      "text": "You can also change the accent colour, the cursor, and the font and size of the interface. Metallic colours gives the bars a metallic look.",
+      "runs": [
+        {"length": 91},
+        {"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 32}
+      ]
     },
     {
       "id": "5aa5bc5e-2f8a-529b-8762-7b1397b348ca",
@@ -457,10 +477,79 @@
       ]
     },
     {
+      "id": "e08d1fdc-b0a0-5477-ba87-beb3f8cadd9e",
+      "kind": "paragraph",
+      "style": "Heading 1",
+      "text": "Spelling and languages"
+    },
+    {
+      "id": "756560b3-2ade-5cf4-b581-db55824fa3d0",
+      "kind": "paragraph",
+      "text": "Odist puts a wavy line below each word that is not in the dictionary. Click the word with the right mouse button to see corrections. You can also push F7 to go to the next unknown word of the chapter. Check spelling sets these lines to on or off.",
+      "runs": [
+        {"length": 151},
+        {"length": 2, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 48},
+        {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 31}
+      ]
+    },
+    {
+      "id": "c540075f-ff5e-572f-9b50-85eb2ef198de",
+      "kind": "paragraph",
+      "text": "A name can be correct, but not in the dictionary. Add it to the dictionary of the project or to your own dictionary. Odist uses your own dictionary in all projects on this computer. Added words… shows the words that you added. Unknown words… lists all unknown words of the project and how many times each word occurs.",
+      "runs": [
+        {"length": 182},
+        {"length": 12, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 33},
+        {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 76}
+      ]
+    },
+    {
+      "id": "b70d570e-2f2d-5d25-9fd8-458bdb37c21d",
+      "kind": "callout",
+      "attributes": {"kind":"custom:d4f1cf95-54c9-57a3-82e4-afb27aaf869a"}
+    },
+    {
+      "id": "848471df-1100-5965-ace4-b214af222b61",
+      "kind": "paragraph",
+      "parent": "b70d570e-2f2d-5d25-9fd8-458bdb37c21d",
+      "text": "Remove one letter from a word in this box. Push the space bar, and then push F7. Select the correct word.",
+      "runs": [
+        {"length": 77},
+        {"length": 2, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 26}
+      ]
+    },
+    {
+      "id": "e6997ff6-1573-5f83-9a2c-e9d58ad34629",
+      "kind": "paragraph",
+      "text": "Project language… sets the language of the full project. Chapter language… sets a different language for one chapter. Text language… sets the language of the selected text. If you do not select text, it sets the language of the paragraph.",
+      "runs": [
+        {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 40},
+        {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 44},
+        {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 106}
+      ]
+    },
+    {
+      "id": "ec4c0e55-91f8-56f5-9c3e-31b9a3ab741f",
+      "kind": "paragraph",
+      "text": "Odist has dictionaries for English, Dutch, French, German, Italian, Polish, Portuguese, Romanian, Russian, Spanish and Ukrainian. If you write in an invented language, select “No language, not checked”."
+    },
+    {
+      "id": "21e026bc-2ff9-5c48-9c55-98f5354e344d",
+      "kind": "paragraph",
+      "text": "A PDF contains the language of the project for screen readers. Word and LibreOffice files also contain the languages of chapters and text."
+    },
+    {
       "id": "0c63f2c7-0cf8-5006-85b4-366aa8895b70",
       "kind": "paragraph",
       "style": "Heading 1",
-      "text": "Preferences, keys and language"
+      "text": "Preferences and keys"
     },
     {
       "id": "6d35f20a-9d12-596b-9c11-2bc05a7eed8c",
@@ -477,12 +566,14 @@
       ]
     },
     {
-      "id": "0d985c0f-807b-5e3d-a4d1-e18eada18060",
+      "id": "e79a9f66-3891-5d14-b096-1b5598bc49ad",
       "kind": "paragraph",
-      "text": "Project language… sets the language of the text. A PDF contains this language for screen readers.",
+      "text": "Export preferences… saves your preferences and your keys in one file. Import preferences… uses this file on a different computer.",
       "runs": [
-        {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 80}
+        {"length": 19, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 51},
+        {"length": 19, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 40}
       ]
     },
     {

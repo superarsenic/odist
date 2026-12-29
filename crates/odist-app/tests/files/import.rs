@@ -101,3 +101,55 @@ fn a_file_that_cannot_be_read_does_not_stop_the_others(cx: &mut TestAppContext) 
     assert_eq!(shelf.text(), "good");
     shelf.finish_and_wait();
 }
+
+#[gpui::test]
+fn the_welcome_screen_makes_a_project_from_files(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let first = folder.beside("The long road.md", "# One\n\ntext\n");
+    let second = folder.beside("Notes.md", "# Two\n");
+    let mut shelf = in_a_chapter(&folder, cx);
+    let import = |shelf: &mut Shelf, name: &str, files: &[&PathBuf]| {
+        shelf.command("app.welcome");
+        shelf.point_and_click("project-name");
+        shelf.cx.simulate_input(name);
+        for file in files {
+            shelf.will_choose((*file).clone());
+        }
+        shelf.point_and_click("Import files…");
+    };
+    import(&mut shelf, "", &[&first, &second]);
+    shelf.enter_project("The long road");
+    shelf.wait_for("both chapters are there", |shelf| {
+        shelf.chapter_count() == 2
+    });
+    import(&mut shelf, "Novel", &[&second]);
+    shelf.enter_project("Novel");
+    shelf.wait_for_title(Some("Notes"));
+    assert_eq!(shelf.chapter_count(), 1);
+    import(&mut shelf, "Novel", &[&first]);
+    assert!(shelf.has("error"));
+    shelf.strike("escape");
+    shelf.will_choose(first);
+    shelf.command("workspace.importProject");
+    shelf.enter_project("The long road 2");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn files_that_cannot_be_read_make_no_project(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let broken = folder.beside("Broken.docx", "no file of Word");
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.will_choose(broken);
+    shelf.command("workspace.importProject");
+    shelf.wait_for("the problem is told", |shelf| shelf.has_problem());
+    let entered = shelf
+        .cx
+        .read(|cx| shelf.project.read(cx).folder().unwrap().to_owned());
+    assert_eq!(entered, folder.book());
+    let made = shelf
+        .cx
+        .read(|cx| shelf.project.read(cx).recent_projects().len());
+    assert_eq!(made, 1);
+    finish(&mut shelf);
+}

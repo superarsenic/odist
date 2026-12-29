@@ -36,7 +36,8 @@ fn projects_are_created_found_and_remembered(cx: &mut TestAppContext) {
             "book",
             "Create project…",
             "Open project file…",
-            "Open folder…"
+            "Open folder…",
+            "New project from files…"
         ]
     );
     shelf.strike("escape");

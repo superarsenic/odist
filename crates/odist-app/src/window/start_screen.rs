@@ -46,6 +46,7 @@ pub enum StartEvent {
     Forget(PathBuf),
     Create(String),
     ChooseProject,
+    Import(String),
     OpenSample,
     ShowAtStart(bool),
     UseVim,
@@ -58,7 +59,7 @@ pub struct StartScreen {
     uses_vim: bool,
     name: Entity<InputState>,
     error: Option<SharedString>,
-    buttons: [FocusHandle; 3],
+    buttons: [FocusHandle; 4],
     at_start: FocusHandle,
     vim: FocusHandle,
     _keys: Subscription,
@@ -80,7 +81,7 @@ impl StartScreen {
             uses_vim: false,
             name,
             error: None,
-            buttons: [(); 3].map(|()| cx.focus_handle()),
+            buttons: [(); 4].map(|()| cx.focus_handle()),
             at_start: cx.focus_handle(),
             vim: cx.focus_handle(),
             _keys: keys,
@@ -135,6 +136,11 @@ impl StartScreen {
     fn create(&mut self, cx: &mut Context<Self>) {
         let name = self.name.read(cx).value().to_string();
         cx.emit(StartEvent::Create(name));
+    }
+
+    fn import(&mut self, cx: &mut Context<Self>) {
+        let name = self.name.read(cx).value().to_string();
+        cx.emit(StartEvent::Import(name));
     }
 
     fn step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -357,12 +363,14 @@ impl Render for StartScreen {
         let theme = Theme::of(cx);
         let recent = self.recent_projects(window, cx);
         let choices = self.choices(cx);
-        let [create, open, sample] = &self.buttons;
+        let [create, open, import, sample] = &self.buttons;
         let input = Input::new(&self.name).aria_label("Name of a new project");
         let create = button("create", "Create project", create, cx)
             .on_click(cx.listener(|screen, _, _, cx| screen.create(cx)));
         let open = button("open", "Open project…", open, cx)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(StartEvent::ChooseProject)));
+        let import = button("import", "Import files…", import, cx)
+            .on_click(cx.listener(|screen, _, _, cx| screen.import(cx)));
         let sample = button("sample", "Sample project", sample, cx)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(StartEvent::OpenSample)));
         let name = div()
@@ -377,15 +385,11 @@ impl Render for StartScreen {
                     .h(px(WORDMARK_WIDTH * WORDMARK_SHAPE))
                     .text_color(theme.text),
             );
-        let actions = div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap(space(8.0))
+        let row = || div().flex().flex_wrap().items_center().gap(space(8.0));
+        let new = row()
             .child(field(&self.name, input, window, cx).debug_selector(|| "project-name".into()))
-            .child(create)
-            .child(open)
-            .child(sample);
+            .child(create);
+        let others = row().child(open).child(import).child(sample);
         div()
             .id("start")
             .key_context(CONTEXT)
@@ -408,8 +412,9 @@ impl Render for StartScreen {
                     .gap(space(14.0))
                     .child(name)
                     .children(recent)
-                    .child(actions)
+                    .child(new)
                     .children(self.error.clone().map(error_text))
+                    .child(others)
                     .child(choices),
             )
     }

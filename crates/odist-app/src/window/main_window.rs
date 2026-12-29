@@ -1134,6 +1134,17 @@ impl MainWindow {
             StartEvent::ChooseProject => {
                 self.run_in_window(WindowCommand::OpenProjectFile, window, cx);
             }
+            StartEvent::Import(name) => {
+                let asked = self.project.update(cx, |project, cx| {
+                    project.choose_files_for_new_project(name, window, cx)
+                });
+                if let Err(error) = asked {
+                    start.update(cx, |start, cx| {
+                        start.refuse(error, cx);
+                        start.focus_name(window, cx);
+                    });
+                }
+            }
             StartEvent::OpenSample => self.run_in_window(WindowCommand::OpenSample, window, cx),
             StartEvent::ShowAtStart(on) => {
                 if let Some(settings) = self.project.read(cx).settings() {
@@ -1802,6 +1813,9 @@ fn run_in_project(
         WindowCommand::OpenFolder => project.choose_folder(window, cx),
         WindowCommand::OpenProjectFile => project.choose_project_file(window, cx),
         WindowCommand::OpenSample => project.open_sample(window, cx),
+        WindowCommand::ImportProject => {
+            let _ = project.choose_files_for_new_project("", window, cx);
+        }
         WindowCommand::NewChapter => project.create_chapter(window, cx),
         WindowCommand::NewContents => project.create_contents(window, cx),
         WindowCommand::ImportChapters => project.choose_chapters_to_import(window, cx),

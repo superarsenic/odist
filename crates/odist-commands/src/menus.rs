@@ -956,4 +956,5 @@ pub const PROJECT_MENU: &[ProjectEntry] = &[
     project_entry("workspace.createProject", None),
     project_entry("workspace.openProjectFile", None),
     project_entry("workspace.openFolder", Some("Open folder…")),
+    project_entry("workspace.importProject", None),
 ];

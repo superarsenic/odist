@@ -1488,17 +1488,7 @@ impl Project {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
-        let name = name.trim();
-        if name.is_empty() {
-            return Err("Type a name for the project.".into());
-        }
-        if !is_valid_name(name) {
-            return Err(NAME_RULE.into());
-        }
-        let folder = self.projects_folder().join(name);
-        if folder.symlink_metadata().is_ok() {
-            return Err(format!("A project called “{name}” already exists."));
-        }
+        let folder = self.folder_for_new(name)?;
         let creating = folder.clone();
         let author = self.author_name();
         let created = cx.background_spawn(async move {
@@ -1520,7 +1510,22 @@ impl Project {
         Ok(())
     }
 
-    fn projects_folder(&self) -> PathBuf {
+    pub(super) fn folder_for_new(&self, name: &str) -> Result<PathBuf, String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("Type a name for the project.".into());
+        }
+        if !is_valid_name(name) {
+            return Err(NAME_RULE.into());
+        }
+        let folder = self.projects_folder().join(name);
+        if folder.symlink_metadata().is_ok() {
+            return Err(format!("A project called “{name}” already exists."));
+        }
+        Ok(folder)
+    }
+
+    pub(super) fn projects_folder(&self) -> PathBuf {
         self.computer.folders.documents().join(PROJECTS_FOLDER)
     }
 

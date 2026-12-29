@@ -269,6 +269,20 @@
       ]
     },
     {
+      "id": "65aebd9a-34d9-5d9a-a28f-6e11415b0ac2",
+      "kind": "paragraph",
+      "text": "New project from files… makes a new project from the files that you select. Import files… on the welcome screen does the same. If you do not type a name there first, the project gets the name of the first file.",
+      "runs": [
+        {"length": 23, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 187}
+      ]
+    },
+    {
+      "id": "ddb8d69b-0dcd-5424-808b-b2e85d73cff0",
+      "kind": "paragraph",
+      "text": "Word and LibreOffice files keep their headings, lists, tables, pictures, columns, links, notes, comments and tracked changes. Odist does not import headers, footers, page numbers, drawings and charts. If you have an old Word file with the ending .doc, first save it as .docx."
+    },
+    {
       "id": "87d7b511-1df4-5d47-97b8-412796120e12",
       "kind": "callout",
       "attributes": {"kind":"custom:d4f1cf95-54c9-57a3-82e4-afb27aaf869a"}

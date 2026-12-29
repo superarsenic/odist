@@ -94,10 +94,10 @@
       "id": "cab70c91-1b38-559d-b70a-c37501caf075",
       "kind": "paragraph",
       "attributes": {"list":{"kind":"number"}},
-      "text": "Search, views and settings: find and replace, outline, split views and preferences",
+      "text": "Search, views and settings: find and replace, outline, split views, spelling and preferences",
       "runs": [
         {"length": 26, "link": "odist:cca6063e-fbb5-571b-8339-886062bd159c"},
-        {"length": 56}
+        {"length": 66}
       ]
     },
     {
@@ -216,6 +216,16 @@
         {"length": 24},
         {"length": 6, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 64}
+      ]
+    },
+    {
+      "id": "ddc5f3de-ce6b-520d-beb9-31235fb3f578",
+      "kind": "paragraph",
+      "text": "A project can contain folders. Drag a chapter into a folder in the list. Duplicate chapter makes a copy of a chapter.",
+      "runs": [
+        {"length": 73},
+        {"length": 17, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 27}
       ]
     },
     {
