@@ -440,6 +440,16 @@ impl Host for Lent<'_, '_> {
         self.main.clear_highlight(self.cx);
     }
 
+    fn unknown_word_from(
+        &self,
+        from: Position,
+        direction: Direction,
+        count: u32,
+    ) -> Option<Position> {
+        let view = self.view.read(self.cx);
+        view.unknown_word_from(from, direction == Direction::Forward, count)
+    }
+
     fn run_command(&mut self, id: &str) -> bool {
         let command = Command::find(id).or_else(|| LocalCommand::find(id));
         if let Some(command) = command {

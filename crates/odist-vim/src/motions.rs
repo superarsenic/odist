@@ -125,6 +125,11 @@ impl Mover<'_, '_> {
                 exclusive(self.view.host.repeat_search(self.from, reversed, times)?)
             }
             Motion::Footnote(direction) => exclusive(self.footnote_away(direction)?),
+            Motion::UnknownWord(direction) => exclusive(
+                self.view
+                    .host
+                    .unknown_word_from(self.from, direction, times)?,
+            ),
             Motion::Row(_) | Motion::Cell(_) if self.purpose.for_operator => None,
             Motion::Row(direction) => exclusive(self.cell_away(TableExtent::Row, direction)?),
             Motion::Cell(direction) => exclusive(self.cell_away(TableExtent::Cell, direction)?),

@@ -132,6 +132,7 @@ pub enum Motion {
     Heading(Direction),
     HeadingOfSameLevel(Direction),
     Footnote(Direction),
+    UnknownWord(Direction),
     Table(Direction),
     Row(Direction),
     Cell(Direction),
@@ -193,6 +194,8 @@ pub enum Action {
     Jump(Direction),
     RecordMacro(char),
     PlayMacro(char),
+    CorrectWord,
+    LearnWord,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -471,6 +474,11 @@ impl<'k> Parser<'k> {
             '@' => Action::PlayMacro(self.macro_name(true)?),
             OLDER_JUMP => Action::Jump(Backward),
             NEWER_JUMP => Action::Jump(Forward),
+            'z' => match self.key()? {
+                '=' => Action::CorrectWord,
+                'g' => Action::LearnWord,
+                _ => return Err(Unfinished::Unknown),
+            },
             _ => return Ok(None),
         }))
     }
@@ -551,6 +559,7 @@ impl<'k> Parser<'k> {
             key if key == bracket => Motion::Heading(direction),
             'h' => Motion::HeadingOfSameLevel(direction),
             'f' => Motion::Footnote(direction),
+            's' => Motion::UnknownWord(direction),
             't' => Motion::Table(direction),
             'r' => Motion::Row(direction),
             '|' => Motion::Cell(direction),
@@ -638,7 +647,7 @@ mod tests {
     fn unfinished_commands_wait_for_more_keys() {
         for keys in [
             "", "2", "d", "2d3", "\"", "\"a", "q", "@", "g", "gU", "di", "f", "df", "]", "r", "m",
-            "'", "dg",
+            "'", "dg", "z",
         ] {
             assert_eq!(normal(keys), Err(Unfinished::NeedsMoreKeys), "{keys}");
         }
@@ -647,7 +656,7 @@ mod tests {
     #[test]
     fn unknown_commands_are_refused() {
         for keys in [
-            "z", "Q", "gz", "diz", "\"!", "]x", "dx", "dv", "dm", "d<C-r>", "q!", "@!", "q@",
+            "zz", "dz", "Q", "gz", "diz", "\"!", "]x", "dx", "dv", "dm", "d<C-r>", "q!", "@!", "q@",
         ] {
             assert_eq!(normal(keys), Err(Unfinished::Unknown), "{keys}");
         }

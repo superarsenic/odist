@@ -63,6 +63,15 @@ pub trait Host {
     fn set_last_search(&mut self, query: SearchQuery, direction: Direction);
     fn clear_search_highlight(&mut self);
 
+    fn unknown_word_from(
+        &self,
+        _from: Position,
+        _direction: Direction,
+        _count: u32,
+    ) -> Option<Position> {
+        None
+    }
+
     fn run_command(&mut self, id: &str) -> bool;
     fn show_message(&mut self, message: &str);
 

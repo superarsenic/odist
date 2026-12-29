@@ -10,6 +10,9 @@ use crate::motions::{Reach, Target};
 use crate::view::View;
 use odist_core::{Position, Selection};
 
+const SUGGEST: &str = "editor.spelling.suggest";
+const LEARN: &str = "editor.spelling.addToPersonal";
+
 impl Engine {
     pub(super) fn feed_normal(&mut self, view: &mut View<'_>, key: char) -> bool {
         if self.feed_shared(view, key) {
@@ -135,6 +138,17 @@ impl Engine {
             Action::Jump(direction) => self.step_through_jumps(view, direction, count),
             Action::RecordMacro(name) => self.record_macro(name),
             Action::PlayMacro(name) => self.play_macro(view, name, count),
+            Action::CorrectWord | Action::LearnWord => {
+                let command = if action == Action::CorrectWord {
+                    SUGGEST
+                } else {
+                    LEARN
+                };
+                view.host.run_command(command);
+                view.reload();
+                view.place_cursor(view.host.selection().anchor);
+                self.clamp(view);
+            }
             Action::OpenBelow => self.open_below(view),
             Action::OpenAbove => self.open_above(view),
             Action::DeleteCharacters(direction) => {

@@ -125,6 +125,37 @@ impl EditorView {
         })
     }
 
+    pub fn unknown_word_from(&self, from: Position, forward: bool, count: u32) -> Option<Position> {
+        let blocks = self.page.document().blocks();
+        let mut places = Vec::new();
+        let mut before = 0;
+        let mut is_before = true;
+        for block in blocks {
+            let is_here = block.id == from.node;
+            is_before &= !is_here;
+            for range in self.found_in(block.id) {
+                let is_passed = if forward {
+                    range.start <= from.offset
+                } else {
+                    range.start < from.offset
+                };
+                before += usize::from(is_before || (is_here && is_passed));
+                places.push(Position {
+                    node: block.id,
+                    offset: range.start,
+                });
+            }
+        }
+        let steps = usize::try_from(count.max(1)).ok()?;
+        let length = places.len();
+        let wanted = if forward {
+            before + (steps - 1)
+        } else {
+            (before + length).checked_sub(1)? + length - (steps - 1).checked_rem(length)?
+        };
+        places.get(wanted.checked_rem(length)?).copied()
+    }
+
     pub fn go_to_unknown_word(
         &mut self,
         window: &mut Window,

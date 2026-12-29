@@ -250,13 +250,13 @@
     {
       "id": "c2b97ff0-e2ed-50d1-ace1-8517f126fd3b",
       "kind": "paragraph",
-      "text": "Vim Mode adds the normal, insert and visual modes of the editor Vim. Push Ctrl+Alt+Shift+V to start or stop it. In normal mode, letters are commands. Push i to type text. Key hints shows the keys that you can push next.",
+      "text": "Vim Mode adds the normal, insert and visual modes of the editor Vim. Push Ctrl+Alt+Shift+V to start or stop it. In normal mode, letters are commands. Push i to type text. Key hints shows the keys that you can push next. For spelling, ]s goes to the next unknown word, and z= shows suggestions.",
       "runs": [
         {"length": 74},
         {"length": 16, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
         {"length": 81},
         {"length": 9, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 39}
+        {"length": 113}
       ]
     },
     {

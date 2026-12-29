@@ -970,3 +970,50 @@ fn a_style_becomes_an_operator_that_waits_for_its_text(cx: &mut TestAppContext) 
     assert!(look(&mut shelf, 0) && !look(&mut shelf, 5));
     finish(&mut shelf);
 }
+
+#[gpui::test]
+fn unknown_words_are_found_corrected_and_learned(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.choose_language_named("English (United States)");
+    shelf.strike("ctrl-a");
+    shelf.insert("teh letter\nis wierd and blorple");
+    shelf.strike(SWITCH);
+    shelf.feed("gg0");
+    assert_eq!(shelf.unknown_words(), ["teh", "wierd", "blorple"]);
+    let place = |shelf: &mut Shelf| {
+        let caret = shelf.selection().caret;
+        shelf.on_page(|page| {
+            let blocks = page.document().blocks();
+            let block = blocks.map(|block| block.id).position(|id| id == caret.node);
+            (block.unwrap(), caret.offset.0)
+        })
+    };
+    for (keys, to) in [
+        ("]s", (1, 3)),
+        ("]s", (1, 13)),
+        ("]s", (0, 0)),
+        ("2]s", (1, 13)),
+        ("[s", (1, 3)),
+        ("[s", (0, 0)),
+        ("[s", (1, 13)),
+        ("l[s", (1, 13)),
+        ("4[s", (1, 3)),
+        ("7]s", (1, 13)),
+    ] {
+        shelf.feed(keys);
+        assert_eq!(place(&mut shelf), to, "{keys}");
+    }
+    shelf.feed("lzg");
+    assert_eq!(shelf.unknown_words(), ["teh", "wierd"]);
+    shelf.feed("gg0z=");
+    shelf.strike("enter");
+    assert_eq!(shelf.written(), "the letter\nis wierd and blorple");
+    assert_eq!(shelf.unknown_words(), ["wierd"]);
+    shelf.feed("]sz=");
+    shelf.strike("escape");
+    shelf.feed("x");
+    let kept = shelf.written();
+    assert_eq!(kept, "the letter\nis ierd and blorple");
+    finish(&mut shelf);
+}

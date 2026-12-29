@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.10
+
+**New**
+- Vim mode has keys for spelling. `]s` and `[s` go to the next and the previous unknown word, `z=` shows suggestions, and `zg` adds the word to your dictionary.
+
 ## 0.8.9
 
 **New**

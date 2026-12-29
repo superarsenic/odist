@@ -217,6 +217,7 @@ const NEXT_PLACES: &[Section] = &[Section(
         ("r", "next row"),
         ("|", "next cell"),
         ("f", "next footnote"),
+        ("s", "next unknown word"),
     ],
 )];
 
@@ -229,7 +230,13 @@ const PREVIOUS_PLACES: &[Section] = &[Section(
         ("r", "previous row"),
         ("|", "previous cell"),
         ("f", "previous footnote"),
+        ("s", "previous unknown word"),
     ],
+)];
+
+const SPELLING: &[Section] = &[Section(
+    "Spelling",
+    &[("=", "suggestions"), ("g", "add to your dictionary")],
 )];
 
 const RECORDED: &[Section] = &[Section(
@@ -319,6 +326,7 @@ pub fn hints_after(pending: &[char], mode: Mode, uses_display_lines: bool) -> Ve
         }
         ']' => listed(NEXT_PLACES, ""),
         '[' => listed(PREVIOUS_PLACES, ""),
+        'z' if !is_visual => listed(SPELLING, ""),
         'q' => listed(RECORDED, ""),
         '@' => listed(PLAYED, ""),
         'm' => listed(NEW_MARK, ""),
