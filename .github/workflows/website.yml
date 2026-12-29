@@ -8,6 +8,7 @@ on:
     paths:
       - docs/**
       - CHANGELOG.md
+      - CODE_SIGNING_POLICY.md
       - README.md
       - crates/odist-app/src/theme/palettes.rs
       - .github/workflows/website.yml

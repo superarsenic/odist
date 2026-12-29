@@ -43,6 +43,8 @@ Odist is one file. You do not install it. On Linux, make the file executable bef
 
 These are test versions. Keep a backup of your work.
 
+The [code signing policy](CODE_SIGNING_POLICY.md) tells who approves signed files, what Odist sends over the internet and how to remove Odist.
+
 ## First steps
 
 1. Start Odist.
