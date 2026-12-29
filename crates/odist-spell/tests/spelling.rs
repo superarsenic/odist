@@ -188,6 +188,7 @@ fn what_is_no_prose_is_left_out() {
         r"C:\Usres\boook",
         "Дракон и 龍",
         "snake_caes",
+        "Push Ctrl+Shift+Dwn, then (Strg+Alt+P).",
     ] {
         assert_eq!(wrong(text), [""; 0], "{text}");
     }

@@ -84,7 +84,11 @@ fn is_no_prose(chunk: &str) -> bool {
     let is_mail = inside
         .split_once('@')
         .is_some_and(|(name, place)| !name.is_empty() && place.contains('.'));
-    is_address || is_mail || is_tag(inside) || inside.contains('\\')
+    let is_shortcut = inside.split_once('+').is_some_and(|(key, _)| {
+        let mut letters = key.chars();
+        letters.next().is_some_and(char::is_uppercase) && letters.all(char::is_alphanumeric)
+    });
+    is_address || is_mail || is_shortcut || is_tag(inside) || inside.contains('\\')
 }
 
 pub fn is_checked(word: &str, script: Script) -> bool {

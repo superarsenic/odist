@@ -1,4 +1,5 @@
 use crate::menus::{finish, in_a_chapter};
+use crate::project_search::write_chapter;
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{Modifiers, MouseButton, TestAppContext};
 use odist_commands::Condition;
@@ -195,4 +196,39 @@ fn added_words_are_known_stay_known_and_can_be_removed(cx: &mut TestAppContext) 
         assert_eq!(again.unknown_words(), unknown);
     }
     finish(&mut again);
+}
+
+#[gpui::test]
+fn unknown_words_of_all_chapters_are_listed_found_and_added(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    write_chapter(&folder, "Arrival", &["Strahd's blorple lay still."]);
+    write_chapter(&folder, "Departure", &["Strahd left."]);
+    let mut shelf = Shelf::in_main_window(&folder, cx);
+    shelf.open_book(&folder);
+    shelf.open("Arrival");
+    shelf.choose_language_named("English (United States)");
+    assert_eq!(shelf.unknown_words(), ["Strahd's", "blorple"]);
+    let open_list = |shelf: &mut Shelf| {
+        shelf.command("editor.spelling.list");
+        shelf.wait_for("the words are listed", |shelf| shelf.has("palette"));
+    };
+    open_list(&mut shelf);
+    shelf.strike("enter");
+    shelf.strike("enter");
+    shelf.wait_for("both places are found", |shelf| {
+        shelf.has("found-2 in 2 chapters")
+    });
+    shelf.strike("escape");
+    open_list(&mut shelf);
+    shelf.strike("enter");
+    shelf.cx.simulate_input("project");
+    shelf.strike("enter");
+    shelf.wait_for("the list is back", |shelf| shelf.has("palette"));
+    assert_eq!(shelf.unknown_words(), ["blorple"]);
+    shelf.strike("enter");
+    shelf.cx.simulate_input("your");
+    shelf.strike("enter");
+    assert_eq!(shelf.unknown_words(), [""; 0]);
+    assert!(!shelf.has("palette"));
+    finish(&mut shelf);
 }

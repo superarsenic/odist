@@ -5,6 +5,7 @@ backstabbed
 backstabs
 cantrips
 chainmail
+Ctrl
 dragonborn
 dwarven
 elven

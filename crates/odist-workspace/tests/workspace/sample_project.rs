@@ -10,6 +10,7 @@ use odist_core::{
 };
 use odist_interchange::{Assets, assets_used_by, to_json};
 use odist_search::{Options, Pattern};
+use odist_spell::{Wanted, count_unknown};
 use odist_store::{DocumentStore, PROJECT_FILE_NAME, ProjectFile, Settings, SettingsKind};
 use odist_workspace::{
     INCLUDED_EXTENSIONS, ProjectPath, ProjectPlace, SampleProject, Spelling, chapters_in, decoded,
@@ -18,6 +19,7 @@ use odist_workspace::{
 use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
 const KEYS_WITHOUT_A_COMMAND: [&str; 4] = ["Enter", "Esc", "Tab", "Shift+Tab"];
 
@@ -316,12 +318,16 @@ fn a_sample_that_cannot_be_written_leaves_nothing() {
 #[test]
 fn the_language_and_the_styles_come_with_it() {
     let sample = sample();
-    assert_eq!(sample.settings["language"], "en");
+    assert_eq!(sample.settings["language"], "en-GB");
     assert!(!sample.settings.contains_key("styles"));
     let mut settings = sample.styles.to_settings();
     let own_styles = settings.keys().filter(|key| key.contains("Style/custom:"));
     assert_eq!(own_styles.count(), 4);
-    settings.insert("language".to_owned(), "en".into());
+    settings.insert("language".to_owned(), "en-GB".into());
+    settings.insert(
+        "dictionary".to_owned(),
+        sample.settings["dictionary"].clone(),
+    );
     assert_eq!(settings, sample.settings);
     let named = |names: Vec<Option<String>>, wanted: &str| {
         names.iter().any(|name| name.as_deref() == Some(wanted))
@@ -588,4 +594,21 @@ fn the_example_of_revisions_has_two_versions_that_can_be_shown() {
     assert!(!players.contains("The key is in the desk") && players.contains("Something is"));
     assert!(master.contains("The key is in the desk") && master.contains("A cat is"));
     assert!(players.contains("two chairs") && master.contains("two chairs"));
+}
+
+#[test]
+fn the_spelling_of_the_sample_is_right() {
+    let sample = sample();
+    let text = |name: &str| sample.settings.get(name).cloned().unwrap_or_default();
+    let own = text("dictionary");
+    let own = own.as_array().into_iter().flatten();
+    let own = own.filter_map(|word| word.as_str()).collect();
+    let wanted = Wanted {
+        language: text("language").as_str().unwrap().into(),
+        own_words: Arc::new(own),
+    };
+    let documents = sample.chapters.iter().map(|(_, document, _)| document);
+    let unknown = count_unknown(documents, &wanted).into_iter();
+    let unknown: Vec<String> = unknown.map(|unknown| unknown.word).collect();
+    assert_eq!(unknown, [""; 0]);
 }

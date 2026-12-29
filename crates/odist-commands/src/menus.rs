@@ -656,6 +656,7 @@ pub const MENUS: &[Menu] = &[
                     entry("editor.spelling.addToProject"),
                     entry("editor.spelling.addToPersonal"),
                     Separator,
+                    entry("editor.spelling.list"),
                     entry("editor.spelling.words"),
                 ],
             ),

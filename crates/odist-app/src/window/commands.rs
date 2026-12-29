@@ -48,6 +48,7 @@ pub enum WindowCommand {
     OfferCorrections,
     AddWord(WordList),
     ShowAddedWords,
+    ShowUnknownWords,
     SaveTemplate,
     ApplyTemplate,
     ShowPreferences,
@@ -116,7 +117,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 207] = [
+const COMMANDS: [(&str, WindowCommand); 208] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
@@ -185,6 +186,7 @@ const COMMANDS: [(&str, WindowCommand); 207] = [
         "editor.spelling.addToPersonal",
         WindowCommand::AddWord(WordList::Personal),
     ),
+    ("editor.spelling.list", WindowCommand::ShowUnknownWords),
     ("editor.spelling.words", WindowCommand::ShowAddedWords),
     ("workspace.saveTemplate", WindowCommand::SaveTemplate),
     ("workspace.applyTemplate", WindowCommand::ApplyTemplate),

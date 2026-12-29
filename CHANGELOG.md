@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.14
+
+**New**
+- "Unknown words" in "Tools" > "Spelling" lists the unknown words of all chapters and how often each one occurs. Choose a word to find it in the text or to add it to a dictionary. After you add a word, the list opens again.
+- Shortcuts such as Ctrl+Z are not checked. The sample project uses British English, so its own text has no wavy lines.
+
 ## 0.7.13
 
 **New**

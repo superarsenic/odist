@@ -997,6 +997,12 @@ impl MainWindow {
             Choice::RemoveWord(list, word) => {
                 self.change_words(list, |words| words.remove(&word), cx);
             }
+            Choice::UnknownWord(word) => self.offer_places_for(&word, window, cx),
+            Choice::FindWord(word) => self.find_word(&word, window, cx),
+            Choice::AddWord(list, word) => {
+                self.change_words(list, |words| words.add(&word), cx);
+                self.offer_unknown_words(window, cx);
+            }
             Choice::Language(tag) => {
                 self.project
                     .update(cx, |project, cx| project.choose_language(&tag, cx));
@@ -1198,6 +1204,7 @@ impl MainWindow {
             WindowCommand::ShowLanguages => self.offer_languages(window, cx),
             WindowCommand::OfferCorrections => self.offer_corrections(window, cx),
             WindowCommand::AddWord(list) => self.add_word(list, cx),
+            WindowCommand::ShowUnknownWords => self.offer_unknown_words(window, cx),
             WindowCommand::ShowAddedWords => self.offer_added_words(window, cx),
             WindowCommand::SaveTemplate => {
                 self.project

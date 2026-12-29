@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 62] = [
+pub const EXPLANATIONS: [(&str, &str); 63] = [
     (
         "app.extensions.review",
         "Comments beside the page, and tracked changes.",
@@ -134,6 +134,10 @@ pub const EXPLANATIONS: [(&str, &str); 62] = [
     (
         "editor.spelling.addToPersonal",
         "The word is known in all your projects on this computer.",
+    ),
+    (
+        "editor.spelling.list",
+        "Counts the unknown words of all chapters, to find them or add them.",
     ),
     (
         "editor.spelling.words",

@@ -1,4 +1,4 @@
-use crate::{Checker, Wanted};
+use crate::{Checker, UnknownCount, Wanted, count_unknown};
 use odist_core::{
     AnnotationMark, AnnotationRole, CharacterStyleRef, Document, DocumentParts, Id, MarkRun, Marks,
     Node, Text,
@@ -132,4 +132,27 @@ fn marks_follow_their_words_until_the_next_check() {
     assert_eq!(after("teh story, recieve"), [(0, 3), (11, 18)]);
     assert_eq!(after("teh end, wierd story, recieved"), [(0, 3), (9, 14)]);
     assert_eq!(after(""), []);
+}
+
+#[test]
+fn unknown_words_are_counted_through_several_documents() {
+    let documents = [
+        document(vec![
+            Text::plain("Strahd’s wierd castle"),
+            Text::plain("Strahd and Barovia"),
+        ]),
+        document(vec![Text::plain("The Barovia of Strahd's father")]),
+    ];
+    let counted = |own: &[&str]| -> Vec<(String, usize)> {
+        let counts = count_unknown(documents.iter(), &wanted("en-US", own)).into_iter();
+        counts
+            .map(|UnknownCount { word, count }| (word, count))
+            .collect()
+    };
+    let named = |word: &str, count| (word.to_owned(), count);
+    assert_eq!(
+        counted(&[]),
+        [named("Strahd", 3), named("Barovia", 2), named("wierd", 1)]
+    );
+    assert_eq!(counted(&["Strahd", "Barovia"]), [named("wierd", 1)]);
 }

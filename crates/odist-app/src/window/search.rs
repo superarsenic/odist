@@ -575,6 +575,20 @@ impl MainWindow {
         }
     }
 
+    pub(super) fn find_word(&mut self, word: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.has_dialog() {
+            let query = SearchQuery {
+                pattern: word.to_owned(),
+                options: Options {
+                    match_case: true,
+                    whole_word: true,
+                    regular_expression: false,
+                },
+            };
+            self.show_project_search(query, window, cx);
+        }
+    }
+
     fn show_project_search(
         &mut self,
         query: SearchQuery,

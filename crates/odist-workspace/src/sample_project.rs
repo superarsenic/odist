@@ -15,7 +15,17 @@ use thiserror::Error;
 const KEY_STYLE: &str = "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863";
 const NAME: &str = "Sample project";
 const LANGUAGE: &str = "language";
-const SAMPLE_LANGUAGE: &str = "en";
+const SAMPLE_LANGUAGE: &str = "en-GB";
+const DICTIONARY: &str = "dictionary";
+const SAMPLE_WORDS: [&str; 7] = [
+    "Esc",
+    "Gruvbox",
+    "Moby",
+    "Nord",
+    "odt",
+    "OneDrive",
+    "Solarized",
+];
 const WORK_FOLDER: &str = ".work";
 const GRADIENTS: [(&str, u32, u32); 2] = [("wide-gradient", 1200, 600), ("small-gradient", 96, 96)];
 const NUMBERS: u32 = 10_000;
@@ -183,6 +193,7 @@ fn write_settings(folder: &Path) -> Result<(), SampleError> {
     let styles = StyleSheet::new(Styles::from_json(&styles));
     let mut settings = styles.styles().to_settings();
     settings.insert(LANGUAGE.to_owned(), SAMPLE_LANGUAGE.into());
+    settings.insert(DICTIONARY.to_owned(), SAMPLE_WORDS.to_vec().into());
     let work_folder = folder.join(WORK_FOLDER);
     ProjectFile::create(
         &folder.join(PROJECT_FILE_NAME),

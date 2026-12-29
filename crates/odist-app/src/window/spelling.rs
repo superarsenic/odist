@@ -2,9 +2,9 @@ use super::main_window::MainWindow;
 use super::palette_entries::{Choice, Entry, Offered, Pick, PickSearch};
 use crate::editor::{EditorView, Spelling, UnknownWord};
 use crate::keys::CommandHost;
-use gpui::{App, Context, Entity, Window};
+use gpui::{App, AppContext, Context, Entity, Window};
 use odist_commands::Command;
-use odist_spell::{OwnWords, Wanted};
+use odist_spell::{OwnWords, Wanted, count_unknown};
 use odist_workspace::Switch;
 use std::sync::Arc;
 
@@ -107,6 +107,66 @@ impl MainWindow {
         if let Some(word) = self.unknown_word(cx) {
             self.change_words(list, |words| words.add(&word.text), cx);
         }
+    }
+
+    pub(super) fn offer_unknown_words(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Spelling(Some(wanted)) = Spelling::of(cx) else {
+            self.tell("\"Check spelling\" is off.", cx);
+            return;
+        };
+        let reading = self.project().read(cx).documents_to_search(cx);
+        let counting = cx.background_spawn(async move {
+            let chapters = reading.await.documents;
+            count_unknown(chapters.iter().map(|(_, document)| document), &wanted)
+        });
+        cx.spawn_in(window, async move |main, cx| {
+            let counts = counting.await;
+            let _ = main.update_in(cx, |main, window, cx| {
+                if counts.is_empty() {
+                    main.tell("No unknown words were found in the project.", cx);
+                    return;
+                }
+                let entries = counts.into_iter().map(|unknown| Entry {
+                    detail: unknown.count.to_string(),
+                    ..Entry::new(unknown.word.clone(), Choice::UnknownWord(unknown.word))
+                });
+                let pick = Pick {
+                    search: PickSearch::Letters,
+                    title: "Unknown words of the project".into(),
+                    nothing_found: "No unknown words match",
+                    entries: entries.collect(),
+                };
+                main.open_palette(Offered::picking(pick), "", window, cx);
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn offer_places_for(
+        &mut self,
+        word: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let choices = [
+            ("Find in all chapters", Choice::FindWord(word.to_owned())),
+            (
+                "Add to project dictionary",
+                Choice::AddWord(WordList::Project, word.to_owned()),
+            ),
+            (
+                "Add to your dictionary",
+                Choice::AddWord(WordList::Personal, word.to_owned()),
+            ),
+        ];
+        let entries = choices.map(|(title, choice)| Entry::new(title.to_owned(), choice));
+        let pick = Pick {
+            search: PickSearch::Letters,
+            title: format!("Unknown word “{word}”").into(),
+            nothing_found: "Nothing matches",
+            entries: entries.into(),
+        };
+        self.open_palette(Offered::picking(pick), "", window, cx);
     }
 
     pub(super) fn offer_added_words(&mut self, window: &mut Window, cx: &mut Context<Self>) {
