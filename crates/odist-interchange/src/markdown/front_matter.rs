@@ -35,7 +35,75 @@ pub fn split(text: &str) -> FrontMatter<'_> {
     FrontMatter { tags, rest }
 }
 
+#[derive(Default)]
+pub struct VaultProperties<'a> {
+    pub tags: Vec<&'a str>,
+    pub refused: Vec<&'a str>,
+    pub others: Vec<&'a str>,
+    pub rest: &'a str,
+}
+
+pub fn of_vault_note(text: &str) -> VaultProperties<'_> {
+    let mut found = VaultProperties {
+        rest: text,
+        ..VaultProperties::default()
+    };
+    let Some((FENCE, mut lines)) = line_of(text) else {
+        return found;
+    };
+    let mut seen = HashSet::new();
+    let mut name = "";
+    while let Some((line, after)) = line_of(lines) {
+        lines = after;
+        if line == FENCE {
+            found.rest = after;
+            return found;
+        }
+        let field = property_of(line);
+        let goes_on = !name.is_empty() && line.starts_with([' ', '\t', '-', ']', '}']);
+        let is_empty = line.trim().is_empty() || line.starts_with('#');
+        if field.is_none() && !goes_on && !is_empty {
+            break;
+        }
+        name = field.map_or(name, |(name, _)| name);
+        let value = field.map_or(line, |(_, value)| value).trim();
+        if value.is_empty() || value == "[]" {
+            continue;
+        }
+        if ["tags", "tag"]
+            .iter()
+            .any(|tags| name.eq_ignore_ascii_case(tags))
+        {
+            for tag in typed_names(value) {
+                match tag_name(tag) {
+                    Some(tag) if seen.insert(tag_key(tag)) => found.tags.push(tag),
+                    None if !tag.is_empty() => found.refused.push(tag),
+                    _ => {}
+                }
+            }
+        } else if !name.is_empty() && !found.others.contains(&name) {
+            found.others.push(name);
+        }
+    }
+    VaultProperties {
+        rest: text,
+        ..VaultProperties::default()
+    }
+}
+
+fn property_of(line: &str) -> Option<(&str, &str)> {
+    let (name, value) = line.split_once(':')?;
+    let is_name = !name.trim().is_empty() && !name.starts_with([' ', '\t', '-', '[', '#']);
+    let is_apart = value.is_empty() || value.starts_with([' ', '\t']);
+    (is_name && is_apart).then(|| (name.trim_matches(['"', '\'']), value))
+}
+
 fn names_in(value: &str) -> Vec<&str> {
+    let names = typed_names(value).into_iter();
+    names.filter_map(tag_name).collect()
+}
+
+fn typed_names(value: &str) -> Vec<&str> {
     let value = value.trim();
     let is_item = value.starts_with('-');
     let value = value.trim_start_matches(['-', ' ', '\t']);
@@ -45,7 +113,7 @@ fn names_in(value: &str) -> Vec<&str> {
     let names = value
         .split(is_separator)
         .map(|name| name.trim().trim_matches(['"', '\'']));
-    names.filter_map(tag_name).collect()
+    names.collect()
 }
 
 fn skipped(text: &str) -> &str {

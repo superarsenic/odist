@@ -40,6 +40,7 @@ pub enum WindowCommand {
     OpenProjectFile,
     OpenSample,
     ImportProject,
+    ImportVault,
     NewChapter,
     NewContents,
     ImportChapters,
@@ -123,7 +124,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 216] = [
+const COMMANDS: [(&str, WindowCommand); 217] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
@@ -158,6 +159,7 @@ const COMMANDS: [(&str, WindowCommand); 216] = [
     ("workspace.openFolder", WindowCommand::OpenFolder),
     ("workspace.openProjectFile", WindowCommand::OpenProjectFile),
     ("workspace.importProject", WindowCommand::ImportProject),
+    ("workspace.importVault", WindowCommand::ImportVault),
     ("workspace.openSample", WindowCommand::OpenSample),
     ("workspace.newChapter", WindowCommand::NewChapter),
     ("workspace.newContents", WindowCommand::NewContents),

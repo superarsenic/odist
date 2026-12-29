@@ -18,6 +18,7 @@ mod saver;
 mod settings;
 mod splits;
 mod tags;
+mod vault_import;
 
 pub use chapter::{Chapter, ChapterEvent, SaveState};
 pub use computer::Computer;
@@ -28,3 +29,4 @@ pub use problem::{Choice, Problem, Remedy, name_of, title};
 pub use project::{ExtensionCode, Project, ProjectEvent};
 pub use saver::{Changed, Saver, StartSaving, save_with_a_writer};
 pub use splits::SplitCommand;
+pub use vault_import::{VaultImport, VaultImportEvent};

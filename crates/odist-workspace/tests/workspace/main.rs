@@ -22,6 +22,7 @@ mod project_template;
 #[allow(dead_code)]
 mod reader;
 mod sample_project;
+mod vault_import;
 
 use odist_workspace::ProjectPath;
 

@@ -7,7 +7,7 @@ use odist_core::{
     CharOffset, Document, DocumentParts, Id, Node, Position, Selection, StyleRef, Text,
 };
 use odist_store::DocumentStore;
-use odist_workspace::ProjectPlace;
+use odist_workspace::{ProjectPath, ProjectPlace};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -248,4 +248,47 @@ fn the_places_that_link_to_the_open_chapter_are_listed(cx: &mut TestAppContext) 
     assert_eq!(shelf.selection().anchor.offset, CharOffset(8));
     shelf.point_and_click("tool-sideLinks");
     assert!(!shelf.has("sidebar"));
+}
+
+#[gpui::test]
+fn a_chapter_that_is_still_closing_can_be_opened_again(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    write_harbour(&folder, "Port");
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.open("Port");
+    shelf.open("One");
+    shelf.write("new ");
+    let place = |name| ProjectPath::new(name).unwrap();
+    let one = place("One.odist");
+    shelf.act(|project, window, cx| {
+        project.close_current(window, cx);
+        project.open_chapter(&one, window, cx);
+    });
+    let is_open_again = |shelf: &mut Shelf| {
+        let current = shelf
+            .cx
+            .read(|cx| shelf.project.read(cx).current().cloned());
+        current.is_some_and(|chapter| {
+            shelf.cx.read(|cx| {
+                let chapter = chapter.read(cx);
+                !chapter.is_closing() && chapter.path().ends_with("One.odist")
+            })
+        })
+    };
+    shelf.wait_for("it is open again", is_open_again);
+    assert_eq!(shelf.written(), "new text");
+    let port = place("Port.odist");
+    shelf.act(|project, window, cx| {
+        project.close_current(window, cx);
+        project.open_chapter(&one, window, cx);
+        project.open_chapter(&port, window, cx);
+    });
+    shelf.wait_for_title(Some("Port"));
+    shelf.wait_for("the other is closed", |shelf| {
+        shelf.cx.read(|cx| {
+            let project = shelf.project.read(cx);
+            project.chapter_at(&folder.chapter("One"), cx).is_none()
+        })
+    });
+    assert_eq!(shelf.title().as_deref(), Some("Port"));
 }

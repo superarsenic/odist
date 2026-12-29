@@ -104,7 +104,7 @@ fn with_new_id(document: &Document) -> Document {
     moved.with_id(new)
 }
 
-fn has_extension(file: &Path, known: &[&str]) -> bool {
+pub(crate) fn has_extension(file: &Path, known: &[&str]) -> bool {
     let extension = file.extension().unwrap_or_default();
     known
         .iter()
@@ -221,7 +221,7 @@ impl PicturesBeside {
     }
 }
 
-fn read_at_most(file: &Path, most: usize) -> Result<Vec<u8>, ImportProblem> {
+pub(crate) fn read_at_most(file: &Path, most: usize) -> Result<Vec<u8>, ImportProblem> {
     let most = u64::try_from(most).unwrap_or(u64::MAX);
     let about = fs::metadata(file).map_err(ImportProblem::Unreadable)?;
     if !about.is_file() {
@@ -248,7 +248,7 @@ fn name_of(file: &Path) -> String {
     name.to_string_lossy().into_owned()
 }
 
-fn chapter_name(file: &Path) -> String {
+pub(crate) fn chapter_name(file: &Path) -> String {
     let stem = file.file_stem().map(OsStr::to_string_lossy);
     let stem = stem.unwrap_or_default();
     let name = stem.trim_start_matches(['.', ' ']).trim_end();

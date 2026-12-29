@@ -477,6 +477,7 @@ pub const COMMANDS: &[Command] = commands! {
         "workspace.saveTemplate", "Save look as template…", Always, [], "cw";
         "workspace.applyTemplate", "Apply template…", Always, [], "cW";
         "workspace.importProject", "New project from files…", Always, [], "cI";
+        "workspace.importVault", "Import Obsidian vault…", Always, [], "cO";
         "workspace.openSample", "Sample project", Always, [], "cS";
     }
 };

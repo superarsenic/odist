@@ -79,6 +79,7 @@ mod text_form;
 mod text_tip;
 mod toolbar;
 mod update_notice;
+mod vault_dialog;
 mod versions;
 mod vim;
 mod window_title;

@@ -59,6 +59,7 @@ pub enum ProjectEvent {
     Problem(Problem),
     Message(SharedString),
     Named(PathBuf),
+    VaultChosen { vault: PathBuf, folder: PathBuf },
     Entered,
     SettingsReady,
     SettingsChanged,
@@ -131,6 +132,7 @@ pub struct Project {
     awaited: Option<AwaitedPlace>,
     plan: Option<Plan>,
     pub(super) exporting: Option<Exporting>,
+    reopening: Option<PathBuf>,
     pub(super) closed_headings: ClosedHeadings,
     pub(super) words: ProjectWords,
 }
@@ -322,6 +324,7 @@ impl Project {
             closed_headings: ClosedHeadings::default(),
             words: ProjectWords::default(),
             exporting: None,
+            reopening: None,
         };
         project.open_settings(window, cx);
         project
@@ -610,7 +613,7 @@ impl Project {
         self.open_in_a_window(folder, None, window, cx);
     }
 
-    fn open_in_a_window(
+    pub(super) fn open_in_a_window(
         &mut self,
         folder: PathBuf,
         chapter: Option<ProjectPath>,
@@ -911,8 +914,13 @@ impl Project {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.reopening = None;
         if let Some(chapter) = self.chapter_at(&path, cx) {
-            self.show(Some(chapter), window, cx);
+            if chapter.read(cx).is_closing() {
+                self.reopening = Some(path);
+            } else {
+                self.show(Some(chapter), window, cx);
+            }
             return;
         }
         if self.opening_beside.contains(&path) {
@@ -1104,6 +1112,13 @@ impl Project {
                     Ended::Saved | Ended::OnThisComputerOnly(_) => {
                         project.remove(&chapter, window, cx);
                         project.go_on(window, cx);
+                        if project
+                            .reopening
+                            .take_if(|wanted| *wanted == path)
+                            .is_some()
+                        {
+                            project.open_path(path, window, cx);
+                        }
                     }
                     Ended::Gone => project.stop(Problem::gone(&path), chapter, window, cx),
                     Ended::NotSaved(error) => {

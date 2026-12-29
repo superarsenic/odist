@@ -47,6 +47,7 @@ pub enum StartEvent {
     Create(String),
     ChooseProject,
     Import(String),
+    ImportVault(String),
     OpenSample,
     ShowAtStart(bool),
     UseVim,
@@ -59,7 +60,7 @@ pub struct StartScreen {
     uses_vim: bool,
     name: Entity<InputState>,
     error: Option<SharedString>,
-    buttons: [FocusHandle; 4],
+    buttons: [FocusHandle; 5],
     at_start: FocusHandle,
     vim: FocusHandle,
     _keys: Subscription,
@@ -81,7 +82,7 @@ impl StartScreen {
             uses_vim: false,
             name,
             error: None,
-            buttons: [(); 4].map(|()| cx.focus_handle()),
+            buttons: [(); 5].map(|()| cx.focus_handle()),
             at_start: cx.focus_handle(),
             vim: cx.focus_handle(),
             _keys: keys,
@@ -141,6 +142,11 @@ impl StartScreen {
     fn import(&mut self, cx: &mut Context<Self>) {
         let name = self.name.read(cx).value().to_string();
         cx.emit(StartEvent::Import(name));
+    }
+
+    fn import_vault(&mut self, cx: &mut Context<Self>) {
+        let name = self.name.read(cx).value().to_string();
+        cx.emit(StartEvent::ImportVault(name));
     }
 
     fn step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -363,7 +369,7 @@ impl Render for StartScreen {
         let theme = Theme::of(cx);
         let recent = self.recent_projects(window, cx);
         let choices = self.choices(cx);
-        let [create, open, import, sample] = &self.buttons;
+        let [create, open, import, vault, sample] = &self.buttons;
         let input = Input::new(&self.name).aria_label("Name of a new project");
         let create = button("create", "Create project", create, cx)
             .on_click(cx.listener(|screen, _, _, cx| screen.create(cx)));
@@ -371,6 +377,8 @@ impl Render for StartScreen {
             .on_click(cx.listener(|_, _, _, cx| cx.emit(StartEvent::ChooseProject)));
         let import = button("import", "Import files…", import, cx)
             .on_click(cx.listener(|screen, _, _, cx| screen.import(cx)));
+        let vault = button("import-vault", "Import Obsidian vault…", vault, cx)
+            .on_click(cx.listener(|screen, _, _, cx| screen.import_vault(cx)));
         let sample = button("sample", "Sample project", sample, cx)
             .on_click(cx.listener(|_, _, _, cx| cx.emit(StartEvent::OpenSample)));
         let name = div()
@@ -389,7 +397,7 @@ impl Render for StartScreen {
         let new = row()
             .child(field(&self.name, input, window, cx).debug_selector(|| "project-name".into()))
             .child(create);
-        let others = row().child(open).child(import).child(sample);
+        let others = row().child(open).child(import).child(vault).child(sample);
         div()
             .id("start")
             .key_context(CONTEXT)

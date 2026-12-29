@@ -37,6 +37,7 @@ use super::tag_index::TagIndex;
 use super::text_tip::TextTip;
 use super::toolbar::{Toolbar, name_of_style};
 use super::update_notice::{Restart, RestartCover, Updating};
+use super::vault_dialog::VaultDialog;
 use super::vim::Vim;
 use super::window_title::centred_title;
 use super::word_count::WordCount;
@@ -101,6 +102,7 @@ pub(super) enum Question {
     Community(Entity<CommunityWarning>),
     About(Entity<AboutDialog>),
     Export(Entity<ExportDialog>),
+    Vault(Entity<VaultDialog>),
     Update(Entity<RestartCover>),
     Size(Entity<SizePicker>),
     Label(Entity<LabelField>),
@@ -126,6 +128,7 @@ impl Dialog {
             Question::Community(warning) => warning.focus_handle(cx),
             Question::About(dialog) => dialog.focus_handle(cx),
             Question::Export(dialog) => dialog.focus_handle(cx),
+            Question::Vault(dialog) => dialog.focus_handle(cx),
             Question::Update(cover) => cover.focus_handle(cx),
             Question::Size(picker) => picker.focus_handle(cx),
             Question::Label(label) => label.focus_handle(cx),
@@ -506,6 +509,9 @@ impl MainWindow {
             ProjectEvent::Message(text) => {
                 self.messages
                     .update(cx, |bar, cx| bar.show(text.clone(), cx));
+            }
+            ProjectEvent::VaultChosen { vault, folder } => {
+                self.import_vault(vault.clone(), folder.clone(), window, cx);
             }
             ProjectEvent::Entered => self.leave_start(window, cx),
             ProjectEvent::Named(path) => self.ask_for_name(path.clone(), window, cx),
@@ -1214,6 +1220,17 @@ impl MainWindow {
                     });
                 }
             }
+            StartEvent::ImportVault(name) => {
+                let asked = self
+                    .project
+                    .update(cx, |project, cx| project.choose_vault(name, window, cx));
+                if let Err(error) = asked {
+                    start.update(cx, |start, cx| {
+                        start.refuse(error, cx);
+                        start.focus_name(window, cx);
+                    });
+                }
+            }
             StartEvent::OpenSample => self.run_in_window(WindowCommand::OpenSample, window, cx),
             StartEvent::ShowAtStart(on) => {
                 if let Some(settings) = self.project.read(cx).settings() {
@@ -1898,6 +1915,9 @@ fn run_in_project(
         WindowCommand::ImportProject => {
             let _ = project.choose_files_for_new_project("", window, cx);
         }
+        WindowCommand::ImportVault => {
+            let _ = project.choose_vault("", window, cx);
+        }
         WindowCommand::NewChapter => project.create_chapter(window, cx),
         WindowCommand::NewContents => project.create_contents(window, cx),
         WindowCommand::ImportChapters => project.choose_chapters_to_import(window, cx),
@@ -2073,6 +2093,7 @@ impl Render for MainWindow {
             Question::Community(warning) => shaded(warning.clone()).into_any_element(),
             Question::About(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Export(dialog) => shaded(dialog.clone()).into_any_element(),
+            Question::Vault(dialog) => shaded(dialog.clone()).into_any_element(),
             Question::Update(cover) => cover.clone().into_any_element(),
             Question::Size(picker) => picker.clone().into_any_element(),
             Question::Label(label) => label.clone().into_any_element(),

@@ -14,5 +14,6 @@ mod markdown;
 mod open_document_export;
 mod open_document_import;
 mod paste;
+mod vault_note;
 mod word_export;
 mod word_import;

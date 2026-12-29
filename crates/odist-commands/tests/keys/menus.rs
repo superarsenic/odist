@@ -337,10 +337,11 @@ fn the_project_menu_lists_projects_before_ways_to_add_one() {
             ("workspace.createProject", "Create project…"),
             ("workspace.openProjectFile", "Open project file…"),
             ("workspace.openFolder", "Open folder…"),
-            ("workspace.importProject", "New project from files…")
+            ("workspace.importProject", "New project from files…"),
+            ("workspace.importVault", "Import Obsidian vault…")
         ]
     );
-    assert_eq!(PROJECT_MENU.len(), 5);
+    assert_eq!(PROJECT_MENU.len(), 6);
 }
 
 #[test]

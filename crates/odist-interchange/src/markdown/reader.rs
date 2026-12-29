@@ -4,11 +4,16 @@ use super::entities::with_entities;
 use super::html::{HtmlPart, Tag, code_marks, parts_of};
 use super::notes::{DefinedNote, placed};
 use super::paragraph::{OpenParagraph, is_blank, pictures_alone, trimmed};
+use super::vault_note::{
+    CalloutHead, OpenVault, VAULT_SYNTAX, VaultNote, callout_head, note_once, shown_target,
+    split_width,
+};
 use crate::link::external;
-use crate::{ImagePath, ImportError, Picture};
+use crate::{ImagePath, ImportError, Picture, without_percent_signs};
 use odist_core::{
-    Alignment, Document, DocumentParts, Id, InlineObject, LINE_BREAK, LIST_LEVEL_COUNT, ListItem,
-    ListKind, Look, MAX_CONTAINER_DEPTH, Marks, Node, NodeKind, StyleRef, Text, attribute,
+    Alignment, BlockPicture, Document, DocumentParts, Id, InlineObject, LINE_BREAK,
+    LIST_LEVEL_COUNT, ListItem, ListKind, Look, MAX_CONTAINER_DEPTH, Marks, Node, NodeKind,
+    StyleRef, Text, attribute,
 };
 use pulldown_cmark::{
     Alignment as ColumnAlignment, BlockQuoteKind, CodeBlockKind, Event, LinkType, Options, Parser,
@@ -21,6 +26,7 @@ const MOST_OPEN_CONTAINERS: usize = MAX_CONTAINER_DEPTH / 2;
 const MOST_ACTIVE_MARKS: usize = 100;
 const DEEPEST_INDENTED_TEXT: usize = 8;
 const HEADER: &str = "header";
+const PIXELS_OF_A_LINE: u32 = 700;
 
 type ImageFinder<'a> = &'a mut dyn FnMut(&ImagePath) -> Option<Picture>;
 
@@ -91,9 +97,18 @@ pub struct Reader<'a> {
     html: String,
     is_in_html_block: bool,
     code: Option<OpenCode>,
+    quotes_are_callouts: Vec<bool>,
+    vault: Option<OpenVault<'a>>,
 }
 
 impl<'a> Reader<'a> {
+    pub fn in_vault(find_image: ImageFinder<'a>, vault: OpenVault<'a>) -> Self {
+        Self {
+            vault: Some(vault),
+            ..Self::new(find_image)
+        }
+    }
+
     pub fn new(find_image: ImageFinder<'a>) -> Self {
         Self {
             find_image,
@@ -113,6 +128,8 @@ impl<'a> Reader<'a> {
             html: String::new(),
             is_in_html_block: false,
             code: None,
+            quotes_are_callouts: Vec::new(),
+            vault: None,
         }
     }
 
@@ -122,8 +139,20 @@ impl<'a> Reader<'a> {
             | Options::ENABLE_STRIKETHROUGH
             | Options::ENABLE_TASKLISTS
             | Options::ENABLE_GFM;
-        for event in Parser::new_ext(text, options) {
-            self.follow(event, depth);
+        let options = match self.vault {
+            Some(_) => options | VAULT_SYNTAX,
+            None => options,
+        };
+        if let Some(vault) = &mut self.vault {
+            vault.title = 0..0;
+        }
+        for (event, place) in Parser::new_ext(text, options).into_offset_iter() {
+            if self.vault.is_some() {
+                let quote = text.get(place.clone()).unwrap_or_default();
+                self.follow_in_vault(event, quote, place.start, depth);
+            } else {
+                self.follow(event, depth);
+            }
         }
         self.flush_html();
         self.close_paragraph();
@@ -150,6 +179,138 @@ impl<'a> Reader<'a> {
             document: Document::from_parts(parts)?,
             missing_images: self.missing_images,
         })
+    }
+
+    pub fn finish_note(mut self, tags: &[&str]) -> Result<VaultNote, ImportError> {
+        let vault = self.vault.take();
+        let missing = std::mem::take(&mut self.missing_images);
+        let document = self.finish(tags)?.document;
+        let (mut left_out, places) = vault
+            .map(|vault| (vault.left_out, vault.places))
+            .unwrap_or_default();
+        for file in missing.iter().filter(|file| external(file).is_none()) {
+            note_once(&mut left_out.files, file);
+        }
+        Ok(VaultNote {
+            document,
+            places,
+            left_out,
+        })
+    }
+
+    fn follow_in_vault(&mut self, event: Event, quote: &str, start: usize, depth: usize) {
+        let Some(vault) = &mut self.vault else {
+            return;
+        };
+        let is_paragraph = matches!(
+            event,
+            Event::Start(MarkdownTag::Paragraph) | Event::End(TagEnd::Paragraph)
+        );
+        if start > vault.title.start && start < vault.title.end && !is_paragraph {
+            return;
+        }
+        match event {
+            Event::Text(_) | Event::Code(_) if vault.hides_text => {}
+            Event::Start(MarkdownTag::BlockQuote(None)) => match callout_head(quote) {
+                Some(head) => {
+                    vault.title = start..start + head.length;
+                    self.quotes_are_callouts.push(true);
+                    self.flush_html();
+                    self.enter_titled_callout(head);
+                }
+                None => {
+                    self.quotes_are_callouts.push(false);
+                    self.follow(event, depth);
+                }
+            },
+            Event::End(TagEnd::BlockQuote(None)) => {
+                self.flush_html();
+                if self.quotes_are_callouts.pop() == Some(true) {
+                    self.leave_callout();
+                } else {
+                    self.leave_quote();
+                }
+            }
+            Event::SoftBreak if !vault.joins_lines && self.images.is_empty() => {
+                self.follow(Event::HardBreak, depth);
+            }
+            Event::InlineMath(formula) => {
+                vault.left_out.formulas += 1;
+                self.follow(Event::Text(format!("${formula}$").into()), depth);
+            }
+            Event::DisplayMath(formula) => {
+                vault.left_out.formulas += 1;
+                let formula = formula.replace('\n', &LINE_BREAK.to_string());
+                self.follow(Event::Text(format!("$${formula}$$").into()), depth);
+            }
+            Event::Start(MarkdownTag::Link {
+                link_type: LinkType::WikiLink { has_pothole },
+                dest_url,
+                ..
+            }) => {
+                let address = dest_url.trim_end_matches('\\');
+                let marks = self.marks_of_note(address);
+                self.flush_html();
+                self.activate(MarkSource::Link, marks);
+                if !has_pothole {
+                    self.append(&shown_target(address));
+                    self.hide_text(true);
+                }
+            }
+            Event::Start(MarkdownTag::Link { dest_url, .. })
+                if external(&dest_url).is_none() && !dest_url.contains('@') =>
+            {
+                let marks = self.marks_of_note(&dest_url);
+                self.flush_html();
+                self.activate(MarkSource::Link, marks);
+            }
+            Event::Start(MarkdownTag::Image {
+                link_type: LinkType::WikiLink { has_pothole },
+                dest_url,
+                ..
+            }) => {
+                self.hide_text(!has_pothole);
+                self.flush_html();
+                self.images.push(OpenImage {
+                    address: dest_url.trim_end_matches('\\').to_owned(),
+                    description: String::new(),
+                });
+            }
+            Event::End(TagEnd::Link | TagEnd::Image) => {
+                self.hide_text(false);
+                self.follow(event, depth);
+            }
+            Event::Start(MarkdownTag::CodeBlock(CodeBlockKind::Fenced(ref language))) => {
+                vault.left_out.note_code(language);
+                self.follow(event, depth);
+            }
+            event => self.follow(event, depth),
+        }
+    }
+
+    fn hide_text(&mut self, hides_text: bool) {
+        if let Some(vault) = &mut self.vault {
+            vault.hides_text = hides_text;
+        }
+    }
+
+    fn marks_of_note(&mut self, address: &str) -> Marks {
+        let link = self.vault.as_mut().and_then(|open| {
+            let note = open.vault.note(address);
+            let note = note.or_else(|| open.vault.note(&without_percent_signs(address)?));
+            if note.is_none() {
+                note_once(&mut open.left_out.links, address);
+            }
+            note
+        });
+        Marks {
+            link,
+            ..Marks::default()
+        }
+    }
+
+    fn enter_titled_callout(&mut self, head: CalloutHead) {
+        self.open_callout(head.kind, head.title.as_deref());
     }
 
     fn follow(&mut self, event: Event, depth: usize) {
@@ -240,10 +401,7 @@ impl<'a> Reader<'a> {
         match tag {
             TagEnd::Paragraph | TagEnd::Heading(_) => self.close_paragraph(),
             TagEnd::BlockQuote(None) => self.leave_quote(),
-            TagEnd::BlockQuote(Some(_)) => match self.callouts_are_quotes.pop() {
-                Some(true) => self.leave_quote(),
-                _ => self.leave_container(),
-            },
+            TagEnd::BlockQuote(Some(_)) => self.leave_callout(),
             TagEnd::CodeBlock => self.leave_code_block(depth),
             TagEnd::HtmlBlock => {
                 self.close_paragraph();
@@ -300,7 +458,25 @@ impl<'a> Reader<'a> {
         }
     }
 
+    fn leave_callout(&mut self) {
+        match self.callouts_are_quotes.pop() {
+            Some(true) => self.leave_quote(),
+            _ => self.leave_container(),
+        }
+    }
+
     fn enter_callout(&mut self, kind: BlockQuoteKind) {
+        let (kind, title) = match kind {
+            BlockQuoteKind::Note => ("note", None),
+            BlockQuoteKind::Tip => ("tip", None),
+            BlockQuoteKind::Warning => ("warning", None),
+            BlockQuoteKind::Important => ("note", Some("Important")),
+            BlockQuoteKind::Caution => ("warning", Some("Caution")),
+        };
+        self.open_callout(kind, title);
+    }
+
+    fn open_callout(&mut self, kind: &str, title: Option<&str>) {
         self.close_paragraph();
         let is_quote = self.outer.len() + 1 >= MOST_OPEN_CONTAINERS;
         self.callouts_are_quotes.push(is_quote);
@@ -309,13 +485,6 @@ impl<'a> Reader<'a> {
             return;
         }
         self.place_waiting_item();
-        let (kind, title) = match kind {
-            BlockQuoteKind::Note => ("note", None),
-            BlockQuoteKind::Tip => ("tip", None),
-            BlockQuoteKind::Warning => ("warning", None),
-            BlockQuoteKind::Important => ("note", Some("Important")),
-            BlockQuoteKind::Caution => ("warning", Some("Caution")),
-        };
         let mut callout = Node::container(NodeKind::Callout).inside(self.around.parent);
         let attributes = callout.attributes;
         callout.attributes = attributes
@@ -528,6 +697,10 @@ impl<'a> Reader<'a> {
     }
 
     fn place_image(&mut self, image: OpenImage) {
+        if self.vault.is_some() && external(&image.address).is_none() {
+            self.place_embedded(&image);
+            return;
+        }
         let web = linked(&image.address);
         let found = match web.link {
             Some(_) => None,
@@ -553,6 +726,55 @@ impl<'a> Reader<'a> {
         };
         self.append_marked(shown, web);
         self.missing_images.push(image.address);
+    }
+
+    fn place_embedded(&mut self, image: &OpenImage) {
+        let Some(open) = &mut self.vault else {
+            return;
+        };
+        let (description, width) = split_width(&image.description);
+        let address = image.address.as_str();
+        let decoded = without_percent_signs(address);
+        let decoded = decoded.as_deref().unwrap_or(address);
+        let vault = &mut open.vault;
+        let picture = vault.picture(address).or_else(|| vault.picture(decoded));
+        if let Some(picture) = picture.filter(Picture::is_valid) {
+            open.widths.push(width);
+            let description = description.to_owned();
+            let picture = Picture {
+                description,
+                ..picture
+            };
+            self.append_object(picture.to_object());
+            return;
+        }
+        let link = vault.note(address).or_else(|| vault.note(decoded));
+        let list = if link.is_some() {
+            &mut open.left_out.embeds
+        } else {
+            &mut open.left_out.files
+        };
+        note_once(list, decoded);
+        let shown = if description.is_empty() {
+            shown_target(decoded)
+        } else {
+            description.to_owned()
+        };
+        let marks = Marks {
+            link,
+            ..Marks::default()
+        };
+        self.append_marked(&shown, marks);
+    }
+
+    fn last_block(&self) -> Option<Id> {
+        let note = self.open_notes.last();
+        let note = note.and_then(|note| self.defined_notes.get(*note));
+        let nodes = note.map_or(&self.body, |note| &note.nodes);
+        nodes
+            .iter()
+            .rfind(|node| !node.is_container())
+            .map(|node| node.id)
     }
 
     fn add_line(&mut self) {
@@ -597,6 +819,15 @@ impl<'a> Reader<'a> {
         let node = paragraph.node.clone();
         let text = paragraph.into_text();
         let text = if trims { trimmed(text) } else { text };
+        let before = self.last_block();
+        let mut widths = Vec::new();
+        let text = match &mut self.vault {
+            Some(vault) if trims => {
+                widths = std::mem::take(&mut vault.widths);
+                vault.finished(text, node.id, before)
+            }
+            _ => text,
+        };
         let list = node.list();
         let is_item = list.is_some_and(|item| item.kind != ListKind::Continuation);
         if text.is_empty() && !is_item {
@@ -615,8 +846,9 @@ impl<'a> Reader<'a> {
             });
             return;
         }
-        for picture in pictures {
-            let mut block = picture.to_block().inside(node.parent);
+        let widths = widths.into_iter().chain(std::iter::repeat(None));
+        for (picture, width) in pictures.into_iter().zip(widths) {
+            let mut block = block_of(picture, width).inside(node.parent);
             let alignment = node.attributes.get(attribute::ALIGNMENT).cloned();
             block.attributes = block.attributes.with(attribute::ALIGNMENT, alignment);
             self.add(block);
@@ -625,6 +857,9 @@ impl<'a> Reader<'a> {
 
     fn flush_html(&mut self) {
         let html = std::mem::take(&mut self.html);
+        if let Some(vault) = &mut self.vault {
+            vault.left_out.note_html(&html);
+        }
         for part in parts_of(&html) {
             match part {
                 HtmlPart::Text(text) => self.append_html_text(text),
@@ -671,6 +906,20 @@ impl<'a> Reader<'a> {
             _ => {}
         }
     }
+}
+
+fn block_of(picture: Picture, width: Option<u32>) -> Node {
+    let smallest = u32::from(BlockPicture::SMALLEST_WIDTH);
+    let full = u32::from(BlockPicture::FULL_WIDTH);
+    let percent = |width: u32| {
+        let percent = width.saturating_mul(100) / PIXELS_OF_A_LINE;
+        u16::try_from(percent.clamp(smallest, full)).unwrap_or(BlockPicture::FULL_WIDTH)
+    };
+    let block = BlockPicture {
+        picture,
+        width_percent: width.map(percent),
+    };
+    block.to_node()
 }
 
 fn linked(address: &str) -> Marks {

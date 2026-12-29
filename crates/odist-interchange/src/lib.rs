@@ -26,10 +26,12 @@ pub use file_name::portable_name;
 pub use html::{
     HtmlImport, MAX_HTML_BYTES, from_html, has_own_look, without_look_of_styles, without_own_look,
 };
-pub use image_path::ImagePath;
+pub use image_path::{ImagePath, without_percent_signs};
 pub use json::{Import, JSON_VERSION, MAX_JSON_BYTES, from_json, to_json};
-pub use link::{external, is_external, typed_address, with_links};
-pub use markdown::{MAX_MARKDOWN_BYTES, MarkdownImport, from_markdown};
+pub use link::{external, is_external, typed_address, with_links, without_links};
+pub use markdown::{
+    LeftOut, MAX_MARKDOWN_BYTES, MarkdownImport, Vault, VaultNote, from_markdown, from_vault_note,
+};
 pub use odist_core::{IMAGE_OBJECT, Picture};
 pub use office::{
     Book, BookChapter, KeepPicture, LinkTarget, MAX_OFFICE_BYTES, OfficeImport, PageNumbers,

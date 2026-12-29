@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.8
+
+**New**
+- "Import Obsidian vault…" makes a new project from the folder of an Obsidian vault. It is on the welcome screen and in the project menu. Each note becomes a chapter, and folders stay folders. Links between notes, embedded pictures, highlights, callouts and tags are kept. The vault itself is not changed.
+- If something was left out, for example properties or comments, the new chapter "Import report" names it for each note.
+- You can stop the import. No unfinished project stays behind.
+
+**Fixed**
+- A chapter that you open again right after you close it stays open. Before, it could close again.
+
 ## 0.8.7
 
 **New**

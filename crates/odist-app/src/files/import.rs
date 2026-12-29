@@ -56,18 +56,18 @@ impl Imported {
     }
 }
 
-fn folder_named_after(file: &Path, projects: &Path) -> PathBuf {
-    let name = file.file_stem().unwrap_or(file.as_os_str());
-    let name = portable_name(&name.to_string_lossy());
-    let first = projects.join(&name);
-    let numbered = (2..).map(|number| projects.join(format!("{name} {number}")));
-    let mut folders = std::iter::once(first.clone()).chain(numbered);
-    folders
-        .find(|folder| folder.symlink_metadata().is_err())
-        .unwrap_or(first)
-}
-
 impl Project {
+    pub(super) fn free_folder(&self, name: &str) -> PathBuf {
+        let projects = self.projects_folder();
+        let name = portable_name(name);
+        let first = projects.join(&name);
+        let numbered = (2..).map(|number| projects.join(format!("{name} {number}")));
+        let mut folders = std::iter::once(first.clone()).chain(numbered);
+        folders
+            .find(|folder| folder.symlink_metadata().is_err())
+            .unwrap_or(first)
+    }
+
     pub fn choose_files_for_new_project(
         &mut self,
         name: &str,
@@ -104,7 +104,8 @@ impl Project {
         let Some(first) = files.first() else {
             return;
         };
-        let folder = named.unwrap_or_else(|| folder_named_after(first, &self.projects_folder()));
+        let name = first.file_stem().unwrap_or(first.as_os_str());
+        let folder = named.unwrap_or_else(|| self.free_folder(&name.to_string_lossy()));
         let computer = self.computer().clone();
         let creating = folder.clone();
         let importing = cx.background_spawn(async move {

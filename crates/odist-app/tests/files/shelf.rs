@@ -360,6 +360,7 @@ impl Shelf {
         })
     }
 
+    #[track_caller]
     pub fn wait_for(&mut self, what: &str, mut is_reached: impl FnMut(&mut Self) -> bool) {
         let start = Instant::now();
         loop {
@@ -387,6 +388,7 @@ impl Shelf {
         answer.take().unwrap()
     }
 
+    #[track_caller]
     pub fn wait_for_title(&mut self, title: Option<&str>) {
         self.wait_for(&format!("the title {title:?}"), |shelf| {
             shelf.title().as_deref() == title

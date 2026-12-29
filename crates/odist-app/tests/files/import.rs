@@ -1,7 +1,7 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder, text_in};
 use gpui::TestAppContext;
-use odist_app::files::Project;
+use odist_app::files::{Project, ProjectEvent};
 use odist_core::{BlockPicture, StyleRef};
 use std::path::PathBuf;
 
@@ -151,5 +151,56 @@ fn files_that_cannot_be_read_make_no_project(cx: &mut TestAppContext) {
         .cx
         .read(|cx| shelf.project.read(cx).recent_projects().len());
     assert_eq!(made, 1);
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn a_vault_becomes_a_project_with_a_report(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let vault = folder.0.join("My.World");
+    std::fs::create_dir_all(vault.join("Places")).unwrap();
+    std::fs::write(vault.join("Start.md"), "See [[Port]]\n").unwrap();
+    std::fs::write(vault.join("Places/Port.md"), "---\nmood: calm\n---\nSea\n").unwrap();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.command("app.welcome");
+    shelf.will_choose(vault.clone());
+    shelf.point_and_click("Import Obsidian vault…");
+    shelf.enter_project("My.World");
+    shelf.wait_for_title(Some("Import report"));
+    assert_eq!(shelf.chapter_count(), 3);
+    assert!(shelf.text().contains("Properties left out: mood"));
+    shelf.will_choose(vault);
+    shelf.command("workspace.importVault");
+    shelf.enter_project("My.World 2");
+    shelf.will_choose(folder.0.join("Nowhere"));
+    shelf.command("workspace.importVault");
+    let problem = shelf.wait_for_problem();
+    assert_eq!(problem.title, "The vault was not imported");
+    finish(&mut shelf);
+}
+
+#[gpui::test]
+fn the_import_of_a_vault_can_be_stopped(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let vault = folder.0.join("Large");
+    std::fs::create_dir(&vault).unwrap();
+    std::fs::write(vault.join("One.md"), "text\n").unwrap();
+    let mut shelf = in_a_chapter(&folder, cx);
+    let project = shelf.project.clone();
+    let made = folder.0.join("Odist/Stopped");
+    let chosen = ProjectEvent::VaultChosen {
+        vault,
+        folder: made.clone(),
+    };
+    shelf
+        .cx
+        .update(|_, cx| project.update(cx, |_, cx| cx.emit(chosen)));
+    shelf.cx.simulate_keystrokes("escape");
+    shelf.wait_for("the import ends", |shelf| !shelf.has("vault-status"));
+    assert!(!made.exists());
+    let left = std::fs::read_dir(folder.0.join("Odist"));
+    assert_eq!(left.map_or(0, Iterator::count), 0);
+    assert_eq!(shelf.title().as_deref(), Some("One"));
+    assert!(!shelf.has_problem());
     finish(&mut shelf);
 }

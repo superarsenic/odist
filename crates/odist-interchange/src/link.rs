@@ -28,6 +28,15 @@ pub fn with_links(document: &Document, change: impl Fn(&str) -> Option<String>) 
     })
 }
 
+pub fn without_links(document: &Document, is_removed: impl Fn(&str) -> bool) -> Document {
+    changed(document, |node| {
+        with_marks(node, |marks| Marks {
+            link: marks.link.clone().filter(|link| !is_removed(link)),
+            ..marks.clone()
+        })
+    })
+}
+
 pub fn external(address: &str) -> Option<Arc<str>> {
     let address = address.trim_matches([' ', '\t', '\r', '\n']);
     let is_unusable = |c: char| c.is_whitespace() || c.is_control();

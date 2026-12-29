@@ -37,7 +37,8 @@ fn projects_are_created_found_and_remembered(cx: &mut TestAppContext) {
             "Create project…",
             "Open project file…",
             "Open folder…",
-            "New project from files…"
+            "New project from files…",
+            "Import Obsidian vault…",
         ]
     );
     shelf.strike("escape");

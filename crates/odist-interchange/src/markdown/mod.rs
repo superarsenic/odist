@@ -1,14 +1,18 @@
 mod autolink;
 mod entities;
 mod front_matter;
+mod highlights;
 mod html;
 mod notes;
 mod paragraph;
 mod reader;
+mod vault_note;
 
 use crate::{ImagePath, ImportError, Picture};
 use odist_core::Document;
 use reader::Reader;
+
+pub use vault_note::{LeftOut, Vault, VaultNote, from_vault_note};
 
 pub const MAX_MARKDOWN_BYTES: usize = 64 * 1024 * 1024;
 

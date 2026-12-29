@@ -1,6 +1,6 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 69] = [
+pub const EXPLANATIONS: [(&str, &str); 70] = [
     (
         "app.extensions.review",
         "Comments beside the page, and tracked changes.",
@@ -228,6 +228,10 @@ pub const EXPLANATIONS: [(&str, &str); 69] = [
     (
         "workspace.importProject",
         "Makes a chapter from each Word, LibreOffice, Markdown or JSON file.",
+    ),
+    (
+        "workspace.importVault",
+        "Makes a project from a vault and doesn't change the vault.",
     ),
     ("workspace.openSample", "Opens a new copy."),
     (
