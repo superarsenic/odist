@@ -199,11 +199,11 @@
     {
       "id": "5bb95a59-a541-54ca-9fcd-0441ee1cb82c",
       "kind": "paragraph",
-      "text": "A tag is a word with the sign # before it, for example #plot. Write it in the text. While you type, Odist shows the tags that the project has. Push Tab to use the first one. Exports do not contain the tags, unless you select them in the export window.",
+      "text": "A tag is a word with the sign # before it, for example #plot. Write it in the text. While you type, Odist shows the tags that the project has. Push Tab to use the first one. Exports do not contain the tags, unless you select them in the export window. In a Markdown file, Obsidian and similar programs then find them.",
       "runs": [
         {"length": 55},
         {"length": 5, "style": "Code"},
-        {"length": 191}
+        {"length": 257}
       ]
     },
     {

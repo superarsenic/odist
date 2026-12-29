@@ -1,8 +1,17 @@
 use crate::Format;
+use odist_core::edit::with_given_tags_in_text;
 use odist_core::{Document, StyleSheet};
 use odist_interchange::{Assets, Listed, markdown_with, plain_text_with, to_json};
 
 const PREVIEW_LENGTH: usize = 6000;
+
+pub fn as_exported(format: Format, document: Document, with_tags: bool) -> Document {
+    if with_tags && format == Format::Markdown {
+        with_given_tags_in_text(&document)
+    } else {
+        document
+    }
+}
 
 pub fn text_of(
     format: Format,
@@ -11,15 +20,21 @@ pub fn text_of(
     assets: &Assets,
     image_folder: Option<&str>,
     listed: &Listed,
+    with_tags: bool,
 ) -> Option<String> {
     match (format, image_folder) {
         (Format::Pdf | Format::Word | Format::OpenDocument, _) => None,
-        (Format::Markdown, Some(folder)) => {
-            Some(markdown_with(document, sheet, assets, folder, listed))
-        }
-        (Format::Markdown, None) => {
-            Some(markdown_with(document, sheet, &Assets::new(), "", listed))
-        }
+        (Format::Markdown, Some(folder)) => Some(markdown_with(
+            document, sheet, assets, folder, listed, with_tags,
+        )),
+        (Format::Markdown, None) => Some(markdown_with(
+            document,
+            sheet,
+            &Assets::new(),
+            "",
+            listed,
+            with_tags,
+        )),
         (Format::Text, _) => Some(plain_text_with(document, listed)),
         (Format::Json, _) => Some(to_json(document, assets)),
     }

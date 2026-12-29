@@ -1,4 +1,4 @@
-use crate::{ChapterContents, FileExport, Format, ProjectPath};
+use crate::{ChapterContents, FileExport, Format, ProjectPath, as_exported};
 use odist_core::{ChapterHeadings, Document, Headings, Id, StyleSheet};
 use odist_interchange::{Listed, markdown_anchors};
 use std::collections::HashMap;
@@ -22,6 +22,7 @@ impl ListedChapters {
         let exports = exports.iter().filter(|export| lists(export.format));
         let chapters = exports.filter_map(|export| {
             let document = read(&export.chapter).ok()?.document;
+            let document = as_exported(export.format, document, export.with_tags);
             let name = export.chapter.title().into();
             Some(ListedChapter {
                 file: export.file.clone(),

@@ -1,8 +1,9 @@
 use super::builder::Builder;
 use super::settling::settled;
-use crate::tags::{given_tags, tag_key, written_tags};
+use crate::tags::{TAG_SIGN, given_tags, tag_key, written_tags};
 use crate::{
-    CharOffset, Document, Id, Node, Position, Selection, Text, Transaction, UndoGrouping, attribute,
+    CharOffset, Document, Id, Node, NodeKind, Position, Selection, Text, Transaction, UndoGrouping,
+    attribute,
 };
 use serde_json::Value;
 use std::collections::HashSet;
@@ -117,6 +118,56 @@ pub fn rename_tag(
         }
     }
     builder.finish_keeping_selection()
+}
+
+fn tags_to_write(node: &Node) -> String {
+    let written = node.text().map(written_tags).unwrap_or_default();
+    let mut seen: HashSet<String> = written.iter().map(|tag| tag_key(&tag.name)).collect();
+    let given = given_tags(&node.attributes).into_iter();
+    let missing = given.filter(|name| seen.insert(tag_key(name)));
+    let signed: Vec<String> = missing.map(|name| format!("{TAG_SIGN}{name}")).collect();
+    signed.join(" ")
+}
+
+pub fn with_given_tags_in_text(document: &Document) -> Document {
+    let first = document.first_block().map_or(Id::NIL, |node| node.id);
+    let mut builder = Builder::new(document, Selection::at(Position::new(first, 0)));
+    let mut seen = HashSet::new();
+    for block in document.blocks() {
+        let around: Vec<_> = document
+            .ancestors(block.id)
+            .filter(|node| node.id != block.id && seen.insert(node.id))
+            .collect();
+        for node in std::iter::once(block).chain(around) {
+            let tags = tags_to_write(node);
+            if tags.is_empty() {
+                continue;
+            }
+            let paragraph = |parent| Node::paragraph(Text::plain(&tags)).inside(parent);
+            if node.is_container() {
+                let last = node.children().last().copied();
+                let last = last.and_then(|last| document.node(last));
+                if node.is_framed() && last.is_some() {
+                    let after = last.map(|last| last.id);
+                    builder.insert_nodes(after, vec![paragraph(Some(node.id))]);
+                }
+            } else if let Some(text) = node.text().filter(|_| node.kind == NodeKind::Paragraph) {
+                let is_apart = text.as_str().chars().next_back();
+                let is_apart = is_apart.is_none_or(char::is_whitespace);
+                let gap = if is_apart { "" } else { " " };
+                let end = Position {
+                    node: node.id,
+                    offset: text.len(),
+                };
+                builder.insert_text(end, Text::plain(&format!("{gap}{tags}")));
+            } else {
+                builder.insert_nodes(Some(node.id), vec![paragraph(node.parent)]);
+            }
+        }
+    }
+    document
+        .apply(&builder.finish_keeping_selection())
+        .unwrap_or_else(|_| document.clone())
 }
 
 pub fn without_tags(document: &Document) -> Document {

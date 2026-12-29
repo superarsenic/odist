@@ -190,12 +190,16 @@ impl Project {
 
     pub fn export_files(
         &self,
-        files: Vec<FileExport>,
+        mut files: Vec<FileExport>,
         name: String,
-        with_tags: bool,
         cx: &mut Context<Self>,
     ) -> Task<ExportEnd> {
         let chapters: Vec<_> = files.iter().map(|file| file.chapter.clone()).collect();
+        let has_tags = self.has_tags();
+        for file in &mut files {
+            file.with_tags &= has_tags;
+        }
+        let with_tags = files.iter().any(|file| file.with_tags);
         let Some(reader) = self.reader_of(&chapters, with_tags, cx) else {
             return Task::ready(Ok(()));
         };

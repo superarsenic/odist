@@ -40,7 +40,7 @@ impl Shelf {
             ExportTarget::Files(files) => {
                 let writing = self.cx.update(|_, cx| {
                     project.update(cx, |project, cx| {
-                        project.export_files(files, "the book".into(), false, cx)
+                        project.export_files(files, "the book".into(), cx)
                     })
                 });
                 self.finish_task(writing)

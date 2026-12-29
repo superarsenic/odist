@@ -39,7 +39,7 @@ pub use export_plan::{
     CannotExport, ExportPlan, ExportScope, ExportTarget, FileExport, Format, OfficeKind, PdfPlan,
     image_folder_for,
 };
-pub use export_text::{preview_of, text_of};
+pub use export_text::{as_exported, preview_of, text_of};
 pub use extensions::{
     EXTENSION_ENDING, ExtensionPackage, ExtensionProblem, INCLUDED_EXTENSIONS, IncludedExtension,
     InstalledExtension, InstalledExtensions, MAX_EXTENSION_BYTES, ttrpg_blocks,

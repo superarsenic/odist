@@ -285,6 +285,7 @@ fn the_text_of_a_chapter_can_leave_the_pictures_out() {
             &assets,
             folder,
             &Default::default(),
+            false,
         )
     };
     let with = written(Format::Markdown, Some("One-images")).unwrap();
@@ -318,6 +319,7 @@ fn plain_text_is_written_for_txt() {
         &Assets::new(),
         None,
         &Default::default(),
+        false,
     );
     assert_eq!(text.unwrap(), "The end.\n");
 }

@@ -193,6 +193,7 @@ fn an_exported_chapter_with_a_picture_comes_back_from_markdown() {
         format: Format::Markdown,
         file: place.folder.path().join("my book.md"),
         image_folder: Some("my book-images".to_owned()),
+        with_tags: false,
         may_replace: false,
     };
     let sheet = StyleSheet::default();

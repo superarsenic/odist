@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.5
+
+**New**
+- Markdown files can contain the tags, so that Obsidian and similar programs find them. Select "Include the tags" in the export window. Tags of the chapter go into the properties at the start of the file. Tags of a paragraph or a heading are written at its end, and tags of a block in its last line.
+- The import of Markdown files reads the tags from the properties and gives them to the chapter.
+
 ## 0.8.4
 
 **New**

@@ -20,8 +20,8 @@ use odist_core::StyleSheet;
 use odist_interchange::{Listed, assets_used_by};
 use odist_text::BUNDLED_FIXED_WIDTH;
 use odist_workspace::{
-    ChapterContents, ExportPlan, ExportTarget, Format, ProjectPath, image_folder_for, preview_of,
-    text_of,
+    ChapterContents, ExportPlan, ExportTarget, Format, ProjectPath, as_exported, image_folder_for,
+    preview_of, text_of,
 };
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -264,13 +264,18 @@ impl ExportDialog {
             .with_images
             .then(|| image_folder_for(chapter.title()));
         let sheet = StyleSheet::new(self.project.read(cx).styles().clone());
+        let with_tags = self.plan.with_tags && self.project.read(cx).has_tags();
         let writing = cx.background_spawn(async move {
             let ChapterContents {
                 document, assets, ..
             } = contents;
+            let document = as_exported(format, document, with_tags);
             let listed = Listed::own(&document, &sheet);
             let images = images.as_deref();
-            text_of(format, &document, &sheet, &assets, images, &listed).map(preview_of)
+            text_of(
+                format, &document, &sheet, &assets, images, &listed, with_tags,
+            )
+            .map(preview_of)
         });
         self.writing_text = Some(cx.spawn(async move |dialog, cx| {
             let text = writing.await.unwrap_or_default();
@@ -507,9 +512,8 @@ impl ExportDialog {
                 self.end(begun, cx);
             }
             ExportTarget::Files(files) => {
-                let writing = project.update(cx, |project, cx| {
-                    project.export_files(files, name, with_tags, cx)
-                });
+                let writing =
+                    project.update(cx, |project, cx| project.export_files(files, name, cx));
                 self.is_busy = true;
                 cx.spawn(async move |dialog, cx| {
                     let ended = writing.await;

@@ -1,13 +1,15 @@
 use crate::documents::{build, paragraph, runs};
-use crate::export::{listed, with};
+use crate::export::{callout, listed, with};
 use crate::exported::sample_chapters;
+use odist_core::edit::with_given_tags_in_text;
 use odist_core::{
-    Alignment, CharacterStyleRef, Document, LINE_BREAK, ListItem, ListKind, Look, MarkRun, Marks,
-    Node, NodeKind, Numbers, OBJECT_CHARACTER, StyleRef, StyleSheet, attribute,
+    Alignment, CharacterStyleRef, Document, DocumentParts, Id, LINE_BREAK, ListItem, ListKind,
+    Look, MarkRun, Marks, Node, NodeKind, Numbers, OBJECT_CHARACTER, StyleRef, StyleSheet,
+    attribute, count_tags, given_tags,
 };
 use odist_interchange::{
-    Asset, Assets, DEFAULT_IMAGE_FOLDER, ImagePath, ImportError, MarkdownImport, Picture,
-    from_json, from_markdown, to_json, to_markdown,
+    Asset, Assets, DEFAULT_IMAGE_FOLDER, ImagePath, ImportError, Listed, MarkdownImport, Picture,
+    from_json, from_markdown, markdown_with, to_json, to_markdown,
 };
 use proptest::prelude::*;
 
@@ -65,6 +67,19 @@ fn link(address: &str) -> Marks {
 fn exported(document: &Document) -> String {
     let sheet = StyleSheet::default();
     to_markdown(document, &sheet, &Assets::new(), DEFAULT_IMAGE_FOLDER)
+}
+
+fn with_its_tags(document: &Document) -> String {
+    let sheet = StyleSheet::default();
+    let document = with_given_tags_in_text(document);
+    let listed = Listed::own(&document, &sheet);
+    markdown_with(&document, &sheet, &Assets::new(), "", &listed, true)
+}
+
+fn tags_of(document: &Document) -> Vec<String> {
+    let tags = count_tags(document).into_iter();
+    tags.map(|tag| format!("{} {}", tag.name, tag.count))
+        .collect()
 }
 
 fn number_of(document: &Document, index: usize) -> Option<u32> {
@@ -307,6 +322,79 @@ fn front_matter_is_left_out_but_a_leading_rule_is_kept() {
 }
 
 #[test]
+fn every_kind_of_tag_survives_export_and_import() {
+    let tagged = |node, names: &[&str]| with(node, attribute::TAGS, names);
+    let mut nodes = vec![
+        tagged(paragraph("Storm").styled(StyleRef::Heading(1)), &["act-1"]),
+        paragraph("#plot at the start, #plot_twist inside"),
+        tagged(paragraph("Given #sea"), &["Sea", "calm"]),
+        tagged(paragraph(""), &["alone"]),
+        runs(&[
+            ("so ", Marks::default()),
+            ("#slanted_too", Marks::of(Look::ITALIC)),
+        ]),
+        runs(&[("#code", code())]),
+        tagged(Node::horizontal_line(), &["ruled"]),
+    ];
+    let mut boxed = callout("note", vec![paragraph("inside")]);
+    boxed[0] = tagged(boxed[0].clone(), &["boss"]);
+    nodes.extend(boxed);
+    let mut parts = DocumentParts::in_order(Id::generate(), nodes);
+    let details = ["plot", "Yes"].as_slice();
+    parts.details = parts.details.with(attribute::TAGS, Some(details.into()));
+    let document = Document::from_parts(parts).unwrap();
+    let written = with_its_tags(&document);
+    assert_eq!(
+        written,
+        "---\ntags: [plot, \"Yes\"]\n---\n\n# Storm #act-1\n\n\
+         #plot at the start, #plot_twist inside\n\nGiven #sea #calm\n\n#alone\n\n\
+         so *#slanted_too*\n\n`#code`\n\n---\n\n#ruled\n\n> [!NOTE]\n> inside\n>\n> #boss\n"
+    );
+    let again = read(&written);
+    assert_eq!(given_tags(again.details()), ["plot", "Yes"]);
+    let names = |document: &Document| -> Vec<String> {
+        let tags = count_tags(document).into_iter();
+        tags.map(|tag| tag.name.to_lowercase()).collect()
+    };
+    assert_eq!(names(&again), names(&document));
+    assert_eq!(with_its_tags(&again), written);
+    let escaped = exported(&read("\\#plot and #plot_twist\n"));
+    assert_eq!(escaped, "\\#plot and #plot\\_twist\n");
+}
+
+#[test]
+fn an_underscore_at_the_edge_of_a_tag_stays_escaped() {
+    let document = read("#a-\\_b then #c\\_\n");
+    assert_eq!(tags_of(&document), ["a-_b 1", "c_ 1"]);
+    assert_eq!(with_its_tags(&document), "#a-\\_b then #c\\_\n");
+}
+
+#[test]
+fn tags_are_read_from_the_properties_in_every_form() {
+    let names = |properties: &str| {
+        let document = read(&format!("---\n{properties}\n---\nOne\n"));
+        assert_eq!(texts(&document), ["One"]);
+        let names = given_tags(document.details()).into_iter();
+        names.map(str::to_owned).collect::<Vec<_>>()
+    };
+    assert_eq!(names("title: Book\ntags: [a, \"b\", 'c']"), ["a", "b", "c"]);
+    assert_eq!(
+        names("tags:\n  - a\n  - '#b'\n- c # why\nother:\n  - d"),
+        ["a", "b", "c"]
+    );
+    assert_eq!(names("tags: a, b"), ["a", "b"]);
+    assert_eq!(names("Tags: a b"), ["a", "b"]);
+    assert_eq!(names("tags: [a,\n  b,\n  A]\r\nx: y"), ["a", "b"]);
+    assert_eq!(names("tags: [story/act, 2024, é]"), ["story", "é"]);
+    assert_eq!(names("tags:\n  - two words\n  - one"), ["one"]);
+    assert_eq!(names("tags: []"), [""; 0]);
+    assert_eq!(names("title: tags"), [""; 0]);
+    let many: Vec<String> = (0..5000).map(|number| format!("é{number}")).collect();
+    let kept = names(&format!("tags: [{}]", many.join(", ")));
+    assert_eq!(kept, many[..1000]);
+}
+
+#[test]
 fn lines_come_back_from_markdown_and_stay_in_their_quotes() {
     let quoted = |node: Node| node.styled(StyleRef::Quote);
     let written = build(vec![
@@ -465,20 +553,26 @@ fn a_plain_list_item_is_read_back() {
     assert_eq!(texts(&read(&written)), ["a", "b"]);
 }
 
-fn chapter_text() -> impl Strategy<Value = String> {
-    "[ab1 .)\\-+#>*_`~|\\\\\\[\\]!<&;=:^(\u{2028}éü，”]{0,12}".prop_map(|middle| {
-        let is_blank = |letter: char| letter == ' ' || letter == LINE_BREAK;
-        let mut text = String::from("x");
-        for letter in middle.chars() {
-            if !(is_blank(letter) && text.ends_with(is_blank)) {
-                text.push(letter);
-            }
-        }
-        text + "y"
-    })
+fn tagged_text() -> BoxedStrategy<String> {
+    "x( |[*_`~.#-]| #[abé][_ab-]{0,4}| #a_b|ab){0,6} y".boxed()
 }
 
-fn chapter_block() -> impl Strategy<Value = Node> {
+fn chapter_text() -> BoxedStrategy<String> {
+    "[ab1 .)\\-+#>*_`~|\\\\\\[\\]!<&;=:^(\u{2028}éü，”]{0,12}"
+        .prop_map(|middle| {
+            let is_blank = |letter: char| letter == ' ' || letter == LINE_BREAK;
+            let mut text = String::from("x");
+            for letter in middle.chars() {
+                if !(is_blank(letter) && text.ends_with(is_blank)) {
+                    text.push(letter);
+                }
+            }
+            text + "y"
+        })
+        .boxed()
+}
+
+fn chapter_block(text: BoxedStrategy<String>) -> impl Strategy<Value = Node> {
     let marks = prop::sample::select(vec![
         Marks::of(Look::BOLD),
         Marks::of(Look::ITALIC),
@@ -488,40 +582,38 @@ fn chapter_block() -> impl Strategy<Value = Node> {
     ]);
     let ends = any::<(prop::sample::Index, prop::sample::Index)>();
     let kinds = (0..6_u8, 1..=6_u8, 0..4_u8, any::<bool>());
-    (chapter_text(), marks, ends, kinds).prop_map(
-        |(text, marks, ends, (kind, heading, level, is_bullet))| {
-            let text = if kind == 0 {
-                text.replace(LINE_BREAK, " ")
-            } else {
-                text
-            };
-            let letters: Vec<char> = text.chars().collect();
-            let (one, other) = (ends.0.index(letters.len()), ends.1.index(letters.len() + 1));
-            let (from, to) = (one.min(other), one.max(other));
-            let part = |range: std::ops::Range<usize>| letters[range].iter().collect::<String>();
-            let (before, inside, after) = (part(0..from), part(from..to), part(to..letters.len()));
-            let plain = Marks::default;
-            let node = runs(&[(&before, plain()), (&inside, marks), (&after, plain())]);
-            let list = if is_bullet {
-                ListKind::Bullet
-            } else {
-                ListKind::Number
-            };
-            match kind {
-                0 => node.styled(StyleRef::Heading(heading)),
-                1 => node.styled(StyleRef::Quote),
-                2 | 3 => {
-                    let item = ListItem::new(list, level).to_attribute();
-                    with(node, attribute::LIST, item)
-                }
-                _ => node,
+    (text, marks, ends, kinds).prop_map(|(text, marks, ends, (kind, heading, level, is_bullet))| {
+        let text = if kind == 0 {
+            text.replace(LINE_BREAK, " ")
+        } else {
+            text
+        };
+        let letters: Vec<char> = text.chars().collect();
+        let (one, other) = (ends.0.index(letters.len()), ends.1.index(letters.len() + 1));
+        let (from, to) = (one.min(other), one.max(other));
+        let part = |range: std::ops::Range<usize>| letters[range].iter().collect::<String>();
+        let (before, inside, after) = (part(0..from), part(from..to), part(to..letters.len()));
+        let plain = Marks::default;
+        let node = runs(&[(&before, plain()), (&inside, marks), (&after, plain())]);
+        let list = if is_bullet {
+            ListKind::Bullet
+        } else {
+            ListKind::Number
+        };
+        match kind {
+            0 => node.styled(StyleRef::Heading(heading)),
+            1 => node.styled(StyleRef::Quote),
+            2 | 3 => {
+                let item = ListItem::new(list, level).to_attribute();
+                with(node, attribute::LIST, item)
             }
-        },
-    )
+            _ => node,
+        }
+    })
 }
 
-fn chapters() -> impl Strategy<Value = Vec<Node>> {
-    prop::collection::vec(chapter_block(), 1..7).prop_map(|mut nodes| {
+fn chapters(text: BoxedStrategy<String>) -> impl Strategy<Value = Vec<Node>> {
+    prop::collection::vec(chapter_block(text), 1..7).prop_map(|mut nodes| {
         let mut deepest = 0;
         for node in &mut nodes {
             let Some(item) = node.list() else {
@@ -588,7 +680,7 @@ const PIECES: [&str; 34] = [
 
 proptest! {
     #[test]
-    fn chapters_survive_export_and_import(nodes in chapters()) {
+    fn chapters_survive_export_and_import(nodes in chapters(chapter_text())) {
         let written = exported(&build(nodes.clone()));
         let document = read(&written);
         prop_assert_eq!(document.blocks().count(), nodes.len(), "{}", written);
@@ -599,6 +691,19 @@ proptest! {
             let place = |node: &Node| node.list().map(|item| (item.kind, item.level));
             prop_assert_eq!(place(read), place(node), "{}", written);
         }
+    }
+
+    #[test]
+    fn chapters_with_tags_survive_export_and_import(nodes in chapters(tagged_text())) {
+        let document = build(nodes.clone());
+        let written = with_its_tags(&document);
+        let again = read(&written);
+        prop_assert_eq!(again.blocks().count(), nodes.len(), "{}", written);
+        for (read, node) in again.blocks().zip(&nodes) {
+            prop_assert_eq!(read.text().unwrap().as_str(), node.text().unwrap().as_str(), "{}", written);
+            prop_assert_eq!(marks_of_letters(read), marks_of_letters(node), "{}", written);
+        }
+        prop_assert_eq!(tags_of(&again), tags_of(&document));
     }
 
     #[test]

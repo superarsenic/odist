@@ -1,6 +1,8 @@
 use crate::contents::CheckedContents;
 use crate::listed_chapters::ListedChapters;
-use crate::{ChapterContents, FileExport, Format, MissingPicture, ProjectPath, text_of};
+use crate::{
+    ChapterContents, FileExport, Format, MissingPicture, ProjectPath, as_exported, text_of,
+};
 use odist_core::StyleSheet;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind};
@@ -84,6 +86,7 @@ where
         problem,
     })?;
     let CheckedContents { contents, missing } = contents.without_missing_pictures(&export.chapter);
+    let document = as_exported(export.format, contents.document, export.with_tags);
     let image_folder = export.image_folder.as_deref();
     let folder = export.file.parent().unwrap_or(Path::new(""));
     make_folder(folder)?;
@@ -101,11 +104,12 @@ where
     }
     let text = text_of(
         export.format,
-        &contents.document,
+        &document,
         sheet,
         &contents.assets,
         image_folder,
-        &chapters.listed_in(&contents.document, sheet, &export.file),
+        &chapters.listed_in(&document, sheet, &export.file),
+        export.with_tags,
     );
     let not_a_text = || problem_with(&export.file, ErrorKind::InvalidInput.into());
     let text = text.ok_or_else(not_a_text)?;

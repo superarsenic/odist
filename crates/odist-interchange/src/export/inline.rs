@@ -1,6 +1,9 @@
 use crate::link::is_external;
-use odist_core::{CharacterStyleRef, InlineObject, LINE_BREAK, Look, Marks, Node, StyleSheet};
+use odist_core::{
+    CharacterStyleRef, InlineObject, LINE_BREAK, Look, Marks, Node, StyleSheet, written_tags,
+};
 use std::fmt::Write as _;
+use std::ops::Range;
 use std::sync::Arc;
 
 const NESTED_LOOKS: [Look; 6] = [
@@ -51,6 +54,7 @@ pub struct Letters {
     text: Vec<char>,
     run_of: Vec<usize>,
     runs: Vec<Written>,
+    tags: Vec<bool>,
 }
 
 impl Letters {
@@ -58,6 +62,7 @@ impl Letters {
         let text: Vec<char> = text.chars().collect();
         Self {
             run_of: vec![0; text.len()],
+            tags: Vec::new(),
             runs: vec![Written {
                 look,
                 ..Written::default()
@@ -66,13 +71,14 @@ impl Letters {
         }
     }
 
-    pub fn of(node: &Node, sheet: &StyleSheet) -> Self {
+    pub fn of(node: &Node, sheet: &StyleSheet, with_tags: bool) -> Self {
         let Some(text) = node.text() else {
             return Self::default();
         };
         let lengths = text.runs().iter().map(|run| run.length as usize);
         let spread = lengths.enumerate();
-        Self {
+        let mut letters = Self {
+            tags: Vec::new(),
             text: text.as_str().chars().collect(),
             run_of: spread
                 .flat_map(|(index, length)| std::iter::repeat_n(index, length))
@@ -82,7 +88,38 @@ impl Letters {
                 .iter()
                 .map(|run| written(&run.marks, sheet))
                 .collect(),
+        };
+        if with_tags {
+            letters.tags = vec![false; letters.text.len()];
+            for tag in written_tags(text) {
+                letters.keep_tag(tag.from.0 as usize..tag.to.0 as usize);
+            }
         }
+        letters
+    }
+
+    fn keep_tag(&mut self, tag: Range<usize>) {
+        let runs = self.run_of.get(tag.clone()).unwrap_or_default().iter();
+        let mut looks = runs
+            .filter_map(|run| self.runs.get(*run))
+            .map(|run| (run.look, run.is_code, &run.link));
+        let first = looks.next();
+        if first.is_some_and(|first| !first.1 && looks.all(|look| look == first))
+            && let Some(letters) = self.tags.get_mut(tag)
+        {
+            letters.fill(true);
+        }
+    }
+
+    fn is_in_tag(&self, index: usize) -> bool {
+        self.tags.get(index).copied().unwrap_or(false)
+    }
+
+    fn is_inside_a_word(&self, index: usize) -> bool {
+        let is_joined = |letter: Option<&char>| letter.is_some_and(|one| one.is_alphanumeric());
+        let (before, after) = self.text.split_at(index.min(self.text.len()));
+        is_joined(before.iter().rev().find(|letter| **letter != '_'))
+            && is_joined(after.iter().find(|letter| **letter != '_'))
     }
 
     fn line_starts(&self) -> Vec<LineStart> {
@@ -253,10 +290,13 @@ impl Writer<'_> {
         let before = from.checked_sub(1).and_then(|index| self.letter(index));
         let mut beside = [before, self.letter(to)].into_iter().flatten();
         let is_inside_a_word = beside.any(is_word_character);
+        let ends_in_a_tag = to
+            .checked_sub(1)
+            .is_some_and(|last| self.letters.is_in_tag(last));
         match look {
             Look::BOLD if is_readable => ("**", "**"),
             Look::BOLD => ("<strong>", "</strong>"),
-            Look::ITALIC if is_readable && is_inside_a_word => ("*", "*"),
+            Look::ITALIC if is_readable && (is_inside_a_word || ends_in_a_tag) => ("*", "*"),
             Look::ITALIC if is_readable => ("_", "_"),
             Look::ITALIC => ("<em>", "</em>"),
             Look::STRIKETHROUGH if is_readable && !is_inside_a_word => ("~~", "~~"),
@@ -329,6 +369,9 @@ impl Writer<'_> {
     }
 
     fn needs_escape(&self, index: usize, letter: char) -> bool {
+        if self.letters.is_in_tag(index) {
+            return letter == '_' && !self.letters.is_inside_a_word(index);
+        }
         let start = self.line_starts.get(index).copied();
         INLINE_SYNTAX.contains(letter)
             || match letter {

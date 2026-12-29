@@ -8,7 +8,7 @@ use odist_core::Picture;
 use odist_core::style::BoxStyleRef;
 use odist_core::{
     ContentsEntry, Document, Id, InlineObject, ListKind, Look, Node, NodeKind, StyleSheet, Table,
-    attribute,
+    attribute, given_tags,
 };
 use serde_json::Value;
 use std::collections::HashMap;
@@ -18,6 +18,7 @@ pub const DEFAULT_IMAGE_FOLDER: &str = "images";
 
 const NOTE_CONTINUATION: &str = "    ";
 const RULE: &str = "---\n";
+const YAML_VALUES: [&str; 9] = ["true", "false", "null", "yes", "no", "on", "off", "y", "n"];
 const SPACES_PER_LEVEL: usize = 2;
 
 pub fn to_markdown(
@@ -27,7 +28,7 @@ pub fn to_markdown(
     image_folder: &str,
 ) -> String {
     let listed = Listed::own(document, sheet);
-    markdown_with(document, sheet, images, image_folder, &listed)
+    markdown_with(document, sheet, images, image_folder, &listed, false)
 }
 
 pub fn markdown_with(
@@ -36,6 +37,7 @@ pub fn markdown_with(
     images: &Assets,
     image_folder: &str,
     listed: &Listed,
+    with_tags: bool,
 ) -> String {
     let path = |(id, asset): (&String, &crate::Asset)| {
         let file = asset.file_name(id);
@@ -44,9 +46,14 @@ pub fn markdown_with(
     let source = Source {
         content: ContentOf::new(document, sheet),
         listed,
+        with_tags,
         images: images.iter().map(path).collect(),
     };
-    let mut out = source.markdown_of(&source.content.body(), true);
+    let mut out = String::new();
+    if with_tags {
+        out += &front_matter(&given_tags(document.details()));
+    }
+    out += &source.markdown_of(&source.content.body(), true);
     out += &source.footnotes();
     out
 }
@@ -54,6 +61,7 @@ pub fn markdown_with(
 struct Source<'a> {
     content: ContentOf<'a>,
     listed: &'a Listed,
+    with_tags: bool,
     images: HashMap<String, String>,
 }
 
@@ -162,7 +170,10 @@ impl<'a> Source<'a> {
     }
 
     fn inline(&self, node: &Node, line_end: LineEnd) -> String {
-        self.letters(&Letters::of(node, self.content.sheet), line_end)
+        self.letters(
+            &Letters::of(node, self.content.sheet, self.with_tags),
+            line_end,
+        )
     }
 
     fn letters(&self, letters: &Letters, line_end: LineEnd) -> String {
@@ -299,6 +310,24 @@ impl<'a> Source<'a> {
         }
         out
     }
+}
+
+fn front_matter(tags: &[&str]) -> String {
+    if tags.is_empty() {
+        return String::new();
+    }
+    let names = tags.iter().map(|name| {
+        let is_a_value = YAML_VALUES
+            .iter()
+            .any(|value| value.eq_ignore_ascii_case(name));
+        if is_a_value {
+            format!("\"{name}\"")
+        } else {
+            (*name).to_owned()
+        }
+    });
+    let names: Vec<String> = names.collect();
+    format!("---\ntags: [{}]\n---\n\n", names.join(", "))
 }
 
 fn quote(text: &str) -> String {

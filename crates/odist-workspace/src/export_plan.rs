@@ -43,6 +43,7 @@ pub struct FileExport {
     pub format: Format,
     pub file: PathBuf,
     pub image_folder: Option<String>,
+    pub with_tags: bool,
     pub may_replace: bool,
 }
 
@@ -377,6 +378,7 @@ impl ExportPlan {
                 .filter(|_| has_images)
                 .map(|title| image_folder_for(&title)),
             format: self.format,
+            with_tags: self.with_tags,
             may_replace: false,
             chapter,
             file,

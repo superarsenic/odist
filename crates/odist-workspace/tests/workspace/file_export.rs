@@ -37,6 +37,7 @@ fn export(folder: &Folder, file: &str, format: Format) -> FileExport {
         format,
         file: folder.path().join(file),
         image_folder: (format == Format::Markdown).then(|| "one-images".to_owned()),
+        with_tags: false,
         may_replace: false,
     }
 }

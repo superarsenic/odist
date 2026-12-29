@@ -30,6 +30,7 @@ pub fn from_markdown(
     let text = std::str::from_utf8(markdown).map_err(|_| ImportError::NotText)?;
     let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
     let mut reader = Reader::new(find_image);
-    reader.read(front_matter::skipped(text), 0);
-    reader.finish()
+    let front = front_matter::split(text);
+    reader.read(front.rest, 0);
+    reader.finish(&front.tags)
 }

@@ -3,8 +3,10 @@ use crate::project_search::write_chapter;
 use crate::shelf::{Shelf, TestFolder, text_in};
 use gpui::{TestAppContext, px, size};
 use odist_app::editor::KnownTags;
-use odist_core::given_tags;
+use odist_core::{Document, DocumentParts, Id, Node, Text, attribute, given_tags};
+use odist_store::DocumentStore;
 use odist_workspace::{FileExport, Format, ProjectPath, Switch};
+use serde_json::Value;
 use std::time::Duration;
 
 const BETWEEN_COUNTS: Duration = Duration::from_millis(250);
@@ -24,6 +26,20 @@ fn with_tags(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
     shelf.command("app.extensions.tags");
     assert!(shelf.is_turned_on(Switch::TagsExtension));
     shelf
+}
+
+fn write_tagged(folder: &TestFolder, name: &str) {
+    let mut paragraph = Node::paragraph(Text::plain("#storm_front now"));
+    let tags = |name: &str| Value::from([name].as_slice());
+    let given = paragraph
+        .attributes
+        .with(attribute::TAGS, Some(tags("coast")));
+    paragraph.attributes = given;
+    let mut parts = DocumentParts::in_order(Id::generate(), vec![paragraph]);
+    parts.details = parts.details.with(attribute::TAGS, Some(tags("act-1")));
+    let contents = Document::from_parts(parts).unwrap();
+    let store = DocumentStore::create(&folder.chapter(name), &contents, &[]).unwrap();
+    store.close().unwrap();
 }
 
 fn wait_for_tags(shelf: &mut Shelf, wanted: &[&str]) {
@@ -162,31 +178,42 @@ fn known_tags_are_offered_while_one_is_typed(cx: &mut TestAppContext) {
 fn tags_are_left_out_of_exports_unless_they_are_wanted(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = with_tags(&folder, cx);
-    let exported = |shelf: &mut Shelf, with_tags| {
-        let chapter = ProjectPath::new("Arrival.odist").unwrap();
+    let exported = |shelf: &mut Shelf, chapter: &str, format, with_tags| {
+        let chapter = ProjectPath::new(&format!("{chapter}.odist")).unwrap();
         let file = folder.book().join("out.txt");
         let export = FileExport {
             chapter,
-            format: Format::Text,
+            format,
             file: file.clone(),
             image_folder: None,
+            with_tags,
             may_replace: true,
         };
         let project = shelf.project.clone();
         let writing = shelf.cx.update(|_, cx| {
             project.update(cx, |project, cx| {
-                project.export_files(vec![export], "out".into(), with_tags, cx)
+                project.export_files(vec![export], "out".into(), cx)
             })
         });
         shelf.finish_task(writing).unwrap();
         std::fs::read_to_string(file).unwrap()
     };
-    let without = exported(&mut shelf, false);
+    let without = exported(&mut shelf, "Arrival", Format::Text, false);
     assert!(without.contains("The harbour") && without.contains("sea"));
     assert!(!without.contains('#'));
-    assert!(exported(&mut shelf, true).contains("The harbour #plot"));
+    assert!(exported(&mut shelf, "Arrival", Format::Text, true).contains("The harbour #plot"));
+    write_tagged(&folder, "Coast");
+    let markdown = exported(&mut shelf, "Coast", Format::Markdown, true);
+    assert_eq!(
+        markdown,
+        "---\ntags: [act-1]\n---\n\n#storm_front now #coast\n"
+    );
+    let bare = exported(&mut shelf, "Coast", Format::Markdown, false);
+    assert_eq!(bare, "now\n");
     shelf.command("app.extensions.tags");
-    assert!(exported(&mut shelf, false).contains("The harbour #plot"));
+    assert!(exported(&mut shelf, "Arrival", Format::Text, false).contains("The harbour #plot"));
+    let escaped = exported(&mut shelf, "Arrival", Format::Markdown, true);
+    assert!(escaped.contains("\\#Calm sea"));
     finish(&mut shelf);
 }
 

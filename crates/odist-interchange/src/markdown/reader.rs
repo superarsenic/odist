@@ -129,7 +129,7 @@ impl<'a> Reader<'a> {
         self.close_paragraph();
     }
 
-    pub fn finish(mut self) -> Result<MarkdownImport, ImportError> {
+    pub fn finish(mut self, tags: &[&str]) -> Result<MarkdownImport, ImportError> {
         let (unused, notes) = placed(&self.references, self.defined_notes)?;
         self.body.extend(unused);
         let last_block = self.body.iter().rfind(|node| !node.is_container());
@@ -142,7 +142,10 @@ impl<'a> Reader<'a> {
             self.body.push(Node::paragraph(Text::default()));
         }
         self.body.extend(notes);
-        let parts = DocumentParts::in_order(Id::generate(), self.body);
+        let mut parts = DocumentParts::in_order(Id::generate(), self.body);
+        if !tags.is_empty() {
+            parts.details = parts.details.with(attribute::TAGS, Some(tags.into()));
+        }
         Ok(MarkdownImport {
             document: Document::from_parts(parts)?,
             missing_images: self.missing_images,

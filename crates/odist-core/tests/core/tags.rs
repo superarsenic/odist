@@ -1,5 +1,7 @@
 use crate::sample::{at, block, build, container, document_of, paragraph, texts};
-use odist_core::edit::{complete_tag, give_tags, rename_tag, taggable_at, without_tags};
+use odist_core::edit::{
+    complete_tag, give_tags, rename_tag, taggable_at, with_given_tags_in_text, without_tags,
+};
 use odist_core::{
     AnnotationMark, AnnotationRole, AnnotationSet, CharOffset, CharacterStyleRef, Document, Id,
     Marks, Node, NodeKind, Selection, StyleRef, StyleSheet, Text, count_tags, find_tagged,
@@ -208,4 +210,23 @@ fn written_tags_are_left_out_with_one_space() {
     assert_eq!(texts(&shown), ["start", "in the", "x", "C# stays", "end."]);
     let only = document_of(&["#a"]);
     assert_eq!(texts(&without_tags(&only)), [""]);
+}
+
+#[test]
+fn given_tags_are_written_once_at_the_end_of_the_text() {
+    let document = document_of(&["Storm", "in #a", "ends ", ""]);
+    let ids: Vec<Id> = document.blocks().map(|block| block.id).collect();
+    let mut tagged = document;
+    for (id, names) in ids
+        .iter()
+        .zip([&["b", "c"][..], &["A", "d"], &["e"], &["f"]])
+    {
+        tagged = given(&tagged, Some(*id), names);
+    }
+    let written = with_given_tags_in_text(&tagged);
+    assert_eq!(
+        texts(&written),
+        ["Storm #b #c", "in #a #d", "ends #e", "#f"]
+    );
+    assert_eq!(texts(&with_given_tags_in_text(&written)), texts(&written));
 }
