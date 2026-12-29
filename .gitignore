@@ -1,6 +1,7 @@
 /public/
 /data/
 /content/changes.md
+/content/code-signing-policy.md
 /content/docs/*
 !/content/docs/_index.md
 /static/schemes.css

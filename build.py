@@ -75,6 +75,8 @@ def add_page(name, file, facts, title=None):
 
 changes = {"description": "What is new in each version of Odist.", "aliases": ["changes.html"]}
 add_page("content/changes.md", ODIST / "CHANGELOG.md", changes, "What's new")
+signing = {"description": "Who approves the signed files of Odist, what Odist sends over the internet, and how to remove it."}
+add_page("content/code-signing-policy.md", ODIST / "CODE_SIGNING_POLICY.md", signing)
 pages = tomllib.loads((HERE / "docs.toml").read_text(encoding="utf-8"))["page"]
 assert {page["file"] for page in pages} == {file.name for file in (ODIST / "docs").glob("*.md")}
 for weight, page in enumerate(pages, 1):

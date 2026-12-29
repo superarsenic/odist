@@ -13,6 +13,7 @@ These parts come from the branch `main`, and a push there publishes them too:
 
 - the documentation, from the folder `docs`
 - "What's new", from `CHANGELOG.md`
+- the code signing policy, from `CODE_SIGNING_POLICY.md`
 - the colour schemes
 
 To see the page on your computer, install Zola and Python, and put a copy of the branch `main` beside this folder with the name `scribe-rust`. The variable `ODIST` can name another folder. Then run:

@@ -47,7 +47,8 @@
 <tr data-system="{{ file.id }}"><td>{{ file.system }}</td><td>{{ file.processor }}</td><td><a href="{{ config.extra.downloads }}{{ file.name }}">{{ file.name }}</a></td></tr>
 {%- endfor %}
 </tbody></table></div>
-<div class="notes">{% for note in section.content | split(pat="<hr />") %}<div>{{ note | safe }}</div>{% endfor %}</div></section>
+<div class="notes">{% for note in section.content | split(pat="<hr />") %}<div>{{ note | safe }}</div>{% endfor %}</div>
+<p>The <a href="{{ get_url(path="@/code-signing-policy.md") }}">code signing policy</a> tells who approves signed files, what Odist sends over the internet and how to remove Odist.</p></section>
 <section id="gallery"><h2>Gallery</h2><div class="gallery">
 {%- for picture in extra.gallery %}
 <a href="img/gallery/{{ picture.image }}.webp"><img src="img/gallery/{{ picture.image }}-small.webp" width="800" height="500" loading="lazy" alt="{{ picture.shows }}"><b>{{ picture.title }}</b><span>{{ picture.scheme }}</span></a>

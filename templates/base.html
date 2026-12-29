@@ -21,7 +21,7 @@
 <a href="{{ config.extra.source }}">GitHub</a>
 </nav></header>
 {% block content %}{% endblock %}
-<footer><p>Odist is free software under the <a href="{{ config.extra.source }}/blob/main/LICENSE">GNU GPL, version 3 or later</a>. <a href="{{ config.extra.source }}/issues">Report a problem</a></p></footer>
+<footer><p>Odist is free software under the <a href="{{ config.extra.source }}/blob/main/LICENSE">GNU GPL, version 3 or later</a>. <a href="{{ config.extra.source }}/issues">Report a problem</a> · <a href="{{ get_url(path="@/code-signing-policy.md") }}">Code signing policy</a></p></footer>
 <script src="{{ get_url(path="page.js", cachebust=true) }}"></script>
 </body>
 </html>
