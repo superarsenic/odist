@@ -138,11 +138,11 @@ mod tests {
 
     #[test]
     fn alt_graph_types_and_ctrl_with_alt_runs() {
-        let brace = read("ctrl-alt-0->}", NONE, CharacterInput, &finnish_windows());
-        assert!(brace.is_alt_graph);
-        assert!(commands(&brace).is_empty());
-        let fit = read("ctrl-alt-0->0", NONE, KeyBindings, &linux("Finnish"));
-        assert_eq!(commands(&fit), ["view.zoomFitWidth"]);
+        let letter = read("ctrl-alt-s->ś", NONE, CharacterInput, &finnish_windows());
+        assert!(letter.is_alt_graph);
+        assert!(commands(&letter).is_empty());
+        let styles = read("ctrl-alt-s->s", NONE, KeyBindings, &linux("Finnish"));
+        assert_eq!(commands(&styles), ["editor.styles.edit"]);
     }
 
     #[test]
