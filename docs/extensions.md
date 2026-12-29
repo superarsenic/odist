@@ -111,9 +111,7 @@ end)
 
 `odist.tab` runs at the start. The function inside it runs when Odist draws the tab. The function inside `odist.button` runs on a click. It saves a new count, and Odist draws the tab with that count.
 
-## Everything you can call
-
-This is the whole API.
+## API
 
 **Add something to Odist.** Call these at the start, not inside another function.
 
