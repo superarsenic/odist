@@ -21,6 +21,7 @@ Odist is built with [Rust](https://rust-lang.org) and [GPUI](https://gpui.rs).
 - [Make a release program](#make-a-release-program)
 - [Do the tests](#do-the-tests)
 - [Problems and ideas](#problems-and-ideas)
+- [Inspirations](#inspirations)
 - [Licence](#licence)
 
 <img width="2558" height="1394" alt="image" src="https://github.com/user-attachments/assets/8e62b748-c7ca-4fda-8c33-899bc0ef6791" />
@@ -55,6 +56,8 @@ The [code signing policy](CODE_SIGNING_POLICY.md) tells who approves signed file
 
 - A project is a folder on your computer. Each chapter is one `.odist` file in this folder.
 - Odist can export PDF, Word, LibreOffice, Markdown, plain text and JSON. It can import Word, LibreOffice, Markdown and JSON.
+- Odist can make a new project from an Obsidian vault. To export for Obsidian, select Markdown and **Write for Obsidian** in the export window.
+- To print a chapter, use **Print…** in the menu File. Odist makes a PDF and opens it in your program for PDF files.
 - Odist connects to GitHub only to look for a new version. It does this when you use the command **Update Odist**. It also does this at each start if you set **Look for a new version** to on in Preferences.
 
 ## Build Odist
