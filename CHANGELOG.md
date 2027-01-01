@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.21
+
+**New**
+- "Transparency" sets how much of the desktop shows through the bars and panels when the window background is Translucent: Low, Medium, High or Highest. Low is the look as before. The setting is in Preferences under Appearance and in the menu View under Interface. With High and Highest, the names in the bars can be harder to read if the wallpaper is very bright in dark mode, or very dark in light mode.
+
 ## 0.8.20
 
 **New**

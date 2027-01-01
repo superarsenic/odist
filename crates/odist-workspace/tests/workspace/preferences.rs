@@ -1,8 +1,8 @@
 use crate::computer_settings::Computer;
 use odist_commands::{Command, EDITOR_OPTIONS, MENUS, Menu, MenuItem};
 use odist_workspace::{
-    InterfaceStyle, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch, USUAL_PANEL_WIDTH,
-    WIDEST_PANEL, WindowBackground, larger_zoom, smaller_zoom,
+    InterfaceStyle, LARGEST_ZOOM, LightOrDark, SMALLEST_ZOOM, SidePanel, Switch, Transparency,
+    USUAL_PANEL_WIDTH, WIDEST_PANEL, WindowBackground, larger_zoom, smaller_zoom,
 };
 use std::collections::BTreeSet;
 
@@ -206,9 +206,11 @@ fn the_look_of_the_window_is_kept_and_starts_plain() {
     let window = computer.window();
     assert_eq!(window.interface_style(), InterfaceStyle::Standard);
     assert_eq!(window.window_background(), WindowBackground::Solid);
+    assert_eq!(window.transparency(), Transparency::Low);
     assert_eq!(window.accent(), None);
     window.set_interface_style(InterfaceStyle::Blocky);
     window.set_window_background(WindowBackground::Tinted);
+    window.set_transparency(Transparency::Highest);
     window.set_accent("teal");
     assert_eq!(window.own_accent(), None);
     window.set_own_accent(0x0000_ab9f);
@@ -218,6 +220,7 @@ fn the_look_of_the_window_is_kept_and_starts_plain() {
     let window = computer.window();
     assert_eq!(window.interface_style(), InterfaceStyle::Blocky);
     assert_eq!(window.window_background(), WindowBackground::Tinted);
+    assert_eq!(window.transparency(), Transparency::Highest);
     assert_eq!(window.accent().as_deref(), Some("teal"));
     assert_eq!(window.own_accent(), Some(0x0000_ab9f));
     assert_eq!(window.own_colors(), [0x0012_ab34, 0]);

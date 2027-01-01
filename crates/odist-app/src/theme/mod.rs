@@ -20,7 +20,9 @@ pub use size::{
 use crate::platform::backdrops;
 pub use accents::{ACCENT_OF_SCHEME, ACCENTS, Accent, OWN_ACCENT, author_color};
 use contrast::{easily_readable, readable_in};
-use odist_workspace::{ComputerSettings, InterfaceStyle, LightOrDark, Switch, WindowBackground};
+use odist_workspace::{
+    ComputerSettings, InterfaceStyle, LightOrDark, Switch, Transparency, WindowBackground,
+};
 pub use palettes::PALETTES;
 
 pub fn font_size() -> Pixels {
@@ -39,11 +41,8 @@ pub fn field_height() -> Pixels {
 const FAILED_ON_LIGHT: u32 = 0x00a5_1d17;
 const FAILED_ON_DARK: u32 = 0x00ff_9a92;
 const TINTED: f32 = 0.5;
-const TRANSLUCENT: f32 = 0.85;
 const SHEEN: f32 = 0.035;
 const SHEEN_ANGLE: f32 = 180.0;
-const STRONGER_MUTED: f32 = 0.6;
-const STRONGER_ACCENT: f32 = 0.4;
 const STRONG_BORDER: f32 = 0.35;
 pub const SAVED: u32 = 0x003f_b950;
 
@@ -170,6 +169,31 @@ fn mixed(one: Hsla, other: Hsla, share: f32) -> Hsla {
     one.blend(other.opacity(share))
 }
 
+#[derive(Clone, Copy)]
+struct Glass {
+    opacity: f32,
+    text: f32,
+    muted: f32,
+    accent: f32,
+}
+
+impl Glass {
+    const fn of(transparency: Transparency) -> Self {
+        let (opacity, text, muted, accent) = match transparency {
+            Transparency::Low => (0.85, 0.0, 0.6, 0.4),
+            Transparency::Medium => (0.7, 1.0, 0.8, 0.6),
+            Transparency::High => (0.5, 1.0, 0.8, 0.6),
+            Transparency::Highest => (0.3, 1.0, 0.8, 0.6),
+        };
+        Self {
+            opacity,
+            text,
+            muted,
+            accent,
+        }
+    }
+}
+
 impl Global for Theme {}
 
 fn is_system_dark(cx: &App) -> bool {
@@ -260,16 +284,32 @@ impl Theme {
     }
 
     #[must_use]
-    pub fn over(mut self, window: WindowBackground, is_like_system: bool) -> Self {
-        let opacity = match window {
+    pub fn over(
+        mut self,
+        window: WindowBackground,
+        transparency: Transparency,
+        is_like_system: bool,
+    ) -> Self {
+        let usual = Glass::of(Transparency::Low);
+        let glass = match window {
             WindowBackground::Solid => return self,
-            WindowBackground::Tinted if is_like_system => TINTED,
-            WindowBackground::Tinted | WindowBackground::Translucent => TRANSLUCENT,
+            WindowBackground::Tinted if is_like_system => Glass {
+                opacity: TINTED,
+                ..usual
+            },
+            WindowBackground::Tinted => usual,
+            WindowBackground::Translucent => Glass::of(transparency),
+        };
+        let strongest = if self.is_dark {
+            gpui::white()
+        } else {
+            gpui::black()
         };
         self.window = window;
-        self.bar = self.surface.opacity(opacity);
-        self.muted = mixed(self.muted, self.text, STRONGER_MUTED);
-        self.accent = mixed(self.accent, self.text, STRONGER_ACCENT);
+        self.bar = self.surface.opacity(glass.opacity);
+        self.text = mixed(self.text, strongest, glass.text);
+        self.muted = mixed(self.muted, self.text, glass.muted);
+        self.accent = mixed(self.accent, self.text, glass.accent);
         self
     }
 
@@ -330,6 +370,7 @@ impl Theme {
         let has_white_pages = is_on(Switch::WhitePages);
         let style = settings.map(ComputerSettings::interface_style);
         let window = settings.map(ComputerSettings::window_background);
+        let transparency = settings.map(ComputerSettings::transparency);
         let window =
             window.filter(|window| !palette.is_high_contrast && backdrops(cx).offers(*window, cx));
         Self::accented(
@@ -340,7 +381,11 @@ impl Theme {
         )
         .in_style(style.unwrap_or_default())
         .with_strong_borders(is_on(Switch::StrongBorders))
-        .over(window.unwrap_or_default(), is_dark == is_system_dark(cx))
+        .over(
+            window.unwrap_or_default(),
+            transparency.unwrap_or_default(),
+            is_dark == is_system_dark(cx),
+        )
         .metallic(!palette.is_high_contrast && is_on(Switch::MetallicColors))
     }
 
@@ -594,9 +639,10 @@ mod tests {
             for accent in accents().map(Some).chain([None]) {
                 for is_dark in [true, false] {
                     let solid = Theme::accented(palette, accent.as_ref(), is_dark, false);
-                    let translucent = solid.over(WindowBackground::Translucent, true);
-                    let other_way = solid.over(WindowBackground::Tinted, false);
-                    let tinted = solid.over(WindowBackground::Tinted, true);
+                    let usual = Transparency::Low;
+                    let translucent = solid.over(WindowBackground::Translucent, usual, true);
+                    let other_way = solid.over(WindowBackground::Tinted, usual, false);
+                    let tinted = solid.over(WindowBackground::Tinted, usual, true);
                     for (theme, wallpaper) in [
                         (translucent, gpui::white()),
                         (translucent, gpui::black()),
@@ -612,6 +658,38 @@ mod tests {
                                 "{} {accent:?} {is_dark} {reached}",
                                 palette.id
                             );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn clearer_bars_show_more_and_stay_readable_over_a_wallpaper_like_the_scheme() {
+        let over_any = |transparency| match transparency {
+            Transparency::Low | Transparency::Medium => 4.5,
+            Transparency::High | Transparency::Highest => 1.0,
+        };
+        for palette in PALETTES.iter().filter(|palette| !palette.is_high_contrast) {
+            for accent in accents().map(Some).chain([None]) {
+                for is_dark in [true, false] {
+                    let solid = Theme::accented(palette, accent.as_ref(), is_dark, false);
+                    let alike = if is_dark { 0x003c_3c3c } else { 0x00d8_d8d8 };
+                    let mut before = 1.0;
+                    for transparency in Transparency::ALL {
+                        let theme = solid.over(WindowBackground::Translucent, transparency, true);
+                        assert!(theme.bar.a < before);
+                        before = theme.bar.a;
+                        let bar = Hsla::from(rgb(alike)).blend(theme.bar);
+                        for ink in [theme.text, theme.muted, theme.accent] {
+                            let reached = contrast(ink, bar);
+                            assert!(reached >= 4.5, "{} {transparency:?} {reached}", palette.id);
+                        }
+                        for wallpaper in [gpui::white(), gpui::black()] {
+                            let reached = contrast(theme.text, wallpaper.blend(theme.bar));
+                            let needed = over_any(transparency);
+                            assert!(reached >= needed, "{} {is_dark} {reached}", palette.id);
                         }
                     }
                 }

@@ -36,7 +36,7 @@ use odist_commands::Command;
 use odist_core::ColorChoice;
 use odist_workspace::{
     ComputerSettings, CursorColor, CursorShape, CursorThickness, INCLUDED_EXTENSIONS,
-    InterfaceSize, InterfaceStyle, LightOrDark, Switch, WindowBackground,
+    InterfaceSize, InterfaceStyle, LightOrDark, Switch, Transparency, WindowBackground,
 };
 use std::{array, iter};
 
@@ -91,6 +91,13 @@ const BACKGROUNDS: [(WindowBackground, &str); 3] = [
     (WindowBackground::Translucent, "Translucent"),
 ];
 
+const TRANSPARENCIES: [(Transparency, &str); 4] = [
+    (Transparency::Low, "Low"),
+    (Transparency::Medium, "Medium"),
+    (Transparency::High, "High"),
+    (Transparency::Highest, "Highest"),
+];
+
 #[derive(Clone, Copy)]
 enum Field {
     Size,
@@ -99,13 +106,14 @@ enum Field {
     Accent,
     Style,
     Background,
+    Transparency,
     Shape,
     Thickness,
     CursorColor,
 }
 
 impl Field {
-    const COUNT: usize = 9;
+    const COUNT: usize = 10;
 
     const fn name(self) -> &'static str {
         match self {
@@ -115,6 +123,7 @@ impl Field {
             Self::Accent => "Accent colour",
             Self::Style => "Interface style",
             Self::Background => "Window background",
+            Self::Transparency => "Transparency",
             Self::Shape => "Shape",
             Self::Thickness => "Thickness",
             Self::CursorColor => "Colour",
@@ -883,11 +892,25 @@ impl PreferencesDialog {
                 || !has_high_contrast && backdrops(cx).offers(choice, cx),
             asks: PreferencesEvent::Run(WindowCommand::ChooseBackground(choice)),
         });
+        let transparency = settings.map(ComputerSettings::transparency);
+        let transparency = transparency.unwrap_or_default();
+        let is_translucent = theme.window == WindowBackground::Translucent;
+        let transparencies = TRANSPARENCIES.map(|(choice, name)| Offered {
+            name,
+            face: Face::Word(theme.radius),
+            is_chosen: choice == transparency,
+            is_possible: true,
+            asks: PreferencesEvent::Run(WindowCommand::ChooseTransparency(choice)),
+        });
         div()
             .flex()
             .flex_col()
             .child(self.choose(Field::Style, styles.into(), window, cx))
             .child(self.choose(Field::Background, backgrounds.into(), window, cx))
+            .children(
+                is_translucent
+                    .then(|| self.choose(Field::Transparency, transparencies.into(), window, cx)),
+            )
             .into_any_element()
     }
 

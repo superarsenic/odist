@@ -166,13 +166,13 @@
     {
       "id": "67e96f99-d4ad-5fc9-ade3-33f6ee62ee51",
       "kind": "paragraph",
-      "text": "You can also change the accent colour, the cursor, and the font and size of the interface. Metallic colours gives the bars a metallic look. Strong borders makes the lines between the parts of the window easier to see.",
+      "text": "You can also change the accent colour, the cursor, and the font and size of the interface. Metallic colours gives the bars a metallic look. Strong borders makes the lines between the parts of the window easier to see. If the window is translucent, you can also choose how transparent it is.",
       "runs": [
         {"length": 91},
         {"length": 16, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
         {"length": 33},
         {"length": 14, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
-        {"length": 63}
+        {"length": 136}
       ]
     },
     {

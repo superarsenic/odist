@@ -63,7 +63,7 @@ pub use pdf_export::{PRINTED_PALETTE, PdfExport, PdfExportError, PdfLook, Writte
 pub use pictures::{ImportedPicture, decoded, imported_picture, picture_of_pixels};
 pub use preferences::{
     CursorColor, CursorShape, CursorThickness, InterfaceSize, InterfaceStyle, LARGEST_ZOOM,
-    LightOrDark, SMALLEST_ZOOM, SidePanel, Switch, USUAL_PANEL_WIDTH, WIDEST_PANEL,
+    LightOrDark, SMALLEST_ZOOM, SidePanel, Switch, Transparency, USUAL_PANEL_WIDTH, WIDEST_PANEL,
     WindowBackground, larger_zoom, smaller_zoom,
 };
 pub use preferences_file::{PreferencesFile, PreferencesFileError};

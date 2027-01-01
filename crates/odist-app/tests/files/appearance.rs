@@ -98,6 +98,36 @@ fn a_background_this_computer_cannot_draw_is_neither_offered_nor_worn(cx: &mut T
 }
 
 #[gpui::test]
+fn the_transparency_is_chosen_with_mouse_keys_and_commands_and_kept(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_wide_window(&folder, cx);
+    let solid = theme(&mut shelf);
+    run(&mut shelf, "Transparency: Highest");
+    assert_eq!(theme(&mut shelf), solid);
+    shelf.strike("escape");
+    shelf.strike(OPEN);
+    assert!(!shelf.has("preference-High"));
+    shelf.point_and_click("preference-Translucent");
+    let low = theme(&mut shelf);
+    shelf.point_and_click("preference-High");
+    let high = theme(&mut shelf);
+    assert!(high.bar.a < low.bar.a && high.popup.a == 1.0);
+    shelf.strike("right");
+    let highest = theme(&mut shelf);
+    assert!(highest.bar.a < high.bar.a);
+    shelf.strike("escape");
+    finish(&mut shelf);
+    let mut again = Shelf::in_main_window(&folder, cx);
+    again.open_book(&folder);
+    assert_eq!(theme(&mut again), highest);
+    run(&mut again, "Transparency: Low");
+    assert_eq!(theme(&mut again), low);
+    run(&mut again, "Background: Solid");
+    assert_eq!(theme(&mut again), solid);
+    finish(&mut again);
+}
+
+#[gpui::test]
 fn the_text_stays_in_its_place_when_the_bars_become_translucent(cx: &mut TestAppContext) {
     let folder = TestFolder::new();
     let mut shelf = in_a_wide_window(&folder, cx);

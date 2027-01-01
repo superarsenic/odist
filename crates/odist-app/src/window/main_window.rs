@@ -1462,6 +1462,12 @@ impl MainWindow {
                 }
                 self.wear_settings(cx);
             }
+            WindowCommand::ChooseTransparency(transparency) => {
+                if let Some(settings) = self.project.read(cx).settings() {
+                    settings.set_transparency(transparency);
+                }
+                self.wear_settings(cx);
+            }
             WindowCommand::OpenMenus => self.open_menu(MenuPlace::Bar(0), window, cx),
             WindowCommand::Choose(contents) => self.open_tool(contents, window, cx),
             WindowCommand::SwitchMoreTools => {
@@ -1559,6 +1565,9 @@ impl MainWindow {
                 background == WindowBackground::Solid
                     || !ColorScheme::chosen(project.settings()).is_high_contrast
                         && backdrops(cx).offers(background, cx)
+            }
+            (WindowCommand::ChooseTransparency(_), _) => {
+                Theme::of(cx).window == WindowBackground::Translucent
             }
             (WindowCommand::OpenMenus, _) => !self.is_quiet() && self.is_shown(Switch::MenuBar, cx),
             (WindowCommand::SwitchMoreTools, _) => {
@@ -1853,6 +1862,10 @@ impl MainWindow {
                 chosen.unwrap_or_default() == style
             }
             Some(WindowCommand::ChooseBackground(background)) => Theme::of(cx).window == background,
+            Some(WindowCommand::ChooseTransparency(transparency)) => {
+                let chosen = project.settings().map(ComputerSettings::transparency);
+                chosen.unwrap_or_default() == transparency
+            }
             Some(WindowCommand::ShowBoxStyles) => self
                 .view(cx)
                 .is_some_and(|view| view.read(cx).page().meets(Condition::InBox)),

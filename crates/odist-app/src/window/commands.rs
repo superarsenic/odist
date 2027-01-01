@@ -9,7 +9,8 @@ use odist_core::edit::Side;
 use odist_vim::Direction as Way;
 use odist_workspace::{
     CursorColor, CursorShape, CursorThickness, Direction, ExportScope, InterfaceSize,
-    InterfaceStyle, Place, Resize, SidePanel, SplitDirection, Switch, WindowBackground,
+    InterfaceStyle, Place, Resize, SidePanel, SplitDirection, Switch, Transparency,
+    WindowBackground,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,6 +89,7 @@ pub enum WindowCommand {
     ColorCursor(CursorColor),
     ChooseStyle(InterfaceStyle),
     ChooseBackground(WindowBackground),
+    ChooseTransparency(Transparency),
     Turn(Switch),
     Search(SearchCommand),
     OpenMenus,
@@ -128,7 +130,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 222] = [
+const COMMANDS: [(&str, WindowCommand); 226] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
@@ -454,6 +456,22 @@ const COMMANDS: [(&str, WindowCommand); 222] = [
     (
         "view.background.translucent",
         WindowCommand::ChooseBackground(WindowBackground::Translucent),
+    ),
+    (
+        "view.transparency.low",
+        WindowCommand::ChooseTransparency(Transparency::Low),
+    ),
+    (
+        "view.transparency.medium",
+        WindowCommand::ChooseTransparency(Transparency::Medium),
+    ),
+    (
+        "view.transparency.high",
+        WindowCommand::ChooseTransparency(Transparency::High),
+    ),
+    (
+        "view.transparency.highest",
+        WindowCommand::ChooseTransparency(Transparency::Highest),
     ),
     ("view.compact.toggle", WindowCommand::Turn(Switch::Compact)),
     ("view.toolbar.toggle", WindowCommand::Turn(Switch::Toolbar)),

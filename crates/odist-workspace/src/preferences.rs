@@ -44,6 +44,7 @@ const CURSOR_THICKNESS: &str = "editor/cursorThickness";
 const CURSOR_COLOR: &str = "editor/cursorColor";
 const OWN_CURSOR_COLOR: &str = "editor/ownCursorColor";
 const WINDOW_BACKGROUND: &str = "interface/windowBackground";
+const TRANSPARENCY: &str = "interface/transparency";
 const SIDEBAR: &str = "interface/sidebarVisible";
 const CHAPTERS_WIDTH: &str = "interface/sidebarWidth";
 const SETTINGS_WIDTH: &str = "interface/settingsWidth";
@@ -471,6 +472,26 @@ impl WindowBackground {
     ];
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Transparency {
+    #[default]
+    Low,
+    Medium,
+    High,
+    Highest,
+}
+
+impl Transparency {
+    pub const ALL: [Self; 4] = [Self::Low, Self::Medium, Self::High, Self::Highest];
+
+    const NAMES: [(Self, &'static str); 4] = [
+        (Self::Low, "low"),
+        (Self::Medium, "medium"),
+        (Self::High, "high"),
+        (Self::Highest, "highest"),
+    ];
+}
+
 impl ComputerSettings {
     pub fn is_on(&self, switch: Switch) -> bool {
         let kept = self.get(switch.description().key);
@@ -595,6 +616,14 @@ impl ComputerSettings {
 
     pub fn set_window_background(&self, background: WindowBackground) {
         self.set_named(WINDOW_BACKGROUND, &WindowBackground::NAMES, background);
+    }
+
+    pub fn transparency(&self) -> Transparency {
+        self.named(TRANSPARENCY, &Transparency::NAMES)
+    }
+
+    pub fn set_transparency(&self, transparency: Transparency) {
+        self.set_named(TRANSPARENCY, &Transparency::NAMES, transparency);
     }
 
     pub fn accent(&self) -> Option<String> {

@@ -172,6 +172,10 @@ pub const COMMANDS: &[Command] = commands! {
         "view.background.solid", "Background: Solid", Always, [], "vBs";
         "view.background.tinted", "Background: Tinted", Always, [], "vBt";
         "view.background.translucent", "Background: Translucent", Always, [], "vBl";
+        "view.transparency.low", "Transparency: Low", Always, [], "vBo";
+        "view.transparency.medium", "Transparency: Medium", Always, [], "vBm";
+        "view.transparency.high", "Transparency: High", Always, [], "vBh";
+        "view.transparency.highest", "Transparency: Highest", Always, [], "vBx";
         "view.whitePages.toggle", "Dark pages", HasDarkPages, [], "vw";
         "view.pageless.toggle", "Pageless", HasChapter, ["Mod+Alt+L"], "vp";
         "view.footnotesOnPages.toggle", "Footnotes on pages", HasPages, [], "vF";
