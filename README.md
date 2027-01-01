@@ -24,9 +24,9 @@ Odist is built with [Rust](https://rust-lang.org) and [GPUI](https://gpui.rs).
 - [Inspirations](#inspirations)
 - [Licence](#licence)
 
-<img width="2558" height="1394" alt="image" src="https://github.com/user-attachments/assets/8e62b748-c7ca-4fda-8c33-899bc0ef6791" />
-<img width="2559" height="1392" alt="The chapter Import and export, with a table of the formats PDF, Word, LibreOffice, Markdown, plain text and JSON" src=".github/import-and-export.png" />
-<img width="2559" height="1393" alt="image" src="https://github.com/user-attachments/assets/09bbf1bd-4db2-418d-a843-d9f33ceaad0c" />
+<img width="2400" height="1500" alt="The chapter Tables in the dark colour scheme, with the table settings on the right" src=".github/tables.png" />
+<img width="2400" height="1500" alt="The chapter Import and export, with a table of the formats PDF, Word, LibreOffice, Markdown, plain text and JSON" src=".github/import-and-export.png" />
+<img width="2400" height="1500" alt="The chapter Pages and columns in the colour scheme Naysayer, with the page settings on the right" src=".github/pages-and-columns.png" />
 
 ## Download
 
