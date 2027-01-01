@@ -98,11 +98,9 @@ pub enum WindowCommand {
     SwitchSettings,
     SwitchChapters,
     SwitchOutline,
-    SwitchMinimap,
     SwitchLinks,
     SwitchQuiet,
     GoToOutline,
-    GoToMinimap,
     GoToLinks,
     StepThroughPlaces(Way),
     StepPanel(SidePanel, PanelStep),
@@ -130,7 +128,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 226] = [
+const COMMANDS: [(&str, WindowCommand); 224] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
@@ -319,8 +317,6 @@ const COMMANDS: [(&str, WindowCommand); 226] = [
     ("view.panels.resetWidths", WindowCommand::ResetPanelWidths),
     ("view.outline.toggle", WindowCommand::SwitchOutline),
     ("view.outline.focus", WindowCommand::GoToOutline),
-    ("view.minimap.toggle", WindowCommand::SwitchMinimap),
-    ("view.minimap.focus", WindowCommand::GoToMinimap),
     ("view.links.toggle", WindowCommand::SwitchLinks),
     ("view.links.focus", WindowCommand::GoToLinks),
     (

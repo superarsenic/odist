@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.22
+
+**Removed**
+- The tab "Minimap" in the left sidebar and its two commands are gone. The outline below the chapters shows the headings and goes to them. If you gave one of them your own keys, Odist says that there is no such command. Remove that line from your file with key bindings.
+
 ## 0.8.21
 
 **New**

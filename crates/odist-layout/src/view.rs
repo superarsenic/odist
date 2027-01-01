@@ -25,17 +25,6 @@ impl DocumentLayout {
         }
     }
 
-    pub fn position_at(&self, height: f64) -> Option<Position> {
-        let anchor = self.anchor_at(height.clamp(0.0, self.content_height()))?;
-        let written = self.blocks.written(anchor.node);
-        Some(Position {
-            node: anchor.node,
-            offset: written.map_or(CharOffset(0), |written| {
-                written.document_offset(anchor.offset)
-            }),
-        })
-    }
-
     pub fn view_height(&self) -> f64 {
         self.view_height
     }

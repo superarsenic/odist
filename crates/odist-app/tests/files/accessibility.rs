@@ -68,8 +68,6 @@ fn every_control_has_a_name_for_screen_readers(cx: &mut TestAppContext) {
     shelf.command("view.sidebar.toggle");
     shelf.command("view.outline.toggle");
     look(&mut shelf, "side panels");
-    shelf.command("view.minimap.toggle");
-    look(&mut shelf, "minimap");
     shelf.command("view.links.toggle");
     look(&mut shelf, "links");
     shelf.command("view.links.toggle");

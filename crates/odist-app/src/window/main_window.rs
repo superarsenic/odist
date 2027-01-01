@@ -1482,13 +1482,11 @@ impl MainWindow {
             WindowCommand::SwitchChapters => self.switch_chapters(window, cx),
             WindowCommand::SwitchOutline => self.switch_outline(window, cx),
             WindowCommand::GoToOutline => self.go_to_outline(window, cx),
-            WindowCommand::SwitchMinimap => self.switch_side_tab(SideTab::Minimap, window, cx),
             WindowCommand::SwitchLinks => self.switch_side_tab(SideTab::Links, window, cx),
             WindowCommand::GoToLinks => self.go_to_links(window, cx),
             WindowCommand::StepThroughPlaces(direction) => {
                 self.step_through_places(direction, window, cx);
             }
-            WindowCommand::GoToMinimap => self.go_to_minimap(window, cx),
             WindowCommand::UpdateStyle => self.update_style(self.style_at_caret(cx), window, cx),
             WindowCommand::ResetStyle => self.reset_style(self.style_at_caret(cx), cx),
             WindowCommand::SwitchSettings => self.switch_settings(window, cx),
@@ -1604,8 +1602,6 @@ impl MainWindow {
                 | WindowCommand::SwitchChapters
                 | WindowCommand::SwitchOutline
                 | WindowCommand::GoToOutline
-                | WindowCommand::SwitchMinimap
-                | WindowCommand::GoToMinimap
                 | WindowCommand::SwitchLinks
                 | WindowCommand::GoToLinks,
                 _,
@@ -1883,7 +1879,6 @@ impl MainWindow {
             Some(WindowCommand::SwitchQuiet) => self.is_quiet(),
             Some(WindowCommand::SwitchChapters) => self.side.shows_chapters(),
             Some(WindowCommand::SwitchOutline) => self.side.shows_outline(),
-            Some(WindowCommand::SwitchMinimap) => self.side.shows(SideTab::Minimap),
             Some(WindowCommand::SwitchLinks) => self.side.shows(SideTab::Links),
             Some(_) => false,
             None => EditorCommand::called(command.id)
@@ -2189,7 +2184,7 @@ impl Render for MainWindow {
                     .flatten(),
             )
             .child(messages)
-            .children(self.sidebar(side_width, window, cx))
+            .children(self.sidebar(side_width, cx))
             .children(self.settings_panel(window, cx))
             .children(self.panel_grips(window, cx))
             .children(find_bar)

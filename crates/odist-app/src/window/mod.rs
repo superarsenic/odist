@@ -37,7 +37,6 @@ mod links;
 mod links_tab;
 mod main_window;
 mod menu_bar;
-mod minimap;
 mod name_field;
 mod overview;
 mod own_styles;

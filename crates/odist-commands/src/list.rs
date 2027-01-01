@@ -97,7 +97,6 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.column.next", "Next column", HasChapter, [], "gl";
         "editor.column.previous", "Previous column", HasChapter, [], "gh";
         "view.outline.focus", "Go to outline", Always, ["Mod+Alt+O"], "oo";
-        "view.minimap.focus", "Go to minimap", Always, [], "om";
         "view.links.focus", "Go to links to this chapter", Always, [], "ol";
     }
     Window {
@@ -106,7 +105,6 @@ pub const COMMANDS: &[Command] = commands! {
     }
     View {
         "view.outline.toggle", "Outline", Always, [], "os";
-        "view.minimap.toggle", "Minimap", Always, [], "oM";
         "view.links.toggle", "Links to this chapter", Always, [], "oL";
         "view.sidebar.toggle", "Chapters sidebar", Always, ["F9"], "cs";
         "view.pageSetup.toggle", "Settings panel", Always, ["Shift+F9"], "vs";

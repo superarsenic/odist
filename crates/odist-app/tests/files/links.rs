@@ -1,4 +1,4 @@
-use crate::menus::in_a_chapter;
+use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
 use gpui::{Entity, Modifiers, TestAppContext, px, size};
 use gpui_component::Root;
@@ -248,6 +248,38 @@ fn the_places_that_link_to_the_open_chapter_are_listed(cx: &mut TestAppContext) 
     assert_eq!(shelf.selection().anchor.offset, CharOffset(8));
     shelf.point_and_click("tool-sideLinks");
     assert!(!shelf.has("sidebar"));
+}
+
+#[gpui::test]
+fn the_sidebar_changes_between_chapters_and_links(cx: &mut TestAppContext) {
+    let folder = TestFolder::new();
+    let mut shelf = in_a_chapter(&folder, cx);
+    shelf.strike("f9");
+    shelf.command("view.outline.toggle");
+    assert!(shelf.has("chapters") && shelf.has("outline") && !shelf.has("links-here"));
+    shelf.point_and_click("tool-sideLinks");
+    assert!(shelf.has("links-here") && !shelf.has("chapters") && !shelf.has("outline"));
+    shelf.point_and_click("tool-sideChapters");
+    assert!(shelf.has("chapters") && shelf.has("outline") && !shelf.has("links-here"));
+    shelf.command("view.links.toggle");
+    assert!(shelf.has("links-here"));
+    shelf.strike("f9");
+    assert!(shelf.has("chapters") && !shelf.has("links-here"));
+    shelf.command("view.links.toggle");
+    shelf.command("view.links.toggle");
+    assert!(shelf.has("chapters") && shelf.has("outline"));
+    shelf.point_and_click("tool-sideChapters");
+    assert!(!shelf.has("sidebar"));
+    shelf.command("view.links.toggle");
+    shelf.strike("f11");
+    assert!(!shelf.has("sidebar"));
+    shelf.strike("f11");
+    assert!(shelf.has("links-here"));
+    shelf.point_and_click("tool-sideLinks");
+    assert!(!shelf.has("sidebar"));
+    shelf.cx.simulate_input("x");
+    assert!(shelf.written().contains('x'));
+    finish(&mut shelf);
 }
 
 #[gpui::test]

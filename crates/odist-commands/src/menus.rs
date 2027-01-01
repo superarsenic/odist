@@ -201,7 +201,6 @@ pub const MENUS: &[Menu] = &[
                     entry("palette.navigate"),
                     entry("palette.headings"),
                     entry("view.outline.focus"),
-                    entry("view.minimap.focus"),
                     entry("view.links.focus"),
                 ],
             ),
@@ -229,7 +228,6 @@ pub const MENUS: &[Menu] = &[
         &[
             switch("view.sidebar.toggle"),
             switch("view.outline.toggle"),
-            switch("view.minimap.toggle"),
             switch("view.links.toggle"),
             switch("view.pageSetup.toggle"),
             submenu(

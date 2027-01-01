@@ -2,7 +2,6 @@ use super::commands::WindowCommand;
 use super::links_tab::LinksList;
 use super::main_window::MainWindow;
 use super::menu_bar::MenuPlace;
-use super::minimap::Minimap;
 use super::palette_entries::Choice;
 use super::tab_rail::{RailTab, rail, rail_tab};
 use super::toolbar::{described, frame, icon, title_of};
@@ -51,17 +50,15 @@ const EMPTY_HEADING: &str = "Empty heading";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SideTab {
     Chapters,
-    Minimap,
     Links,
 }
 
 impl SideTab {
-    const ALL: [Self; 3] = [Self::Chapters, Self::Minimap, Self::Links];
+    const ALL: [Self; 2] = [Self::Chapters, Self::Links];
 
     const fn label(self) -> &'static str {
         match self {
             Self::Chapters => "Chapters",
-            Self::Minimap => "Minimap",
             Self::Links => "Links",
         }
     }
@@ -69,7 +66,6 @@ impl SideTab {
     const fn icon(self) -> &'static str {
         match self {
             Self::Chapters => "file",
-            Self::Minimap => "minimap",
             Self::Links => "link",
         }
     }
@@ -113,7 +109,7 @@ impl Shown {
                 front: Front::Chapters,
                 ..self
             },
-            SideTab::Minimap | SideTab::Links => Self {
+            SideTab::Links => Self {
                 front: Front::Other(tab),
                 ..self
             },
@@ -123,8 +119,7 @@ impl Shown {
 
 pub struct Sidebar {
     shown: Shown,
-    rail: [FocusHandle; 3],
-    pub(super) map: Minimap,
+    rail: [FocusHandle; 2],
     pub(super) links: LinksList,
     open_folders: BTreeSet<String>,
     chosen_row: Option<String>,
@@ -289,7 +284,6 @@ impl Sidebar {
         Self {
             shown: Shown::default(),
             rail: SideTab::ALL.map(|_| cx.focus_handle().tab_stop(true)),
-            map: Minimap::new(cx),
             links: LinksList::new(cx),
             open_folders: BTreeSet::new(),
             chosen_row: None,
@@ -329,7 +323,6 @@ impl Sidebar {
         let is_left = |handle: &FocusHandle, is_shown: bool| !is_shown && handle.is_focused(window);
         is_left(&self.chapters, self.shows_chapters())
             || is_left(&self.outline, self.shows_outline())
-            || is_left(self.map.focus(), self.shows(SideTab::Minimap))
             || is_left(self.links.focus(), self.shows(SideTab::Links))
             || self.rail.iter().any(|tab| is_left(tab, self.is_shown()))
     }
@@ -444,13 +437,6 @@ impl MainWindow {
             self.side.shown.with_tab(tab)
         };
         self.show_side(shown, window, cx);
-    }
-
-    pub(super) fn go_to_minimap(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.show_side_tab(SideTab::Minimap, window, cx);
-        self.choose_on_map(self.section_around_caret(cx));
-        window.focus(&self.side.map.focus().clone(), cx);
-        cx.notify();
     }
 
     fn press_side_tab(&mut self, tab: SideTab, window: &mut Window, cx: &mut Context<Self>) {
@@ -1043,7 +1029,7 @@ impl MainWindow {
         self.section_around_caret(cx)
     }
 
-    pub(super) fn section_around_caret(&self, cx: &App) -> Option<Id> {
+    fn section_around_caret(&self, cx: &App) -> Option<Id> {
         self.view(cx)?.read(cx).page().section_around_caret()
     }
 
@@ -1277,20 +1263,12 @@ impl MainWindow {
             .into_any_element()
     }
 
-    pub(super) fn sidebar(
-        &self,
-        width: f32,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    pub(super) fn sidebar(&self, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         if !self.side.is_shown() || self.is_start_shown(cx) {
             return None;
         }
         let theme = Theme::of(cx);
         let mut parts = Vec::new();
-        if self.side.shows(SideTab::Minimap) {
-            parts.push(self.minimap(window, cx));
-        }
         if self.side.shows(SideTab::Links) {
             parts.extend(self.links_part(cx));
         }

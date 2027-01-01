@@ -106,7 +106,7 @@
     {
       "id": "2c1a0263-7ed7-4953-856b-a91fa82611d7",
       "kind": "paragraph",
-      "text": "The left panel has three tabs, Chapters, Minimap and Links. Links shows the places in the project that link to this chapter. Minimap shows the chapter in small, with its headings. A band marks the part you see. Click or drag to go to a different part."
+      "text": "The left panel has two tabs, Chapters and Links. Links shows the places in the project that link to this chapter."
     },
     {
       "id": "dd445aef-47b7-5aa6-9e90-a7d1403b796b",

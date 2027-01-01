@@ -28,7 +28,6 @@ mod key_list;
 mod languages;
 mod links;
 mod menus;
-mod minimap;
 mod page_setup;
 mod paste_bar;
 mod preferences;
