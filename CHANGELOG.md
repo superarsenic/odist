@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.24
+
+**New**
+- Tab stops. Click the ruler to add a stop, drag a stop to move it, and drag it off the ruler to remove it. Double-click a stop to change its type: left, centre, right or decimal. The settings panel has the same stops for the text and for its style, so you can also set them with the keyboard. Word and LibreOffice files keep the stops.
+
+**Changed**
+- Tab writes a tab in normal text. It goes to the next stop, or to the next half inch if there is no stop. In a list, Tab still changes the level, and in a table it goes to the next cell. With more than one paragraph selected, it indents them. "Tab character" in the menu Insert writes a tab everywhere.
+
 ## 0.8.23
 
 **New**

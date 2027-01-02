@@ -525,6 +525,10 @@ impl<'a> Reader<'a> {
                 [-MAX_INDENT, MAX_INDENT],
             );
         }
+        let stops = format.tab_stops();
+        if !stops.all().is_empty() && stops != look.tab_stops {
+            attributes = attributes.with(attribute::TAB_STOPS, Some(stops.to_value()));
+        }
         if let Some(line) = format.line.filter(|line| Some(*line) != usual.line) {
             let spacing = LineHeight::spacing(line);
             let is_own = !place.is_in_cell || format.line != of_style.line;

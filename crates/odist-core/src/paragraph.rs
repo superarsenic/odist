@@ -20,6 +20,7 @@ pub mod attribute {
     pub const FIRST_LINE_INDENT: &str = "firstLineIndent";
     pub const LINE_SPACING: &str = "lineSpacing";
     pub const LINE_SPACING_MODE: &str = "lineSpacingMode";
+    pub const TAB_STOPS: &str = "tabStops";
     pub const KEEP_WITH_NEXT: &str = "keepWithNext";
     pub const TAGS: &str = "tags";
     pub const LANGUAGE: &str = "language";
@@ -46,7 +47,7 @@ pub mod attribute {
     pub const TABLE_STYLE: &str = "style";
     pub const SHOWN_PARTS: &str = "parts";
 
-    pub const PARAGRAPH_FORMAT: [&str; 8] = [
+    pub const PARAGRAPH_FORMAT: [&str; 9] = [
         SPACE_BEFORE,
         SPACE_AFTER,
         INDENT_START,
@@ -55,6 +56,7 @@ pub mod attribute {
         LINE_SPACING,
         LINE_SPACING_MODE,
         KEEP_WITH_NEXT,
+        TAB_STOPS,
     ];
 }
 

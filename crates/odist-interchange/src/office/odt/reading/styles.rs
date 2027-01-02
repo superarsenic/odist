@@ -17,6 +17,7 @@ pub struct Styles<'a> {
     pub lists: HashMap<&'a str, &'a Element>,
     pub outline: Option<&'a Element>,
     pub page: Option<&'a Element>,
+    pub tabs_count_from_indent: bool,
 }
 
 #[derive(Clone, Default)]
@@ -203,7 +204,11 @@ impl<'a> Styles<'a> {
         }
         for style in found.own {
             if let Some(properties) = style.child("style:paragraph-properties") {
-                add_paragraph(&mut shape.paragraph, properties);
+                add_paragraph(
+                    &mut shape.paragraph,
+                    properties,
+                    self.tabs_count_from_indent,
+                );
             }
             self.add_text(&mut shape.text, style, shape.size);
             let own = style.child("style:text-properties");
@@ -252,7 +257,7 @@ impl<'a> Styles<'a> {
             self.add_text(&mut text, style, None);
             let mut paragraph = Look::default();
             if let Some(properties) = style.child("style:paragraph-properties") {
-                add_paragraph(&mut paragraph, properties);
+                add_paragraph(&mut paragraph, properties, self.tabs_count_from_indent);
             }
             let text = Element::named("w:rPrDefault").holding(text.into_element("w:rPr"));
             let paragraph = Element::named("w:pPrDefault").holding(paragraph.into_element("w:pPr"));
@@ -286,7 +291,7 @@ impl<'a> Styles<'a> {
             if family == PARAGRAPH {
                 let mut paragraph = Look::default();
                 if let Some(properties) = style.child("style:paragraph-properties") {
-                    add_paragraph(&mut paragraph, properties);
+                    add_paragraph(&mut paragraph, properties, self.tabs_count_from_indent);
                 }
                 let level = style.number::<u8>("style:default-outline-level");
                 if let Some(level) = level.and_then(|level| level.checked_sub(1)) {

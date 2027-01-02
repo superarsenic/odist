@@ -1,8 +1,11 @@
 use crate::document_layout::DocumentLayout;
-use crate::units::points;
+use crate::units::{layout_units, points};
 use crate::written::{Indents, LARGEST_INDENT_SHARE, indents_of};
 use odist_core::Position;
-use odist_core::style::MAX_INDENT;
+use odist_core::style::{MAX_INDENT, TabStops, USUAL_TAB_DISTANCE};
+
+const NEAREST_TAB_STOP: f64 = 1.0;
+const ROUNDING: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Indent {
@@ -70,9 +73,45 @@ impl Ruled {
         let within = points(wanted.clamp(least, most.max(least)).into());
         Some(within.round().clamp(-MAX_INDENT, MAX_INDENT))
     }
+
+    pub fn place_of_tab(&self, points: f64) -> Option<f32> {
+        self.indents?;
+        let distance = layout_units(points);
+        (distance <= self.width + ROUNDING).then(|| self.x_at(distance))
+    }
+
+    pub fn tab_at(&self, x: f32) -> Option<f64> {
+        self.indents?;
+        let most = points(self.width.into()).floor().max(NEAREST_TAB_STOP);
+        let wanted = points(self.distance_from_start(x).into()).round();
+        Some(wanted.clamp(NEAREST_TAB_STOP, most))
+    }
+
+    pub fn usual_tabs(&self, stops: &TabStops) -> Vec<f32> {
+        let last = stops.all().last().map_or(0.0, |stop| stop.at);
+        let first = (last / USUAL_TAB_DISTANCE).floor() as u32 + 1;
+        let places = (first..).map(|index| f64::from(index) * USUAL_TAB_DISTANCE);
+        places.map_while(|at| self.place_of_tab(at)).collect()
+    }
+
+    pub fn has_start_on_the_right(&self) -> bool {
+        self.is_right_to_left
+    }
+
+    pub fn text_edges(&self) -> [f32; 2] {
+        [self.left, self.left + self.width]
+    }
 }
 
 impl DocumentLayout {
+    pub fn tab_stops(&self, caret: Position) -> TabStops {
+        let node = self.document.node(caret.node);
+        node.map_or_else(TabStops::default, |node| {
+            let look = self.settings.styles.paragraph_of(node);
+            look.tab_stops.clone()
+        })
+    }
+
     pub fn ruled(&mut self, caret: Position) -> Option<Ruled> {
         let written = self.paragraph(caret.node)?;
         let is_right_to_left = written.layout().is_right_to_left();

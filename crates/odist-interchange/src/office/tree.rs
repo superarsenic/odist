@@ -24,7 +24,8 @@ pub enum Child {
     Text(String),
 }
 
-const OPEN_DOCUMENT: [(&str, &str); 8] = [
+const OPEN_DOCUMENT: [(&str, &str); 9] = [
+    ("config", "config:"),
     ("office", "office:"),
     ("style", "style:"),
     ("text", "text:"),

@@ -1,4 +1,5 @@
 use super::family::{Step, StyleFamily, StyleKind, cascading};
+use super::tabs::TabStops;
 use crate::{Alignment, MAX_TEXT_COLUMNS, Node, StyleRef, attribute};
 use serde_json::Value;
 use std::sync::Arc;
@@ -77,6 +78,7 @@ cascading!(ParagraphLook, ParagraphChanges {
     indent_start: f64,
     indent_end: f64,
     first_line_indent: f64,
+    tab_stops: TabStops,
     alignment: Alignment,
     columns: u8,
     starts_page: bool,
@@ -103,6 +105,7 @@ impl Default for ParagraphLook {
             indent_start: 0.0,
             indent_end: 0.0,
             first_line_indent: 0.0,
+            tab_stops: TabStops::default(),
             alignment: Alignment::Start,
             columns: 0,
             starts_page: false,
@@ -334,6 +337,7 @@ impl Node {
             indent_start: number(attribute::INDENT_START),
             indent_end: number(attribute::INDENT_END),
             first_line_indent: number(attribute::FIRST_LINE_INDENT),
+            tab_stops: get(attribute::TAB_STOPS).and_then(TabStops::from_value),
             line_spacing,
             keep_with_next: get(attribute::KEEP_WITH_NEXT).and_then(Value::as_bool),
             alignment: (alignment != Alignment::Start).then_some(alignment),

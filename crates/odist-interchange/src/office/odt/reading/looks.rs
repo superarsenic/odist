@@ -1,4 +1,5 @@
 use crate::office::tree::Element;
+use crate::office::word::reading::format::{COUNT_FROM_INDENT, REPLACE_OTHERS};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -156,7 +157,30 @@ pub fn add_text(
     }
 }
 
-pub fn add_paragraph(look: &mut Look, properties: &Element) {
+fn tabs_of(stops: &Element, count_from_indent: bool) -> Element {
+    let mut tabs = Element::named("w:tabs").with(REPLACE_OTHERS, "1");
+    if count_from_indent {
+        tabs = tabs.with(COUNT_FROM_INDENT, "1");
+    }
+    for stop in stops.all("style:tab-stop") {
+        let kind = match stop.attribute("style:type") {
+            Some("center") => "center",
+            Some("right") => "right",
+            Some("char") => "decimal",
+            _ => "left",
+        };
+        if let Some(place) = length(stop, &["style:position"]) {
+            let tab = Element::named("w:tab").with("w:val", kind);
+            tabs.add(tab.with("w:pos", place));
+        }
+    }
+    tabs
+}
+
+pub fn add_paragraph(look: &mut Look, properties: &Element, tabs_count_from_indent: bool) {
+    if let Some(stops) = properties.child("style:tab-stops") {
+        look.replace(tabs_of(stops, tabs_count_from_indent));
+    }
     let value = |name| properties.attribute(name).map(str::trim);
     if let Some(alignment) = value("fo:text-align") {
         look.value(

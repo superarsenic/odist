@@ -28,6 +28,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+const TAB: &str = "\t";
 const FIRST_WIDTH: f32 = 700.0;
 const FIRST_HEIGHT: f32 = 600.0;
 pub const ROOM_AROUND_CARET: f32 = 24.0;
@@ -436,6 +437,14 @@ impl Page {
             EditorCommand::BreakLine => {
                 let marks = self.typing_marks();
                 let edit = edit::insert_line_break(document, selection, &marks);
+                self.commit(edit)
+            }
+            EditorCommand::InsertTab => {
+                if selection.anchor.node != selection.caret.node {
+                    return self.run(EditorCommand::Indent(1));
+                }
+                let marks = self.typing_marks();
+                let edit = edit::insert_marked_text(document, selection, TAB, &marks);
                 self.commit(edit)
             }
             EditorCommand::DeleteBackward => self.delete_character(false),

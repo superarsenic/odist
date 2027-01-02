@@ -1,4 +1,4 @@
-use crate::breaking::{break_lines, markers_of_long_gaps};
+use crate::breaking::{LineRoom, Tab, break_lines, markers_in};
 use crate::faces::{Faces, ShapingChoice};
 use crate::fonts::{FontSources, Fonts};
 use crate::layout::ParagraphLayout;
@@ -46,19 +46,23 @@ impl Typesetter {
     ) -> ParagraphLayout {
         let max_width = max_width.filter(|width| *width > 0.0 && width.is_finite());
         let styled = StyledText::new(text, style, spans, &mut self.faces);
+        let mut tabs = Vec::new();
         let shaped = (!styled.text.is_empty()).then(|| {
             let mut shaped = self.shape(&styled);
-            break_lines(
-                &mut shaped,
-                &styled.text,
-                max_width,
-                style.first_line_indent,
-            );
+            let room = LineRoom {
+                width: max_width.unwrap_or(f32::INFINITY),
+                first_line_indent: style.first_line_indent,
+                tabs: &style.tabs,
+            };
+            let broken = break_lines(&mut shaped, &styled.text, &room);
+            let in_text = |tab: &Tab| (styled.chars.char_at(tab.byte), tab.width);
+            tabs = broken.tabs.iter().map(in_text).collect();
             shaped
         });
         let right_to_left = shaped.as_ref().is_some_and(Layout::is_rtl);
         let mut composer =
             LineComposer::new(&styled, style, max_width, right_to_left, &mut self.faces);
+        composer.tabs = tabs;
         for line in shaped.iter().flat_map(|layout| layout.lines()) {
             composer.add(&line);
         }
@@ -81,7 +85,7 @@ impl Typesetter {
             self.faces
                 .shaping
                 .style_run_builder(&mut self.faces.fonts.context, 1.0, false);
-        builder.set_line_break_override(Some(&break_after_hanging_spaces));
+        builder.set_line_break_override(Some(&break_after_hanging_spaces_and_before_tabs));
         let mut known: Vec<(usize, ShapingChoice)> = Vec::new();
         for run in shaping_runs(styled) {
             let face = &styled.segments[run.segment].style.face;
@@ -102,7 +106,7 @@ impl Typesetter {
         for inline_box in inline_boxes(styled) {
             builder.push_inline_box(inline_box);
         }
-        for marker in markers_of_long_gaps(&styled.text) {
+        for marker in markers_in(&styled.text) {
             builder.push_floated_box(marker);
         }
         builder.build(&styled.text)
@@ -116,12 +120,13 @@ fn shaping_runs(styled: &StyledText) -> Vec<ShapingRun> {
     for (index, segment) in styled.segments.iter().enumerate() {
         let first_run = runs.len();
         for position in segment.start..segment.end {
-            spaces = if characters.next() == Some(' ') {
+            let character = characters.next();
+            spaces = if character == Some(' ') {
                 spaces + 1
             } else {
                 0
             };
-            let keeps_spaces = spaces > SPACES_THAT_MAY_HANG;
+            let keeps_spaces = spaces > SPACES_THAT_MAY_HANG || character == Some('\t');
             let continued = runs[first_run..]
                 .last_mut()
                 .filter(|run| run.choice.keeps_spaces == keeps_spaces);
@@ -163,15 +168,16 @@ fn inline_boxes(styled: &StyledText) -> impl Iterator<Item = InlineBox> + '_ {
     })
 }
 
-fn break_after_hanging_spaces(context: LineBreakContext) -> Option<bool> {
+fn break_after_hanging_spaces_and_before_tabs(context: LineBreakContext) -> Option<bool> {
     let only_spaces = context.before_before == Some(' ') && context.before == ' ';
-    (only_spaces && context.after == ' ').then_some(true)
+    let is_allowed = (only_spaces && context.after == ' ') || context.after == '\t';
+    is_allowed.then_some(true)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{StyledText, Typesetter, break_lines};
-    use crate::LayoutStyle;
+    use super::{LineRoom, StyledText, Typesetter, break_lines};
+    use crate::{LayoutStyle, Tabs};
 
     #[test]
     fn long_gaps_take_one_step_more_each_and_no_further_passes() {
@@ -181,7 +187,12 @@ mod tests {
         let mut typesetter = Typesetter::with_bundled_fonts();
         let styled = StyledText::new(&text, &LayoutStyle::default(), &[], &mut typesetter.faces);
         let mut shaped = typesetter.shape(&styled);
-        let steps = break_lines(&mut shaped, &styled.text, Some(400.0), 0.0);
+        let room = LineRoom {
+            width: 400.0,
+            first_line_indent: 0.0,
+            tabs: &Tabs::default(),
+        };
+        let steps = break_lines(&mut shaped, &styled.text, &room).steps;
         assert!(shaped.len() >= LINES);
         assert_eq!(steps, shaped.len() + 1 + 2 * LINES);
     }

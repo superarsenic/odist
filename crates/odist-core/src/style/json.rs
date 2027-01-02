@@ -4,7 +4,7 @@ use super::paragraph::ParagraphStyleKind;
 use super::{
     BlockStyles, BlockType, BorderLine, BoxChanges, BoxEdge, BoxStyleRef, CharacterChanges,
     LineSpacing, LineSpacingRule, ParagraphChanges, PartLines, PartLook, Shading, StyleFamily,
-    StyleKind, Styles, TablePart, TableStyle, TableStyles,
+    StyleKind, Styles, TabStops, TablePart, TableStyle, TableStyles,
 };
 use crate::{Alignment, CharacterStyleRef, ColorChoice, Id, Look, MAX_TEXT_COLUMNS, StyleRef};
 use serde_json::{Map, Value, json};
@@ -215,6 +215,7 @@ impl Written for ParagraphStyleKind {
             indent_start,
             indent_end,
             first_line_indent,
+            tab_stops,
             alignment,
             columns,
             starts_page,
@@ -239,6 +240,7 @@ impl Written for ParagraphStyleKind {
         fields.add("indentStart", *indent_start);
         fields.add("indentEnd", *indent_end);
         fields.add("firstLineIndent", *first_line_indent);
+        fields.add("tabStops", tab_stops.as_ref().map(TabStops::to_value));
         fields.add("alignment", alignment.map(Alignment::name));
         fields.add("columns", *columns);
         fields.add("startsPage", *starts_page);
@@ -269,6 +271,7 @@ impl Written for ParagraphStyleKind {
             indent_start: number("indentStart"),
             indent_end: number("indentEnd"),
             first_line_indent: number("firstLineIndent"),
+            tab_stops: TabStops::from_value(&changes["tabStops"]),
             alignment: alignment.filter(|choice| *choice != Alignment::ExplicitStart),
             columns: number("columns").map(whole_columns),
             starts_page: flag("startsPage"),

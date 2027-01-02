@@ -7,6 +7,7 @@ mod paragraph;
 mod resolved;
 mod settings;
 mod table;
+mod tabs;
 
 pub use block::{
     BlockField, BlockStyles, BlockType, FieldContent, LONGEST_BLOCK_NAME, MOST_FIELDS, MOST_VALUES,
@@ -31,3 +32,4 @@ pub use table::{
     BorderLine, BuiltInTableStyle, LineStyle, MAX_BORDER_WIDTH, PartLines, PartLook, Shading,
     TablePart, TableStyle, TableStyles, built_in_table_styles,
 };
+pub use tabs::{FURTHEST_TAB_STOP, MOST_TAB_STOPS, TabKind, TabStop, TabStops, USUAL_TAB_DISTANCE};

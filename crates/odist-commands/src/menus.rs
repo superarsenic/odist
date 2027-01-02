@@ -435,6 +435,7 @@ pub const MENUS: &[Menu] = &[
             submenu("Selected contents", CONTENTS),
             Separator,
             entry("editor.horizontalLine.insert"),
+            entry("editor.tab"),
             submenu(
                 "Breaks",
                 &[

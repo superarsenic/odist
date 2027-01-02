@@ -1,12 +1,14 @@
 use crate::documents::documents;
 use crate::open_document_export::written;
-use crate::word_export::sample;
+use crate::word_export::{keep_sample, sample};
 use crate::word_import::{
-    check_same, damage, expected_of_sample, kept, letters, link_to, outline, unzipped, zipped,
+    check_same, damage, expected_of_sample, kept, letters, link_to, outline, unzipped,
+    with_tab_stops, zipped,
 };
-use odist_core::{Document, PageSetup, StyleSheet};
+use odist_core::{Document, PageSetup, StyleSheet, attribute};
 use odist_interchange::{ImportError, OfficeImport, from_open_document};
 use proptest::prelude::*;
+use serde_json::json;
 
 const NAMESPACES: &str = concat!(
     "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" ",
@@ -368,4 +370,41 @@ proptest! {
             prop_assert_eq!(import.document.validate(), Ok(()));
         }
     }
+}
+
+#[test]
+fn tab_stops_go_to_libreoffice_and_come_back() {
+    let (document, sheet) = with_tab_stops();
+    let file = written(vec![document.clone()], &sheet, PageSetup::default());
+    keep_sample("tabs.odt", &file);
+    check_round_trip(&document, &sheet, "");
+}
+
+#[test]
+fn tab_stops_count_from_the_indent_unless_the_file_says_otherwise() {
+    let automatic = "<style:style style:name=\"P1\" style:family=\"paragraph\">\
+        <style:paragraph-properties fo:margin-left=\"1in\"><style:tab-stops>\
+        <style:tab-stop style:position=\"0.5in\"/>\
+        <style:tab-stop style:position=\"2in\" style:type=\"char\" style:char=\",\"/>\
+        </style:tab-stops></style:paragraph-properties></style:style>";
+    let body = "<text:p text:style-name=\"P1\">a<text:tab/>b</text:p>";
+    let file = file_of(automatic, body, "");
+    let found = |file: &[u8]| {
+        let import = read(file, &StyleSheet::default()).unwrap();
+        let own = import.document.paragraphs().next().unwrap().clone();
+        own.attributes.get(attribute::TAB_STOPS).cloned()
+    };
+    let expected = |first: f64, second: f64| {
+        Some(json!([{"at": first as i64}, {"at": second as i64, "kind": "decimal"}]))
+    };
+    assert_eq!(found(&file), expected(108.0, 216.0));
+    let settings = "<office:document-settings \
+        xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" \
+        xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\"><office:settings>\
+        <config:config-item-set config:name=\"ooo:configuration-settings\">\
+        <config:config-item config:name=\"TabsRelativeToIndent\" config:type=\"boolean\">false\
+        </config:config-item></config:config-item-set></office:settings></office:document-settings>";
+    let mut parts = unzipped(&file);
+    parts.push(("settings.xml".to_owned(), settings.as_bytes().to_vec()));
+    assert_eq!(found(&zipped(&parts)), expected(36.0, 144.0));
 }

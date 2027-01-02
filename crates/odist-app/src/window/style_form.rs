@@ -7,6 +7,7 @@ use super::menu_bar::below;
 use super::paragraph_fields::{
     LETTERS_OF_STYLES, MIXED_FONTS, Measure, Trait, font_field, in_a_row, letters, switch_button,
 };
+use super::tab_stops_field::{TabStopsEdited, TabStopsField};
 use crate::editor::EditorView;
 use crate::files::Project;
 use crate::theme::font_size;
@@ -54,6 +55,7 @@ pub struct StyleForm {
     is_enabled: bool,
     numbers: Vec<Entity<NumberField>>,
     traits: Vec<Entity<SelectState<Choices>>>,
+    tab_stops: Entity<TabStopsField>,
     font: FocusHandle,
     fonts: Option<OpenFonts>,
     _changes: Vec<Subscription>,
@@ -90,6 +92,12 @@ impl StyleForm {
             }));
             select
         });
+        let tab_stops = cx.new(|cx| TabStopsField::new(place.prefix(), cx));
+        changes.push(
+            cx.subscribe(&tab_stops, |form, _, edited: &TabStopsEdited, cx| {
+                form.change(cx, |own| own.tab_stops = Some(edited.0.clone()));
+            }),
+        );
         Self {
             project,
             place,
@@ -100,6 +108,7 @@ impl StyleForm {
             is_enabled: true,
             numbers: numbers.into(),
             traits: traits.into(),
+            tab_stops,
             font: cx.focus_handle().tab_stop(true),
             fonts: None,
             _changes: changes,
@@ -153,6 +162,10 @@ impl StyleForm {
         for (one, select) in Trait::ALL.into_iter().zip(&self.traits) {
             show_choice(select, one.chosen(&self.look), window, cx);
         }
+        let stops = self.look.tab_stops.clone();
+        let shown = (self.own.tab_stops.is_some(), is_enabled);
+        self.tab_stops
+            .update(cx, |field, cx| field.show(&stops, shown, window, cx));
         cx.notify();
     }
 
@@ -162,6 +175,9 @@ impl StyleForm {
             if let Some(number) = number {
                 self.set_number(measure, number, cx);
             }
+        }
+        if let Some(stops) = self.tab_stops.read(cx).unaccepted(cx) {
+            self.change(cx, |own| own.tab_stops = Some(stops));
         }
     }
 
@@ -321,5 +337,6 @@ impl Render for StyleForm {
             .child(half(self.list(Trait::Alignment, cx)))
             .child(half(self.list(Trait::Columns, cx)))
             .child(half(self.list(Trait::StartsOn, cx)))
+            .child(half(self.tab_stops.clone().into_any_element()))
     }
 }

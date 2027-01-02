@@ -81,6 +81,7 @@ pub const COMMANDS: &[Command] = commands! {
         "editor.pasteKeepsLook.toggle", "Always keep original look", Always, [], "ek";
         "editor.markdownShortcuts.toggle", "Markdown shortcuts", Always, [], "em";
         "editor.lineBreak", "Line break", CanType, ["Shift+Enter"], "el";
+        "editor.tab", "Tab character", CanType, [], "et";
         "editor.find", "Find…", HasChapter, ["Mod+F"], "/";
         "editor.replace", "Find and replace…", HasChapter, ["Mod+H"], "R";
         "editor.findInProject", "Find in all chapters…", HasChapters, ["Mod+Shift+F"], "c/";

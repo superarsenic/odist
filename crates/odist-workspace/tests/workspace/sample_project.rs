@@ -172,6 +172,7 @@ const FEATURES: &[&str] = &[
     r#""colspan""#,
     r#""rowspan""#,
     r#""direction""#,
+    r#""tabStops""#,
     r#""valign""#,
     r#""shading""#,
     r#""padding""#,

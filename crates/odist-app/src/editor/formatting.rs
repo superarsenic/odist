@@ -2,7 +2,7 @@ use super::commands::EditorCommand;
 use super::notice::Refusal;
 use super::page::Page;
 use odist_core::edit::{self, ParagraphValue};
-use odist_core::style::{ParagraphLook, TENTHS_OF_A_POINT, within_text_sizes};
+use odist_core::style::{ParagraphLook, TENTHS_OF_A_POINT, TabStops, within_text_sizes};
 use odist_core::{
     Alignment, CharacterStyleRef, ColorChoice, Id, Look, Marks, NamedColor, Node, OBJECT_CHARACTER,
     Selection, StyleRef, attribute,
@@ -241,6 +241,13 @@ impl Page {
     pub fn set_paragraph_value(&mut self, value: ParagraphValue) -> Result<(), Refusal> {
         let edit =
             edit::set_paragraph_value(self.document(), self.selection(), value, self.styles());
+        self.commit(edit)
+    }
+
+    pub fn set_tab_stops(&mut self, stops: &TabStops) -> Result<(), Refusal> {
+        let change = |_: &TabStops| stops.clone();
+        let (document, selection) = (self.document(), self.selection());
+        let edit = edit::change_tab_stops(document, selection, self.styles(), &change);
         self.commit(edit)
     }
 

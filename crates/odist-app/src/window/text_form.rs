@@ -13,6 +13,7 @@ use super::paragraph_fields::{
 };
 use super::style_form::{StyleForm, StylePlace};
 use super::style_offer::StyleOffer;
+use super::tab_stops_field::{TabStopsEdited, TabStopsField};
 use super::toolbar::{color_on_page, described, icon, name_of_style, swatches_for, title_of};
 use crate::editor::{
     EditorCommand, EditorView, Formatting, FormattingPlace, Page, Refusal, Shared,
@@ -127,6 +128,7 @@ pub struct TextForm {
     seen: Option<FormattingPlace>,
     numbers: Vec<Entity<NumberField>>,
     line_rule: Entity<SelectState<Choices>>,
+    tab_stops: Entity<TabStopsField>,
     font: FocusHandle,
     buttons: [FocusHandle; 3],
     characters: Option<StyleOffer<Shared<CharacterStyleRef>>>,
@@ -164,6 +166,14 @@ impl TextForm {
                 }
             }),
         );
+        let tab_stops = cx.new(|cx| TabStopsField::new("", cx));
+        changes.push(cx.subscribe_in(
+            &tab_stops,
+            window,
+            |form, _, edited: &TabStopsEdited, window, cx| {
+                form.change_text(window, cx, |page| page.set_tab_stops(&edited.0));
+            },
+        ));
         let style = cx.new(|cx| StyleForm::new(project.clone(), StylePlace::Panel, window, cx));
         Self {
             project,
@@ -176,6 +186,7 @@ impl TextForm {
             seen: None,
             numbers,
             line_rule,
+            tab_stops,
             font: cx.focus_handle().tab_stop(true),
             buttons: [(); 3].map(|()| cx.focus_handle()),
             characters: None,
@@ -227,6 +238,10 @@ impl TextForm {
         }
         let rule = Trait::LineRule.chosen(&self.paragraph);
         show_choice(&self.line_rule, rule, window, cx);
+        let stops = self.paragraph.tab_stops.clone();
+        self.tab_stops.update(cx, |field, cx| {
+            field.show(&stops, (false, true), window, cx);
+        });
         self.follow_characters(window, cx);
         cx.notify();
     }
@@ -272,6 +287,9 @@ impl TextForm {
             if let Some(number) = number {
                 self.set_number(measure, number, window, cx);
             }
+        }
+        if let Some(stops) = self.tab_stops.read(cx).unaccepted(cx) {
+            self.change_text(window, cx, |page| page.set_tab_stops(&stops));
         }
         self.style.update(cx, |style, cx| style.accept_typed(cx));
     }
@@ -538,6 +556,7 @@ impl TextForm {
             self.number(Measure::IndentStart, cx),
             self.number(Measure::IndentEnd, cx),
             self.number(Measure::FirstLine, cx),
+            self.tab_stops.clone().into_any_element(),
             self.line_rule(cx),
             self.number(Measure::LineSpacing, cx),
             self.switches(

@@ -360,6 +360,7 @@ fn clearing_the_format_of_paragraphs_removes_only_spacing_and_indents() {
             json!(14),
             json!("atLeast"),
             json!(true),
+            json!([{"at": 72}]),
         ])
         .fold(paragraph("one"), |node, (name, value)| {
             with_attribute(node, name, value)

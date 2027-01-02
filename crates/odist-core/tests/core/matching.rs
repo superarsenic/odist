@@ -1,7 +1,9 @@
 use crate::page::Page;
 use crate::sample::{build, marked, paragraph};
 use odist_core::edit::{self, ParagraphValue};
-use odist_core::style::{LineSpacing, LineSpacingRule, Styles};
+use odist_core::style::{
+    LineSpacing, LineSpacingRule, ParagraphChanges, Styles, TabKind, TabStop, TabStops,
+};
 use odist_core::{
     Alignment, CharacterStyleRef, Look, Marks, Node, ResolvedStyles, StyleRef, StyleSheet,
     attribute,
@@ -131,4 +133,36 @@ fn matching_keeps_what_the_style_does_not_say() {
     let indent = own(&adopted, 0, attribute::FIRST_LINE_INDENT);
     assert_eq!(indent, Some(json!(20)));
     assert_eq!(adopted.runs(0), page.runs(0));
+}
+
+#[test]
+fn tab_stops_are_kept_only_where_they_differ_from_the_style() {
+    let page = page_of(vec![paragraph("one"), paragraph("two")]);
+    let stop = |at, kind| TabStop { at, kind };
+    let mut sheet = Styles::default();
+    let styled = TabStops::new([stop(72.0, TabKind::Start)]);
+    sheet.paragraphs.set_changes(
+        StyleRef::Body,
+        ParagraphChanges {
+            tab_stops: Some(styled.clone()),
+            ..ParagraphChanges::default()
+        },
+    );
+    let sheet = StyleSheet::new(sheet);
+    let styles = sheet.resolved();
+    let both = page.whole(0, 1);
+    let change = |page: &Page, change: &dyn Fn(&TabStops) -> TabStops| {
+        page.after(|document| edit::change_tab_stops(document, both, styles, change))
+    };
+    let own = |page: &Page| page.block(1).attributes.get(attribute::TAB_STOPS).cloned();
+    let right = stop(300.0, TabKind::End);
+    let added = change(&page, &|stops| stops.with(right));
+    let written = json!([{"at": 72}, {"at": 300, "kind": "end"}]);
+    assert_eq!(own(&added), Some(written));
+    let empty = change(&added, &|_| TabStops::default());
+    assert_eq!(own(&empty), Some(json!([])));
+    let shown = styles.paragraph_of(empty.block(1));
+    assert!(shown.tab_stops.all().is_empty());
+    let as_styled = change(&added, &|stops| stops.without(300.0));
+    assert_eq!(own(&as_styled), None);
 }

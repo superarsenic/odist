@@ -67,6 +67,7 @@ mod style_key;
 mod style_offer;
 mod styles_dialog;
 mod tab_rail;
+mod tab_stops_field;
 mod table_fields;
 mod table_form;
 mod table_gallery;

@@ -22,6 +22,7 @@ pub enum EditorCommand {
     TakeTag,
     BreakParagraph,
     BreakLine,
+    InsertTab,
     MoveParagraphs(Side),
     DeleteBackward,
     DeleteForward,
@@ -86,7 +87,7 @@ const MOVEMENTS: [(&str, Movement); 12] = [
     ("document.end", Movement::DocumentEnd),
 ];
 
-const EDITS: [(&str, EditorCommand); 73] = [
+const EDITS: [(&str, EditorCommand); 75] = [
     (
         "editor.paragraph.moveUp",
         EditorCommand::MoveParagraphs(Side::Before),
@@ -112,6 +113,8 @@ const EDITS: [(&str, EditorCommand); 73] = [
     ("editor.break.paragraph", EditorCommand::BreakParagraph),
     ("editor.tag.take", EditorCommand::TakeTag),
     ("editor.lineBreak", EditorCommand::BreakLine),
+    ("editor.tab", EditorCommand::InsertTab),
+    ("editor.tab.type", EditorCommand::InsertTab),
     (
         "editor.break.page",
         EditorCommand::Break(ParagraphBreak::Page),

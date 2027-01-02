@@ -1,7 +1,7 @@
 use odist_core::style::{
     BorderLine, BoxChanges, BoxEdge, BoxStyleRef, CharacterChanges, LOOK_NAMES, LineSpacing,
     LineSpacingRule, LineStyle, MAX_STYLES_READ, ParagraphChanges, PartLook, Shading,
-    StyleSettings, Styles, TablePart, TableStyle,
+    StyleSettings, Styles, TabKind, TabStop, TabStops, TablePart, TableStyle,
 };
 use odist_core::{Alignment, CharacterStyleRef, ColorChoice, Id, Look, NamedColor, Rgb, StyleRef};
 use proptest::prelude::*;
@@ -295,6 +295,12 @@ fn fonts() -> impl Strategy<Value = Option<Arc<str>>> {
     prop::option::of("[a-zé\"]{1,5}").prop_map(|name| name.map(Arc::from))
 }
 
+fn tab_stops() -> impl Strategy<Value = TabStops> {
+    let kind = prop::sample::select(TabKind::ALL.to_vec());
+    let stop = (-10.0..2000.0, kind).prop_map(|(at, kind)| TabStop { at, kind });
+    prop::collection::vec(stop, 0..5).prop_map(TabStops::new)
+}
+
 fn paragraph_changes() -> impl Strategy<Value = ParagraphChanges> {
     let rule = prop::sample::select(LineSpacingRule::ALL.to_vec());
     let spacing = (rule, -10.0..300.0).prop_map(|(rule, value)| LineSpacing { rule, value });
@@ -306,27 +312,31 @@ fn paragraph_changes() -> impl Strategy<Value = ParagraphChanges> {
         change(alignment),
         change(0_u8..5),
         fonts(),
+        change(tab_stops()),
     )
         .prop_map(
-            |(numbers, flags, line_spacing, alignment, columns, font_family)| ParagraphChanges {
-                font_family,
-                font_size: numbers[0],
-                bold: flags[0],
-                italic: flags[1],
-                underline: flags[2],
-                all_caps: flags[3],
-                small_caps: flags[4],
-                letter_spacing: numbers[1],
-                line_spacing,
-                space_before: numbers[2],
-                space_after: numbers[3],
-                indent_start: numbers[4],
-                indent_end: numbers[5],
-                first_line_indent: numbers[6],
-                alignment,
-                columns,
-                starts_page: flags[5],
-                keep_with_next: flags[6],
+            |(numbers, flags, line_spacing, alignment, columns, font_family, tab_stops)| {
+                ParagraphChanges {
+                    font_family,
+                    font_size: numbers[0],
+                    bold: flags[0],
+                    italic: flags[1],
+                    underline: flags[2],
+                    all_caps: flags[3],
+                    small_caps: flags[4],
+                    letter_spacing: numbers[1],
+                    line_spacing,
+                    space_before: numbers[2],
+                    space_after: numbers[3],
+                    indent_start: numbers[4],
+                    indent_end: numbers[5],
+                    first_line_indent: numbers[6],
+                    tab_stops,
+                    alignment,
+                    columns,
+                    starts_page: flags[5],
+                    keep_with_next: flags[6],
+                }
             },
         )
 }

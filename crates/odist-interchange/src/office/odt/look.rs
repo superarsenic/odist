@@ -1,7 +1,7 @@
 use crate::office::look::{ParagraphFormat, TextFormat};
 use crate::office::xml::{Attribute, Xml};
 use odist_core::Alignment;
-use odist_core::style::{FIXED_WIDTH_FONT, LineSpacingRule};
+use odist_core::style::{FIXED_WIDTH_FONT, LineSpacingRule, TabKind};
 
 const FIXED_WIDTH: &str = "Courier New";
 const THIRDS: f64 = 3.0;
@@ -94,6 +94,28 @@ pub fn write_paragraph(xml: &mut Xml, format: &ParagraphFormat, first_page: Opti
         own.add("style:join-border", "false");
     }
     let mut tabs = Xml::default();
+    if let Some(own) = format.tabs.as_ref().filter(|_| format.number_at.is_none()) {
+        if own.stops.all().is_empty() && !own.beneath.all().is_empty() {
+            tabs.leaf("style:tab-stops", &[]);
+        }
+        tabs.within_if_any("style:tab-stops", |xml| {
+            for stop in own.stops.all() {
+                let kind = match stop.kind {
+                    TabKind::Start => "left",
+                    TabKind::Center => "center",
+                    TabKind::End => "right",
+                    TabKind::Decimal => "char",
+                };
+                let place = length(stop.at - own.indent);
+                let mut attributes: Vec<Attribute> =
+                    vec![("style:position", &place), ("style:type", &kind)];
+                if stop.kind == TabKind::Decimal {
+                    attributes.push(("style:char", &"."));
+                }
+                xml.leaf("style:tab-stop", &attributes);
+            }
+        });
+    }
     if let Some(place) = format.number_at {
         tabs.within("style:tab-stops", &[], |xml| {
             let attributes: [Attribute; 4] = [

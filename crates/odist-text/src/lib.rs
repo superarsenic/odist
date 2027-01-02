@@ -10,6 +10,7 @@ mod sample;
 mod scene;
 mod segments;
 mod style;
+mod tabs;
 mod word_order;
 
 pub use builder::Typesetter;
@@ -22,4 +23,5 @@ pub use scene::{LineDecorations, Paint};
 pub use style::{
     LayoutStyle, LineSpacing, LineSpacingMode, ObjectBox, SpanStyle, StyledSpan, TextAlignment,
 };
+pub use tabs::{TabAlignment, TabPlace, Tabs};
 pub use word_order::WordOrder;

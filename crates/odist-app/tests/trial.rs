@@ -13,7 +13,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 #[gpui::test]
-fn the_trial_starts_in_the_text_and_tab_leads_to_the_picker_and_back(cx: &mut TestAppContext) {
+fn tab_writes_in_the_trial_and_shift_tab_leads_to_the_picker_and_back(cx: &mut TestAppContext) {
     cx.update(prepare).unwrap();
     let mut shown = None;
     let window = cx.open_window(size(px(1100.0), px(700.0)), |window, cx| {
@@ -30,11 +30,13 @@ fn the_trial_starts_in_the_text_and_tab_leads_to_the_picker_and_back(cx: &mut Te
     };
     assert!(is_in_text(&mut cx));
     cx.simulate_keystrokes("a tab b");
+    assert!(is_in_text(&mut cx));
+    cx.simulate_keystrokes("shift-tab");
     assert!(!is_in_text(&mut cx));
-    cx.simulate_keystrokes("shift-tab c");
+    cx.simulate_keystrokes("tab c");
     assert!(is_in_text(&mut cx));
     let text = cx.read(|cx| editor.read(cx).page().document().plain_text());
-    assert!(text.starts_with("acThe Bridge of Salt\nLong ago"));
+    assert!(text.starts_with("a\tbcThe Bridge of Salt\nLong ago"));
 }
 
 #[gpui::test]

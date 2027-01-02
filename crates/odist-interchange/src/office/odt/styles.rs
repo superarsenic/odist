@@ -1,9 +1,10 @@
-use super::look::{write_paragraph, write_text_look};
+use super::look::{length, write_paragraph, write_text_look};
 use super::{BOX_LABEL, CONTENTS_LINK, HYPERLINK, NOTE_MARK, Writer};
 use crate::office::look::{ParagraphFormat, TextFormat};
 use crate::office::names::KnownNames;
 use crate::office::xml::{Attribute, Xml};
 use crate::print_colors::TEXT_COLORS;
+use odist_core::style::USUAL_TAB_DISTANCE;
 use odist_core::{CharacterStyleRef, ColorChoice, NamedColor, StyleRef};
 
 const LINK_COLOR: ColorChoice = ColorChoice::Named(NamedColor::Blue);
@@ -56,7 +57,12 @@ impl Writer<'_, '_> {
             "style:default-style",
             &[("style:family", &"paragraph")],
             |xml| {
-                let lines: [Attribute; 2] = [("fo:orphans", &"2"), ("fo:widows", &"2")];
+                let distance = length(USUAL_TAB_DISTANCE);
+                let lines: [Attribute; 3] = [
+                    ("fo:orphans", &"2"),
+                    ("fo:widows", &"2"),
+                    ("style:tab-stop-distance", &distance),
+                ];
                 xml.leaf("style:paragraph-properties", &lines);
                 let text = TextFormat {
                     font: Some(body.font_family.to_string()),

@@ -1,5 +1,5 @@
 use crate::office::tree::Element;
-use odist_core::style::{LineSpacing, LineSpacingRule};
+use odist_core::style::{LineSpacing, LineSpacingRule, TabKind, TabStop, TabStops};
 use odist_core::{Alignment, Look, Rgb};
 use std::sync::Arc;
 
@@ -26,6 +26,8 @@ const HIGHLIGHTS: [(&str, u32); 16] = [
     ("white", 0xff_ffff),
     ("yellow", 0xff_ff00),
 ];
+pub const REPLACE_OTHERS: &str = "replaceOthers";
+pub const COUNT_FROM_INDENT: &str = "countFromIndent";
 pub const TOGGLES: [(&str, Look); 5] = [
     ("w:b", Look::BOLD),
     ("w:i", Look::ITALIC),
@@ -270,6 +272,7 @@ pub struct ParagraphFormat {
     pub start: Option<i32>,
     pub end: Option<i32>,
     pub first_line: Option<i32>,
+    pub tabs: Tabs,
     pub keeps_with_next: Option<bool>,
     pub starts_page: Option<bool>,
     pub joins_same_style: Option<bool>,
@@ -278,6 +281,46 @@ pub struct ParagraphFormat {
     pub outline: Option<u8>,
     pub has_line: Option<bool>,
     pub is_rtl: Option<bool>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Tabs {
+    changes: Vec<(i32, Option<TabKind>)>,
+    replace_others: bool,
+    count_from_indent: bool,
+}
+
+impl Tabs {
+    fn read(tabs: &Element) -> Self {
+        let is_set = |name| tabs.attribute(name) == Some("1");
+        let change = |tab: &Element| {
+            let kind = match tab.attribute("w:val")? {
+                "left" | "start" | "num" => Some(TabKind::Start),
+                "center" => Some(TabKind::Center),
+                "right" | "end" => Some(TabKind::End),
+                "decimal" => Some(TabKind::Decimal),
+                "clear" => None,
+                _ => return None,
+            };
+            Some((length(tab, &["w:pos"])?, kind))
+        };
+        Self {
+            changes: tabs.all("w:tab").filter_map(change).collect(),
+            replace_others: is_set(REPLACE_OTHERS),
+            count_from_indent: is_set(COUNT_FROM_INDENT),
+        }
+    }
+
+    fn beneath(&self, above: &Self) -> Self {
+        if above.replace_others {
+            return above.clone();
+        }
+        let changes = self.changes.iter().chain(&above.changes);
+        Self {
+            changes: changes.copied().collect(),
+            ..self.clone()
+        }
+    }
 }
 
 impl ParagraphFormat {
@@ -307,6 +350,7 @@ impl ParagraphFormat {
                     let hanging = hanging.map(i32::saturating_neg);
                     format.first_line = hanging.or_else(|| length(property, &["w:firstLine"]));
                 }
+                "w:tabs" => format.tabs = Tabs::read(property),
                 "w:keepNext" => format.keeps_with_next = Some(is_on(property)),
                 "w:pageBreakBefore" => format.starts_page = Some(is_on(property)),
                 "w:contextualSpacing" => format.joins_same_style = Some(is_on(property)),
@@ -367,6 +411,7 @@ impl ParagraphFormat {
             start: above.start.or(self.start),
             end: above.end.or(self.end),
             first_line: above.first_line.or(self.first_line),
+            tabs: self.tabs.beneath(&above.tabs),
             keeps_with_next: above.keeps_with_next.or(self.keeps_with_next),
             starts_page: above.starts_page.or(self.starts_page),
             joins_same_style: above.joins_same_style.or(self.joins_same_style),
@@ -376,6 +421,23 @@ impl ParagraphFormat {
             has_line: above.has_line.or(self.has_line),
             is_rtl: above.is_rtl.or(self.is_rtl),
         }
+    }
+
+    pub fn tab_stops(&self) -> TabStops {
+        let indent = if self.tabs.count_from_indent {
+            points(self.start.unwrap_or(0))
+        } else {
+            0.0
+        };
+        let mut stops = TabStops::default();
+        for (place, kind) in &self.tabs.changes {
+            let at = points(*place) + indent;
+            stops = match kind {
+                Some(kind) => stops.with(TabStop { at, kind: *kind }),
+                None => stops.without(at),
+            };
+        }
+        stops
     }
 
     pub fn shown_alignment(&self) -> Alignment {

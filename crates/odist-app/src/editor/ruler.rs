@@ -8,6 +8,7 @@ use gpui::{
 };
 use gpui_component::tooltip::Tooltip;
 use odist_core::edit::{self, ParagraphValue};
+use odist_core::style::{TabKind, TabStop, TabStops};
 use odist_core::{Document, ResolvedStyles, Selection, Transaction};
 use odist_layout::{Indent, LAYOUT_UNITS_PER_INCH, Ruled};
 
@@ -26,6 +27,11 @@ const ROOM_FOR_VALUE: f32 = 150.0;
 const MILLIMETRES_PER_INCH: f64 = 25.4;
 const WIDEST_MARGIN: f64 = 100.0;
 const NARROWEST_TEXT: f64 = 30.0;
+const STOP: f32 = 7.0;
+const STOP_LINE: f32 = 2.0;
+const STOP_GRIP: f32 = 12.0;
+const USUAL_STOP: f32 = 3.0;
+const HEIGHTS_TO_TAKE_OFF: f32 = 2.5;
 const STEPS: [(u16, u16); 4] = [(1, 2), (2, 2), (5, 5), (10, 2)];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +52,7 @@ impl EventEmitter<MarginPulled> for EditorView {}
 enum Mark {
     Indent(Indent),
     Margin(MarginSide),
+    Stop(TabKind),
 }
 
 const MARGINS: [Mark; 2] = [
@@ -66,6 +73,10 @@ impl Mark {
             Self::Indent(Indent::FirstLine) => "First line",
             Self::Margin(MarginSide::Left) => "Left margin",
             Self::Margin(MarginSide::Right) => "Right margin",
+            Self::Stop(TabKind::Start) => "Left tab stop",
+            Self::Stop(TabKind::Center) => "Centre tab stop",
+            Self::Stop(TabKind::End) => "Right tab stop",
+            Self::Stop(TabKind::Decimal) => "Decimal tab stop",
         }
     }
 
@@ -73,7 +84,7 @@ impl Mark {
         match self {
             Self::Margin(MarginSide::Left) => "Left margin of all pages",
             Self::Margin(MarginSide::Right) => "Right margin of all pages",
-            Self::Indent(_) => self.name(),
+            Self::Indent(_) | Self::Stop(_) => self.name(),
         }
     }
 
@@ -84,12 +95,13 @@ impl Mark {
             Self::Indent(Indent::FirstLine) => "ruler-first-line",
             Self::Margin(MarginSide::Left) => "ruler-left-margin",
             Self::Margin(MarginSide::Right) => "ruler-right-margin",
+            Self::Stop(_) => "ruler-stop",
         }
     }
 
     const fn unit(self) -> &'static str {
         match self {
-            Self::Indent(_) => "pt",
+            Self::Indent(_) | Self::Stop(_) => "pt",
             Self::Margin(_) => "mm",
         }
     }
@@ -146,14 +158,30 @@ pub(super) struct RulerPull {
     sheet: Sheet,
     ruled: Option<Ruled>,
     pulled_to: Option<f64>,
+    former_stop: Option<f64>,
+    is_off: bool,
 }
 
 impl RulerPull {
+    fn stops_after(&self, stops: &TabStops) -> TabStops {
+        let Mark::Stop(kind) = self.mark else {
+            return stops.clone();
+        };
+        let others = self
+            .former_stop
+            .map_or_else(|| stops.clone(), |former| stops.without(former));
+        match self.pulled_to.filter(|_| !self.is_off) {
+            Some(at) => others.with(TabStop { at, kind }),
+            None => others,
+        }
+    }
+
     fn value_at(&self, x: f32) -> Option<f64> {
         let x = x - self.from_mark;
         match self.mark {
             Mark::Indent(indent) => self.ruled?.points_at(indent, x),
             Mark::Margin(side) => self.sheet.millimetres_at(side, x),
+            Mark::Stop(_) => self.ruled?.tab_at(x),
         }
     }
 }
@@ -347,8 +375,15 @@ impl EditorView {
         ];
         let marked = [Indent::Start, Indent::End, Indent::FirstLine];
         let marked = marked.map(|indent| ruled.as_ref()?.place_of(indent).map(shown));
+        let stops = self.page.layout().tab_stops(self.page.selection().caret);
+        let placed = |stop: &TabStop| {
+            let place = ruled.as_ref()?.place_of_tab(stop.at)?;
+            Some((stop.kind, shown(place)))
+        };
+        let placed: Vec<_> = stops.all().iter().filter_map(placed).collect();
         let is_free = |x: f32| {
-            let mut marked = marked.into_iter().flatten();
+            let of_stops = placed.iter().map(|(_, place)| *place);
+            let mut marked = marked.into_iter().flatten().chain(of_stops);
             marked.all(|place| (place - x).abs() > on_screen(MARKER))
         };
         let numbers = ticks.iter().filter_map(|tick| {
@@ -373,6 +408,8 @@ impl EditorView {
             )
         });
         content.extend(numbers);
+        let usual = ruled.as_ref().map(|ruled| ruled.usual_tabs(&stops));
+        let usual: Vec<_> = usual.into_iter().flatten().map(shown).collect();
         let lines: Vec<_> = ticks.iter().filter(|tick| tick.number.is_none()).collect();
         let lines: Vec<_> = lines.iter().map(|tick| (tick.x, tick.is_long)).collect();
         let color = theme.muted;
@@ -388,13 +425,40 @@ impl EditorView {
                     let area = Bounds::new(corner, size(gpui::px(1.0), length));
                     window.paint_quad(fill(area, color));
                 }
+                let length = gpui::px(on_screen(USUAL_STOP));
+                let lowest = bounds.bottom() - gpui::px(around) - length;
+                for x in &usual {
+                    let corner = point(bounds.left() + gpui::px(x.round()), lowest);
+                    let area = Bounds::new(corner, size(gpui::px(1.0), length));
+                    window.paint_quad(fill(area, color));
+                }
             },
         );
         content.push(drawn_ticks.absolute().size_full().into_any_element());
+        if let Some(ruled) = ruled.as_ref().filter(|ruled| ruled.tab_at(0.0).is_some()) {
+            content.push(Self::room_for_stops(ruled.text_edges().map(shown), cx));
+        }
+        let is_mirrored = ruled.is_some_and(|ruled| ruled.has_start_on_the_right());
+        let held = self.ruler_pull.as_ref().filter(|pull| !pull.is_off);
+        let held = held.and_then(|pull| pull.pulled_to.or(pull.former_stop));
+        for (stop, (kind, place)) in stops.all().iter().zip(placed) {
+            let is_held = held == Some(stop.at);
+            content.push(Self::stop_on_ruler(
+                (*stop, is_held, is_mirrored),
+                (place, height),
+                cx,
+            ));
+            if let Some((mark, value)) =
+                pulled.filter(|(mark, _)| is_held && *mark == Mark::Stop(kind))
+            {
+                content.extend(self.pulled_value(mark, value, place, height, cx));
+            }
+        }
         for mark in MARGINS.into_iter().chain(INDENTS) {
             let place = match mark {
                 Mark::Indent(indent) => ruled.as_ref().and_then(|ruled| ruled.place_of(indent)),
                 Mark::Margin(side) => sheet.place_of(side),
+                Mark::Stop(_) => None,
             };
             let Some(place) = place.map(shown) else {
                 continue;
@@ -405,6 +469,174 @@ impl EditorView {
             }
         }
         content
+    }
+
+    fn room_for_stops([left, right]: [f32; 2], cx: &mut Context<Self>) -> AnyElement {
+        div()
+            .id("ruler-room")
+            .debug_selector(|| "ruler-room".into())
+            .absolute()
+            .top_0()
+            .h_full()
+            .left(gpui::px(left))
+            .w(gpui::px((right - left).max(0.0)))
+            .tooltip(|window, cx| Tooltip::new("Add a tab stop").build(window, cx))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|view, event, window, cx| view.add_on_ruler(event, window, cx)),
+            )
+            .into_any_element()
+    }
+
+    fn stop_on_ruler(
+        (stop, is_held, is_mirrored): (TabStop, bool, bool),
+        (place, height): (f32, f32),
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let theme = Theme::of(cx);
+        let color = if is_held { theme.accent } else { theme.text };
+        let [wide, arm, line] = [STOP_GRIP, STOP, STOP_LINE].map(on_screen);
+        let middle = wide / 2.0;
+        let lowest = height - on_screen(AROUND_BAND);
+        let part = |left: f32, top: f32, width: f32, height: f32| {
+            div()
+                .absolute()
+                .left(gpui::px(left))
+                .top(gpui::px(top))
+                .w(gpui::px(width))
+                .h(gpui::px(height))
+                .bg(color)
+        };
+        let goes_right = match stop.kind {
+            TabKind::Start => Some(!is_mirrored),
+            TabKind::End => Some(is_mirrored),
+            TabKind::Center | TabKind::Decimal => None,
+        };
+        let foot = match goes_right {
+            Some(true) => middle - line / 2.0,
+            Some(false) => middle + line / 2.0 - arm,
+            None => middle - arm / 2.0 - line / 2.0,
+        };
+        let foot_width = if goes_right.is_some() {
+            arm
+        } else {
+            arm + line
+        };
+        let has_dot = stop.kind == TabKind::Decimal;
+        let dot = part(middle + line, lowest - arm, line, line);
+        let mark = Mark::Stop(stop.kind);
+        div()
+            .id(("ruler-stop", (stop.at * 100.0) as usize))
+            .debug_selector(move || format!("ruler-stop-{}", stop.at))
+            .absolute()
+            .occlude()
+            .top_0()
+            .h(gpui::px(height))
+            .left(gpui::px(place - middle))
+            .w(gpui::px(wide))
+            .cursor(CursorStyle::ResizeLeftRight)
+            .tooltip(move |window, cx| Tooltip::new(mark.hint()).build(window, cx))
+            .child(part(middle - line / 2.0, lowest - arm, line, arm))
+            .child(part(foot, lowest - line, foot_width, line))
+            .children(has_dot.then_some(dot))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |view, event: &MouseDownEvent, window, cx| {
+                    if event.click_count == 2 {
+                        view.turn_stop(stop, window, cx);
+                    } else {
+                        view.grab_stop(stop, event, window, cx);
+                    }
+                }),
+            )
+            .into_any_element()
+    }
+
+    fn change_stops(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        change: impl Fn(&TabStops) -> TabStops,
+    ) {
+        self.change(window, cx, |page| {
+            let (document, selection) = (page.document(), page.selection());
+            let edit = edit::change_tab_stops(document, selection, page.styles(), &change);
+            page.commit_in_place(edit)
+        });
+    }
+
+    fn turn_stop(&mut self, stop: TabStop, window: &mut Window, cx: &mut Context<Self>) {
+        window.prevent_default();
+        cx.stop_propagation();
+        self.accept_composition(window, cx);
+        let kind = stop.kind.next();
+        self.change_stops(window, cx, |stops| stops.with(TabStop { kind, ..stop }));
+    }
+
+    fn grab_stop(
+        &mut self,
+        stop: TabStop,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        window.prevent_default();
+        cx.stop_propagation();
+        self.accept_composition(window, cx);
+        let ruled = self.ruled();
+        let place = ruled.and_then(|ruled| ruled.place_of_tab(stop.at));
+        self.ruler_pull = place.map(|place| RulerPull {
+            mark: Mark::Stop(stop.kind),
+            from_mark: self.x_on_page(event.position.x) - place,
+            pressed: event.position.x,
+            sheet: self.sheet_on_ruler(ruled.as_ref()),
+            ruled,
+            pulled_to: None,
+            former_stop: Some(stop.at),
+            is_off: false,
+        });
+        cx.notify();
+    }
+
+    fn add_on_ruler(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        window.prevent_default();
+        cx.stop_propagation();
+        self.accept_composition(window, cx);
+        let ruled = self.ruled();
+        let x = self.x_on_page(event.position.x);
+        let at = ruled.and_then(|ruled| ruled.tab_at(x));
+        self.ruler_pull = at.map(|at| RulerPull {
+            mark: Mark::Stop(TabKind::Start),
+            from_mark: 0.0,
+            pressed: event.position.x,
+            sheet: self.sheet_on_ruler(ruled.as_ref()),
+            ruled,
+            pulled_to: Some(at),
+            former_stop: None,
+            is_off: false,
+        });
+        self.preview_stops(cx);
+        cx.notify();
+    }
+
+    fn preview_stops(&mut self, cx: &mut Context<Self>) {
+        let Some(pull) = &self.ruler_pull else {
+            return;
+        };
+        let styles = self.page.shared_styles();
+        self.page.end_preview();
+        let shown = self.page.preview(|document, selection| {
+            let change = |stops: &TabStops| pull.stops_after(stops);
+            edit::change_tab_stops(document, selection, &styles, &change)
+        });
+        if let Err(refusal) = shown {
+            cx.emit(Notice::from(&refusal));
+        }
     }
 
     fn grip_on_ruler(
@@ -434,6 +666,7 @@ impl EditorView {
                 }),
             );
         let grip = match mark {
+            Mark::Stop(_) => grip,
             Mark::Margin(side) => {
                 let [outside, inside] = MARGIN_GRIP.map(on_screen);
                 let before = if side == MarginSide::Left {
@@ -531,6 +764,7 @@ impl EditorView {
         let place = match mark {
             Mark::Indent(indent) => ruled.and_then(|ruled| ruled.place_of(indent)),
             Mark::Margin(side) => sheet.place_of(side),
+            Mark::Stop(_) => None,
         };
         self.ruler_pull = place.map(|place| RulerPull {
             mark,
@@ -539,6 +773,8 @@ impl EditorView {
             sheet,
             ruled,
             pulled_to: None,
+            former_stop: None,
+            is_off: false,
         });
         cx.notify();
     }
@@ -549,17 +785,25 @@ impl EditorView {
             return;
         }
         let x = self.x_on_page(event.position.x);
+        let below = f32::from(event.position.y - self.area().origin.y) / height();
         let Some(pull) = &mut self.ruler_pull else {
             return;
         };
-        if event.position.x == pull.pressed && pull.pulled_to.is_none() {
+        let is_stop = matches!(pull.mark, Mark::Stop(_));
+        let is_off = is_stop && !(1.0 - HEIGHTS_TO_TAKE_OFF..=HEIGHTS_TO_TAKE_OFF).contains(&below);
+        let was_off = std::mem::replace(&mut pull.is_off, is_off);
+        if event.position.x == pull.pressed && pull.pulled_to.is_none() && !is_off {
             return;
         }
         let value = pull.value_at(x);
-        if value == pull.pulled_to {
+        if value == pull.pulled_to && is_off == was_off {
             return;
         }
         pull.pulled_to = value;
+        if is_stop {
+            self.preview_stops(cx);
+            return cx.notify();
+        }
         if let (Mark::Indent(indent), Some(points)) = (pull.mark, value) {
             let styles = self.page.shared_styles();
             let shown = self.page.preview(|document, selection| {
@@ -582,6 +826,7 @@ impl EditorView {
             return;
         };
         match pull.mark {
+            Mark::Stop(_) => self.change_stops(window, cx, |stops| pull.stops_after(stops)),
             Mark::Indent(indent) => self.change(window, cx, |page| {
                 let (document, selection) = (page.document(), page.selection());
                 let edit = indented(document, selection, page.styles(), (indent, value));

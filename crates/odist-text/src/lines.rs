@@ -1,5 +1,5 @@
 use crate::builder::SPACES_THAT_MAY_HANG;
-use crate::faces::{FaceMetrics, Faces};
+use crate::faces::{FaceMetrics, Faces, MISSING_GLYPH};
 use crate::graphemes::as_u32;
 use crate::layout::{LayoutLine, PlacedObject, Stroke, TextRun};
 use crate::segments::{Segment, SegmentStyle, StyledText};
@@ -10,6 +10,7 @@ use parley::{BreakReason, Line, Run};
 use std::ops::Range;
 
 const NO_BREAK_SPACE: char = '\u{A0}';
+const TAB: char = '\t';
 const THINNEST_STROKE: f32 = 1.0;
 
 struct Piece {
@@ -92,8 +93,12 @@ impl LineContent {
 
     fn stretch_to(&mut self, width: f32) {
         let inner = self.inner_text();
+        let after_tabs = self.characters[inner.clone()]
+            .iter()
+            .rposition(|character| *character == TAB)
+            .map_or(inner.start, |tab| inner.start + tab + 1);
         let missing = width - self.width_until(inner.end);
-        let stretchable: Vec<usize> = inner
+        let stretchable: Vec<usize> = (after_tabs..inner.end)
             .filter(|&index| matches!(self.characters[index], ' ' | NO_BREAK_SPACE))
             .collect();
         if missing > 0.0 {
@@ -113,6 +118,7 @@ pub(crate) struct LineComposer<'a> {
     faces: &'a mut Faces,
     top: f32,
     lines: Vec<LayoutLine>,
+    pub(crate) tabs: Vec<(u32, f32)>,
 }
 
 impl<'a> LineComposer<'a> {
@@ -131,6 +137,7 @@ impl<'a> LineComposer<'a> {
             faces,
             top: 0.0,
             lines: Vec::new(),
+            tabs: Vec::new(),
         }
     }
 
@@ -177,7 +184,7 @@ impl<'a> LineComposer<'a> {
         }
     }
 
-    fn collect_pieces(&self, run: &Run<'_, ()>, shaped: &mut ShapedLine) {
+    fn collect_pieces(&mut self, run: &Run<'_, ()>, shaped: &mut ShapedLine) {
         let mut unfinished_ligature = None;
         for cluster in run.visual_clusters() {
             let bytes = cluster.text_range();
@@ -188,7 +195,7 @@ impl<'a> LineComposer<'a> {
             shaped.pieces.push(Piece {
                 start,
                 end: self.styled.chars.char_at(bytes.end),
-                advance: cluster.advance(),
+                advance: self.tab_at(start).unwrap_or_else(|| cluster.advance()),
                 segment,
                 font: shaped.fonts.len() - 1,
                 right_to_left: cluster.is_rtl(),
@@ -199,10 +206,17 @@ impl<'a> LineComposer<'a> {
                 continue;
             }
             let shift = self.styled.segments[segment].style.baseline_shift();
+            let is_tab = self.tab_at(start).is_some();
             let mut pen = 0.0;
             for glyph in cluster.glyphs() {
+                let id = if is_tab && glyph.id == MISSING_GLYPH {
+                    let face = &self.styled.segments[segment].style.face;
+                    self.faces.space_glyph(face)
+                } else {
+                    glyph.id
+                };
                 shaped.glyphs.push(ShapedGlyph {
-                    id: glyph.id,
+                    id,
                     x: pen + glyph.x,
                     y: shift + glyph.y,
                     character: start,
@@ -212,6 +226,11 @@ impl<'a> LineComposer<'a> {
             let leftmost = unfinished_ligature.take().unwrap_or(here);
             shaped.pieces[leftmost].glyphs = first_glyph..shaped.glyphs.len();
         }
+    }
+
+    fn tab_at(&self, offset: u32) -> Option<f32> {
+        let index = self.tabs.binary_search_by_key(&offset, |(tab, _)| *tab);
+        index.ok().map(|index| self.tabs[index].1)
     }
 
     fn include_fallback(&self, run: &Run<'_, ()>, pieces: &[Piece], extent: &mut Extent) {

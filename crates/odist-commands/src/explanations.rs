@@ -1,9 +1,13 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 71] = [
+pub const EXPLANATIONS: [(&str, &str); 72] = [
     (
         "view.ruler.toggle",
-        "The bar above the page with its margins and indents.",
+        "The bar above the page with its margins, indents and tab stops.",
+    ),
+    (
+        "editor.tab",
+        "Moves the text after it to the next tab stop.",
     ),
     (
         "app.extensions.review",

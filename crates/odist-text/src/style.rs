@@ -1,4 +1,5 @@
 use crate::fonts::BUNDLED_SERIF;
+use crate::tabs::Tabs;
 use odist_core::{CharOffset, Look};
 use std::sync::Arc;
 
@@ -88,6 +89,7 @@ pub struct LayoutStyle {
     pub family: Arc<str>,
     pub alignment: TextAlignment,
     pub first_line_indent: f32,
+    pub tabs: Tabs,
 }
 
 impl Default for LayoutStyle {
@@ -100,6 +102,7 @@ impl Default for LayoutStyle {
             family: Arc::from(BUNDLED_SERIF),
             alignment: TextAlignment::Start,
             first_line_indent: 0.0,
+            tabs: Tabs::default(),
         }
     }
 }

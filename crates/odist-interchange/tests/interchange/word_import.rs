@@ -1,9 +1,14 @@
-use crate::documents::documents;
-use crate::export::PICTURE;
-use crate::word_export::{sample, written};
-use odist_core::{Document, Id, Look, Marks, NodeKind, PageSetup, Picture, StyleSheet};
+use crate::documents::{build, documents, paragraph};
+use crate::export::{PICTURE, with};
+use crate::word_export::{holds, keep_sample, parts_of, sample, written};
+use odist_core::style::{ParagraphChanges, TabStops};
+use odist_core::{
+    Document, Id, ListItem, ListKind, Look, Marks, NodeKind, PageSetup, Picture, StyleRef,
+    StyleSheet, attribute,
+};
 use odist_interchange::{ImportError, OfficeImport, from_word};
 use proptest::prelude::*;
+use serde_json::{Value, json};
 use std::io::{Cursor, Read, Write};
 use zip::write::SimpleFileOptions;
 
@@ -767,4 +772,79 @@ proptest! {
             prop_assert_eq!(import.document.validate(), Ok(()));
         }
     }
+}
+
+pub fn with_tab_stops() -> (Document, StyleSheet) {
+    let stops = |stops: Value| (attribute::TAB_STOPS, stops);
+    let tabbed = |text, attributes: Vec<(&str, Value)>| {
+        let node = paragraph(text);
+        attributes
+            .into_iter()
+            .fold(node, |node, (name, value)| with(node, name, value))
+    };
+    let item = ListItem::new(ListKind::Bullet, 1).to_attribute();
+    let several = json!([
+        {"at": 30.5}, {"at": 100, "kind": "center"},
+        {"at": 200, "kind": "decimal"}, {"at": 400, "kind": "end"},
+    ]);
+    let document = build(vec![
+        tabbed("a\tb", vec![stops(several)]),
+        tabbed(
+            "moved\tc",
+            vec![
+                stops(json!([{"at": 30}, {"at": 90}])),
+                (attribute::INDENT_START, json!(60.0)),
+            ],
+        ),
+        tabbed(
+            "item\td",
+            vec![stops(json!([{"at": 300}])), (attribute::LIST, item)],
+        ),
+        paragraph("as in the style\te"),
+        tabbed("one more\tf", vec![stops(json!([{"at": 72}, {"at": 300}]))]),
+        tabbed("another\tg", vec![stops(json!([{"at": 300}]))]),
+    ]);
+    let mut sheet = StyleSheet::default();
+    sheet.change(|styles| {
+        let changes = ParagraphChanges {
+            tab_stops: TabStops::from_value(&json!([{"at": 72}])),
+            ..ParagraphChanges::default()
+        };
+        styles.paragraphs.set_changes(StyleRef::Body, changes);
+    });
+    (document, sheet)
+}
+
+#[test]
+fn tab_stops_go_to_word_and_come_back() {
+    let (document, sheet) = with_tab_stops();
+    let file = written(vec![document.clone()], &sheet, PageSetup::default());
+    keep_sample("tabs.docx", &file);
+    let text = parts_of(file).remove("word/document.xml").unwrap();
+    holds(
+        &text,
+        &[
+            "<w:tab w:val=\"clear\" w:pos=\"1440\"/><w:tab w:val=\"left\" w:pos=\"610\"/>\
+             <w:tab w:val=\"center\" w:pos=\"2000\"/><w:tab w:val=\"decimal\" w:pos=\"4000\"/>\
+             <w:tab w:val=\"right\" w:pos=\"8000\"/></w:tabs>",
+            "<w:tabs><w:tab w:val=\"left\" w:pos=\"6000\"/></w:tabs>",
+        ],
+    );
+    check_round_trip(document, &sheet, PageSetup::default(), "");
+}
+
+#[test]
+fn tab_stops_of_a_paragraph_add_to_those_of_its_style() {
+    let styles = "<w:style w:type=\"paragraph\" w:styleId=\"Header\"><w:name w:val=\"header\"/>\
+        <w:pPr><w:tabs><w:tab w:val=\"center\" w:pos=\"4680\"/>\
+        <w:tab w:val=\"right\" w:pos=\"9360\"/></w:tabs></w:pPr></w:style>";
+    let body = "<w:p><w:pPr><w:pStyle w:val=\"Header\"/><w:tabs>\
+        <w:tab w:val=\"clear\" w:pos=\"4680\"/><w:tab w:val=\"bar\" w:pos=\"50\"/>\
+        <w:tab w:val=\"left\" w:pos=\"720\"/></w:tabs></w:pPr>\
+        <w:r><w:t>a</w:t><w:tab/><w:t>b</w:t></w:r></w:p>";
+    let document = import(body, &[("styles", styles)]);
+    let own = document.paragraphs().next().unwrap();
+    let stops = own.attributes.get(attribute::TAB_STOPS);
+    let expected = json!([{"at": 36}, {"at": 468, "kind": "end"}]);
+    assert_eq!(stops, Some(&expected));
 }

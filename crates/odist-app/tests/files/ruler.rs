@@ -14,7 +14,7 @@ const MARKS: [&str; 5] = [
     "ruler-right-margin",
 ];
 
-fn with_a_ruler(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
+pub fn with_a_ruler(folder: &TestFolder, cx: &mut TestAppContext) -> Shelf {
     let shelf = in_a_chapter(folder, cx);
     shelf.cx.simulate_resize(size(px(1300.0), px(800.0)));
     shelf.cx.run_until_parked();
@@ -29,7 +29,7 @@ impl Shelf {
         })
     }
 
-    fn caret_x(&mut self) -> Pixels {
+    pub fn caret_x(&mut self) -> Pixels {
         self.cx.run_until_parked();
         self.view(|view, _, cx| {
             let caret = view.step(cx, |page| {
@@ -40,12 +40,12 @@ impl Shelf {
         })
     }
 
-    fn pull(&mut self, mark: &'static str, by: f32) {
+    pub fn pull(&mut self, mark: &'static str, by: f32) {
         let from = self.area(mark).unwrap().center();
         self.drag(from, point(px(by), px(0.0)));
     }
 
-    fn middle(&mut self, mark: &'static str) -> Pixels {
+    pub fn middle(&mut self, mark: &'static str) -> Pixels {
         self.area(mark).unwrap().center().x
     }
 }

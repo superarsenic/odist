@@ -1,6 +1,6 @@
 use super::builder::Builder;
 use super::formatting::common_marks;
-use crate::style::{LineSpacing, LineSpacingRule, ParagraphLook, TENTHS_OF_A_POINT};
+use crate::style::{LineSpacing, LineSpacingRule, ParagraphLook, TENTHS_OF_A_POINT, TabStops};
 use crate::{
     Alignment, CharOffset, Document, Look, Marks, Node, Position, ResolvedStyles, Selection,
     StyleRef, Transaction, attribute,
@@ -79,6 +79,25 @@ pub fn set_paragraph_value(
         };
         let own = (wanted != usual).then(|| written(wanted));
         builder.set_attribute(node.id, name, own);
+    }
+    builder.finish_keeping_selection()
+}
+
+pub fn change_tab_stops(
+    document: &Document,
+    selection: Selection,
+    styles: &ResolvedStyles,
+    change: &dyn Fn(&TabStops) -> TabStops,
+) -> Transaction {
+    let mut builder = Builder::new(document, selection);
+    for span in document.selected_spans(selection) {
+        let Some(node) = document.node(span.node) else {
+            continue;
+        };
+        let wanted = change(&styles.paragraph_of(node).tab_stops);
+        let styled = &styles.paragraph(node.style).tab_stops;
+        let own = (wanted != *styled).then(|| wanted.to_value());
+        builder.set_attribute(node.id, attribute::TAB_STOPS, own);
     }
     builder.finish_keeping_selection()
 }
@@ -234,6 +253,10 @@ fn redundant_attributes(node: &Node, look: &ParagraphLook) -> Vec<&'static str> 
         (
             attribute::FIRST_LINE_INDENT,
             own.first_line_indent == Some(look.first_line_indent),
+        ),
+        (
+            attribute::TAB_STOPS,
+            own.tab_stops.as_ref() == Some(&look.tab_stops),
         ),
         (attribute::LINE_SPACING, has_same_spacing),
         (attribute::LINE_SPACING_MODE, has_same_spacing),

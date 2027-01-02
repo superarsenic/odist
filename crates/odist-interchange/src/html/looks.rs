@@ -1,4 +1,4 @@
-use odist_core::style::{LineSpacing, LineSpacingRule, ParagraphLook};
+use odist_core::style::{LineSpacing, LineSpacingRule, ParagraphLook, TabStops};
 use odist_core::{
     Attributes, CharOffset, Content, Document, DocumentParts, MarkRun, Marks, Node, Selection,
     StyleRef, StyleSheet, Text, attribute,
@@ -153,6 +153,10 @@ fn is_styled(attributes: &Attributes, name: &str, look: &ParagraphLook) -> bool 
             let own = rule.zip(number(attribute::LINE_SPACING));
             let own = own.map(|(rule, value)| LineSpacing { rule, value });
             return own == Some(look.line_spacing);
+        }
+        attribute::TAB_STOPS => {
+            let own = attributes.get(name).and_then(TabStops::from_value);
+            return own.as_ref() == Some(&look.tab_stops);
         }
         _ => return false,
     };

@@ -5,11 +5,11 @@ use crate::office::WriteError;
 use crate::office::chapter::{Chapter, Place};
 use crate::office::flow::FlowItem;
 use crate::office::frames::{inside_box, label_indent, list_indent, picture_size};
-use crate::office::look::{Indents, ParagraphFormat, TextFormat};
+use crate::office::look::{Indents, ParagraphFormat, TabFormat, TextFormat};
 use crate::office::pieces::change_of;
 use crate::office::xml::{Attribute, Xml};
 use crate::print_colors::TEXT_COLORS;
-use odist_core::style::ResolvedBox;
+use odist_core::style::{ResolvedBox, TabStops};
 use odist_core::{
     AnnotationRole, BlockPicture, ContentsEntry, Id, ListKind, MAX_HEADING_LEVEL, Node, NodeKind,
     StyleRef, Text,
@@ -278,6 +278,11 @@ impl Writer<'_, '_> {
         if let Some(item) = node.list() {
             let is_moved = look.indent_start != 0.0 || look.indent_end != 0.0;
             let is_continuation = item.kind == ListKind::Continuation;
+            format.tabs = (!look.tab_stops.all().is_empty()).then(|| TabFormat {
+                stops: look.tab_stops.clone(),
+                beneath: TabStops::default(),
+                indent: list_indent(item.level, self.body_size) + look.indent_start,
+            });
             format.indents = (is_moved || is_continuation).then(|| Indents {
                 start: list_indent(item.level, self.body_size) + look.indent_start,
                 end: look.indent_end,

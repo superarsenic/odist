@@ -5,6 +5,7 @@ mod support;
 
 use odist_core::{ListItem, ListKind, Node, PageSetup, attribute};
 use odist_layout::{Arrangement, DocumentLayout, Indent, Paper, Ruled, Sheet, layout_units};
+use serde_json::json;
 use support::tables::{between, cells, table_nodes};
 use support::*;
 
@@ -119,4 +120,32 @@ fn the_ruler_follows_the_column_the_page_and_the_cell() {
     };
     assert!(width(&first) < width(&before) / 2.0);
     assert!(second.place_of(Indent::Start) > first.place_of(Indent::End));
+}
+
+#[test]
+fn tab_stops_stand_on_the_ruler_where_their_text_begins() {
+    let stops = json!([{"at": 72}, {"at": 200, "kind": "end"}]);
+    let tabbed = |text| with(plain(text), attribute::TAB_STOPS, stops.clone());
+    let indented = with(tabbed("\tb"), attribute::INDENT_START, 36);
+    let mut layout = on_paper(vec![tabbed("a\tb"), indented, plain("\t\tc")]);
+    for block in [0, 1] {
+        let own = ruled(&mut layout, block);
+        let caret = at(layout.document(), block, 2 - block as u32);
+        let x = layout.caret_x(caret).unwrap();
+        assert_near(own.place_of_tab(72.0).unwrap().into(), x.into(), 0.01);
+        assert_eq!(own.tab_at(x), Some(72.0));
+        assert_eq!(own.tab_at(-50.0), Some(1.0));
+        assert_eq!(own.place_of_tab(2000.0), None);
+    }
+    let usual = ruled(&mut layout, 2);
+    let caret = at(layout.document(), 2, 2);
+    let places = usual.usual_tabs(&layout.tab_stops(caret));
+    assert_near(
+        places[1].into(),
+        layout.caret_x(caret).unwrap().into(),
+        0.01,
+    );
+    let caret = at(layout.document(), 0, 0);
+    let after = usual.usual_tabs(&layout.tab_stops(caret));
+    assert_eq!(after[0], usual.place_of_tab(216.0).unwrap());
 }

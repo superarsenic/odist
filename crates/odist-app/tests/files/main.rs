@@ -49,6 +49,7 @@ mod status_bar;
 mod style_shortcuts;
 mod styles;
 mod styles_dialog;
+mod tab_stops;
 mod table_settings;
 mod table_sizes;
 mod table_styles;

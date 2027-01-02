@@ -104,6 +104,9 @@ pub const LOCAL_COMMANDS: &[LocalCommand] = local_commands! {
         "editor.list.tab", "Move the list item one level in", ["Tab"];
         "editor.list.backTab", "Move the list item one level out", ["Shift+Tab"];
     }
+    Text, Edit, CanType {
+        "editor.tab.type", "Insert a tab", ["Tab"];
+    }
     BorderEdges, Table, InTable {
         "editor.table.borders.edges.all", "Border edges: All borders", ["A"];
         "editor.table.borders.edges.outside", "Border edges: Outside", ["O"];

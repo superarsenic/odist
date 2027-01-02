@@ -1,6 +1,6 @@
 use crate::office::look::{Indents, ParagraphFormat, TextFormat};
 use crate::office::xml::Xml;
-use odist_core::style::{FIXED_WIDTH_FONT, LineSpacing, LineSpacingRule};
+use odist_core::style::{FIXED_WIDTH_FONT, LineSpacing, LineSpacingRule, TabKind};
 use odist_core::{Alignment, Rgb};
 
 pub const FIXED_WIDTH_IN_WORD: &str = "Courier New";
@@ -56,8 +56,24 @@ impl ParagraphFormat {
                     );
                 });
             }
-            if let Some(place) = self.number_at {
-                xml.within("w:tabs", &[], |xml| {
+            xml.within_if_any("w:tabs", |xml| {
+                if let Some(tabs) = &self.tabs {
+                    for stop in tabs.cleared() {
+                        let place = twentieths(stop.at);
+                        xml.leaf("w:tab", &[("w:val", &"clear"), ("w:pos", &place)]);
+                    }
+                    for stop in tabs.added() {
+                        let kind = match stop.kind {
+                            TabKind::Start => "left",
+                            TabKind::Center => "center",
+                            TabKind::End => "right",
+                            TabKind::Decimal => "decimal",
+                        };
+                        let place = twentieths(stop.at);
+                        xml.leaf("w:tab", &[("w:val", &kind), ("w:pos", &place)]);
+                    }
+                }
+                if let Some(place) = self.number_at {
                     xml.leaf(
                         "w:tab",
                         &[
@@ -66,8 +82,8 @@ impl ParagraphFormat {
                             ("w:pos", &twentieths(place)),
                         ],
                     );
-                });
-            }
+                }
+            });
             if let Some((before, after, line, size)) = self.spacing {
                 let (line, rule) = line_in_word(line, size);
                 xml.leaf(

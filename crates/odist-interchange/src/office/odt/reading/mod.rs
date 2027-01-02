@@ -50,11 +50,19 @@ pub fn from_open_document(
     let content = part("content.xml")?.ok_or(ImportError::NotAnOfficeFile)?;
     let styles = part("styles.xml")?;
     let meta = part("meta.xml")?;
+    let settings = part("settings.xml").ok().flatten();
     let body = content.within(&["office:body", "office:text"]);
     let body = body.ok_or(ImportError::NotAnOfficeFile)?;
-    let styles = Styles::read(&content, styles.as_ref());
+    let mut styles = Styles::read(&content, styles.as_ref());
+    styles.tabs_count_from_indent = settings.as_ref().is_none_or(tabs_count_from_indent);
     let parts = Translator::new(styles, &budget).parts(body, meta.as_ref())?;
     read_parts(&parts, &mut archive, &budget, sheet, keep_picture, link_to)
+}
+
+fn tabs_count_from_indent(settings: &Element) -> bool {
+    let is_wanted = |item: &Element| item.attribute("config:name") == Some("TabsRelativeToIndent");
+    let item = settings.first_within(&is_wanted);
+    item.is_none_or(|item| item.text().trim() != "false")
 }
 
 struct Remark {

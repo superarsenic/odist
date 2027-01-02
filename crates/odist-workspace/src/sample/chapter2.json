@@ -516,6 +516,28 @@
       ]
     },
     {
+      "id": "534947fd-8c9e-4431-8eef-50a99da6466f",
+      "kind": "paragraph",
+      "text": "Push Tab to move the next word to a tab stop. Without stops of your own, a tab goes to the next half inch. Click the ruler to add a stop, drag a stop to move it, and double-click it to change its type. Drag it off the ruler to remove it. The Text tab of the settings panel has the same stops. In the next paragraphs, the second word is centred and the numbers are aligned at the point.",
+      "runs": [
+        {"length": 5},
+        {"length": 3, "style": "custom:0eb500a3-2304-52a5-bf5c-ec6e7a245863"},
+        {"length": 377}
+      ]
+    },
+    {
+      "id": "a90ddf25-0a85-46d6-9677-ab475befe3fa",
+      "kind": "paragraph",
+      "attributes": {"tabStops":[{"at":220,"kind":"center"},{"at":400,"kind":"decimal"}]},
+      "text": "Apples\tfresh\t12.5"
+    },
+    {
+      "id": "2f26a9e0-272c-4942-90dc-d3913e0466d8",
+      "kind": "paragraph",
+      "attributes": {"tabStops":[{"at":220,"kind":"center"},{"at":400,"kind":"decimal"}]},
+      "text": "Flour\tground\t3.75"
+    },
+    {
       "id": "52a53a34-4b65-4454-9088-1fc235522003",
       "kind": "paragraph",
       "text": "To change all paragraphs of one type, change their style. The styles window has the same settings."

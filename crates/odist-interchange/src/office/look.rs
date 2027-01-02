@@ -1,5 +1,7 @@
 use crate::print_colors::{HIGHLIGHT_COLORS, TEXT_COLORS};
-use odist_core::style::{CharacterLook, LineSpacing, ParagraphLook, ResolvedStyles};
+use odist_core::style::{
+    CharacterLook, LineSpacing, ParagraphLook, ResolvedStyles, TabStop, TabStops,
+};
 use odist_core::{Alignment, Look, Marks, Node, Rgb};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -10,6 +12,25 @@ pub struct Indents {
 }
 
 #[derive(Clone, Debug, Default)]
+pub struct TabFormat {
+    pub stops: TabStops,
+    pub beneath: TabStops,
+    pub indent: f64,
+}
+
+impl TabFormat {
+    pub fn cleared(&self) -> impl Iterator<Item = TabStop> + '_ {
+        let beneath = self.beneath.all().iter().copied();
+        beneath.filter(|stop| self.stops.at(stop.at).is_none())
+    }
+
+    pub fn added(&self) -> impl Iterator<Item = TabStop> + '_ {
+        let stops = self.stops.all().iter().copied();
+        stops.filter(|stop| !self.beneath.all().contains(stop))
+    }
+}
+
+#[derive(Clone, Debug, Default)]
 pub struct ParagraphFormat {
     pub style: Option<String>,
     pub keep_with_next: Option<bool>,
@@ -17,6 +38,7 @@ pub struct ParagraphFormat {
     pub list: Option<(u32, u8)>,
     pub has_line_below: bool,
     pub number_at: Option<f64>,
+    pub tabs: Option<TabFormat>,
     pub spacing: Option<(f64, f64, LineSpacing, f64)>,
     pub indents: Option<Indents>,
     pub joins_same_style: bool,
@@ -34,7 +56,17 @@ impl ParagraphFormat {
                 && beneath.line_spacing == look.line_spacing
         });
         let has_other_indents = differs(&|beneath| indents_of(beneath) == indents_of(look));
+        let has_other_tabs = differs(&|beneath| {
+            let is_moved = beneath.indent_start != look.indent_start;
+            beneath.tab_stops == look.tab_stops && !(is_moved && !look.tab_stops.all().is_empty())
+        });
+        let beneath_tabs = beneath.map(|beneath| beneath.tab_stops.clone());
         Self {
+            tabs: has_other_tabs.then(|| TabFormat {
+                stops: look.tab_stops.clone(),
+                beneath: beneath_tabs.unwrap_or_default(),
+                indent: look.indent_start,
+            }),
             keep_with_next: differs(&|beneath| beneath.keep_with_next == look.keep_with_next)
                 .then_some(look.keep_with_next),
             starts_page: differs(&|beneath| beneath.starts_page == look.starts_page)

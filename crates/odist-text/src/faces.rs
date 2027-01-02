@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 const PROBE_SIZE: f32 = 1000.0;
 const PROBE_TEXT: &str = " ";
+pub(crate) const MISSING_GLYPH: u32 = 0;
 const SMALL_CAPS: [FontFeature; 1] = [FontFeature::new(Tag::new(b"smcp"), 1)];
 const FINGERPRINTED_BYTES: usize = 4096;
 const HASH_START: u64 = 0xCBF2_9CE4_8422_2325;
@@ -130,6 +131,7 @@ pub(crate) struct Faces {
     pub(crate) fonts: Fonts,
     pub(crate) shaping: LayoutContext<()>,
     metrics: HashMap<FaceRequest, FaceMetrics>,
+    spaces: HashMap<FaceRequest, u32>,
     small_caps: HashMap<(FaceRequest, char), bool>,
     known: Vec<KnownFont>,
     pub(crate) fallbacks: Fallbacks,
@@ -142,6 +144,7 @@ impl Faces {
             fonts,
             shaping: LayoutContext::new(),
             metrics: HashMap::new(),
+            spaces: HashMap::new(),
             small_caps: HashMap::new(),
             known: Vec::new(),
         }
@@ -178,6 +181,16 @@ impl Faces {
         let changed = glyph_ids(&self.probe(request, small, &text)) != ordinary;
         self.small_caps.insert(key, changed);
         changed
+    }
+
+    pub(crate) fn space_glyph(&mut self, request: &FaceRequest) -> u32 {
+        if let Some(&known) = self.spaces.get(request) {
+            return known;
+        }
+        let shaped = self.probe(request, ShapingChoice::plain(PROBE_SIZE), " ");
+        let glyph = glyph_ids(&shaped).first().copied().unwrap_or(MISSING_GLYPH);
+        self.spaces.insert(request.clone(), glyph);
+        glyph
     }
 
     pub(crate) fn font_data(&mut self, run: &Run<'_, ()>) -> FontData {

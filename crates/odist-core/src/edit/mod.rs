@@ -82,7 +82,9 @@ pub use lists::{
     can_change_list_level, change_list_level, is_list, remove_list, set_list_start,
     start_typed_format, toggle_checked, toggle_list,
 };
-pub use matching::{ParagraphValue, adopt_style, selected_look, set_paragraph_value};
+pub use matching::{
+    ParagraphValue, adopt_style, change_tab_stops, selected_look, set_paragraph_value,
+};
 pub use moving::{can_move_paragraphs, move_paragraphs};
 pub use paragraphs::{break_paragraph, end_paragraph, is_followed_by_body, split_paragraph};
 pub use pictures::{

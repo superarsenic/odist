@@ -54,7 +54,8 @@ fn local_keys_are_single_keys_and_shared_only_where_one_applies() {
             vec![
                 "editor.tag.take",
                 "editor.table.nextCell",
-                "editor.list.tab"
+                "editor.list.tab",
+                "editor.tab.type"
             ],
             vec!["editor.table.previousCell", "editor.list.backTab"],
         ]

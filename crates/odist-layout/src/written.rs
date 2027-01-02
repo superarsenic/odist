@@ -5,7 +5,7 @@ use crate::markers::{Marker, ink_end};
 use crate::picture::{Picture, PictureInText, Size};
 use crate::turned::{TurnedText, Turning};
 use crate::units::layout_units;
-use odist_core::style::{LineSpacingRule, ParagraphLook};
+use odist_core::style::{LineSpacingRule, ParagraphLook, TabKind, TabStop, USUAL_TAB_DISTANCE};
 use odist_core::{
     Alignment, CharOffset, ColorChoice, Headings, Id, InlineObject, Look, Marks, Node, NodeKind,
     ResolvedStyles, StyleRef,
@@ -13,7 +13,7 @@ use odist_core::{
 use odist_scene::{Point, Rectangle};
 use odist_text::{
     LayoutStyle, LineSpacing, LineSpacingMode, ObjectBox, ParagraphLayout, SpanStyle, StackedPart,
-    StyledSpan, TextAlignment, Typesetter,
+    StyledSpan, TabAlignment, TabPlace, Tabs, TextAlignment, Typesetter,
 };
 use std::borrow::Cow;
 use std::ops::Range;
@@ -772,6 +772,23 @@ fn layout_style(look: &ParagraphLook, column: &Column) -> LayoutStyle {
             Alignment::Justify => TextAlignment::Justify,
         },
         first_line_indent: column.first_line,
+        tabs: Tabs {
+            places: look.tab_stops.all().iter().map(tab_place).collect(),
+            distance: layout_units(USUAL_TAB_DISTANCE),
+            before_text: column.start,
+        },
+    }
+}
+
+fn tab_place(stop: &TabStop) -> TabPlace {
+    TabPlace {
+        at: layout_units(stop.at),
+        alignment: match stop.kind {
+            TabKind::Start => TabAlignment::Start,
+            TabKind::Center => TabAlignment::Center,
+            TabKind::End => TabAlignment::End,
+            TabKind::Decimal => TabAlignment::Decimal,
+        },
     }
 }
 

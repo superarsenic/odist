@@ -121,6 +121,8 @@ fn shortcuts_and_the_keys_of_the_text_run_commands(cx: &mut TestAppContext) {
     desk.forbid(Condition::InTable);
     assert_eq!(desk.press("a tab"), ["editor.list.tab"]);
     desk.forbid(Condition::CanTypeInList);
+    assert_eq!(desk.press("a tab"), ["editor.tab.type"]);
+    desk.forbid(Condition::CanType);
     assert!(desk.press("a tab").is_empty());
 }
 
