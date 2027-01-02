@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.25
+
+**Fixed**
+- The numbers and marks on the ruler were almost invisible in dark mode when "Dark pages" was off. The ruler now keeps the colours of the window.
+
 ## 0.8.24
 
 **New**

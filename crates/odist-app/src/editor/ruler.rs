@@ -334,7 +334,6 @@ impl EditorView {
             sheet = sheet.with_margin(side, width);
         }
         let theme = Theme::of(cx);
-        let has_pages = self.page.paper().is_some();
         let (origin, scale) = (self.origin().x, self.sight.zoom().scale());
         let shown = |x: f32| (x + origin) * scale;
         let height = f32::from(bounds.size.height);
@@ -367,7 +366,7 @@ impl EditorView {
                 .border_color(theme.border)
                 .into_any_element(),
             band(start, end, theme.hover).into_any_element(),
-            band(text_start, text_end, theme.page_colors(has_pages).paper)
+            band(text_start, text_end, theme.ruler_fill())
                 .debug_selector(|| "ruler-text".into())
                 .border_x_1()
                 .border_color(theme.muted)
@@ -723,7 +722,7 @@ impl EditorView {
             .left(gpui::px(place.round()))
             .w(gpui::px(1.0))
             .h(gpui::px(self.view_height()))
-            .bg(theme.accent);
+            .bg(theme.page_colors(self.page.paper().is_some()).accent);
         let beside = on_screen(BELOW_RULER);
         let latest = self.sight.width() - self.sight.covered().right - on_screen(ROOM_FOR_VALUE);
         let text = format!("{}: {value:.0} {}", mark.name(), mark.unit());

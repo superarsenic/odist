@@ -354,6 +354,10 @@ impl Theme {
         if is_selected { self.text } else { self.muted }
     }
 
+    pub const fn ruler_fill(&self) -> Hsla {
+        self.pageless.paper
+    }
+
     pub const fn page_colors(&self, has_pages: bool) -> PageColors {
         if has_pages { self.pages } else { self.pageless }
     }
@@ -507,6 +511,10 @@ mod tests {
                         let reached = contrast(ink, surface);
                         assert!(reached >= FOR_TEXT, "{} {is_dark} {reached}", palette.id);
                     }
+                }
+                for ink in [theme.text, theme.muted, theme.accent] {
+                    let reached = contrast(ink, theme.ruler_fill());
+                    assert!(reached >= FOR_TEXT, "{} {is_dark} {reached}", palette.id);
                 }
                 for surface in [theme.surface, theme.popup] {
                     assert!(contrast(theme.failed, surface) >= FOR_TEXT);
