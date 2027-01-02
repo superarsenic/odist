@@ -128,7 +128,7 @@ pub enum WindowCommand {
     Maximize,
 }
 
-const COMMANDS: [(&str, WindowCommand); 224] = [
+const COMMANDS: [(&str, WindowCommand); 225] = [
     ("palette.commands", WindowCommand::ShowCommands),
     ("editor.findInProject", WindowCommand::FindInProject),
     ("palette.headings", WindowCommand::ShowHeadings),
@@ -657,6 +657,7 @@ const COMMANDS: [(&str, WindowCommand); 224] = [
         "view.tableGuides.toggle",
         WindowCommand::Turn(Switch::TableGuides),
     ),
+    ("view.ruler.toggle", WindowCommand::Turn(Switch::Ruler)),
     (
         "view.statusBar.toggle",
         WindowCommand::Turn(Switch::StatusBar),

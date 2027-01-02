@@ -1,6 +1,10 @@
 use crate::command::Command;
 
-pub const EXPLANATIONS: [(&str, &str); 70] = [
+pub const EXPLANATIONS: [(&str, &str); 71] = [
+    (
+        "view.ruler.toggle",
+        "The bar above the page with its margins and indents.",
+    ),
     (
         "app.extensions.review",
         "Comments beside the page, and tracked changes.",

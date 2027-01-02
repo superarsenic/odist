@@ -116,6 +116,7 @@ pub const COMMANDS: &[Command] = commands! {
         "view.panels.resetWidths", "Reset panel widths", HasOwnPanelWidths, [], "vW";
         "view.menuBar.toggle", "Menu bar", ShowsBars, [], "vm";
         "view.toolbar.toggle", "Toolbar", ShowsBars, [], "vk";
+        "view.ruler.toggle", "Ruler", ShowsBars, [], "vu";
         "view.statusBar.toggle", "Status bar", ShowsBars, [], "vb";
         "view.distractionFree.toggle", "Distraction-free mode", Always, ["F11"], "vz";
         "view.theme.toggle", "Dark mode", Always, [], "vd";

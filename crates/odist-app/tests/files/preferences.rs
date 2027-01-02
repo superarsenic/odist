@@ -1,6 +1,6 @@
 use crate::menus::{finish, in_a_chapter};
 use crate::shelf::{Shelf, TestFolder};
-use gpui::{TestAppContext, px, size};
+use gpui::{ScrollDelta, ScrollEvent, TestAppContext, point, px, size};
 use odist_app::editor::{Aids, Cursor};
 use odist_app::theme::{PALETTES, Theme};
 use odist_core::edit::ChapterDetails;
@@ -19,6 +19,18 @@ impl Shelf {
 
     fn author_in_settings(&mut self) -> String {
         self.cx.read(|cx| self.project.read(cx).author_name())
+    }
+}
+
+impl Shelf {
+    fn scroll_over(&mut self, name: &'static str, by: f32) {
+        let position = self.area(name).unwrap().center();
+        self.cx.simulate_event(ScrollEvent {
+            position,
+            delta: ScrollDelta::Pixels(point(px(0.0), px(by))),
+            ..ScrollEvent::default()
+        });
+        self.cx.run_until_parked();
     }
 }
 
@@ -64,6 +76,7 @@ fn settings_change_at_once_by_keyboard_and_mouse(cx: &mut TestAppContext) {
     assert_eq!(shelf.light_or_dark(), LightOrDark::System);
 
     assert!(shelf.has("Saved"));
+    shelf.scroll_over("preference-Toolbar", -300.0);
     shelf.point_and_click("preference-Status bar");
     assert!(!shelf.is_turned_on(Switch::StatusBar));
     assert!(!shelf.has("Saved"));

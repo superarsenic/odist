@@ -506,6 +506,16 @@
       ]
     },
     {
+      "id": "ec829835-f123-4b59-bab6-8d14cb59c0cc",
+      "kind": "paragraph",
+      "text": "The ruler above the page shows the margins and the indents. Drag its small triangles to change the indents of the paragraph: the top one moves the first line, the bottom one moves the full paragraph. Drag the edge of the text on the ruler to change the margin of all pages. The command Ruler hides and shows the ruler.",
+      "runs": [
+        {"length": 286},
+        {"length": 5, "style": "custom:557766b5-cdd4-5cf6-956e-5737e2325dd6"},
+        {"length": 27}
+      ]
+    },
+    {
       "id": "52a53a34-4b65-4454-9088-1fc235522003",
       "kind": "paragraph",
       "text": "To change all paragraphs of one type, change their style. The styles window has the same settings."

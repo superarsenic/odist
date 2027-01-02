@@ -1,6 +1,6 @@
 use super::main_window::MainWindow;
 use super::toolbar::{described, icon};
-use crate::editor::{EditorView, Notice, ZoomStep};
+use crate::editor::{EditorView, MarginPulled, MarginSide, Notice, ZoomStep};
 use crate::files::SplitCommand;
 use crate::platform::room_in;
 use crate::theme::px;
@@ -14,6 +14,7 @@ use gpui::{
     Subscription, Window, canvas, div, relative,
 };
 use gpui_component::tooltip::Tooltip;
+use odist_core::PageSetup;
 use odist_workspace::{Divider, PaneId, SidePanel, SplitDirection};
 use std::cell::Cell;
 use std::rc::Rc;
@@ -21,6 +22,8 @@ use std::rc::Rc;
 const TITLE_HEIGHT: f32 = 28.0;
 const GRIP: f32 = 9.0;
 const CLOSE_ICON: f32 = 12.0;
+const MARGINS_ARE_FIXED: &str =
+    "The margins can't be changed, because the settings of the project can't be read.";
 const AT_THE_EDGE: f64 = 1e-4;
 
 #[derive(Default)]
@@ -33,7 +36,7 @@ pub struct Splits {
 pub(super) struct ShownView {
     pane: PaneId,
     view: Entity<EditorView>,
-    _changes: [Subscription; 3],
+    _changes: [Subscription; 4],
 }
 
 fn share(fraction: f64) -> gpui::DefiniteLength {
@@ -78,6 +81,9 @@ impl MainWindow {
                 cx.subscribe_in(&view, window, |main, _, step: &ZoomStep, window, cx| {
                     main.step_zoom(*step, window, cx);
                 }),
+                cx.subscribe(&view, |main, _, pulled: &MarginPulled, cx| {
+                    main.set_margin(*pulled, cx);
+                }),
                 cx.subscribe(&view, |main, _, notice: &Notice, cx| {
                     let text = notice.text();
                     main.messages.update(cx, |bar, cx| bar.show(text, cx));
@@ -90,6 +96,23 @@ impl MainWindow {
             }
         });
         self.splits.shown = shown.collect();
+    }
+
+    fn set_margin(&self, pulled: MarginPulled, cx: &mut Context<Self>) {
+        if !self.project().read(cx).can_change_look() {
+            self.messages.update(cx, |bar, cx| {
+                bar.show(MARGINS_ARE_FIXED, cx);
+            });
+            return;
+        }
+        let project = self.project().clone();
+        project.update(cx, |project, cx| {
+            let change = |setup: &mut PageSetup| match pulled.side {
+                MarginSide::Left => setup.margins.left = pulled.millimetres,
+                MarginSide::Right => setup.margins.right = pulled.millimetres,
+            };
+            project.change_page_setup(change, cx);
+        });
     }
 
     fn use_pane(&mut self, pane: PaneId, window: &mut Window, cx: &mut Context<Self>) {

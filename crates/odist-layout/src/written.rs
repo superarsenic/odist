@@ -23,7 +23,7 @@ const TENTHS_OF_A_POINT: f64 = 10.0;
 const SPACE_BEFORE_PAGE_NUMBER: f32 = 1.0;
 pub(crate) const UNWRAPPED: f32 = 100_000.0;
 const NARROWEST_TEXT: f32 = 8.0;
-const LARGEST_INDENT_SHARE: f32 = 0.6;
+pub(crate) const LARGEST_INDENT_SHARE: f32 = 0.6;
 const INDENT_PER_LEVEL: f32 = 2.0;
 const AVERAGE_ADVANCE: f32 = 0.5;
 const NATURAL_LINE: f32 = 1.36;
@@ -657,6 +657,7 @@ struct Column {
     width: f32,
     first_line: f32,
     list_indent: f32,
+    level_indent: f32,
 }
 
 impl Column {
@@ -669,13 +670,15 @@ impl Column {
                 width: available.max(NARROWEST_TEXT),
                 first_line: 0.0,
                 list_indent: 0.0,
+                level_indent: 0.0,
             };
         }
         let list_levels = node.list().map_or(0, |item| item.level + 1);
         let levels = list_levels + u8::from(room.is_in_note);
         let body = layout_units(styles.paragraph(StyleRef::Body).font_size);
         let mut indents = [look.indent_start, look.indent_end].map(layout_units);
-        indents[0] += f32::from(levels) * INDENT_PER_LEVEL * body;
+        let level_indent = f32::from(levels) * INDENT_PER_LEVEL * body;
+        indents[0] += level_indent;
         let wanted: f32 = indents.iter().sum();
         let widest = available * LARGEST_INDENT_SHARE;
         let share = if wanted > widest {
@@ -697,8 +700,33 @@ impl Column {
             width,
             first_line,
             list_indent: f32::from(list_levels) * INDENT_PER_LEVEL * body * share,
+            level_indent: level_indent * share,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Indents {
+    pub(crate) start: f32,
+    pub(crate) end: f32,
+    pub(crate) first_line: f32,
+    pub(crate) of_levels: f32,
+    pub(crate) can_have_first_line: bool,
+}
+
+pub(crate) fn indents_of(styles: &ResolvedStyles, node: &Node, room: &Room) -> Option<Indents> {
+    if room.turned.is_some() {
+        return None;
+    }
+    let look = text_look(styles, styles.paragraph_of(node), &room.text);
+    let column = Column::of(styles, &look, node, room);
+    Some(Indents {
+        start: column.start,
+        end: column.end,
+        first_line: column.first_line,
+        of_levels: column.level_indent,
+        can_have_first_line: column.level_indent == 0.0,
+    })
 }
 
 pub(crate) fn natural_width(

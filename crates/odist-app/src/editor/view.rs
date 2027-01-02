@@ -23,6 +23,7 @@ use super::pictures::{PictureWanted, Pictures};
 use super::pointed::Target;
 use super::reading::{OnScreen, Places, Reader, Reading};
 use super::revisions::{Revised, RevisionsWanted};
+use super::ruler::{self, RulerPull, ruler};
 use super::scroll_bars::{ScrollPull, scroll_bars};
 use super::sight::{Covered, Sight, Zoom};
 use super::spelling::Spelled;
@@ -94,6 +95,7 @@ pub struct EditorView {
     pub(super) drag: Option<Drag>,
     pub(super) grip: Option<Grip>,
     pub(super) scroll_pull: Option<ScrollPull>,
+    pub(super) ruler_pull: Option<RulerPull>,
     pub(super) border_pull: Option<BorderPull>,
     pub(super) border_below_mouse: Option<TableBorder>,
     pub(super) image_pull: Option<ImagePull>,
@@ -134,6 +136,7 @@ impl EditorView {
                 view.drag = None;
                 view.grip = None;
                 view.scroll_pull = None;
+                view.drop_ruler_mark(cx);
                 view.drop_border(cx);
                 view.drop_image(cx);
                 cx.notify();
@@ -158,6 +161,7 @@ impl EditorView {
             drag: None,
             grip: None,
             scroll_pull: None,
+            ruler_pull: None,
             border_pull: None,
             border_below_mouse: None,
             image_pull: None,
@@ -215,6 +219,7 @@ impl EditorView {
 
     pub fn follow_other_views(&mut self, cx: &mut Context<Self>) {
         if self.page.has_news() {
+            self.drop_ruler_mark(cx);
             self.drop_border(cx);
             self.drop_image(cx);
             self.pasting.withdraw_offer();
@@ -420,6 +425,7 @@ impl EditorView {
     ) {
         self.follow_other_views(cx);
         self.page.leave_accepted_view();
+        self.drop_ruler_mark(cx);
         self.drop_border(cx);
         self.drop_image(cx);
         self.point_at(None, cx);
@@ -935,7 +941,8 @@ impl EditorView {
         let is_plain = !event.keystroke.modifiers.modified();
         let is_escape = event.keystroke.key == "escape" && is_plain;
         if is_escape
-            && (self.leave_accepted_view(cx)
+            && (self.drop_ruler_mark(cx)
+                || self.leave_accepted_view(cx)
                 || self.close_offered_tags(cx)
                 || self.close_paste_looks(window, cx)
                 || self.close_floating_comment(cx)
@@ -1123,11 +1130,31 @@ impl Render for EditorView {
             .children(revisions)
             .children(paste_bar)
             .children(offered_tags);
+        let shown_ruler = self
+            .worn::<Aids>(cx)
+            .shows_ruler
+            .then(|| ruler(cx.entity()));
         div()
             .relative()
             .size_full()
             .overflow_hidden()
-            .child(text)
-            .children(comments)
+            .flex()
+            .flex_col()
+            .children(
+                shown_ruler
+                    .is_some()
+                    .then(|| div().flex_none().h(px(ruler::height()))),
+            )
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .overflow_hidden()
+                    .child(text)
+                    .children(comments),
+            )
+            .children(shown_ruler)
     }
 }

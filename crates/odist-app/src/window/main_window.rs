@@ -1556,9 +1556,12 @@ impl MainWindow {
                 _,
             ) => project.can_change_look() && !self.is_start_shown(cx),
             (WindowCommand::Chapter(number), _) => number < chapters,
-            (WindowCommand::Turn(Switch::MenuBar | Switch::Toolbar | Switch::StatusBar), _) => {
-                !self.is_quiet()
-            }
+            (
+                WindowCommand::Turn(
+                    Switch::MenuBar | Switch::Toolbar | Switch::Ruler | Switch::StatusBar,
+                ),
+                _,
+            ) => !self.is_quiet(),
             (WindowCommand::ChooseBackground(background), _) => {
                 background == WindowBackground::Solid
                     || !ColorScheme::chosen(project.settings()).is_high_contrast

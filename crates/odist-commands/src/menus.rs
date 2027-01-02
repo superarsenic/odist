@@ -249,6 +249,7 @@ pub const MENUS: &[Menu] = &[
                 &[
                     switch("view.menuBar.toggle"),
                     switch("view.toolbar.toggle"),
+                    switch("view.ruler.toggle"),
                     switch("view.statusBar.toggle"),
                 ],
             ),

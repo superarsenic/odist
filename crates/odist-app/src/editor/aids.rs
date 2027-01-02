@@ -5,6 +5,7 @@ use odist_workspace::{ComputerSettings, Switch};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Aids {
+    pub shows_ruler: bool,
     pub shows_numbers: bool,
     pub counts_from_caret: bool,
     pub shows_bars: bool,
@@ -30,6 +31,7 @@ impl Aids {
     pub fn chosen(settings: Option<&ComputerSettings>, is_quiet: bool) -> Self {
         let is_on = |switch| settings.is_some_and(|settings| settings.is_on(switch));
         Self {
+            shows_ruler: !is_quiet && is_on(Switch::Ruler),
             shows_numbers: !is_quiet && is_on(Switch::LineNumbers),
             counts_from_caret: is_on(Switch::Vim) && is_on(Switch::RelativeLineNumbers),
             shows_bars: is_on(Switch::ParagraphBars),

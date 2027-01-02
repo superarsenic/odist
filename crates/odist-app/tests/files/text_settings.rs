@@ -25,7 +25,7 @@ impl Shelf {
         self.on_page(|page| page.styles().paragraph(style).clone())
     }
 
-    fn own(&mut self, name: &str) -> Option<serde_json::Value> {
+    pub fn own(&mut self, name: &str) -> Option<serde_json::Value> {
         self.on_page(|page| {
             let node = page.document().node(page.selection().caret.node).unwrap();
             node.attributes.get(name).cloned()

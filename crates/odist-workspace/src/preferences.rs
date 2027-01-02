@@ -100,6 +100,7 @@ pub enum Switch {
     CursorBlinks,
     MenuBar,
     Toolbar,
+    Ruler,
     StatusBar,
     WhitePages,
     MetallicColors,
@@ -150,11 +151,12 @@ const fn described(
 }
 
 impl Switch {
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 34] = [
         Self::Compact,
         Self::CursorBlinks,
         Self::MenuBar,
         Self::Toolbar,
+        Self::Ruler,
         Self::StatusBar,
         Self::WhitePages,
         Self::MetallicColors,
@@ -219,6 +221,7 @@ impl Switch {
                 true,
                 Some("view.toolbar.toggle"),
             ),
+            Self::Ruler => described("interface/rulerVisible", true, Some("view.ruler.toggle")),
             Self::StatusBar => described(
                 "interface/statusBarVisible",
                 true,

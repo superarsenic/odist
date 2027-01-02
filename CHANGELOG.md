@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.23
+
+**New**
+- A ruler above the page shows the margins and the indents of the paragraph, in centimetres. Drag its small triangles to change the indents: the top one moves the first line, the bottom one moves the full paragraph, and the one on the right moves the right side. Drag the edge of the text on the ruler to change the left or right margin of all pages. The ruler shows the new value while you drag, and Esc stops without a change. Undo takes back an indent, but not a margin: drag the margin back, or set it in the settings panel. To hide the ruler, click "Ruler" in the menu View under "Bars", or in Preferences under Appearance.
+
 ## 0.8.22
 
 **Removed**

@@ -35,6 +35,7 @@ mod project_list;
 mod project_search;
 mod quiet;
 mod revisions;
+mod ruler;
 mod sample;
 mod scroll_bars;
 mod settings_panel;
