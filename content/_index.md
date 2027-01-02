@@ -1,12 +1,12 @@
 +++
 title = "Odist"
-description = "A fast word processor for structured documents that works your way."
+description = "A fast word processor for long and structured texts. It works the way you do."
 
 [extra]
 search_title = "Odist: a word processor that works your way"
-search_text = "A fast word processor for structured documents. Import and export Word, LibreOffice and Markdown files, and export to PDF. Free and open source, for Windows, macOS and Linux."
+search_text = "A fast word processor for long and structured texts. It works the way you do. Import and export Word, LibreOffice and Markdown files, and export to PDF. Free and open source, for Windows, macOS and Linux."
 heading = "A word processor that works your way"
-lead = "Odist is fast and built for structured documents: chapters, headings and styles keep long texts in order. Use pages or one long column, the mouse or only the keyboard, and turn on just the extensions you need."
+lead = "Write books, reports, manuals or notes. Odist keeps long texts in order with chapters, headings and styles, and stays fast as they grow. Use the mouse or only the keyboard, and import and export Word and LibreOffice files."
 first_schemes = ["odist", "steelblue", "sapphire", "naysayer"]
 files = [
   { id = "windows-x86", system = "Windows 11", processor = "Intel or AMD", name = "odist-windows-x86_64.exe" },
