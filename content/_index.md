@@ -1,12 +1,12 @@
 +++
 title = "Odist"
-description = "A fast structured document editor built for writers, students, ttrpg designers and keyboard-centric power users."
+description = "A fast word processor for structured documents that works your way."
 
 [extra]
-search_title = "Odist: a quiet document editor for writers"
-search_text = "A fast document editor for writers, students and TTRPG designers. Import and export Word, LibreOffice and Markdown files, and export to PDF. Free and open source, for Windows, macOS and Linux."
-heading = "A quiet document editor"
-lead = "Odist is a fast structured document editor built for writers, students, ttrpg designers and keyboard-centric power users. It stays out of your way and lets you work just the way you want."
+search_title = "Odist: a word processor that works your way"
+search_text = "A fast word processor for structured documents. Import and export Word, LibreOffice and Markdown files, and export to PDF. Free and open source, for Windows, macOS and Linux."
+heading = "A word processor that works your way"
+lead = "Odist is fast and built for structured documents: chapters, headings and styles keep long texts in order. Use pages or one long column, the mouse or only the keyboard, and turn on just the extensions you need."
 first_schemes = ["odist", "steelblue", "sapphire", "naysayer"]
 files = [
   { id = "windows-x86", system = "Windows 11", processor = "Intel or AMD", name = "odist-windows-x86_64.exe" },
