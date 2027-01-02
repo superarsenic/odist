@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-A fast word processor for structured documents that works your way.
+A fast word processor for long and structured texts. It works the way you do.
 
 The [web page of Odist](https://superarsenic.github.io/odist/) has the downloads, a gallery and a [guide to extensions](https://superarsenic.github.io/odist/extensions.html).
 
