@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-A fast structured document editor built for writers, students, ttrpg designers and keyboard-centric power users.
+A fast word processor for structured documents that works your way.
 
 The [web page of Odist](https://superarsenic.github.io/odist/) has the downloads, a gallery and a [guide to extensions](https://superarsenic.github.io/odist/extensions.html).
 
